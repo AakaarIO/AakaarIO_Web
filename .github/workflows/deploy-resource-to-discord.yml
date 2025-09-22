@@ -1,0 +1,23 @@
+name: Deploy to Discord
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  send_zip_to_discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create ZIP file
+        run: zip -r repo.zip . -x ".git/*" ".github/*" "README.md"
+
+      - name: Send ZIP to Discord
+        uses: tsickel/discord-webhook@v2.4.0
+        with:
+          webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          message: "A new version of the repository has been deployed!"
+          filename: repo.zip
