@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 export default function LoginPage() {
+  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -79,7 +81,7 @@ const CodeIcon = ({ className }) => (
           </div>
           
           <div className="text-center space-y-4">
-            <h1 className="text-4xl md:text-5xl font-bold text-white">
+            <h1 className="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg">
               Create Without Limits
             </h1>
             <p className="text-gray-400 text-lg max-w-md mx-auto">
@@ -215,7 +217,7 @@ const CodeIcon = ({ className }) => (
               {/* Sign Up Link */}
               <p className="text-center text-gray-400 text-sm">
                 New to DevGenius AI?{' '}
-                <button onClick={() => {}} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">
+                <button onClick={() => navigate('/signup')} className="text-purple-400 hover:text-purple-300 font-medium transition-colors">
                   Start creating
                 </button>
               </p>
