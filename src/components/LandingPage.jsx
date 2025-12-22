@@ -158,23 +158,28 @@ const ChevronRightIcon = ({ className }) => (
 );
 
 // --- Main App Component (Renamed from LandingPage to App) ---
+
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeIndustry, setActiveIndustry] = useState('E-commerce');
   const [mounted, setMounted] = useState(false);
-const navigate = useNavigate();
+  const navigate = useNavigate();
   useEffect(() => {
     setMounted(true);
-    
+
     // Check the system preference on initial load
+
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     setDarkMode(prefersDark);
 
     // Inject Tailwind config for dark mode 'class' strategy
+
     if (typeof window !== 'undefined' && !document.getElementById('tailwind-dark-mode-config')) {
       const script = document.createElement('script');
       script.id = 'tailwind-dark-mode-config';
+
       // This config tells Tailwind to use the 'dark' class on the <html> tag
+
       script.innerHTML = `
         tailwind.config = {
           darkMode: 'class', // This is the crucial part
@@ -193,11 +198,11 @@ const navigate = useNavigate();
       const fontLink = document.createElement('link');
       fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
       fontLink.rel = "stylesheet";
-      
+
       if (!document.querySelector(`link[href="${fontLink.href}"]`)) {
         document.head.appendChild(fontLink);
       }
-      
+
       // Force Tailwind to re-process styles after config injection
       // This is a necessary hack for this playground environment
       setTimeout(() => {
@@ -300,7 +305,16 @@ const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-white transition-colors duration-500">
-      {/* Navbar */}
+
+  /* ==============================================================
+      NAVBAR
+      - Sticky top navigation
+      - Brand identity
+      - Primary navigation links
+      - Theme toggle (dark / light)
+      - Authentication entry points
+============================================================== */
+
       <motion.div
         initial={{ y: -100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -309,6 +323,11 @@ const navigate = useNavigate();
         <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90 transition-colors duration-500">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex h-16 items-center justify-between">
+
+       {/* ----------------------------------------------------------
+            Brand Logo & Name
+        ---------------------------------------------------------- */}
+
               <motion.div
                 className="flex items-center gap-3"
                 whileHover={{ scale: 1.05 }}
@@ -321,6 +340,11 @@ const navigate = useNavigate();
                   DevGenius AI
                 </span>
               </motion.div>
+
+
+       {/* ----------------------------------------------------------
+            Primary Navigation
+        ---------------------------------------------------------- */}
 
               <div className="hidden items-center gap-8 md:flex">
                 <a
@@ -349,6 +373,10 @@ const navigate = useNavigate();
                 </a>
               </div>
 
+        {/* ----------------------------------------------------------
+                    Action Buttons (Theme + Auth)
+        ---------------------------------------------------------- */}
+
               <div className="flex items-center gap-4">
                 <button
                   onClick={() => setDarkMode(!darkMode)}
@@ -361,6 +389,7 @@ const navigate = useNavigate();
                     <MoonIcon className="h-5 w-5 text-gray-700" />
                   )}
                 </button>
+
                 <button className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg">
                   Start Building
                 </button>
@@ -373,7 +402,15 @@ const navigate = useNavigate();
         </nav>
       </motion.div>
 
-      {/* Hero Section */}
+      {/* ==========================================================
+         HERO SECTION
+         - Primary value proposition
+         - AI website generation message
+         - Call-to-action buttons
+         - Live AI generation preview
+      ============================================================== */}
+
+
       <section className="overflow-hidden px-4 py-20 sm:px-6 sm:py-32 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
@@ -478,6 +515,7 @@ const navigate = useNavigate();
       </section>
 
       {/* Tech Stack Features */}
+
       <section
         id="features"
         className="bg-white px-4 py-20 transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
@@ -648,6 +686,7 @@ const navigate = useNavigate();
       </section>
 
       {/* Process Timeline */}
+      
       <section
         id="process"
         className="bg-white px-4 py-20 transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
