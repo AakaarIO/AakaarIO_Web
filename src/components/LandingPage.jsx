@@ -306,14 +306,14 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-white transition-colors duration-500">
 
-  /* ==============================================================
+  {/* ==============================================================
       NAVBAR
       - Sticky top navigation
       - Brand identity
       - Primary navigation links
       - Theme toggle (dark / light)
       - Authentication entry points
-============================================================== */
+============================================================== */}
 
       <motion.div
         initial={{ y: -100, opacity: 0 }}
