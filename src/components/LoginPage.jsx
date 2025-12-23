@@ -31,11 +31,47 @@ export default function LoginPage() {
      Handlers
   ------------------------------------------------------------------ */
 
-  const handleSignIn = (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault();
 
-    // TODO: Integrate authentication API
-    console.log('Sign in clicked');
+    // Validate form inputs
+    if (!email || !password) {
+      alert('Please fill in all fields');
+      return;
+    }
+
+    try {
+      // Create FormData object instead of JSON body
+      const formData = new FormData();
+      formData.append('email', email);
+      formData.append('password', password);
+      formData.append('rememberMe', rememberMe);
+
+      // POST request with FormData format
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        body: formData, // FormData instead of JSON.stringify
+        // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
+      });
+
+      if (!response.ok) {
+        throw new Error(`Login failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('Login successful:', data);
+
+      // Store auth token if provided
+      if (data.token) {
+        localStorage.setItem('authToken', data.token);
+      }
+
+      // Redirect to dashboard or home
+      navigate('/dashboard');
+    } catch (error) {
+      console.error('Sign in error:', error);
+      alert(`Sign in failed: ${error.message}`);
+    }
   };
 
   /* ------------------------------------------------------------------
