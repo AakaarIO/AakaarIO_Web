@@ -31,9 +31,58 @@ export default function SignUp() {
   });
 
   /* ----------------------------- Handlers ----------------------------- */
-  const handleCreateAccount = (e) => {
+  const handleCreateAccount = async (e) => {
     e.preventDefault();
-    console.log('Create account payload:', formData);
+
+    // Validate form inputs
+    if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
+      alert('Please fill in all fields');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      alert('Passwords do not match');
+      return;
+    }
+
+    if (!agreeToTerms) {
+      alert('Please agree to the Terms of Service and Privacy Policy');
+      return;
+    }
+
+    try {
+      // Create FormData object instead of JSON body
+      const form = new FormData();
+      form.append('fullName', formData.fullName);
+      form.append('email', formData.email);
+      form.append('password', formData.password);
+      form.append('confirmPassword', formData.confirmPassword);
+
+      // POST request with FormData format
+      const response = await fetch('/api/auth/signup', {
+        method: 'POST',
+        body: form, // FormData instead of JSON.stringify
+        // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
+      });
+
+      if (!response.ok) {
+        throw new Error(`Signup failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('Signup successful:', data);
+
+      // Store auth token if provided
+      if (data.token) {
+        localStorage.setItem('authToken', data.token);
+      }
+
+      // Redirect to dashboard or onboarding
+      navigate('/dashboard');
+    } catch (error) {
+      console.error('Signup error:', error);
+      alert(`Signup failed: ${error.message}`);
+    }
   };
 
   /* ----------------------------- Icons ----------------------------- */
