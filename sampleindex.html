@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Python Integration Base</title>
+</head>
+<body>
+    <h1>Simple Integration</h1>
+    
+    <input type="text" id="userInput" placeholder="Type something...">
+    <button onclick="sendData()">Send to Backend</button>
+
+    <p id="response"></p>
+
+    <script>
+        async function sendData() {
+            const input = document.getElementById('userInput').value;
+
+            // Using 'fetch' to talk to the /process route in app.py
+            const response = await fetch('/process', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_data: input })
+            });
+
+            const data = await response.json();
+            
+            // Display the result from Python on the screen
+            document.getElementById('response').innerText = data.message;
+        }
+    </script>
+</body>
+</html>
