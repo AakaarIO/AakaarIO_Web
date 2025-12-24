@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: Arial, sans-serif;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 12px;
+    text-align: left;
+  }
+  th {
+    background-color: #f4f4f4;
+    color: #333;
+  }
+  tr:nth-child(even) {
+    background-color: #fafafa;
+  }
+  /* Ensuring detailed columns don't get squashed */
+  .description-col {
+    width: 40%;
+  }
+  .committer-col {
+    width: 20%;
+  }
+</style>
+</head>
+<body>
+
+<h2>Git Commit History</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>Date (DDMMYYYY)</th>
+      <th>Time (24h)</th>
+      <th class="committer-col">Committer</th>
+      <th class="description-col">Description of Work Done</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>24122025</td>
+      <td>14:30</td>
+      <td><strong>John Doe</strong><br><small>john.doe@example.com</small></td>
+      <td>Integrated the <code>X1.py</code> script into the main branch. Resolved merge conflicts related to the automated testing suite and updated the local environment variables.</td>
+    </tr>
+    </tbody>
+</table>
+
+</body>
+</html>
