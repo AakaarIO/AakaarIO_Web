@@ -2,33 +2,8 @@ import React, { useState, useEffect } from 'react';
 // Import framer-motion for animations
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import Header from './Header';
 // --- Icon Components (Replaced lucide-react imports) ---
-
-const SunIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-  >
-    <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V18.75a.75.75 0 01.75-.75zM5.106 17.834a.75.75 0 001.06 1.06l1.591-1.59a.75.75 0 00-1.06-1.061l-1.591 1.59zM3 12a.75.75 0 01.75-.75h2.25a.75.75 0 010 1.5H3.75A.75.75 0 013 12zM6.166 5.106a.75.75 0 00-1.06 1.06l1.59 1.591a.75.75 0 101.061-1.06l-1.59-1.591z" />
-  </svg>
-);
-
-const MoonIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-  >
-    <path
-      fillRule="evenodd"
-      d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6.75a8.97 8.97 0 009 9 8.97 8.97 0 004.212-.69a.75.75 0 01.162.819A11.25 11.25 0 0112 21.75a11.25 11.25 0 01-11.25-11.25 11.25 11.25 0 019.528-9.812z"
-      clipRule="evenodd"
-    />
-  </svg>
-);
 
 const CodeIcon = ({ className }) => (
   <svg
@@ -163,60 +138,22 @@ export default function App() {
   const [darkMode, setDarkMode] = useState(false);
   const [activeIndustry, setActiveIndustry] = useState('E-commerce');
   const [mounted, setMounted] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const navigate = useNavigate();
   useEffect(() => {
     setMounted(true);
 
     // Check the system preference on initial load
-
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     setDarkMode(prefersDark);
 
-    // Inject Tailwind config for dark mode 'class' strategy
+    // Add default font
+    const fontLink = document.createElement('link');
+    fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
+    fontLink.rel = "stylesheet";
 
-    if (typeof window !== 'undefined' && !document.getElementById('tailwind-dark-mode-config')) {
-      const script = document.createElement('script');
-      script.id = 'tailwind-dark-mode-config';
-
-      // This config tells Tailwind to use the 'dark' class on the <html> tag
-
-      script.innerHTML = `
-        tailwind.config = {
-          darkMode: 'class', // This is the crucial part
-          theme: {
-            extend: {
-              fontFamily: {
-                'sans': ['Inter', 'sans-serif'], // Add a default font
-              },
-            }
-          }
-        }
-      `;
-      document.head.appendChild(script);
-
-      // Add default font
-      const fontLink = document.createElement('link');
-      fontLink.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
-      fontLink.rel = "stylesheet";
-
-      if (!document.querySelector(`link[href="${fontLink.href}"]`)) {
-        document.head.appendChild(fontLink);
-      }
-
-      // Force Tailwind to re-process styles after config injection
-      // This is a necessary hack for this playground environment
-      setTimeout(() => {
-        if (window.tailwind) {
-          const newStyle = document.createElement('style');
-          // Fix: Use a proper template literal (backticks) without escaping them
-          newStyle.innerHTML = `
-            @tailwind base;
-            @tailwind components;
-            @tailwind utilities;
-          `;
-          document.head.appendChild(newStyle);
-        }
-      }, 50); // Lowered delay to 50ms as requested
+    if (!document.querySelector(`link[href="${fontLink.href}"]`)) {
+      document.head.appendChild(fontLink);
     }
   }, []); // Empty dependency array, runs only once
 
@@ -306,101 +243,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-white transition-colors duration-500">
 
-  {/* ==============================================================
-      NAVBAR
-      - Sticky top navigation
-      - Brand identity
-      - Primary navigation links
-      - Theme toggle (dark / light)
-      - Authentication entry points
-============================================================== */}
-
-      <motion.div
-        initial={{ y: -100, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, ease: 'easeOut' }}
-      >
-        <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90 transition-colors duration-500">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex h-16 items-center justify-between">
-
-       {/* ----------------------------------------------------------
-            Brand Logo & Name
-        ---------------------------------------------------------- */}
-
-              <motion.div
-                className="flex items-center gap-3"
-                whileHover={{ scale: 1.05 }}
-                transition={{ duration: 0.2 }}
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-purple-600">
-                  <CodeIcon className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-xl font-bold text-gray-900 dark:text-white">
-                  DevGenius AI
-                </span>
-              </motion.div>
-
-
-       {/* ----------------------------------------------------------
-            Primary Navigation
-        ---------------------------------------------------------- */}
-
-              <div className="hidden items-center gap-8 md:flex">
-                <a
-                  href="#features"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                >
-                  Features
-                </a>
-                <a
-                  href="#inspiration"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                >
-                  Inspiration
-                </a>
-                <a
-                  href="#process"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                >
-                  Process
-                </a>
-                <a
-                  href="#testimonials"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
-                >
-                  Testimonials
-                </a>
-              </div>
-
-        {/* ----------------------------------------------------------
-                    Action Buttons (Theme + Auth)
-        ---------------------------------------------------------- */}
-
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => setDarkMode(!darkMode)}
-                  className="rounded-lg bg-gray-100 p-2 transition-all duration-300 hover:scale-110 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
-                  aria-label="Toggle theme"
-                >
-                  {darkMode ? (
-                    <SunIcon className="h-5 w-5 text-yellow-500" />
-                  ) : (
-                    <MoonIcon className="h-5 w-5 text-gray-700" />
-                  )}
-                </button>
-
-                <button className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg">
-                  Start Building
-                </button>
-                <button onClick={() => navigate('/login')} className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg">
-                  Login
-                </button>
-              </div>
-            </div>
-          </div>
-        </nav>
-      </motion.div>
+      <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={true} />
 
       {/* ==========================================================
          HERO SECTION
@@ -461,10 +304,43 @@ export default function App() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.6 }}
               >
-                <button className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-4 text-base font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl">
-                  Generate Your App
-                  <ChevronRightIcon className="h-5 w-5" />
-                </button>
+                <motion.button 
+                  onClick={() => {
+                    setIsGenerating(true);
+                    setTimeout(() => {
+                      navigate('/prompt-entry');
+                    }, 600);
+                  }}
+                  whileTap={{ scale: 0.95 }}
+                  className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-4 text-base font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl relative overflow-hidden group cursor-pointer"
+                >
+                  <motion.div
+                    initial={{ scale: 0, opacity: 1 }}
+                    animate={isGenerating ? { scale: 2, opacity: 0 } : { scale: 0, opacity: 1 }}
+                    transition={{ duration: 0.6 }}
+                    className="absolute inset-0 bg-white rounded-full"
+                  />
+                  <motion.span
+                    animate={isGenerating ? { opacity: 0 } : { opacity: 1 }}
+                    className="relative flex items-center gap-2"
+                  >
+                    Generate Your App
+                    <ChevronRightIcon className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+                  </motion.span>
+                  {isGenerating && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      className="absolute inset-0 flex items-center justify-center"
+                    >
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                      />
+                    </motion.div>
+                  )}
+                </motion.button>
                 <button className="rounded-full border border-gray-300 bg-white px-8 py-4 text-base font-semibold text-gray-900 transition-all duration-300 hover:scale-105 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700">
                   View Examples
                 </button>
