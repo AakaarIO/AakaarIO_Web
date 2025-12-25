@@ -1,147 +1,491 @@
-//import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Sparkles, Menu, X, LogOut, User, ChevronDown } from 'lucide-react';
+import Button from '@/components/ui/button.jsx';
+import { cn } from '@/lib/utils';
 
-const CodeIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <polyline points="16 18 22 12 16 6"></polyline>
-    <polyline points="8 6 2 12 8 18"></polyline>
-  </svg>
-);
+// --- Main Header Component ---
 
-const SunIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-  >
-    <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V18.75a.75.75 0 01.75-.75zM5.106 17.834a.75.75 0 001.06 1.06l1.591-1.59a.75.75 0 00-1.06-1.061l-1.591 1.59zM3 12a.75.75 0 01.75-.75h2.25a.75.75 0 010 1.5H3.75A.75.75 0 013 12zM6.166 5.106a.75.75 0 00-1.06 1.06l1.59 1.591a.75.75 0 101.061-1.06l-1.59-1.591z" />
-  </svg>
-);
-
-const MoonIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    className={className}
-  >
-    <path
-      fillRule="evenodd"
-      d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6.75a8.97 8.97 0 009 9 8.97 8.97 0 004.212-.69a.75.75 0 01.162.819A11.25 11.25 0 0112 21.75a11.25 11.25 0 01-11.25-11.25 11.25 11.25 0 019.528-9.812z"
-      clipRule="evenodd"
-    />
-  </svg>
-);
-
-export default function Header({ darkMode, setDarkMode, showNav = true }) {
+const FloatingHeader = () => {
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
+  const [templatesDropdownOpen, setTemplatesDropdownOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isActive = (path) => location.pathname === path;
+
+  // Handle scroll effect
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   return (
-    <motion.div
-      initial={{ y: -100, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-    >
-      <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90 transition-colors duration-500">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-16 items-center justify-between">
+    <>
+      {/* ==============================================================
+          FLOATING HEADER
+          - Sticky positioning with floating effect
+          - Glassmorphism background
+          - Animated on scroll
+          - Responsive design
+      ============================================================== */}
 
-            {/* Brand Logo & Name */}
-            <motion.button
-              onClick={() => navigate('/')}
-              className="flex items-center gap-3 group transition-transform hover:scale-105 cursor-pointer"
-              whileHover={{ scale: 1.05 }}
-            >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-purple-600">
-                <CodeIcon className="h-5 w-5 text-white" />
+      <motion.header
+        initial={{ y: -100, opacity: 0 }}
+        animate={{ y: 0, opacity: 2 }}
+        transition={{ duration: 0.6 }}
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-7xl"
+      >
+        <motion.div
+          animate={{
+            backdropFilter: scrolled ? 'blur(30px)' : 'blur(20px)',
+          }}
+          className={`rounded-3xl border transition-all duration-300 ${
+            scrolled
+              ? 'bg-gray-900/80 border-gray-600/40 shadow-2xl'
+              : 'bg-gray-900/60 border-gray-600/30 shadow-lg'
+          }`}
+        >
+          <div className="px-10 py-5 flex items-center justify-between">
+            
+            {/* ----------------------------------------------------------
+                Brand Logo & Name
+            ---------------------------------------------------------- */}
+            
+            <Link to="/" className="flex items-center gap-3 group">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center transition-transform group-hover:scale-110 shadow-lg">
+                <Sparkles className="w-7 h-7 text-white" />
               </div>
-              <span className="text-xl font-bold text-gray-900 dark:text-white">
-                DevGenius AI
+              <span className="text-2xl font-bold">
+                <span className="text-white">Intelli</span>
+                <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                  Canva
+                </span>
               </span>
-            </motion.button>
+            </Link>
 
-            {/* Navigation Links */}
-            {showNav && (
-              <div className="hidden items-center gap-8 md:flex">
-                <a
-                  href="#features"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white cursor-pointer"
-                >
-                  Features
-                </a>
-                <a
-                  href="#inspiration"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white cursor-pointer"
-                >
-                  Inspiration
-                </a>
-                <a
-                  href="#process"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white cursor-pointer"
-                >
-                  Process
-                </a>
-                <a
-                  href="#testimonials"
-                  className="text-sm font-medium text-gray-600 transition-colors duration-300 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white cursor-pointer"
-                >
-                  Testimonials
-                </a>
-              </div>
-            )}
-
-            {/* Action Buttons (Theme + Auth) */}
-            <div className="flex items-center gap-4">
-              <motion.button
-                onClick={() => setDarkMode(!darkMode)}
-                className="rounded-lg bg-gray-100 p-2 transition-all duration-300 hover:scale-110 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 cursor-pointer"
-                aria-label="Toggle theme"
-                whileHover={{ scale: 1.1 }}
+            {/* ----------------------------------------------------------
+                Desktop Navigation
+            ---------------------------------------------------------- */}
+            
+            <nav className="hidden lg:flex items-center gap-3">
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
               >
-                {darkMode ? (
-                  <SunIcon className="h-5 w-5 text-yellow-500" />
-                ) : (
-                  <MoonIcon className="h-5 w-5 text-gray-700" />
-                )}
-              </motion.button>
+                <Link
+                  to="/features"
+                  className={cn(
+                    "nav-item-glow flex items-center gap-2 px-4 py-2.5 text-base text-white/80 hover:text-white transition-all duration-300 rounded-full hover:bg-white/10 relative overflow-hidden group",
+                    isActive('/features')
+                      ? 'text-white bg-white/15'
+                      : ''
+                  )}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative">Features</span>
+                </Link>
+              </motion.div>
 
-              {showNav && (
-                <>
-                  <motion.button 
-                    onClick={() => navigate('/prompt-entry')}
-                    className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg cursor-pointer"
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                  >
-                    Start Building
-                  </motion.button>
-                  <motion.button 
-                    onClick={() => navigate('/login')}
-                    className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg cursor-pointer"
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                  >
-                    Login
-                  </motion.button>
-                </>
-              )}
+              {/* Tools Dropdown */}
+              <div className="relative">
+                <motion.button
+                  onClick={() => {
+                    setToolsDropdownOpen(!toolsDropdownOpen);
+                    setTemplatesDropdownOpen(false);
+                  }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className={cn(
+                    "nav-item-glow flex items-center gap-1 px-4 py-2.5 text-base text-white/80 hover:text-white transition-all duration-300 rounded-full hover:bg-white/10 relative overflow-hidden group",
+                    toolsDropdownOpen
+                      ? 'text-white bg-white/15'
+                      : ''
+                  )}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative flex items-center gap-2">
+                    Tools
+                    <motion.div
+                      animate={{ rotate: toolsDropdownOpen ? 180 : 0 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </motion.div>
+                  </span>
+                </motion.button>
+                
+                <AnimatePresence>
+                  {toolsDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      className="absolute top-full mt-3 left-0 w-56 rounded-xl bg-gray-900/95 backdrop-blur-xl border border-gray-700/50 shadow-2xl overflow-hidden"
+                    >
+                      <div className="py-3">
+                        <motion.button
+                          onClick={() => {
+                            navigate('/editor');
+                            setToolsDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          AI Editor
+                        </motion.button>
+                        <motion.button
+                          onClick={() => {
+                            navigate('/generator');
+                            setToolsDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          Code Generator
+                        </motion.button>
+                        <motion.button
+                          onClick={() => {
+                            navigate('/designer');
+                            setToolsDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          Design System
+                        </motion.button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Templates Dropdown */}
+              <div className="relative">
+                <motion.button
+                  onClick={() => {
+                    setTemplatesDropdownOpen(!templatesDropdownOpen);
+                    setToolsDropdownOpen(false);
+                  }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className={cn(
+                    "nav-item-glow flex items-center gap-1 px-4 py-2.5 text-base text-white/80 hover:text-white transition-all duration-300 rounded-full hover:bg-white/10 relative overflow-hidden group",
+                    templatesDropdownOpen
+                      ? 'text-white bg-white/15'
+                      : ''
+                  )}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative flex items-center gap-2">
+                    Templates
+                    <motion.div
+                      animate={{ rotate: templatesDropdownOpen ? 180 : 0 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </motion.div>
+                  </span>
+                </motion.button>
+                
+                <AnimatePresence>
+                  {templatesDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 10 }}
+                      className="absolute top-full mt-3 left-0 w-56 rounded-xl bg-gray-900/95 backdrop-blur-xl border border-gray-700/50 shadow-2xl overflow-hidden"
+                    >
+                      <div className="py-3">
+                        <motion.button
+                          onClick={() => {
+                            navigate('/templates/saas');
+                            setTemplatesDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          SaaS Templates
+                        </motion.button>
+                        <motion.button
+                          onClick={() => {
+                            navigate('/templates/ecommerce');
+                            setTemplatesDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          E-commerce
+                        </motion.button>
+                        <motion.button
+                          onClick={() => {
+                            navigate('/templates/portfolio');
+                            setTemplatesDropdownOpen(false);
+                          }}
+                          whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                        >
+                          Portfolio
+                        </motion.button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Link
+                  to="/pricing"
+                  className={cn(
+                    "nav-item-glow flex items-center gap-2 px-4 py-2.5 text-base text-white/80 hover:text-white transition-all duration-300 rounded-full hover:bg-white/10 relative overflow-hidden group",
+                    isActive('/pricing')
+                      ? 'text-white bg-white/15'
+                      : ''
+                  )}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative">Pricing</span>
+                </Link>
+              </motion.div>
+
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Link
+                  to="/gallery"
+                  className={cn(
+                    "nav-item-glow flex items-center gap-2 px-4 py-2.5 text-base text-white/80 hover:text-white transition-all duration-300 rounded-full hover:bg-white/10 relative overflow-hidden group",
+                    isActive('/gallery')
+                      ? 'text-white bg-white/15'
+                      : ''
+                  )}
+                >
+                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative">Gallery</span>
+                </Link>
+              </motion.div>
+            </nav>
+
+            {/* ----------------------------------------------------------
+                Action Buttons
+            ---------------------------------------------------------- */}
+            
+            <div className="hidden lg:flex items-center gap-4">
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Button
+                  onClick={() => navigate('/login')}
+                  variant="glass"
+                  size="default"
+                  className="px-7 py-3 rounded-2xl font-semibold text-base"
+                >
+                  Sign In
+                </Button>
+              </motion.div>
+              <motion.div
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+              >
+                <Button
+                  onClick={() => navigate('/prompt-entry')}
+                  variant="hero"
+                  size="default"
+                  className="px-7 py-3 rounded-2xl font-semibold text-base"
+                >
+                  Get Started
+                </Button>
+              </motion.div>
             </div>
+
+            {/* ----------------------------------------------------------
+                Mobile Menu Button
+            ---------------------------------------------------------- */}
+            
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2.5 rounded-lg text-gray-300 hover:text-white hover:bg-white/5 transition-all"
+            >
+              {mobileMenuOpen ? (
+                <X className="w-7 h-7" />
+              ) : (
+                <Menu className="w-7 h-7" />
+              )}
+            </button>
           </div>
-        </div>
-      </nav>
-    </motion.div>
+
+          {/* ----------------------------------------------------------
+              Mobile Menu
+          ---------------------------------------------------------- */}
+          
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="lg:hidden border-t border-gray-700/50 overflow-hidden"
+              >
+                <nav className="px-6 py-5 space-y-3">
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Home
+                    </Button>
+                  </motion.div>
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/features");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/features") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/features")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Features
+                    </Button>
+                  </motion.div>
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/editor");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/editor") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/editor")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Tools
+                    </Button>
+                  </motion.div>
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/templates");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/templates") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/templates")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Templates
+                    </Button>
+                  </motion.div>
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/pricing");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/pricing") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/pricing")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Pricing
+                    </Button>
+                  </motion.div>
+                  <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
+                    <Button
+                      onClick={() => {
+                        navigate("/gallery");
+                        setMobileMenuOpen(false);
+                      }}
+                      variant={isActive("/gallery") ? "ghost" : "ghost"}
+                      className={cn(
+                        "w-full justify-start text-base transition-colors py-3",
+                        isActive("/gallery")
+                          ? "text-white font-medium bg-white/10"
+                          : "text-gray-300 hover:text-white hover:bg-white/5"
+                      )}
+                    >
+                      Gallery
+                    </Button>
+                  </motion.div>
+                  <div className="pt-5 space-y-3 border-t border-gray-700/50">
+                    <motion.div
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <Button
+                        onClick={() => {
+                          navigate('/login');
+                          setMobileMenuOpen(false);
+                        }}
+                        variant="glass"
+                        size="default"
+                        className="w-full px-5 py-3.5 rounded-2xl font-semibold text-base"
+                      >
+                        Sign In
+                      </Button>
+                    </motion.div>
+                    <motion.div
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <Button
+                        onClick={() => {
+                          navigate('/prompt-entry');
+                          setMobileMenuOpen(false);
+                        }}
+                        variant="hero"
+                        size="default"
+                        className="w-full px-5 py-3.5 rounded-2xl font-semibold text-base"
+                      >
+                        Get Started
+                      </Button>
+                    </motion.div>
+                  </div>
+                </nav>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </motion.header>
+
+      {/* Spacer to prevent content from going under header */}
+      <div className="h-20"></div>
+    </>
   );
-}
+};
+
+export default FloatingHeader;
