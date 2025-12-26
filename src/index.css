@@ -35,6 +35,12 @@
 
     --radius: 0.75rem;
 
+    /* Navbar background - NEW */
+    --navbar-bg: 220 20% 10%;
+    --navbar-bg-scrolled: 190 80% 25%;
+    --navbar-border: 190 100% 50%;
+    --navbar-shadow: 0 10px 40px hsl(190 100% 50% / 0.2);
+
     /* Custom design tokens */
     --glow-primary: 0 0 40px hsl(190 100% 50% / 0.3);
     --glow-accent: 0 0 40px hsl(280 70% 60% / 0.25);
@@ -84,6 +90,12 @@
     --input: 220 10% 88%;
     --ring: 190 90% 40%;
 
+    /* Navbar background light theme */
+    --navbar-bg: 260 70% 30%;
+    --navbar-bg-scrolled: 190 80% 85%;
+    --navbar-border: 190 90% 40%;
+    --navbar-shadow: 0 10px 40px hsl(190 90% 40% / 0.15);
+
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 220 20% 20%;
     --sidebar-primary: 190 90% 40%;
@@ -112,8 +124,10 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
     font-family: 'Inter', sans-serif;
+    @apply antialiased;
   }
 
   h1, h2, h3, h4, h5, h6 {
@@ -151,6 +165,19 @@
 
   .bg-gradient-card {
     background-image: var(--gradient-card);
+  }
+
+  /* Navbar utilities */
+  .navbar-bg {
+    background-color: hsl(var(--navbar-bg));
+  }
+
+  .navbar-shadow {
+    box-shadow: var(--navbar-shadow);
+  }
+
+  .navbar-border {
+    border-color: hsl(var(--navbar-border) / 0.3);
   }
 
   .glass {
