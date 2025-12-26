@@ -38,34 +38,34 @@ const FloatingHeader = () => {
       ============================================================== */}
 
       <motion.header
-        initial={{ y: -100, opacity: 0 }}
+        initial={{ y: -100, opacity: 10 }}
         animate={{ y: 0, opacity: 2 }}
         transition={{ duration: 0.6 }}
         className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-7xl"
       >
         <motion.div
           animate={{
-            backdropFilter: scrolled ? 'blur(30px)' : 'blur(20px)',
+            backdropFilter: scrolled ? 'blur(8px)' : 'blur(10px)',
           }}
-          className={`rounded-3xl border transition-all duration-300 ${
+          className={`rounded-4xl border transition-all duration-300  ${
             scrolled
-              ? 'bg-gray-900/80 border-gray-600/40 shadow-2xl'
-              : 'bg-gray-900/60 border-gray-600/30 shadow-lg'
+              ? 'shadow-2xl bg-blue-500/20 border-blue-500/20'
+              : 'shadow-lg bg-gray-900/80 border-gray-600/30'
           }`}
         >
-          <div className="px-10 py-5 flex items-center justify-between">
+          <div className="flex justify-between items-center px-10 py-5">
             
             {/* ----------------------------------------------------------
                 Brand Logo & Name
             ---------------------------------------------------------- */}
             
-            <Link to="/" className="flex items-center gap-3 group">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center transition-transform group-hover:scale-110 shadow-lg">
+            <Link to="/" className="flex gap-3 items-center group">
+              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
                 <Sparkles className="w-7 h-7 text-white" />
               </div>
               <span className="text-2xl font-bold">
                 <span className="text-white">Intelli</span>
-                <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
                   Canva
                 </span>
               </span>
@@ -75,7 +75,7 @@ const FloatingHeader = () => {
                 Desktop Navigation
             ---------------------------------------------------------- */}
             
-            <nav className="hidden lg:flex items-center gap-3">
+            <nav className="hidden gap-3 items-center lg:flex">
               <motion.div
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
@@ -89,7 +89,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Features</span>
                 </Link>
               </motion.div>
@@ -110,8 +110,8 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <span className="relative flex items-center gap-2">
+                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="flex relative gap-2 items-center">
                     Tools
                     <motion.div
                       animate={{ rotate: toolsDropdownOpen ? 180 : 0 }}
@@ -128,7 +128,7 @@ const FloatingHeader = () => {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="absolute top-full mt-3 left-0 w-56 rounded-xl bg-gray-900/95 backdrop-blur-xl border border-gray-700/50 shadow-2xl overflow-hidden"
+                      className="overflow-hidden absolute left-0 top-full mt-3 w-56 rounded-xl border shadow-2xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -137,7 +137,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           AI Editor
                         </motion.button>
@@ -147,7 +147,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           Code Generator
                         </motion.button>
@@ -157,7 +157,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           Design System
                         </motion.button>
@@ -183,8 +183,8 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <span className="relative flex items-center gap-2">
+                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="flex relative gap-2 items-center">
                     Templates
                     <motion.div
                       animate={{ rotate: templatesDropdownOpen ? 180 : 0 }}
@@ -201,7 +201,7 @@ const FloatingHeader = () => {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="absolute top-full mt-3 left-0 w-56 rounded-xl bg-gray-900/95 backdrop-blur-xl border border-gray-700/50 shadow-2xl overflow-hidden"
+                      className="overflow-hidden absolute left-0 top-full mt-3 w-56 rounded-xl border shadow-2xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -210,7 +210,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           SaaS Templates
                         </motion.button>
@@ -220,7 +220,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           E-commerce
                         </motion.button>
@@ -230,7 +230,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="w-full px-5 py-3 text-left text-base text-gray-300 transition-all"
+                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
                         >
                           Portfolio
                         </motion.button>
@@ -253,7 +253,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Pricing</span>
                 </Link>
               </motion.div>
@@ -271,7 +271,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Gallery</span>
                 </Link>
               </motion.div>
@@ -281,7 +281,7 @@ const FloatingHeader = () => {
                 Action Buttons
             ---------------------------------------------------------- */}
             
-            <div className="hidden lg:flex items-center gap-4">
+            <div className="hidden gap-4 items-center lg:flex">
               <motion.div
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
@@ -290,7 +290,7 @@ const FloatingHeader = () => {
                   onClick={() => navigate('/login')}
                   variant="glass"
                   size="default"
-                  className="px-7 py-3 rounded-2xl font-semibold text-base"
+                  className="px-7 py-3 text-base font-semibold rounded-2xl"
                 >
                   Sign In
                 </Button>
@@ -303,7 +303,7 @@ const FloatingHeader = () => {
                   onClick={() => navigate('/prompt-entry')}
                   variant="hero"
                   size="default"
-                  className="px-7 py-3 rounded-2xl font-semibold text-base"
+                  className="px-7 py-3 text-base font-semibold rounded-2xl"
                 >
                   Get Started
                 </Button>
@@ -336,7 +336,7 @@ const FloatingHeader = () => {
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                className="lg:hidden border-t border-gray-700/50 overflow-hidden"
+                className="overflow-hidden border-t lg:hidden border-gray-700/50"
               >
                 <nav className="px-6 py-5 space-y-3">
                   <motion.div whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}>
@@ -347,9 +347,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >
@@ -364,9 +364,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/features") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/features")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >
@@ -381,9 +381,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/editor") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/editor")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >
@@ -398,9 +398,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/templates") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/templates")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >
@@ -415,9 +415,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/pricing") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/pricing")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >
@@ -432,9 +432,9 @@ const FloatingHeader = () => {
                       }}
                       variant={isActive("/gallery") ? "ghost" : "ghost"}
                       className={cn(
-                        "w-full justify-start text-base transition-colors py-3",
+                        "justify-start py-3 w-full text-base transition-colors",
                         isActive("/gallery")
-                          ? "text-white font-medium bg-white/10"
+                          ? "font-medium text-white bg-white/10"
                           : "text-gray-300 hover:text-white hover:bg-white/5"
                       )}
                     >

@@ -12,7 +12,7 @@
  */
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function SignUp() {
@@ -85,23 +85,6 @@ export default function SignUp() {
     }
   };
 
-  /* ----------------------------- Icons ----------------------------- */
-  const CodeIcon = ({ className }) => (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <polyline points="16 18 22 12 16 6" />
-      <polyline points="8 6 2 12 8 18" />
-    </svg>
-  );
-
   /* ----------------------------- Render ----------------------------- */
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#1a0b2e] via-[#2d1b4e] to-[#1a0b2e] flex items-center justify-center p-6">
@@ -168,11 +151,16 @@ export default function SignUp() {
           <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
-                <CodeIcon className="h-5 w-5 text-white" />
+            <div className="flex items-center gap-3 mb-8 group cursor-pointer" onClick={() => navigate('/')}>
+              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
+                <Sparkles className="w-7 h-7 text-white" />
               </div>
-              <span className="text-white text-xl font-semibold">DevGenius AI</span>
+              <span className="text-2xl font-bold">
+                <span className="text-white">Intelli</span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
+                  Canva
+                </span>
+              </span>
             </div>
 
             {/* Header */}
@@ -215,7 +203,7 @@ export default function SignUp() {
                   onChange={(e) =>
                     setFormData({ ...formData, email: e.target.value })
                   }
-                  placeholder="creator@devgeniusai.com"
+                  placeholder="creator@intellicanva.com"
                   className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
                 />
               </div>
@@ -296,12 +284,11 @@ export default function SignUp() {
                 <ArrowRight size={20} />
               </button>
 
-              {/* Footer */}
-              <p className="text-center text-gray-400 text-sm">
+              <p className="text-gray-400 text-sm text-center">
                 Already have an account?{' '}
                 <span
                   onClick={() => navigate('/login')}
-                  className="text-purple-400 hover:text-purple-300 cursor-pointer font-medium"
+                  className="font-medium text-purple-400 cursor-pointer hover:text-purple-300"
                 >
                   Sign in
                 </span>
