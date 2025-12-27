@@ -1,7 +1,21 @@
+/**
+ * PromptEntry.jsx
+ * ----------------------------------------
+ * Page for entering AI prompts to generate content.
+ * Handles prompt input and generation trigger.
+ * 
+ * Tech Stack:
+ * - React
+ * - Tailwind CSS
+ * - react-router-dom
+ * - lucide-react icons
+ */
+
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
-import Header from '../components/Header';
+import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
+import { useNavigate } from 'react-router-dom'; // Import useNavigate
+import Header from '../../components/common/Header/Header';
+import Footer from '../../components/common/Footer/Footer';
 
 // --- Icon Components ---
 
@@ -381,64 +395,65 @@ export default function PromptEntry() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-white transition-colors duration-500">
+    <div className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white">
       
       <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={false} />
 
-      {/* ==============================================================
-          BACKGROUND EFFECTS
-          - Animated gradient blobs for visual interest
-          - Creates depth and modern aesthetic
-      ============================================================== */}
-      
-      <div className="absolute inset-0 overflow-hidden">
-        <motion.div
-          animate={{ 
-            x: [0, 80, 0],
-            y: [0, -50, 0],
-            scale: [1, 1.2, 1]
-          }}
-          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-500/20 to-purple-600/10 blur-3xl"
-        />
-        <motion.div
-          animate={{ 
-            x: [0, -60, 0],
-            y: [0, 60, 0],
-            scale: [1.2, 1, 1.2]
-          }}
-          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-purple-600/20 to-blue-500/10 blur-3xl"
-        />
-      </div>
+      <main className="flex-grow">
+        {/* ==============================================================
+            BACKGROUND EFFECTS
+            - Animated gradient blobs for visual interest
+            - Creates depth and modern aesthetic
+        ============================================================== */}
+        
+        <div className="overflow-hidden absolute inset-0">
+          <motion.div
+            animate={{ 
+              x: [0, 80, 0],
+              y: [0, -50, 0],
+              scale: [1, 1.2, 1]
+            }}
+            transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-500/20 to-purple-600/10 blur-3xl"
+          />
+          <motion.div
+            animate={{ 
+              x: [0, -60, 0],
+              y: [0, 60, 0],
+              scale: [1.2, 1, 1.2]
+            }}
+            transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-purple-600/20 to-blue-500/10 blur-3xl"
+          />
+        </div>
 
-      {/* ==============================================================
-          MAIN CONTENT
-          - Prompt input or template selection
-          - AI-powered creation interface
-      ============================================================== */}
+        {/* ==============================================================
+            MAIN CONTENT
+            - Prompt input or template selection
+            - AI-powered creation interface
+        ============================================================== */}
 
-      <div className="relative z-10 flex flex-col items-center px-6 py-8">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="w-full max-w-4xl"
-        >
+        <div className="flex relative z-10 flex-col items-center px-6 py-8">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="w-full max-w-4xl"
+          >
           
           {/* ----------------------------------------------------------
               Title Section
           ---------------------------------------------------------- */}
           
-          <div className="text-center mb-8">
+          <div className="mb-8 text-center">
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2 }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-100 dark:bg-blue-900/30 mb-6"
+              className="inline-flex gap-2 items-center px-4 py-2 mb-6 bg-blue-100 rounded-full dark:bg-blue-900/30"
             >
-              <Wand2Icon className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              <span className="text-sm text-blue-600 dark:text-blue-400 font-medium">
+              <Wand2Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
                 AI-Powered Design
               </span>
             </motion.div>
@@ -447,10 +462,10 @@ export default function PromptEntry() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
-              className="text-4xl md:text-5xl font-bold mb-4 text-gray-900 dark:text-white"
+              className="mb-4 text-4xl font-bold text-gray-900 md:text-5xl dark:text-white"
             >
               What would you like to{' '}
-              <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
                 create
               </span>
               ?
@@ -460,7 +475,7 @@ export default function PromptEntry() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}
-              className="text-gray-600 dark:text-gray-300 text-lg"
+              className="text-lg text-gray-600 dark:text-gray-300"
             >
               Describe your idea or choose a template to get started
             </motion.p>
@@ -476,7 +491,7 @@ export default function PromptEntry() {
             transition={{ delay: 0.45 }}
             className="flex justify-center mb-6"
           >
-            <div className="inline-flex p-1 rounded-xl bg-white/50 backdrop-blur-md dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+            <div className="inline-flex p-1 rounded-xl border border-gray-200 backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
               <button
                 onClick={() => setActiveTab("prompt")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
@@ -485,7 +500,7 @@ export default function PromptEntry() {
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                <Wand2Icon className="w-4 h-4 inline-block mr-2" />
+                <Wand2Icon className="inline-block mr-2 w-4 h-4" />
                 Describe Your Idea
               </button>
               <button
@@ -496,7 +511,7 @@ export default function PromptEntry() {
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                <LayoutDashboardIcon className="w-4 h-4 inline-block mr-2" />
+                <LayoutDashboardIcon className="inline-block mr-2 w-4 h-4" />
                 Choose Template
               </button>
             </div>
@@ -524,8 +539,8 @@ export default function PromptEntry() {
               >
                 
                 {/* Prompt Input */}
-                <div className="relative max-w-2xl mx-auto">
-                  <div className="bg-white/50 backdrop-blur-md dark:bg-gray-800/50 rounded-2xl p-2 border border-gray-200 dark:border-gray-700 shadow-lg">
+                <div className="relative mx-auto max-w-2xl">
+                  <div className="p-2 rounded-2xl border border-gray-200 shadow-lg backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
                     <textarea
                       value={prompt}
                       onChange={(e) => {
@@ -537,7 +552,7 @@ export default function PromptEntry() {
                       className="w-full min-h-[140px] bg-transparent border-0 resize-none text-base placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-0 p-4 text-gray-900 dark:text-white"
                       aria-label="Describe your design idea"
                     />
-                    <div className="flex items-center justify-between pt-2 px-2">
+                    <div className="flex justify-between items-center px-2 pt-2">
                       <span className="text-xs text-gray-500 dark:text-gray-400">
                         Ctrl+Enter to continue (Shift+Enter for new line)
                       </span>
@@ -555,12 +570,12 @@ export default function PromptEntry() {
                 </div>
 
                 {/* Suggestions */}
-                <div className="mt-8 max-w-2xl mx-auto">
-                  <div className="flex items-center gap-2 mb-4 text-gray-600 dark:text-gray-400">
+                <div className="mx-auto mt-8 max-w-2xl">
+                  <div className="flex gap-2 items-center mb-4 text-gray-600 dark:text-gray-400">
                     <LightbulbIcon className="w-4 h-4" />
                     <span className="text-sm">Try one of these ideas</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {suggestions.map((suggestion, index) => (
                       <motion.button
                         key={index}
@@ -568,7 +583,7 @@ export default function PromptEntry() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 + index * 0.05 }}
                         onClick={() => setPrompt(suggestion)}
-                        className="text-left p-4 rounded-xl bg-white/50 backdrop-blur-md dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                        className="p-4 text-sm text-left text-gray-600 rounded-xl border border-gray-200 backdrop-blur-md transition-all bg-white/50 dark:bg-gray-800/50 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                       >
                         {suggestion}
                       </motion.button>
@@ -593,7 +608,7 @@ export default function PromptEntry() {
               >
                 
                 {/* Template Gallery */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <div className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4">
                   {templates.map((template, index) => (
                     <motion.button
                       key={template.id}
@@ -611,7 +626,7 @@ export default function PromptEntry() {
                         <motion.div
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
-                          className="absolute top-3 right-3 w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center"
+                          className="flex absolute top-3 right-3 justify-center items-center w-6 h-6 bg-blue-600 rounded-full"
                         >
                           <CheckIcon className="w-4 h-4 text-white" />
                         </motion.div>
@@ -619,7 +634,7 @@ export default function PromptEntry() {
                       <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${template.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
                         <template.icon className="w-6 h-6 text-white" />
                       </div>
-                      <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
+                      <h3 className="mb-1 font-semibold text-gray-900 dark:text-white">
                         {template.name}
                       </h3>
                       <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
@@ -636,11 +651,11 @@ export default function PromptEntry() {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="bg-white/50 backdrop-blur-md dark:bg-gray-800/50 rounded-2xl p-6 border border-blue-500/50 dark:border-blue-500/30 max-w-2xl mx-auto"
+                      className="p-6 mx-auto max-w-2xl rounded-2xl border backdrop-blur-md bg-white/50 dark:bg-gray-800/50 border-blue-500/50 dark:border-blue-500/30"
                     >
-                      <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="flex gap-4 justify-between items-start mb-4">
                         <div>
-                          <h3 className="font-semibold text-lg mb-1 text-gray-900 dark:text-white">
+                          <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">
                             {templates.find(t => t.id === selectedTemplate)?.name} Template
                           </h3>
                           <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -648,8 +663,8 @@ export default function PromptEntry() {
                           </p>
                         </div>
                       </div>
-                      <div className="bg-gray-100 dark:bg-gray-900/50 rounded-xl p-4 mb-4">
-                        <p className="text-sm text-gray-700 dark:text-gray-300 italic">"{prompt}"</p>
+                      <div className="p-4 mb-4 bg-gray-100 rounded-xl dark:bg-gray-900/50">
+                        <p className="text-sm italic text-gray-700 dark:text-gray-300">"{prompt}"</p>
                       </div>
                       <div className="flex justify-end">
                         <button 
@@ -669,7 +684,7 @@ export default function PromptEntry() {
                   <motion.p
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="text-center text-gray-600 dark:text-gray-400 text-sm mt-4"
+                    className="mt-4 text-sm text-center text-gray-600 dark:text-gray-400"
                   >
                     Select a template to preview and customize
                   </motion.p>
@@ -679,6 +694,8 @@ export default function PromptEntry() {
           </AnimatePresence>
         </motion.div>
       </div>
+      </main>
+      <Footer />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * LoginPage.jsx
  * ------------------------------------------------------------------
- * Login page for DevGenius AI.
+ * Login page for IntelliCanva.
  * Handles user authentication UI and login form state.
  *
  * Tech Stack:
@@ -15,7 +15,9 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+
 export default function LoginPage() {
+  const darkMode = true;
   const navigate = useNavigate();
 
   /* ------------------------------------------------------------------
@@ -79,8 +81,9 @@ export default function LoginPage() {
   ------------------------------------------------------------------ */
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#1a0b2e] via-[#2d1b4e] to-[#1a0b2e] flex items-center justify-center p-4">
-      <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
+    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+      <main className="flex flex-grow items-center justify-center p-4 py-24">
+        <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ==============================================================
             LEFT SECTION — Brand Visual / Messaging
@@ -253,11 +256,11 @@ export default function LoginPage() {
                   Start creating
                 </span>
               </p>
-
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      </main>
 
       {/* Animation Keyframes */}
       <style>{`
