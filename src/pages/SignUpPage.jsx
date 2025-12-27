@@ -1,7 +1,7 @@
 /**
  * SignUp.jsx
  * ----------------------------------------
- * Sign-up page for DevGenius AI.
+ * Sign-up page for IntelliCanva.
  * Handles new user registration UI and form state.
  * 
  * Tech Stack:
@@ -15,7 +15,8 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
-export default function SignUp() {
+export default function SignUpPage() {
+  const darkMode = true;
   const navigate = useNavigate();
 
   /* ----------------------------- State ----------------------------- */
@@ -87,24 +88,25 @@ export default function SignUp() {
 
   /* ----------------------------- Render ----------------------------- */
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#1a0b2e] via-[#2d1b4e] to-[#1a0b2e] flex items-center justify-center p-6">
-      <div className="w-full max-w-6xl grid md:grid-cols-2 gap-12 items-center">
+    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+      <main className="flex flex-grow items-center justify-center p-6 py-24">
+        <div className="grid gap-12 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ------------------------------------------------------------------
             LEFT SECTION
         ------------------------------------------------------------------ */}
-        <div className="flex flex-col items-center justify-center space-y-8">
-          <div className="relative w-full max-w-md aspect-square flex items-center justify-center">
+        <div className="flex flex-col justify-center items-center space-y-8">
+          <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
             <div className="relative w-96 h-96">
               <div className="absolute inset-0 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-cyan-400 rounded-full opacity-20 blur-3xl animate-pulse"></div>
-              <div className="absolute inset-8 bg-gradient-conic from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl"></div>
+              <div className="absolute inset-8 from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl bg-gradient-conic"></div>
 
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="flex absolute inset-0 justify-center items-center">
                 <div className="relative w-80 h-80">
                   {[...Array(8)].map((_, i) => (
                     <div
                       key={i}
-                      className="absolute inset-0 border-2 border-purple-400/30 rounded-full"
+                      className="absolute inset-0 rounded-full border-2 border-purple-400/30"
                       style={{
                         transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
                         borderColor: `rgba(${168 + i * 10}, ${85 + i * 20}, ${247 - i * 10}, ${0.3 - i * 0.03})`,
@@ -112,9 +114,9 @@ export default function SignUp() {
                     />
                   ))}
 
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full blur-xl opacity-80"></div>
-                    <div className="absolute w-20 h-20 bg-white rounded-full blur-md opacity-60"></div>
+                  <div className="flex absolute inset-0 justify-center items-center">
+                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full opacity-80 blur-xl"></div>
+                    <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md"></div>
                   </div>
 
                   {[...Array(12)].map((_, i) => (
@@ -134,11 +136,11 @@ export default function SignUp() {
             </div>
           </div>
 
-          <div className="text-center space-y-4">
-            <h1 className="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg">
+          <div className="space-y-4 text-center">
+            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg md:text-5xl">
                Imagine It. Prompt It. Publish It.
             </h1>
-            <p className="text-gray-400 text-lg max-w-md mx-auto">
+            <p className="mx-auto max-w-md text-lg text-gray-400">
               Describe your idea in plain language and watch AI design, structure, and launch your website instantly.
             </p>
           </div>
@@ -147,11 +149,11 @@ export default function SignUp() {
         {/* ------------------------------------------------------------------
             RIGHT SECTION
         ------------------------------------------------------------------ */}
-        <div className="w-full max-w-md mx-auto">
+        <div className="mx-auto w-full max-w-md">
           <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex items-center gap-3 mb-8 group cursor-pointer" onClick={() => navigate('/')}>
+            <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
               <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
                 <Sparkles className="w-7 h-7 text-white" />
               </div>
@@ -165,7 +167,7 @@ export default function SignUp() {
 
             {/* Header */}
             <div className="mb-8">
-              <h2 className="text-3xl font-bold text-white mb-2">
+              <h2 className="mb-2 text-3xl font-bold text-white">
                 Start Creating
               </h2>
               <p className="text-gray-400">
@@ -178,7 +180,7 @@ export default function SignUp() {
 
               {/* Full Name */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Full Name
                 </label>
                 <input
@@ -194,7 +196,7 @@ export default function SignUp() {
 
               {/* Email */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Email Address
                 </label>
                 <input
@@ -210,7 +212,7 @@ export default function SignUp() {
 
               {/* Password */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Password
                 </label>
                 <div className="relative">
@@ -224,7 +226,7 @@ export default function SignUp() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
                   >
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -233,7 +235,7 @@ export default function SignUp() {
 
               {/* Confirm Password */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Confirm Password
                 </label>
                 <div className="relative">
@@ -247,7 +249,7 @@ export default function SignUp() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
                   >
                     {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -255,20 +257,20 @@ export default function SignUp() {
               </div>
 
               {/* Terms & Conditions */}
-              <div className="flex items-start gap-2">
+              <div className="flex gap-2 items-start">
                 <input
                   type="checkbox"
                   checked={agreeToTerms}
                   onChange={(e) => setAgreeToTerms(e.target.checked)}
                   className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-purple-600 focus:ring-0 focus:ring-offset-0 mt-0.5"
                 />
-                <label className="text-gray-400 text-sm">
+                <label className="text-sm text-gray-400">
                   I agree to the{' '}
-                  <button type="button" className="text-purple-400 hover:text-purple-300 transition-colors">
+                  <button type="button" className="text-purple-400 transition-colors hover:text-purple-300">
                     Terms of Service
                   </button>{' '}
                   and{' '}
-                  <button type="button" className="text-purple-400 hover:text-purple-300 transition-colors">
+                  <button type="button" className="text-purple-400 transition-colors hover:text-purple-300">
                     Privacy Policy
                   </button>
                 </label>
@@ -284,7 +286,7 @@ export default function SignUp() {
                 <ArrowRight size={20} />
               </button>
 
-              <p className="text-gray-400 text-sm text-center">
+              <p className="text-sm text-center text-gray-400">
                 Already have an account?{' '}
                 <span
                   onClick={() => navigate('/login')}
@@ -297,6 +299,7 @@ export default function SignUp() {
           </div>
         </div>
       </div>
+      </main>
       {/* REQUIRED FOR PARTICLE ANIMATION */}
       <style>{`
         @keyframes float {

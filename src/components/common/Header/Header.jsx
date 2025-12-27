@@ -1,9 +1,16 @@
+/**
+ * Header.jsx
+ * ----------------------------------------
+ * Shared navigation header for IntelliCanva.
+ * Includes logo, desktop navigation, and mobile menu.
+ */
+
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Sparkles, Menu, X, LogOut, User, ChevronDown } from 'lucide-react';
-import Button from '@/components/ui/button.jsx';
-import { cn } from '@/lib/utils';
+import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
+import { useNavigate, useLocation, Link } from 'react-router-dom'; // Import useNavigate
+import { Sparkles, Menu, X, ChevronDown } from 'lucide-react'; // Import icons
+import Button from '../../ui/Button/Button.jsx';
+import { cn } from '../../../utils/utils'; // Import cn utility function
 
 // --- Main Header Component ---
 

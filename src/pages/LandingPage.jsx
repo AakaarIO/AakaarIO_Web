@@ -1,8 +1,22 @@
+/**
+ * LandingPage.jsx
+ * ----------------------------------------
+ * Main landing page for IntelliCanva.
+ * Showcases features, testimonials, and value proposition.
+ * 
+ * Tech Stack:
+ * - React
+ * - Tailwind CSS
+ * - react-router-dom
+ * - lucide-react icons
+ */
+
 import React, { useState, useEffect } from 'react';
 // Import framer-motion for animations
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import Header from './Header';
+import Header from '../components/common/Header/Header';
+import Footer from '../components/common/Footer/Footer';
 // --- Icon Components (Replaced lucide-react imports) ---
 
 const CodeIcon = ({ className }) => (
@@ -241,22 +255,23 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-900 dark:text-white transition-colors duration-500">
+    <div className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white">
 
       <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={true} />
 
-      {/* ==========================================================
-         HERO SECTION
-         - Primary value proposition
-         - AI website generation message
-         - Call-to-action buttons
-         - Live AI generation preview
-      ============================================================== */}
+      <main>
+        {/* ==========================================================
+           HERO SECTION
+           - Primary value proposition
+           - AI website generation message
+           - Call-to-action buttons
+           - Live AI generation preview
+        ============================================================== */}
 
 
-      <section className="overflow-hidden px-4 py-20 sm:px-6 sm:py-32 lg:px-8">
+        <section className="overflow-hidden px-4 py-20 sm:px-6 sm:py-32 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-12 items-center lg:grid-cols-2">
             <motion.div
               className="text-center lg:text-left"
               initial={{ x: -100, opacity: 0 }}
@@ -265,13 +280,13 @@ export default function App() {
               transition={{ duration: 0.8, delay: 0.2 }}
             >
               <motion.div
-                className="mb-6 inline-flex items-center gap-2 rounded-full bg-blue-100 px-4 py-2 text-sm font-medium text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+                className="inline-flex gap-2 items-center px-4 py-2 mb-6 text-sm font-medium text-blue-600 bg-blue-100 rounded-full dark:bg-blue-900/30 dark:text-blue-400"
                 initial={{ scale: 0 }}
                 whileInView={{ scale: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: 0.3 }}
               >
-                <ZapIcon className="h-4 w-4" />
+                <ZapIcon className="w-4 h-4" />
                 AI-Powered Full-Stack Development
               </motion.div>
 
@@ -298,7 +313,7 @@ export default function App() {
               </motion.p>
 
               <motion.div
-                className="flex flex-col gap-4 sm:flex-row justify-center lg:justify-start"
+                className="flex flex-col gap-4 justify-center sm:flex-row lg:justify-start"
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
@@ -312,7 +327,7 @@ export default function App() {
                     }, 600);
                   }}
                   whileTap={{ scale: 0.95 }}
-                  className="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-4 text-base font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl relative overflow-hidden group cursor-pointer"
+                  className="flex overflow-hidden relative gap-2 justify-center items-center px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-purple-600 rounded-full transition-all duration-300 cursor-pointer hover:scale-105 hover:shadow-xl group"
                 >
                   <motion.div
                     initial={{ scale: 0, opacity: 1 }}
@@ -322,26 +337,26 @@ export default function App() {
                   />
                   <motion.span
                     animate={isGenerating ? { opacity: 0 } : { opacity: 1 }}
-                    className="relative flex items-center gap-2"
+                    className="flex relative gap-2 items-center"
                   >
                     Generate Your App
-                    <ChevronRightIcon className="h-5 w-5 transition-transform group-hover:translate-x-1" />
+                    <ChevronRightIcon className="w-5 h-5 transition-transform group-hover:translate-x-1" />
                   </motion.span>
                   {isGenerating && (
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      className="absolute inset-0 flex items-center justify-center"
+                      className="flex absolute inset-0 justify-center items-center"
                     >
                       <motion.div
                         animate={{ rotate: 360 }}
                         transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                        className="w-5 h-5 border-2 border-white border-t-transparent rounded-full"
+                        className="w-5 h-5 rounded-full border-2 border-white border-t-transparent"
                       />
                     </motion.div>
                   )}
                 </motion.button>
-                <button className="rounded-full border border-gray-300 bg-white px-8 py-4 text-base font-semibold text-gray-900 transition-all duration-300 hover:scale-105 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700">
+                <button className="px-8 py-4 text-base font-semibold text-gray-900 bg-white rounded-full border border-gray-300 transition-all duration-300 hover:scale-105 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:hover:bg-gray-700">
                   View Examples
                 </button>
               </motion.div>
@@ -354,19 +369,19 @@ export default function App() {
               viewport={{ once: true }}
               transition={{ duration: 0.8, delay: 0.2 }}
             >
-              <div className="animate-pulse absolute inset-0 rounded-2xl bg-gradient-to-r from-blue-500 to-purple-600 opacity-20 blur-3xl"></div>
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl opacity-20 blur-3xl animate-pulse"></div>
               <motion.div
-                className="relative rounded-2xl border border-gray-200 bg-white p-8 shadow-2xl dark:border-gray-700 dark:bg-gray-800"
+                className="relative p-8 bg-white rounded-2xl border border-gray-200 shadow-2xl dark:border-gray-700 dark:bg-gray-800"
                 whileHover={{ scale: 1.02 }}
                 transition={{ duration: 0.3 }}
               >
-                <div className="mb-4 flex items-center gap-2">
-                  <div className="h-3 w-3 rounded-full bg-red-500"></div>
-                  <div className="h-3 w-3 rounded-full bg-yellow-500"></div>
-                  <div className="h-3 w-3 rounded-full bg-green-500"></div>
+                <div className="flex gap-2 items-center mb-4">
+                  <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+                  <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                  <div className="w-3 h-3 bg-green-500 rounded-full"></div>
                 </div>
                 <div className="space-y-3">
-                  <div className="flex items-start gap-3">
+                  <div className="flex gap-3 items-start">
                     <span className="font-mono text-sm text-purple-600 dark:text-purple-400">
                       →
                     </span>
@@ -375,12 +390,12 @@ export default function App() {
                     </p>
                   </div>
                   <div className="ml-6 space-y-2">
-                    <div className="animate-pulse h-2 w-3/4 rounded-full bg-gradient-to-r from-blue-500 to-purple-600"></div>
-                    <div className="h-2 w-full rounded-full bg-gray-200 dark:bg-gray-700"></div>
-                    <div className="h-2 w-5/6 rounded-full bg-gray-200 dark:bg-gray-700"></div>
+                    <div className="w-3/4 h-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full animate-pulse"></div>
+                    <div className="w-full h-2 bg-gray-200 rounded-full dark:bg-gray-700"></div>
+                    <div className="w-5/6 h-2 bg-gray-200 rounded-full dark:bg-gray-700"></div>
                   </div>
-                  <div className="flex items-center gap-2 pt-2 text-sm text-green-600 dark:text-green-400">
-                    <CheckCircle2Icon className="h-4 w-4" />
+                  <div className="flex gap-2 items-center pt-2 text-sm text-green-600 dark:text-green-400">
+                    <CheckCircle2Icon className="w-4 h-4" />
                     <span className="font-medium">Generated successfully!</span>
                   </div>
                 </div>
@@ -394,7 +409,7 @@ export default function App() {
 
       <section
         id="features"
-        className="bg-white px-4 py-20 transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
+        className="px-4 py-20 bg-white transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
       >
         <div className="mx-auto max-w-7xl">
           <motion.div
@@ -417,7 +432,7 @@ export default function App() {
             {techStacks.map((tech, idx) => (
               <motion.div
                 key={idx}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
+                className="p-6 bg-white rounded-xl border border-gray-200 cursor-pointer dark:border-gray-700 dark:bg-gray-800"
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
@@ -436,7 +451,7 @@ export default function App() {
           </div>
 
           <motion.div
-            className="mt-16 rounded-2xl border border-gray-200 bg-gradient-to-r from-blue-50 to-purple-50 p-8 dark:border-gray-700 dark:from-gray-800 dark:to-gray-900"
+            className="p-8 mt-16 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl border border-gray-200 dark:border-gray-700 dark:from-gray-800 dark:to-gray-900"
             initial={{ scale: 0.9, opacity: 0 }}
             whileInView={{ scale: 1, opacity: 1 }}
             viewport={{ once: true }}
@@ -498,7 +513,7 @@ export default function App() {
           </motion.div>
 
           <motion.div
-            className="mb-12 flex flex-wrap justify-center gap-3"
+            className="flex flex-wrap gap-3 justify-center mb-12"
             initial={{ y: 30, opacity: 0 }}
             whileInView={{ y: 0, opacity: 1 }}
             viewport={{ once: true }}
@@ -528,24 +543,24 @@ export default function App() {
             {moodBoards.map((board, idx) => (
               <motion.div
                 key={idx}
-                className="group cursor-pointer"
+                className="cursor-pointer group"
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: idx * 0.1 }}
                 whileHover={{ y: -10 }}
               >
-                <div className="relative aspect-video overflow-hidden rounded-xl bg-gray-200 dark:bg-gray-800">
+                <div className="overflow-hidden relative bg-gray-200 rounded-xl aspect-video dark:bg-gray-800">
                   <img
                     src={board.image}
                     alt={board.title}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                    className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-110"
                     onError={(e) => {
                       e.target.src = `https://placehold.co/400x300/E0E7FF/4338CA?text=Image+Error`;
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-                    <div className="absolute bottom-4 left-4 right-4">
+                  <div className="absolute inset-0 bg-gradient-to-t to-transparent opacity-0 transition-opacity duration-300 from-black/60 group-hover:opacity-100">
+                    <div className="absolute right-4 bottom-4 left-4">
                       <h3 className="text-lg font-semibold text-white">
                         {board.title}
                       </h3>
@@ -565,7 +580,7 @@ export default function App() {
       
       <section
         id="process"
-        className="bg-white px-4 py-20 transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
+        className="px-4 py-20 bg-white transition-colors duration-500 dark:bg-gray-800/50 sm:px-6 lg:px-8"
       >
         <div className="mx-auto max-w-5xl">
           <motion.div
@@ -593,11 +608,11 @@ export default function App() {
             <div className="absolute left-0 top-5 h-0.5 w-full bg-gray-200 dark:bg-gray-700"></div>
             <div className="absolute left-0 top-5 h-0.5 w-2/3 bg-gradient-to-r from-blue-600 to-purple-600"></div>
 
-            <div className="relative flex justify-between">
+            <div className="flex relative justify-between">
               {steps.map((step, idx) => (
                 <motion.div
                   key={idx}
-                  className="flex w-1/3 flex-col items-center"
+                  className="flex flex-col items-center w-1/3"
                   initial={{ scale: 0, opacity: 0 }}
                   whileInView={{ scale: 1, opacity: 1 }}
                   viewport={{ once: true }}
@@ -650,7 +665,7 @@ export default function App() {
             {testimonials.map((testimonial, idx) => (
               <motion.div
                 key={idx}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800"
+                className="p-6 bg-white rounded-xl border border-gray-200 cursor-pointer dark:border-gray-700 dark:bg-gray-800"
                 initial={{ y: 50, opacity: 0 }}
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
@@ -660,11 +675,11 @@ export default function App() {
                 <p className="mb-6 text-gray-600 dark:text-gray-300">
                   "{testimonial.text}"
                 </p>
-                <div className="flex items-center gap-4">
+                <div className="flex gap-4 items-center">
                   <img
                     src={testimonial.image}
                     alt={testimonial.name}
-                    className="h-12 w-12 rounded-full"
+                    className="w-12 h-12 rounded-full"
                     onError={(e) => {
                       e.target.src = `https://placehold.co/150x150/E0E7FF/4338CA?text=User`;
                     }}
@@ -684,162 +699,9 @@ export default function App() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-gray-200 bg-white transition-colors duration-500 dark:border-gray-800 dark:bg-gray-800/50">
-        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <motion.div
-            className="mb-12 text-center"
-            initial={{ y: 50, opacity: 0 }}
-            whileInView={{ y: 0, opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-          >
-            <h2 className="mb-4 text-3xl font-bold text-gray-900 dark:text-white sm:text-4xl">
-              Ready to Build Your Next Project?
-            </h2>
-            <p className="mb-8 text-lg text-gray-600 dark:text-gray-300">
-              Start creating production-ready full-stack applications today
-            </p>
-            <button className="rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-8 py-4 text-base font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl">
-              Start Building Free
-            </button>
-          </motion.div>
+      </main>
 
-          <motion.div
-            className="mb-12 grid grid-cols-2 gap-8 md:grid-cols-4"
-            initial={{ y: 30, opacity: 0 }}
-            whileInView={{ y: 0, opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-          >
-            <div>
-              <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">
-                Product
-              </h3>
-              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Features
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Pricing
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Templates
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">
-                Company
-              </h3>
-              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    About
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Blog
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Careers
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">
-                Resources
-              </h3>
-              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Documentation
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Tutorials
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Support
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3 className="mb-4 font-semibold text-gray-900 dark:text-white">
-                Legal
-              </h3>
-              <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Privacy
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Terms
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition-colors hover:text-gray-900 dark:hover:text-white">
-                    Security
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </motion.div>
-
-          <div className="flex flex-col items-center gap-4 border-t border-gray-200 pt-8 dark:border-gray-700 sm:flex-row sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-purple-600">
-                <CodeIcon className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-sm text-gray-600 dark:text-gray-400">
-                © {new Date().getFullYear()} DevGenius AI. All rights reserved.
-              </span>
-            </div>
-            <div className="flex gap-6">
-              <a
-                href="#"
-                className="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-              >
-                <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M22.46 6c-.77.35-1.6.58-2.46.67.88-.53 1.56-1.37 1.88-2.38-.83.49-1.74.85-2.7 1.04C18.4 4.5 17.1 4 15.78 4c-2.38 0-4.3 1.92-4.3 4.3 0 .34.04.67.11.98C8.28 9.09 5.11 7.38 2.97 4.79c-.32.55-.5 1.18-.5 1.85 0 1.49.76 2.81 1.91 3.58-.7-.02-1.37-.21-1.95-.54v.05c0 2.08 1.48 3.82 3.44 4.21a4.22 4.22 0 0 1-1.94.07 4.3 4.3 0 0 0 4.02 2.98c-1.47 1.15-3.32 1.83-5.33 1.83-.35 0-.69-.02-1.03-.06C2.74 19.31 5.38 20 8.28 20c7.55 0 11.68-6.25 11.68-11.68l-.01-.53c.8-.58 1.49-1.3 2.03-2.12z" />
-                </svg>
-              </a>
-              <a
-                href="#"
-                className="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-              >
-                <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12" />
-                </svg>
-              </a>
-              <a
-                href="#"
-                className="text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-              >
-                <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M20 2H4a2 2 0 00-2 2v16a2 2 0 002 2h16a2 2 0 002-2V4a2 2 0 00-2-2zM8 18H5V9h3v9zm-1.5-10.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM19 18h-3v-4.5c0-1.06-.02-2.42-1.5-2.42-1.5 0-1.73 1.18-1.73 2.34V18h-3V9h2.88v1.32h.04c.4-.76 1.37-1.55 2.83-1.55 3.03 0 3.59 1.99 3.59 4.58V18z" />
-                </svg>
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }
