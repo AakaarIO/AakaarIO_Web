@@ -1,7 +1,7 @@
 /**
  * LoginPage.jsx
  * ------------------------------------------------------------------
- * Login page for DevGenius AI.
+ * Login page for IntelliCanva.
  * Handles user authentication UI and login form state.
  *
  * Tech Stack:
@@ -12,10 +12,12 @@
  */
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+
 export default function LoginPage() {
+  const darkMode = true;
   const navigate = useNavigate();
 
   /* ------------------------------------------------------------------
@@ -31,63 +33,78 @@ export default function LoginPage() {
      Handlers
   ------------------------------------------------------------------ */
 
-  const handleSignIn = (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault();
 
-    // TODO: Integrate authentication API
-    console.log('Sign in clicked');
+    // Validate form inputs
+    if (!email || !password) {
+      alert('Please fill in all fields');
+      return;
+    }
+
+    try {
+      // Create FormData object instead of JSON body
+      const formData = new FormData();
+      formData.append('email', email);
+      formData.append('password', password);
+      formData.append('rememberMe', rememberMe);
+
+      // POST request with FormData format
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        body: formData, // FormData instead of JSON.stringify
+        // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
+      });
+
+      if (!response.ok) {
+        throw new Error(`Login failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log('Login successful:', data);
+
+      // Store auth token if provided
+      if (data.token) {
+        localStorage.setItem('authToken', data.token);
+      }
+
+      // Redirect to dashboard or home
+      navigate('/dashboard');
+    } catch (error) {
+      console.error('Sign in error:', error);
+      alert(`Sign in failed: ${error.message}`);
+    }
   };
-
-  /* ------------------------------------------------------------------
-     Icons
-  ------------------------------------------------------------------ */
-
-  const CodeIcon = ({ className }) => (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <polyline points="16 18 22 12 16 6" />
-      <polyline points="8 6 2 12 8 18" />
-    </svg>
-  );
 
   /* ------------------------------------------------------------------
      Render
   ------------------------------------------------------------------ */
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#1a0b2e] via-[#2d1b4e] to-[#1a0b2e] flex items-center justify-center p-4">
-      <div className="w-full max-w-6xl grid md:grid-cols-2 gap-8 items-center">
+    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+      <main className="flex flex-grow items-center justify-center p-4 py-24">
+        <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ==============================================================
             LEFT SECTION — Brand Visual / Messaging
         ============================================================== */}
-        <div className="flex flex-col items-center justify-center space-y-8">
-          <div className="relative w-full max-w-md aspect-square flex items-center justify-center">
+        <div className="flex flex-col justify-center items-center space-y-8">
+          <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
 
             {/* Animated Sphere */}
             <div className="relative w-96 h-96">
               <div className="absolute inset-0 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-cyan-400 rounded-full opacity-20 blur-3xl animate-pulse" />
-              <div className="absolute inset-8 bg-gradient-conic from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl" />
+              <div className="absolute inset-8 from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl bg-gradient-conic" />
 
               {/* Central Sphere */}
-              <div className="absolute inset-0 flex items-center justify-center">
+              <div className="flex absolute inset-0 justify-center items-center">
                 <div className="relative w-80 h-80">
 
                   {/* Outer Rings */}
                   {[...Array(8)].map((_, i) => (
                     <div
                       key={i}
-                      className="absolute inset-0 border-2 border-purple-400/30 rounded-full"
+                      className="absolute inset-0 rounded-full border-2 border-purple-400/30"
                       style={{
                         transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
                         borderColor: `rgba(${168 + i * 10}, ${85 + i * 20}, ${247 - i * 10}, ${0.3 - i * 0.03})`,
@@ -96,9 +113,9 @@ export default function LoginPage() {
                   ))}
 
                   {/* Inner Glow */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full blur-xl opacity-80" />
-                    <div className="absolute w-20 h-20 bg-white rounded-full blur-md opacity-60" />
+                  <div className="flex absolute inset-0 justify-center items-center">
+                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full opacity-80 blur-xl" />
+                    <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md" />
                   </div>
 
                   {/* Spiral Particles */}
@@ -120,11 +137,11 @@ export default function LoginPage() {
           </div>
 
           {/* Brand Copy */}
-          <div className="text-center space-y-4">
-            <h1 className="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg">
+          <div className="space-y-4 text-center">
+            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg md:text-5xl">
               Create Without Limits
             </h1>
-            <p className="text-gray-400 text-lg max-w-md mx-auto">
+            <p className="mx-auto max-w-md text-lg text-gray-400">
               Transform your raw ideas into fluid, living digital realities with our morphing design engine.
             </p>
           </div>
@@ -133,22 +150,25 @@ export default function LoginPage() {
         {/* ==============================================================
             RIGHT SECTION — Login Form
         ============================================================== */}
-        <div className="w-full max-w-md mx-auto">
+        <div className="mx-auto w-full max-w-md">
           <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex items-center gap-3 mb-8">
-              <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center">
-                <CodeIcon className="h-5 w-5 text-white" />
+            <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
+                <Sparkles className="w-7 h-7 text-white" />
               </div>
-              <span className="text-white text-xl font-semibold">
-                DevGenius AI
+              <span className="text-2xl font-bold">
+                <span className="text-white">Intelli</span>
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
+                  Canva
+                </span>
               </span>
             </div>
 
             {/* Header */}
             <div className="mb-8">
-              <h2 className="text-3xl font-bold text-white mb-2">
+              <h2 className="mb-2 text-3xl font-bold text-white">
                 Welcome Back
               </h2>
               <p className="text-gray-400">
@@ -163,21 +183,21 @@ export default function LoginPage() {
 
               {/* Email */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Email Address
                 </label>
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="creator@devgeniusai.com"
-                  className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
-                />
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="creator@intellicanva.com"
+                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                  />
               </div>
 
               {/* Password */}
               <div>
-                <label className="block text-gray-400 text-sm font-medium mb-2 uppercase tracking-wide">
+                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                   Password
                 </label>
                 <div className="relative">
@@ -191,7 +211,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
+                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
                   >
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -199,20 +219,20 @@ export default function LoginPage() {
               </div>
 
               {/* Remember Me */}
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 cursor-pointer">
+              <div className="flex justify-between items-center">
+                <label className="flex gap-2 items-center cursor-pointer">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-purple-600"
                   />
-                  <span className="text-gray-400 text-sm">
+                  <span className="text-sm text-gray-400">
                     Remember me
                   </span>
                 </label>
 
-                <button className="text-gray-400 text-sm hover:text-purple-400 transition-colors">
+                <button className="text-sm text-gray-400 transition-colors hover:text-purple-400">
                   Forgot Password?
                 </button>
               </div>
@@ -227,20 +247,20 @@ export default function LoginPage() {
               </button>
 
               {/* Footer */}
-              <p className="text-center text-gray-400 text-sm">
-                New to DevGenius AI?{' '}
+              <p className="text-sm text-center text-gray-400">
+                New to IntelliCanva?{' '}
                 <span
                   onClick={() => navigate('/signup')}
-                  className="text-purple-400 hover:text-purple-300 cursor-pointer font-medium"
+                  className="font-medium text-purple-400 cursor-pointer hover:text-purple-300"
                 >
                   Start creating
                 </span>
               </p>
-
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      </main>
 
       {/* Animation Keyframes */}
       <style>{`
