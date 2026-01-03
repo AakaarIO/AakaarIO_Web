@@ -374,9 +374,13 @@ export default function PromptEntry() {
   const handleSubmit = () => {
     if (prompt.trim()) {
       try {
-        navigate("/editor", { state: { prompt: prompt.trim(), template: selectedTemplate } });
-      } catch (error) {
-        console.error('Navigation error:', error);
+        // Use replace to prevent going back to prompt entry during generation
+        navigate("/editor", {
+          state: { prompt: prompt.trim(), template: selectedTemplate },
+          replace: true
+        });
+      } catch {
+        // Error is handled by UI or ignored if it's a simple navigation failure
       }
     }
   };

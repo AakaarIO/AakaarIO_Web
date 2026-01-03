@@ -23,6 +23,8 @@ export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeToTerms, setAgreeToTerms] = useState(false);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -34,22 +36,25 @@ export default function SignUpPage() {
   /* ----------------------------- Handlers ----------------------------- */
   const handleCreateAccount = async (e) => {
     e.preventDefault();
+    setError('');
 
     // Validate form inputs
     if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
-      alert('Please fill in all fields');
+      setError('Please fill in all fields');
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match');
+      setError('Passwords do not match');
       return;
     }
 
     if (!agreeToTerms) {
-      alert('Please agree to the Terms of Service and Privacy Policy');
+      setError('Please agree to the Terms of Service and Privacy Policy');
       return;
     }
+
+    setIsLoading(true);
 
     try {
       // Create FormData object instead of JSON body
@@ -67,11 +72,11 @@ export default function SignUpPage() {
       });
 
       if (!response.ok) {
-        throw new Error(`Signup failed: ${response.statusText}`);
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Signup failed: ${response.statusText}`);
       }
 
       const data = await response.json();
-      console.log('Signup successful:', data);
 
       // Store auth token if provided
       if (data.token) {
@@ -81,15 +86,16 @@ export default function SignUpPage() {
       // Redirect to dashboard or onboarding
       navigate('/dashboard');
     } catch (error) {
-      console.error('Signup error:', error);
-      alert(`Signup failed: ${error.message}`);
+      setError(error.message || 'An unexpected error occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
   /* ----------------------------- Render ----------------------------- */
   return (
-    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
-      <main className="flex flex-grow items-center justify-center p-6 py-24">
+    <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}>
+      <main className="flex flex-grow justify-center items-center p-6 py-24">
         <div className="grid gap-12 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ------------------------------------------------------------------
@@ -175,6 +181,18 @@ export default function SignUpPage() {
               </p>
             </div>
 
+            {/* Error Message Section */}
+            {error && (
+              <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/10 border-red-500/50 animate-in fade-in slide-in-from-top-2">
+                <div className="flex gap-3 items-center">
+                  <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full">
+                    <span className="text-xs font-bold text-white">!</span>
+                  </div>
+                  <p className="text-sm font-medium text-red-200">{error}</p>
+                </div>
+              </div>
+            )}
+
             {/* Form */}
             <form onSubmit={handleCreateAccount} className="space-y-5">
 
@@ -190,7 +208,7 @@ export default function SignUpPage() {
                     setFormData({ ...formData, fullName: e.target.value })
                   }
                   placeholder="John Doe"
-                  className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                  className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
                 />
               </div>
 
@@ -206,7 +224,7 @@ export default function SignUpPage() {
                     setFormData({ ...formData, email: e.target.value })
                   }
                   placeholder="creator@intellicanva.com"
-                  className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                  className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
                 />
               </div>
 
@@ -220,7 +238,7 @@ export default function SignUpPage() {
                     type={showPassword ? "text" : "password"}
                     value={formData.password}
                     onChange={(e) => setFormData({...formData, password: e.target.value})}
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors pr-12"
+                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors pr-12"
                     placeholder="••••••••"
                   />
                   <button
@@ -279,11 +297,17 @@ export default function SignUpPage() {
               {/* Create Account Button */}
               <button
                 type="submit"
-                disabled={!agreeToTerms}
+                disabled={!agreeToTerms || isLoading}
                 className="w-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-500 hover:brightness-110 text-white font-semibold py-3.5 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Create Account
-                <ArrowRight size={20} />
+                {isLoading ? (
+                  <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
+                ) : (
+                  <>
+                    Create Account
+                    <ArrowRight size={20} />
+                  </>
+                )}
               </button>
 
               <p className="text-sm text-center text-gray-400">
