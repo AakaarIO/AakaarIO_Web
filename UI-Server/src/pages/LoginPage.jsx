@@ -40,9 +40,25 @@ export default function LoginPage() {
     setError('');
     setIsLoading(true);
 
+    // RegEx Patterns
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
     // Validate form inputs
     if (!email || !password) {
       setError('Please fill in all fields');
+      setIsLoading(false);
+      return;
+    }
+
+    if (!emailRegex.test(email)) {
+      setError('Please enter a valid email address');
+      setIsLoading(false);
+      return;
+    }
+
+    if (!passwordRegex.test(password)) {
+      setError('Invalid email or password format');
       setIsLoading(false);
       return;
     }
