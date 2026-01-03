@@ -28,6 +28,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+    const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   /* ------------------------------------------------------------------
      Handlers
@@ -35,10 +37,13 @@ export default function LoginPage() {
 
   const handleSignIn = async (e) => {
     e.preventDefault();
+    setError('');
+    setIsLoading(true);
 
     // Validate form inputs
     if (!email || !password) {
-      alert('Please fill in all fields');
+      setError('Please fill in all fields');
+      setIsLoading(false);
       return;
     }
 
@@ -57,11 +62,13 @@ export default function LoginPage() {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error('Invalid email or password');
+        }
         throw new Error(`Login failed: ${response.statusText}`);
       }
 
       const data = await response.json();
-      console.log('Login successful:', data);
 
       // Store auth token if provided
       if (data.token) {
@@ -71,8 +78,9 @@ export default function LoginPage() {
       // Redirect to dashboard or home
       navigate('/dashboard');
     } catch (error) {
-      console.error('Sign in error:', error);
-      alert(`Sign in failed: ${error.message}`);
+      setError(error.message);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -81,8 +89,8 @@ export default function LoginPage() {
   ------------------------------------------------------------------ */
 
   return (
-    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
-      <main className="flex flex-grow items-center justify-center p-4 py-24">
+    <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}>
+      <main className="flex flex-grow justify-center items-center p-4 py-24">
         <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ==============================================================
@@ -176,6 +184,18 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {/* Error Message Section */}
+            {error && (
+              <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/10 border-red-500/50 animate-in fade-in slide-in-from-top-2">
+                <div className="flex gap-3 items-center">
+                  <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full">
+                    <span className="text-xs font-bold text-white">!</span>
+                  </div>
+                  <p className="text-sm font-medium text-red-200">{error}</p>
+                </div>
+              </div>
+            )}
+
             {/* ==========================================================
                 Login Form
             ========================================================== */}
@@ -191,7 +211,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="creator@intellicanva.com"
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
                   />
               </div>
 
@@ -206,7 +226,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 pr-12 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 pr-12 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                   <button
                     type="button"
@@ -225,7 +245,7 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-purple-600"
+                    className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-blue-600"
                   />
                   <span className="text-sm text-gray-400">
                     Remember me
@@ -242,8 +262,14 @@ export default function LoginPage() {
                 onClick={handleSignIn}
                 className="w-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25"
               >
-                Sign In
-                <ArrowRight size={20} />
+                {isLoading ? (
+                  <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
+                ) : (
+                  <>
+                    Sign In
+                    <ArrowRight size={20} />
+                  </>
+                )}
               </button>
 
               {/* Footer */}

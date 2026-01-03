@@ -1,4 +1,4 @@
-# AI Canvas - UI-Server
+# UI-Server
 
 This is the frontend user interface for the AI Canvas application, a powerful tool designed to build applications based on user requirements using AI and modern web technologies.
 
