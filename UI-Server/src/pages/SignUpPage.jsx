@@ -33,14 +33,57 @@ export default function SignUpPage() {
     confirmPassword: '',
   });
 
+  /* ----------------------------- Helpers ----------------------------- */
+  const calculatePasswordStrength = (pass) => {
+    let score = 0;
+    if (pass.length >= 8) score++;
+    if (/[A-Z]/.test(pass)) score++;
+    if (/[a-z]/.test(pass)) score++;
+    if (/[0-9]/.test(pass)) score++;
+    if (/[^A-Za-z0-9]/.test(pass)) score++;
+    return score;
+  };
+
+  const getStrengthColor = (score) => {
+    if (score === 0) return 'bg-gray-700';
+    if (score <= 2) return 'bg-red-500';
+    if (score <= 3) return 'bg-yellow-500';
+    if (score <= 4) return 'bg-blue-400';
+    return 'bg-green-500';
+  };
+
+  const getStrengthLabel = (score) => {
+    if (score === 0) return '';
+    if (score <= 2) return 'Weak';
+    if (score <= 3) return 'Medium';
+    if (score <= 4) return 'Strong';
+    return 'Very Strong';
+  };
+
+  const strengthScore = calculatePasswordStrength(formData.password);
+
   /* ----------------------------- Handlers ----------------------------- */
   const handleCreateAccount = async (e) => {
     e.preventDefault();
     setError('');
 
+    // RegEx Patterns
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+
     // Validate form inputs
     if (!formData.fullName || !formData.email || !formData.password || !formData.confirmPassword) {
       setError('Please fill in all fields');
+      return;
+    }
+
+    if (!emailRegex.test(formData.email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    if (!passwordRegex.test(formData.password)) {
+      setError('Password must be at least 8 characters and include uppercase, lowercase, number, and special character');
       return;
     }
 
@@ -249,6 +292,30 @@ export default function SignUpPage() {
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
                 </div>
+
+                {/* Password Strength Meter */}
+                {formData.password && (
+                  <div className="mt-2 space-y-1.5">
+                    <div className="flex justify-between items-center px-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                        Security Strength
+                      </span>
+                      <span className={`text-[10px] font-bold uppercase tracking-wider ${strengthScore <= 2 ? 'text-red-400' : strengthScore <= 3 ? 'text-yellow-400' : 'text-green-400'}`}>
+                        {getStrengthLabel(strengthScore)}
+                      </span>
+                    </div>
+                    <div className="flex overflow-hidden gap-1 w-full h-1 bg-gray-800 rounded-full">
+                      {[...Array(5)].map((_, i) => (
+                        <div
+                          key={i}
+                          className={`h-full flex-1 transition-all duration-500 ${
+                            i < strengthScore ? getStrengthColor(strengthScore) : 'bg-gray-700/30'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Confirm Password */}
