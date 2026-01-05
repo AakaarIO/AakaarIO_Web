@@ -5,6 +5,7 @@ import SignUpPage from './pages/SignUpPage';
 import PromptEntry from './pages/PromptEntry/PromptEntry';
 import Editor from './pages/Editor'
 import './styles/App.css'
+import TwoFA from './pages/TwoFA';
 
 function App() {
   return (
@@ -15,6 +16,7 @@ function App() {
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/prompt-entry" element={<PromptEntry />} />
         <Route path="/editor" element={<Editor />} />
+        <Route path="/2fa" element={<TwoFA />} />
       </Routes>
     </Router>
   );

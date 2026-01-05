@@ -20,6 +20,13 @@ export default function LoginPage() {
   const darkMode = true;
   const navigate = useNavigate();
 
+// navigate('/2fa', {
+//   state: {
+//     email: email
+//   }
+// });
+
+
   /* ------------------------------------------------------------------
      State
   ------------------------------------------------------------------ */
