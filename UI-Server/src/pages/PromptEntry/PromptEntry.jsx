@@ -1,37 +1,17 @@
 /**
  * PromptEntry.jsx
- * ----------------------------------------
- * Page for entering AI prompts to generate content.
- * Handles prompt input and generation trigger.
- * 
- * Tech Stack:
- * - React
- * - Tailwind CSS
- * - react-router-dom
- * - lucide-react icons
  */
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
-import { useNavigate } from 'react-router-dom'; // Import useNavigate
+import { motion, AnimatePresence } from 'framer-motion'; 
+import { useNavigate } from 'react-router-dom'; 
 import Header from '../../components/common/Header/Header';
 import Footer from '../../components/common/Footer/Footer';
 
 // --- Icon Components ---
 
 const SparklesIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path>
     <path d="M5 3v4"></path>
     <path d="M19 17v4"></path>
@@ -41,36 +21,14 @@ const SparklesIcon = ({ className }) => (
 );
 
 const ArrowRightIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M5 12h14"></path>
     <path d="m12 5 7 7-7 7"></path>
   </svg>
 );
 
 const Wand2Icon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M15 4V2"></path>
     <path d="M15 16v-2"></path>
     <path d="M8 9h2"></path>
@@ -84,18 +42,7 @@ const Wand2Icon = ({ className }) => (
 );
 
 const LightbulbIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path>
     <path d="M9 18h6"></path>
     <path d="M10 22h4"></path>
@@ -103,36 +50,14 @@ const LightbulbIcon = ({ className }) => (
 );
 
 const HomeIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
     <polyline points="9 22 9 12 15 12 15 22"></polyline>
   </svg>
 );
 
 const LayoutDashboardIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <rect width="7" height="9" x="3" y="3" rx="1"></rect>
     <rect width="7" height="5" x="14" y="3" rx="1"></rect>
     <rect width="7" height="9" x="14" y="12" rx="1"></rect>
@@ -141,18 +66,7 @@ const LayoutDashboardIcon = ({ className }) => (
 );
 
 const ShoppingBagIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
     <path d="M3 6h18"></path>
     <path d="M16 10a4 4 0 0 1-8 0"></path>
@@ -160,36 +74,14 @@ const ShoppingBagIcon = ({ className }) => (
 );
 
 const CameraIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"></path>
     <circle cx="12" cy="13" r="3"></circle>
   </svg>
 );
 
 const FileTextIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
     <polyline points="14 2 14 8 20 8"></polyline>
     <line x1="16" x2="8" y1="13" y2="13"></line>
@@ -199,36 +91,14 @@ const FileTextIcon = ({ className }) => (
 );
 
 const BriefcaseIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <rect width="20" height="14" x="2" y="7" rx="2" ry="2"></rect>
     <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
   </svg>
 );
 
 const UtensilsIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path>
     <path d="M7 2v20"></path>
     <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path>
@@ -236,52 +106,19 @@ const UtensilsIcon = ({ className }) => (
 );
 
 const PlaneIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path>
   </svg>
 );
 
 const HeartIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
   </svg>
 );
 
 const CheckIcon = ({ className }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <polyline points="20 6 9 17 4 12"></polyline>
   </svg>
 );
@@ -402,8 +239,6 @@ export default function PromptEntry() {
       <main className="flex-grow">
         {/* ==============================================================
             BACKGROUND EFFECTS
-            - Animated gradient blobs for visual interest
-            - Creates depth and modern aesthetic
         ============================================================== */}
         
         <div className="overflow-hidden absolute inset-0">
@@ -429,8 +264,6 @@ export default function PromptEntry() {
 
         {/* ==============================================================
             MAIN CONTENT
-            - Prompt input or template selection
-            - AI-powered creation interface
         ============================================================== */}
 
         <div className="flex relative z-10 flex-col items-center px-6 py-8">
@@ -482,7 +315,7 @@ export default function PromptEntry() {
           </div>
 
           {/* ----------------------------------------------------------
-              Tab Switcher (Prompt vs Templates)
+              Tab Switcher
           ---------------------------------------------------------- */}
           
           <motion.div
@@ -518,18 +351,13 @@ export default function PromptEntry() {
           </motion.div>
 
           {/* ----------------------------------------------------------
-              Content Area (Prompt Input or Template Gallery)
+              Content Area
           ---------------------------------------------------------- */}
           
           <AnimatePresence mode="wait">
             {activeTab === "prompt" ? (
               
-              /* ======================================================
-                  PROMPT TAB
-                  - Text input for describing the project
-                  - Quick suggestions for inspiration
-              ====================================================== */
-              
+              /* PROMPT TAB */
               <motion.div
                 key="prompt"
                 initial={{ opacity: 0, y: 20 }}
@@ -537,7 +365,6 @@ export default function PromptEntry() {
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.3 }}
               >
-                
                 {/* Prompt Input */}
                 <div className="relative mx-auto max-w-2xl">
                   <div className="p-2 rounded-2xl border border-gray-200 shadow-lg backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
@@ -593,12 +420,7 @@ export default function PromptEntry() {
               </motion.div>
             ) : (
               
-              /* ======================================================
-                  TEMPLATES TAB
-                  - Pre-built template gallery
-                  - Template preview and selection
-              ====================================================== */
-              
+              /* TEMPLATES TAB */
               <motion.div
                 key="templates"
                 initial={{ opacity: 0, y: 20 }}
@@ -606,7 +428,6 @@ export default function PromptEntry() {
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.3 }}
               >
-                
                 {/* Template Gallery */}
                 <div className="grid grid-cols-1 gap-4 mb-6 sm:grid-cols-2 lg:grid-cols-4">
                   {templates.map((template, index) => (
