@@ -29,42 +29,42 @@ The API Server acts as the **Logic Tier** in our three-tier system:
 
 ### 🔐 User & Authentication
 
-| Method | Endpoint | Description | Auth Required |
-| --- | --- | --- | --- |
-| `POST` | `/user/auth/signup` | Register a new user account. | No |
-| `POST` | `/user/auth/login` | Authenticate user and return a JWT. | No |
-| `GET` | `/user/auth/2fa/<uid>` | Fetch the 2FA QRcode & secret | No |
-| `POST` | `/user/auth/2fa/<uid>` | Authenticate 2FA code and return JWT | No |
-| `POST` | `/user/auth/pswd/change` | Updates password on database | Yes (2FA) |
-| `GET` | `/user/auth/verification/<uid>` | Send verification code e-mail (2fa lost) | No |
-| `GET` | `/user/profile/<uid>>` | Fetch user profile, settings & other data | Yes (JWT) |
+| Status | Method | Endpoint | Description | Auth Required |
+| --- | --- | --- | --- | --- |
+| ✅ | `POST` | `/user/auth/signup` | Register a new user account. | No |
+| ✅ | `POST` | `/user/auth/login` | Authenticate user and return a JWT. | No |
+| ✅ | `GET` | `/user/auth/2fa/<uid>` | Fetch the 2FA QRcode & secret | No |
+| ✅ | `POST` | `/user/auth/2fa/<uid>` | Authenticate 2FA code and return JWT | No |
+| ⏸️ | `POST` | `/user/auth/pswd/change` | Updates password on database | Yes (2FA) |
+| ⏸️ | `GET` | `/user/auth/verification/<uid>` | Send verification code e-mail (2fa lost) | No |
+| ⏸️ | `GET` | `/user/profile/<uid>>` | Fetch user profile, settings & other data | Yes (JWT) |
 
 ### 🎨 Design & AI Communication
 
-| Method | Endpoint | Description | Auth Required |
-| --- | --- | --- | --- |
-| `POST` | `/design/generate` | Sends user prompt to AI Server; returns generated code. | Yes (JWT) |
-| `GET` | `/design/recommendations` | Returns a list of trending or helpful design prompts. | Yes (JWT) |
-| `GET` | `/design/history` | Fetches previously saved designs for the user. | Yes (JWT) |
-| `POST` | `/design/save` | Manually save a current canvas state to the user's account. | Yes (JWT) |
+| Status | Method | Endpoint | Description | Auth Required |
+| --- | --- | --- | --- | --- |
+| ⏳ | `POST` | `/design/generate` | Sends user prompt to AI Server; returns generated code. | Yes (JWT) |
+| ⏳ | `GET` | `/design/recommendations` | Returns a list of trending or helpful design prompts. | Yes (JWT) |
+| ⏳ | `GET` | `/design/history` | Fetches previously saved designs for the user. | Yes (JWT) |
+| ⏳ | `POST` | `/design/save` | Manually save a current canvas state to the user's account. | Yes (JWT) |
 
 ### 🧑🏻‍💼 Admin Panel
 
-| Method | Endpoint | Description | Auth Required |
-| --- | --- | --- | --- |
-| `POST` | `/admin/auth/login` | Authenticate admin credentials -> 2FA Page. | No |
-| `GET` | `/admin/auth/2fa/<uid>` | Fetch the 2FA QRcode & secret | No |
-| `POST` | `/admin/auth/2fa/<uid>` | Authenticate 2FA code & return JWT | No |
-| `GET` | `/admin/view/logs?filter=<filter>` | Fetch all server/filter-based logs | Yes (JWT) |
-| `GET` | `/admin/view/database?filter=<filter>` | Feltch all/filter-based database data | Yes (JWT) |
-| `GET` | `/admin/view/admins` | Fetch all the present admins | Yes (JWT) |
-| `POST` | `/admin/update/permissions` | Updates admin permissions & settings | Yes (JWT) |
+| Status | Method | Endpoint | Description | Auth Required |
+| --- | --- | --- | --- | --- |
+| ⏸️ | `POST` | `/admin/auth/login` | Authenticate admin credentials -> 2FA Page. | No |
+| ⏸️ | `GET` | `/admin/auth/2fa/<uid>` | Fetch the 2FA QRcode & secret | No |
+| ⏸️ | `POST` | `/admin/auth/2fa/<uid>` | Authenticate 2FA code & return JWT | No |
+| ⏸️ | `GET` | `/admin/view/logs?filter=<filter>` | Fetch all server/filter-based logs | Yes (JWT) |
+| ⏸️ | `GET` | `/admin/view/database?filter=<filter>` | Feltch all/filter-based database data | Yes (JWT) |
+| ⏸️ | `GET` | `/admin/view/admins` | Fetch all the present admins | Yes (JWT) |
+| ⏸️ | `POST` | `/admin/update/permissions` | Updates admin permissions & settings | Yes (JWT) |
 
 ### 🛠️ System Health
 
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/sys/status` | Checks if API, DB, and AI Server are online. |
+| Status | Method | Endpoint | Description |
+| --- | --- | --- | --- |
+| ✅ | `GET` | `/sys/status` | Checks if API, DB, and AI Server are online. |
 
 ---
 
