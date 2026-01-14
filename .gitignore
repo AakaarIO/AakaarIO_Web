@@ -31,3 +31,7 @@ dist-ssr
 *.sqlite3
 .env
 API.py
+
+__pycache__/
+*.py[cod]
+*$py.class
