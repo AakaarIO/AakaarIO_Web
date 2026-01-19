@@ -11,10 +11,9 @@
  * - lucide-react icons
  */
 
-import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-
+import React, { useState } from "react";
+import { Eye, EyeOff, ArrowRight, Sparkles } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 export default function LoginPage() {
   const darkMode = true;
@@ -25,8 +24,8 @@ export default function LoginPage() {
   ------------------------------------------------------------------ */
 
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
 
   /* ------------------------------------------------------------------
@@ -38,40 +37,43 @@ export default function LoginPage() {
 
     // Validate form inputs
     if (!email || !password) {
-      alert('Please fill in all fields');
+      alert("Please fill in all fields");
       return;
     }
 
     try {
       // Create FormData object instead of JSON body
       const formData = new FormData();
-      formData.append('email', email);
-      formData.append('password', password);
-      formData.append('rememberMe', rememberMe);
+      formData.append("email", email);
+      formData.append("password", password);
+      formData.append("remember_me", rememberMe);
 
       // POST request with FormData format
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        body: formData, // FormData instead of JSON.stringify
-        // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
-      });
+      const response = await fetch(
+        "https://quiet-pup-summary.ngrok-free.app/api/v1/app/auth/login",
+        {
+          method: "POST",
+          body: formData, // FormData instead of JSON.stringify
+          // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
+        },
+      );
 
       if (!response.ok) {
         throw new Error(`Login failed: ${response.statusText}`);
       }
 
       const data = await response.json();
-      console.log('Login successful:', data);
+      console.log("Login successful:", data);
 
       // Store auth token if provided
       if (data.token) {
-        localStorage.setItem('authToken', data.token);
+        localStorage.setItem("authToken", data.token);
       }
 
       // Redirect to dashboard or home
-      navigate('/dashboard');
+      navigate("/dashboard");
     } catch (error) {
-      console.error('Sign in error:', error);
+      console.error("Sign in error:", error);
       alert(`Sign in failed: ${error.message}`);
     }
   };
@@ -81,184 +83,183 @@ export default function LoginPage() {
   ------------------------------------------------------------------ */
 
   return (
-    <div className={`min-h-screen flex flex-col ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
+    <div
+      className={`min-h-screen flex flex-col ${darkMode ? "dark bg-gray-900" : "bg-gray-50"}`}
+    >
       <main className="flex flex-grow items-center justify-center p-4 py-24">
         <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
-
-        {/* ==============================================================
+          {/* ==============================================================
             LEFT SECTION — Brand Visual / Messaging
         ============================================================== */}
-        <div className="flex flex-col justify-center items-center space-y-8">
-          <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
+          <div className="flex flex-col justify-center items-center space-y-8">
+            <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
+              {/* Animated Sphere */}
+              <div className="relative w-96 h-96">
+                <div className="absolute inset-0 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-cyan-400 rounded-full opacity-20 blur-3xl animate-pulse" />
+                <div className="absolute inset-8 from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl bg-gradient-conic" />
 
-            {/* Animated Sphere */}
-            <div className="relative w-96 h-96">
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-cyan-400 rounded-full opacity-20 blur-3xl animate-pulse" />
-              <div className="absolute inset-8 from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl bg-gradient-conic" />
+                {/* Central Sphere */}
+                <div className="flex absolute inset-0 justify-center items-center">
+                  <div className="relative w-80 h-80">
+                    {/* Outer Rings */}
+                    {[...Array(8)].map((_, i) => (
+                      <div
+                        key={i}
+                        className="absolute inset-0 rounded-full border-2 border-purple-400/30"
+                        style={{
+                          transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
+                          borderColor: `rgba(${168 + i * 10}, ${85 + i * 20}, ${247 - i * 10}, ${0.3 - i * 0.03})`,
+                        }}
+                      />
+                    ))}
 
-              {/* Central Sphere */}
-              <div className="flex absolute inset-0 justify-center items-center">
-                <div className="relative w-80 h-80">
+                    {/* Inner Glow */}
+                    <div className="flex absolute inset-0 justify-center items-center">
+                      <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full opacity-80 blur-xl" />
+                      <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md" />
+                    </div>
 
-                  {/* Outer Rings */}
-                  {[...Array(8)].map((_, i) => (
-                    <div
-                      key={i}
-                      className="absolute inset-0 rounded-full border-2 border-purple-400/30"
-                      style={{
-                        transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
-                        borderColor: `rgba(${168 + i * 10}, ${85 + i * 20}, ${247 - i * 10}, ${0.3 - i * 0.03})`,
-                      }}
-                    />
-                  ))}
-
-                  {/* Inner Glow */}
-                  <div className="flex absolute inset-0 justify-center items-center">
-                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full opacity-80 blur-xl" />
-                    <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md" />
+                    {/* Spiral Particles */}
+                    {[...Array(12)].map((_, i) => (
+                      <div
+                        key={`particle-${i}`}
+                        className="absolute w-2 h-2 bg-purple-400 rounded-full opacity-60"
+                        style={{
+                          top: "50%",
+                          left: "50%",
+                          transform: `rotate(${i * 30}deg) translateX(${100 + Math.sin(i) * 20}px)`,
+                          animation: `float ${3 + i * 0.2}s ease-in-out infinite`,
+                        }}
+                      />
+                    ))}
                   </div>
-
-                  {/* Spiral Particles */}
-                  {[...Array(12)].map((_, i) => (
-                    <div
-                      key={`particle-${i}`}
-                      className="absolute w-2 h-2 bg-purple-400 rounded-full opacity-60"
-                      style={{
-                        top: '50%',
-                        left: '50%',
-                        transform: `rotate(${i * 30}deg) translateX(${100 + Math.sin(i) * 20}px)`,
-                        animation: `float ${3 + i * 0.2}s ease-in-out infinite`,
-                      }}
-                    />
-                  ))}
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Brand Copy */}
-          <div className="space-y-4 text-center">
-            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg md:text-5xl">
-              Create Without Limits
-            </h1>
-            <p className="mx-auto max-w-md text-lg text-gray-400">
-              Transform your raw ideas into fluid, living digital realities with our morphing design engine.
-            </p>
-          </div>
-        </div>
-
-        {/* ==============================================================
-            RIGHT SECTION — Login Form
-        ============================================================== */}
-        <div className="mx-auto w-full max-w-md">
-          <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
-
-            {/* Logo */}
-            <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
-              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
-                <Sparkles className="w-7 h-7 text-white" />
-              </div>
-              <span className="text-2xl font-bold">
-                <span className="text-white">Intelli</span>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                  Canva
-                </span>
-              </span>
-            </div>
-
-            {/* Header */}
-            <div className="mb-8">
-              <h2 className="mb-2 text-3xl font-bold text-white">
-                Welcome Back
-              </h2>
-              <p className="text-gray-400">
-                Enter your credentials to continue creating.
+            {/* Brand Copy */}
+            <div className="space-y-4 text-center">
+              <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg md:text-5xl">
+                Create Without Limits
+              </h1>
+              <p className="mx-auto max-w-md text-lg text-gray-400">
+                Transform your raw ideas into fluid, living digital realities
+                with our morphing design engine.
               </p>
             </div>
+          </div>
 
-            {/* ==========================================================
+          {/* ==============================================================
+            RIGHT SECTION — Login Form
+        ============================================================== */}
+          <div className="mx-auto w-full max-w-md">
+            <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
+              {/* Logo */}
+              <div
+                className="flex gap-3 items-center mb-8 cursor-pointer group"
+                onClick={() => navigate("/")}
+              >
+                <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
+                  <Sparkles className="w-7 h-7 text-white" />
+                </div>
+                <span className="text-2xl font-bold">
+                  <span className="text-white">Intelli</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
+                    Canva
+                  </span>
+                </span>
+              </div>
+
+              {/* Header */}
+              <div className="mb-8">
+                <h2 className="mb-2 text-3xl font-bold text-white">
+                  Welcome Back
+                </h2>
+                <p className="text-gray-400">
+                  Enter your credentials to continue creating.
+                </p>
+              </div>
+
+              {/* ==========================================================
                 Login Form
             ========================================================== */}
-            <div className="space-y-6">
-
-              {/* Email */}
-              <div>
-                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
-                  Email Address
-                </label>
-                <input
+              <div className="space-y-6">
+                {/* Email */}
+                <div>
+                  <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
+                    Email Address
+                  </label>
+                  <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="creator@intellicanva.com"
                     className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
                   />
-              </div>
+                </div>
 
-              {/* Password */}
-              <div>
-                <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 pr-12 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
-                  >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                {/* Password */}
+                <div>
+                  <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 pr-12 text-gray-300 focus:outline-none focus:border-purple-500 transition-colors"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
+                    >
+                      {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Remember Me */}
+                <div className="flex justify-between items-center">
+                  <label className="flex gap-2 items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-purple-600"
+                    />
+                    <span className="text-sm text-gray-400">Remember me</span>
+                  </label>
+
+                  <button className="text-sm text-gray-400 transition-colors hover:text-purple-400">
+                    Forgot Password?
                   </button>
                 </div>
-              </div>
 
-              {/* Remember Me */}
-              <div className="flex justify-between items-center">
-                <label className="flex gap-2 items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-purple-600"
-                  />
-                  <span className="text-sm text-gray-400">
-                    Remember me
-                  </span>
-                </label>
-
-                <button className="text-sm text-gray-400 transition-colors hover:text-purple-400">
-                  Forgot Password?
-                </button>
-              </div>
-
-              {/* Submit */}
-              <button
-                onClick={handleSignIn}
-                className="w-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25"
-              >
-                Sign In
-                <ArrowRight size={20} />
-              </button>
-
-              {/* Footer */}
-              <p className="text-sm text-center text-gray-400">
-                New to IntelliCanva?{' '}
-                <span
-                  onClick={() => navigate('/signup')}
-                  className="font-medium text-purple-400 cursor-pointer hover:text-purple-300"
+                {/* Submit */}
+                <button
+                  onClick={handleSignIn}
+                  className="w-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25"
                 >
-                  Start creating
-                </span>
-              </p>
+                  Sign In
+                  <ArrowRight size={20} />
+                </button>
+
+                {/* Footer */}
+                <p className="text-sm text-center text-gray-400">
+                  New to IntelliCanva?{" "}
+                  <span
+                    onClick={() => navigate("/signup")}
+                    className="font-medium text-purple-400 cursor-pointer hover:text-purple-300"
+                  >
+                    Start creating
+                  </span>
+                </p>
+              </div>
             </div>
           </div>
-        </div>
         </div>
       </main>
 

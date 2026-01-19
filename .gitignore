@@ -29,9 +29,23 @@ dist-ssr
 *.json
 *.db
 *.sqlite3
+
+# Environment files
 .env
+*.env
+
+# Legacy files
 API.py
 
+# Python-generated files
 __pycache__/
 *.py[cod]
+*.py[oc]
 *$py.class
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv

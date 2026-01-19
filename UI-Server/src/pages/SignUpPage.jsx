@@ -54,13 +54,13 @@ export default function SignUpPage() {
     try {
       // Create FormData object instead of JSON body
       const form = new FormData();
-      form.append('fullName', formData.fullName);
+      form.append('fullname', formData.fullName);
       form.append('email', formData.email);
       form.append('password', formData.password);
       form.append('confirmPassword', formData.confirmPassword);
 
       // POST request with FormData format
-      const response = await fetch('/api/auth/signup', {
+      const response = await fetch('https://quiet-pup-summary.ngrok-free.app/api/v1/app/auth/signup', {
         method: 'POST',
         body: form, // FormData instead of JSON.stringify
         // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
