@@ -23,9 +23,21 @@ dist-ssr
 *.sln
 *.sw?
 
+# Python files
+*.pyc
+*.pyo
+__pycache__
+
 # Data-Based Files
 *.numi
 *.csv
 *.json
 *.db
 *.sqlite3
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
