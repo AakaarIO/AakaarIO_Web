@@ -14,6 +14,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 
 export default function SignUpPage() {
   const darkMode = true;
@@ -108,7 +109,7 @@ export default function SignUpPage() {
       form.append('confirmPassword', formData.confirmPassword);
 
       // POST request with FormData format
-      const response = await fetch('/api/auth/signup', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_SIGNUP}`, {
         method: 'POST',
         body: form, // FormData instead of JSON.stringify
         // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
@@ -137,7 +138,13 @@ export default function SignUpPage() {
 
   /* ----------------------------- Render ----------------------------- */
   return (
-    <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}>
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.3 }}
+      className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+    >
       <main className="flex flex-grow justify-center items-center p-6 py-24">
         <div className="grid gap-12 items-center w-full max-w-6xl md:grid-cols-2">
 
@@ -402,6 +409,6 @@ export default function SignUpPage() {
           }
         }
       `}</style>
-    </div>
+    </motion.div>
   );
 }

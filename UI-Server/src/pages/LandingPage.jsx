@@ -255,7 +255,13 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white"
+    >
 
       <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={true} />
 
@@ -702,6 +708,6 @@ export default function App() {
       </main>
 
       <Footer />
-    </div>
+    </motion.div>
   );
 }

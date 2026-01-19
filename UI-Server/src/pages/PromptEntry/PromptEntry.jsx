@@ -399,7 +399,13 @@ export default function PromptEntry() {
   };
 
   return (
-    <div className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white">
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.5 }}
+      className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white"
+    >
       
       <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={false} />
 
@@ -469,12 +475,12 @@ export default function PromptEntry() {
               className="mb-4 text-4xl font-bold text-gray-900 md:text-5xl dark:text-white"
             >
               What would you like to{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
                 create
               </span>
               ?
             </motion.h1>
-            
+
             <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -500,7 +506,7 @@ export default function PromptEntry() {
                 onClick={() => setActiveTab("prompt")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   activeTab === "prompt"
-                    ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg"
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg"
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -511,7 +517,7 @@ export default function PromptEntry() {
                 onClick={() => setActiveTab("templates")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   activeTab === "templates"
-                    ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg"
+                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg"
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -671,14 +677,14 @@ export default function PromptEntry() {
                         <p className="text-sm italic text-gray-700 dark:text-gray-300">"{prompt}"</p>
                       </div>
                       <div className="flex justify-end">
-                        <button 
+                        <motion.button 
                           onClick={handleSubmit}
                           className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl group"
                         >
                           <SparklesIcon className="w-4 h-4" />
                           Use This Template
                           <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                        </button>
+                        </motion.button>
                       </div>
                     </motion.div>
                   )}
@@ -700,6 +706,6 @@ export default function PromptEntry() {
       </div>
       </main>
       <Footer />
-    </div>
+    </motion.div>
   );
 }
