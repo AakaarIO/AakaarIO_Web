@@ -14,6 +14,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 
 
 export default function LoginPage() {
@@ -28,7 +29,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
-    const [error, setError] = useState('');
+  const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   /* ------------------------------------------------------------------
@@ -40,25 +41,9 @@ export default function LoginPage() {
     setError('');
     setIsLoading(true);
 
-    // RegEx Patterns
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-
     // Validate form inputs
     if (!email || !password) {
       setError('Please fill in all fields');
-      setIsLoading(false);
-      return;
-    }
-
-    if (!emailRegex.test(email)) {
-      setError('Please enter a valid email address');
-      setIsLoading(false);
-      return;
-    }
-
-    if (!passwordRegex.test(password)) {
-      setError('Invalid email or password format');
       setIsLoading(false);
       return;
     }
@@ -71,7 +56,7 @@ export default function LoginPage() {
       formData.append('rememberMe', rememberMe);
 
       // POST request with FormData format
-      const response = await fetch('/api/auth/login', {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_LOGIN}`, {
         method: 'POST',
         body: formData, // FormData instead of JSON.stringify
         // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
@@ -91,10 +76,16 @@ export default function LoginPage() {
         localStorage.setItem('authToken', data.token);
       }
 
-      // Redirect to dashboard or home
-      navigate('/dashboard');
+      // Check for admin role/credentials and redirect accordingly
+      if (data.role === 'admin' || data.isAdmin) {
+        navigate('/admin/dashboard');
+      } else {
+        // Redirect to regular user dashboard or home
+        navigate('/prompt-entry');
+      }
     } catch (error) {
-      setError(error.message);
+      // Show warning/error if credentials don't match or other error occurs
+      setError(error.message || 'Invalid credentials. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -105,7 +96,13 @@ export default function LoginPage() {
   ------------------------------------------------------------------ */
 
   return (
-    <div className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}>
+    <motion.div
+      initial={{ opacity: 0, x: 20 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.3 }}
+      className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+    >
       <main className="flex flex-grow justify-center items-center p-4 py-24">
         <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
 
@@ -268,7 +265,11 @@ export default function LoginPage() {
                   </span>
                 </label>
 
-                <button className="text-sm text-gray-400 transition-colors hover:text-purple-400">
+                <button 
+                  type="button"
+                  onClick={() => navigate('/forgot-password')}
+                  className="text-sm text-gray-400 transition-colors hover:text-blue-400"
+                >
                   Forgot Password?
                 </button>
               </div>
@@ -276,7 +277,7 @@ export default function LoginPage() {
               {/* Submit */}
               <button
                 onClick={handleSignIn}
-                className="w-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25"
+                className="w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
               >
                 {isLoading ? (
                   <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
@@ -293,7 +294,7 @@ export default function LoginPage() {
                 New to IntelliCanva?{' '}
                 <span
                   onClick={() => navigate('/signup')}
-                  className="font-medium text-purple-400 cursor-pointer hover:text-purple-300"
+                  className="font-medium text-blue-400 cursor-pointer hover:text-blue-300"
                 >
                   Start creating
                 </span>
@@ -315,6 +316,6 @@ export default function LoginPage() {
           }
         }
       `}</style>
-    </div>
+    </motion.div>
   );
 }
