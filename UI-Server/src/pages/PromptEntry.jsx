@@ -14,8 +14,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
 import { useNavigate } from 'react-router-dom'; // Import useNavigate
-import Header from '../../components/common/Header/Header';
-import Footer from '../../components/common/Footer/Footer';
+import Header from '../components/common/Header/Header';
+import Footer from '../components/common/Footer/Footer';
 
 // --- Icon Components ---
 
@@ -404,7 +404,7 @@ export default function PromptEntry() {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen font-sans antialiased text-gray-900 bg-gray-50 transition-colors duration-500 dark:bg-gray-900 dark:text-white"
+      className="min-h-screen font-sans antialiased text-gray-900 transition-colors duration-500 bg-gray-50 dark:bg-gray-900 dark:text-white"
     >
       
       <Header darkMode={darkMode} setDarkMode={setDarkMode} showNav={false} />
@@ -416,7 +416,7 @@ export default function PromptEntry() {
             - Creates depth and modern aesthetic
         ============================================================== */}
         
-        <div className="overflow-hidden absolute inset-0">
+        <div className="absolute inset-0 overflow-hidden">
           <motion.div
             animate={{ 
               x: [0, 80, 0],
@@ -443,7 +443,7 @@ export default function PromptEntry() {
             - AI-powered creation interface
         ============================================================== */}
 
-        <div className="flex relative z-10 flex-col items-center px-6 py-8">
+        <div className="relative z-10 flex flex-col items-center px-6 py-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -460,7 +460,7 @@ export default function PromptEntry() {
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2 }}
-              className="inline-flex gap-2 items-center px-4 py-2 mb-6 bg-blue-100 rounded-full dark:bg-blue-900/30"
+              className="inline-flex items-center gap-2 px-4 py-2 mb-6 bg-blue-100 rounded-full dark:bg-blue-900/30"
             >
               <Wand2Icon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
@@ -501,7 +501,7 @@ export default function PromptEntry() {
             transition={{ delay: 0.45 }}
             className="flex justify-center mb-6"
           >
-            <div className="inline-flex p-1 rounded-xl border border-gray-200 backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
+            <div className="inline-flex p-1 border border-gray-200 rounded-xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
               <button
                 onClick={() => setActiveTab("prompt")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
@@ -510,7 +510,7 @@ export default function PromptEntry() {
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                <Wand2Icon className="inline-block mr-2 w-4 h-4" />
+                <Wand2Icon className="inline-block w-4 h-4 mr-2" />
                 Describe Your Idea
               </button>
               <button
@@ -521,7 +521,7 @@ export default function PromptEntry() {
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
-                <LayoutDashboardIcon className="inline-block mr-2 w-4 h-4" />
+                <LayoutDashboardIcon className="inline-block w-4 h-4 mr-2" />
                 Choose Template
               </button>
             </div>
@@ -549,8 +549,8 @@ export default function PromptEntry() {
               >
                 
                 {/* Prompt Input */}
-                <div className="relative mx-auto max-w-2xl">
-                  <div className="p-2 rounded-2xl border border-gray-200 shadow-lg backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
+                <div className="relative max-w-2xl mx-auto">
+                  <div className="p-2 border border-gray-200 shadow-lg rounded-2xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
                     <textarea
                       value={prompt}
                       onChange={(e) => {
@@ -562,7 +562,7 @@ export default function PromptEntry() {
                       className="w-full min-h-[140px] bg-transparent border-0 resize-none text-base placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-0 p-4 text-gray-900 dark:text-white"
                       aria-label="Describe your design idea"
                     />
-                    <div className="flex justify-between items-center px-2 pt-2">
+                    <div className="flex items-center justify-between px-2 pt-2">
                       <span className="text-xs text-gray-500 dark:text-gray-400">
                         Ctrl+Enter to continue (Shift+Enter for new line)
                       </span>
@@ -580,8 +580,8 @@ export default function PromptEntry() {
                 </div>
 
                 {/* Suggestions */}
-                <div className="mx-auto mt-8 max-w-2xl">
-                  <div className="flex gap-2 items-center mb-4 text-gray-600 dark:text-gray-400">
+                <div className="max-w-2xl mx-auto mt-8">
+                  <div className="flex items-center gap-2 mb-4 text-gray-600 dark:text-gray-400">
                     <LightbulbIcon className="w-4 h-4" />
                     <span className="text-sm">Try one of these ideas</span>
                   </div>
@@ -593,7 +593,7 @@ export default function PromptEntry() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.1 + index * 0.05 }}
                         onClick={() => setPrompt(suggestion)}
-                        className="p-4 text-sm text-left text-gray-600 rounded-xl border border-gray-200 backdrop-blur-md transition-all bg-white/50 dark:bg-gray-800/50 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                        className="p-4 text-sm text-left text-gray-600 transition-all border border-gray-200 rounded-xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                       >
                         {suggestion}
                       </motion.button>
@@ -636,7 +636,7 @@ export default function PromptEntry() {
                         <motion.div
                           initial={{ scale: 0 }}
                           animate={{ scale: 1 }}
-                          className="flex absolute top-3 right-3 justify-center items-center w-6 h-6 bg-blue-600 rounded-full"
+                          className="absolute flex items-center justify-center w-6 h-6 bg-blue-600 rounded-full top-3 right-3"
                         >
                           <CheckIcon className="w-4 h-4 text-white" />
                         </motion.div>
@@ -661,9 +661,9 @@ export default function PromptEntry() {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="p-6 mx-auto max-w-2xl rounded-2xl border backdrop-blur-md bg-white/50 dark:bg-gray-800/50 border-blue-500/50 dark:border-blue-500/30"
+                      className="max-w-2xl p-6 mx-auto border rounded-2xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 border-blue-500/50 dark:border-blue-500/30"
                     >
-                      <div className="flex gap-4 justify-between items-start mb-4">
+                      <div className="flex items-start justify-between gap-4 mb-4">
                         <div>
                           <h3 className="mb-1 text-lg font-semibold text-gray-900 dark:text-white">
                             {templates.find(t => t.id === selectedTemplate)?.name} Template
