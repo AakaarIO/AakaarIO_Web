@@ -56,6 +56,7 @@ import {
   Hand
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getCornerRadius, updateCornerRadius } from '../utils/utils';
 
 // --- Chat Message Component ---
 const ChatMessage = ({ role, content }) => (
@@ -345,23 +346,9 @@ const PropertiesPanel = ({
 
   useEffect(() => {
     if (!isMulti && selectedElement) {
-      const radius = selectedElement.customGradient?.borderRadius;
-      if (radius) {
-        setCustomRadius(parseInt(radius));
-      } else {
-        const match = selectedElement.style?.match(/rounded-([a-z0-9-]+)/);
-        if (match) {
-          const val = match[1];
-          const radiusMap = { 'none': 0, 'sm': 2, 'md': 4, 'lg': 8, 'xl': 12, '2xl': 16, '3xl': 24, 'full': 99 };
-          setCustomRadius(radiusMap[val] || 0);
-        } else if (selectedElement.style?.includes('rounded')) {
-          setCustomRadius(4); // default rounded
-        } else {
-          setCustomRadius(0);
-        }
-      }
+      setCustomRadius(getCornerRadius(selectedElement.style));
     }
-  }, [selectedElement?.id, isMulti]);
+  }, [selectedElement, isMulti]);
 
   if (!selectedElement && !isMulti) return null;
   
@@ -567,18 +554,13 @@ const PropertiesPanel = ({
           
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Corner Radius</span>
-              <span className="text-[10px] text-indigo-400 font-mono">
-                {!isMulti ? (
-                  selectedElement.customGradient?.borderRadius || 
-                  selectedElement.style?.match(/rounded-([a-z0-9-]+)/)?.[1] || 
-                  (selectedElement.style?.includes('rounded') ? 'md' : 'none')
-                ) : 'multiple'}
+              <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">Corner Radius</span>
+              <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-1.5 py-0.5 rounded">
+                {!isMulti ? `${getCornerRadius(selectedElement.style)}px` : 'multiple'}
               </span>
             </div>
 
-            {/* Range Slider and Number Input */}
-            <div className="flex gap-3 items-center p-2 rounded-lg border bg-gray-950/50 border-gray-800/50">
+            <div className="flex gap-3 items-center">
               <input 
                 type="range" 
                 min="0" 
@@ -587,104 +569,104 @@ const PropertiesPanel = ({
                 onChange={(e) => {
                   const val = parseInt(e.target.value);
                   setCustomRadius(val);
-                  const updateFn = (el) => {
-                    const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim();
-                    return { 
-                      style: newStyle,
-                      customGradient: { ...(el.customGradient || {}), borderRadius: `${val}px` }
-                    };
-                  };
                   if (isMulti) {
-                    onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
+                      style: updateCornerRadius(el.style, val)
+                    }));
                   } else {
-                    onUpdate(selectedElement.id, updateFn(selectedElement));
+                    onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
                   }
                 }}
-                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500 hover:accent-indigo-400 transition-all"
               />
-              <div className="flex items-center gap-1 px-2 py-1 bg-gray-950 border border-gray-800 rounded text-[10px] text-gray-300 w-14">
-                <input 
-                  type="number" 
-                  value={customRadius}
-                  onChange={(e) => {
-                    const val = Math.min(200, Math.max(0, parseInt(e.target.value) || 0));
-                    setCustomRadius(val);
-                    const updateFn = (el) => {
-                      const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim();
-                      return { 
-                        style: newStyle,
-                        customGradient: { ...(el.customGradient || {}), borderRadius: `${val}px` }
-                      };
-                    };
-                    if (isMulti) {
-                      onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    } else {
-                      onUpdate(selectedElement.id, updateFn(selectedElement));
-                    }
-                  }}
-                  className="w-full font-mono text-center bg-transparent border-none focus:outline-none"
-                />
-              </div>
+              <input 
+                type="number" 
+                min="0"
+                max="100"
+                value={customRadius}
+                onChange={(e) => {
+                  const val = Math.min(100, Math.max(0, parseInt(e.target.value) || 0));
+                  setCustomRadius(val);
+                  if (isMulti) {
+                    onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
+                      style: updateCornerRadius(el.style, val)
+                    }));
+                  } else {
+                    onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
+                  }
+                }}
+                className="w-12 px-1.5 py-1 text-[10px] text-center bg-gray-950 border border-gray-800 rounded-md focus:border-indigo-500 focus:outline-none text-gray-300 font-mono"
+              />
             </div>
 
-            <div className="grid grid-cols-4 gap-1">
-              {['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', 'full'].map(r => (
-                <button
-                  key={r}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim() + (r === 'none' ? '' : ` rounded-${r}`);
-                      // Clear custom radius when preset is clicked
-                      const newCustom = { ...(el.customGradient || {}) };
-                      delete newCustom.borderRadius;
-                      return { 
-                        style: newStyle.trim().replace(/\s+/g, ' '),
-                        customGradient: Object.keys(newCustom).length > 0 ? newCustom : null
-                      };
-                    };
-                    if (isMulti) {
-                      onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    } else {
-                      onUpdate(selectedElement.id, updateFn(selectedElement));
-                    }
-                  }}
-                  className={`h-8 rounded border ${(!isMulti && (selectedElement.style?.includes(`rounded-${r}`) || (r === 'none' && !selectedElement.style?.includes('rounded') && !selectedElement.customGradient?.borderRadius))) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
-                >
-                  {r}
-                </button>
-              ))}
+            <div className="grid grid-cols-4 gap-1.5">
+              {['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', 'full'].map(r => {
+                const radiusMap = { 'none': 0, 'sm': 2, 'md': 4, 'lg': 8, 'xl': 12, '2xl': 16, '3xl': 24, 'full': 99 };
+                const currentRadius = !isMulti ? getCornerRadius(selectedElement.style) : -1;
+                return (
+                  <button
+                    key={r}
+                    onClick={() => {
+                      const val = radiusMap[r];
+                      setCustomRadius(val);
+                      if (isMulti) {
+                        onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
+                          style: updateCornerRadius(el.style, val)
+                        }));
+                      } else {
+                        onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
+                      }
+                    }}
+                    className={`h-8 rounded border ${currentRadius === radiusMap[r] ? 'bg-indigo-600 border-indigo-400 text-white shadow-[0_0_15px_rgba(79,70,229,0.4)]' : 'bg-gray-950 border-gray-800 text-gray-400 hover:border-gray-600 hover:text-gray-200'} text-[10px] font-medium transition-all duration-200`}
+                  >
+                    {r}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Shadow</span>
-              <span className="text-[10px] text-indigo-400 font-mono">
+              <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">Shadow</span>
+              <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-1.5 py-0.5 rounded">
                 {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-4 gap-1.5">
               {['none', 'sm', 'lg', '2xl'].map(s => (
                 <button
                   key={s}
                   onClick={() => {
+                    const updateFn = (el) => {
+                      const newStyle = el.style.replace(/shadow-(?:\[[^\]]+\]|[a-z0-9-]+)/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
+                      return { style: newStyle.trim().replace(/\s+/g, ' ') };
+                    };
                     if (isMulti) {
-                      const ids = selectedElements.map(el => el.id);
-                      onUpdateMultiple(ids, (el) => {
-                        const newStyle = el.style.replace(/shadow-[a-z0-9-]+/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
-                        return { style: newStyle.trim().replace(/\s+/g, ' ') };
-                      });
+                      onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
                     } else {
-                      const newStyle = selectedElement.style.replace(/shadow-[a-z0-9-]+/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
-                      onUpdate(selectedElement.id, { style: newStyle.trim().replace(/\s+/g, ' ') });
+                      onUpdate(selectedElement.id, updateFn(selectedElement));
                     }
                   }}
-                  className={`h-8 rounded border ${!isMulti && selectedElement.style?.includes(`shadow-${s}`) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
+                  className={`h-8 rounded border ${!isMulti && (selectedElement.style?.includes(`shadow-${s}`) || (s === 'none' && !selectedElement.style?.includes('shadow'))) ? 'bg-indigo-600 border-indigo-400 text-white shadow-[0_0_15px_rgba(79,70,229,0.4)]' : 'bg-gray-950 border-gray-800 text-gray-400 hover:border-gray-600 hover:text-gray-200'} text-[10px] font-medium transition-all duration-200`}
                 >
                   {s}
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Apply Styles Button */}
+          <div className="pt-4 pb-2">
+            <motion.button
+              whileHover={{ scale: 1.02, backgroundColor: 'rgba(79, 70, 229, 1)' }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => onClose()}
+              className="w-full py-2.5 bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] transition-all flex items-center justify-center gap-2"
+            >
+              <Check size={14} />
+              Apply Styles
+            </motion.button>
           </div>
 
           <div className="space-y-3">
