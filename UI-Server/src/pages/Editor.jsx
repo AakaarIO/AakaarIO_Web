@@ -56,7 +56,6 @@ import {
   Hand
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { getCornerRadius, updateCornerRadius } from '../utils/utils';
 
 // --- Chat Message Component ---
 const ChatMessage = ({ role, content }) => (
@@ -81,9 +80,8 @@ const ChatMessage = ({ role, content }) => (
 );
 
 // --- Canvas Element Component ---
-const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUpdate, onUpdateMultiple, zoom, index, activeTool }) => {
-  const { id, type, x, y, width, height, content, style, locked, customGradient, hoverStyle, hoverCustomGradient, hoverScale } = element;
-  const [isHovered, setIsHovered] = useState(false);
+const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, activeTool, allElements = [] }) => {
+  const { id, type, x, y, width, height, content, style, locked, customGradient } = element;
   const [resizeType, setResizeType] = useState(null); // 'nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'
 
   const handleDrag = (e, info) => {
@@ -91,21 +89,20 @@ const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUp
     const dx = info.delta.x / zoom;
     const dy = info.delta.y / zoom;
     
-    if (isSelected && selectedElementIds.length > 1) {
-      // Move all selected elements
-      onUpdateMultiple(selectedElementIds, (el) => ({
-        x: el.x + dx,
-        y: el.y + dy,
-        recursive: true
-      }));
-    } else {
-      // Move single element (and its children recursively via updateElement)
-      onUpdate(id, (prevEl) => ({ 
+    // Move this element
+    onUpdate(id, (prevEl) => ({ 
+      x: prevEl.x + dx, 
+      y: prevEl.y + dy 
+    }));
+    
+    // Move all children of this element with parent
+    const children = allElements.filter(el => el.parentId === id);
+    children.forEach(child => {
+      onUpdate(child.id, (prevEl) => ({ 
         x: prevEl.x + dx, 
-        y: prevEl.y + dy,
-        recursive: true
+        y: prevEl.y + dy 
       }));
-    }
+    });
   };
 
   const handleResizeStart = (e, direction) => {
@@ -176,12 +173,10 @@ const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUp
       dragMomentum={false}
       dragElastic={0}
       onDrag={handleDrag}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
       onPointerDown={(e) => {
         if (activeTool !== 'move') return;
         e.stopPropagation();
-        onSelect(id, e.shiftKey);
+        onSelect(id);
       }}
       className={`canvas-element absolute select-none ${locked || activeTool !== 'move' ? 'cursor-default' : 'cursor-move'}`}
       style={{ 
@@ -194,37 +189,26 @@ const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUp
           : (index + 500 + (isSelected ? 500 : 0)), 
         pointerEvents: (activeTool === 'hand') ? 'none' : 'auto', 
         x: 0,
-        y: 0,
+        y: 0
       }}
-      whileHover={!locked ? { 
-        scale: hoverScale || 1,
-        transition: { 
-          type: 'spring', 
-          damping: 20, 
-          stiffness: 300,
-          mass: 0.5
-        }
-      } : {}}
+      transition={{ type: 'just' }}
     >
       <div 
         className={`w-full h-full relative group ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-transparent' : ''}`}
         style={{ pointerEvents: 'auto' }}
       >
         <div 
-          className={`overflow-hidden w-full h-full transition-[background,color,border-color,box-shadow,opacity] duration-300 ease-out ${style} ${isHovered && !locked ? (hoverStyle || '') : ''}`}
-          style={{
-            ...(customGradient || {}),
-            ...(isHovered && !locked && hoverCustomGradient ? hoverCustomGradient : {})
-          }}
+          className={`overflow-hidden w-full h-full ${style}`}
+          style={customGradient || {}}
         >
           {/* Content Rendering */}
           {type === 'text' && (
-            <div className={`flex p-1 w-full h-full leading-tight pointer-events-none ${
+            <div className={`flex p-4 w-full h-full leading-relaxed pointer-events-none ${
               style.includes('text-center') ? 'justify-center text-center' : 
               style.includes('text-right') ? 'justify-end text-right' : 
               'justify-start text-left'
             } ${style.includes('items-') ? '' : 'items-center'}`}>
-              <span className="w-full">{content}</span>
+              {content}
             </div>
           )}
           {type === 'button' && (
@@ -232,14 +216,7 @@ const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUp
               {content}
             </div>
           )}
-          {type === 'logo' && (
-            <div className="flex gap-2 items-center px-4 w-full h-full font-bold pointer-events-none">
-              <div className="flex justify-center items-center w-8 h-8 text-white bg-indigo-500 rounded-lg shrink-0">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-              </div>
-              <span className="text-xl tracking-tight truncate">{content}</span>
-            </div>
-          )}
+          {type === 'logo' && <span className="flex justify-center items-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
             <div className="flex flex-col justify-center px-4 w-full h-full pointer-events-none">
               <span className="text-[9px] uppercase font-bold text-gray-500 mb-1 tracking-widest opacity-70">Input Label</span>
@@ -247,28 +224,6 @@ const CanvasElement = ({ element, isSelected, selectedElementIds, onSelect, onUp
             </div>
           )}
           {type === 'container' && <div className="w-full h-full pointer-events-none" />}
-          {type === 'iframe' && (
-            <div className="relative w-full h-full pointer-events-none group/iframe">
-              {!content || content.trim() === '' ? (
-                <div className="flex flex-col justify-center items-center p-4 w-full h-full text-center text-gray-500 bg-gray-900 rounded-lg border-2 border-gray-700 border-dashed">
-                  <Code size={32} className="mb-2 opacity-20" />
-                  <p className="text-[10px] font-bold uppercase tracking-widest">Empty Iframe</p>
-                  <p className="text-[9px] mt-1 opacity-60">Add HTML content in the properties panel to see it rendered here.</p>
-                </div>
-              ) : (
-                <>
-                  <iframe 
-                    srcDoc={content}
-                    className="w-full h-full border-0 pointer-events-auto"
-                    sandbox="allow-scripts allow-same-origin"
-                    title="HTML Preview"
-                  />
-                  {/* Overlay to allow selection/dragging on canvas while still showing content */}
-                  <div className="absolute inset-0 z-10 pointer-events-auto cursor-inherit" />
-                </>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Figma-like Label */}
@@ -337,18 +292,40 @@ const PropertiesPanel = ({
 }) => {
   const [customFrom, setCustomFrom] = useState('#6366f1');
   const [customTo, setCustomTo] = useState('#a855f7');
-  const [customHoverFrom, setCustomHoverFrom] = useState('#4f46e5');
-  const [customHoverTo, setCustomHoverTo] = useState('#9333ea');
   const [customRadius, setCustomRadius] = useState(8);
+  const [hoverGlowCustom, setHoverGlowCustom] = useState('#6366f1');
+  const [hoverBgCustom, setHoverBgCustom] = useState('#6366f1');
+  const [hoverTextCustom, setHoverTextCustom] = useState('#6366f1');
+  const [hoverBorderCustom, setHoverBorderCustom] = useState('#6366f1');
+  const [hoverOpacity, setHoverOpacity] = useState(100);
+  const [hoverBlur, setHoverBlur] = useState(0);
+  const [hoverDuration, setHoverDuration] = useState(300);
+  const [hoverTiming, setHoverTiming] = useState('ease-in-out');
+  const [hoverGradientFrom, setHoverGradientFrom] = useState('#6366f1');
+  const [hoverGradientTo, setHoverGradientTo] = useState('#a855f7');
 
   const isMulti = selectedElements.length > 1;
   const selectedElement = propSelectedElement || (selectedElements.length === 1 ? selectedElements[0] : null);
 
   useEffect(() => {
     if (!isMulti && selectedElement) {
-      setCustomRadius(getCornerRadius(selectedElement.style));
+      const radius = selectedElement.customGradient?.borderRadius;
+      if (radius) {
+        setCustomRadius(parseInt(radius));
+      } else {
+        const match = selectedElement.style?.match(/rounded-([a-z0-9-]+)/);
+        if (match) {
+          const val = match[1];
+          const radiusMap = { 'none': 0, 'sm': 2, 'md': 4, 'lg': 8, 'xl': 12, '2xl': 16, '3xl': 24, 'full': 99 };
+          setCustomRadius(radiusMap[val] || 0);
+        } else if (selectedElement.style?.includes('rounded')) {
+          setCustomRadius(4); // default rounded
+        } else {
+          setCustomRadius(0);
+        }
+      }
     }
-  }, [selectedElement, isMulti]);
+  }, [selectedElement?.id, isMulti]);
 
   if (!selectedElement && !isMulti) return null;
   
@@ -481,7 +458,6 @@ const PropertiesPanel = ({
               <option value="button">Button</option>
               <option value="input">Entry Form (Input)</option>
               <option value="logo">Logo</option>
-              <option value="iframe">Iframe / HTML</option>
             </select>
           </div>
         )}
@@ -495,8 +471,7 @@ const PropertiesPanel = ({
             <textarea 
               value={selectedElement.content}
               onChange={(e) => onUpdate(selectedElement.id, { content: e.target.value })}
-              className={`w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs font-mono text-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none ${selectedElement.type === 'iframe' ? 'min-h-[200px]' : 'min-h-[60px]'}`}
-              placeholder={selectedElement.type === 'iframe' ? "Enter HTML code here..." : "Enter content..."}
+              className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 min-h-[60px] resize-none"
             />
           </div>
         )}
@@ -554,13 +529,18 @@ const PropertiesPanel = ({
           
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">Corner Radius</span>
-              <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-1.5 py-0.5 rounded">
-                {!isMulti ? `${getCornerRadius(selectedElement.style)}px` : 'multiple'}
+              <span className="text-[10px] text-gray-500">Corner Radius</span>
+              <span className="text-[10px] text-indigo-400 font-mono">
+                {!isMulti ? (
+                  selectedElement.customGradient?.borderRadius || 
+                  selectedElement.style?.match(/rounded-([a-z0-9-]+)/)?.[1] || 
+                  (selectedElement.style?.includes('rounded') ? 'md' : 'none')
+                ) : 'multiple'}
               </span>
             </div>
 
-            <div className="flex gap-3 items-center">
+            {/* Range Slider and Number Input */}
+            <div className="flex gap-3 items-center p-2 rounded-lg border bg-gray-950/50 border-gray-800/50">
               <input 
                 type="range" 
                 min="0" 
@@ -569,78 +549,34 @@ const PropertiesPanel = ({
                 onChange={(e) => {
                   const val = parseInt(e.target.value);
                   setCustomRadius(val);
+                  const updateFn = (el) => {
+                    const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim();
+                    return { 
+                      style: newStyle,
+                      customGradient: { ...(el.customGradient || {}), borderRadius: `${val}px` }
+                    };
+                  };
                   if (isMulti) {
-                    onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
-                      style: updateCornerRadius(el.style, val)
-                    }));
+                    onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
                   } else {
-                    onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
+                    onUpdate(selectedElement.id, updateFn(selectedElement));
                   }
                 }}
-                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500 hover:accent-indigo-400 transition-all"
+                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
               />
-              <input 
-                type="number" 
-                min="0"
-                max="100"
-                value={customRadius}
-                onChange={(e) => {
-                  const val = Math.min(100, Math.max(0, parseInt(e.target.value) || 0));
-                  setCustomRadius(val);
-                  if (isMulti) {
-                    onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
-                      style: updateCornerRadius(el.style, val)
-                    }));
-                  } else {
-                    onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
-                  }
-                }}
-                className="w-12 px-1.5 py-1 text-[10px] text-center bg-gray-950 border border-gray-800 rounded-md focus:border-indigo-500 focus:outline-none text-gray-300 font-mono"
-              />
-            </div>
-
-            <div className="grid grid-cols-4 gap-1.5">
-              {['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', 'full'].map(r => {
-                const radiusMap = { 'none': 0, 'sm': 2, 'md': 4, 'lg': 8, 'xl': 12, '2xl': 16, '3xl': 24, 'full': 99 };
-                const currentRadius = !isMulti ? getCornerRadius(selectedElement.style) : -1;
-                return (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      const val = radiusMap[r];
-                      setCustomRadius(val);
-                      if (isMulti) {
-                        onUpdateMultiple(selectedElements.map(el => el.id), (el) => ({ 
-                          style: updateCornerRadius(el.style, val)
-                        }));
-                      } else {
-                        onUpdate(selectedElement.id, { style: updateCornerRadius(selectedElement.style, val) });
-                      }
-                    }}
-                    className={`h-8 rounded border ${currentRadius === radiusMap[r] ? 'bg-indigo-600 border-indigo-400 text-white shadow-[0_0_15px_rgba(79,70,229,0.4)]' : 'bg-gray-950 border-gray-800 text-gray-400 hover:border-gray-600 hover:text-gray-200'} text-[10px] font-medium transition-all duration-200`}
-                  >
-                    {r}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-wider">Shadow</span>
-              <span className="text-[10px] text-indigo-400 font-mono bg-indigo-500/10 px-1.5 py-0.5 rounded">
-                {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
-              </span>
-            </div>
-            <div className="grid grid-cols-4 gap-1.5">
-              {['none', 'sm', 'lg', '2xl'].map(s => (
-                <button
-                  key={s}
-                  onClick={() => {
+              <div className="flex items-center gap-1 px-2 py-1 bg-gray-950 border border-gray-800 rounded text-[10px] text-gray-300 w-14">
+                <input 
+                  type="number" 
+                  value={customRadius}
+                  onChange={(e) => {
+                    const val = Math.min(200, Math.max(0, parseInt(e.target.value) || 0));
+                    setCustomRadius(val);
                     const updateFn = (el) => {
-                      const newStyle = el.style.replace(/shadow-(?:\[[^\]]+\]|[a-z0-9-]+)/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
-                      return { style: newStyle.trim().replace(/\s+/g, ' ') };
+                      const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim();
+                      return { 
+                        style: newStyle,
+                        customGradient: { ...(el.customGradient || {}), borderRadius: `${val}px` }
+                      };
                     };
                     if (isMulti) {
                       onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
@@ -648,25 +584,69 @@ const PropertiesPanel = ({
                       onUpdate(selectedElement.id, updateFn(selectedElement));
                     }
                   }}
-                  className={`h-8 rounded border ${!isMulti && (selectedElement.style?.includes(`shadow-${s}`) || (s === 'none' && !selectedElement.style?.includes('shadow'))) ? 'bg-indigo-600 border-indigo-400 text-white shadow-[0_0_15px_rgba(79,70,229,0.4)]' : 'bg-gray-950 border-gray-800 text-gray-400 hover:border-gray-600 hover:text-gray-200'} text-[10px] font-medium transition-all duration-200`}
+                  className="w-full font-mono text-center bg-transparent border-none focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1">
+              {['none', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', 'full'].map(r => (
+                <button
+                  key={r}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      const newStyle = el.style.replace(/rounded-[a-z0-9-]+/g, '').replace(/\brounded\b/g, '').trim() + (r === 'none' ? '' : ` rounded-${r}`);
+                      // Clear custom radius when preset is clicked
+                      const newCustom = { ...(el.customGradient || {}) };
+                      delete newCustom.borderRadius;
+                      return { 
+                        style: newStyle.trim().replace(/\s+/g, ' '),
+                        customGradient: Object.keys(newCustom).length > 0 ? newCustom : null
+                      };
+                    };
+                    if (isMulti) {
+                      onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    } else {
+                      onUpdate(selectedElement.id, updateFn(selectedElement));
+                    }
+                  }}
+                  className={`h-8 rounded border ${(!isMulti && (selectedElement.style?.includes(`rounded-${r}`) || (r === 'none' && !selectedElement.style?.includes('rounded') && !selectedElement.customGradient?.borderRadius))) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
                 >
-                  {s}
+                  {r}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Apply Styles Button */}
-          <div className="pt-4 pb-2">
-            <motion.button
-              whileHover={{ scale: 1.02, backgroundColor: 'rgba(79, 70, 229, 1)' }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => onClose()}
-              className="w-full py-2.5 bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] transition-all flex items-center justify-center gap-2"
-            >
-              <Check size={14} />
-              Apply Styles
-            </motion.button>
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Shadow</span>
+              <span className="text-[10px] text-indigo-400 font-mono">
+                {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {['none', 'sm', 'lg', '2xl'].map(s => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    if (isMulti) {
+                      const ids = selectedElements.map(el => el.id);
+                      onUpdateMultiple(ids, (el) => {
+                        const newStyle = el.style.replace(/shadow-[a-z0-9-]+/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
+                        return { style: newStyle.trim().replace(/\s+/g, ' ') };
+                      });
+                    } else {
+                      const newStyle = selectedElement.style.replace(/shadow-[a-z0-9-]+/g, '').replace(/\bshadow\b/g, '').trim() + (s === 'none' ? '' : ` shadow-${s}`);
+                      onUpdate(selectedElement.id, { style: newStyle.trim().replace(/\s+/g, ' ') });
+                    }
+                  }}
+                  className={`h-8 rounded border ${!isMulti && selectedElement.style?.includes(`shadow-${s}`) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -877,131 +857,546 @@ const PropertiesPanel = ({
                   </div> 
                 </div> 
               </div>
+          </div>
+        </div>
 
-              {/* Hover Effects Section */}
-              <div className="p-3 mt-4 space-y-4 rounded-xl border border-gray-800 bg-gray-950/50">
-                <div className="flex justify-between items-center pb-2 border-b border-gray-800">
-                  <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider flex items-center gap-2">
-                    <MousePointer2 size={12} /> Hover Effects
-                  </span>
-                  {!isMulti && (
-                    <button 
-                      onClick={() => onUpdate(selectedElement.id, { hoverStyle: '', hoverCustomGradient: null, hoverScale: 1 })}
-                      className="text-[9px] text-gray-500 hover:text-red-400 transition-colors"
-                    >
-                      Reset
-                    </button>
+        {/* Hover Effects */}
+        <div className="space-y-4">
+          <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
+            <MousePointer2 size={12} className="text-indigo-400" /> Hover Effects
+          </label>
+          
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Transform</span>
+              <span className="text-[10px] text-indigo-400 font-mono">
+                {!isMulti ? (
+                  selectedElement.style?.includes('hover:scale-105') ? 'Scale' :
+                  selectedElement.style?.includes('hover:-translate-y-1') ? 'Lift' :
+                  selectedElement.style?.includes('hover:rotate-2') ? 'Rotate' : 'None'
+                ) : 'multiple'}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { name: 'None', class: '' },
+                { name: 'Scale', class: 'hover:scale-105 transition-transform duration-300' },
+                { name: 'Lift', class: 'hover:-translate-y-1 transition-transform duration-300' },
+                { name: 'Rotate', class: 'hover:rotate-2 transition-transform duration-300' },
+              ].map(h => (
+                <button
+                  key={h.name}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:(scale|rotate|translate|skew)[-a-z0-9[\]/.]+/g, '')
+                                      .replace(/transition-(transform|all)/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .trim();
+                      if (h.class) s += ` ${h.class}`;
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className={`h-8 rounded border ${(!isMulti && ((h.name === 'None' && !selectedElement.style?.includes('hover:')) || (h.name !== 'None' && selectedElement.style?.includes(h.class.split(' ')[0])))) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
+                >
+                  {h.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Glow Color</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {[
+                { name: 'None', color: '', class: '' },
+                { name: 'Indigo', color: '#6366f1', class: 'hover:shadow-[0_0_15px_rgba(99,102,241,0.6)] transition-shadow duration-300' },
+                { name: 'Rose', color: '#f43f5e', class: 'hover:shadow-[0_0_15px_rgba(244,63,94,0.6)] transition-shadow duration-300' },
+                { name: 'Emerald', color: '#10b981', class: 'hover:shadow-[0_0_15px_rgba(16,185,129,0.6)] transition-shadow duration-300' },
+                { name: 'Amber', color: '#f59e0b', class: 'hover:shadow-[0_0_15px_rgba(245,158,11,0.6)] transition-shadow duration-300' },
+                { name: 'Blue', color: '#3b82f6', class: 'hover:shadow-[0_0_15px_rgba(59,130,246,0.6)] transition-shadow duration-300' },
+              ].map(c => (
+                <button
+                  key={c.name}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:shadow-\[[^\]]+\]/g, '')
+                                      .replace(/transition-[a-z]+/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .replace(/ease-[a-z-]+/g, '')
+                                      .trim();
+                      if (c.class) {
+                        // Extract only the hover:shadow part from preset class
+                        const shadowPart = c.class.match(/hover:shadow-\[[^\]]+\]/)[0];
+                        s += ` ${shadowPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                      }
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:shadow')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
+                  title={c.name}
+                >
+                  {c.name === 'None' ? (
+                    <span className="text-[8px] text-gray-500">None</span>
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
                   )}
-                </div>
+                </button>
+              ))}
+            </div>
+            {/* Custom Glow Picker */}
+            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
+              <input 
+                type="color" 
+                value={hoverGlowCustom}
+                onChange={(e) => setHoverGlowCustom(e.target.value.toUpperCase())}
+                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
+              />
+              <input 
+                type="text" 
+                value={hoverGlowCustom}
+                onChange={(e) => setHoverGlowCustom(e.target.value.toUpperCase())}
+                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
+                placeholder="#HEX"
+              />
+              <button 
+                onClick={() => {
+                  const r = parseInt(hoverGlowCustom.slice(1, 3), 16);
+                  const g = parseInt(hoverGlowCustom.slice(3, 5), 16);
+                  const b = parseInt(hoverGlowCustom.slice(5, 7), 16);
+                  const shadowClass = `hover:shadow-[0_0_15px_rgba(${r},${g},${b},0.6)] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:shadow-\[[^\]]+\]/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    s += ` ${shadowClass}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
 
-                {/* Hover Scale */}
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] text-gray-500">Scale on Hover</span>
-                    <span className="text-[10px] text-indigo-400 font-mono">
-                      {!isMulti ? (selectedElement.hoverScale || 1).toFixed(2) : 'multiple'}
-                    </span>
-                  </div>
-                  <input 
-                    type="range" 
-                    min="0.8" 
-                    max="1.2" 
-                    step="0.01"
-                    value={!isMulti ? (selectedElement.hoverScale || 1) : 1}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      if (isMulti) {
-                        onUpdateMultiple(selectedElements.map(el => el.id), { hoverScale: val });
-                      } else {
-                        onUpdate(selectedElement.id, { hoverScale: val });
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Hover Background</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {[
+                { name: 'None', color: '', class: '' },
+                { name: 'White', color: '#ffffff', class: 'hover:bg-white transition-colors duration-300' },
+                { name: 'Indigo', color: '#6366f1', class: 'hover:bg-indigo-500 transition-colors duration-300' },
+                { name: 'Rose', color: '#f43f5e', class: 'hover:bg-rose-500 transition-colors duration-300' },
+                { name: 'Emerald', color: '#10b981', class: 'hover:bg-emerald-500 transition-colors duration-300' },
+                { name: 'Amber', color: '#f59e0b', class: 'hover:bg-amber-500 transition-colors duration-300' },
+              ].map(c => (
+                <button
+                  key={c.name}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:bg-[a-z0-9-]+/g, '')
+                                      .replace(/hover:bg-\[[^\]]+\]/g, '')
+                                      .replace(/transition-[a-z]+/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .replace(/ease-[a-z-]+/g, '')
+                                      .trim();
+                      if (c.class) {
+                        const bgPart = c.class.match(/hover:bg-[a-z0-9-]+/)[0];
+                        s += ` ${bgPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
                       }
-                    }}
-                    className="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
-                  />
-                </div>
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:bg-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
+                  title={c.name}
+                >
+                  {c.name === 'None' ? (
+                    <span className="text-[8px] text-gray-500">None</span>
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
+                  )}
+                </button>
+              ))}
+            </div>
+            {/* Custom Bg Picker */}
+            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
+              <input 
+                type="color" 
+                value={hoverBgCustom}
+                onChange={(e) => setHoverBgCustom(e.target.value.toUpperCase())}
+                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
+              />
+              <input 
+                type="text" 
+                value={hoverBgCustom}
+                onChange={(e) => setHoverBgCustom(e.target.value.toUpperCase())}
+                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
+                placeholder="#HEX"
+              />
+              <button 
+                onClick={() => {
+                  const bgClass = `hover:bg-[${hoverBgCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:bg-[a-z0-9-]+/g, '')
+                                    .replace(/hover:bg-\[[^\]]+\]/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    s += ` ${bgClass}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
 
-                {/* Hover Tailwind Classes */}
-                <div className="space-y-2">
-                  <label className="text-[10px] text-gray-500 block">Hover Classes (Tailwind)</label>
-                  <input 
-                    type="text" 
-                    value={!isMulti ? (selectedElement.hoverStyle || '') : ''}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (isMulti) {
-                        onUpdateMultiple(selectedElements.map(el => el.id), { hoverStyle: val });
-                      } else {
-                        onUpdate(selectedElement.id, { hoverStyle: val });
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Hover Text</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {[
+                { name: 'None', color: '', class: '' },
+                { name: 'White', color: '#ffffff', class: 'hover:text-white transition-colors duration-300' },
+                { name: 'Indigo', color: '#6366f1', class: 'hover:text-indigo-400 transition-colors duration-300' },
+                { name: 'Rose', color: '#f43f5e', class: 'hover:text-rose-400 transition-colors duration-300' },
+                { name: 'Emerald', color: '#10b981', class: 'hover:text-emerald-400 transition-colors duration-300' },
+                { name: 'Amber', color: '#f59e0b', class: 'hover:text-amber-400 transition-colors duration-300' },
+              ].map(c => (
+                <button
+                  key={c.name}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:text-[a-z0-9-]+/g, '')
+                                      .replace(/hover:text-\[[^\]]+\]/g, '')
+                                      .replace(/transition-[a-z]+/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .replace(/ease-[a-z-]+/g, '')
+                                      .trim();
+                      if (c.class) {
+                        const textPart = c.class.match(/hover:text-[a-z0-9-]+/)[0];
+                        s += ` ${textPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
                       }
-                    }}
-                    placeholder="e.g. bg-indigo-500 shadow-xl"
-                    className="px-3 py-1.5 w-full text-[10px] text-gray-300 rounded-lg border border-gray-800 bg-gray-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                  />
-                </div>
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:text-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
+                  title={c.name}
+                >
+                  {c.name === 'None' ? (
+                    <span className="text-[8px] text-gray-500">None</span>
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
+                  )}
+                </button>
+              ))}
+            </div>
+            {/* Custom Text Picker */}
+            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
+              <input 
+                type="color" 
+                value={hoverTextCustom}
+                onChange={(e) => setHoverTextCustom(e.target.value.toUpperCase())}
+                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
+              />
+              <input 
+                type="text" 
+                value={hoverTextCustom}
+                onChange={(e) => setHoverTextCustom(e.target.value.toUpperCase())}
+                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
+                placeholder="#HEX"
+              />
+              <button 
+                onClick={() => {
+                  const textClass = `hover:text-[${hoverTextCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:text-[a-z0-9-]+/g, '')
+                                    .replace(/hover:text-\[[^\]]+\]/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    s += ` ${textClass}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
 
-                {/* Hover Gradient */}
-                <div className="pt-1 space-y-3">
-                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Hover Gradient</span>
-                    <div className="flex gap-2 items-center">
-                      <div 
-                        className="w-10 h-4 rounded border border-gray-700 shadow-inner" 
-                        style={{ background: `linear-gradient(to bottom right, ${customHoverFrom}, ${customHoverTo})` }} 
-                      />
-                      <button 
-                        onClick={() => {
-                          const customStyleObj = {
-                            background: `linear-gradient(to bottom right, ${customHoverFrom.toUpperCase()}, ${customHoverTo.toUpperCase()})`,
-                            color: 'white'
-                          };
-                          if (isMulti) {
-                            onUpdateMultiple(selectedElements.map(el => el.id), { hoverCustomGradient: customStyleObj });
-                          } else {
-                            onUpdate(selectedElement.id, { hoverCustomGradient: customStyleObj });
-                          }
-                        }}
-                        className="text-[10px] text-indigo-400 hover:text-indigo-300 font-bold"
-                      >
-                        Apply
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="flex-1 space-y-1">
-                      <div className="flex gap-1.5 items-center px-1.5 py-1.5 rounded-lg border border-gray-800 bg-gray-950">
-                        <input 
-                          type="color" 
-                          value={customHoverFrom} 
-                          onChange={(e) => setCustomHoverFrom(e.target.value.toUpperCase())} 
-                          className="p-0 w-4 h-4 rounded border-0 cursor-pointer" 
-                        />
-                        <input 
-                          type="text" 
-                          value={customHoverFrom.toUpperCase()} 
-                          onChange={(e) => setCustomHoverFrom(e.target.value.toUpperCase())} 
-                          className="text-[8px] text-gray-300 font-mono bg-transparent border-none w-full focus:outline-none" 
-                        />
-                      </div>
-                    </div>
-                    <div className="flex-1 space-y-1">
-                      <div className="flex gap-1.5 items-center px-1.5 py-1.5 rounded-lg border border-gray-800 bg-gray-950">
-                        <input 
-                          type="color" 
-                          value={customHoverTo} 
-                          onChange={(e) => setCustomHoverTo(e.target.value.toUpperCase())} 
-                          className="p-0 w-4 h-4 rounded border-0 cursor-pointer" 
-                        />
-                        <input 
-                          type="text" 
-                          value={customHoverTo.toUpperCase()} 
-                          onChange={(e) => setCustomHoverTo(e.target.value.toUpperCase())} 
-                          className="text-[8px] text-gray-300 font-mono bg-transparent border-none w-full focus:outline-none" 
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+          {/* Hover Border */}
+          <div className="space-y-3">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] text-gray-500">Hover Border</span>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {[
+                { name: 'None', color: '', class: '' },
+                { name: 'White', color: '#ffffff', class: 'hover:border-white transition-colors duration-300' },
+                { name: 'Indigo', color: '#6366f1', class: 'hover:border-indigo-500 transition-colors duration-300' },
+                { name: 'Rose', color: '#f43f5e', class: 'hover:border-rose-500 transition-colors duration-300' },
+                { name: 'Emerald', color: '#10b981', class: 'hover:border-emerald-500 transition-colors duration-300' },
+                { name: 'Amber', color: '#f59e0b', class: 'hover:border-amber-500 transition-colors duration-300' },
+              ].map(c => (
+                <button
+                  key={c.name}
+                  onClick={() => {
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:border-[a-z0-9-]+/g, '')
+                                      .replace(/hover:border-\[[^\]]+\]/g, '')
+                                      .replace(/transition-[a-z]+/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .replace(/ease-[a-z-]+/g, '')
+                                      .trim();
+                      if (c.class) {
+                        const borderPart = c.class.match(/hover:border-[a-z0-9-]+/)[0];
+                        s += ` ${borderPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                      }
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:border-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
+                  title={c.name}
+                >
+                  {c.name === 'None' ? (
+                    <span className="text-[8px] text-gray-500">None</span>
+                  ) : (
+                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
+              <input 
+                type="color" 
+                value={hoverBorderCustom}
+                onChange={(e) => setHoverBorderCustom(e.target.value.toUpperCase())}
+                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
+              />
+              <input 
+                type="text" 
+                value={hoverBorderCustom}
+                onChange={(e) => setHoverBorderCustom(e.target.value.toUpperCase())}
+                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
+                placeholder="#HEX"
+              />
+              <button 
+                onClick={() => {
+                  const borderClass = `hover:border-[${hoverBorderCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:border-[a-z0-9-]+/g, '')
+                                    .replace(/hover:border-\[[^\]]+\]/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    s += ` ${borderClass}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+
+          {/* Hover Opacity & Blur */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <span className="text-[10px] text-gray-500">Hover Opacity</span>
+              <input 
+                type="range" min="0" max="100" step="10"
+                value={hoverOpacity}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value);
+                  setHoverOpacity(val);
+                  const opacityClass = `hover:opacity-${val}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:opacity-[0-9]+/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    if (val < 100) s += ` ${opacityClass} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+              />
+            </div>
+            <div className="space-y-2">
+              <span className="text-[10px] text-gray-500">Hover Blur</span>
+              <input 
+                type="range" min="0" max="20" step="4"
+                value={hoverBlur}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value);
+                  setHoverBlur(val);
+                  const blurClass = val === 0 ? '' : `hover:blur-${val === 4 ? 'sm' : val === 8 ? 'md' : val === 12 ? 'lg' : val === 16 ? 'xl' : '2xl'}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:blur-[a-z0-9]+/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    if (blurClass) s += ` ${blurClass} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+              />
+            </div>
+          </div>
+
+          {/* Hover Gradient */}
+          <div className="p-3 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50">
+            <div className="flex justify-between items-center">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Hover Gradient</span>
+              <div 
+                className="w-10 h-4 rounded border border-gray-700 shadow-inner" 
+                style={{ background: `linear-gradient(to bottom right, ${hoverGradientFrom}, ${hoverGradientTo})` }} 
+              />
+            </div>
+            
+            {/* Gradient Presets */}
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { from: '#6366f1', to: '#a855f7', name: 'Indigo-Purple' },
+                { from: '#f43f5e', to: '#fb923c', name: 'Rose-Orange' },
+                { from: '#10b981', to: '#3b82f6', name: 'Emerald-Blue' },
+                { from: '#f59e0b', to: '#ef4444', name: 'Amber-Red' },
+              ].map(g => (
+                <button
+                  key={g.name}
+                  onClick={() => {
+                    setHoverGradientFrom(g.from);
+                    setHoverGradientTo(g.to);
+                    const gradientClass = `hover:bg-gradient-to-br hover:from-[${g.from}] hover:to-[${g.to}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                    const updateFn = (el) => {
+                      let s = el.style.replace(/hover:bg-gradient[a-z0-9-]+/g, '')
+                                      .replace(/hover:(from|to|via)-\[[^\]]+\]/g, '')
+                                      .replace(/hover:bg-[a-z0-9-]+/g, '')
+                                      .replace(/hover:bg-\[[^\]]+\]/g, '')
+                                      .replace(/transition-[a-z]+/g, '')
+                                      .replace(/duration-[0-9]+/g, '')
+                                      .replace(/ease-[a-z-]+/g, '')
+                                      .trim();
+                      s += ` ${gradientClass}`;
+                      return { style: s.replace(/\s+/g, ' ').trim() };
+                    };
+                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                    else onUpdate(selectedElement.id, updateFn(selectedElement));
+                  }}
+                  className="h-6 rounded border border-gray-800 transition-all hover:border-indigo-500"
+                  style={{ background: `linear-gradient(to bottom right, ${g.from}, ${g.to})` }}
+                  title={g.name}
+                />
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <div className="flex-1 space-y-1">
+                <input 
+                  type="color" value={hoverGradientFrom}
+                  onChange={(e) => setHoverGradientFrom(e.target.value.toUpperCase())}
+                  className="p-0 w-full h-5 bg-transparent rounded border-0 cursor-pointer"
+                />
               </div>
+              <div className="flex-1 space-y-1">
+                <input 
+                  type="color" value={hoverGradientTo}
+                  onChange={(e) => setHoverGradientTo(e.target.value.toUpperCase())}
+                  className="p-0 w-full h-5 bg-transparent rounded border-0 cursor-pointer"
+                />
+              </div>
+              <button 
+                onClick={() => {
+                  const gradientClass = `hover:bg-gradient-to-br hover:from-[${hoverGradientFrom}] hover:to-[${hoverGradientTo}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
+                  const updateFn = (el) => {
+                    let s = el.style.replace(/hover:bg-gradient[a-z0-9-]+/g, '')
+                                    .replace(/hover:(from|to|via)-\[[^\]]+\]/g, '')
+                                    .replace(/hover:bg-[a-z0-9-]+/g, '')
+                                    .replace(/hover:bg-\[[^\]]+\]/g, '')
+                                    .replace(/transition-[a-z]+/g, '')
+                                    .replace(/duration-[0-9]+/g, '')
+                                    .replace(/ease-[a-z-]+/g, '')
+                                    .trim();
+                    s += ` ${gradientClass}`;
+                    return { style: s.replace(/\s+/g, ' ').trim() };
+                  };
+                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
+                  else onUpdate(selectedElement.id, updateFn(selectedElement));
+                }}
+                className="text-[10px] text-indigo-400 font-bold hover:text-indigo-300 px-2 bg-gray-950 rounded border border-gray-800"
+              >
+                Apply
+              </button>
+            </div>
+          </div>
+
+          {/* Transition Controls */}
+          <div className="p-3 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50">
+            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Transition Details</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <span className="text-[9px] text-gray-500">Duration ({hoverDuration}ms)</span>
+                <input 
+                  type="range" min="0" max="1000" step="100"
+                  value={hoverDuration}
+                  onChange={(e) => setHoverDuration(parseInt(e.target.value))}
+                  className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <span className="text-[9px] text-gray-500">Timing</span>
+                <select 
+                  value={hoverTiming}
+                  onChange={(e) => setHoverTiming(e.target.value)}
+                  className="w-full bg-gray-950 border border-gray-800 rounded px-1 py-0.5 text-[9px] text-gray-400 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="linear">Linear</option>
+                  <option value="in">Ease In</option>
+                  <option value="out">Ease Out</option>
+                  <option value="in-out">Ease In Out</option>
+                </select>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1220,77 +1615,30 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
               const relX = el.x - container.x;
               const relY = el.y - container.y;
               
-              const baseClasses = "absolute flex items-center transition-[background,color,border-color,box-shadow,opacity] duration-300 ease-out";
+              const baseClasses = "absolute flex items-center transition-all";
               const specificClasses = 
-                el.type === 'button' ? 'justify-center font-medium cursor-pointer active:scale-95' :
+                el.type === 'button' ? 'justify-center font-medium cursor-pointer hover:brightness-110 active:scale-95' :
                 el.type === 'input' ? 'px-4' : 
-                el.type === 'logo' ? 'gap-2 font-bold' : 
-                el.type === 'text' ? `p-1 leading-tight ${
-                  el.style.includes('text-center') ? 'justify-center text-center' : 
-                  el.style.includes('text-right') ? 'justify-end text-right' : 
-                  'justify-start text-left'
-                } ${el.style.includes('items-') ? '' : 'items-center'}` : '';
-
-              // Process hover classes: ensure they have hover: prefix
-              const hoverClasses = (el.hoverStyle || '')
-                .split(' ')
-                .filter(c => c.trim())
-                .map(c => c.startsWith('hover:') ? c : `hover:${c}`)
-                .join(' ');
+                el.type === 'logo' ? 'gap-2 font-bold' : '';
 
               return (
-                <motion.div 
+                <div 
                   key={el.id}
-                  className={`${baseClasses} ${specificClasses} ${el.style} ${hoverClasses}`}
+                  className={`${baseClasses} ${specificClasses} ${el.style}`}
                   style={{ 
                     left: `${relX}px`, 
                     top: `${relY}px`, 
                     width: `${el.width}px`, 
-                    height: `${el.height}px`,
-                    ...(el.customGradient || {}),
+                    height: `${el.height}px` 
                   }}
-                  whileHover={!el.locked ? { 
-                    scale: el.hoverScale || 1,
-                    ...(el.hoverCustomGradient || {}),
-                    transition: { 
-                      type: 'spring', 
-                      damping: 20, 
-                      stiffness: 300,
-                      mass: 0.5
-                    }
-                  } : {}}
                 >
-                  {el.type === 'logo' ? (
-                    <div className="flex gap-2 items-center px-4 w-full h-full">
-                      <div className="flex justify-center items-center w-8 h-8 text-white bg-indigo-500 rounded-lg shrink-0">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
-                      </div>
-                      <span className="text-xl font-bold tracking-tight truncate">{el.content}</span>
+                  {el.type === 'logo' && (
+                    <div className="flex justify-center items-center w-8 h-8 text-white bg-indigo-500 rounded-lg">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                     </div>
-                  ) : el.type === 'input' ? (
-                    <div className="flex flex-col justify-center px-4 w-full h-full">
-                      <span className="text-[9px] uppercase font-bold text-gray-500 mb-1 tracking-widest opacity-70">Input Label</span>
-                      <div className="text-sm font-medium text-gray-300 truncate">{el.content || 'Enter text here...'}</div>
-                    </div>
-                  ) : el.type === 'iframe' ? (
-                    <div className="w-full h-full">
-                      {!el.content || el.content.trim() === '' ? (
-                        <div className="w-full h-full flex items-center justify-center bg-gray-900 text-gray-700 text-[10px] font-bold">
-                          EMPTY IFRAME
-                        </div>
-                      ) : (
-                        <iframe 
-                          srcDoc={el.content}
-                          className="w-full h-full border-0 pointer-events-auto"
-                          sandbox="allow-scripts allow-same-origin"
-                          title="HTML Preview"
-                        />
-                      )}
-                    </div>
-                  ) : el.type === 'text' ? (
-                    <span className="w-full">{el.content}</span>
-                  ) : el.content}
-                </motion.div>
+                  )}
+                  {el.content}
+                </div>
               );
             })}
           </div>
@@ -1335,7 +1683,6 @@ export default function Editor() {
   const [activeTool, setActiveTool] = useState('move'); // 'move', 'hand', 'scale'
   const [dragSelectEnabled, setDragSelectEnabled] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
 
   // --- 5. Derived State ---
   const [showOnlyDisplay, setShowOnlyDisplay] = useState(false);
@@ -1383,20 +1730,16 @@ export default function Editor() {
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
 
         if (selectedElementId) {
-          const el = elements.find(el => el.id === selectedElementId);
-          if (el) {
-            updateElement(selectedElementId, { 
-              x: el.x + dx,
-              y: el.y + dy,
-              recursive: true
-            });
-          }
+          updateElement(selectedElementId, { 
+            x: elements.find(el => el.id === selectedElementId).x + dx,
+            y: elements.find(el => el.id === selectedElementId).y + dy
+          });
         } else if (selectedElementIds.length > 0) {
-          updateElements(selectedElementIds, (el) => ({
-            x: el.x + dx,
-            y: el.y + dy,
-            recursive: true
-          }));
+          setElements(prev => prev.map(el => 
+            selectedElementIds.includes(el.id) 
+              ? { ...el, x: el.x + dx, y: el.y + dy } 
+              : el
+          ));
         }
       } else if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -1714,59 +2057,71 @@ export default function Editor() {
   };
 
   const updateElement = (id, updatesOrUpdater) => {
-    updateElements([id], updatesOrUpdater);
+    setElements(prev => {
+      const element = prev.find(el => el.id === id);
+      if (!element) return prev;
+
+      const updates = typeof updatesOrUpdater === 'function' ? updatesOrUpdater(element) : updatesOrUpdater;
+
+      // Only move children if position is changing
+      const dx = updates.x !== undefined ? updates.x - element.x : 0;
+      const dy = updates.y !== undefined ? updates.y - element.y : 0;
+
+      const updatesMap = { [id]: updates };
+
+      // Recursively find all children and move them by the same delta
+      const moveChildren = (parentId) => {
+        prev.forEach(el => {
+          if (el.parentId === parentId) {
+            // Move child by same amount as parent
+            updatesMap[el.id] = {
+              ...(updatesMap[el.id] || {}),
+              x: el.x + dx,  // Apply delta to current position
+              y: el.y + dy   // Apply delta to current position
+            };
+            // Recursively move grandchildren
+            moveChildren(el.id);
+          }
+        });
+      };
+      
+      moveChildren(id);
+
+      return prev.map(el => updatesMap[el.id] ? { ...el, ...updatesMap[el.id] } : el);
+    });
   };
 
   const updateElements = (ids, updatesOrUpdater) => {
     setElements(prev => {
       const updatesMap = {};
-      const idSet = new Set(ids);
-      const elementMap = {};
-      prev.forEach(el => elementMap[el.id] = el);
       
-      // First pass: apply primary updates to selected elements
       ids.forEach(id => {
-        const element = elementMap[id];
+        const element = prev.find(el => el.id === id);
         if (!element) return;
         
         const updates = typeof updatesOrUpdater === 'function' ? updatesOrUpdater(element) : updatesOrUpdater;
         updatesMap[id] = { ...(updatesMap[id] || {}), ...updates };
-      });
 
-      // Second pass: handle recursive child movement
-      const childrenUpdates = {};
-      
-      ids.forEach(id => {
-        const element = elementMap[id];
-        if (!element) return;
-        
-        const updates = updatesMap[id];
-        // Only calculate delta if recursive is requested AND position is actually changing
-        const dx = (updates.recursive && updates.x !== undefined) ? updates.x - element.x : 0;
-        const dy = (updates.recursive && updates.y !== undefined) ? updates.y - element.y : 0;
+        // Only calculate delta for position changes
+        const dx = updates.x !== undefined ? updates.x - element.x : 0;
+        const dy = updates.y !== undefined ? updates.y - element.y : 0;
 
         if (dx !== 0 || dy !== 0) {
-          const moveChildrenRecursive = (parentId, currentDx, currentDy) => {
+          // Move direct children only (not grandchildren, to avoid double movement)
+          const moveChildren = (parentId) => {
             prev.forEach(el => {
-              // If this child is NOT in the original selection AND its parent is the one we're moving
-              if (el.parentId === parentId && !idSet.has(el.id)) {
-                // Apply the same delta to the child
-                childrenUpdates[el.id] = {
-                  ...(childrenUpdates[el.id] || {}),
-                  x: el.x + currentDx,
-                  y: el.y + currentDy
+              if (el.parentId === parentId && !ids.includes(el.id)) {
+                updatesMap[el.id] = {
+                  ...(updatesMap[el.id] || {}),
+                  x: el.x + dx,
+                  y: el.y + dy
                 };
-                // Continue recursion
-                moveChildrenRecursive(el.id, currentDx, currentDy);
               }
             });
           };
-          moveChildrenRecursive(id, dx, dy);
+          moveChildren(id);
         }
       });
-      
-      // Merge children updates into updatesMap
-      Object.assign(updatesMap, childrenUpdates);
       
       return prev.map(el => updatesMap[el.id] ? { ...el, ...updatesMap[el.id] } : el);
     });
@@ -1858,14 +2213,14 @@ export default function Editor() {
   };
 
   const snapToGrid = (id) => {
-    const el = elements.find(item => item.id === id);
-    if (!el) return;
-    
-    updateElement(id, {
-      x: Math.round(el.x / 24) * 24,
-      y: Math.round(el.y / 24) * 24,
-      recursive: true
-    });
+    setElements(prev => prev.map(el => {
+      if (el.id !== id) return el;
+      return {
+        ...el,
+        x: Math.round(el.x / 24) * 24,
+        y: Math.round(el.y / 24) * 24
+      };
+    }));
   };
 
   const handleContextMenu = (e) => {
@@ -1895,8 +2250,8 @@ export default function Editor() {
     const newId = `${type}-${Date.now()}`;
     
     // Calculate spawn dimensions
-    const width = type === 'container' ? 400 : type === 'iframe' ? 600 : 200;
-    const height = type === 'container' ? 300 : type === 'iframe' ? 400 : 50;
+    const width = type === 'container' ? 400 : 200;
+    const height = type === 'container' ? 300 : 50;
 
     // Center of current viewport in world space
     const centerX = -pan.x / zoom;
@@ -1906,6 +2261,19 @@ export default function Editor() {
     const snapX = Math.round((centerX - (width / 2)) / 24) * 24;
     const snapY = Math.round((centerY - (height / 2)) / 24) * 24;
 
+    // Auto-detect if element is inside a container
+    let parentId = undefined;
+    if (type !== 'container') {
+      const containerElement = elements.find(el => 
+        el.type === 'container' &&
+        snapX >= el.x && snapX + width <= el.x + el.width &&
+        snapY >= el.y && snapY + height <= el.y + el.height
+      );
+      if (containerElement) {
+        parentId = containerElement.id;
+      }
+    }
+
     const newElement = {
       id: newId,
       type,
@@ -1913,22 +2281,14 @@ export default function Editor() {
       y: snapY,
       width,
       height,
-      content: 
-        type === 'text' ? 'New Text' : 
-        type === 'button' ? 'Click Me' : 
-        type === 'input' ? 'Placeholder' : 
-        type === 'iframe' ? '<h1>Hello World</h1>' : '',
-      style: 
-        type === 'button' ? 'bg-white text-slate-900 rounded-lg shadow-md' : 
-        type === 'text' ? 'text-white font-medium' : 
-        type === 'container' ? 'bg-slate-900/50 backdrop-blur-sm border border-white/10 rounded-2xl' : 
-        type === 'iframe' ? 'bg-white rounded-lg shadow-xl overflow-hidden' : 'text-white',
-      locked: false
+      content: type === 'text' ? 'New Text' : type === 'button' ? 'Click Me' : type === 'input' ? 'Placeholder' : '',
+      style: type === 'button' ? 'bg-white text-slate-900 rounded-lg shadow-md' : type === 'text' ? 'text-white font-medium' : type === 'container' ? 'bg-slate-900/50 backdrop-blur-sm border border-white/10 rounded-2xl' : 'text-white',
+      locked: false,
+      ...(parentId && { parentId })
     };
 
     setElements(prev => [...prev, newElement]);
     setSelectedElementId(newId);
-    setSelectedElementIds([newId]);
   };
 
   const addLibraryComponent = (libItem) => {
@@ -2052,7 +2412,7 @@ export default function Editor() {
     }
 
     if (Object.keys(updatesMap).length > 0) {
-      updateElements(Object.keys(updatesMap), (el) => ({ ...updatesMap[el.id], recursive: true }));
+      updateElements(Object.keys(updatesMap), (el) => updatesMap[el.id]);
     }
   };
 
@@ -2178,42 +2538,14 @@ export default function Editor() {
     const getElementJSX = (el) => {
       const relX = el.x - container.x;
       const relY = el.y - container.y;
-      
-      // Process hover style to ensure hover: prefix
-      const hoverClasses = el.hoverStyle 
-        ? el.hoverStyle.split(' ').map(c => c.trim()).filter(Boolean).map(c => c.startsWith('hover:') ? c : `hover:${c}`).join(' ')
-        : '';
-
-      // Handle hover gradients via Tailwind arbitrary values
-      const hoverGradientClass = el.hoverCustomGradient?.background 
-        ? `hover:[background:${el.hoverCustomGradient.background.replace(/ /g, '_')}]`
-        : '';
-
       const classes = [
-        'absolute transition-[transform,background,color,border-color,box-shadow,opacity] duration-300 ease-out',
-        el.type === 'button' && !el.style?.includes('bg-') && !el.customGradient ? 'bg-indigo-600 text-white rounded-xl font-medium' : '',
+        'absolute',
+        el.type === 'button' ? 'bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition-all' : '',
         el.type === 'input' ? 'px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 flex items-center' : '',
-        el.style,
-        hoverClasses,
-        el.hoverScale && el.hoverScale !== 1 ? `hover:scale-[${el.hoverScale}]` : '',
-        hoverGradientClass
+        el.style
       ].filter(Boolean).join(' ');
 
-      // Base styles
-      const baseStyles = {
-        left: `${relX}px`,
-        top: `${relY}px`,
-        width: `${el.width}px`,
-        height: `${el.height}px`,
-        ...(el.customGradient || {})
-      };
-
-      // Create style string
-      const styleObj = Object.entries(baseStyles)
-        .map(([k, v]) => `${k}: '${v}'`)
-        .join(', ');
-      
-      const inlineStyle = `style={{ ${styleObj} }}`;
+      const inlineStyle = `style={{ left: '${relX}px', top: '${relY}px', width: '${el.width}px', height: '${el.height}px' }}`;
 
       switch (el.type) {
         case 'logo':
@@ -2223,26 +2555,12 @@ export default function Editor() {
         </div>
         <span>${el.content}</span>
       </div>`;
-        case 'text': {
-          const textAlignment = `p-1 leading-tight flex ${
-            el.style.includes('text-center') ? 'justify-center text-center' : 
-            el.style.includes('text-right') ? 'justify-end text-right' : 
-            'justify-start text-left'
-          } ${el.style.includes('items-') ? '' : 'items-center'}`;
-          return `      <div ${inlineStyle} className="${classes} ${textAlignment}"><span className="w-full">${el.content}</span></div>`;
-        }
+        case 'text':
+          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
         case 'button':
           return `      <button ${inlineStyle} className="${classes}">${el.content}</button>`;
         case 'input':
           return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
-        case 'iframe':
-          return `      <div ${inlineStyle} className="${classes} overflow-hidden">
-        <iframe 
-          srcDoc="${el.content.replace(/"/g, '&quot;')}" 
-          className="w-full h-full border-0" 
-          title="Embedded HTML"
-        />
-      </div>`;
         default:
           return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
       }
@@ -2450,28 +2768,15 @@ export default GeneratedComponent;
                 key={el.id}
                 element={el}
                 isSelected={selectedElementIds.includes(el.id)}
-                selectedElementIds={selectedElementIds}
-                onSelect={(id, isShift) => {
-                  if (isShift) {
-                    if (selectedElementIds.includes(id)) {
-                      const newIds = selectedElementIds.filter(itemId => itemId !== id);
-                      setSelectedElementIds(newIds);
-                      setSelectedElementId(newIds.length === 1 ? newIds[0] : null);
-                    } else {
-                      const newIds = [...selectedElementIds, id];
-                      setSelectedElementIds(newIds);
-                      setSelectedElementId(null);
-                    }
-                  } else {
-                    setSelectedElementId(id);
-                    setSelectedElementIds([id]);
-                  }
+                onSelect={(id) => {
+                  setSelectedElementId(id);
+                  setSelectedElementIds([id]);
                 }}
                 onUpdate={updateElement}
-                onUpdateMultiple={updateElements}
                 zoom={zoom}
                 activeTool={activeTool}
                 index={index}
+                allElements={elements}
               />
             ))}
 
@@ -2658,7 +2963,6 @@ export default GeneratedComponent;
         >
           <div className="flex gap-2 items-center">
             <button 
-              onClick={() => setShowPreview(true)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-500/20"
               title="Open Live Preview"
             >
@@ -2807,12 +3111,6 @@ export default GeneratedComponent;
           </motion.div>
         )}
       </AnimatePresence>
-
-      <LivePreview 
-        isOpen={showPreview} 
-        onClose={() => setShowPreview(false)} 
-        elements={elements} 
-      />
 
       {/* =================================================================
            RIGHT SIDE: PROPERTIES PANEL
