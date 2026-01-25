@@ -1,4 +1,4 @@
-# 🤖 AI Server | IntelAICanvas
+# 🤖 AI Server | Aakaar.io
 
 The **AI Server** is the high-performance processing unit of the platform. It takes raw natural language from the **API Server**, interprets the user’s design intent, and outputs structured code ready for the **Canvas** to render.
 

@@ -42,7 +42,7 @@ const SidebarItem = ({ icon: Icon, label, isActive, onClick, hasBadge }) => (
     onClick={onClick}
     className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl transition-all duration-300 group ${
       isActive 
-        ? 'bg-purple-600 text-white shadow-[0_0_15px_rgba(168,85,247,0.4)]' 
+        ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]' 
         : 'text-gray-500 hover:bg-white/5 hover:text-white'
     }`}
   >
@@ -55,18 +55,18 @@ const SidebarItem = ({ icon: Icon, label, isActive, onClick, hasBadge }) => (
       isActive ? 'font-bold' : 'font-semibold'
     }`}>{label}</span>
     {hasBadge && !isActive && (
-      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-pink-500 shadow-[0_0_8px_rgba(236,72,153,0.6)]" />
+      <span className="ml-auto w-1.5 h-1.5 rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.6)]" />
     )}
   </button>
 );
 
-const StatCard = ({ title, value, subtitle, icon: Icon, trend, trendValue, color = "purple" }) => {
+const StatCard = ({ title, value, subtitle, icon: Icon, trend, trendValue, color = "blue" }) => {
   const colors = {
-    purple: {
-      text: 'text-purple-400',
-      bg: 'bg-purple-600',
-      border: 'hover:border-purple-500/30',
-      glow: 'bg-purple-500/5 group-hover:bg-purple-500/10'
+    blue: {
+      text: 'text-blue-400',
+      bg: 'bg-blue-600',
+      border: 'hover:border-blue-500/30',
+      glow: 'bg-blue-500/5 group-hover:bg-blue-500/10'
     },
     green: {
       text: 'text-green-400',
@@ -74,21 +74,21 @@ const StatCard = ({ title, value, subtitle, icon: Icon, trend, trendValue, color
       border: 'hover:border-green-500/30',
       glow: 'bg-green-500/5 group-hover:bg-green-500/10'
     },
-    blue: {
-      text: 'text-blue-400',
-      bg: 'bg-blue-600',
-      border: 'hover:border-blue-500/30',
-      glow: 'bg-blue-500/5 group-hover:bg-blue-500/10'
+    cyan: {
+      text: 'text-cyan-400',
+      bg: 'bg-cyan-600',
+      border: 'hover:border-cyan-500/30',
+      glow: 'bg-cyan-500/5 group-hover:bg-cyan-500/10'
     },
-    pink: {
-      text: 'text-pink-400',
-      bg: 'bg-pink-600',
-      border: 'hover:border-pink-500/30',
-      glow: 'bg-pink-500/5 group-hover:bg-pink-500/10'
+    blue_light: {
+      text: 'text-blue-300',
+      bg: 'bg-blue-500',
+      border: 'hover:border-blue-400/30',
+      glow: 'bg-blue-400/5 group-hover:bg-blue-400/10'
     }
   };
 
-  const theme = colors[color] || colors.purple;
+  const theme = colors[color] || colors.blue;
 
   return (
     <div className={`bg-[#1a1625] border border-white/5 rounded-2xl p-6 relative overflow-hidden group ${theme.border} transition-all duration-300`}>
@@ -129,7 +129,7 @@ const OverviewView = () => (
           <Clock size={14} />
           <span>Last 24 Hours</span>
         </button>
-        <button className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_20px_rgba(168,85,247,0.3)]">
+        <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_20px_rgba(37,99,235,0.3)]">
           <RotateCcw size={14} />
           <span>Refresh</span>
         </button>
@@ -147,21 +147,21 @@ const OverviewView = () => (
         <div className="flex justify-between items-center mb-10">
           <h3 className="text-lg font-bold tracking-tight text-white">Server Uptime</h3>
           <div className="flex items-center space-x-2">
-            <div className="w-2 h-2 rounded-full bg-purple-500 shadow-[0_0_8px_rgba(168,85,247,0.5)]" />
+            <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
             <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Cluster A</span>
           </div>
         </div>
         <div className="relative h-64">
           <svg className="w-full h-full" viewBox="0 0 1000 200" preserveAspectRatio="none">
             <defs>
-              <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#a855f7" stopOpacity="0.3" />
-                <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+              <linearGradient id="blueGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2563eb" stopOpacity="0.3" />
+                <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
               </linearGradient>
             </defs>
             <path 
               d="M0,160 C100,150 150,130 200,140 C300,155 400,100 500,120 C600,140 700,90 800,100 C900,110 1000,60 1000,60 L1000,200 L0,200 Z" 
-              fill="url(#purpleGradient)" 
+              fill="url(#blueGradient)" 
             />
             <motion.path 
               initial={{ pathLength: 0 }}
@@ -169,7 +169,7 @@ const OverviewView = () => (
               transition={{ duration: 2, ease: "easeOut" }}
               d="M0,160 C100,150 150,130 200,140 C300,155 400,100 500,120 C600,140 700,90 800,100 C900,110 1000,60 1000,60" 
               fill="none" 
-              stroke="#a855f7" 
+              stroke="#2563eb" 
               strokeWidth="3"
               strokeLinecap="round"
             />
@@ -190,8 +190,8 @@ const OverviewView = () => (
         <h3 className="mb-8 text-lg font-bold tracking-tight text-white">Resource Usage</h3>
         <div className="space-y-8">
           {[
-            { label: 'CPU Load', val: 78, color: 'purple' },
-            { label: 'Memory', val: 42, color: 'purple' },
+            { label: 'CPU Load', val: 78, color: 'blue' },
+            { label: 'Memory', val: 42, color: 'cyan' },
             { label: 'Storage', val: 24, color: 'blue' }
           ].map((item) => (
             <div key={item.label}>
@@ -204,7 +204,7 @@ const OverviewView = () => (
                   initial={{ width: 0 }}
                   animate={{ width: `${item.val}%` }}
                   transition={{ duration: 1, delay: 0.5 }}
-                  className={`h-full rounded-full bg-${item.color === 'purple' ? 'purple-500' : 'blue-500'} shadow-[0_0_10px_rgba(${item.color === 'purple' ? '168,85,247' : '59,130,246'},0.4)]`}
+                  className={`h-full rounded-full bg-${item.color === 'blue' ? 'blue-500' : 'cyan-500'} shadow-[0_0_10px_rgba(${item.color === 'blue' ? '59,130,246' : '6,182,212'},0.4)]`}
                 />
               </div>
             </div>
@@ -216,7 +216,7 @@ const OverviewView = () => (
     <div className="bg-[#1a1625] border border-white/5 rounded-2xl overflow-hidden">
       <div className="flex justify-between items-center p-6 border-b border-white/5">
         <h3 className="text-lg font-bold text-white">Project Members</h3>
-        <button className="text-xs font-bold text-purple-400 hover:underline underline-offset-4">View All</button>
+        <button className="text-xs font-bold text-blue-400 hover:underline underline-offset-4">View All</button>
       </div>
       <table className="w-full text-xs text-left">
         <thead className="bg-white/[0.02] text-gray-500 uppercase tracking-widest text-[10px] font-bold">
@@ -244,7 +244,7 @@ const OverviewView = () => (
                 </div>
               </td>
               <td className="px-8 py-5">
-                <span className="px-3 py-1 rounded-full bg-purple-500/10 text-purple-400 border border-purple-500/20 text-[10px] font-bold uppercase tracking-wider">{member.role}</span>
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold uppercase tracking-wider">{member.role}</span>
               </td>
               <td className="px-8 py-5">
                 <div className="flex items-center space-x-2">
@@ -291,17 +291,17 @@ const AlertCard = ({ title, id, status, confidence, color }) => (
         <motion.div 
           initial={{ width: 0 }}
           animate={{ width: `${confidence}%` }}
-          className={`h-full bg-gradient-to-r ${color === 'pink' ? 'from-pink-500 to-purple-500' : color === 'orange' ? 'from-orange-500 to-yellow-500' : 'from-blue-500 to-cyan-500'}`}
+          className={`h-full bg-gradient-to-r ${color === 'cyan' ? 'from-cyan-500 to-blue-500' : color === 'orange' ? 'from-orange-500 to-yellow-500' : 'from-blue-500 to-cyan-500'}`}
         />
       </div>
       
       <div className="flex pt-2 space-x-2">
         <button className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${
-          color === 'pink' 
-            ? 'bg-pink-600 hover:bg-pink-500 text-white shadow-[0_0_15px_rgba(219,39,119,0.3)]' 
+          color === 'cyan' 
+            ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-[0_0_15px_rgba(6,182,212,0.3)]' 
             : 'bg-white/5 hover:bg-white/10 text-gray-300'
         }`}>
-          {color === 'pink' ? 'Mitigate' : 'Investigate'}
+          {color === 'cyan' ? 'Mitigate' : 'Investigate'}
         </button>
         <button className="px-4 py-2 text-xs text-gray-400 rounded-lg transition-all bg-white/5 hover:bg-white/10">
           Details
@@ -315,16 +315,16 @@ const AnomaliesView = () => (
   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
     <section>
       <div className="bg-[#1a1625] border border-white/5 rounded-[2rem] p-8 relative overflow-hidden group">
-        <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l to-transparent from-purple-600/10" />
+        <div className="absolute top-0 right-0 w-1/3 h-full bg-gradient-to-l to-transparent from-blue-600/10" />
         <div className="flex relative z-10 justify-between items-center">
           <div className="max-w-xl">
-            <div className="flex items-center mb-6 space-x-2 text-purple-400">
+            <div className="flex items-center mb-6 space-x-2 text-blue-400">
               <Activity size={16} />
               <span className="text-xs font-bold uppercase tracking-[0.2em]">AI Insights Active</span>
             </div>
             <h1 className="mb-4 text-4xl font-bold tracking-tight text-white">Real-time Neural Analysis</h1>
             <p className="mb-8 text-lg leading-relaxed text-gray-400">
-              Scanning 142 nodes for irregularities. The AI model has detected <span className="font-semibold text-pink-500 underline decoration-pink-500/30 underline-offset-4">2 critical anomalies</span> in the last hour.
+              Scanning 142 nodes for irregularities. The AI model has detected <span className="font-semibold text-cyan-500 underline decoration-cyan-500/30 underline-offset-4">2 critical anomalies</span> in the last hour.
             </p>
             <div className="flex items-center space-x-8">
               <div>
@@ -340,13 +340,13 @@ const AnomaliesView = () => (
           </div>
           <div className="hidden lg:block">
             <div className="relative w-64 h-40">
-              <div className="absolute inset-0 rounded-full blur-3xl animate-pulse bg-purple-500/20" />
+              <div className="absolute inset-0 rounded-full blur-3xl animate-pulse bg-blue-500/20" />
               <div className="flex relative flex-col justify-center items-center p-4 w-full h-full rounded-2xl border bg-black/40 border-white/10">
-                <div className="flex relative justify-center items-center mb-4 w-12 h-12 rounded-full border-2 border-purple-500/30">
-                  <div className="absolute w-8 h-8 rounded-full animate-ping bg-purple-500/20" />
-                  <Activity className="text-purple-500" size={24} />
+                <div className="flex relative justify-center items-center mb-4 w-12 h-12 rounded-full border-2 border-blue-500/30">
+                  <div className="absolute w-8 h-8 rounded-full animate-ping bg-blue-500/20" />
+                  <Activity className="text-blue-500" size={24} />
                 </div>
-                <p className="text-[10px] font-bold text-purple-400 uppercase tracking-[0.3em] animate-pulse">Scanning...</p>
+                <p className="text-[10px] font-bold text-blue-400 uppercase tracking-[0.3em] animate-pulse">Scanning...</p>
               </div>
             </div>
           </div>
@@ -357,13 +357,13 @@ const AnomaliesView = () => (
     <section>
       <div className="flex justify-between items-end mb-6">
         <h2 className="text-xl font-bold text-white">Active Alerts</h2>
-        <button className="flex items-center space-x-1 text-xs font-bold text-purple-400 transition-colors hover:text-purple-300">
+        <button className="flex items-center space-x-1 text-xs font-bold text-blue-400 transition-colors hover:text-blue-300">
           <span>View All Logs</span>
           <ExternalLink size={12} />
         </button>
       </div>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <AlertCard title="Unusual Traffic Spike" id="192.168.0.1" status="Critical" confidence={98} color="pink" />
+        <AlertCard title="Unusual Traffic Spike" id="192.168.0.1" status="Critical" confidence={98} color="cyan" />
         <AlertCard title="High CPU Latency" id="us-east-2" status="Warning" confidence={74} color="orange" />
         <AlertCard title="API Rate Limit" id="auth-v2" status="Info" confidence={45} color="blue" />
       </div>
@@ -380,7 +380,7 @@ const AnomaliesView = () => (
         <div className="flex items-end px-2 space-x-2 h-48">
           {[40, 65, 35, 80, 55, 95, 45, 70, 40, 60, 85, 50].map((h, i) => (
             <div key={i} className="relative flex-1 group">
-              <motion.div initial={{ height: 0 }} animate={{ height: `${h}%` }} className={`w-full rounded-t-sm transition-all duration-300 ${h > 80 ? 'bg-pink-500 shadow-[0_0_15px_rgba(236,72,153,0.3)]' : 'bg-purple-500/40 group-hover:bg-purple-500/60'}`} />
+              <motion.div initial={{ height: 0 }} animate={{ height: `${h}%` }} className={`w-full rounded-t-sm transition-all duration-300 ${h > 80 ? 'bg-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.3)]' : 'bg-blue-500/40 group-hover:bg-blue-500/60'}`} />
             </div>
           ))}
         </div>
@@ -396,7 +396,7 @@ const AnomaliesView = () => (
             <div key={i} className="flex items-start space-x-4 cursor-default group">
               <div className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${item.status === 'success' ? 'bg-green-500' : item.status === 'info' ? 'bg-blue-500' : 'bg-orange-500'}`} />
               <div>
-                <h4 className="text-sm font-bold text-white transition-colors group-hover:text-purple-400">{item.title}</h4>
+                <h4 className="text-sm font-bold text-white transition-colors group-hover:text-blue-400">{item.title}</h4>
                 <p className="mt-1 text-xs text-gray-500">{item.desc}</p>
                 <p className="text-[10px] text-gray-600 mt-2 font-medium">{item.time}</p>
               </div>
@@ -424,7 +424,7 @@ const InfrastructureView = () => (
           <Download size={12} />
           <span>Export Report</span>
         </button>
-        <button className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-[10px] font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
+        <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-[10px] font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(37,99,235,0.3)]">
           <Plus size={12} />
           <span>Add Server</span>
         </button>
@@ -447,17 +447,17 @@ const InfrastructureView = () => (
           <div>
             <h3 className="mb-1 text-lg font-bold tracking-tight text-white">Bandwidth (In/Out)</h3>
             <p className="text-[10px] text-gray-500 font-medium flex items-center">
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 mr-2 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mr-2 animate-pulse" />
               Real-time analysis • Live
             </p>
           </div>
           <div className="flex items-center space-x-6">
             <div className="flex items-center space-x-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
               <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Inbound</span>
             </div>
             <div className="flex items-center space-x-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-pink-500" />
+              <div className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
               <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Outbound</span>
             </div>
           </div>
@@ -476,20 +476,20 @@ const InfrastructureView = () => (
                 animate={{ opacity: 1, x: 0 }} 
                 transition={{ delay: 2 }}
               >
-                <circle cx="700" cy="10" r="4" fill="#a855f7" />
-                <circle cx="700" cy="10" r="8" stroke="#a855f7" strokeWidth="1" fill="none" className="animate-ping" />
-                <text x="715" y="15" fill="#a855f7" fontSize="11" fontWeight="bold" className="drop-shadow-[0_0_8px_rgba(168,85,247,0.5)]">1.2 GB/s Peak</text>
+                <circle cx="700" cy="10" r="4" fill="#2563eb" />
+                <circle cx="700" cy="10" r="8" stroke="#2563eb" strokeWidth="1" fill="none" className="animate-ping" />
+                <text x="715" y="15" fill="#2563eb" fontSize="11" fontWeight="bold" className="drop-shadow-[0_0_8px_rgba(37,99,235,0.5)]">1.2 GB/s Peak</text>
               </motion.g>
 
               <defs>
-                <linearGradient id="infra-purple" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#a855f7" stopOpacity="0.15" />
-                  <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
+                <linearGradient id="infra-blue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#2563eb" stopOpacity="0.15" />
+                  <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
                 </linearGradient>
               </defs>
               <motion.path
                 d="M0,180 C100,60 150,190 200,80 C300,10 400,180 500,40 C600,180 700,10 800,160 C900,80 1000,180"
-                fill="url(#infra-purple)"
+                fill="url(#infra-blue)"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 1 }}
@@ -497,7 +497,7 @@ const InfrastructureView = () => (
               <motion.path
                 d="M0,180 C100,60 150,190 200,80 C300,10 400,180 500,40 C600,180 700,10 800,160 C900,80 1000,180"
                 fill="none"
-                stroke="#a855f7"
+                stroke="#2563eb"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 initial={{ pathLength: 0 }}
@@ -508,7 +508,7 @@ const InfrastructureView = () => (
               <motion.path
                 d="M0,190 C150,140 250,195 400,150 C550,190 650,120 800,185 C900,160 1000,190"
                 fill="none"
-                stroke="#ec4899"
+                stroke="#06b6d4"
                 strokeWidth="2"
                 strokeDasharray="6 4"
                 strokeLinecap="round"
@@ -547,7 +547,7 @@ const InfrastructureView = () => (
               <motion.path
                 d="M0,80 C150,85 250,95 350,50 C450,10 550,80 650,90 C750,95 850,50 1000,85"
                 fill="none"
-                stroke="#a855f7"
+                stroke="#2563eb"
                 strokeWidth="2"
                 strokeDasharray="6 4"
                 initial={{ pathLength: 0 }}
@@ -557,7 +557,7 @@ const InfrastructureView = () => (
               <motion.path
                 d="M0,90 C150,92 250,88 350,95 C450,98 550,95 650,85 C750,50 850,20 1000,80"
                 fill="none"
-                stroke="#ec4899"
+                stroke="#0891b2"
                 strokeWidth="2"
                 strokeDasharray="4 6"
                 initial={{ pathLength: 0 }}
@@ -577,12 +577,12 @@ const InfrastructureView = () => (
 
             <div className="flex items-center mt-8 space-x-6">
               {[
-                { label: 'srv-us-east-01', color: 'purple' },
-                { label: 'srv-us-east-02', color: 'pink' },
+                { label: 'srv-us-east-01', color: 'blue' },
+                { label: 'srv-us-east-02', color: 'cyan' },
                 { label: 'srv-db-prod-01', color: 'cyan' }
               ].map((node) => (
                 <div key={node.label} className="flex items-center space-x-2 cursor-default group/node">
-                  <div className={`w-1.5 h-1.5 rounded-full bg-${node.color}-500 group-hover/node:scale-125 transition-transform`} />
+                  <div className={`w-1.5 h-1.5 rounded-full bg-${node.color === 'blue' ? 'blue-500' : 'cyan-500'} group-hover/node:scale-125 transition-transform`} />
                   <span className="text-[10px] font-bold text-gray-500 group-hover/node:text-gray-300 transition-colors uppercase tracking-tighter">{node.label}</span>
                 </div>
               ))}
@@ -612,16 +612,16 @@ const InfrastructureView = () => (
           
           {/* Pulsing Hotspots */}
           <div className="absolute top-[35%] left-[25%] group/dot">
-            <div className="absolute w-3 h-3 bg-purple-500 rounded-full animate-ping" />
-            <div className="w-3 h-3 bg-purple-500 rounded-full relative shadow-[0_0_15px_rgba(168,85,247,0.8)]" />
+            <div className="absolute w-3 h-3 bg-blue-500 rounded-full animate-ping" />
+            <div className="w-3 h-3 bg-blue-500 rounded-full relative shadow-[0_0_15px_rgba(37,99,235,0.8)]" />
           </div>
           <div className="absolute top-[45%] left-[55%] group/dot">
-            <div className="absolute w-2 h-2 bg-pink-500 rounded-full animate-ping" />
-            <div className="w-2 h-2 bg-pink-500 rounded-full relative shadow-[0_0_15px_rgba(236,72,153,0.8)]" />
+            <div className="absolute w-2 h-2 bg-cyan-500 rounded-full animate-ping" />
+            <div className="w-2 h-2 bg-cyan-500 rounded-full relative shadow-[0_0_15px_rgba(6,182,212,0.8)]" />
           </div>
           <div className="absolute bottom-[30%] right-[25%] group/dot">
-            <div className="absolute w-2 h-2 bg-purple-500 rounded-full animate-ping" />
-            <div className="w-2 h-2 bg-purple-500 rounded-full relative shadow-[0_0_15px_rgba(168,85,247,0.8)]" />
+            <div className="absolute w-2 h-2 bg-blue-500 rounded-full animate-ping" />
+            <div className="w-2 h-2 bg-blue-500 rounded-full relative shadow-[0_0_15px_rgba(37,99,235,0.8)]" />
           </div>
 
           <div className="absolute right-6 bottom-6 left-6">
@@ -634,7 +634,7 @@ const InfrastructureView = () => (
                 <motion.div 
                   initial={{ width: 0 }}
                   animate={{ width: '65%' }}
-                  className="h-full bg-gradient-to-r from-purple-500 to-pink-500 shadow-[0_0_10px_rgba(168,85,247,0.5)]"
+                  className="h-full bg-gradient-to-r from-blue-600 to-cyan-500 shadow-[0_0_10px_rgba(37,99,235,0.5)]"
                 />
               </div>
             </div>
@@ -643,16 +643,16 @@ const InfrastructureView = () => (
 
         <div className="space-y-5">
           {[
-            { region: 'North America', val: 65, color: 'purple' },
-            { region: 'Europe', val: 25, color: 'pink' },
+            { region: 'North America', val: 65, color: 'blue' },
+            { region: 'Europe', val: 25, color: 'cyan' },
             { region: 'Asia Pacific', val: 10, color: 'blue' }
           ].map(r => (
             <div key={r.region} className="flex justify-between items-center cursor-default group/item">
               <div className="flex items-center space-x-3">
-                <div className={`w-1.5 h-1.5 rounded-full bg-${r.color}-500 shadow-[0_0_8px_rgba(168,85,247,0.4)] transition-all group-hover/item:scale-125`} />
+                <div className={`w-1.5 h-1.5 rounded-full bg-${r.color === 'blue' ? 'blue-500' : 'cyan-500'} shadow-[0_0_8px_rgba(37,99,235,0.4)] transition-all group-hover/item:scale-125`} />
                 <span className="text-[11px] text-gray-400 font-medium group-hover/item:text-gray-300 transition-colors">{r.region}</span>
               </div>
-              <span className="text-[11px] font-bold text-white group-hover/item:text-purple-400 transition-colors">{r.val}%</span>
+              <span className="text-[11px] font-bold text-white group-hover/item:text-blue-400 transition-colors">{r.val}%</span>
             </div>
           ))}
         </div>
@@ -728,7 +728,7 @@ const DatabaseView = () => (
           <Download size={14} />
           <span>Export Report</span>
         </button>
-        <button className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
+        <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(37,99,235,0.3)]">
           <Settings size={14} />
           <span>Config DB</span>
         </button>
@@ -740,7 +740,7 @@ const DatabaseView = () => (
         <div className="flex relative justify-center items-center w-16 h-16">
           <svg className="w-full h-full -rotate-90">
             <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="4" className="text-white/5" />
-            <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="4" className="text-purple-500" strokeDasharray="175.9" strokeDashoffset="44" />
+            <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" strokeWidth="4" className="text-blue-500" strokeDasharray="175.9" strokeDashoffset="44" />
           </svg>
           <span className="absolute text-xs font-bold text-white">75%</span>
         </div>
@@ -769,14 +769,14 @@ const DatabaseView = () => (
     <div className="bg-[#1a1625] border border-white/5 rounded-2xl overflow-hidden">
       <div className="flex flex-wrap gap-4 justify-between items-center p-6 border-b border-white/5">
         <div className="flex items-center space-x-3">
-          <UserPlus size={20} className="text-purple-400" />
+          <UserPlus size={20} className="text-blue-400" />
           <h3 className="text-lg font-bold text-white">Member Management</h3>
-          <span className="px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-400 text-[10px] font-bold">142</span>
+          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold">142</span>
         </div>
         <div className="flex items-center space-x-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 text-gray-500 -translate-y-1/2" size={14} />
-            <input type="text" placeholder="Search members..." className="bg-white/5 border border-white/10 rounded-lg py-1.5 pl-9 pr-3 text-[10px] focus:outline-none focus:ring-1 focus:ring-purple-500" />
+            <input type="text" placeholder="Search members..." className="bg-white/5 border border-white/10 rounded-lg py-1.5 pl-9 pr-3 text-[10px] focus:outline-none focus:ring-1 focus:ring-blue-500" />
           </div>
           <select className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-[10px] font-bold focus:outline-none">
             <option>All Roles</option>
@@ -784,7 +784,7 @@ const DatabaseView = () => (
             <option>Editor</option>
             <option>Viewer</option>
           </select>
-          <button className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center space-x-2">
+          <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center space-x-2">
             <Plus size={14} />
             <span>Add Member</span>
           </button>
@@ -818,7 +818,7 @@ const DatabaseView = () => (
                 </div>
               </td>
               <td className="px-6 py-4">
-                <span className="px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/20 font-medium">{user.role}</span>
+                <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-medium">{user.role}</span>
               </td>
               <td className="px-6 py-4">
                 <div className="flex space-x-1">
@@ -855,7 +855,7 @@ const SecurityView = () => (
         <h1 className="mb-2 text-3xl font-bold text-white">Security Audit Log</h1>
         <p className="text-sm text-gray-500">Track and analyze system events, user activities, and security alerts.</p>
       </div>
-      <button className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(168,85,247,0.3)]">
+      <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(37,99,235,0.3)]">
         <Download size={14} />
         <span>Export Logs</span>
       </button>
@@ -865,14 +865,14 @@ const SecurityView = () => (
       <div className="flex flex-wrap gap-4 items-center mb-8">
         <div className="relative flex-1 min-w-[300px]">
           <Search className="absolute left-4 top-1/2 text-gray-500 -translate-y-1/2" size={16} />
-          <input type="text" placeholder="Search by Event ID, Action, IP Address, or User..." className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-12 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all" />
+          <input type="text" placeholder="Search by Event ID, Action, IP Address, or User..." className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-12 pr-4 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all" />
         </div>
         <button className="bg-white/5 hover:bg-white/10 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 border border-white/5">
-          <Clock size={14} className="text-purple-400" />
+          <Clock size={14} className="text-blue-400" />
           <span>Oct 20, 2023 - Oct 25, 2023</span>
         </button>
         <button className="bg-white/5 hover:bg-white/10 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 border border-white/5">
-          <ShieldAlert size={14} className="text-pink-400" />
+          <ShieldAlert size={14} className="text-cyan-400" />
           <span>Severity: All</span>
         </button>
         <button className="bg-white/5 hover:bg-white/10 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 border border-white/5">
@@ -898,9 +898,9 @@ const SecurityView = () => (
           </thead>
           <tbody className="divide-y divide-white/5">
             {[
-              { time: '2023-10-24 14:02:11', severity: 'Critical', color: 'pink', user: 'System Agent', role: 'Bot', action: 'Database Schema Drop Attempt', desc: 'Unauthorized table drop command detected.', ip: '192.168.1.1' },
+              { time: '2023-10-24 14:02:11', severity: 'Critical', color: 'cyan', user: 'System Agent', role: 'Bot', action: 'Database Schema Drop Attempt', desc: 'Unauthorized table drop command detected.', ip: '192.168.1.1' },
               { time: '2023-10-24 13:55:08', severity: 'Info', color: 'blue', user: 'Sarah Jenkins', role: 'Admin', action: 'Updated User Roles', desc: 'Changed permission group for user Sarah Smith.', ip: '10.0.0.42' },
-              { time: '2023-10-24 12:30:15', severity: 'Warning', color: 'purple', user: 'API Gateway', role: 'System', action: 'High Latency Detected', desc: 'Response time > 2000ms on /api/v1/auth.', ip: '127.0.0.1' },
+              { time: '2023-10-24 12:30:15', severity: 'Warning', color: 'blue', user: 'API Gateway', role: 'System', action: 'High Latency Detected', desc: 'Response time > 2000ms on /api/v1/auth.', ip: '127.0.0.1' },
               { time: '2023-10-24 10:15:22', severity: 'Info', color: 'blue', user: 'John Doe', role: 'User', action: 'Login Successful', desc: 'Authenticated via OAuth2 (Google).', ip: '192.168.0.55' },
               { time: '2023-10-24 09:42:10', severity: 'Success', color: 'green', user: 'Backup Service', role: 'System', action: 'Daily Snapshot Created', desc: 'Volume vol-0a3bc4cf backed up successfully.', ip: '10.0.1.200' }
             ].map((log, i) => (
@@ -934,7 +934,7 @@ const SecurityView = () => (
                     <MoreVertical size={16} />
                   </button>
                 </td>
-                {log.severity === 'Critical' && <div className="absolute top-0 bottom-0 left-0 w-1 bg-pink-500" />}
+                {log.severity === 'Critical' && <div className="absolute top-0 bottom-0 left-0 w-1 bg-cyan-500" />}
               </tr>
             ))}
           </tbody>
@@ -960,11 +960,11 @@ export default function AdminDashboard() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   
   return (
-    <div className="min-h-screen bg-[#0d0b14] text-gray-300 font-sans selection:bg-purple-500/30">
+    <div className="min-h-screen bg-[#0d0b14] text-gray-300 font-sans selection:bg-blue-500/30">
       {/* Sidebar */}
       <aside className="fixed left-0 top-0 h-full w-60 bg-[#0d0b14] border-r border-white/5 z-50 flex flex-col p-6">
         <div className="flex items-center px-1 mb-12 space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center shadow-[0_0_15px_rgba(168,85,247,0.4)]">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-[0_0_15px_rgba(37,99,235,0.4)]">
             <Zap size={18} className="text-white" fill="white" />
           </div>
           <h2 className="text-sm font-bold tracking-tight text-white">InfraManager</h2>
@@ -989,15 +989,15 @@ export default function AdminDashboard() {
         </div>
 
         <div className="mt-auto">
-          <div className="p-4 rounded-2xl border transition-all duration-300 cursor-pointer bg-purple-600/5 border-purple-500/10 group hover:bg-purple-600/10">
+          <div className="p-4 rounded-2xl border transition-all duration-300 cursor-pointer bg-blue-600/5 border-blue-500/10 group hover:bg-blue-600/10">
             <div className="flex items-center mb-3 space-x-3">
-              <div className="p-2 text-purple-400 rounded-lg transition-all duration-300 bg-purple-500/20 group-hover:bg-purple-500 group-hover:text-white">
+              <div className="p-2 text-blue-400 rounded-lg transition-all duration-300 bg-blue-500/20 group-hover:bg-blue-500 group-hover:text-white">
                 <MessageSquare size={16} />
               </div>
               <p className="text-[11px] font-bold text-white uppercase tracking-wider">Feedback</p>
             </div>
             <p className="text-[10px] text-gray-500 leading-relaxed mb-3">Help us improve the dashboard with your suggestions.</p>
-            <button className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-bold rounded-lg transition-all shadow-[0_0_10px_rgba(168,85,247,0.2)]">
+            <button className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold rounded-lg transition-all shadow-[0_0_10px_rgba(37,99,235,0.2)]">
               Send Feedback
             </button>
           </div>
@@ -1010,11 +1010,11 @@ export default function AdminDashboard() {
         <header className="h-16 flex items-center justify-between px-8 border-b border-white/5 sticky top-0 bg-[#0d0b14]/80 backdrop-blur-md z-40">
           <div className="flex items-center space-x-4">
              <div className="relative group">
-              <Search className="absolute left-3 top-1/2 text-gray-500 transition-colors -translate-y-1/2 group-focus-within:text-purple-400" size={14} />
+              <Search className="absolute left-3 top-1/2 text-gray-500 transition-colors -translate-y-1/2 group-focus-within:text-blue-400" size={14} />
               <input 
                 type="text" 
                 placeholder="Search IP or Node..." 
-                className="bg-white/5 border border-white/5 rounded-lg py-1.5 pl-9 pr-4 text-xs focus:outline-none focus:ring-1 focus:ring-purple-500/30 w-64 transition-all"
+                className="bg-white/5 border border-white/5 rounded-lg py-1.5 pl-9 pr-4 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/30 w-64 transition-all"
               />
             </div>
           </div>
@@ -1023,7 +1023,7 @@ export default function AdminDashboard() {
             <div className="mx-2 w-px h-6 bg-white/5" />
             <div className="relative">
               <Bell size={18} className="text-gray-400 transition-colors cursor-pointer hover:text-white" />
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-pink-500 border-2 border-[#0d0b14] rounded-full" />
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-blue-500 border-2 border-[#0d0b14] rounded-full" />
             </div>
             
             <div className="relative">
@@ -1053,7 +1053,7 @@ export default function AdminDashboard() {
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       className="absolute right-0 mt-3 w-64 bg-[#1a1625] border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden"
                     >
-                      <div className="p-5 bg-gradient-to-br to-transparent border-b border-white/5 from-purple-600/10">
+                      <div className="p-5 bg-gradient-to-br to-transparent border-b border-white/5 from-blue-600/10">
                         <div className="flex items-center mb-4 space-x-4">
                           <div className="relative">
                             <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Alex" className="w-12 h-12 rounded-xl border bg-white/5 border-white/10" />
@@ -1065,7 +1065,7 @@ export default function AdminDashboard() {
                           </div>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <span className="px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest bg-purple-500 text-white shadow-[0_0_10px_rgba(168,85,247,0.4)]">Admin</span>
+                          <span className="px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest bg-blue-500 text-white shadow-[0_0_10px_rgba(37,99,235,0.4)]">Admin</span>
                           <div className="flex items-center space-x-1">
                             <div className="w-1 h-1 bg-green-500 rounded-full" />
                             <span className="text-[9px] text-gray-500 font-bold uppercase tracking-tighter">Online</span>
@@ -1081,9 +1081,9 @@ export default function AdminDashboard() {
                           { icon: Settings, label: 'Settings' }
                         ].map((item, i) => (
                           <button key={i} className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all group">
-                            <item.icon size={16} className="text-gray-500 transition-colors group-hover:text-purple-400" />
+                            <item.icon size={16} className="text-gray-500 transition-colors group-hover:text-blue-400" />
                             <span className="text-[11px] font-semibold flex-1 text-left">{item.label}</span>
-                            {item.badge && <div className="w-1.5 h-1.5 rounded-full bg-pink-500" />}
+                            {item.badge && <div className="w-1.5 h-1.5 rounded-full bg-cyan-500" />}
                           </button>
                         ))}
                       </div>
@@ -1111,8 +1111,8 @@ export default function AdminDashboard() {
             {activeTab === 'security' && <SecurityView key="security" />}
             {activeTab === 'settings' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center h-[60vh] text-center">
-                <div className="flex justify-center items-center mb-6 w-20 h-20 rounded-full bg-pink-500/10">
-                  <Settings className="text-pink-500" size={40} />
+                <div className="flex justify-center items-center mb-6 w-20 h-20 rounded-full bg-blue-500/10">
+                  <Settings className="text-blue-500" size={40} />
                 </div>
                 <h2 className="mb-2 text-2xl font-bold text-white">Settings</h2>
                 <p className="text-gray-500">Configure your admin profile and system preferences here.</p>
@@ -1125,24 +1125,24 @@ export default function AdminDashboard() {
 
       {/* Floating Bottom Nav for Mobile/Tablet Feel (From Security Image) */}
       <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-[#1a1625]/80 backdrop-blur-xl border border-white/10 rounded-full px-6 py-3 flex items-center space-x-8 shadow-2xl z-[60]">
-        <button onClick={() => setActiveTab('dashboard')} className={`p-2 rounded-full transition-all ${activeTab === 'dashboard' ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
+        <button onClick={() => setActiveTab('dashboard')} className={`p-2 rounded-full transition-all ${activeTab === 'dashboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
           <LayoutDashboard size={18} />
         </button>
-        <button onClick={() => setActiveTab('infra')} className={`p-2 rounded-full transition-all ${activeTab === 'infra' ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
+        <button onClick={() => setActiveTab('infra')} className={`p-2 rounded-full transition-all ${activeTab === 'infra' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
           <Globe size={18} />
         </button>
-        <button onClick={() => setActiveTab('security')} className={`p-2 rounded-full transition-all ${activeTab === 'security' ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
+        <button onClick={() => setActiveTab('security')} className={`p-2 rounded-full transition-all ${activeTab === 'security' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
           <ShieldCheck size={18} />
         </button>
-        <button onClick={() => setActiveTab('db')} className={`p-2 rounded-full transition-all ${activeTab === 'db' ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
+        <button onClick={() => setActiveTab('db')} className={`p-2 rounded-full transition-all ${activeTab === 'db' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
           <Database size={18} />
         </button>
         <div className="w-px h-4 bg-white/10" />
         <button className="relative p-2 text-gray-500 hover:text-white">
           <Bell size={18} />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-pink-500 rounded-full" />
+          <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />
         </button>
-        <button onClick={() => setActiveTab('settings')} className={`p-2 rounded-full transition-all ${activeTab === 'settings' ? 'bg-purple-500 text-white shadow-lg shadow-purple-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
+        <button onClick={() => setActiveTab('settings')} className={`p-2 rounded-full transition-all ${activeTab === 'settings' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/40 scale-110' : 'text-gray-500 hover:text-white'}`}>
           <Settings size={18} />
         </button>
       </div>

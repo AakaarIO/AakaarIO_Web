@@ -1,7 +1,7 @@
 /**
  * Footer.jsx
  * ----------------------------------------
- * Global footer component for IntelliCanva.
+ * Global footer component for Aakaar.io.
  * Includes branding, navigation links, and social media.
  */
 
@@ -33,7 +33,7 @@ const Footer = () => {
           </p>
           <Link 
             to="/prompt-entry"
-            className="inline-block px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-purple-600 rounded-full transition-all duration-300 hover:scale-105 hover:shadow-xl"
+            className="inline-block px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-cyan-500 rounded-full transition-all duration-300 hover:scale-105 hover:shadow-xl"
           >
             Start Building Free
           </Link>
@@ -98,19 +98,19 @@ const Footer = () => {
         {/* Bottom Section */}
         <div className="flex flex-col gap-4 items-center pt-8 border-t border-gray-200 dark:border-gray-700 sm:flex-row sm:justify-between">
           <Link to="/" className="flex gap-3 items-center group">
-            <div className="flex justify-center items-center w-10 h-10 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-xl shadow-lg transition-transform group-hover:scale-110">
+            <div className="flex justify-center items-center w-10 h-10 bg-blue-500 rounded-xl shadow-lg transition-transform group-hover:scale-110">
               <Sparkles className="w-6 h-6 text-white" />
             </div>
             <span className="text-xl font-bold">
-              <span className="text-gray-900 dark:text-white">Intelli</span>
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                Canva
+              <span className="text-gray-900 dark:text-white">Aakaar</span>
+              <span className="text-blue-500">
+                .io
               </span>
             </span>
           </Link>
           
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            © {currentYear} IntelliCanva. All rights reserved.
+            © {currentYear} Aakaar.io. All rights reserved.
           </p>
 
           <div className="flex gap-6">

@@ -1,7 +1,7 @@
 /**
  * LandingPage.jsx
  * ----------------------------------------
- * Main landing page for IntelliCanva.
+ * Main landing page for Aakaar.io.
  * Showcases features, testimonials, and value proposition.
  * 
  * Tech Stack:
@@ -194,32 +194,32 @@ export default function App() {
     {
       title: 'Modern Dashboard',
       category: 'SaaS',
-      image: 'https://placehold.co/400x300/5B21B6/FFFFFF?text=SaaS+Dashboard',
+      image: 'https://placehold.co/400x300/2563EB/FFFFFF?text=SaaS+Dashboard',
     },
     {
       title: 'E-commerce Store',
       category: 'E-commerce',
-      image: 'https://placehold.co/400x300/D97706/FFFFFF?text=E-commerce',
+      image: 'https://placehold.co/400x300/0891B2/FFFFFF?text=E-commerce',
     },
     {
       title: 'Creative Portfolio',
       category: 'Portfolio',
-      image: 'https://placehold.co/400x300/059669/FFFFFF?text=Portfolio',
+      image: 'https://placehold.co/400x300/0284C7/FFFFFF?text=Portfolio',
     },
     {
       title: 'Blog Platform',
       category: 'Blog',
-      image: 'https://placehold.co/400x300/DB2777/FFFFFF?text=Blog',
+      image: 'https://placehold.co/400x300/0EA5E9/FFFFFF?text=Blog',
     },
     {
       title: 'Analytics Dashboard',
       category: 'Dashboard',
-      image: 'https://placehold.co/400x300/4F46E5/FFFFFF?text=Dashboard',
+      image: 'https://placehold.co/400x300/3B82F6/FFFFFF?text=Dashboard',
     },
     {
       title: 'Landing Page',
       category: 'SaaS',
-      image: 'https://placehold.co/400x300/6D28D9/FFFFFF?text=Landing+Page',
+      image: 'https://placehold.co/400x300/06B6D4/FFFFFF?text=Landing+Page',
     },
   ];
 
@@ -233,19 +233,19 @@ export default function App() {
     {
       name: 'Alex Johnson',
       role: 'Founder, TechStartup',
-      image: 'https://placehold.co/150x150/E0E7FF/4338CA?text=AJ',
+      image: 'https://placehold.co/150x150/DBEAFE/1E40AF?text=AJ',
       text: 'This AI platform cut our development time from weeks to hours. The generated code is clean, production-ready, and exactly what we needed.',
     },
     {
       name: 'Sarah Chen',
       role: 'Lead Developer, WebCo',
-      image: 'https://placehold.co/150x150/FBCFE8/9D174D?text=SC',
+      image: 'https://placehold.co/150x150/CFFAFE/0E7490?text=SC',
       text: 'Incredible tool! It handles both frontend and backend seamlessly. The MERN stack implementation is robust and scalable.',
     },
     {
       name: 'Marcus Thompson',
       role: 'Product Manager, StartupHub',
-      image: 'https://placehold.co/150x150/D1FAE5/065F46?text=MT',
+      image: 'https://placehold.co/150x150/E0F2FE/0369A1?text=MT',
       text: 'From idea to deployment in record time. This platform is a game-changer for rapid prototyping and MVP development.',
     },
   ];
@@ -333,7 +333,7 @@ export default function App() {
                     }, 600);
                   }}
                   whileTap={{ scale: 0.95 }}
-                  className="flex overflow-hidden relative gap-2 justify-center items-center px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-purple-600 rounded-full transition-all duration-300 cursor-pointer hover:scale-105 hover:shadow-xl group"
+                  className="flex overflow-hidden relative gap-2 justify-center items-center px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-cyan-500 rounded-full transition-all duration-300 cursor-pointer hover:scale-105 hover:shadow-xl group"
                 >
                   <motion.div
                     initial={{ scale: 0, opacity: 1 }}
@@ -375,7 +375,7 @@ export default function App() {
               viewport={{ once: true }}
               transition={{ duration: 0.8, delay: 0.2 }}
             >
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-purple-600 rounded-2xl opacity-20 blur-3xl animate-pulse"></div>
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-2xl opacity-20 blur-3xl animate-pulse"></div>
               <motion.div
                 className="relative p-8 bg-white rounded-2xl border border-gray-200 shadow-2xl dark:border-gray-700 dark:bg-gray-800"
                 whileHover={{ scale: 1.02 }}
@@ -388,7 +388,7 @@ export default function App() {
                 </div>
                 <div className="space-y-3">
                   <div className="flex gap-3 items-start">
-                    <span className="font-mono text-sm text-purple-600 dark:text-purple-400">
+                    <span className="font-mono text-sm text-blue-600 dark:text-blue-400">
                       →
                     </span>
                     <p className="text-sm text-gray-700 dark:text-gray-300">
@@ -396,7 +396,7 @@ export default function App() {
                     </p>
                   </div>
                   <div className="ml-6 space-y-2">
-                    <div className="w-3/4 h-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full animate-pulse"></div>
+                    <div className="w-3/4 h-2 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full animate-pulse"></div>
                     <div className="w-full h-2 bg-gray-200 rounded-full dark:bg-gray-700"></div>
                     <div className="w-5/6 h-2 bg-gray-200 rounded-full dark:bg-gray-700"></div>
                   </div>
@@ -457,7 +457,7 @@ export default function App() {
           </div>
 
           <motion.div
-            className="p-8 mt-16 bg-gradient-to-r from-blue-50 to-purple-50 rounded-2xl border border-gray-200 dark:border-gray-700 dark:from-gray-800 dark:to-gray-900"
+            className="p-8 mt-16 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl border border-gray-200 dark:border-gray-700 dark:from-gray-800 dark:to-gray-900"
             initial={{ scale: 0.9, opacity: 0 }}
             whileInView={{ scale: 1, opacity: 1 }}
             viewport={{ once: true }}
@@ -482,7 +482,7 @@ export default function App() {
                       idx === 0
                         ? 'text-blue-600 dark:text-blue-400'
                         : idx === 1
-                        ? 'text-purple-600 dark:text-purple-400'
+                        ? 'text-cyan-600 dark:text-cyan-400'
                         : 'text-green-600 dark:text-green-400'
                     }`}
                   >
@@ -531,7 +531,7 @@ export default function App() {
                 onClick={() => setActiveIndustry(industry)}
                 className={`rounded-full px-5 py-2 text-sm font-medium transition-all duration-300 ${
                   activeIndustry === industry
-                    ? 'scale-105 bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-lg'
+                    ? 'scale-105 bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-lg'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                 }`}
                 initial={{ scale: 0 }}
@@ -612,7 +612,7 @@ export default function App() {
             transition={{ duration: 0.6 }}
           >
             <div className="absolute left-0 top-5 h-0.5 w-full bg-gray-200 dark:bg-gray-700"></div>
-            <div className="absolute left-0 top-5 h-0.5 w-2/3 bg-gradient-to-r from-blue-600 to-purple-600"></div>
+            <div className="absolute left-0 top-5 h-0.5 w-2/3 bg-gradient-to-r from-blue-600 to-cyan-500"></div>
 
             <div className="flex relative justify-between">
               {steps.map((step, idx) => (
@@ -627,7 +627,7 @@ export default function App() {
                   <div
                     className={`flex h-10 w-10 items-center justify-center rounded-full font-bold text-white ring-4 ring-white dark:ring-gray-800/50 ${
                       step.active
-                        ? 'bg-gradient-to-r from-blue-600 to-purple-600'
+                        ? 'bg-gradient-to-r from-blue-600 to-cyan-500'
                         : 'bg-gray-300 dark:bg-gray-700'
                     }`}
                   >

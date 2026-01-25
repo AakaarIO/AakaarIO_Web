@@ -1,7 +1,7 @@
 /**
  * Header.jsx
  * ----------------------------------------
- * Shared navigation header for IntelliCanva.
+ * Shared navigation header for Aakaar.io.
  * Includes logo, desktop navigation, and mobile menu.
  */
 
@@ -67,13 +67,13 @@ const FloatingHeader = () => {
             ---------------------------------------------------------- */}
             
             <Link to="/" className="flex gap-3 items-center group">
-              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
+              <div className="flex justify-center items-center w-12 h-12 bg-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
                 <Sparkles className="w-7 h-7 text-white" />
               </div>
               <span className="text-2xl font-bold">
-                <span className="text-white">Intelli</span>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                  Canva
+                <span className="text-white">aakaar</span>
+                <span className="text-blue-500 text-3xl">
+                  IO
                 </span>
               </span>
             </Link>

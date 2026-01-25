@@ -1,7 +1,7 @@
 /**
  * LoginPage.jsx
  * ------------------------------------------------------------------
- * Login page for IntelliCanva.
+ * Login page for Aakaar.io.
  * Handles user authentication UI and login form state.
  *
  * Tech Stack:
@@ -31,22 +31,36 @@ export default function LoginPage() {
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [invalidFields, setInvalidFields] = useState([]);
 
   /* ------------------------------------------------------------------
      Handlers
   ------------------------------------------------------------------ */
 
+  const handleInputChange = (field, value) => {
+    if (field === 'email') setEmail(value);
+    if (field === 'password') setPassword(value);
+    
+    // Remove field from invalidFields when user starts typing
+    if (invalidFields.includes(field)) {
+      setInvalidFields(invalidFields.filter(f => f !== field));
+    }
+  };
+
   const handleSignIn = async (e) => {
     e.preventDefault();
     setError('');
-    setIsLoading(true);
+    const newInvalidFields = [];
 
-    // Validate form inputs
-    if (!email || !password) {
-      setError('Please fill in all fields');
-      setIsLoading(false);
+    if (!email) newInvalidFields.push('email');
+    if (!password) newInvalidFields.push('password');
+
+    if (newInvalidFields.length > 0) {
+      setInvalidFields(newInvalidFields);
       return;
     }
+
+    setIsLoading(true);
 
     try {
       // Create FormData object instead of JSON body
@@ -95,63 +109,150 @@ export default function LoginPage() {
      Render
   ------------------------------------------------------------------ */
 
+  const frameworkLogos = [
+    { name: 'React', url: 'https://cdn.simpleicons.org/react/61DAFB', link: 'https://react.dev', group: 0 },
+    { name: 'Tailwind', url: 'https://cdn.simpleicons.org/tailwindcss/06B6D4', link: 'https://tailwindcss.com', group: 1 },
+    { name: 'TypeScript', url: 'https://cdn.simpleicons.org/typescript/3178C6', link: 'https://www.typescriptlang.org', group: 2 },
+    { name: 'MongoDB', url: 'https://cdn.simpleicons.org/mongodb/47A248', link: 'https://www.mongodb.com', group: 0 },
+    { name: 'Node.js', url: 'https://cdn.simpleicons.org/nodedotjs/339933', link: 'https://nodejs.org', group: 1 },
+    { name: 'OpenAI', url: 'https://cdn.simpleicons.org/openai/FFFFFF', link: 'https://openai.com', group: 2 },
+    { name: 'Next.js', url: 'https://cdn.simpleicons.org/nextdotjs/FFFFFF', link: 'https://nextjs.org', group: 0 },
+    { name: 'Vite', url: 'https://cdn.simpleicons.org/vite/646CFF', link: 'https://vitejs.dev', group: 1 },
+    { name: 'Framer', url: 'https://cdn.simpleicons.org/framer/0055FF', link: 'https://www.framer.com/motion/', group: 2 },
+    { name: 'GitHub', url: 'https://cdn.simpleicons.org/github/FFFFFF', link: 'https://github.com', group: 0 },
+    { name: 'Vercel', url: 'https://cdn.simpleicons.org/vercel/FFFFFF', link: 'https://vercel.com', group: 1 },
+    { name: 'Docker', url: 'https://cdn.simpleicons.org/docker/2496ED', link: 'https://www.docker.com', group: 2 },
+    { name: 'Python', url: 'https://cdn.simpleicons.org/python/3776AB', link: 'https://www.python.org', group: 0 },
+    { name: 'PostgreSQL', url: 'https://cdn.simpleicons.org/postgresql/4169E1', link: 'https://www.postgresql.org', group: 1 },
+    { name: 'Redux', url: 'https://cdn.simpleicons.org/redux/764ABC', link: 'https://redux.js.org', group: 2 },
+    { name: 'JavaScript', url: 'https://cdn.simpleicons.org/javascript/F7DF1E', link: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript', group: 0 },
+    { name: 'Firebase', url: 'https://cdn.simpleicons.org/firebase/FFCA28', link: 'https://firebase.google.com', group: 1 },
+    { name: 'AWS', url: 'https://cdn.simpleicons.org/amazonaws/FFFFFF', link: 'https://aws.amazon.com', group: 2 },
+  ];
+
+  const groupSettings = [
+    { radius: 120, duration: 25, direction: 1 },  // Inner
+    { radius: 170, duration: 35, direction: -1 }, // Middle
+    { radius: 220, duration: 45, direction: 1 },  // Outer
+  ];
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.3 }}
-      className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+      className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
     >
-      <main className="flex flex-grow justify-center items-center p-4 py-24">
-        <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
+      <main className="flex flex-grow justify-center items-center p-6">
+        <div className="grid gap-12 items-center w-full max-w-6xl md:grid-cols-2">
 
         {/* ==============================================================
             LEFT SECTION — Brand Visual / Messaging
         ============================================================== */}
-        <div className="flex flex-col justify-center items-center space-y-8">
+        <div className="flex flex-col justify-center items-center space-y-16">
           <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
 
             {/* Animated Sphere */}
-            <div className="relative w-96 h-96">
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-600 via-fuchsia-500 to-cyan-400 rounded-full opacity-20 blur-3xl animate-pulse" />
-              <div className="absolute inset-8 from-purple-500 via-fuchsia-500 to-cyan-400 rounded-full opacity-30 blur-2xl bg-gradient-conic" />
+            <div className="relative w-[400px] h-[400px] flex items-center justify-center">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 rounded-full opacity-10 blur-[80px] animate-pulse" />
+              <div className="absolute inset-8 from-blue-500 via-blue-500 to-cyan-400 rounded-full opacity-15 blur-[50px] bg-gradient-conic" />
 
               {/* Central Sphere */}
-              <div className="flex absolute inset-0 justify-center items-center">
-                <div className="relative w-80 h-80">
+              <div className="flex relative justify-center items-center w-full h-full">
+                <div className="relative w-[320px] h-[320px]">
 
                   {/* Outer Rings */}
-                  {[...Array(8)].map((_, i) => (
-                    <div
+                  {[...Array(24)].map((_, i) => (
+                    <motion.div
                       key={i}
-                      className="absolute inset-0 rounded-full border-2 border-purple-400/30"
+                      className="absolute inset-0 rounded-full border-[1.5px] border-blue-400/30"
                       style={{
-                        transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
-                        borderColor: `rgba(${168 + i * 10}, ${85 + i * 20}, ${247 - i * 10}, ${0.3 - i * 0.03})`,
+                        borderColor: `rgba(${30 + i * 5}, ${160 + i * 2}, ${255}, ${0.4 - i * 0.01})`,
+                        scale: 1.5 - i * 0.04,
+                      }}
+                      animate={{
+                        rotateZ: i % 2 === 0 ? 360 : -360,
+                        opacity: [0.3, 0.5, 0.3],
+                      }}
+                      transition={{
+                        rotateZ: {
+                          duration: 40 + (i * 2),
+                          repeat: Infinity,
+                          ease: "linear"
+                        },
+                        opacity: {
+                          duration: 4 + (i * 0.2),
+                          repeat: Infinity,
+                          ease: "easeInOut"
+                        }
                       }}
                     />
                   ))}
 
-                  {/* Inner Glow */}
-                  <div className="flex absolute inset-0 justify-center items-center">
-                    <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-purple-300 to-fuchsia-400 rounded-full opacity-80 blur-xl" />
-                    <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md" />
+                  <div className="flex absolute inset-0 z-0 justify-center items-center">
+                    <div className="w-48 h-48 bg-gradient-to-br rounded-full opacity-60 blur-3xl from-blue-400/40 via-blue-500/40 to-cyan-400/40" />
+                    <div className="w-24 h-24 bg-gradient-to-br from-blue-300 via-blue-300 to-cyan-400 rounded-full opacity-80 blur-xl" />
+                    <div className="absolute w-12 h-12 bg-white rounded-full opacity-70 blur-md" />
                   </div>
 
-                  {/* Spiral Particles */}
-                  {[...Array(12)].map((_, i) => (
-                    <div
-                      key={`particle-${i}`}
-                      className="absolute w-2 h-2 bg-purple-400 rounded-full opacity-60"
-                      style={{
-                        top: '50%',
-                        left: '50%',
-                        transform: `rotate(${i * 30}deg) translateX(${100 + Math.sin(i) * 20}px)`,
-                        animation: `float ${3 + i * 0.2}s ease-in-out infinite`,
-                      }}
-                    />
-                  ))}
+                  {/* Orbiting Logos */}
+                  {frameworkLogos.map((logo) => {
+                    const settings = groupSettings[logo.group];
+                    const groupLogos = frameworkLogos.filter(l => l.group === logo.group);
+                    const indexInGroup = groupLogos.findIndex(l => l.name === logo.name);
+                    // Stagger the starting position based on group to prevent vertical alignment
+                    const orbitStagger = logo.group * 45; 
+                    const angleOffset = (360 / groupLogos.length) * indexInGroup + orbitStagger;
+                    
+                    return (
+                      <motion.div
+                        key={`${logo.name}-${logo.group}`}
+                        className="flex absolute inset-0 justify-center items-center pointer-events-none"
+                        initial={{ rotate: angleOffset }}
+                        animate={{
+                          rotate: angleOffset + (360 * settings.direction),
+                        }}
+                        transition={{
+                          duration: settings.duration,
+                          repeat: Infinity,
+                          ease: "linear"
+                        }}
+                      >
+                        <a
+                          href={logo.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="z-50 pointer-events-auto"
+                        >
+                          <motion.div
+                            style={{
+                              translateX: settings.radius,
+                            }}
+                            animate={{
+                              rotate: -(angleOffset + (360 * settings.direction)), // Counter-rotate to stay upright
+                            }}
+                            transition={{
+                              duration: settings.duration,
+                              repeat: Infinity,
+                              ease: "linear"
+                            }}
+                            className="flex overflow-hidden justify-center items-center w-12 h-12 rounded-2xl border shadow-2xl backdrop-blur-md transition-all cursor-pointer bg-gray-900/90 border-white/20 hover:border-blue-500/50 hover:bg-blue-500/20 group/logo"
+                          >
+                            <img
+                              src={logo.url}
+                              alt={logo.name}
+                              className="object-contain w-7 h-7 transition-transform group-hover/logo:scale-125"
+                              onError={(e) => {
+                                e.target.style.display = 'none';
+                                e.target.parentElement.innerHTML = `<span class="text-xs font-bold text-blue-400">${logo.name.substring(0, 2)}</span>`;
+                              }}
+                            />
+                          </motion.div>
+                        </a>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -159,11 +260,11 @@ export default function LoginPage() {
 
           {/* Brand Copy */}
           <div className="space-y-4 text-center">
-            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 drop-shadow-lg md:text-5xl">
+            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-blue-500 to-cyan-500 drop-shadow-lg md:text-5xl">
               Create Without Limits
             </h1>
-            <p className="mx-auto max-w-md text-lg text-gray-400">
-              Transform your raw ideas into fluid, living digital realities with our morphing design engine.
+            <p className="mx-auto max-w-md text-lg leading-relaxed text-gray-400">
+              Turn your imagination into reality with AI-powered design.
             </p>
           </div>
         </div>
@@ -176,13 +277,13 @@ export default function LoginPage() {
 
             {/* Logo */}
             <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
-              <div className="flex justify-center items-center w-12 h-12 bg-gradient-to-br from-cyan-400 to-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
+              <div className="flex justify-center items-center w-12 h-12 bg-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
                 <Sparkles className="w-7 h-7 text-white" />
               </div>
               <span className="text-2xl font-bold">
-                <span className="text-white">Intelli</span>
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-500">
-                  Canva
+                <span className="text-white">aakaar</span>
+                <span className="text-3xl text-blue-500">
+                  IO
                 </span>
               </span>
             </div>
@@ -197,14 +298,14 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* Error Message Section */}
-            {error && (
-              <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/10 border-red-500/50 animate-in fade-in slide-in-from-top-2">
+            {/* Error Message Section (Only for API Errors) */}
+            {error && !invalidFields.length && (
+              <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/20 border-red-500 animate-in fade-in slide-in-from-top-2 shadow-[0_0_15px_rgba(239,68,68,0.2)]">
                 <div className="flex gap-3 items-center">
-                  <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full">
-                    <span className="text-xs font-bold text-white">!</span>
+                  <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full shadow-lg shadow-red-500/50">
+                    <span className="text-xs font-black text-white">!</span>
                   </div>
-                  <p className="text-sm font-medium text-red-200">{error}</p>
+                  <p className="text-sm font-bold tracking-wide text-red-500 uppercase">{error}</p>
                 </div>
               </div>
             )}
@@ -212,7 +313,7 @@ export default function LoginPage() {
             {/* ==========================================================
                 Login Form
             ========================================================== */}
-            <div className="space-y-6">
+            <form onSubmit={handleSignIn} className="space-y-6">
 
               {/* Email */}
               <div>
@@ -222,9 +323,13 @@ export default function LoginPage() {
                 <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="creator@intellicanva.com"
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
+                    onChange={(e) => handleInputChange('email', e.target.value)}
+                    placeholder="creator@aakaar.io"
+                    className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
+                      invalidFields.includes('email') 
+                        ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
+                        : 'border-gray-700 focus:border-blue-500'
+                    }`}
                   />
               </div>
 
@@ -237,9 +342,13 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => handleInputChange('password', e.target.value)}
+                    className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 pr-12 ${
+                      invalidFields.includes('password') 
+                        ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
+                        : 'border-gray-700 focus:border-blue-500'
+                    }`}
                     placeholder="••••••••"
-                    className="w-full bg-[#0d0d0d] border border-gray-700 rounded-xl px-4 py-3.5 pr-12 text-gray-300 focus:outline-none focus:border-blue-500 transition-colors"
                   />
                   <button
                     type="button"
@@ -253,14 +362,14 @@ export default function LoginPage() {
 
               {/* Remember Me */}
               <div className="flex justify-between items-center">
-                <label className="flex gap-2 items-center cursor-pointer">
+                <label className="flex gap-2 items-center cursor-pointer group">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-600 bg-[#0d0d0d] text-blue-600"
+                    className="w-4 h-4 bg-[#0d0d0d] border-gray-700 rounded text-blue-500 focus:ring-blue-500 transition-all"
                   />
-                  <span className="text-sm text-gray-400">
+                  <span className="text-sm text-gray-400 transition-colors group-hover:text-gray-300">
                     Remember me
                   </span>
                 </label>
@@ -268,16 +377,17 @@ export default function LoginPage() {
                 <button 
                   type="button"
                   onClick={() => navigate('/forgot-password')}
-                  className="text-sm text-gray-400 transition-colors hover:text-blue-400"
+                  className="text-sm font-medium text-blue-400 transition-colors hover:text-blue-300"
                 >
-                  Forgot Password?
+                  Forgot password?
                 </button>
               </div>
 
               {/* Submit */}
               <button
                 onClick={handleSignIn}
-                className="w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
+                disabled={isLoading}
+                className="w-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:brightness-110 text-white font-semibold py-3.5 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
@@ -290,16 +400,16 @@ export default function LoginPage() {
               </button>
 
               {/* Footer */}
-              <p className="text-sm text-center text-gray-400">
-                New to IntelliCanva?{' '}
+              <p className="mt-8 text-sm text-center text-gray-400">
+                New to Aakaar.io?{' '}
                 <span
                   onClick={() => navigate('/signup')}
-                  className="font-medium text-blue-400 cursor-pointer hover:text-blue-300"
+                  className="font-bold text-blue-400 transition-colors cursor-pointer hover:text-blue-300"
                 >
-                  Start creating
+                  Create an account
                 </span>
               </p>
-            </div>
+            </form>
           </div>
         </div>
         </div>

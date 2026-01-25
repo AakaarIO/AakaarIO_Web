@@ -308,7 +308,7 @@ const templates = [
     id: "ecommerce",
     name: "E-Commerce",
     icon: ShoppingBagIcon,
-    color: "from-purple-500 to-pink-500",
+    color: "from-blue-400 to-cyan-400",
     description: "Product showcase with cart, filters, and checkout flow",
     prompt: "An e-commerce product page with a hero banner, product grid with hover effects, category filters, featured products section, customer reviews, and newsletter signup"
   },
@@ -332,7 +332,7 @@ const templates = [
     id: "agency",
     name: "Agency",
     icon: BriefcaseIcon,
-    color: "from-indigo-500 to-violet-500",
+    color: "from-blue-600 to-cyan-600",
     description: "Professional agency site with services and team showcase",
     prompt: "A professional agency website with a video hero background, services grid with icons, team member cards, client logos carousel, case studies section, and contact form"
   },
@@ -340,7 +340,7 @@ const templates = [
     id: "restaurant",
     name: "Restaurant",
     icon: UtensilsIcon,
-    color: "from-red-500 to-rose-500",
+    color: "from-blue-500 to-cyan-500",
     description: "Restaurant site with menu, gallery, and reservations",
     prompt: "An elegant restaurant website with a fullscreen hero image, menu sections with categories, photo gallery, chef spotlight, customer reviews, and online reservation form"
   },
@@ -348,7 +348,7 @@ const templates = [
     id: "travel",
     name: "Travel",
     icon: PlaneIcon,
-    color: "from-sky-500 to-blue-500",
+    color: "from-cyan-500 to-blue-500",
     description: "Travel booking with destinations and itineraries",
     prompt: "A travel booking website with a search hero section, popular destinations grid, travel packages with pricing, customer testimonials, travel tips blog, and booking form"
   },
@@ -356,7 +356,7 @@ const templates = [
     id: "health",
     name: "Health & Wellness",
     icon: HeartIcon,
-    color: "from-pink-500 to-red-400",
+    color: "from-blue-400 to-cyan-400",
     description: "Wellness site with services and appointment booking",
     prompt: "A health and wellness website with a calming hero section, services grid, practitioner profiles, client testimonials, wellness blog, and appointment scheduling"
   },
@@ -424,7 +424,7 @@ export default function PromptEntry() {
               scale: [1, 1.2, 1]
             }}
             transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-500/20 to-purple-600/10 blur-3xl"
+            className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-500/20 to-cyan-500/10 blur-3xl"
           />
           <motion.div
             animate={{ 
@@ -433,7 +433,7 @@ export default function PromptEntry() {
               scale: [1.2, 1, 1.2]
             }}
             transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-            className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-purple-600/20 to-blue-500/10 blur-3xl"
+            className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full bg-gradient-to-tr from-cyan-500/20 to-blue-500/10 blur-3xl"
           />
         </div>
 
@@ -475,7 +475,7 @@ export default function PromptEntry() {
               className="mb-4 text-4xl font-bold text-gray-900 md:text-5xl dark:text-white"
             >
               What would you like to{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-cyan-600">
                 create
               </span>
               ?
@@ -506,7 +506,7 @@ export default function PromptEntry() {
                 onClick={() => setActiveTab("prompt")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   activeTab === "prompt"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg"
+                    ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg"
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -517,7 +517,7 @@ export default function PromptEntry() {
                 onClick={() => setActiveTab("templates")}
                 className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   activeTab === "templates"
-                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg"
+                    ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg"
                     : "text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                 }`}
               >
@@ -569,7 +569,7 @@ export default function PromptEntry() {
                       <button 
                         onClick={handleSubmit}
                         disabled={!prompt.trim()}
-                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group"
+                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group"
                       >
                         <SparklesIcon className="w-4 h-4" />
                         Create Design
@@ -679,7 +679,7 @@ export default function PromptEntry() {
                       <div className="flex justify-end">
                         <motion.button 
                           onClick={handleSubmit}
-                          className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-purple-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl group"
+                          className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl group"
                         >
                           <SparklesIcon className="w-4 h-4" />
                           Use This Template
