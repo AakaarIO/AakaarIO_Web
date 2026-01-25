@@ -1,4 +1,4 @@
-# 🌐 IntelAICanvas
+# 🌐 Aakaar.io
 
 An advanced, three-tier platform that transforms natural language into interactive web designs. Featuring a collaborative canvas interface, users can generate, refine, and visualize web components in real-time.
 
@@ -42,9 +42,8 @@ The project is built on a distributed architecture to ensure scalability and sep
 ### 1. Clone the Workspace
 
 ```bash
-git clone https://github.com/arman29-dev/IntelAICanvas.git
-cd IntelAICanvas
-
+git clone https://github.com/arman29-dev/Aakaar.io.git
+cd Aakaar.io
 ```
 
 ### 2. Setup Services

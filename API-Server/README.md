@@ -1,4 +1,4 @@
-# 🧠 API Server | IntelAICanvas
+# 🧠 API Server | Aakaar.io
 
 The **API Server** is the central orchestrator of the AI Web Design platform. It handles user identity, processes requests for the AI-powered canvas, and manages the communication bridge between the frontend UI and the backend AI generation engine.
 

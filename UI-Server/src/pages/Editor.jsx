@@ -25,7 +25,6 @@ import {
   Layers,
   Trash2,
   ChevronRight,
-  ChevronLeft,
   Plus,
   Square,
   Minus,
@@ -65,14 +64,14 @@ const ChatMessage = ({ role, content }) => (
     className={`flex gap-3 mb-6 ${role === 'user' ? 'flex-row-reverse' : ''}`}
   >
     <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-      role === 'ai' ? 'bg-indigo-600' : 'bg-gray-600'
+      role === 'ai' ? 'bg-blue-600' : 'bg-gray-600'
     }`}>
       {role === 'ai' ? <Bot size={16} className="text-white" /> : <User size={16} className="text-white" />}
     </div>
     <div className={`p-3 rounded-2xl max-w-[85%] text-sm leading-relaxed shadow-md ${
       role === 'ai' 
         ? 'bg-gray-800 text-gray-200 rounded-tl-none border border-gray-700' 
-        : 'bg-indigo-600 text-white rounded-tr-none'
+        : 'bg-blue-600 text-white rounded-tr-none'
     }`}>
       {content}
     </div>
@@ -83,6 +82,7 @@ const ChatMessage = ({ role, content }) => (
 const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, activeTool, allElements = [] }) => {
   const { id, type, x, y, width, height, content, style, locked, customGradient } = element;
   const [resizeType, setResizeType] = useState(null); // 'nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'
+  const resizeStartRef = useRef({ mouseX: 0, mouseY: 0, width: 0, height: 0, x: 0, y: 0 });
 
   const handleDrag = (e, info) => {
     if (locked || resizeType) return;
@@ -109,37 +109,45 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
     if (locked) return;
     e.stopPropagation();
     setResizeType(direction);
+    resizeStartRef.current = {
+      mouseX: e.clientX,
+      mouseY: e.clientY,
+      width: width,
+      height: height,
+      x: x,
+      y: y
+    };
   };
 
   useEffect(() => {
     if (!resizeType || locked) return;
 
     const handleMouseMove = (e) => {
-      const deltaX = e.movementX / zoom;
-      const deltaY = e.movementY / zoom;
+      const deltaX = (e.clientX - resizeStartRef.current.mouseX) / zoom;
+      const deltaY = (e.clientY - resizeStartRef.current.mouseY) / zoom;
       
-      onUpdate(id, (prevEl) => {
-        let newX = prevEl.x;
-        let newY = prevEl.y;
-        let newWidth = prevEl.width;
-        let newHeight = prevEl.height;
+      onUpdate(id, () => {
+        let newX = resizeStartRef.current.x;
+        let newY = resizeStartRef.current.y;
+        let newWidth = resizeStartRef.current.width;
+        let newHeight = resizeStartRef.current.height;
 
-        if (resizeType.includes('e')) newWidth = Math.max(20, prevEl.width + deltaX);
-        if (resizeType.includes('s')) newHeight = Math.max(20, prevEl.height + deltaY);
+        if (resizeType.includes('e')) newWidth = Math.max(20, resizeStartRef.current.width + deltaX);
+        if (resizeType.includes('s')) newHeight = Math.max(20, resizeStartRef.current.height + deltaY);
         
         if (resizeType.includes('w')) {
-          const potentialWidth = prevEl.width - deltaX;
+          const potentialWidth = resizeStartRef.current.width - deltaX;
           if (potentialWidth > 20) {
             newWidth = potentialWidth;
-            newX = prevEl.x + deltaX;
+            newX = resizeStartRef.current.x + deltaX;
           }
         }
         
         if (resizeType.includes('n')) {
-          const potentialHeight = prevEl.height - deltaY;
+          const potentialHeight = resizeStartRef.current.height - deltaY;
           if (potentialHeight > 20) {
             newHeight = potentialHeight;
-            newY = prevEl.y + deltaY;
+            newY = resizeStartRef.current.y + deltaY;
           }
         }
 
@@ -149,7 +157,7 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
           width: newWidth, 
           height: newHeight 
         };
-      });
+      }, false);
     };
 
     const handleMouseUp = () => {
@@ -178,37 +186,38 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         e.stopPropagation();
         onSelect(id);
       }}
-      className={`canvas-element absolute select-none ${locked || activeTool !== 'move' ? 'cursor-default' : 'cursor-move'}`}
+      // 'group' class is essential for group-hover sensitivity in nested elements
+      className={`canvas-element absolute select-none group ${locked || activeTool !== 'move' ? 'cursor-default' : 'cursor-move'}`}
       style={{ 
-        left: x, 
-        top: y, 
+        x, 
+        y, 
         width: width, 
         height: height,
         zIndex: type === 'container' 
           ? (index + 100 + (isSelected ? 50 : 0)) 
           : (index + 500 + (isSelected ? 500 : 0)), 
-        pointerEvents: (activeTool === 'hand') ? 'none' : 'auto', 
-        x: 0,
-        y: 0
+        pointerEvents: (activeTool === 'hand') ? 'none' : 'auto'
       }}
       transition={{ type: 'just' }}
     >
       <div 
-        className={`w-full h-full relative group ${isSelected ? 'ring-2 ring-indigo-500 ring-offset-2 ring-offset-transparent' : ''}`}
+        className={`w-full h-full relative ${isSelected ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent' : ''}`}
         style={{ pointerEvents: 'auto' }}
       >
         <div 
-          className={`overflow-hidden w-full h-full ${style}`}
+          className={`w-full h-full ${style}`}
           style={customGradient || {}}
         >
           {/* Content Rendering */}
           {type === 'text' && (
-            <div className={`flex p-4 w-full h-full leading-relaxed pointer-events-none ${
-              style.includes('text-center') ? 'justify-center text-center' : 
-              style.includes('text-right') ? 'justify-end text-right' : 
-              'justify-start text-left'
-            } ${style.includes('items-') ? '' : 'items-center'}`}>
-              {content}
+            <div className={`flex flex-col w-full h-full pointer-events-none ${
+              style.includes('text-center') ? 'justify-center items-center text-center' : 
+              style.includes('text-right') ? 'justify-end items-end text-right' : 
+              'justify-center items-start text-left'
+            }`}>
+              <div className="max-w-full leading-tight">
+                {content}
+              </div>
             </div>
           )}
           {type === 'button' && (
@@ -219,8 +228,8 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
           {type === 'logo' && <span className="flex justify-center items-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
             <div className="flex flex-col justify-center px-4 w-full h-full pointer-events-none">
-              <span className="text-[9px] uppercase font-bold text-gray-500 mb-1 tracking-widest opacity-70">Input Label</span>
-              <div className="text-sm font-medium text-gray-300 truncate">{content || 'Enter text here...'}</div>
+              <span className="text-[9px] uppercase font-bold mb-1 tracking-widest opacity-50">Input Label</span>
+              <div className="text-sm font-medium truncate opacity-90">{content || 'Enter text here...'}</div>
             </div>
           )}
           {type === 'container' && <div className="w-full h-full pointer-events-none" />}
@@ -229,7 +238,7 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         {/* Figma-like Label */}
         {isSelected && (
           <div 
-            className="absolute -top-6 left-0 px-2 py-0.5 bg-indigo-500 text-[10px] text-white font-bold rounded-t shadow-lg pointer-events-none whitespace-nowrap z-10"
+            className="absolute -top-6 left-0 px-2 py-0.5 bg-blue-500 text-[10px] text-white font-bold rounded-t shadow-lg pointer-events-none whitespace-nowrap z-10"
             style={{ transform: `scale(${1/zoom})`, transformOrigin: 'left bottom' }}
           >
             {type.charAt(0).toUpperCase() + type.slice(1)}
@@ -247,20 +256,20 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         {isSelected && !locked && (
           <>
             {/* Corners */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
             
             {/* Edges */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-indigo-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
 
             {/* Dimensions Label */}
             <div 
-              className="absolute -bottom-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 border border-indigo-500/50 text-[10px] text-indigo-300 font-mono font-bold rounded shadow-2xl pointer-events-none whitespace-nowrap z-20"
+              className="absolute -bottom-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 border border-blue-500/50 text-[10px] text-blue-300 font-mono font-bold rounded shadow-2xl pointer-events-none whitespace-nowrap z-20"
               style={{ transform: `translateX(-50%) scale(${1/zoom})`, transformOrigin: 'center top' }}
             >
               <span className="opacity-60 text-[8px] mr-1">W</span>{Math.round(width)} 
@@ -290,19 +299,9 @@ const PropertiesPanel = ({
   onSnapToGrid,
   onAlign
 }) => {
-  const [customFrom, setCustomFrom] = useState('#6366f1');
-  const [customTo, setCustomTo] = useState('#a855f7');
+  const [customFrom, setCustomFrom] = useState('#2563eb');
+  const [customTo, setCustomTo] = useState('#0891b2');
   const [customRadius, setCustomRadius] = useState(8);
-  const [hoverGlowCustom, setHoverGlowCustom] = useState('#6366f1');
-  const [hoverBgCustom, setHoverBgCustom] = useState('#6366f1');
-  const [hoverTextCustom, setHoverTextCustom] = useState('#6366f1');
-  const [hoverBorderCustom, setHoverBorderCustom] = useState('#6366f1');
-  const [hoverOpacity, setHoverOpacity] = useState(100);
-  const [hoverBlur, setHoverBlur] = useState(0);
-  const [hoverDuration, setHoverDuration] = useState(300);
-  const [hoverTiming, setHoverTiming] = useState('ease-in-out');
-  const [hoverGradientFrom, setHoverGradientFrom] = useState('#6366f1');
-  const [hoverGradientTo, setHoverGradientTo] = useState('#a855f7');
 
   const isMulti = selectedElements.length > 1;
   const selectedElement = propSelectedElement || (selectedElements.length === 1 ? selectedElements[0] : null);
@@ -332,8 +331,8 @@ const PropertiesPanel = ({
   const presets = [
     { name: 'Glass', icon: <Sun size={12} />, style: 'backdrop-blur-md bg-white/10 border border-white/20 shadow-xl' },
     { name: 'Glass Morph', icon: <Sparkles size={12} />, style: 'backdrop-blur-xl bg-white/10 border border-white/20 shadow-[0_8px_32px_0_rgba(31,38,135,0.37)] text-white' },
-    { name: 'Glass Button', icon: <MousePointer2 size={12} />, style: 'backdrop-blur-lg bg-white/20 border border-white/30 shadow-lg hover:bg-white/30 transition-all rounded-full px-6 py-2 text-white font-medium' },
-    { name: 'Neon', icon: <Sparkles size={12} />, style: 'shadow-[0_0_20px_rgba(99,102,241,0.5)] border-indigo-500 bg-indigo-500/10 text-indigo-400' },
+    { name: 'Glass Button', icon: <MousePointer2 size={12} />, style: 'backdrop-blur-lg bg-white/20 border border-white/30 shadow-lg rounded-full px-6 py-2 text-white font-medium' },
+    { name: 'Neon', icon: <Sparkles size={12} />, style: 'shadow-[0_0_20px_rgba(37,99,235,0.5)] border-blue-500 bg-blue-500/10 text-blue-400' },
   ];
 
   return (
@@ -346,7 +345,7 @@ const PropertiesPanel = ({
     >
       <div className="flex justify-between items-center px-4 h-16 bg-gray-900 border-b border-gray-800">
         <h2 className="flex gap-2 items-center text-sm font-semibold text-white">
-          <Maximize2 size={16} className="text-indigo-400" />
+          <Maximize2 size={16} className="text-blue-400" />
           {isMulti ? `Selection (${selectedElements.length})` : 'Properties'}
         </h2>
         <div className="flex gap-1 items-center">
@@ -354,7 +353,7 @@ const PropertiesPanel = ({
              <>
                <button 
                  onClick={() => onUpdate(selectedElement.id, { locked: !selectedElement.locked })}
-                 className={`p-1.5 rounded-lg transition-all ${selectedElement.locked ? 'text-indigo-400 bg-indigo-500/10' : 'text-gray-500 hover:text-white hover:bg-gray-800'}`}
+                 className={`p-1.5 rounded-lg transition-all ${selectedElement.locked ? 'text-blue-400 bg-blue-500/10' : 'text-gray-500 hover:text-white hover:bg-gray-800'}`}
                  title={selectedElement.locked ? "Unlock Component" : "Lock Component"}
                >
                  {selectedElement.locked ? <Lock size={16} /> : <Unlock size={16} />}
@@ -374,13 +373,18 @@ const PropertiesPanel = ({
         </div>
       </div>
 
-      <div className="overflow-y-auto flex-1 p-4 space-y-6 scrollbar-thin scrollbar-thumb-gray-800">
+      <div className="overflow-y-auto overflow-x-hidden flex-1 p-4 space-y-6 scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        <style>{`
+          .scrollbar-none::-webkit-scrollbar {
+            display: none;
+          }
+        `}</style>
         
         {/* Alignment Tools */}
         {(isMulti || (selectedElement && selectedElement.type !== 'container')) && (
           <div className="space-y-3">
             <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
-              <Layout size={12} className="text-indigo-400" /> Alignment
+              <Layout size={12} className="text-blue-400" /> Alignment
             </label>
             <div className="grid grid-cols-6 gap-1 p-1 rounded-xl border border-gray-800 bg-gray-950">
               <button onClick={() => onAlign('left')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Left"><AlignLeft size={14} /></button>
@@ -395,14 +399,14 @@ const PropertiesPanel = ({
               <div className="grid grid-cols-2 gap-2">
                 <button 
                   onClick={() => onAlign('distribute-h')} 
-                  className="flex items-center justify-center gap-2 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-indigo-500/50 transition-all"
+                  className="flex items-center justify-center gap-2 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-blue-500/50 transition-all"
                 >
                   <AlignCenter className="rotate-90" size={12} />
                   Distribute H
                 </button>
                 <button 
                   onClick={() => onAlign('distribute-v')} 
-                  className="flex items-center justify-center gap-2 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-indigo-500/50 transition-all"
+                  className="flex items-center justify-center gap-2 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-blue-500/50 transition-all"
                 >
                   <AlignCenter size={12} />
                   Distribute V
@@ -435,7 +439,7 @@ const PropertiesPanel = ({
                     }));
                   }
                 }}
-                className="flex items-center gap-2 px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-indigo-500/50 transition-all"
+                className="flex items-center gap-2 px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-[11px] text-gray-400 hover:text-white hover:border-blue-500/50 transition-all"
               >
                 {p.icon}
                 {p.name}
@@ -451,7 +455,7 @@ const PropertiesPanel = ({
             <select 
               value={selectedElement.type}
               onChange={(e) => onUpdate(selectedElement.id, { type: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 capitalize rounded-lg border border-gray-800 appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="px-3 py-2 w-full text-xs text-gray-300 capitalize rounded-lg border border-gray-800 appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               <option value="container">Container</option>
               <option value="text">Text</option>
@@ -466,12 +470,12 @@ const PropertiesPanel = ({
         {!isMulti && selectedElement.type !== 'container' && (
           <div className="space-y-3">
             <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
-              <Type size={12} /> Content
+              <Type size={12} className="text-blue-400" /> Content
             </label>
             <textarea 
               value={selectedElement.content}
               onChange={(e) => onUpdate(selectedElement.id, { content: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 min-h-[60px] resize-none"
+              className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500 min-h-[60px] resize-none"
             />
           </div>
         )}
@@ -530,7 +534,7 @@ const PropertiesPanel = ({
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-[10px] text-gray-500">Corner Radius</span>
-              <span className="text-[10px] text-indigo-400 font-mono">
+              <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (
                   selectedElement.customGradient?.borderRadius || 
                   selectedElement.style?.match(/rounded-([a-z0-9-]+)/)?.[1] || 
@@ -562,7 +566,7 @@ const PropertiesPanel = ({
                     onUpdate(selectedElement.id, updateFn(selectedElement));
                   }
                 }}
-                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                className="flex-1 h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-500"
               />
               <div className="flex items-center gap-1 px-2 py-1 bg-gray-950 border border-gray-800 rounded text-[10px] text-gray-300 w-14">
                 <input 
@@ -610,7 +614,7 @@ const PropertiesPanel = ({
                       onUpdate(selectedElement.id, updateFn(selectedElement));
                     }
                   }}
-                  className={`h-8 rounded border ${(!isMulti && (selectedElement.style?.includes(`rounded-${r}`) || (r === 'none' && !selectedElement.style?.includes('rounded') && !selectedElement.customGradient?.borderRadius))) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
+                  className={`h-8 rounded border ${(!isMulti && (selectedElement.style?.includes(`rounded-${r}`) || (r === 'none' && !selectedElement.style?.includes('rounded') && !selectedElement.customGradient?.borderRadius))) ? 'bg-blue-500 border-blue-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
                 >
                   {r}
                 </button>
@@ -621,7 +625,7 @@ const PropertiesPanel = ({
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-[10px] text-gray-500">Shadow</span>
-              <span className="text-[10px] text-indigo-400 font-mono">
+              <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
               </span>
             </div>
@@ -641,7 +645,7 @@ const PropertiesPanel = ({
                       onUpdate(selectedElement.id, { style: newStyle.trim().replace(/\s+/g, ' ') });
                     }
                   }}
-                  className={`h-8 rounded border ${!isMulti && selectedElement.style?.includes(`shadow-${s}`) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
+                  className={`h-8 rounded border ${!isMulti && selectedElement.style?.includes(`shadow-${s}`) ? 'bg-blue-500 border-blue-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
                 >
                   {s}
                 </button>
@@ -653,11 +657,11 @@ const PropertiesPanel = ({
             <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider">Gradients</label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { name: 'Indigo', style: 'bg-gradient-to-br from-indigo-600 to-violet-700 text-white' },
+                  { name: 'Blue', style: 'bg-gradient-to-br from-blue-600 to-cyan-700 text-white' },
                   { name: 'Sunset', style: 'bg-gradient-to-br from-orange-500 to-rose-600 text-white' },
                   { name: 'Ocean', style: 'bg-gradient-to-br from-cyan-500 to-blue-600 text-white' },
                   { name: 'Emerald', style: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white' },
-                  { name: 'Royal', style: 'bg-gradient-to-br from-purple-600 to-pink-600 text-white' },
+                  { name: 'Royal', style: 'bg-gradient-to-br from-blue-600 to-cyan-600 text-white' },
                   { name: 'Midnight', style: 'bg-gradient-to-br from-gray-900 to-slate-800 text-white' },
                   { name: 'Forest', style: 'bg-gradient-to-br from-green-600 to-emerald-700 text-white' },
                   { name: 'Lava', style: 'bg-gradient-to-br from-red-600 to-orange-600 text-white' },
@@ -787,7 +791,7 @@ const PropertiesPanel = ({
                           })); 
                         } 
                       }} 
-                      className="text-[10px] text-indigo-400 hover:text-indigo-300 font-bold px-2 py-1 rounded hover:bg-indigo-500/10 transition-colors" 
+                      className="text-[10px] text-blue-400 hover:text-blue-300 font-bold px-2 py-1 rounded hover:bg-blue-500/10 transition-colors" 
                     > 
                       Apply 
                     </button> 
@@ -799,7 +803,7 @@ const PropertiesPanel = ({
                   {/* From Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">From</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-indigo-500/50"> 
+                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customFrom} 
@@ -825,7 +829,7 @@ const PropertiesPanel = ({
                   {/* To Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">To</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-indigo-500/50"> 
+                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customTo} 
@@ -852,7 +856,7 @@ const PropertiesPanel = ({
                 {/* Info Box */} 
                 <div className="p-2 rounded bg-gray-950 border border-gray-800/50 text-[9px] text-gray-500 space-y-1"> 
                   <div><strong>Method:</strong> Native CSS Gradient (Inline Style)</div> 
-                  <div className="font-mono text-indigo-400 break-all"> 
+                  <div className="font-mono text-blue-400 break-all"> 
                     background: linear-gradient(to bottom right, {customFrom.toUpperCase()}, {customTo.toUpperCase()})
                   </div> 
                 </div> 
@@ -860,545 +864,7 @@ const PropertiesPanel = ({
           </div>
         </div>
 
-        {/* Hover Effects */}
-        <div className="space-y-4">
-          <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
-            <MousePointer2 size={12} className="text-indigo-400" /> Hover Effects
-          </label>
-          
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Transform</span>
-              <span className="text-[10px] text-indigo-400 font-mono">
-                {!isMulti ? (
-                  selectedElement.style?.includes('hover:scale-105') ? 'Scale' :
-                  selectedElement.style?.includes('hover:-translate-y-1') ? 'Lift' :
-                  selectedElement.style?.includes('hover:rotate-2') ? 'Rotate' : 'None'
-                ) : 'multiple'}
-              </span>
-            </div>
-            <div className="grid grid-cols-4 gap-1">
-              {[
-                { name: 'None', class: '' },
-                { name: 'Scale', class: 'hover:scale-105 transition-transform duration-300' },
-                { name: 'Lift', class: 'hover:-translate-y-1 transition-transform duration-300' },
-                { name: 'Rotate', class: 'hover:rotate-2 transition-transform duration-300' },
-              ].map(h => (
-                <button
-                  key={h.name}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:(scale|rotate|translate|skew)[-a-z0-9[\]/.]+/g, '')
-                                      .replace(/transition-(transform|all)/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .trim();
-                      if (h.class) s += ` ${h.class}`;
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className={`h-8 rounded border ${(!isMulti && ((h.name === 'None' && !selectedElement.style?.includes('hover:')) || (h.name !== 'None' && selectedElement.style?.includes(h.class.split(' ')[0])))) ? 'bg-indigo-500 border-indigo-400' : 'bg-gray-950 border-gray-800'} text-[10px] text-white transition-all`}
-                >
-                  {h.name}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Glow Color</span>
-            </div>
-            <div className="grid grid-cols-6 gap-1">
-              {[
-                { name: 'None', color: '', class: '' },
-                { name: 'Indigo', color: '#6366f1', class: 'hover:shadow-[0_0_15px_rgba(99,102,241,0.6)] transition-shadow duration-300' },
-                { name: 'Rose', color: '#f43f5e', class: 'hover:shadow-[0_0_15px_rgba(244,63,94,0.6)] transition-shadow duration-300' },
-                { name: 'Emerald', color: '#10b981', class: 'hover:shadow-[0_0_15px_rgba(16,185,129,0.6)] transition-shadow duration-300' },
-                { name: 'Amber', color: '#f59e0b', class: 'hover:shadow-[0_0_15px_rgba(245,158,11,0.6)] transition-shadow duration-300' },
-                { name: 'Blue', color: '#3b82f6', class: 'hover:shadow-[0_0_15px_rgba(59,130,246,0.6)] transition-shadow duration-300' },
-              ].map(c => (
-                <button
-                  key={c.name}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:shadow-\[[^\]]+\]/g, '')
-                                      .replace(/transition-[a-z]+/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .replace(/ease-[a-z-]+/g, '')
-                                      .trim();
-                      if (c.class) {
-                        // Extract only the hover:shadow part from preset class
-                        const shadowPart = c.class.match(/hover:shadow-\[[^\]]+\]/)[0];
-                        s += ` ${shadowPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                      }
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:shadow')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
-                  title={c.name}
-                >
-                  {c.name === 'None' ? (
-                    <span className="text-[8px] text-gray-500">None</span>
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
-                  )}
-                </button>
-              ))}
-            </div>
-            {/* Custom Glow Picker */}
-            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
-              <input 
-                type="color" 
-                value={hoverGlowCustom}
-                onChange={(e) => setHoverGlowCustom(e.target.value.toUpperCase())}
-                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
-              />
-              <input 
-                type="text" 
-                value={hoverGlowCustom}
-                onChange={(e) => setHoverGlowCustom(e.target.value.toUpperCase())}
-                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
-                placeholder="#HEX"
-              />
-              <button 
-                onClick={() => {
-                  const r = parseInt(hoverGlowCustom.slice(1, 3), 16);
-                  const g = parseInt(hoverGlowCustom.slice(3, 5), 16);
-                  const b = parseInt(hoverGlowCustom.slice(5, 7), 16);
-                  const shadowClass = `hover:shadow-[0_0_15px_rgba(${r},${g},${b},0.6)] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:shadow-\[[^\]]+\]/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    s += ` ${shadowClass}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Hover Background</span>
-            </div>
-            <div className="grid grid-cols-6 gap-1">
-              {[
-                { name: 'None', color: '', class: '' },
-                { name: 'White', color: '#ffffff', class: 'hover:bg-white transition-colors duration-300' },
-                { name: 'Indigo', color: '#6366f1', class: 'hover:bg-indigo-500 transition-colors duration-300' },
-                { name: 'Rose', color: '#f43f5e', class: 'hover:bg-rose-500 transition-colors duration-300' },
-                { name: 'Emerald', color: '#10b981', class: 'hover:bg-emerald-500 transition-colors duration-300' },
-                { name: 'Amber', color: '#f59e0b', class: 'hover:bg-amber-500 transition-colors duration-300' },
-              ].map(c => (
-                <button
-                  key={c.name}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:bg-[a-z0-9-]+/g, '')
-                                      .replace(/hover:bg-\[[^\]]+\]/g, '')
-                                      .replace(/transition-[a-z]+/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .replace(/ease-[a-z-]+/g, '')
-                                      .trim();
-                      if (c.class) {
-                        const bgPart = c.class.match(/hover:bg-[a-z0-9-]+/)[0];
-                        s += ` ${bgPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                      }
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:bg-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
-                  title={c.name}
-                >
-                  {c.name === 'None' ? (
-                    <span className="text-[8px] text-gray-500">None</span>
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
-                  )}
-                </button>
-              ))}
-            </div>
-            {/* Custom Bg Picker */}
-            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
-              <input 
-                type="color" 
-                value={hoverBgCustom}
-                onChange={(e) => setHoverBgCustom(e.target.value.toUpperCase())}
-                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
-              />
-              <input 
-                type="text" 
-                value={hoverBgCustom}
-                onChange={(e) => setHoverBgCustom(e.target.value.toUpperCase())}
-                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
-                placeholder="#HEX"
-              />
-              <button 
-                onClick={() => {
-                  const bgClass = `hover:bg-[${hoverBgCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:bg-[a-z0-9-]+/g, '')
-                                    .replace(/hover:bg-\[[^\]]+\]/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    s += ` ${bgClass}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Hover Text</span>
-            </div>
-            <div className="grid grid-cols-6 gap-1">
-              {[
-                { name: 'None', color: '', class: '' },
-                { name: 'White', color: '#ffffff', class: 'hover:text-white transition-colors duration-300' },
-                { name: 'Indigo', color: '#6366f1', class: 'hover:text-indigo-400 transition-colors duration-300' },
-                { name: 'Rose', color: '#f43f5e', class: 'hover:text-rose-400 transition-colors duration-300' },
-                { name: 'Emerald', color: '#10b981', class: 'hover:text-emerald-400 transition-colors duration-300' },
-                { name: 'Amber', color: '#f59e0b', class: 'hover:text-amber-400 transition-colors duration-300' },
-              ].map(c => (
-                <button
-                  key={c.name}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:text-[a-z0-9-]+/g, '')
-                                      .replace(/hover:text-\[[^\]]+\]/g, '')
-                                      .replace(/transition-[a-z]+/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .replace(/ease-[a-z-]+/g, '')
-                                      .trim();
-                      if (c.class) {
-                        const textPart = c.class.match(/hover:text-[a-z0-9-]+/)[0];
-                        s += ` ${textPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                      }
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:text-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
-                  title={c.name}
-                >
-                  {c.name === 'None' ? (
-                    <span className="text-[8px] text-gray-500">None</span>
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
-                  )}
-                </button>
-              ))}
-            </div>
-            {/* Custom Text Picker */}
-            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
-              <input 
-                type="color" 
-                value={hoverTextCustom}
-                onChange={(e) => setHoverTextCustom(e.target.value.toUpperCase())}
-                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
-              />
-              <input 
-                type="text" 
-                value={hoverTextCustom}
-                onChange={(e) => setHoverTextCustom(e.target.value.toUpperCase())}
-                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
-                placeholder="#HEX"
-              />
-              <button 
-                onClick={() => {
-                  const textClass = `hover:text-[${hoverTextCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:text-[a-z0-9-]+/g, '')
-                                    .replace(/hover:text-\[[^\]]+\]/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    s += ` ${textClass}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          {/* Hover Border */}
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] text-gray-500">Hover Border</span>
-            </div>
-            <div className="grid grid-cols-6 gap-1">
-              {[
-                { name: 'None', color: '', class: '' },
-                { name: 'White', color: '#ffffff', class: 'hover:border-white transition-colors duration-300' },
-                { name: 'Indigo', color: '#6366f1', class: 'hover:border-indigo-500 transition-colors duration-300' },
-                { name: 'Rose', color: '#f43f5e', class: 'hover:border-rose-500 transition-colors duration-300' },
-                { name: 'Emerald', color: '#10b981', class: 'hover:border-emerald-500 transition-colors duration-300' },
-                { name: 'Amber', color: '#f59e0b', class: 'hover:border-amber-500 transition-colors duration-300' },
-              ].map(c => (
-                <button
-                  key={c.name}
-                  onClick={() => {
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:border-[a-z0-9-]+/g, '')
-                                      .replace(/hover:border-\[[^\]]+\]/g, '')
-                                      .replace(/transition-[a-z]+/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .replace(/ease-[a-z-]+/g, '')
-                                      .trim();
-                      if (c.class) {
-                        const borderPart = c.class.match(/hover:border-[a-z0-9-]+/)[0];
-                        s += ` ${borderPart} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                      }
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className={`h-8 rounded border flex items-center justify-center ${(!isMulti && ((c.name === 'None' && !selectedElement.style?.includes('hover:border-')) || (c.name !== 'None' && selectedElement.style?.includes(c.class.split(' ')[0])))) ? 'border-indigo-500 ring-1 ring-indigo-500' : 'border-gray-800'} bg-gray-950 transition-all`}
-                  title={c.name}
-                >
-                  {c.name === 'None' ? (
-                    <span className="text-[8px] text-gray-500">None</span>
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border shadow-sm border-white/10" style={{ backgroundColor: c.color }} />
-                  )}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2 items-center px-2 py-1.5 rounded-lg border border-gray-800 bg-gray-950 focus-within:border-indigo-500/50">
-              <input 
-                type="color" 
-                value={hoverBorderCustom}
-                onChange={(e) => setHoverBorderCustom(e.target.value.toUpperCase())}
-                className="p-0 w-4 h-4 bg-transparent rounded border-0 cursor-pointer"
-              />
-              <input 
-                type="text" 
-                value={hoverBorderCustom}
-                onChange={(e) => setHoverBorderCustom(e.target.value.toUpperCase())}
-                className="flex-1 text-[9px] text-gray-400 font-mono bg-transparent border-none focus:outline-none"
-                placeholder="#HEX"
-              />
-              <button 
-                onClick={() => {
-                  const borderClass = `hover:border-[${hoverBorderCustom}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:border-[a-z0-9-]+/g, '')
-                                    .replace(/hover:border-\[[^\]]+\]/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    s += ` ${borderClass}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="text-[9px] text-indigo-400 font-bold hover:text-indigo-300"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          {/* Hover Opacity & Blur */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <span className="text-[10px] text-gray-500">Hover Opacity</span>
-              <input 
-                type="range" min="0" max="100" step="10"
-                value={hoverOpacity}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setHoverOpacity(val);
-                  const opacityClass = `hover:opacity-${val}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:opacity-[0-9]+/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    if (val < 100) s += ` ${opacityClass} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
-              />
-            </div>
-            <div className="space-y-2">
-              <span className="text-[10px] text-gray-500">Hover Blur</span>
-              <input 
-                type="range" min="0" max="20" step="4"
-                value={hoverBlur}
-                onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setHoverBlur(val);
-                  const blurClass = val === 0 ? '' : `hover:blur-${val === 4 ? 'sm' : val === 8 ? 'md' : val === 12 ? 'lg' : val === 16 ? 'xl' : '2xl'}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:blur-[a-z0-9]+/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    if (blurClass) s += ` ${blurClass} transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
-              />
-            </div>
-          </div>
-
-          {/* Hover Gradient */}
-          <div className="p-3 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50">
-            <div className="flex justify-between items-center">
-              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Hover Gradient</span>
-              <div 
-                className="w-10 h-4 rounded border border-gray-700 shadow-inner" 
-                style={{ background: `linear-gradient(to bottom right, ${hoverGradientFrom}, ${hoverGradientTo})` }} 
-              />
-            </div>
-            
-            {/* Gradient Presets */}
-            <div className="grid grid-cols-4 gap-1">
-              {[
-                { from: '#6366f1', to: '#a855f7', name: 'Indigo-Purple' },
-                { from: '#f43f5e', to: '#fb923c', name: 'Rose-Orange' },
-                { from: '#10b981', to: '#3b82f6', name: 'Emerald-Blue' },
-                { from: '#f59e0b', to: '#ef4444', name: 'Amber-Red' },
-              ].map(g => (
-                <button
-                  key={g.name}
-                  onClick={() => {
-                    setHoverGradientFrom(g.from);
-                    setHoverGradientTo(g.to);
-                    const gradientClass = `hover:bg-gradient-to-br hover:from-[${g.from}] hover:to-[${g.to}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                    const updateFn = (el) => {
-                      let s = el.style.replace(/hover:bg-gradient[a-z0-9-]+/g, '')
-                                      .replace(/hover:(from|to|via)-\[[^\]]+\]/g, '')
-                                      .replace(/hover:bg-[a-z0-9-]+/g, '')
-                                      .replace(/hover:bg-\[[^\]]+\]/g, '')
-                                      .replace(/transition-[a-z]+/g, '')
-                                      .replace(/duration-[0-9]+/g, '')
-                                      .replace(/ease-[a-z-]+/g, '')
-                                      .trim();
-                      s += ` ${gradientClass}`;
-                      return { style: s.replace(/\s+/g, ' ').trim() };
-                    };
-                    if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                    else onUpdate(selectedElement.id, updateFn(selectedElement));
-                  }}
-                  className="h-6 rounded border border-gray-800 transition-all hover:border-indigo-500"
-                  style={{ background: `linear-gradient(to bottom right, ${g.from}, ${g.to})` }}
-                  title={g.name}
-                />
-              ))}
-            </div>
-
-            <div className="flex gap-2">
-              <div className="flex-1 space-y-1">
-                <input 
-                  type="color" value={hoverGradientFrom}
-                  onChange={(e) => setHoverGradientFrom(e.target.value.toUpperCase())}
-                  className="p-0 w-full h-5 bg-transparent rounded border-0 cursor-pointer"
-                />
-              </div>
-              <div className="flex-1 space-y-1">
-                <input 
-                  type="color" value={hoverGradientTo}
-                  onChange={(e) => setHoverGradientTo(e.target.value.toUpperCase())}
-                  className="p-0 w-full h-5 bg-transparent rounded border-0 cursor-pointer"
-                />
-              </div>
-              <button 
-                onClick={() => {
-                  const gradientClass = `hover:bg-gradient-to-br hover:from-[${hoverGradientFrom}] hover:to-[${hoverGradientTo}] transition-all duration-${hoverDuration} ease-${hoverTiming}`;
-                  const updateFn = (el) => {
-                    let s = el.style.replace(/hover:bg-gradient[a-z0-9-]+/g, '')
-                                    .replace(/hover:(from|to|via)-\[[^\]]+\]/g, '')
-                                    .replace(/hover:bg-[a-z0-9-]+/g, '')
-                                    .replace(/hover:bg-\[[^\]]+\]/g, '')
-                                    .replace(/transition-[a-z]+/g, '')
-                                    .replace(/duration-[0-9]+/g, '')
-                                    .replace(/ease-[a-z-]+/g, '')
-                                    .trim();
-                    s += ` ${gradientClass}`;
-                    return { style: s.replace(/\s+/g, ' ').trim() };
-                  };
-                  if (isMulti) onUpdateMultiple(selectedElements.map(el => el.id), updateFn);
-                  else onUpdate(selectedElement.id, updateFn(selectedElement));
-                }}
-                className="text-[10px] text-indigo-400 font-bold hover:text-indigo-300 px-2 bg-gray-950 rounded border border-gray-800"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-
-          {/* Transition Controls */}
-          <div className="p-3 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50">
-            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Transition Details</span>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <span className="text-[9px] text-gray-500">Duration ({hoverDuration}ms)</span>
-                <input 
-                  type="range" min="0" max="1000" step="100"
-                  value={hoverDuration}
-                  onChange={(e) => setHoverDuration(parseInt(e.target.value))}
-                  className="w-full h-1 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <span className="text-[9px] text-gray-500">Timing</span>
-                <select 
-                  value={hoverTiming}
-                  onChange={(e) => setHoverTiming(e.target.value)}
-                  className="w-full bg-gray-950 border border-gray-800 rounded px-1 py-0.5 text-[9px] text-gray-400 focus:outline-none focus:border-indigo-500"
-                >
-                  <option value="linear">Linear</option>
-                  <option value="in">Ease In</option>
-                  <option value="out">Ease Out</option>
-                  <option value="in-out">Ease In Out</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </div>
 
         {/* Style Editor */}
         {!isMulti && (
@@ -1410,7 +876,7 @@ const PropertiesPanel = ({
               type="text" 
               value={selectedElement.style}
               onChange={(e) => onUpdate(selectedElement.id, { style: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 rounded-lg border border-gray-800 bg-gray-950 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              className="px-3 py-2 w-full text-xs text-gray-300 rounded-lg border border-gray-800 bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
               placeholder="e.g. bg-blue-500 rounded-xl"
             />
           </div>
@@ -1479,7 +945,7 @@ const LIBRARY_COMPONENTS = [
     style: 'backdrop-blur-xl bg-white/5 border-b border-white/10 flex items-center px-10 justify-between',
     elements: [
       { id: 'lib-logo', type: 'logo', content: 'AI.Studio', x: 40, y: 20, width: 120, height: 30, style: 'text-white' },
-      { id: 'lib-btn', type: 'button', content: 'Join Waitlist', x: 740, y: 15, width: 120, height: 40, style: 'bg-indigo-600 text-white rounded-full text-xs font-bold' }
+      { id: 'lib-btn', type: 'button', content: 'Join Waitlist', x: 740, y: 15, width: 120, height: 40, style: 'bg-blue-600 text-white rounded-full text-xs font-bold' }
     ]
   },
   {
@@ -1489,10 +955,10 @@ const LIBRARY_COMPONENTS = [
     height: 300,
     style: 'bg-gray-900 border border-white/5 rounded-3xl p-8 shadow-2xl overflow-hidden group',
     elements: [
-      { id: 'lib-icon', type: 'container', x: 30, y: 30, width: 50, height: 50, style: 'bg-indigo-500/20 rounded-2xl flex items-center justify-center border border-indigo-500/30' },
+      { id: 'lib-icon', type: 'container', x: 30, y: 30, width: 50, height: 50, style: 'bg-blue-500/20 rounded-2xl flex items-center justify-center border border-blue-500/30' },
       { id: 'lib-title', type: 'text', content: 'AI-Powered Workflow', x: 30, y: 100, width: 290, height: 40, style: 'text-xl font-bold text-white' },
       { id: 'lib-desc', type: 'text', content: 'Automate your design process with our intelligent canvas tools.', x: 30, y: 150, width: 290, height: 60, style: 'text-sm text-gray-400' },
-      { id: 'lib-cta', type: 'button', content: 'Learn More', x: 30, y: 230, width: 100, height: 36, style: 'text-indigo-400 font-semibold' }
+      { id: 'lib-cta', type: 'button', content: 'Learn More', x: 30, y: 230, width: 100, height: 36, style: 'text-blue-400 font-semibold' }
     ]
   },
   {
@@ -1527,10 +993,10 @@ const LIBRARY_COMPONENTS = [
     height: 500,
     style: 'bg-slate-950 flex flex-col items-center justify-center text-center px-20',
     elements: [
-      { id: 'lib-hero-tag', type: 'text', content: 'REIMAGINE CREATIVITY', x: 300, y: 80, width: 300, height: 24, style: 'text-indigo-500 font-bold tracking-[0.2em] text-[10px]' },
+      { id: 'lib-hero-tag', type: 'text', content: 'REIMAGINE CREATIVITY', x: 300, y: 80, width: 300, height: 24, style: 'text-blue-500 font-bold tracking-[0.2em] text-[10px]' },
       { id: 'lib-hero-tit', type: 'text', content: 'Design at the speed of thought.', x: 100, y: 120, width: 700, height: 120, style: 'text-6xl font-black text-white leading-tight' },
       { id: 'lib-hero-sub', type: 'text', content: 'The first AI-native canvas for modern product teams. Build, iterate, and deploy in seconds.', x: 200, y: 260, width: 500, height: 60, style: 'text-lg text-gray-400' },
-      { id: 'lib-hero-btn1', type: 'button', content: 'Start Creating Free', x: 280, y: 360, width: 180, height: 50, style: 'bg-indigo-600 text-white rounded-xl font-bold' },
+      { id: 'lib-hero-btn1', type: 'button', content: 'Start Creating Free', x: 280, y: 360, width: 180, height: 50, style: 'bg-blue-600 text-white rounded-xl font-bold' },
       { id: 'lib-hero-btn2', type: 'button', content: 'Watch Demo', x: 480, y: 360, width: 140, height: 50, style: 'bg-white/10 text-white border border-white/10 rounded-xl font-bold' }
     ]
   },
@@ -1539,9 +1005,9 @@ const LIBRARY_COMPONENTS = [
     type: 'container',
     width: 350,
     height: 550,
-    style: 'bg-gray-900 border border-indigo-500/30 rounded-[40px] p-10 relative overflow-hidden',
+    style: 'bg-gray-900 border border-blue-500/30 rounded-[40px] p-10 relative overflow-hidden',
     elements: [
-      { id: 'lib-prc-bad', type: 'container', x: 230, y: 30, width: 90, height: 24, style: 'bg-indigo-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white' },
+      { id: 'lib-prc-bad', type: 'container', x: 230, y: 30, width: 90, height: 24, style: 'bg-blue-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white' },
       { id: 'lib-prc-tit', type: 'text', content: 'Pro Plan', x: 40, y: 80, width: 200, height: 30, style: 'text-2xl font-bold text-white' },
       { id: 'lib-prc-val', type: 'text', content: '$49', x: 40, y: 130, width: 100, height: 60, style: 'text-5xl font-black text-white' },
       { id: 'lib-prc-per', type: 'text', content: '/month', x: 140, y: 160, width: 80, height: 20, style: 'text-gray-500 text-sm' },
@@ -1550,7 +1016,7 @@ const LIBRARY_COMPONENTS = [
       { id: 'lib-prc-f2', type: 'text', content: '✓ Advanced AI Models', x: 40, y: 310, width: 270, height: 24, style: 'text-sm text-gray-300' },
       { id: 'lib-prc-f3', type: 'text', content: '✓ Custom Exports', x: 40, y: 340, width: 270, height: 24, style: 'text-sm text-gray-300' },
       { id: 'lib-prc-f4', type: 'text', content: '✓ Priority Support', x: 40, y: 370, width: 270, height: 24, style: 'text-sm text-gray-300' },
-      { id: 'lib-prc-btn', type: 'button', content: 'Get Started Now', x: 40, y: 440, width: 270, height: 55, style: 'bg-indigo-600 text-white rounded-2xl font-bold shadow-lg shadow-indigo-500/20' }
+      { id: 'lib-prc-btn', type: 'button', content: 'Get Started Now', x: 40, y: 440, width: 270, height: 55, style: 'bg-blue-600 text-white rounded-2xl font-bold shadow-lg shadow-blue-500/20' }
     ]
   }
 ];
@@ -1617,7 +1083,7 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
               
               const baseClasses = "absolute flex items-center transition-all";
               const specificClasses = 
-                el.type === 'button' ? 'justify-center font-medium cursor-pointer hover:brightness-110 active:scale-95' :
+                el.type === 'button' ? 'justify-center font-medium cursor-pointer active:scale-95' :
                 el.type === 'input' ? 'px-4' : 
                 el.type === 'logo' ? 'gap-2 font-bold' : '';
 
@@ -1633,7 +1099,7 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
                   }}
                 >
                   {el.type === 'logo' && (
-                    <div className="flex justify-center items-center w-8 h-8 text-white bg-indigo-500 rounded-lg">
+                    <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                     </div>
                   )}
@@ -1775,92 +1241,72 @@ export default function Editor() {
   // --- 6. Initialization ---
   useEffect(() => {
     if (initialPrompt) {
+      // Show only the user's initial prompt in chat
       setMessages([{ role: 'user', content: initialPrompt }]);
-      setIsTyping(true);
 
-      setTimeout(() => {
-        setIsTyping(false);
-        setMessages(prev => [...prev, { 
-          role: 'ai', 
-          content: "I've generated a fully interactive design based on your prompt. You can now click on any component to move or resize it, just like in Figma!" 
-        }]);
-
-        // Generate individual elements instead of one big HTML string
-        const initialElements = [
-          {
-            id: 'container-1',
-            type: 'container',
-            x: 0,
-            y: 0,
-            width: 900,
-            height: 600,
-            content: '',
-            style: 'bg-slate-900 overflow-hidden',
-            locked: true
-          },
-          {
-            id: 'logo-1',
-            type: 'logo',
-            parentId: 'container-1',
-            x: 40,
-            y: 30,
-            width: 120,
-            height: 40,
-            content: 'AI.Design',
-            style: 'text-white',
-            locked: false
-          },
-          {
-            id: 'headline-1',
-            type: 'text',
-            parentId: 'container-1',
-            x: 200,
-            y: 200,
-            width: 500,
-            height: 120,
-            content: initialPrompt.substring(0, 50) + '...',
-            style: 'text-4xl md:text-5xl font-extrabold text-white bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-400',
-            locked: false
-          },
-          {
-            id: 'subtext-1',
-            type: 'text',
-            parentId: 'container-1',
-            x: 250,
-            y: 330,
-            width: 400,
-            height: 60,
-            content: 'A modern, responsive design generated instantly using the power of AI. Fully customizable and ready to ship.',
-            style: 'text-slate-400 text-sm',
-            locked: false
-          },
-          {
-            id: 'btn-1',
-            type: 'button',
-            parentId: 'container-1',
-            x: 375,
-            y: 420,
-            width: 150,
-            height: 50,
-            content: 'Get Started',
-            style: 'hover:scale-105 transition-transform',
-            locked: false
-          },
-          {
-            id: 'input-1',
-            type: 'input',
-            parentId: 'container-1',
-            x: 250,
-            y: 500,
-            width: 400,
-            height: 60,
-            content: 'yourname@example.com',
-            style: '',
-            locked: false
-          }
-        ];
-        setElements(centerDesign(initialElements));
-      }, 2000);
+      // Generate individual elements immediately
+      const initialElements = [
+        {
+          id: 'container-1',
+          type: 'container',
+          x: 0,
+          y: 0,
+          width: 900,
+          height: 600,
+          content: '',
+          style: 'bg-slate-900 overflow-hidden',
+          locked: true
+        },
+        {
+          id: 'logo-1',
+          type: 'logo',
+          parentId: 'container-1',
+          x: 40,
+          y: 30,
+          width: 120,
+          height: 40,
+          content: 'AI.Design',
+          style: 'text-white',
+          locked: false
+        },
+        {
+          id: 'headline-1',
+          type: 'text',
+          parentId: 'container-1',
+          x: 50,
+          y: 150,
+          width: 800,
+          height: 300,
+          content: initialPrompt.substring(0, 100),
+          style: 'text-4xl md:text-6xl font-extrabold text-white bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-400 text-center leading-tight',
+          locked: false
+        },
+        {
+          id: 'subtext-1',
+          type: 'text',
+          parentId: 'container-1',
+          x: 150,
+          y: 430,
+          width: 600,
+          height: 80,
+          content: 'A modern, responsive design generated instantly using the power of AI. Fully customizable and ready to ship.',
+          style: 'text-slate-400 text-lg text-center leading-relaxed',
+          locked: false
+        },
+        {
+          id: 'btn-1',
+          type: 'button',
+          parentId: 'container-1',
+          x: 350,
+          y: 530,
+          width: 200,
+          height: 60,
+          content: 'Get Started',
+          style: 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white rounded-xl shadow-xl shadow-blue-500/20',
+          locked: false
+        }
+      ];
+      setElements(centerDesign(initialElements));
     }
   }, [initialPrompt]);
 
@@ -2056,16 +1502,16 @@ export default function Editor() {
     }, 1500);
   };
 
-  const updateElement = (id, updatesOrUpdater) => {
+  const updateElement = (id, updatesOrUpdater, shouldMoveChildren = true) => {
     setElements(prev => {
       const element = prev.find(el => el.id === id);
       if (!element) return prev;
 
       const updates = typeof updatesOrUpdater === 'function' ? updatesOrUpdater(element) : updatesOrUpdater;
 
-      // Only move children if position is changing
-      const dx = updates.x !== undefined ? updates.x - element.x : 0;
-      const dy = updates.y !== undefined ? updates.y - element.y : 0;
+      // Only move children if position is changing AND shouldMoveChildren is true
+      const dx = (shouldMoveChildren && updates.x !== undefined) ? updates.x - element.x : 0;
+      const dy = (shouldMoveChildren && updates.y !== undefined) ? updates.y - element.y : 0;
 
       const updatesMap = { [id]: updates };
 
@@ -2085,13 +1531,15 @@ export default function Editor() {
         });
       };
       
-      moveChildren(id);
+      if (shouldMoveChildren && (dx !== 0 || dy !== 0)) {
+        moveChildren(id);
+      }
 
       return prev.map(el => updatesMap[el.id] ? { ...el, ...updatesMap[el.id] } : el);
     });
   };
 
-  const updateElements = (ids, updatesOrUpdater) => {
+  const updateElements = (ids, updatesOrUpdater, shouldMoveChildren = true) => {
     setElements(prev => {
       const updatesMap = {};
       
@@ -2103,10 +1551,10 @@ export default function Editor() {
         updatesMap[id] = { ...(updatesMap[id] || {}), ...updates };
 
         // Only calculate delta for position changes
-        const dx = updates.x !== undefined ? updates.x - element.x : 0;
-        const dy = updates.y !== undefined ? updates.y - element.y : 0;
+        const dx = (shouldMoveChildren && updates.x !== undefined) ? updates.x - element.x : 0;
+        const dy = (shouldMoveChildren && updates.y !== undefined) ? updates.y - element.y : 0;
 
-        if (dx !== 0 || dy !== 0) {
+        if (shouldMoveChildren && (dx !== 0 || dy !== 0)) {
           // Move direct children only (not grandchildren, to avoid double movement)
           const moveChildren = (parentId) => {
             prev.forEach(el => {
@@ -2540,7 +1988,7 @@ export default function Editor() {
       const relY = el.y - container.y;
       const classes = [
         'absolute',
-        el.type === 'button' ? 'bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-medium transition-all' : '',
+        el.type === 'button' ? 'bg-blue-600 text-white rounded-xl font-medium transition-all' : '',
         el.type === 'input' ? 'px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 flex items-center' : '',
         el.style
       ].filter(Boolean).join(' ');
@@ -2550,7 +1998,7 @@ export default function Editor() {
       switch (el.type) {
         case 'logo':
           return `      <div ${inlineStyle} className="${classes} flex items-center gap-2 font-bold">
-        <div className="flex justify-center items-center w-8 h-8 text-white bg-indigo-500 rounded-lg">
+        <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         </div>
         <span>${el.content}</span>
@@ -2595,7 +2043,7 @@ export default GeneratedComponent;
   };
 
   return (
-    <div className="flex overflow-hidden h-screen font-sans text-gray-100 select-none bg-gray-950 selection:bg-indigo-500/30">
+    <div className="flex overflow-hidden h-screen font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
       
       {/* =================================================================
            LEFT SIDE: CHAT INTERFACE (Fixed width)
@@ -2617,19 +2065,19 @@ export default GeneratedComponent;
           <div className="flex px-4 pb-0">
             <button 
               onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'chat' ? 'border-indigo-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'chat' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Chat
             </button>
             <button 
               onClick={() => setActiveTab('library')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'library' ? 'border-indigo-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'library' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Library
             </button>
             <button 
               onClick={() => setActiveTab('layers')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'layers' ? 'border-indigo-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'layers' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Layers
             </button>
@@ -2647,7 +2095,7 @@ export default GeneratedComponent;
                 ))}
                 {isTyping && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3 mb-6">
-                    <div className="flex justify-center items-center w-8 h-8 bg-indigo-600 rounded-full">
+                    <div className="flex justify-center items-center w-8 h-8 bg-blue-600 rounded-full">
                       <Bot size={16} className="text-white" />
                     </div>
                     <div className="flex gap-1 items-center p-3 bg-gray-800 rounded-2xl rounded-tl-none border border-gray-700">
@@ -2667,12 +2115,12 @@ export default GeneratedComponent;
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
                     placeholder="Type instructions..."
-                    className="py-3 pr-12 pl-4 w-full h-12 text-sm text-gray-200 rounded-xl border border-gray-800 resize-none select-text bg-gray-950 focus:outline-none focus:ring-1 focus:ring-indigo-500 scrollbar-none placeholder:text-gray-600"
+                    className="py-3 pr-12 pl-4 w-full h-12 text-sm text-gray-200 rounded-xl border border-gray-800 resize-none select-text bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
                   />
                   <button 
                     onClick={handleSendMessage}
                     disabled={!input.trim()}
-                    className="absolute right-2 top-2 p-1.5 bg-indigo-600 rounded-lg text-white hover:bg-indigo-500 disabled:opacity-50 disabled:hover:bg-indigo-600 transition-colors"
+                    className="absolute right-2 top-2 p-1.5 bg-blue-600 rounded-lg text-white hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 transition-colors"
                   >
                     <Send size={14} />
                   </button>
@@ -2695,7 +2143,7 @@ export default GeneratedComponent;
                   <button
                     key={item.name}
                     onClick={() => addLibraryComponent(item)}
-                    className="flex overflow-hidden relative flex-col w-full text-left rounded-2xl border transition-all group bg-gray-800/40 border-white/5 hover:border-indigo-500/50"
+                    className="flex overflow-hidden relative flex-col w-full text-left rounded-2xl border transition-all group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
                   >
                     <div className="flex justify-center items-center p-4 w-full h-24 bg-gray-950/50">
                       {/* Mini preview of the component */}
@@ -2705,7 +2153,7 @@ export default GeneratedComponent;
                     </div>
                     <div className="flex justify-between items-center p-3">
                       <div>
-                        <div className="text-[11px] font-bold text-white group-hover:text-indigo-400 transition-colors">{item.name}</div>
+                        <div className="text-[11px] font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</div>
                         <div className="text-[9px] text-gray-500 uppercase tracking-tighter">{item.type}</div>
                       </div>
                       <Plus size={14} className="text-gray-600 group-hover:text-white" />
@@ -2720,7 +2168,7 @@ export default GeneratedComponent;
                 <button
                   key={el.id}
                   onClick={() => setSelectedElementId(el.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${selectedElementId === el.id ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${selectedElementId === el.id ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
                 >
                   <div className="p-1.5 bg-gray-800 rounded">
                     {el.type === 'container' ? <Square size={12} /> : el.type === 'text' ? <Type size={12} /> : el.type === 'button' ? <MousePointer2 size={12} /> : <Grid size={12} />}
@@ -2783,7 +2231,7 @@ export default GeneratedComponent;
           {/* Selection Marquee Box */}
            {marqueeStart && marqueeEnd && (
              <div 
-               className="absolute border border-indigo-500 bg-indigo-500/10 pointer-events-none z-[1000]"
+               className="absolute border border-blue-500 bg-blue-500/10 pointer-events-none z-[1000]"
                style={{
                  left: Math.min(marqueeStart.x, marqueeEnd.x),
                  top: Math.min(marqueeStart.y, marqueeEnd.y),
@@ -2816,7 +2264,7 @@ export default GeneratedComponent;
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); updateElement(selectedElement.id, { locked: !selectedElement.locked }); }}
                 >
-                  {selectedElement.locked ? <Unlock size={14} className="text-indigo-400" /> : <Lock size={14} />}
+                  {selectedElement.locked ? <Unlock size={14} className="text-blue-400" /> : <Lock size={14} />}
                   <span>{selectedElement.locked ? 'Unlock' : 'Lock'}</span>
                 </button>
                 <div className="mx-1 w-px h-4 bg-gray-600"></div>
@@ -2845,14 +2293,14 @@ export default GeneratedComponent;
           <div className="flex gap-1 items-center pr-2 border-r border-white/10">
             <button 
               onClick={() => setActiveTool('move')}
-              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Move Tool (V)"
             >
               <MousePointer2 size={20} />
             </button>
             <button 
               onClick={() => setActiveTool('hand')}
-              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'hand' ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'hand' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Hand Tool (H)"
             >
               <Hand size={20} />
@@ -2860,7 +2308,7 @@ export default GeneratedComponent;
             <div className="mx-1 w-px h-4 bg-white/10" />
             <button 
               onClick={() => setDragSelectEnabled(!dragSelectEnabled)}
-              className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-indigo-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Drag Select (S)"
             >
               <Box size={20} className={dragSelectEnabled ? 'text-white' : 'text-gray-400'} />
@@ -2963,7 +2411,7 @@ export default GeneratedComponent;
         >
           <div className="flex gap-2 items-center">
             <button 
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-500 transition-all shadow-lg shadow-indigo-500/20"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-blue-600 border-blue-500 text-white hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20"
               title="Open Live Preview"
             >
               <Eye size={16} />
@@ -2972,7 +2420,7 @@ export default GeneratedComponent;
 
             <button 
               onClick={() => setShowOnlyDisplay(!showOnlyDisplay)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ${showOnlyDisplay ? 'bg-indigo-500/20 border-indigo-500/50 text-indigo-400' : 'bg-gray-800 border-white/10 text-gray-400 hover:text-white'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ${showOnlyDisplay ? 'bg-blue-500/20 border-blue-500/50 text-blue-400' : 'bg-gray-800 border-white/10 text-gray-400 hover:text-white'}`}
               title={showOnlyDisplay ? "Show All Components" : "Show Display Only"}
             >
               {showOnlyDisplay ? <EyeOff size={16} /> : <Eye size="16" />}
@@ -2980,7 +2428,7 @@ export default GeneratedComponent;
             </button>
             <button 
               onClick={handleExportCode}
-              className="flex gap-2 items-center px-4 py-2 font-medium text-white bg-indigo-600 rounded-xl shadow-lg transition-all hover:bg-indigo-500 shadow-indigo-500/20"
+              className="flex gap-2 items-center px-4 py-2 font-medium text-white bg-blue-600 rounded-xl shadow-lg transition-all hover:bg-blue-500 shadow-blue-500/20"
             >
               {copied ? <Check size={18} /> : <Code size={18} />}
               <span>{copied ? 'Copied!' : 'Export Code'}</span>
@@ -3004,7 +2452,7 @@ export default GeneratedComponent;
               <div className="w-px h-4 bg-gray-700" />
               <button
                 onClick={undo}
-                className="flex gap-2 items-center text-sm font-bold text-indigo-400 transition-colors hover:text-indigo-300"
+                className="flex gap-2 items-center text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
               >
                 <ArrowLeft size={16} />
                 Undo
@@ -3048,7 +2496,7 @@ export default GeneratedComponent;
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-indigo-600 hover:text-white"
+              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Copy size={14} />
               Duplicate
@@ -3062,7 +2510,7 @@ export default GeneratedComponent;
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-indigo-600 hover:text-white"
+              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? <Unlock size={14} /> : <Lock size={14} />}
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? 'Unlock' : 'Lock'}
@@ -3077,7 +2525,7 @@ export default GeneratedComponent;
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-indigo-600 hover:text-white"
+              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} />
               Bring to Front
@@ -3091,7 +2539,7 @@ export default GeneratedComponent;
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-indigo-600 hover:text-white"
+              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} className="rotate-180" />
               Send to Back
