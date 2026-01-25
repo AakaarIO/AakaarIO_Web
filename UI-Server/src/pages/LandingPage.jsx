@@ -17,7 +17,6 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import Header from '../components/common/Header/Header';
 import Footer from '../components/common/Footer/Footer';
-// --- Icon Components (Replaced lucide-react imports) ---
 
 const CodeIcon = ({ className }) => (
   <svg
