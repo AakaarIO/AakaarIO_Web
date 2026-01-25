@@ -8,7 +8,7 @@ import PasswordManagement from './pages/PasswordManagement';
 import PromptEntry from './pages/PromptEntry';
 import AdminDashboard from './pages/AdminDashboard';
 import Editor from './pages/Editor';
-import FeedbackModal from './components/common/Feedback/FeedbackModal';
+import FeedbackModal from './components/common/FeedbackModal';
 import './styles/App.css'
 
 function FeedbackTrigger() {
@@ -41,7 +41,7 @@ function FeedbackTrigger() {
         >
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
         </svg>
-        <span className="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 font-medium">
+        <span className="overflow-hidden font-medium transition-all duration-300 max-w-0 group-hover:max-w-xs">
           Feedback
         </span>
       </motion.button>

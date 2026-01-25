@@ -90,11 +90,11 @@ export default function FeedbackModal({ isOpen, onClose }) {
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="overflow-hidden relative p-8 w-full max-w-md bg-white rounded-3xl shadow-2xl dark:bg-gray-800"
+            className="relative w-full max-w-md p-8 overflow-hidden bg-white shadow-2xl rounded-3xl dark:bg-gray-800"
           >
             <button
               onClick={handleClose}
-              className="absolute top-4 right-4 p-2 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-gray-200"
+              className="absolute p-2 text-gray-400 transition-colors top-4 right-4 hover:text-gray-600 dark:hover:text-gray-200"
             >
               <XIcon className="w-6 h-6" />
             </button>
@@ -109,7 +109,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
                   initial={{ scale: 0, rotate: -45 }}
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{ type: "spring", damping: 12, stiffness: 200 }}
-                  className="flex justify-center items-center mx-auto mb-6 w-20 h-20 text-green-600 bg-green-100 rounded-full shadow-lg dark:bg-green-900/30 dark:text-green-400 shadow-green-500/20"
+                  className="flex items-center justify-center w-20 h-20 mx-auto mb-6 text-green-600 bg-green-100 rounded-full shadow-lg dark:bg-green-900/30 dark:text-green-400 shadow-green-500/20"
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </motion.div>
@@ -121,7 +121,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   onClick={handleClose}
-                  className="px-10 py-3 font-bold text-white bg-gray-900 rounded-2xl shadow-lg transition-all dark:bg-white dark:text-gray-900"
+                  className="px-10 py-3 font-bold text-white transition-all bg-gray-900 shadow-lg rounded-2xl dark:bg-white dark:text-gray-900"
                 >
                   Great, thanks!
                 </motion.button>
@@ -133,7 +133,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
                   <p className="text-gray-600 dark:text-gray-400">How would you rate your overall experience?</p>
                 </div>
 
-                <div className="flex gap-2 justify-center mb-8">
+                <div className="flex justify-center gap-2 mb-8">
                   {[1, 2, 3, 4, 5].map((star) => (
                     <StarIcon
                       key={star}
@@ -153,7 +153,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
                       placeholder="Your feedback..."
-                      className="p-4 w-full h-32 placeholder-gray-500 text-gray-900 bg-gray-100 rounded-2xl border-none resize-none dark:bg-gray-700/50 focus:ring-2 focus:ring-blue-500 dark:text-white"
+                      className="w-full h-32 p-4 text-gray-900 placeholder-gray-500 bg-gray-100 border-none resize-none rounded-2xl dark:bg-gray-700/50 focus:ring-2 focus:ring-blue-500 dark:text-white"
                     />
                     <div className="absolute right-2 bottom-2 opacity-20">
                       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -169,8 +169,8 @@ export default function FeedbackModal({ isOpen, onClose }) {
                     className="w-full py-4 bg-gradient-to-r from-purple-500 to-blue-500 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     {isSubmitting ? (
-                      <div className="flex gap-2 justify-center items-center">
-                        <div className="w-5 h-5 rounded-full border-2 animate-spin border-white/30 border-t-white" />
+                      <div className="flex items-center justify-center gap-2">
+                        <div className="w-5 h-5 border-2 rounded-full animate-spin border-white/30 border-t-white" />
                         <span>Submitting...</span>
                       </div>
                     ) : (

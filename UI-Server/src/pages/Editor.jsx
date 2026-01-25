@@ -221,13 +221,13 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
             </div>
           )}
           {type === 'button' && (
-            <div className="flex justify-center items-center w-full h-full font-semibold pointer-events-none">
+            <div className="flex items-center justify-center w-full h-full font-semibold pointer-events-none">
               {content}
             </div>
           )}
-          {type === 'logo' && <span className="flex justify-center items-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
+          {type === 'logo' && <span className="flex items-center justify-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
-            <div className="flex flex-col justify-center px-4 w-full h-full pointer-events-none">
+            <div className="flex flex-col justify-center w-full h-full px-4 pointer-events-none">
               <span className="text-[9px] uppercase font-bold mb-1 tracking-widest opacity-50">Input Label</span>
               <div className="text-sm font-medium truncate opacity-90">{content || 'Enter text here...'}</div>
             </div>
@@ -247,7 +247,7 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         
         {/* Visual Lock Indicator */}
         {locked && (
-          <div className="absolute top-2 right-2 transition-colors text-white/30 group-hover:text-white/60">
+          <div className="absolute transition-colors top-2 right-2 text-white/30 group-hover:text-white/60">
             <Lock size={12} />
           </div>
         )}
@@ -256,16 +256,16 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         {isSelected && !locked && (
           <>
             {/* Corners */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
             
             {/* Edges */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute z-20 transition-transform -translate-x-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md left-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute z-20 transition-transform -translate-x-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md left-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute z-20 transition-transform -translate-y-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md top-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute z-20 transition-transform -translate-y-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md top-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
 
             {/* Dimensions Label */}
             <div 
@@ -343,12 +343,12 @@ const PropertiesPanel = ({
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
       className="fixed right-6 top-6 bottom-6 z-50 flex flex-col w-80 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden"
     >
-      <div className="flex justify-between items-center px-4 h-16 bg-gray-900 border-b border-gray-800">
-        <h2 className="flex gap-2 items-center text-sm font-semibold text-white">
+      <div className="flex items-center justify-between h-16 px-4 bg-gray-900 border-b border-gray-800">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
           <Maximize2 size={16} className="text-blue-400" />
           {isMulti ? `Selection (${selectedElements.length})` : 'Properties'}
         </h2>
-        <div className="flex gap-1 items-center">
+        <div className="flex items-center gap-1">
            {!isMulti && (
              <>
                <button 
@@ -373,7 +373,7 @@ const PropertiesPanel = ({
         </div>
       </div>
 
-      <div className="overflow-y-auto overflow-x-hidden flex-1 p-4 space-y-6 scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+      <div className="flex-1 p-4 space-y-6 overflow-x-hidden overflow-y-auto scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         <style>{`
           .scrollbar-none::-webkit-scrollbar {
             display: none;
@@ -386,13 +386,13 @@ const PropertiesPanel = ({
             <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
               <Layout size={12} className="text-blue-400" /> Alignment
             </label>
-            <div className="grid grid-cols-6 gap-1 p-1 rounded-xl border border-gray-800 bg-gray-950">
-              <button onClick={() => onAlign('left')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Left"><AlignLeft size={14} /></button>
-              <button onClick={() => onAlign('center-h')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Center Horizontal"><AlignCenter size={14} /></button>
-              <button onClick={() => onAlign('right')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Right"><AlignRight size={14} /></button>
-              <button onClick={() => onAlign('top')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Top"><AlignStartVertical size={14} /></button>
-              <button onClick={() => onAlign('center-v')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Middle Vertical"><AlignCenterVertical size={14} /></button>
-              <button onClick={() => onAlign('bottom')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Bottom"><AlignEndVertical size={14} /></button>
+            <div className="grid grid-cols-6 gap-1 p-1 border border-gray-800 rounded-xl bg-gray-950">
+              <button onClick={() => onAlign('left')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Left"><AlignLeft size={14} /></button>
+              <button onClick={() => onAlign('center-h')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Center Horizontal"><AlignCenter size={14} /></button>
+              <button onClick={() => onAlign('right')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Right"><AlignRight size={14} /></button>
+              <button onClick={() => onAlign('top')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Top"><AlignStartVertical size={14} /></button>
+              <button onClick={() => onAlign('center-v')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Middle Vertical"><AlignCenterVertical size={14} /></button>
+              <button onClick={() => onAlign('bottom')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Bottom"><AlignEndVertical size={14} /></button>
             </div>
             
             {isMulti && (
@@ -455,7 +455,7 @@ const PropertiesPanel = ({
             <select 
               value={selectedElement.type}
               onChange={(e) => onUpdate(selectedElement.id, { type: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 capitalize rounded-lg border border-gray-800 appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 capitalize border border-gray-800 rounded-lg appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               <option value="container">Container</option>
               <option value="text">Text</option>
@@ -532,7 +532,7 @@ const PropertiesPanel = ({
           </label>
           
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-[10px] text-gray-500">Corner Radius</span>
               <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (
@@ -544,7 +544,7 @@ const PropertiesPanel = ({
             </div>
 
             {/* Range Slider and Number Input */}
-            <div className="flex gap-3 items-center p-2 rounded-lg border bg-gray-950/50 border-gray-800/50">
+            <div className="flex items-center gap-3 p-2 border rounded-lg bg-gray-950/50 border-gray-800/50">
               <input 
                 type="range" 
                 min="0" 
@@ -623,7 +623,7 @@ const PropertiesPanel = ({
           </div>
 
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-[10px] text-gray-500">Shadow</span>
               <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
@@ -713,13 +713,13 @@ const PropertiesPanel = ({
               </div>
 
               {/* Custom Gradient Section - FULLLY FIXED */} 
-              <div className="p-3 mt-4 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50"> 
-                <div className="flex justify-between items-center"> 
+              <div className="p-3 mt-4 space-y-3 border border-gray-800 rounded-xl bg-gray-950/50"> 
+                <div className="flex items-center justify-between"> 
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Custom Gradient</span> 
-                  <div className="flex gap-2 items-center"> 
+                  <div className="flex items-center gap-2"> 
                     {/* Live Preview */} 
                     <div 
-                      className="w-12 h-5 rounded border border-gray-700 shadow-inner" 
+                      className="w-12 h-5 border border-gray-700 rounded shadow-inner" 
                       style={{ background: `linear-gradient(to bottom right, ${customFrom}, ${customTo})` }} 
                     /> 
                     <button 
@@ -803,12 +803,12 @@ const PropertiesPanel = ({
                   {/* From Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">From</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
+                    <div className="flex items-center gap-2 px-2 py-2 transition-colors border border-gray-800 rounded-lg bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customFrom} 
                         onChange={(e) => setCustomFrom(e.target.value.toUpperCase())} 
-                        className="p-0 w-5 h-5 rounded border-0 cursor-pointer" 
+                        className="w-5 h-5 p-0 border-0 rounded cursor-pointer" 
                       /> 
                       <input 
                         type="text" 
@@ -829,12 +829,12 @@ const PropertiesPanel = ({
                   {/* To Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">To</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
+                    <div className="flex items-center gap-2 px-2 py-2 transition-colors border border-gray-800 rounded-lg bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customTo} 
                         onChange={(e) => setCustomTo(e.target.value.toUpperCase())} 
-                        className="p-0 w-5 h-5 rounded border-0 cursor-pointer" 
+                        className="w-5 h-5 p-0 border-0 rounded cursor-pointer" 
                       /> 
                       <input 
                         type="text" 
@@ -876,7 +876,7 @@ const PropertiesPanel = ({
               type="text" 
               value={selectedElement.style}
               onChange={(e) => onUpdate(selectedElement.id, { style: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 rounded-lg border border-gray-800 bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
               placeholder="e.g. bg-blue-500 rounded-xl"
             />
           </div>
@@ -925,7 +925,7 @@ const PropertiesPanel = ({
               onClose();
             }
           }}
-          className="flex gap-2 justify-center items-center px-4 py-2 w-full text-xs font-semibold text-red-400 rounded-lg transition-all bg-red-500/10 hover:bg-red-500 hover:text-white"
+          className="flex items-center justify-center w-full gap-2 px-4 py-2 text-xs font-semibold text-red-400 transition-all rounded-lg bg-red-500/10 hover:bg-red-500 hover:text-white"
         >
           <Trash2 size={14} />
           {isMulti ? `Delete ${selectedElements.length} Items` : 'Delete Component'}
@@ -1036,8 +1036,8 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[5000] bg-black/90 backdrop-blur-md overflow-auto flex flex-col"
       >
-        <div className="flex sticky top-0 z-10 justify-between items-center p-4 border-b border-white/10 bg-black/50">
-          <div className="flex gap-3 items-center">
+        <div className="sticky top-0 z-10 flex items-center justify-between p-4 border-b border-white/10 bg-black/50">
+          <div className="flex items-center gap-3">
             <div className="flex gap-1.5">
               <div className="w-3 h-3 rounded-full bg-red-500/50" />
               <div className="w-3 h-3 rounded-full bg-yellow-500/50" />
@@ -1047,13 +1047,13 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
           </div>
           <button 
             onClick={onClose}
-            className="flex gap-2 items-center px-4 py-2 text-sm font-bold text-white rounded-xl transition-all bg-white/10 hover:bg-white/20"
+            className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-white transition-all rounded-xl bg-white/10 hover:bg-white/20"
           >
             <X size={16} /> Exit Preview
           </button>
         </div>
 
-        <div className="flex flex-1 justify-center items-start p-12 min-h-screen">
+        <div className="flex items-start justify-center flex-1 min-h-screen p-12">
           <div 
             className={`relative shadow-[0_0_100px_rgba(0,0,0,0.5)] border border-white/5 ${container.style}`}
             style={{ 
@@ -1065,7 +1065,7 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
             }}
           >
             {/* Browser Address Bar Simulation */}
-            <div className="flex absolute right-0 left-0 -top-10 gap-4 items-center px-4 h-10 rounded-t-2xl border-t backdrop-blur-md bg-gray-900/80 border-x border-white/10">
+            <div className="absolute left-0 right-0 flex items-center h-10 gap-4 px-4 border-t -top-10 rounded-t-2xl backdrop-blur-md bg-gray-900/80 border-x border-white/10">
                <div className="flex gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-white/10" />
                   <div className="w-2.5 h-2.5 rounded-full bg-white/10" />
@@ -1099,7 +1099,7 @@ const LivePreview = ({ isOpen, onClose, elements }) => {
                   }}
                 >
                   {el.type === 'logo' && (
-                    <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
+                    <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                     </div>
                   )}
@@ -1131,7 +1131,15 @@ export default function Editor() {
   const [showUndoToast, setShowUndoToast] = useState(false);
 
   // --- 2. Canvas State (Pan & Zoom) ---
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  // Initialize pan to center the canvas on load
+  const [pan, setPan] = useState(() => {
+    const canvasWidth = typeof window !== 'undefined' ? window.innerWidth - 384 : 0; // Sidebar is 384px
+    const canvasHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+    return { 
+      x: canvasWidth / 2, 
+      y: canvasHeight / 2 
+    };
+  });
   const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
   const [dragThresholdMet, setDragThresholdMet] = useState(false);
@@ -1921,8 +1929,8 @@ export default function Editor() {
     }
 
     if (isDragging) {
-      // Panning
-      setPan(prev => ({ x: prev.x + dx, y: prev.y + dy }));
+      // Panning - Invert the direction for intuitive dragging
+      setPan(prev => ({ x: prev.x - dx, y: prev.y - dy }));
       setLastMousePos({ x: e.clientX, y: e.clientY });
     } else if (marqueeStart) {
       // Marquee Selection Update
@@ -1998,7 +2006,7 @@ export default function Editor() {
       switch (el.type) {
         case 'logo':
           return `      <div ${inlineStyle} className="${classes} flex items-center gap-2 font-bold">
-        <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
+        <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         </div>
         <span>${el.content}</span>
@@ -2043,19 +2051,19 @@ export default GeneratedComponent;
   };
 
   return (
-    <div className="flex overflow-hidden h-screen font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
+    <div className="flex h-screen overflow-hidden font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
       
       {/* =================================================================
            LEFT SIDE: CHAT INTERFACE (Fixed width)
       ================================================================= */}
-      <div className="flex z-20 flex-col w-96 bg-gray-900 border-r border-gray-800 shadow-2xl">
+      <div className="z-20 flex flex-col bg-gray-900 border-r border-gray-800 shadow-2xl w-96">
         
         {/* Header with Tabs */}
         <div className="bg-gray-900 border-b border-gray-800 shadow-sm">
-          <div className="flex gap-3 items-center px-4 h-14">
+          <div className="flex items-center gap-3 px-4 h-14">
             <button 
               onClick={() => navigate('/')} 
-              className="p-2 text-gray-400 rounded-lg transition-colors hover:text-white hover:bg-gray-800"
+              className="p-2 text-gray-400 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
             >
               <ArrowLeft size={18} />
             </button>
@@ -2085,20 +2093,20 @@ export default GeneratedComponent;
         </div>
 
         {/* Tab Content */}
-        <div className="flex overflow-hidden flex-col flex-1">
+        <div className="flex flex-col flex-1 overflow-hidden">
           {activeTab === 'chat' ? (
             <>
               {/* Messages List */}
-              <div ref={scrollRef} className="overflow-y-auto flex-1 p-4 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
+              <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
                 {messages.map((msg, idx) => (
                   <ChatMessage key={idx} role={msg.role} content={msg.content} />
                 ))}
                 {isTyping && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3 mb-6">
-                    <div className="flex justify-center items-center w-8 h-8 bg-blue-600 rounded-full">
+                    <div className="flex items-center justify-center w-8 h-8 bg-blue-600 rounded-full">
                       <Bot size={16} className="text-white" />
                     </div>
-                    <div className="flex gap-1 items-center p-3 bg-gray-800 rounded-2xl rounded-tl-none border border-gray-700">
+                    <div className="flex items-center gap-1 p-3 bg-gray-800 border border-gray-700 rounded-tl-none rounded-2xl">
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></div>
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce delay-75"></div>
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce delay-150"></div>
@@ -2115,7 +2123,7 @@ export default GeneratedComponent;
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
                     placeholder="Type instructions..."
-                    className="py-3 pr-12 pl-4 w-full h-12 text-sm text-gray-200 rounded-xl border border-gray-800 resize-none select-text bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
+                    className="w-full h-12 py-3 pl-4 pr-12 text-sm text-gray-200 border border-gray-800 resize-none select-text rounded-xl bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
                   />
                   <button 
                     onClick={handleSendMessage}
@@ -2128,8 +2136,8 @@ export default GeneratedComponent;
               </div>
             </>
           ) : activeTab === 'library' ? (
-            <div className="overflow-y-auto flex-1 p-4 space-y-4 scrollbar-thin scrollbar-thumb-gray-800">
-              <div className="flex gap-2 items-center px-1 pb-2">
+            <div className="flex-1 p-4 space-y-4 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
+              <div className="flex items-center gap-2 px-1 pb-2">
                 <Search size={14} className="text-gray-600" />
                 <input 
                   type="text" 
@@ -2143,15 +2151,15 @@ export default GeneratedComponent;
                   <button
                     key={item.name}
                     onClick={() => addLibraryComponent(item)}
-                    className="flex overflow-hidden relative flex-col w-full text-left rounded-2xl border transition-all group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
+                    className="relative flex flex-col w-full overflow-hidden text-left transition-all border rounded-2xl group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
                   >
-                    <div className="flex justify-center items-center p-4 w-full h-24 bg-gray-950/50">
+                    <div className="flex items-center justify-center w-full h-24 p-4 bg-gray-950/50">
                       {/* Mini preview of the component */}
                       <div className={`w-full h-full rounded border border-white/10 ${item.style} transform scale-[0.25] origin-center flex items-center justify-center text-white text-[40px] font-bold`}>
                         {item.name.charAt(0)}
                       </div>
                     </div>
-                    <div className="flex justify-between items-center p-3">
+                    <div className="flex items-center justify-between p-3">
                       <div>
                         <div className="text-[11px] font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</div>
                         <div className="text-[9px] text-gray-500 uppercase tracking-tighter">{item.type}</div>
@@ -2163,7 +2171,7 @@ export default GeneratedComponent;
               </div>
             </div>
           ) : (
-            <div className="overflow-y-auto flex-1 p-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-800">
+            <div className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
               {elements.slice().reverse().map((el) => (
                 <button
                   key={el.id}
@@ -2267,7 +2275,7 @@ export default GeneratedComponent;
                   {selectedElement.locked ? <Unlock size={14} className="text-blue-400" /> : <Lock size={14} />}
                   <span>{selectedElement.locked ? 'Unlock' : 'Lock'}</span>
                 </button>
-                <div className="mx-1 w-px h-4 bg-gray-600"></div>
+                <div className="w-px h-4 mx-1 bg-gray-600"></div>
                 <button 
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); }}
@@ -2275,7 +2283,7 @@ export default GeneratedComponent;
                   <ImageIcon size={14} />
                   <span>Edit Styles</span>
                 </button>
-                <div className="mx-1 w-px h-4 bg-gray-600"></div>
+                <div className="w-px h-4 mx-1 bg-gray-600"></div>
                 <button 
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); handleExportCode(); }}
@@ -2290,7 +2298,7 @@ export default GeneratedComponent;
 
         {/* Floating Bottom Toolbar */}
         <div className="flex absolute bottom-8 left-1/2 z-[3000] gap-2 items-center p-2 rounded-2xl border shadow-2xl backdrop-blur-xl -translate-x-1/2 bg-gray-900/80 border-white/10">
-          <div className="flex gap-1 items-center pr-2 border-r border-white/10">
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10">
             <button 
               onClick={() => setActiveTool('move')}
               className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
@@ -2305,7 +2313,7 @@ export default GeneratedComponent;
             >
               <Hand size={20} />
             </button>
-            <div className="mx-1 w-px h-4 bg-white/10" />
+            <div className="w-px h-4 mx-1 bg-white/10" />
             <button 
               onClick={() => setDragSelectEnabled(!dragSelectEnabled)}
               className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
@@ -2315,7 +2323,7 @@ export default GeneratedComponent;
             </button>
           </div>
 
-          <div className="flex gap-1 items-center pr-2 border-r border-white/10">
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10">
             <button 
               onClick={() => addElement('container')}
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all group relative"
@@ -2342,11 +2350,11 @@ export default GeneratedComponent;
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all group relative"
               title="Add Input Field"
             >
-              <Minus size={20} className="rounded-sm border-2 border-current scale-75" />
+              <Minus size={20} className="scale-75 border-2 border-current rounded-sm" />
             </button>
           </div>
           
-          <div className="flex gap-1 items-center px-1">
+          <div className="flex items-center gap-1 px-1">
             <button 
               onClick={undo}
               disabled={history.length === 0}
@@ -2355,7 +2363,7 @@ export default GeneratedComponent;
             >
               <RotateCcw size={20} />
             </button>
-            <div className="mx-1 w-px h-4 bg-white/10" />
+            <div className="w-px h-4 mx-1 bg-white/10" />
             <button 
               onClick={() => setZoom(prev => Math.min(prev + 0.1, 5))}
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all"
@@ -2409,7 +2417,7 @@ export default GeneratedComponent;
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
           className="flex absolute top-6 z-[3000] gap-3"
         >
-          <div className="flex gap-2 items-center">
+          <div className="flex items-center gap-2">
             <button 
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-blue-600 border-blue-500 text-white hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20"
               title="Open Live Preview"
@@ -2428,7 +2436,7 @@ export default GeneratedComponent;
             </button>
             <button 
               onClick={handleExportCode}
-              className="flex gap-2 items-center px-4 py-2 font-medium text-white bg-blue-600 rounded-xl shadow-lg transition-all hover:bg-blue-500 shadow-blue-500/20"
+              className="flex items-center gap-2 px-4 py-2 font-medium text-white transition-all bg-blue-600 shadow-lg rounded-xl hover:bg-blue-500 shadow-blue-500/20"
             >
               {copied ? <Check size={18} /> : <Code size={18} />}
               <span>{copied ? 'Copied!' : 'Export Code'}</span>
@@ -2445,14 +2453,14 @@ export default GeneratedComponent;
               exit={{ opacity: 0, y: 20, scale: 0.9 }}
               className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-4 px-6 py-3 bg-gray-900 border border-white/10 rounded-2xl shadow-2xl"
             >
-              <div className="flex gap-2 items-center text-sm text-gray-300">
+              <div className="flex items-center gap-2 text-sm text-gray-300">
                 <Trash2 size={16} className="text-red-400" />
                 <span>Item deleted</span>
               </div>
               <div className="w-px h-4 bg-gray-700" />
               <button
                 onClick={undo}
-                className="flex gap-2 items-center text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
+                className="flex items-center gap-2 text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
               >
                 <ArrowLeft size={16} />
                 Undo
@@ -2496,7 +2504,7 @@ export default GeneratedComponent;
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Copy size={14} />
               Duplicate
@@ -2510,7 +2518,7 @@ export default GeneratedComponent;
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? <Unlock size={14} /> : <Lock size={14} />}
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? 'Unlock' : 'Lock'}
@@ -2525,7 +2533,7 @@ export default GeneratedComponent;
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} />
               Bring to Front
@@ -2539,7 +2547,7 @@ export default GeneratedComponent;
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} className="rotate-180" />
               Send to Back
@@ -2550,7 +2558,7 @@ export default GeneratedComponent;
                 deleteElement(contextMenu.elementId);
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-red-400 transition-colors hover:bg-red-500 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-red-400 transition-colors hover:bg-red-500 hover:text-white"
             >
               <Trash2 size={14} />
               Delete
