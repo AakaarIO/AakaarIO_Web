@@ -17,7 +17,7 @@ export default defineConfig({
     port: 8080, 
     allowedHosts: ['.ngrok-free.app'],
     host: true, 
-  }
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
