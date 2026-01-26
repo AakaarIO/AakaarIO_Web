@@ -13,8 +13,7 @@ from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler
 )
-from app.api.frontend import frontAPI
-from app.api.ai import aiAPI
+from app.api.user import userAPI
 
 
 
@@ -55,5 +54,4 @@ def server_status():
 
 
 # Initialize routers
-app.include_router(frontAPI)
-app.include_router(aiAPI)
+app.include_router(userAPI)
