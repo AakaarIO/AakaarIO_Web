@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThumbsUp, ThumbsDown, CheckCircle2, MessageSquare, Star, Settings2 } from 'lucide-react';
 
-const FEEDBACK_API_ENDPOINT = import.meta.env.VITE_API_FEEDBACK || '/api/feedback';
-
 const IMPROVEMENT_CATEGORIES = [
   { id: 'design', label: 'UI/UX Design' },
   { id: 'performance', label: 'Loading Speed' },
@@ -73,7 +71,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
 
     // We still attempt the actual call in the background if endpoint exists
     try {
-      fetch(FEEDBACK_API_ENDPOINT, {
+      fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_FEEDBACK || '/feedback'}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

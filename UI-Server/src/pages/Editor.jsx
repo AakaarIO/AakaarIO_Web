@@ -1740,7 +1740,7 @@ export default function Editor() {
       // Use the API base URL from environment variables or fallback to localhost:5000
       const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
       
-      const response = await fetch(`${baseUrl}/api/design/generate`, {
+      const response = await fetch(`${baseUrl}${import.meta.env.VITE_API_USER_DESIGN_GENERATE}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

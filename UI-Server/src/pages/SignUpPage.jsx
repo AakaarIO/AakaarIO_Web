@@ -99,10 +99,12 @@ export default function SignUpPage() {
     try {
       // Create FormData object instead of JSON body
       const form = new FormData();
-      form.append('fullName', formData.fullName);
+      form.append('fullname', formData.fullName);
       form.append('email', formData.email);
-      form.append('password', formData.password);
-      form.append('confirmPassword', formData.confirmPassword);
+      
+      if (formData.password && formData.confirmPassword && formData.password === formData.confirmPassword) {
+        form.append('password', formData.password);
+      }
 
       // POST request with FormData format
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_SIGNUP}`, {

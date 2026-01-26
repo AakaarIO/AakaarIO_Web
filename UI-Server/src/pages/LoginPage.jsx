@@ -68,7 +68,7 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
-      formData.append('rememberMe', rememberMe);
+      formData.append('remember_me', rememberMe);
 
       // POST request with FormData format
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_LOGIN}`, {

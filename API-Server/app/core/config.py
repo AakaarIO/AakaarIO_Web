@@ -19,6 +19,8 @@ load_dotenv(join(ROOT_DIR, '.env'))
 
 SECRET_KEY: str = str(getenv('SECRET_KEY'))
 
+DATABASE_URI: str = str(getenv('DATABASE_URI'))
+
 JWT_HASH_ALGORITHM: str = "HS256"
 
 def rate_limit_handler(req: Request, exc: RateLimitExceeded):

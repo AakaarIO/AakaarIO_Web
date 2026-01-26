@@ -1,4 +1,3 @@
-
 /**
  * PromptEntry.jsx
  * ----------------------------------------
@@ -383,7 +382,7 @@ export default function PromptEntry() {
         const token = localStorage.getItem('authToken');
         const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
         
-        const response = await fetch(`${baseUrl}/api/design/generate`, {
+        const response = await fetch(`${baseUrl}${import.meta.env.VITE_API_PROMPT_ENTRY}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

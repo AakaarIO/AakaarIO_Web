@@ -1,13 +1,15 @@
 from fastapi import Depends
 from sqlmodel import Session, select, create_engine
 
+from app.core.config import DATABASE_URI
+
 from .user import User
 
 from typing import Annotated, Literal
 
 
 
-engine = create_engine("sqlite:///Database/database.db")
+engine = create_engine(DATABASE_URI)
 
 def get_session():
     with Session(engine) as session:

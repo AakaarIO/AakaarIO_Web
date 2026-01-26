@@ -1,7 +1,7 @@
 import asyncio
 import sys
 # 👇 This line connects to the file above
-from ai_models import gemini_generate, claude_generate
+from models import gemini_generate
 
 def select_model():
     """Asks the user to pick a brain."""
@@ -19,7 +19,7 @@ def select_model():
             return gemini_generate
         elif choice == "2":
             print("\n🧠 Selected: CLAUDE")
-            return claude_generate
+            print("comming soon")
         elif choice.lower() in ["exit", "quit"]:
             sys.exit()
         else:
@@ -33,8 +33,10 @@ async def main():
 
     while True:
         user_input = input("\n[You]: ").strip()
-        if user_input.lower() in ["exit", "quit"]: break
-        if not user_input: continue
+        if user_input.lower() in ["exit", "quit"]:
+            break
+        if not user_input:
+            continue
 
         print("...Generating...")
 
