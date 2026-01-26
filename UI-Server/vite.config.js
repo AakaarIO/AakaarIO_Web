@@ -13,6 +13,11 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    port: 8080, 
+    allowedHosts: ['.ngrok-free.app'],
+    host: true, 
+  }
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
