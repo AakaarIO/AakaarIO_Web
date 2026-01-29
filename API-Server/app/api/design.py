@@ -24,7 +24,7 @@ async def generate_designs(request: Request, body: DesignGenRequest):
         return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
     
     gemini_gen_code = await gemini_generate(prompt=f'prompt: {body.prompt}\n context: {body.context}')
-    
+
     return JSONResponse(status_code=200, content={
         "message": "Design generated successfully",
         "elements": gemini_gen_code, "user": payload,
