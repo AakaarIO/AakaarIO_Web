@@ -1,3 +1,4 @@
+
 /**
  * Editor.jsx
  * ----------------------------------------
@@ -238,13 +239,13 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
             </div>
           )}
           {type === 'button' && (
-            <div className="flex justify-center items-center w-full h-full font-semibold pointer-events-none">
+            <div className="flex items-center justify-center w-full h-full font-semibold pointer-events-none">
               {content}
             </div>
           )}
-          {type === 'logo' && <span className="flex justify-center items-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
+          {type === 'logo' && <span className="flex items-center justify-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
-            <div className="flex flex-col justify-center px-4 w-full h-full pointer-events-none">
+            <div className="flex flex-col justify-center w-full h-full px-4 pointer-events-none">
               <span className="text-[9px] uppercase font-bold mb-1 tracking-widest opacity-50">Input Label</span>
               <div className="text-sm font-medium truncate opacity-90">{content || 'Enter text here...'}</div>
             </div>
@@ -264,7 +265,7 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         
         {/* Visual Lock Indicator */}
         {locked && (
-          <div className="absolute top-2 right-2 transition-colors text-white/30 group-hover:text-white/60">
+          <div className="absolute transition-colors top-2 right-2 text-white/30 group-hover:text-white/60">
             <Lock size={12} />
           </div>
         )}
@@ -273,16 +274,16 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         {isSelected && !locked && (
           <>
             {/* Corners */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'nw')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'nw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'ne')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), top: -(handleOffset * 1.5), cursor: 'ne-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'sw')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, left: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'sw-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'se')} className="absolute z-20 transition-transform bg-white border-2 border-blue-500 rounded-full shadow-md hover:scale-125" style={{ width: handleSize * 1.5, height: handleSize * 1.5, right: -(handleOffset * 1.5), bottom: -(handleOffset * 1.5), cursor: 'se-resize' }} />
             
             {/* Edges */}
-            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute left-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-x-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
-            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute top-1/2 z-20 bg-white rounded-full border-2 border-blue-500 shadow-md transition-transform -translate-y-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'n')} className="absolute z-20 transition-transform -translate-x-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md left-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, top: -(handleOffset * 1.2), cursor: 'n-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 's')} className="absolute z-20 transition-transform -translate-x-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md left-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, bottom: -(handleOffset * 1.2), cursor: 's-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'w')} className="absolute z-20 transition-transform -translate-y-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md top-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, left: -(handleOffset * 1.2), cursor: 'w-resize' }} />
+            <div onMouseDown={(e) => handleResizeStart(e, 'e')} className="absolute z-20 transition-transform -translate-y-1/2 bg-white border-2 border-blue-500 rounded-full shadow-md top-1/2 hover:scale-125" style={{ width: handleSize * 1.2, height: handleSize * 1.2, right: -(handleOffset * 1.2), cursor: 'e-resize' }} />
 
             {/* Dimensions Label */}
             <div 
@@ -360,12 +361,12 @@ const PropertiesPanel = ({
       transition={{ type: 'spring', damping: 25, stiffness: 200 }}
       className="fixed right-6 top-6 bottom-6 z-50 flex flex-col w-80 bg-gray-900/90 backdrop-blur-xl border border-white/10 rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden"
     >
-      <div className="flex justify-between items-center px-4 h-16 bg-gray-900 border-b border-gray-800">
-        <h2 className="flex gap-2 items-center text-sm font-semibold text-white">
+      <div className="flex items-center justify-between h-16 px-4 bg-gray-900 border-b border-gray-800">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
           <Maximize2 size={16} className="text-blue-400" />
           {isMulti ? `Selection (${selectedElements.length})` : 'Properties'}
         </h2>
-        <div className="flex gap-1 items-center">
+        <div className="flex items-center gap-1">
            {!isMulti && (
              <>
                <button 
@@ -390,7 +391,7 @@ const PropertiesPanel = ({
         </div>
       </div>
 
-      <div className="overflow-y-auto overflow-x-hidden flex-1 p-4 space-y-6 scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+      <div className="flex-1 p-4 space-y-6 overflow-x-hidden overflow-y-auto scrollbar-none" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
         <style>{`
           .scrollbar-none::-webkit-scrollbar {
             display: none;
@@ -403,13 +404,13 @@ const PropertiesPanel = ({
             <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
               <Layout size={12} className="text-blue-400" /> Alignment
             </label>
-            <div className="grid grid-cols-6 gap-1 p-1 rounded-xl border border-gray-800 bg-gray-950">
-              <button onClick={() => onAlign('left')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Left"><AlignLeft size={14} /></button>
-              <button onClick={() => onAlign('center-h')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Center Horizontal"><AlignCenter size={14} /></button>
-              <button onClick={() => onAlign('right')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Right"><AlignRight size={14} /></button>
-              <button onClick={() => onAlign('top')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Top"><AlignStartVertical size={14} /></button>
-              <button onClick={() => onAlign('center-v')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Middle Vertical"><AlignCenterVertical size={14} /></button>
-              <button onClick={() => onAlign('bottom')} className="p-2 text-gray-400 rounded-lg transition-all hover:text-white hover:bg-gray-800" title="Align Bottom"><AlignEndVertical size={14} /></button>
+            <div className="grid grid-cols-6 gap-1 p-1 border border-gray-800 rounded-xl bg-gray-950">
+              <button onClick={() => onAlign('left')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Left"><AlignLeft size={14} /></button>
+              <button onClick={() => onAlign('center-h')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Center Horizontal"><AlignCenter size={14} /></button>
+              <button onClick={() => onAlign('right')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Right"><AlignRight size={14} /></button>
+              <button onClick={() => onAlign('top')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Top"><AlignStartVertical size={14} /></button>
+              <button onClick={() => onAlign('center-v')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Middle Vertical"><AlignCenterVertical size={14} /></button>
+              <button onClick={() => onAlign('bottom')} className="p-2 text-gray-400 transition-all rounded-lg hover:text-white hover:bg-gray-800" title="Align Bottom"><AlignEndVertical size={14} /></button>
             </div>
             
             {isMulti && (
@@ -472,7 +473,7 @@ const PropertiesPanel = ({
             <select 
               value={selectedElement.type}
               onChange={(e) => onUpdate(selectedElement.id, { type: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 capitalize rounded-lg border border-gray-800 appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 capitalize border border-gray-800 rounded-lg appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               <option value="container">Container</option>
               <option value="text">Text</option>
@@ -549,7 +550,7 @@ const PropertiesPanel = ({
           </label>
           
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-[10px] text-gray-500">Corner Radius</span>
               <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (
@@ -561,7 +562,7 @@ const PropertiesPanel = ({
             </div>
 
             {/* Range Slider and Number Input */}
-            <div className="flex gap-3 items-center p-2 rounded-lg border bg-gray-950/50 border-gray-800/50">
+            <div className="flex items-center gap-3 p-2 border rounded-lg bg-gray-950/50 border-gray-800/50">
               <input 
                 type="range" 
                 min="0" 
@@ -640,7 +641,7 @@ const PropertiesPanel = ({
           </div>
 
           <div className="space-y-3">
-            <div className="flex justify-between items-center">
+            <div className="flex items-center justify-between">
               <span className="text-[10px] text-gray-500">Shadow</span>
               <span className="text-[10px] text-blue-400 font-mono">
                 {!isMulti ? (selectedElement.style?.match(/shadow-([a-z0-9-]+)/)?.[1] || 'none') : 'multiple'}
@@ -730,13 +731,13 @@ const PropertiesPanel = ({
               </div>
 
               {/* Custom Gradient Section - FULLLY FIXED */} 
-              <div className="p-3 mt-4 space-y-3 rounded-xl border border-gray-800 bg-gray-950/50"> 
-                <div className="flex justify-between items-center"> 
+              <div className="p-3 mt-4 space-y-3 border border-gray-800 rounded-xl bg-gray-950/50"> 
+                <div className="flex items-center justify-between"> 
                   <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Custom Gradient</span> 
-                  <div className="flex gap-2 items-center"> 
+                  <div className="flex items-center gap-2"> 
                     {/* Live Preview */} 
                     <div 
-                      className="w-12 h-5 rounded border border-gray-700 shadow-inner" 
+                      className="w-12 h-5 border border-gray-700 rounded shadow-inner" 
                       style={{ background: `linear-gradient(to bottom right, ${customFrom}, ${customTo})` }} 
                     /> 
                     <button 
@@ -820,12 +821,12 @@ const PropertiesPanel = ({
                   {/* From Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">From</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
+                    <div className="flex items-center gap-2 px-2 py-2 transition-colors border border-gray-800 rounded-lg bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customFrom} 
                         onChange={(e) => setCustomFrom(e.target.value.toUpperCase())} 
-                        className="p-0 w-5 h-5 rounded border-0 cursor-pointer" 
+                        className="w-5 h-5 p-0 border-0 rounded cursor-pointer" 
                       /> 
                       <input 
                         type="text" 
@@ -846,12 +847,12 @@ const PropertiesPanel = ({
                   {/* To Color */} 
                   <div className="flex-1 space-y-1"> 
                     <label className="text-[9px] text-gray-600 block">To</label> 
-                    <div className="flex gap-2 items-center px-2 py-2 rounded-lg border border-gray-800 transition-colors bg-gray-950 focus-within:border-blue-500/50"> 
+                    <div className="flex items-center gap-2 px-2 py-2 transition-colors border border-gray-800 rounded-lg bg-gray-950 focus-within:border-blue-500/50"> 
                       <input 
                         type="color" 
                         value={customTo} 
                         onChange={(e) => setCustomTo(e.target.value.toUpperCase())} 
-                        className="p-0 w-5 h-5 rounded border-0 cursor-pointer" 
+                        className="w-5 h-5 p-0 border-0 rounded cursor-pointer" 
                       /> 
                       <input 
                         type="text" 
@@ -893,7 +894,7 @@ const PropertiesPanel = ({
               type="text" 
               value={selectedElement.style}
               onChange={(e) => onUpdate(selectedElement.id, { style: e.target.value })}
-              className="px-3 py-2 w-full text-xs text-gray-300 rounded-lg border border-gray-800 bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
               placeholder="e.g. bg-blue-500 rounded-xl"
             />
           </div>
@@ -942,7 +943,7 @@ const PropertiesPanel = ({
               onClose();
             }
           }}
-          className="flex gap-2 justify-center items-center px-4 py-2 w-full text-xs font-semibold text-red-400 rounded-lg transition-all bg-red-500/10 hover:bg-red-500 hover:text-white"
+          className="flex items-center justify-center w-full gap-2 px-4 py-2 text-xs font-semibold text-red-400 transition-all rounded-lg bg-red-500/10 hover:bg-red-500 hover:text-white"
         >
           <Trash2 size={14} />
           {isMulti ? `Delete ${selectedElements.length} Items` : 'Delete Component'}
@@ -1122,10 +1123,10 @@ const LivePreview = ({ onClose, elements }) => {
         className="fixed inset-0 z-[5000] bg-black/95 backdrop-blur-xl overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="flex z-10 flex-col gap-4 justify-between items-center p-4 border-b backdrop-blur-md sm:flex-row border-white/10 bg-black/50">
-          <div className="flex flex-col gap-4 items-center w-full lg:flex-row sm:w-auto">
+        <div className="z-10 flex flex-col items-center justify-between gap-4 p-4 border-b backdrop-blur-md sm:flex-row border-white/10 bg-black/50">
+          <div className="flex flex-col items-center w-full gap-4 lg:flex-row sm:w-auto">
             {/* Group Switcher */}
-            <div className="flex overflow-x-auto gap-1 p-1 max-w-full rounded-xl border bg-white/5 border-white/10">
+            <div className="flex max-w-full gap-1 p-1 overflow-x-auto border rounded-xl bg-white/5 border-white/10">
               {Object.entries(deviceGroups).map(([key, group]) => (
                 <button
                   key={key}
@@ -1146,7 +1147,7 @@ const LivePreview = ({ onClose, elements }) => {
             </div>
 
             {/* Specific Device Selector */}
-            <div className="flex gap-2 items-center px-2 py-1 rounded-xl border bg-white/5 border-white/10">
+            <div className="flex items-center gap-2 px-2 py-1 border rounded-xl bg-white/5 border-white/10">
               <select 
                 value={selectedDevice}
                 onChange={(e) => setSelectedDevice(e.target.value)}
@@ -1174,13 +1175,13 @@ const LivePreview = ({ onClose, elements }) => {
             </button>
           </div>
 
-          <div className="flex gap-3 items-center">
+          <div className="flex items-center gap-3">
             <div className="hidden px-3 py-1.5 mr-4 font-mono text-xs rounded-lg border bg-black/40 border-white/5 text-gray-400 lg:block">
               {currentDevice.width}px × {currentDevice.height}px (Content: {(contentScale * 100).toFixed(0)}%)
             </div>
             <button 
               onClick={onClose}
-              className="flex gap-2 items-center px-4 py-2 text-sm font-bold text-white text-red-400 rounded-xl border transition-all bg-red-500/20 hover:bg-red-500/30 border-red-500/20"
+              className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-white text-red-400 transition-all border rounded-xl bg-red-500/20 hover:bg-red-500/30 border-red-500/20"
             >
               <X size={16} /> Exit
             </button>
@@ -1221,7 +1222,7 @@ const LivePreview = ({ onClose, elements }) => {
                       <div className="w-1.5 h-1.5 bg-blue-900/50 rounded-full" />
                     </div>
                   )}
-                </>
+                </> 
               )}
 
               {/* Laptop Frame Specifics */}
@@ -1292,7 +1293,7 @@ const LivePreview = ({ onClose, elements }) => {
                     }}
                   >
                     {el.type === 'logo' && (
-                      <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
+                      <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                       </div>
                     )}
@@ -1318,7 +1319,7 @@ export default function Editor() {
   const canvasRef = useRef(null);
 
   // --- 1. Data & Chat State ---
-  const { prompt: initialPrompt } = location.state || { prompt: '' };
+  const { prompt: initialPrompt, generatedElements } = location.state || { prompt: '', generatedElements: null };
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -1326,6 +1327,7 @@ export default function Editor() {
   const [libraryItems, setLibraryItems] = useState(LIBRARY_COMPONENTS);
   const [history, setHistory] = useState([]);
   const [showUndoToast, setShowUndoToast] = useState(false);
+  const [showLoginToast, setShowLoginToast] = useState(false);
 
   // --- 2. Canvas State (Pan & Zoom) ---
   // Initialize pan to center the canvas on load
@@ -1362,6 +1364,20 @@ export default function Editor() {
 
   const selectedElement = elements.find(el => el.id === selectedElementId);
   const selectedElements = elements.filter(el => selectedElementIds.includes(el.id));
+
+  // --- Show Welcome Toast on Login ---
+  useEffect(() => {
+    const token = localStorage.getItem('authToken');
+    const hasSeenWelcome = sessionStorage.getItem('welcomeShown');
+    
+    if (token && !hasSeenWelcome) {
+      setShowLoginToast(true);
+      sessionStorage.setItem('welcomeShown', 'true');
+      // Hide after 4 seconds
+      const timer = setTimeout(() => setShowLoginToast(false), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
 
   // --- 5. Keyboard Shortcuts & Browser Lock ---
   useEffect(() => {
@@ -1451,71 +1467,75 @@ export default function Editor() {
       // Show only the user's initial prompt in chat
       setMessages([{ role: 'user', content: initialPrompt }]);
 
-      // Generate individual elements immediately
-      const initialElements = [
-        {
-          id: 'container-1',
-          type: 'container',
-          x: 0,
-          y: 0,
-          width: 900,
-          height: 600,
-          content: '',
-          style: 'bg-slate-900 overflow-hidden',
-          locked: true
-        },
-        {
-          id: 'logo-1',
-          type: 'logo',
-          parentId: 'container-1',
-          x: 40,
-          y: 30,
-          width: 120,
-          height: 40,
-          content: 'AI.Design',
-          style: 'text-white',
-          locked: false
-        },
-        {
-          id: 'headline-1',
-          type: 'text',
-          parentId: 'container-1',
-          x: 50,
-          y: 150,
-          width: 800,
-          height: 300,
-          content: initialPrompt.substring(0, 100),
-          style: 'text-4xl md:text-6xl font-extrabold text-white bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-400 text-center leading-tight',
-          locked: false
-        },
-        {
-          id: 'subtext-1',
-          type: 'text',
-          parentId: 'container-1',
-          x: 150,
-          y: 430,
-          width: 600,
-          height: 80,
-          content: 'A modern, responsive design generated instantly using the power of AI. Fully customizable and ready to ship.',
-          style: 'text-slate-400 text-lg text-center leading-relaxed',
-          locked: false
-        },
-        {
-          id: 'btn-1',
-          type: 'button',
-          parentId: 'container-1',
-          x: 350,
-          y: 530,
-          width: 200,
-          height: 60,
-          content: 'Get Started',
-          style: 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white rounded-xl shadow-xl shadow-blue-500/20',
-          locked: false
-        }
-      ];
-      setElements(centerDesign(initialElements));
+      if (generatedElements && Array.isArray(generatedElements)) {
+        setElements(centerDesign(generatedElements));
+      } else {
+        // Fallback to individual elements if no generatedElements provided
+        const initialElements = [
+          {
+            id: 'container-1',
+            type: 'container',
+            x: 0,
+            y: 0,
+            width: 900,
+            height: 600,
+            content: '',
+            style: 'bg-slate-900 overflow-hidden',
+            locked: true
+          },
+          {
+            id: 'logo-1',
+            type: 'logo',
+            parentId: 'container-1',
+            x: 40,
+            y: 30,
+            width: 120,
+            height: 40,
+            content: 'AI.Design',
+            style: 'text-white',
+            locked: false
+          },
+          {
+            id: 'headline-1',
+            type: 'text',
+            parentId: 'container-1',
+            x: 50,
+            y: 150,
+            width: 800,
+            height: 300,
+            content: initialPrompt.substring(0, 100),
+            style: 'text-4xl md:text-6xl font-extrabold text-white bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-cyan-400 text-center leading-tight',
+            locked: false
+          },
+          {
+            id: 'subtext-1',
+            type: 'text',
+            parentId: 'container-1',
+            x: 150,
+            y: 430,
+            width: 600,
+            height: 80,
+            content: 'A modern, responsive design generated instantly using the power of AI. Fully customizable and ready to ship.',
+            style: 'text-slate-400 text-lg text-center leading-relaxed',
+            locked: false
+          },
+          {
+            id: 'btn-1',
+            type: 'button',
+            parentId: 'container-1',
+            x: 350,
+            y: 530,
+            width: 200,
+            height: 60,
+            content: 'Get Started',
+            style: 'bg-gradient-to-r from-blue-600 to-cyan-500 text-white rounded-xl shadow-xl shadow-blue-500/20',
+            locked: false
+          }
+        ];
+        setElements(centerDesign(initialElements));
+      }
     }
-  }, [initialPrompt]);
+  }, [initialPrompt, generatedElements]);
 
   // Auto-scroll chat
   useEffect(() => {
@@ -1523,6 +1543,11 @@ export default function Editor() {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, isTyping]);
+
+  // Log when Editor is successfully displayed
+  useEffect(() => {
+    console.log('✅ Editor element is displayed successfully');
+  }, []);
 
   // Handle Wheel and Touch manually to prevent default zoom and support gestures
   const zoomRef = useRef(zoom);
@@ -1711,6 +1736,7 @@ export default function Editor() {
     setIsTyping(true);
 
     try {
+      const token = localStorage.getItem('authToken');
       // Use the API base URL from environment variables or fallback to localhost:5000
       const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
       
@@ -1718,6 +1744,7 @@ export default function Editor() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({ 
           prompt: currentInput,
@@ -1726,10 +1753,17 @@ export default function Editor() {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          navigate('/login');
+          return;
+        }
         throw new Error('Failed to generate design');
       }
 
       const data = await response.json();
+      
+      // --- DEBUGGING LOG ---
+      console.log("Backend Response:", data);
       
       setIsTyping(false);
       
@@ -1739,10 +1773,37 @@ export default function Editor() {
         content: data.message || "I've updated the design based on your instructions." 
       }]);
 
-      // If the API returns new elements, update the canvas
+      // --- ROBUST DATA HANDLING ---
+      let newElements = [];
+
+      // Case 1: Response is { elements: [...] }
       if (data.elements && Array.isArray(data.elements)) {
+        newElements = data.elements;
+      } 
+      // Case 2: Response is just the array [...]
+      else if (Array.isArray(data)) {
+        newElements = data;
+      }
+      // Case 3: Response is { data: [...] }
+      else if (data.data && Array.isArray(data.data)) {
+        newElements = data.data;
+      }
+
+      if (newElements.length > 0) {
         saveToHistory(); // Save current state before updating
-        setElements(data.elements);
+        
+        // Recenter the new elements based on current view
+        const centered = centerDesign(newElements);
+        setElements(centered);
+        
+        // Reset Pan/Zoom to ensure user sees it
+        const canvasWidth = window.innerWidth - 384;
+        setPan({ x: canvasWidth / 2, y: window.innerHeight / 2 });
+        setZoom(1);
+        
+        console.log("State updated with elements:", centered);
+      } else {
+        console.error("No valid elements array found in response");
       }
     } catch (error) {
       console.error('Error sending message:', error);
@@ -2250,7 +2311,7 @@ export default function Editor() {
       switch (el.type) {
         case 'logo':
           return `      <div ${inlineStyle} className="${classes} flex items-center gap-2 font-bold">
-        <div className="flex justify-center items-center w-8 h-8 text-white bg-blue-500 rounded-lg">
+        <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         </div>
         <span>${el.content}</span>
@@ -2345,19 +2406,36 @@ ${children.map(el => {
   };
 
   return (
-    <div className="flex overflow-hidden h-screen font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
+    <div className="flex h-screen overflow-hidden font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
+      
+      {/* Welcome Toast Notification */}
+      <AnimatePresence>
+        {showLoginToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl shadow-2xl"
+          >
+            <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/20">
+              <Check size={16} className="text-white" />
+            </div>
+            <span className="font-semibold">You're logged in! Welcome to Aakaar.io World 🎉</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
       
       {/* =================================================================
            LEFT SIDE: CHAT INTERFACE (Fixed width)
       ================================================================= */}
-      <div className="flex z-20 flex-col w-96 bg-gray-900 border-r border-gray-800 shadow-2xl">
+      <div className="z-20 flex flex-col bg-gray-900 border-r border-gray-800 shadow-2xl w-96">
         
         {/* Header with Tabs */}
         <div className="bg-gray-900 border-b border-gray-800 shadow-sm">
-          <div className="flex gap-3 items-center px-4 h-14">
+          <div className="flex items-center gap-3 px-4 h-14">
             <button 
               onClick={() => navigate('/')} 
-              className="p-2 text-gray-400 rounded-lg transition-colors hover:text-white hover:bg-gray-800"
+              className="p-2 text-gray-400 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
             >
               <ArrowLeft size={18} />
             </button>
@@ -2387,20 +2465,20 @@ ${children.map(el => {
         </div>
 
         {/* Tab Content */}
-        <div className="flex overflow-hidden flex-col flex-1">
+        <div className="flex flex-col flex-1 overflow-hidden">
           {activeTab === 'chat' ? (
             <>
               {/* Messages List */}
-              <div ref={scrollRef} className="overflow-y-auto flex-1 p-4 scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
+              <div ref={scrollRef} className="flex-1 p-4 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-700 scrollbar-track-transparent">
                 {messages.map((msg, idx) => (
                   <ChatMessage key={idx} role={msg.role} content={msg.content} />
                 ))}
                 {isTyping && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3 mb-6">
-                    <div className="flex justify-center items-center w-8 h-8 bg-blue-600 rounded-full">
+                    <div className="flex items-center justify-center w-8 h-8 bg-blue-600 rounded-full">
                       <Bot size={16} className="text-white" />
                     </div>
-                    <div className="flex gap-1 items-center p-3 bg-gray-800 rounded-2xl rounded-tl-none border border-gray-700">
+                    <div className="flex items-center gap-1 p-3 bg-gray-800 border border-gray-700 rounded-tl-none rounded-2xl">
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></div>
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce delay-75"></div>
                       <div className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce delay-150"></div>
@@ -2417,7 +2495,7 @@ ${children.map(el => {
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
                     placeholder="Type instructions..."
-                    className="py-3 pr-12 pl-4 w-full h-12 text-sm text-gray-200 rounded-xl border border-gray-800 resize-none select-text bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
+                    className="w-full h-12 py-3 pl-4 pr-12 text-sm text-gray-200 border border-gray-800 resize-none select-text rounded-xl bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
                   />
                   <button 
                     onClick={handleSendMessage}
@@ -2430,8 +2508,8 @@ ${children.map(el => {
               </div>
             </>
           ) : activeTab === 'library' ? (
-            <div className="overflow-y-auto flex-1 p-4 space-y-4 scrollbar-thin scrollbar-thumb-gray-800">
-              <div className="flex gap-2 items-center px-1 pb-2">
+            <div className="flex-1 p-4 space-y-4 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
+              <div className="flex items-center gap-2 px-1 pb-2">
                 <Search size={14} className="text-gray-600" />
                 <input 
                   type="text" 
@@ -2445,15 +2523,15 @@ ${children.map(el => {
                   <button
                     key={item.name}
                     onClick={() => addLibraryComponent(item)}
-                    className="flex overflow-hidden relative flex-col w-full text-left rounded-2xl border transition-all group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
+                    className="relative flex flex-col w-full overflow-hidden text-left transition-all border rounded-2xl group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
                   >
-                    <div className="flex justify-center items-center p-4 w-full h-24 bg-gray-950/50">
+                    <div className="flex items-center justify-center w-full h-24 p-4 bg-gray-950/50">
                       {/* Mini preview of the component */}
                       <div className={`w-full h-full rounded border border-white/10 ${item.style} transform scale-[0.25] origin-center flex items-center justify-center text-white text-[40px] font-bold`}>
                         {item.name.charAt(0)}
                       </div>
                     </div>
-                    <div className="flex justify-between items-center p-3">
+                    <div className="flex items-center justify-between p-3">
                       <div>
                         <div className="text-[11px] font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</div>
                         <div className="text-[9px] text-gray-500 uppercase tracking-tighter">{item.type}</div>
@@ -2465,7 +2543,7 @@ ${children.map(el => {
               </div>
             </div>
           ) : (
-            <div className="overflow-y-auto flex-1 p-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-800">
+            <div className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
               {elements.slice().reverse().map((el) => (
                 <button
                   key={el.id}
@@ -2569,7 +2647,7 @@ ${children.map(el => {
                   {selectedElement.locked ? <Unlock size={14} className="text-blue-400" /> : <Lock size={14} />}
                   <span>{selectedElement.locked ? 'Unlock' : 'Lock'}</span>
                 </button>
-                <div className="mx-1 w-px h-4 bg-gray-600"></div>
+                <div className="w-px h-4 mx-1 bg-gray-600"></div>
                 <button 
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); }}
@@ -2577,7 +2655,7 @@ ${children.map(el => {
                   <ImageIcon size={14} />
                   <span>Edit Styles</span>
                 </button>
-                <div className="mx-1 w-px h-4 bg-gray-600"></div>
+                <div className="w-px h-4 mx-1 bg-gray-600"></div>
                 <button 
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); handleExportCode(); }}
@@ -2598,7 +2676,7 @@ ${children.map(el => {
 
         {/* Floating Bottom Toolbar */}
         <div className="flex absolute bottom-8 left-1/2 z-[3000] gap-2 items-center p-2 rounded-2xl border shadow-2xl backdrop-blur-xl -translate-x-1/2 bg-gray-900/80 border-white/10">
-          <div className="flex gap-1 items-center pr-2 border-r border-white/10">
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10">
             <button 
               onClick={() => setActiveTool('move')}
               className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
@@ -2613,7 +2691,7 @@ ${children.map(el => {
             >
               <Hand size={20} />
             </button>
-            <div className="mx-1 w-px h-4 bg-white/10" />
+            <div className="w-px h-4 mx-1 bg-white/10" />
             <button 
               onClick={() => setDragSelectEnabled(!dragSelectEnabled)}
               className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
@@ -2623,7 +2701,7 @@ ${children.map(el => {
             </button>
           </div>
 
-          <div className="flex gap-1 items-center pr-2 border-r border-white/10">
+          <div className="flex items-center gap-1 pr-2 border-r border-white/10">
             <button 
               onClick={() => addElement('container')}
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all group relative"
@@ -2650,11 +2728,11 @@ ${children.map(el => {
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all group relative"
               title="Add Input Field"
             >
-              <Minus size={20} className="rounded-sm border-2 border-current scale-75" />
+              <Minus size={20} className="scale-75 border-2 border-current rounded-sm" />
             </button>
           </div>
           
-          <div className="flex gap-1 items-center px-1">
+          <div className="flex items-center gap-1 px-1">
             <button 
               onClick={undo}
               disabled={history.length === 0}
@@ -2663,7 +2741,7 @@ ${children.map(el => {
             >
               <RotateCcw size={20} />
             </button>
-            <div className="mx-1 w-px h-4 bg-white/10" />
+            <div className="w-px h-4 mx-1 bg-white/10" />
             <button 
               onClick={() => setZoom(prev => Math.min(prev + 0.1, 5))}
               className="p-2.5 text-gray-400 hover:text-white hover:bg-white/10 rounded-xl transition-all"
@@ -2717,7 +2795,7 @@ ${children.map(el => {
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
           className="flex absolute top-6 z-[3000] gap-3"
         >
-          <div className="flex gap-2 items-center">
+          <div className="flex items-center gap-2">
             <button 
               onClick={() => setShowLivePreview(true)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-blue-600 border-blue-500 text-white hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20"
@@ -2738,10 +2816,10 @@ ${children.map(el => {
             <button 
               onClick={handleExportCode}
               disabled={isSubmitting}
-              className="flex gap-2 items-center px-4 py-2 font-medium text-white bg-blue-600 rounded-xl shadow-lg transition-all hover:bg-blue-500 shadow-blue-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 font-medium text-white transition-all bg-blue-600 shadow-lg rounded-xl hover:bg-blue-500 shadow-blue-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
-                <div className="w-4 h-4 rounded-full border-2 animate-spin border-white/20 border-t-white" />
+                <div className="w-4 h-4 border-2 rounded-full animate-spin border-white/20 border-t-white" />
               ) : copied ? (
                 <Check size={18} />
               ) : (
@@ -2761,14 +2839,14 @@ ${children.map(el => {
               exit={{ opacity: 0, y: 20, scale: 0.9 }}
               className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-4 px-6 py-3 bg-gray-900 border border-white/10 rounded-2xl shadow-2xl"
             >
-              <div className="flex gap-2 items-center text-sm text-gray-300">
+              <div className="flex items-center gap-2 text-sm text-gray-300">
                 <Trash2 size={16} className="text-red-400" />
                 <span>Item deleted</span>
               </div>
               <div className="w-px h-4 bg-gray-700" />
               <button
                 onClick={undo}
-                className="flex gap-2 items-center text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
+                className="flex items-center gap-2 text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
               >
                 <ArrowLeft size={16} />
                 Undo
@@ -2812,7 +2890,7 @@ ${children.map(el => {
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Copy size={14} />
               Duplicate
@@ -2826,7 +2904,7 @@ ${children.map(el => {
                 }
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? <Unlock size={14} /> : <Lock size={14} />}
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? 'Unlock' : 'Lock'}
@@ -2841,7 +2919,7 @@ ${children.map(el => {
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} />
               Bring to Front
@@ -2855,7 +2933,7 @@ ${children.map(el => {
                 });
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
             >
               <Layers size={14} className="rotate-180" />
               Send to Back
@@ -2866,7 +2944,7 @@ ${children.map(el => {
                 deleteElement(contextMenu.elementId);
                 setContextMenu(null);
               }}
-              className="flex gap-3 items-center px-3 py-2 w-full text-xs text-red-400 transition-colors hover:bg-red-500 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-red-400 transition-colors hover:bg-red-500 hover:text-white"
             >
               <Trash2 size={14} />
               Delete

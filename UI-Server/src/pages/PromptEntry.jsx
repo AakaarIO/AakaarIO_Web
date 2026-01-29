@@ -1,3 +1,4 @@
+
 /**
  * PromptEntry.jsx
  * ----------------------------------------
@@ -369,18 +370,63 @@ export default function PromptEntry() {
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [activeTab, setActiveTab] = useState("prompt");
   const [darkMode, setDarkMode] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (prompt.trim()) {
+      setIsLoading(true);
+      setError("");
+
       try {
+        const token = localStorage.getItem('authToken');
+        const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+        
+        const response = await fetch(`${baseUrl}/api/design/generate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ 
+            prompt: prompt.trim(),
+            template: selectedTemplate 
+          }),
+        });
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            navigate('/login');
+            return;
+          }
+          throw new Error('Failed to generate design. Please try again.');
+        }
+
+        const data = await response.json();
+
+        // --- ROBUST DATA HANDLING ---
+        let generatedElements = [];
+        if (data.elements && Array.isArray(data.elements)) {
+          generatedElements = data.elements;
+        } else if (Array.isArray(data)) {
+          generatedElements = data;
+        } else if (data.data && Array.isArray(data.data)) {
+          generatedElements = data.data;
+        }
+
         // Use replace to prevent going back to prompt entry during generation
         navigate("/editor", {
-          state: { prompt: prompt.trim(), template: selectedTemplate },
+          state: { 
+            prompt: prompt.trim(), 
+            template: selectedTemplate,
+            generatedElements: generatedElements // Pass the generated elements to the editor
+          },
           replace: true
         });
-      } catch {
-        // Error is handled by UI or ignored if it's a simple navigation failure
+      } catch (err) {
+        setError(err.message || "An error occurred during generation.");
+        setIsLoading(false);
       }
     }
   };
@@ -551,29 +597,43 @@ export default function PromptEntry() {
                 {/* Prompt Input */}
                 <div className="relative max-w-2xl mx-auto">
                   <div className="p-2 border border-gray-200 shadow-lg rounded-2xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
-                    <textarea
-                      value={prompt}
-                      onChange={(e) => {
-                        setPrompt(e.target.value);
-                        setSelectedTemplate(null);
-                      }}
-                      onKeyDown={handleKeyDown}
-                      placeholder="e.g., A modern landing page for a fitness app with a hero section, feature cards, and a pricing table..."
-                      className="w-full min-h-[140px] bg-transparent border-0 resize-none text-base placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-0 p-4 text-gray-900 dark:text-white"
-                      aria-label="Describe your design idea"
-                    />
-                    <div className="flex items-center justify-between px-2 pt-2">
+                    <div className="flex flex-col gap-4 p-4">
+                      {error && (
+                        <div className="px-4 py-2 text-sm font-medium text-red-500 border rounded-lg bg-red-500/10 border-red-500/20">
+                          {error}
+                        </div>
+                      )}
+                      <textarea
+                        value={prompt}
+                        onChange={(e) => {
+                          setPrompt(e.target.value);
+                          setSelectedTemplate(null);
+                        }}
+                        onKeyDown={handleKeyDown}
+                        placeholder="e.g., A modern landing page for a fitness app with a hero section, feature cards, and a pricing table..."
+                        className="w-full min-h-[140px] bg-transparent border-0 resize-none text-base placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-0 text-gray-900 dark:text-white"
+                        aria-label="Describe your design idea"
+                        disabled={isLoading}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between px-4 pb-4">
                       <span className="text-xs text-gray-500 dark:text-gray-400">
                         Ctrl+Enter to continue (Shift+Enter for new line)
                       </span>
                       <button 
                         onClick={handleSubmit}
-                        disabled={!prompt.trim()}
-                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group"
+                        disabled={!prompt.trim() || isLoading}
+                        className="flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-cyan-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group min-w-[140px] justify-center"
                       >
-                        <SparklesIcon className="w-4 h-4" />
-                        Create Design
-                        <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                        {isLoading ? (
+                          <div className="w-5 h-5 border-2 rounded-full animate-spin border-white/30 border-t-white" />
+                        ) : (
+                          <>
+                            <SparklesIcon className="w-4 h-4" />
+                            Create Design
+                            <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>

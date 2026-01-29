@@ -1,3 +1,4 @@
+ 
 /**
  * Header.jsx
  * ----------------------------------------
@@ -8,7 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
 import { useNavigate, useLocation, Link } from 'react-router-dom'; // Import useNavigate
-import { Sparkles, Menu, X, ChevronDown } from 'lucide-react'; // Import icons
+import { Sparkles, Menu, X, ChevronDown, LogOut, User } from 'lucide-react'; // Import icons
 import Button from '../../ui/Button/Button.jsx';
 import { cn } from '../../../utils/utils'; // Import cn utility function
 
@@ -19,20 +20,70 @@ const FloatingHeader = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toolsDropdownOpen, setToolsDropdownOpen] = useState(false);
   const [templatesDropdownOpen, setTemplatesDropdownOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const headerRef = React.useRef(null);
 
   const isActive = (path) => location.pathname === path;
+
+  // Close all dropdowns when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (headerRef.current && !headerRef.current.contains(event.target)) {
+        setToolsDropdownOpen(false);
+        setTemplatesDropdownOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Close all dropdowns on route change
+  useEffect(() => {
+    setToolsDropdownOpen(false);
+    setTemplatesDropdownOpen(false);
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  // Check if user is logged in
+  useEffect(() => {
+    const token = localStorage.getItem('authToken');
+    setIsLoggedIn(!!token);
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('authToken');
+    setIsLoggedIn(false);
+    navigate('/');
+  };
 
   // Handle scroll effect
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
+      // If any dropdown is open, we avoid updating the scrolled state 
+      // to prevent unnecessary re-renders that might close the dropdowns
+      if (toolsDropdownOpen || templatesDropdownOpen || userMenuOpen || mobileMenuOpen) {
+        return;
+      }
+
+      const currentScrollY = window.scrollY;
+      const isScrolled = currentScrollY > 20;
+      
+      // Only update state if the scrolled status actually changed
+      setScrolled(prev => {
+        if (prev !== isScrolled) return isScrolled;
+        return prev;
+      });
     };
 
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [toolsDropdownOpen, templatesDropdownOpen, userMenuOpen, mobileMenuOpen]);
 
   return (
     <>
@@ -45,34 +96,35 @@ const FloatingHeader = () => {
       ============================================================== */}
 
       <motion.header
-        initial={{ y: -100, opacity: 10 }}
-        animate={{ y: 0, opacity: 2 }}
+        ref={headerRef}
+        initial={{ y: -100, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.6 }}
         className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-7xl"
       >
         <motion.div
           animate={{
-            backdropFilter: scrolled ? 'blur(8px)' : 'blur(10px)',
+            backdropFilter: scrolled ? 'blur(12px)' : 'blur(8px)',
           }}
-          className={`rounded-4xl border transition-all duration-300  ${
+          className={`rounded-4xl border transition-[background-color,border-color,box-shadow,transform] duration-500  ${
             scrolled
-              ? 'shadow-2xl bg-blue-500/20 border-blue-500/20'
+              ? 'shadow-2xl bg-gray-900/90 border-blue-500/30'
               : 'shadow-lg bg-gray-900/80 border-gray-600/30'
           }`}
         >
-          <div className="flex justify-between items-center px-10 py-5">
+          <div className="flex items-center justify-between px-10 py-5">
             
             {/* ----------------------------------------------------------
                 Brand Logo & Name
             ---------------------------------------------------------- */}
             
-            <Link to="/" className="flex gap-3 items-center group">
-              <div className="flex justify-center items-center w-12 h-12 bg-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
-                <Sparkles className="w-7 h-7 text-white" />
+            <Link to="/" className="flex items-center gap-3 group">
+              <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
+                <Sparkles className="text-white w-7 h-7" />
               </div>
               <span className="text-2xl font-bold">
                 <span className="text-white">aakaar</span>
-                <span className="text-blue-500 text-3xl">
+                <span className="text-3xl text-blue-500">
                   IO
                 </span>
               </span>
@@ -82,7 +134,7 @@ const FloatingHeader = () => {
                 Desktop Navigation
             ---------------------------------------------------------- */}
             
-            <nav className="hidden gap-3 items-center lg:flex">
+            <nav className="items-center hidden gap-3 lg:flex">
               <motion.div
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
@@ -96,7 +148,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Features</span>
                 </Link>
               </motion.div>
@@ -117,8 +169,8 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
-                  <span className="flex relative gap-2 items-center">
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="relative flex items-center gap-2">
                     Tools
                     <motion.div
                       animate={{ rotate: toolsDropdownOpen ? 180 : 0 }}
@@ -132,10 +184,11 @@ const FloatingHeader = () => {
                 <AnimatePresence>
                   {toolsDropdownOpen && (
                     <motion.div
+                      key="tools-dropdown"
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="overflow-hidden absolute left-0 top-full mt-3 w-56 rounded-xl border shadow-2xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -144,7 +197,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           AI Editor
                         </motion.button>
@@ -154,7 +207,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           Code Generator
                         </motion.button>
@@ -164,7 +217,7 @@ const FloatingHeader = () => {
                             setToolsDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           Design System
                         </motion.button>
@@ -190,8 +243,8 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
-                  <span className="flex relative gap-2 items-center">
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="relative flex items-center gap-2">
                     Templates
                     <motion.div
                       animate={{ rotate: templatesDropdownOpen ? 180 : 0 }}
@@ -205,10 +258,11 @@ const FloatingHeader = () => {
                 <AnimatePresence>
                   {templatesDropdownOpen && (
                     <motion.div
+                      key="templates-dropdown"
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="overflow-hidden absolute left-0 top-full mt-3 w-56 rounded-xl border shadow-2xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -217,7 +271,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           SaaS Templates
                         </motion.button>
@@ -227,7 +281,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           E-commerce
                         </motion.button>
@@ -237,7 +291,7 @@ const FloatingHeader = () => {
                             setTemplatesDropdownOpen(false);
                           }}
                           whileHover={{ x: 4, color: '#ffffff', backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                          className="px-5 py-3 w-full text-base text-left text-gray-300 transition-all"
+                          className="w-full px-5 py-3 text-base text-left text-gray-300 transition-all"
                         >
                           Portfolio
                         </motion.button>
@@ -260,7 +314,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Pricing</span>
                 </Link>
               </motion.div>
@@ -278,7 +332,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 bg-gradient-to-r opacity-0 transition-opacity duration-500 from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Gallery</span>
                 </Link>
               </motion.div>
@@ -288,33 +342,86 @@ const FloatingHeader = () => {
                 Action Buttons
             ---------------------------------------------------------- */}
             
-            <div className="hidden gap-4 items-center lg:flex">
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Button
-                  onClick={() => navigate('/login')}
-                  variant="glass"
-                  size="default"
-                  className="px-7 py-3 text-base font-semibold rounded-2xl"
-                >
-                  Sign In
-                </Button>
-              </motion.div>
-              <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-              >
-                <Button
-                  onClick={() => navigate('/prompt-entry')}
-                  variant="hero"
-                  size="default"
-                  className="px-7 py-3 text-base font-semibold rounded-2xl"
-                >
-                  Get Started
-                </Button>
-              </motion.div>
+            <div className="items-center hidden gap-4 lg:flex">
+              {isLoggedIn ? (
+                // User is logged in - show user icon and logout
+                <div className="relative">
+                  <motion.button
+                    onClick={() => setUserMenuOpen(!userMenuOpen)}
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    className="flex items-center justify-center w-12 h-12 text-white transition-all bg-blue-500 rounded-full shadow-lg hover:bg-blue-600"
+                    title="User Menu"
+                  >
+                    <User className="w-6 h-6" />
+                  </motion.button>
+                  
+                  <AnimatePresence>
+                    {userMenuOpen && (
+                      <motion.div
+                        key="user-menu-dropdown"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
+                        className="absolute right-0 w-48 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                      >
+                        <div className="py-2">
+                          <motion.button
+                            onClick={() => {
+                              navigate('/editor');
+                              setUserMenuOpen(false);
+                            }}
+                            whileHover={{ x: 4, backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                            className="flex items-center w-full gap-2 px-5 py-3 text-base text-left text-gray-300 transition-all"
+                          >
+                            <Sparkles className="w-4 h-4" />
+                            Open Canvas
+                          </motion.button>
+                          <div className="my-2 border-t border-gray-700/50" />
+                          <motion.button
+                            onClick={handleLogout}
+                            whileHover={{ x: 4, backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                            className="flex items-center w-full gap-2 px-5 py-3 text-base text-left text-red-400 transition-all"
+                          >
+                            <LogOut className="w-4 h-4" />
+                            Sign Out
+                          </motion.button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ) : (
+                // User is not logged in - show sign in and get started buttons
+                <>
+                  <motion.div
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Button
+                      onClick={() => navigate('/login')}
+                      variant="glass"
+                      size="default"
+                      className="py-3 text-base font-semibold px-7 rounded-2xl"
+                    >
+                      Sign In
+                    </Button>
+                  </motion.div>
+                  <motion.div
+                    whileHover={{ scale: 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Button
+                      onClick={() => navigate('/signup')}
+                      variant="hero"
+                      size="default"
+                      className="py-3 text-base font-semibold px-7 rounded-2xl"
+                    >
+                      Get Started
+                    </Button>
+                  </motion.div>
+                </>
+              )}
             </div>
 
             {/* ----------------------------------------------------------

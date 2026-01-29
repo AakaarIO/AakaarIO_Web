@@ -124,7 +124,7 @@ export default function SignUpPage() {
       }
 
       // Redirect to dashboard or onboarding
-      navigate('/dashboard');
+      navigate('/editor');
     } catch (error) {
       setError(error.message || 'An unexpected error occurred. Please try again.');
     } finally {
@@ -168,20 +168,20 @@ export default function SignUpPage() {
       transition={{ duration: 0.3 }}
       className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
     >
-      <main className="flex flex-grow justify-center items-center p-6">
-        <div className="grid gap-12 items-center w-full max-w-6xl md:grid-cols-2">
+      <main className="flex items-center justify-center flex-grow p-6">
+        <div className="grid items-center w-full max-w-6xl gap-12 md:grid-cols-2">
           
         {/* ------------------------------------------------------------------
             LEFT SECTION
         ------------------------------------------------------------------ */}
         
-        <div className="flex flex-col justify-center items-center space-y-16">
-          <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
+        <div className="flex flex-col items-center justify-center space-y-16">
+          <div className="relative flex items-center justify-center w-full max-w-md aspect-square">
             <div className="relative w-[400px] h-[400px] flex items-center justify-center">
               <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 rounded-full opacity-10 blur-[80px] animate-pulse" />
               <div className="absolute inset-8 from-blue-500 via-blue-500 to-cyan-400 rounded-full opacity-15 blur-[50px] bg-gradient-conic" />
 
-              <div className="flex relative justify-center items-center w-full h-full">
+              <div className="relative flex items-center justify-center w-full h-full">
                 <div className="relative w-[320px] h-[320px]">
                   {/* Outer Rings */}
                     {[...Array(24)].map((_, i) => (
@@ -211,9 +211,9 @@ export default function SignUpPage() {
                     />
                   ))}
 
-                  <div className="flex absolute inset-0 z-0 justify-center items-center">
-                    <div className="absolute w-48 h-48 bg-gradient-to-br rounded-full opacity-60 blur-3xl from-blue-400/40 via-blue-500/40 to-cyan-400/40" />
-                    <div className="absolute w-24 h-24 bg-gradient-to-br from-blue-300 via-blue-300 to-cyan-400 rounded-full opacity-80 blur-xl" />
+                  <div className="absolute inset-0 z-0 flex items-center justify-center">
+                    <div className="absolute w-48 h-48 rounded-full bg-gradient-to-br opacity-60 blur-3xl from-blue-400/40 via-blue-500/40 to-cyan-400/40" />
+                    <div className="absolute w-24 h-24 rounded-full bg-gradient-to-br from-blue-300 via-blue-300 to-cyan-400 opacity-80 blur-xl" />
                     
                     {/* Central Logo */}
                     <motion.div
@@ -230,7 +230,7 @@ export default function SignUpPage() {
                         },
                         opacity: { duration: 0.8 }
                       }}
-                      className="flex relative z-10 justify-center items-center"
+                      className="relative z-10 flex items-center justify-center"
                     >
                       <div className="absolute inset-0 bg-blue-500 rounded-2xl opacity-40 blur-2xl animate-pulse" />
                       <div className="relative flex justify-center items-center w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-[0_0_40px_rgba(59,130,246,0.6)] border border-blue-400/30">
@@ -251,7 +251,7 @@ export default function SignUpPage() {
                     return (
                       <motion.div
                         key={`${logo.name}-${logo.group}`}
-                        className="flex absolute inset-0 justify-center items-center pointer-events-none"
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none"
                         initial={{ rotate: angleOffset }}
                         animate={{
                           rotate: angleOffset + (360 * settings.direction),
@@ -275,12 +275,12 @@ export default function SignUpPage() {
                               repeat: Infinity,
                               ease: "linear"
                             }}
-                            className="flex overflow-hidden justify-center items-center w-12 h-12 rounded-2xl border shadow-2xl backdrop-blur-md transition-all bg-gray-900/90 border-white/20 group/logo"
+                            className="flex items-center justify-center w-12 h-12 overflow-hidden transition-all border shadow-2xl rounded-2xl backdrop-blur-md bg-gray-900/90 border-white/20 group/logo"
                           >
                             <img
                               src={logo.url}
                               alt={logo.name}
-                              className="object-contain w-7 h-7 transition-transform group-hover/logo:scale-110"
+                              className="object-contain transition-transform w-7 h-7 group-hover/logo:scale-110"
                               onError={(e) => {
                                 e.target.style.display = 'none';
                                 e.target.parentElement.innerHTML = `<span class="text-xs font-bold text-blue-400">${logo.name.substring(0, 2)}</span>`;
@@ -300,7 +300,7 @@ export default function SignUpPage() {
             <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-blue-500 to-cyan-500 drop-shadow-lg md:text-5xl">
               Create Without Limits
             </h1>
-            <p className="mx-auto max-w-md text-lg leading-relaxed text-gray-400">
+            <p className="max-w-md mx-auto text-lg leading-relaxed text-gray-400">
               Build the future. Join our community of creators.
             </p>
           </div>
@@ -309,13 +309,13 @@ export default function SignUpPage() {
         {/* ------------------------------------------------------------------
             RIGHT SECTION
         ------------------------------------------------------------------ */}
-        <div className="mx-auto w-full max-w-md">
-          <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
+        <div className="w-full max-w-md mx-auto">
+          <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-5 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
-              <div className="flex justify-center items-center w-12 h-12 bg-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
-                <Sparkles className="w-7 h-7 text-white" />
+            <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+              <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
+                <Sparkles className="text-white w-7 h-7" />
               </div>
               <span className="text-2xl font-bold">
                 <span className="text-white">aakaar</span>
@@ -338,8 +338,8 @@ export default function SignUpPage() {
             {/* Error Message Section (Only for API Errors) */}
             {error && !invalidFields.length && (
               <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/20 border-red-500 animate-in fade-in slide-in-from-top-2 shadow-[0_0_15px_rgba(239,68,68,0.2)]">
-                <div className="flex gap-3 items-center">
-                  <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full shadow-lg shadow-red-500/50">
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-6 h-6 bg-red-500 rounded-full shadow-lg shadow-red-500/50">
                     <span className="text-xs font-black text-white">!</span>
                   </div>
                   <p className="text-sm font-bold tracking-wide text-red-500 uppercase">{error}</p>
@@ -410,7 +410,7 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
+                    className="absolute text-gray-500 transition-colors -translate-y-1/2 right-4 top-1/2 hover:text-gray-300"
                   >
                     {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -419,7 +419,7 @@ export default function SignUpPage() {
                 {/* Password Strength Meter */}
                 {formData.password && (
                   <div className="mt-2 space-y-1.5">
-                    <div className="flex justify-between items-center px-1">
+                    <div className="flex items-center justify-between px-1">
                       <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
                         Security Strength
                       </span>
@@ -427,7 +427,7 @@ export default function SignUpPage() {
                         {getStrengthLabel(strengthScore)}
                       </span>
                     </div>
-                    <div className="flex overflow-hidden gap-1 w-full h-1 bg-gray-800 rounded-full">
+                    <div className="flex w-full h-1 gap-1 overflow-hidden bg-gray-800 rounded-full">
                       {[...Array(5)].map((_, i) => (
                         <div
                           key={i}
@@ -461,7 +461,7 @@ export default function SignUpPage() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
+                    className="absolute text-gray-500 transition-colors -translate-y-1/2 right-4 top-1/2 hover:text-gray-300"
                   >
                     {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                   </button>
@@ -469,7 +469,7 @@ export default function SignUpPage() {
               </div>
 
               {/* Terms & Conditions */}
-              <div className="flex gap-2 items-start">
+              <div className="flex items-start gap-2">
                 <input
                   type="checkbox"
                   checked={agreeToTerms}
@@ -504,7 +504,7 @@ export default function SignUpPage() {
                 className="w-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:brightness-110 text-white font-semibold py-3.5 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
-                  <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
+                  <div className="w-6 h-6 border-2 rounded-full animate-spin border-white/30 border-t-white" />
                 ) : (
                   <>
                     Create Account

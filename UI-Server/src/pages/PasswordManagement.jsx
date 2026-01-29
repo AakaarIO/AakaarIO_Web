@@ -1,3 +1,4 @@
+
 /**
  * PasswordManagement.jsx
  * ------------------------------------------------------------------
@@ -12,7 +13,7 @@
  */
 
 import React, { useState } from 'react';
-import { Eye, EyeOff, ArrowRight, ShieldCheck, Lock, User, KeyRound, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
@@ -27,10 +28,10 @@ export default function PasswordManagement() {
   ------------------------------------------------------------------ */
 
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [userId, setUserId] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [twoFACode, setTwoFACode] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -44,7 +45,6 @@ export default function PasswordManagement() {
     if (field === 'userId') setUserId(value);
     if (field === 'newPassword') setNewPassword(value);
     if (field === 'confirmPassword') setConfirmPassword(value);
-    if (field === 'twoFACode') setTwoFACode(value.replace(/\D/g, ''));
     
     // Remove field from invalidFields when user starts typing
     if (invalidFields.includes(field)) {
@@ -61,7 +61,6 @@ export default function PasswordManagement() {
     if (!userId) newInvalidFields.push('userId');
     if (!newPassword) newInvalidFields.push('newPassword');
     if (!confirmPassword) newInvalidFields.push('confirmPassword');
-    if (!twoFACode) newInvalidFields.push('twoFACode');
 
     if (newInvalidFields.length > 0) {
       setInvalidFields(newInvalidFields);
@@ -85,7 +84,6 @@ export default function PasswordManagement() {
       const formData = new FormData();
       formData.append('userId', userId);
       formData.append('newPassword', newPassword);
-      formData.append('twoFACode', twoFACode);
 
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${endpoint}`, {
         method: 'POST',
@@ -110,9 +108,33 @@ export default function PasswordManagement() {
     }
   };
 
-  /* ------------------------------------------------------------------
-     Render
-  ------------------------------------------------------------------ */
+  /* ----------------------------- Render ----------------------------- */
+  const frameworkLogos = [
+    { name: 'React', url: 'https://cdn.simpleicons.org/react/61DAFB', link: 'https://react.dev', group: 0 },
+    { name: 'Tailwind', url: 'https://cdn.simpleicons.org/tailwindcss/06B6D4', link: 'https://tailwindcss.com', group: 1 },
+    { name: 'TypeScript', url: 'https://cdn.simpleicons.org/typescript/3178C6', link: 'https://www.typescriptlang.org', group: 2 },
+    { name: 'MongoDB', url: 'https://cdn.simpleicons.org/mongodb/47A248', link: 'https://www.mongodb.com', group: 0 },
+    { name: 'Node.js', url: 'https://cdn.simpleicons.org/nodedotjs/339933', link: 'https://nodejs.org', group: 1 },
+    { name: 'OpenAI', url: 'https://cdn.simpleicons.org/openai/FFFFFF', link: 'https://openai.com', group: 2 },
+    { name: 'Next.js', url: 'https://cdn.simpleicons.org/nextdotjs/FFFFFF', link: 'https://nextjs.org', group: 0 },
+    { name: 'Vite', url: 'https://cdn.simpleicons.org/vite/646CFF', link: 'https://vitejs.dev', group: 1 },
+    { name: 'Framer', url: 'https://cdn.simpleicons.org/framer/0055FF', link: 'https://www.framer.com/motion/', group: 2 },
+    { name: 'GitHub', url: 'https://cdn.simpleicons.org/github/FFFFFF', link: 'https://github.com', group: 0 },
+    { name: 'Vercel', url: 'https://cdn.simpleicons.org/vercel/FFFFFF', link: 'https://vercel.com', group: 1 },
+    { name: 'Docker', url: 'https://cdn.simpleicons.org/docker/2496ED', link: 'https://www.docker.com', group: 2 },
+    { name: 'Python', url: 'https://cdn.simpleicons.org/python/3776AB', link: 'https://www.python.org', group: 0 },
+    { name: 'PostgreSQL', url: 'https://cdn.simpleicons.org/postgresql/4169E1', link: 'https://www.postgresql.org', group: 1 },
+    { name: 'Redux', url: 'https://cdn.simpleicons.org/redux/764ABC', link: 'https://redux.js.org', group: 2 },
+    { name: 'JavaScript', url: 'https://cdn.simpleicons.org/javascript/F7DF1E', link: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript', group: 0 },
+    { name: 'Firebase', url: 'https://cdn.simpleicons.org/firebase/FFCA28', link: 'https://firebase.google.com', group: 1 },
+    { name: 'AWS', url: 'https://cdn.simpleicons.org/amazonaws/FFFFFF', link: 'https://aws.amazon.com', group: 2 },
+  ];
+
+  const groupSettings = [
+    { radius: 120, duration: 25, direction: 1 },  // Inner
+    { radius: 170, duration: 35, direction: -1 }, // Middle
+    { radius: 220, duration: 45, direction: 1 },  // Outer
+  ];
 
   return (
     <motion.div
@@ -120,85 +142,156 @@ export default function PasswordManagement() {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.3 }}
-      className={`min-h-screen flex flex-col ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+      className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
     >
-      <main className="flex flex-grow justify-center items-center p-4 py-24">
-        <div className="grid gap-8 items-center w-full max-w-6xl md:grid-cols-2">
+      <main className="flex items-center justify-center flex-grow p-6">
+        <div className="grid items-center w-full max-w-6xl gap-12 md:grid-cols-2">
+          
+        {/* ------------------------------------------------------------------
+            LEFT SECTION
+        ------------------------------------------------------------------ */}
+        
+        <div className="flex flex-col items-center justify-center space-y-16">
+          <div className="relative flex items-center justify-center w-full max-w-md aspect-square">
+            <div className="relative w-[400px] h-[400px] flex items-center justify-center">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-400 rounded-full opacity-10 blur-[80px] animate-pulse" />
+              <div className="absolute inset-8 from-blue-500 via-blue-500 to-cyan-400 rounded-full opacity-15 blur-[50px] bg-gradient-conic" />
 
-          {/* ==============================================================
-              LEFT SECTION — Brand Visual / Messaging
-          ============================================================== */}
-          <div className="flex flex-col justify-center items-center space-y-8">
-            <div className="flex relative justify-center items-center w-full max-w-md aspect-square">
-
-              {/* Animated Sphere */}
-              <div className="relative w-96 h-96">
-                <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-500 to-cyan-500 rounded-full opacity-20 blur-3xl animate-pulse" />
-                <div className="absolute inset-8 from-blue-500 via-blue-400 to-cyan-500 rounded-full opacity-30 blur-2xl bg-gradient-conic" />
-
-                {/* Central Sphere */}
-                <div className="flex absolute inset-0 justify-center items-center">
-                  <div className="relative w-80 h-80">
-
-                    {/* Outer Rings */}
-                    {[...Array(8)].map((_, i) => (
-                      <div
+              <div className="relative flex items-center justify-center w-full h-full">
+                <div className="relative w-[320px] h-[320px]">
+                  {/* Outer Rings */}
+                    {[...Array(24)].map((_, i) => (
+                      <motion.div
                         key={i}
-                        className="absolute inset-0 rounded-full border-2 border-blue-400/30"
+                        className="absolute inset-0 rounded-full border-[1.5px] border-blue-400/30"
                         style={{
-                          transform: `scale(${1 - i * 0.12}) rotateX(${i * 15}deg) rotateY(${i * 10}deg)`,
-                          borderColor: `rgba(${59 + i * 10}, ${130 + i * 20}, ${246 - i * 10}, ${0.3 - i * 0.03})`,
+                          borderColor: `rgba(${30 + i * 5}, ${160 + i * 2}, ${255}, ${0.4 - i * 0.01})`,
+                          scale: 1.5 - i * 0.04,
                         }}
-                      />
-                    ))}
+                      animate={{
+                        rotateZ: i % 2 === 0 ? 360 : -360,
+                        opacity: [0.3, 0.5, 0.3],
+                      }}
+                      transition={{
+                        rotateZ: {
+                          duration: 40 + (i * 2),
+                          repeat: Infinity,
+                          ease: "linear"
+                        },
+                        opacity: {
+                          duration: 4 + (i * 0.2),
+                          repeat: Infinity,
+                          ease: "easeInOut"
+                        }
+                      }}
+                    />
+                  ))}
 
-                    {/* Inner Glow */}
-                    <div className="flex absolute inset-0 justify-center items-center">
-                      <div className="w-32 h-32 bg-gradient-to-br from-cyan-300 via-blue-300 to-blue-400 rounded-full opacity-80 blur-xl" />
-                      <div className="absolute w-20 h-20 bg-white rounded-full opacity-60 blur-md" />
-                    </div>
-
-                    {/* Spiral Particles */}
-                    {[...Array(12)].map((_, i) => (
-                      <div
-                        key={`particle-${i}`}
-                        className="absolute w-2 h-2 bg-blue-400 rounded-full opacity-60"
-                        style={{
-                          top: '50%',
-                          left: '50%',
-                          transform: `rotate(${i * 30}deg) translateX(${100 + Math.sin(i) * 20}px)`,
-                          animation: `float ${3 + i * 0.2}s ease-in-out infinite`,
-                        }}
-                      />
-                    ))}
+                  <div className="absolute inset-0 z-0 flex items-center justify-center">
+                    <div className="absolute w-48 h-48 rounded-full bg-gradient-to-br opacity-60 blur-3xl from-blue-400/40 via-blue-500/40 to-cyan-400/40" />
+                    <div className="absolute w-24 h-24 rounded-full bg-gradient-to-br from-blue-300 via-blue-300 to-cyan-400 opacity-80 blur-xl" />
+                    
+                    {/* Central Logo */}
+                    <motion.div
+                      initial={{ scale: 0.8, opacity: 0 }}
+                      animate={{ 
+                        scale: [1, 1.05, 1],
+                        opacity: 1 
+                      }}
+                      transition={{ 
+                        scale: {
+                          duration: 4,
+                          repeat: Infinity,
+                          ease: "easeInOut"
+                        },
+                        opacity: { duration: 0.8 }
+                      }}
+                      className="relative z-10 flex items-center justify-center"
+                    >
+                      <div className="absolute inset-0 bg-blue-500 rounded-2xl opacity-40 blur-2xl animate-pulse" />
+                      <div className="relative flex justify-center items-center w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl shadow-[0_0_40px_rgba(59,130,246,0.6)] border border-blue-400/30">
+                        <Sparkles className="w-9 h-9 text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.8)]" />
+                      </div>
+                    </motion.div>
                   </div>
+
+                  {/* Orbiting Logos */}
+                  {frameworkLogos.map((logo) => {
+                    const settings = groupSettings[logo.group];
+                    const groupLogos = frameworkLogos.filter(l => l.group === logo.group);
+                    const indexInGroup = groupLogos.findIndex(l => l.name === logo.name);
+                    // Stagger the starting position based on group to prevent vertical alignment
+                    const orbitStagger = logo.group * 45; 
+                    const angleOffset = (360 / groupLogos.length) * indexInGroup + orbitStagger;
+                    
+                    return (
+                      <motion.div
+                        key={`${logo.name}-${logo.group}`}
+                        className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                        initial={{ rotate: angleOffset }}
+                        animate={{
+                          rotate: angleOffset + (360 * settings.direction),
+                        }}
+                        transition={{
+                          duration: settings.duration,
+                          repeat: Infinity,
+                          ease: "linear"
+                        }}
+                      >
+                        <div className="z-50 pointer-events-auto">
+                          <motion.div
+                            style={{
+                              translateX: settings.radius,
+                            }}
+                            animate={{
+                              rotate: -(angleOffset + (360 * settings.direction)), // Counter-rotate to stay upright
+                            }}
+                            transition={{
+                              duration: settings.duration,
+                              repeat: Infinity,
+                              ease: "linear"
+                            }}
+                            className="flex items-center justify-center w-12 h-12 overflow-hidden transition-all border shadow-2xl rounded-2xl backdrop-blur-md bg-gray-900/90 border-white/20 group/logo"
+                          >
+                            <img
+                              src={logo.url}
+                              alt={logo.name}
+                              className="object-contain transition-transform w-7 h-7 group-hover/logo:scale-110"
+                              onError={(e) => {
+                                e.target.style.display = 'none';
+                                e.target.parentElement.innerHTML = `<span class="text-xs font-bold text-blue-400">${logo.name.substring(0, 2)}</span>`;
+                              }}
+                            />
+                          </motion.div>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-
-            {/* Brand Copy */}
-            <div className="space-y-4 text-center">
-              <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-blue-500 to-cyan-500 drop-shadow-lg md:text-5xl">
-                {isForgotPassword ? 'Secure Recovery' : 'Enhance Security'}
-              </h1>
-              <p className="mx-auto max-w-md text-lg text-gray-400">
-                {isForgotPassword 
-                  ? 'We use multi-layered encryption to ensure your account remains under your control.' 
-                  : 'Keeping your credentials fresh is the first line of defense in the digital canvas.'}
-              </p>
-            </div>
           </div>
+
+          <div className="space-y-4 text-center">
+            <h1 className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-blue-500 to-cyan-500 drop-shadow-lg md:text-5xl">
+              Create Without Limits
+            </h1>
+            <p className="max-w-md mx-auto text-lg leading-relaxed text-gray-400">
+              Build the future. Join our community of creators.
+            </p>
+          </div>
+        </div>
 
           {/* ==============================================================
               RIGHT SECTION — Form
           ============================================================== */}
-          <div className="mx-auto w-full max-w-md">
-            <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-8 border border-gray-800/50 shadow-2xl">
+          <div className="w-full max-w-md mx-auto">
+            <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-6 border border-gray-800/50 shadow-2xl">
 
               {/* Logo */}
-              <div className="flex gap-3 items-center mb-8 cursor-pointer group" onClick={() => navigate('/')}>
-                <div className="flex justify-center items-center w-12 h-12 bg-blue-500 rounded-2xl shadow-lg transition-transform group-hover:scale-110">
-                  <Sparkles className="w-7 h-7 text-white" />
+              <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+                <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
+                  <Sparkles className="text-white w-7 h-7" />
                 </div>
                 <span className="text-2xl font-bold">
                   <span className="text-white">Aakaar</span>
@@ -223,8 +316,8 @@ export default function PasswordManagement() {
               {/* Feedback Messages */}
               {error && !invalidFields.length && (
                 <div className="p-4 mb-6 rounded-xl border duration-300 bg-red-500/20 border-red-500 animate-in fade-in slide-in-from-top-2 shadow-[0_0_15px_rgba(239,68,68,0.2)]">
-                  <div className="flex gap-3 items-center">
-                    <div className="flex justify-center items-center w-6 h-6 bg-red-500 rounded-full shadow-lg shadow-red-500/50">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-center w-6 h-6 bg-red-500 rounded-full shadow-lg shadow-red-500/50">
                       <span className="text-xs font-black text-white">!</span>
                     </div>
                     <p className="text-sm font-bold tracking-wide text-red-500 uppercase">{error}</p>
@@ -234,8 +327,8 @@ export default function PasswordManagement() {
 
               {success && (
                 <div className="p-4 mb-6 rounded-xl border duration-300 bg-green-500/20 border-green-500 animate-in fade-in slide-in-from-top-2 shadow-[0_0_15px_rgba(34,197,94,0.2)]">
-                  <div className="flex gap-3 items-center">
-                    <div className="flex justify-center items-center w-6 h-6 bg-green-500 rounded-full shadow-lg shadow-green-500/50">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center justify-center w-6 h-6 bg-green-500 rounded-full shadow-lg shadow-green-500/50">
                       <ShieldCheck className="w-4 h-4 text-white" />
                     </div>
                     <p className="text-sm font-bold tracking-wide text-green-500 uppercase">{success}</p>
@@ -244,27 +337,24 @@ export default function PasswordManagement() {
               )}
 
               {/* Form */}
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-5">
                 
-                {/* User ID */}
+                {/* User ID / Email */}
                 <div>
                   <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
                     User ID / Email
                   </label>
-                  <div className="relative">
-                    <User className="absolute left-4 top-1/2 text-gray-500 -translate-y-1/2" size={20} />
-                    <input
-                      type="text"
-                      value={userId}
-                      onChange={(e) => handleInputChange('userId', e.target.value)}
-                      placeholder="creator@aakaar.io"
-                      className={`w-full bg-[#0d0d0d] border rounded-xl pl-12 pr-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
-                        invalidFields.includes('userId') 
-                          ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
-                          : 'border-gray-700 focus:border-blue-500'
-                      }`}
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={userId}
+                    onChange={(e) => handleInputChange('userId', e.target.value)}
+                    placeholder="creator@aakaar.io"
+                    className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
+                      invalidFields.includes('userId') 
+                        ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
+                        : 'border-gray-700 focus:border-blue-500'
+                    }`}
+                  />
                 </div>
 
                 {/* New Password */}
@@ -273,13 +363,12 @@ export default function PasswordManagement() {
                     New Password
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-4 top-1/2 text-gray-500 -translate-y-1/2" size={20} />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={newPassword}
                       onChange={(e) => handleInputChange('newPassword', e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full bg-[#0d0d0d] border rounded-xl pl-12 pr-12 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
+                      className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 pr-12 ${
                         invalidFields.includes('newPassword') 
                           ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
                           : 'border-gray-700 focus:border-blue-500'
@@ -288,7 +377,7 @@ export default function PasswordManagement() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 text-gray-500 transition-colors -translate-y-1/2 hover:text-gray-300"
+                      className="absolute text-gray-500 transition-colors -translate-y-1/2 right-4 top-1/2 hover:text-gray-300"
                     >
                       {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                     </button>
@@ -301,40 +390,24 @@ export default function PasswordManagement() {
                     Confirm Password
                   </label>
                   <div className="relative">
-                    <ShieldCheck className="absolute left-4 top-1/2 text-gray-500 -translate-y-1/2" size={20} />
                     <input
-                      type={showPassword ? 'text' : 'password'}
+                      type={showConfirmPassword ? 'text' : 'password'}
                       value={confirmPassword}
                       onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full bg-[#0d0d0d] border rounded-xl pl-12 pr-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
+                      className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 pr-12 ${
                         invalidFields.includes('confirmPassword') 
                           ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
                           : 'border-gray-700 focus:border-blue-500'
                       }`}
                     />
-                  </div>
-                </div>
-
-                {/* 2FA Code */}
-                <div>
-                  <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
-                    2FA Code
-                  </label>
-                  <div className="relative">
-                    <KeyRound className="absolute left-4 top-1/2 text-gray-500 -translate-y-1/2" size={20} />
-                    <input
-                      type="text"
-                      maxLength="6"
-                      value={twoFACode}
-                      onChange={(e) => handleInputChange('twoFACode', e.target.value)}
-                      placeholder="000000"
-                      className={`w-full bg-[#0d0d0d] border rounded-xl pl-12 pr-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 tracking-widest ${
-                        invalidFields.includes('twoFACode') 
-                          ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
-                          : 'border-gray-700 focus:border-blue-500'
-                      }`}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute text-gray-500 transition-colors -translate-y-1/2 right-4 top-1/2 hover:text-gray-300"
+                    >
+                      {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    </button>
                   </div>
                 </div>
 
@@ -342,14 +415,14 @@ export default function PasswordManagement() {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-semibold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 transition-all hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed group"
+                  className="w-full bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:brightness-110 text-white font-semibold py-3.5 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isLoading ? (
-                    <div className="w-6 h-6 rounded-full border-2 animate-spin border-white/30 border-t-white" />
+                    <div className="w-6 h-6 border-2 rounded-full animate-spin border-white/30 border-t-white" />
                   ) : (
                     <>
                       {isForgotPassword ? 'Reset Password' : 'Update Password'}
-                      <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+                      <ArrowRight size={20} />
                     </>
                   )}
                 </button>
@@ -370,13 +443,7 @@ export default function PasswordManagement() {
         </div>
       </main>
 
-      {/* Decorative Background Elements */}
-      <div className="overflow-hidden fixed inset-0 pointer-events-none -z-10">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 rounded-full blur-[120px]"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-cyan-600/10 rounded-full blur-[120px]"></div>
-      </div>
-
-      {/* Animation Keyframes */}
+      {/* REQUIRED FOR PARTICLE ANIMATION */}
       <style>{`
         @keyframes float {
           0%, 100% {
