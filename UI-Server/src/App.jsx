@@ -6,12 +6,14 @@ import PromptEntry from './pages/PromptEntry/PromptEntry';
 import Editor from './pages/Editor'
 import './styles/App.css'
 import TwoFA from './pages/TwoFA';
+import Landingg from './components/Langingg';
 
 function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<Landingg />} />
+        {/* <Route path="/" element={<LandingPage />} /> */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
         <Route path="/prompt-entry" element={<PromptEntry />} />
