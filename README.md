@@ -10,6 +10,8 @@
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **AakaarIO** is a comprehensive full-stack platform that leverages cutting-edge AI models to generate, edit, and manage code projects. Built with modern web technologies, it provides an intuitive interface for developers to harness the power of AI in their development workflow.
+
+This platform is being developed keeping non-tech users in focus. We are trying to make the concept of web app/site building as easy as writing a message to your friend. No prior tech knowledge is required to use this platform. All you need is english to write/explain your idea to us.
 </p>
 
 
@@ -18,7 +20,7 @@
 ## 📑 Table of Contents
 - [✨ Key Features](#-key-features)
 - [🔮 Future Roadmap](#-future-roadmap)
-- [🏗️ Architecture & Tech Stack](#-architecture--tech-stack)
+- [🏗️ Architecture & Tech Stack](#-architecture-tech-stack)
 - [🚀 Quick Start Guide](#-quick-start-guide)
 - [🔧 Configuration](#-configuration)
 - [📚 API Reference](#-api-reference)
