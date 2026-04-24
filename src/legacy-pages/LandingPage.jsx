@@ -112,6 +112,38 @@ function useInView(threshold) {
   return [ref, inView];
 }
 
+function useWaitlistCounter() {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchCount = async () => {
+      try {
+        const response = await fetch('https://quiet-pup-summary.ngrok-free.app/api/emails');
+        if (response.ok) {
+          const data = await response.json();
+          if (isMounted && data.emails) {
+            setCount(data.emails.length);
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch waitlist count:', error);
+      }
+    };
+
+    fetchCount();
+    const interval = setInterval(fetchCount, 15000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  return count;
+}
+
 function useParallax(speed, currentY) {
   const ref = useRef(null);
   const offset = useRef(0);
@@ -360,24 +392,58 @@ function IconInstagram() {
 }
 
 // ── MODAL ─────────────────────────────────────────────────────────────────────
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const API_URL = "https://quiet-pup-summary.ngrok-free.app/api/save-email";
+
 function EarlyAccessModal({ isOpen, onClose }) {
   const [email, setEmail] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const overlayRef = useRef(null);
 
-  useEffect(() => { if (isOpen) { setEmail(""); setSubmitted(false); setLoading(false); } }, [isOpen]);
+  useEffect(() => { if (isOpen) { setEmail(""); setSubmitted(false); setLoading(false); setError(""); } }, [isOpen]);
   useEffect(() => {
     const handleKey = (e) => { if (e.key === "Escape") onClose(); };
     if (isOpen) window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [isOpen, onClose]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email) return;
+
+    // Client-side regex validation
+    if (!EMAIL_REGEX.test(email)) {
+      setError("Please enter a valid email address");
+      return;
+    }
+
     setLoading(true);
-    setTimeout(() => { setLoading(false); setSubmitted(true); }, 1400);
+    setError("");
+
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setSubmitted(true);
+      } else if (response.status === 409) {
+        setError(data.error || "This email is already registered.");
+      } else {
+        setError(data.error || "Failed to register. Please try again.");
+      }
+    } catch (err) {
+      console.error("Failed to connect to the server:", err);
+      setError("Failed to connect to the server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -408,10 +474,17 @@ function EarlyAccessModal({ isOpen, onClose }) {
                 Join thousands building the future with Aakaar.io. Be first in line — no spam, ever.
               </p>
               <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <input type="email" placeholder="your@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required
-                  style={{ width: "100%", padding: "13px 17px", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,140,0,0.18)", borderRadius: 12, fontSize: 12, color: "#fff", outline: "none", fontFamily: "'DM Mono',monospace", boxSizing: "border-box", transition: "border-color 0.3s,box-shadow 0.3s" }}
-                  onFocus={(e) => { e.target.style.borderColor = "rgba(255,140,0,0.5)"; e.target.style.boxShadow = "0 0 0 3px rgba(255,140,0,0.08)"; }}
-                  onBlur={(e) => { e.target.style.borderColor = "rgba(255,140,0,0.18)"; e.target.style.boxShadow = "none"; }} />
+                <input type="email" placeholder="your@email.com" value={email} onChange={(e) => { setEmail(e.target.value); if (error) setError(""); }} required
+                  style={{ width: "100%", padding: "13px 17px", background: "rgba(255,255,255,0.04)", border: `1px solid ${error ? "rgba(255,95,86,0.5)" : "rgba(255,140,0,0.18)"}`, borderRadius: 12, fontSize: 12, color: "#fff", outline: "none", fontFamily: "'DM Mono',monospace", boxSizing: "border-box", transition: "border-color 0.3s,box-shadow 0.3s" }}
+                  onFocus={(e) => { e.target.style.borderColor = error ? "rgba(255,95,86,0.8)" : "rgba(255,140,0,0.5)"; e.target.style.boxShadow = `0 0 0 3px ${error ? "rgba(255,95,86,0.08)" : "rgba(255,140,0,0.08)"}`; }}
+                  onBlur={(e) => { e.target.style.borderColor = error ? "rgba(255,95,86,0.5)" : "rgba(255,140,0,0.18)"; e.target.style.boxShadow = "none"; }} />
+
+                {error && (
+                  <div style={{ color: '#FF5F56', fontSize: 12, textAlign: 'center', background: 'rgba(255,95,86,0.05)', padding: '10px', borderRadius: 8, border: '1px solid rgba(255,95,86,0.2)', fontFamily: "'DM Mono',monospace" }}>
+                    {error}
+                  </div>
+                )}
+
                 <button type="submit" disabled={loading}
                   style={{ width: "100%", padding: "13px", background: loading ? "rgba(255,140,0,0.35)" : "linear-gradient(90deg,#FF8C00,#FF5500)", border: "none", borderRadius: 12, color: "#fff", fontSize: 12, fontWeight: 500, letterSpacing: "0.06em", fontFamily: "'DM Mono',monospace", cursor: loading ? "not-allowed" : "none", transition: "transform 0.3s,box-shadow 0.3s", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
                   onMouseEnter={(e) => { if (!loading) { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 14px 40px rgba(255,140,0,0.38)"; } }}
@@ -476,6 +549,7 @@ export default function LandingPage() {
   const scrollProgress = useScrollProgress(currentY);
   const { w } = useViewport();
   const isMobile = w < 640;
+  const waitlistCount = useWaitlistCounter();
   const isTablet = w < 1024;
 
   const heroImgRef = useParallax(0.16, currentY);
@@ -784,13 +858,11 @@ export default function LandingPage() {
             <div className="hero-entrance" style={{ position: "relative", zIndex: 10, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", padding: isMobile ? "0 16px" : "0 20px", maxWidth: 820, margin: "0 auto", paddingTop: isMobile ? 90 : 100 }}>
               <Reveal delay={0}>
                 <div data-magnetic style={{ display: "inline-flex", alignItems: "center", gap: 9, borderRadius: 999, padding: isMobile ? "6px 16px" : "7px 22px", fontSize: isMobile ? 10 : 11, color: "rgba(255,255,255,0.65)", marginBottom: isMobile ? 24 : 36, background: "rgba(255,140,0,0.06)", border: "1px solid rgba(255,140,0,0.2)", backdropFilter: "blur(16px)", letterSpacing: "0.06em", fontWeight: 400 }}>
-                  <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#FF8C00", display: "inline-block", animation: "pulseGlow 2.2s ease infinite" }} />
-                  <span style={{ position: "relative", width: 5, height: 5, display: "inline-block" }}>
-                    <span style={{ position: "absolute", inset: 0, borderRadius: "50%", background: "#FF8C00", animation: "dotPing 2s ease-in-out infinite" }} />
+                  <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", width: 10, height: 10 }}>
+                    <span style={{ position: "absolute", width: "100%", height: "100%", borderRadius: "50%", background: "rgba(255,140,0,0.4)", animation: "dotPing 2s ease-in-out infinite" }} />
+                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#FF8C00" }} />
                   </span>
-                  {isMobile ? "Generate. Launch." : "Generate it.\u00A0"}
-                  {!isMobile && <span style={{ color: "#FF8C00", fontWeight: 500 }}>Customize it.</span>}
-                  {!isMobile && "\u00A0Launch it."}
+                  <span style={{ color: "#fff", fontWeight: 800 }}>{waitlistCount.toLocaleString()}</span> founders on the waitlist
                 </div>
               </Reveal>
 
