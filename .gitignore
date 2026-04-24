@@ -12,7 +12,7 @@ node_modules
 dist
 dist-ssr
 out
-next-env.d.ts
+build
 *.local
 
 # Editor directories and files
@@ -25,3 +25,40 @@ next-env.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+# Python files
+*.pyc
+*.pyo
+__pycache__
+
+# Data-Based Files
+*.numi
+*.csv
+*.json
+*.db
+*.sqlite3
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+
+# Legacy files
+API.py
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+*.py[oc]
+*$py.class
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv
