@@ -31,10 +31,6 @@ build
 *.pyo
 __pycache__
 
-# Data-Based Files
-*.numi
-*.csv
-*.json
 *.db
 *.sqlite3
 
