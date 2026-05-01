@@ -1,0 +1,13 @@
+from fastapi import APIRouter
+
+
+
+userAPI: APIRouter = APIRouter(
+    prefix="/api/v1/app/user",
+    tags=["User-App API"]
+)
+
+designAPI: APIRouter = APIRouter(
+    prefix="/api/v1/app/design",
+    tags=["Design Platform API"]
+)
