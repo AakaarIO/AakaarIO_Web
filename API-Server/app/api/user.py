@@ -9,7 +9,7 @@ from app.core.auth import (
 )
 
 from app.forms.user import (
-    userLogin, userSignUp, ChangePassword
+    userLogin, userSignUp,
 )
 
 from app.models.user import User
@@ -26,10 +26,6 @@ from pyotp import random_base32
 from passlib.hash import pbkdf2_sha256 as secure_password
 
 
-@userAPI.get("/test")
-def test():
-    return {"message": "working"}
-
 
 @userAPI.post('/auth/signup')
 @limiter.limit("5/minute")
@@ -41,18 +37,16 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
         twoFA_secret=random_base32(),
         password=secure_password.hash(data.password),
     )
-
     stats, msg = register_user(user, session)
-
-    if stats == 200:
-        token: str = generate_token({
-            "uid": str(user.uid),
-            "email": user.email,
-        })
-
+    if stats==200:
+        token: str = generate_token(
+            {
+                "uid": str(user.uid), 
+                "email": user.email,
+            }
+        )
         return JSONResponse(status_code=stats, content={
-            "token": token,
-            "uid": str(user.uid)
+            "token": token, "uid": str(user.uid)
         })
 
     return JSONResponse(status_code=stats, content={"message": msg})
@@ -61,41 +55,37 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
 @userAPI.post('/auth/login')
 @limiter.limit("5/minute")
 def login(request: Request, data: Annotated[userLogin, Form()], session: SessionDep):
-    user: User | None = get_user(data.email, session)
-
+    user: User|None = get_user(data.email, session)
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
 
     if not secure_password.verify(data.password, user.password):
         return JSONResponse(status_code=401, content={"statusText": "Invalid password"})
 
-    token: str = generate_token({
-        "uid": str(user.uid),
-        "email": user.email,
-    })
-
+    token: str = generate_token(
+        {
+            "uid": str(user.uid), 
+            "email": user.email,
+        }
+    )
     return JSONResponse(status_code=200, content={
-        "token": token,
-        "uid": str(user.uid)
+        "token": token, "uid": str(user.uid)
     })
 
 
 @userAPI.get('/auth/2fa/<uid>')
 @limiter.limit('3/minute')
 def init2FA(request: Request, uid: str, session: SessionDep):
-    user: User | None = get_user_by_id(uid, session)
-
+    user: User|None = get_user_by_id(uid, session)
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
-
+    
     twoFA_qr_uri = get_2FA_uri(user)
     stats, qr_code = get_qrcode(data=twoFA_qr_uri)
 
     return JSONResponse(status_code=stats, content={
-        "data": qr_code,
-        "twoFA_secret": user.twoFA_secret
+        "data": qr_code, "twoFA_secret": user.twoFA_secret
     })
-
 
 @userAPI.post('/auth/2fa/<uid>')
 async def verify2FA(req: Request, uid: str, session: SessionDep):
@@ -108,32 +98,4 @@ async def verify2FA(req: Request, uid: str, session: SessionDep):
             "redirect": "/dashboard"
         })
     else:
-        return JSONResponse(status_code=401, content={
-            "statusText": "Invalid 2FA code"
-        })
-
-
-@userAPI.post('/auth/change-password')
-@limiter.limit("5/minute")
-def change_password(
-    request: Request,
-    data: Annotated[ChangePassword, Form()],
-    session: SessionDep
-):
-    user: User | None = get_user(data.email, session)
-
-    if user is None:
-        return JSONResponse(status_code=404, content={"statusText": "User not found"})
-
-    # verify old password
-    if not secure_password.verify(data.old_password, user.password):
-        return JSONResponse(status_code=401, content={"statusText": "Old password incorrect"})
-
-    # update password
-    user.password = secure_password.hash(data.new_password)
-    session.add(user)
-    session.commit()
-
-    return JSONResponse(status_code=200, content={
-        "statusText": "Password updated successfully"
-    })
+        return JSONResponse(status_code=401, content={"statusText": "Invalid 2FA code"})
