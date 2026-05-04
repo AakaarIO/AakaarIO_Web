@@ -1,7 +1,7 @@
 import asyncio
 from app.agents.blueprint_agent import create_blueprint
 from app.agents.backend_agent import run_backend_agent
-
+from app.agents.frontend_agent import run_frontend_agent
 # ---- Status tracker ----
 # This is like a progress report card for one job
 def make_status(app_name: str) -> dict:
@@ -20,20 +20,6 @@ def make_status(app_name: str) -> dict:
 # For now they just pretend to work
 
 
-
-async def run_frontend_agent(blueprint: dict) -> dict:
-    """
-    TODO: Build this properly later.
-    Will take blueprint and generate React/Next.js frontend code.
-    """
-    print("  [Frontend Agent] Starting...")
-    await asyncio.sleep(1)  # pretend it's working
-    print("  [Frontend Agent] Done!")
-    return {
-        "status": "success",
-        "message": f"Frontend code generated for {blueprint.get('app_name')}",
-        "files": ["page.tsx", "dashboard.tsx", "login.tsx"]  # fake for now
-    }
 
 
 async def run_deploy_agent(blueprint: dict) -> dict:
