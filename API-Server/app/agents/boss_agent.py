@@ -1,5 +1,6 @@
 import asyncio
 from app.agents.blueprint_agent import create_blueprint
+from app.agents.backend_agent import run_backend_agent
 
 # ---- Status tracker ----
 # This is like a progress report card for one job
@@ -18,19 +19,6 @@ def make_status(app_name: str) -> dict:
 # These don't exist yet — we'll build them later
 # For now they just pretend to work
 
-async def run_backend_agent(blueprint: dict) -> dict:
-    """
-    TODO: Build this properly later.
-    Will take blueprint and generate FastAPI backend code.
-    """
-    print("  [Backend Agent] Starting...")
-    await asyncio.sleep(1)  # pretend it's working
-    print("  [Backend Agent] Done!")
-    return {
-        "status": "success",
-        "message": f"Backend code generated for {blueprint.get('app_name')}",
-        "files": ["main.py", "models.py", "routes.py"]  # fake for now
-    }
 
 
 async def run_frontend_agent(blueprint: dict) -> dict:
