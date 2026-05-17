@@ -35,6 +35,8 @@ app.add_middleware(CORSMiddleware, allow_origins=[
     "http://127.0.0.1:5173", 
     "http://localhost:8080",
     "https://*.ngrok-free.app",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
     "https://quiet-pup-summary.ngrok-free.app"
 ], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
 )
