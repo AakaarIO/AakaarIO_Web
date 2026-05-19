@@ -1,0 +1,86 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aakaario_postgres
+    environment:
+      POSTGRES_DB: aakaario_dev
+      POSTGRES_USER: aakaario
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_dev}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aakaario -d aakaario_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: aakaario_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aakaario_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URI: postgresql+psycopg2://aakaario:${POSTGRES_PASSWORD:-changeme_dev}@postgres:5432/aakaario_dev
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app/app   # hot reload in dev
+    command: uvicorn app.cai:app --host 0.0.0.0 --port 8000 --reload
+
+  # Celery Worker — processes async AI generation tasks
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: aakaario_celery_worker
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URI: postgresql+psycopg2://aakaario:${POSTGRES_PASSWORD:-changeme_dev}@postgres:5432/aakaario_dev
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      # Celery specific
+      C_FORCE_ROOT: "true"  # Allow running as root in container (dev only)
+    volumes:
+      - ./app:/app/app   # hot reload in dev
+    command: celery -A app.core.celery_app worker -l info -Q celery,blueprint -c 2
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
