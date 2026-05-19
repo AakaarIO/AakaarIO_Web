@@ -12,15 +12,17 @@
  * - lucide-react icons
  */
 
+'use client';
+
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 
 
 export default function LoginPage() {
   const darkMode = true;
-  const navigate = useNavigate();
+  const router = useRouter();
 
   /* ------------------------------------------------------------------
      State
@@ -71,7 +73,9 @@ export default function LoginPage() {
       formData.append('remember_me', rememberMe);
 
       // POST request with FormData format
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_LOGIN}`, {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_LOGIN}`,
+        {
         method: 'POST',
         body: formData, // FormData instead of JSON.stringify
         // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
@@ -93,10 +97,10 @@ export default function LoginPage() {
 
       // Check for admin role/credentials and redirect accordingly
       if (data.role === 'admin' || data.isAdmin) {
-        navigate('/admin/dashboard');
+        router.push('/admin/dashboard');
       } else {
         // Redirect to regular user dashboard or home
-        navigate('/prompt-entry');
+        router.push('/prompt-entry');
       }
     } catch (error) {
       // Show warning/error if credentials don't match or other error occurs
@@ -299,7 +303,7 @@ export default function LoginPage() {
           <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-6 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+            <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => router.push('/')}>
               <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
                 <Sparkles className="text-white w-7 h-7" />
               </div>
@@ -399,7 +403,7 @@ export default function LoginPage() {
 
                 <button 
                   type="button"
-                  onClick={() => navigate('/forgot-password')}
+                  onClick={() => router.push('/forgot-password')}
                   className="text-sm font-medium text-blue-400 transition-colors hover:text-blue-300"
                 >
                   Forgot password?
@@ -426,7 +430,7 @@ export default function LoginPage() {
               <p className="mt-8 text-sm text-center text-gray-400">
                 New to Aakaar.io?{' '}
                 <span
-                  onClick={() => navigate('/signup')}
+                  onClick={() => router.push('/signup')}
                   className="font-bold text-blue-400 transition-colors cursor-pointer hover:text-blue-300"
                 >
                   Create an account

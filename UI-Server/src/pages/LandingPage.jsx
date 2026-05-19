@@ -11,12 +11,14 @@
  * - lucide-react icons
  */
 
+'use client';
+
 import React, { useState, useEffect } from 'react';
-// Import framer-motion for animations
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import Header from '../components/common/Header/Header';
 import Footer from '../components/common/Footer/Footer';
+
 
 const CodeIcon = ({ className }) => (
   <svg
@@ -152,7 +154,7 @@ export default function App() {
   const [activeIndustry, setActiveIndustry] = useState('E-commerce');
   const [mounted, setMounted] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const navigate = useNavigate();
+  const router = useRouter();
   useEffect(() => {
     setMounted(true);
 
@@ -328,7 +330,7 @@ export default function App() {
                   onClick={() => {
                     setIsGenerating(true);
                     setTimeout(() => {
-                      navigate('/prompt-entry');
+                      router.push('/prompt-entry');
                     }, 600);
                   }}
                   whileTap={{ scale: 0.95 }}

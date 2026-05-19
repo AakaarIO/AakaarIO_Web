@@ -1,3 +1,5 @@
+'use client';
+
 
 /**
  * PasswordManagement.jsx
@@ -14,14 +16,14 @@
 
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useRouter, usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 
 export default function PasswordManagement() {
   const darkMode = true;
-  const navigate = useNavigate();
-  const location = useLocation();
-  const isForgotPassword = location.pathname === '/forgot-password';
+  const router = useRouter();
+  const pathname = usePathname();
+  const isForgotPassword = pathname === '/forgot-password';
 
   /* ------------------------------------------------------------------
      State
@@ -99,7 +101,7 @@ export default function PasswordManagement() {
       
       // Redirect after success
       setTimeout(() => {
-        navigate('/login');
+        router.push('/login');
       }, 2000);
     } catch (error) {
       setError(error.message);
@@ -289,7 +291,7 @@ export default function PasswordManagement() {
             <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-6 border border-gray-800/50 shadow-2xl">
 
               {/* Logo */}
-              <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+              <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => router.push('/')}>
                 <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
                   <Sparkles className="text-white w-7 h-7" />
                 </div>
@@ -431,7 +433,7 @@ export default function PasswordManagement() {
                 <p className="text-sm text-center text-gray-400">
                   Remembered your password?{' '}
                   <span
-                    onClick={() => navigate('/login')}
+                    onClick={() => router.push('/login')}
                     className="font-medium text-blue-400 transition-colors cursor-pointer hover:text-blue-300"
                   >
                     Back to Sign In
@@ -457,3 +459,4 @@ export default function PasswordManagement() {
     </motion.div>
   );
 }
+

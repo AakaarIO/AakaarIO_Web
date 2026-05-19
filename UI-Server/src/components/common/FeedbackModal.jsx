@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThumbsUp, ThumbsDown, CheckCircle2, MessageSquare, Star, Settings2 } from 'lucide-react';
@@ -45,14 +47,14 @@ export default function FeedbackModal({ isOpen, onClose }) {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [feedback, setFeedback] = useState('');
-  const [sentiment, setSentiment] = useState(null); // 'good' or 'bad'
+  const [sentiment, setSentiment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [recommend, setRecommend] = useState(false);
   const [improvements, setImprovements] = useState([]);
 
   const toggleImprovement = (id) => {
-    setImprovements(prev => 
+    setImprovements(prev =>
       prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
     );
   };
@@ -62,31 +64,25 @@ export default function FeedbackModal({ isOpen, onClose }) {
     if (rating === 0 && !sentiment && improvements.length === 0) return;
 
     setIsSubmitting(true);
-    
-    // Simulate API call delay for better UX
+
     setTimeout(() => {
       setSubmitted(true);
       setIsSubmitting(false);
     }, 800);
 
-    // We still attempt the actual call in the background if endpoint exists
     try {
-      fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_FEEDBACK || '/feedback'}`, {
+      fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_FEEDBACK || '/feedback'}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rating, feedback, sentiment, recommend, improvements }),
-      }).catch(() => {}); // Quietly fail if endpoint doesn't exist
+      }).catch(() => {});
     } catch {
-      // Ignore errors for demo purposes
       console.log('Feedback API not found, showing success for demo');
     }
   };
 
   const handleClose = () => {
     onClose();
-    // Reset states after a short delay to allow exit animation
     setTimeout(() => {
       setSubmitted(false);
       setRating(0);
@@ -115,7 +111,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
             </button>
 
             {submitted ? (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 className="py-12 text-center"
@@ -148,15 +144,14 @@ export default function FeedbackModal({ isOpen, onClose }) {
                   <p className="text-gray-600 dark:text-gray-400 text-lg">Your voice matters. How are we doing?</p>
                 </div>
 
-                {/* Sentiment Selection */}
                 <div className="flex gap-4 justify-center">
                   <motion.button
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setSentiment('bad')}
                     className={`flex flex-col items-center gap-3 p-6 rounded-[24px] transition-all border-2 w-32 ${
-                      sentiment === 'bad' 
-                        ? 'bg-red-50 border-red-500 text-red-600 dark:bg-red-900/20' 
+                      sentiment === 'bad'
+                        ? 'bg-red-50 border-red-500 text-red-600 dark:bg-red-900/20'
                         : 'bg-gray-50 border-transparent text-gray-400 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700'
                     }`}
                   >
@@ -168,8 +163,8 @@ export default function FeedbackModal({ isOpen, onClose }) {
                     whileTap={{ scale: 0.95 }}
                     onClick={() => setSentiment('good')}
                     className={`flex flex-col items-center gap-3 p-6 rounded-[24px] transition-all border-2 w-32 ${
-                      sentiment === 'good' 
-                        ? 'bg-blue-50 border-blue-500 text-blue-600 dark:bg-blue-900/20' 
+                      sentiment === 'good'
+                        ? 'bg-blue-50 border-blue-500 text-blue-600 dark:bg-blue-900/20'
                         : 'bg-gray-50 border-transparent text-gray-400 hover:bg-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700'
                     }`}
                   >
@@ -178,7 +173,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
                   </motion.button>
                 </div>
 
-                {/* Star Rating */}
                 <div className="space-y-4">
                   <p className="text-center font-bold text-gray-400 uppercase tracking-widest text-xs">Star Rating</p>
                   <div className="flex justify-center gap-3">
@@ -195,7 +189,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Improvements Checkboxes */}
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 px-1 text-gray-400">
                       <Settings2 size={16} />
@@ -214,9 +207,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
                           }`}
                         >
                           <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
-                            improvements.includes(cat.id)
-                              ? 'bg-blue-500 border-blue-500'
-                              : 'border-gray-300 dark:border-gray-600'
+                            improvements.includes(cat.id) ? 'bg-blue-500 border-blue-500' : 'border-gray-300 dark:border-gray-600'
                           }`}>
                             {improvements.includes(cat.id) && <CheckCircle2 size={14} className="text-white" strokeWidth={3} />}
                           </div>
@@ -226,7 +217,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* Custom Feedback Space */}
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 px-1 text-gray-400">
                       <MessageSquare size={16} />
@@ -242,7 +232,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
                     </div>
                   </div>
 
-                  {/* Checkbox */}
                   <label className="flex items-center gap-4 p-4 rounded-[20px] bg-gray-50 dark:bg-gray-800 cursor-pointer group transition-colors hover:bg-blue-50 dark:hover:bg-blue-900/10 border-2 border-transparent hover:border-blue-100 dark:hover:border-blue-900/20">
                     <div className="relative flex items-center justify-center">
                       <input
@@ -251,8 +240,8 @@ export default function FeedbackModal({ isOpen, onClose }) {
                         onChange={(e) => setRecommend(e.target.checked)}
                         className="peer h-6 w-6 cursor-pointer appearance-none rounded-lg border-2 border-gray-300 transition-all checked:border-blue-500 checked:bg-blue-500 dark:border-gray-600"
                       />
-                      <CheckCircle2 
-                        className="absolute h-4 w-4 text-white opacity-0 transition-opacity peer-checked:opacity-100 pointer-events-none" 
+                      <CheckCircle2
+                        className="absolute h-4 w-4 text-white opacity-0 transition-opacity peer-checked:opacity-100 pointer-events-none"
                         strokeWidth={3}
                       />
                     </div>

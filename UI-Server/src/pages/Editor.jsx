@@ -7,8 +7,10 @@
  * - Right: Pannable/Zoomable Canvas
  */
 
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useRouter, usePathname } from 'next/navigation';
 
 // --- Custom Styles for Scrollbars ---
 const scrollbarStyles = `
@@ -1312,14 +1314,14 @@ const LivePreview = ({ onClose, elements }) => {
   );
 };
 
-export default function Editor() {
-  const location = useLocation();
-  const navigate = useNavigate();
+export default function Editor({ initialState }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const scrollRef = useRef(null);
   const canvasRef = useRef(null);
 
   // --- 1. Data & Chat State ---
-  const { prompt: initialPrompt, generatedElements } = location.state || { prompt: '', generatedElements: null };
+  const { prompt: initialPrompt, generatedElements } = initialState || { prompt: '', generatedElements: null };
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -1754,7 +1756,7 @@ export default function Editor() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          navigate('/login');
+          router.push('/login');
           return;
         }
         throw new Error('Failed to generate design');
@@ -2434,7 +2436,7 @@ ${children.map(el => {
         <div className="bg-gray-900 border-b border-gray-800 shadow-sm">
           <div className="flex items-center gap-3 px-4 h-14">
             <button 
-              onClick={() => navigate('/')} 
+              onClick={() => router.push('/')} 
               className="p-2 text-gray-400 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
             >
               <ArrowLeft size={18} />

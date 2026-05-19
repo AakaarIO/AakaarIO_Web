@@ -11,9 +11,11 @@
  * - lucide-react icons
  */
 
+'use client';
+
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
-import { useNavigate } from 'react-router-dom'; // Import useNavigate
+import { useRouter } from 'next/navigation'; // Import useRouter
 import Header from '../components/common/Header/Header';
 import Footer from '../components/common/Footer/Footer';
 
@@ -371,7 +373,7 @@ export default function PromptEntry() {
   const [darkMode, setDarkMode] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleSubmit = async () => {
     if (prompt.trim()) {
@@ -380,9 +382,9 @@ export default function PromptEntry() {
 
       try {
         const token = localStorage.getItem('authToken');
-        const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
+        const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000';
         
-        const response = await fetch(`${baseUrl}${import.meta.env.VITE_API_PROMPT_ENTRY}`, {
+        const response = await fetch(`${baseUrl}${process.env.NEXT_PUBLIC_API_PROMPT_ENTRY}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -396,7 +398,7 @@ export default function PromptEntry() {
 
         if (!response.ok) {
           if (response.status === 401) {
-            navigate('/login');
+            router.push('/login');
             return;
           }
           throw new Error('Failed to generate design. Please try again.');
@@ -414,15 +416,9 @@ export default function PromptEntry() {
           generatedElements = data.data;
         }
 
-        // Use replace to prevent going back to prompt entry during generation
-        navigate("/editor", {
-          state: { 
-            prompt: prompt.trim(), 
-            template: selectedTemplate,
-            generatedElements: generatedElements // Pass the generated elements to the editor
-          },
-          replace: true
-        });
+        // Store state in sessionStorage, then navigate
+        sessionStorage.setItem('editorState', JSON.stringify({ prompt: prompt.trim(), template: selectedTemplate, generatedElements }));
+        router.replace("/editor");
       } catch (err) {
         setError(err.message || "An error occurred during generation.");
         setIsLoading(false);

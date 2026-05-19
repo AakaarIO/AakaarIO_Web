@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * SignUp.jsx
  * ----------------------------------------
@@ -13,12 +15,12 @@
 
 import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 
 export default function SignUpPage() {
   const darkMode = true;
-  const navigate = useNavigate();
+  const router = useRouter();
 
   /* ----------------------------- State ----------------------------- */
   const [showPassword, setShowPassword] = useState(false);
@@ -107,7 +109,7 @@ export default function SignUpPage() {
       }
 
       // POST request with FormData format
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${import.meta.env.VITE_API_USER_SIGNUP}`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_SIGNUP}`, {
         method: 'POST',
         body: form, // FormData instead of JSON.stringify
         // Note: DO NOT set Content-Type header - browser will set it automatically with boundary
@@ -126,7 +128,7 @@ export default function SignUpPage() {
       }
 
       // Redirect to dashboard or onboarding
-      navigate('/editor');
+      router.push('/editor');
     } catch (error) {
       setError(error.message || 'An unexpected error occurred. Please try again.');
     } finally {
@@ -315,7 +317,7 @@ export default function SignUpPage() {
           <div className="bg-[#1a1a1a]/50 backdrop-blur-xl rounded-3xl p-5 border border-gray-800/50 shadow-2xl">
 
             {/* Logo */}
-            <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => navigate('/')}>
+            <div className="flex items-center gap-3 mb-8 cursor-pointer group" onClick={() => router.push('/')}>
               <div className="flex items-center justify-center w-12 h-12 transition-transform bg-blue-500 shadow-lg rounded-2xl group-hover:scale-110">
                 <Sparkles className="text-white w-7 h-7" />
               </div>
@@ -518,7 +520,7 @@ export default function SignUpPage() {
               <p className="text-sm text-center text-gray-400">
                 Already have an account?{' '}
                 <span
-                  onClick={() => navigate('/login')}
+                  onClick={() => router.push('/login')}
                   className="font-medium text-blue-400 cursor-pointer hover:text-blue-300"
                 >
                   Sign in
@@ -543,3 +545,4 @@ export default function SignUpPage() {
     </motion.div>
   );
 }
+
