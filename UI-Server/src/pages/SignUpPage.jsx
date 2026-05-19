@@ -126,7 +126,7 @@ export default function SignUpPage() {
       }
 
       // Redirect to dashboard or onboarding
-      navigate('/');
+      navigate('/editor');
     } catch (error) {
       setError(error.message || 'An unexpected error occurred. Please try again.');
     } finally {

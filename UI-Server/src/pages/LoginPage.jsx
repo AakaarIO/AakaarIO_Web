@@ -78,14 +78,10 @@ export default function LoginPage() {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
         if (response.status === 401) {
           throw new Error('Invalid email or password');
         }
-        if (response.status === 404) {
-          throw new Error('No account found with this email');
-        }
-        throw new Error(errorData.statusText || errorData.message || `Login failed (${response.status})`);
+        throw new Error(`Login failed: ${response.statusText}`);
       }
 
       const data = await response.json();
@@ -100,7 +96,7 @@ export default function LoginPage() {
         navigate('/admin/dashboard');
       } else {
         // Redirect to regular user dashboard or home
-        navigate('/');
+        navigate('/prompt-entry');
       }
     } catch (error) {
       // Show warning/error if credentials don't match or other error occurs

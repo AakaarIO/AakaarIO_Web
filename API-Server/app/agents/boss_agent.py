@@ -1,68 +1,114 @@
-from datetime import datetime
-from ai.context_store import
-ContextStore
+import asyncio
+from app.agents.blueprint_agent import create_blueprint
+from app.agents.backend_agent import run_backend_agent
+from app.agents.frontend_agent import run_frontend_agent
+# ---- Status tracker ----
+# This is like a progress report card for one job
+def make_status(app_name: str) -> dict:
+    return {
+        "app_name": app_name,
+        "blueprint": "pending",
+        "backend": "pending",
+        "frontend": "pending",
+        "deploy": "pending",
+        "errors": []
+    }
 
 
-class BossAgent:
+# ---- Placeholder agents ----
+# These don't exist yet — we'll build them later
+# For now they just pretend to work
+
+
+
+
+async def run_deploy_agent(blueprint: dict) -> dict:
     """
-    Central orchestrator for the AI agent pipeline
+    TODO: Build this properly later.
+    Will take generated code and deploy to a live URL.
     """
+    print("  [Deploy Agent] Starting...")
+    await asyncio.sleep(1)  # pretend it's working
+    print("  [Deploy Agent] Done!")
+    return {
+        "status": "success",
+        "message": f"App deployed!",
+        "url": f"https://{blueprint.get('app_name', 'app').lower().replace(' ', '-')}.sandbox.aakaario.com"
+    }
 
-    def __init__(self):
-        print("Boss Agent Initialized")
-        self.context_store = ContextStore()
 
-    def log_action(self, project_id: str, message: str) -> None:
-        timestamp = datetime.utcnow()
-        print(f"[{timestamp}] Project {project_id}: {message}")
+# ---- THE BOSS AGENT ----
+async def run_pipeline(user_prompt: str) -> dict:
+    """
+    The main function. Takes a user prompt and runs the full pipeline.
+    
+    Step 1: Create blueprint from prompt
+    Step 2: Run backend agent
+    Step 3: Run frontend agent  
+    Step 4: Run deploy agent
+    Step 5: Return full result
+    """
+    
+    print("\n" + "="*50)
+    print(f"BOSS AGENT: Starting pipeline")
+    print(f"Prompt: {user_prompt}")
+    print("="*50)
 
-    def execute_pipeline(self, project_id: str, blueprint: dict) -> None:
-        """
-        Start the pipeline execution
-        """
+    # --- Step 1: Blueprint ---
+    print("\n[Step 1] Creating blueprint...")
+    try:
+        blueprint = await create_blueprint(user_prompt)
+        print(f"  Blueprint ready for: {blueprint.get('app_name')}")
+        status = make_status(blueprint.get("app_name", "Unknown App"))
+        status["blueprint"] = "done"
+    except Exception as e:
+        print(f"  ERROR in blueprint: {e}")
+        return {"status": "failed", "step": "blueprint", "error": str(e)}
 
-        self.log_action(project_id, "Pipeline started")
+    # --- Step 2: Backend ---
+    print("\n[Step 2] Running Backend Agent...")
+    try:
+        backend_result = await run_backend_agent(blueprint)
+        status["backend"] = "done"
+        print(f"  Backend: {backend_result['message']}")
+    except Exception as e:
+        status["backend"] = "failed"
+        status["errors"].append(f"Backend error: {str(e)}")
+        print(f"  ERROR in backend: {e}")
 
-        execution_order = self.determine_execution_order(blueprint)
+    # --- Step 3: Frontend ---
+    print("\n[Step 3] Running Frontend Agent...")
+    try:
+        frontend_result = await run_frontend_agent(blueprint)
+        status["frontend"] = "done"
+        print(f"  Frontend: {frontend_result['message']}")
+    except Exception as e:
+        status["frontend"] = "failed"
+        status["errors"].append(f"Frontend error: {str(e)}")
+        print(f"  ERROR in frontend: {e}")
 
-        for agent in execution_order:
-            self.dispatch_agent(project_id, agent, blueprint)
+    # --- Step 4: Deploy ---
+    print("\n[Step 4] Running Deploy Agent...")
+    try:
+        deploy_result = await run_deploy_agent(blueprint)
+        status["deploy"] = "done"
+        print(f"  Deploy: {deploy_result['message']}")
+        print(f"  URL: {deploy_result['url']}")
+    except Exception as e:
+        status["deploy"] = "failed"
+        status["errors"].append(f"Deploy error: {str(e)}")
+        print(f"  ERROR in deploy: {e}")
 
-        self.log_action(project_id, "Pipeline completed")
+    # --- Final Report ---
+    print("\n" + "="*50)
+    print("BOSS AGENT: Pipeline complete!")
+    print("="*50)
 
-    def determine_execution_order(self, blueprint: dict) -> list:
-        """
-        Decide which agents should run
-        """
-
-        agents = []
-
-        if blueprint.get("backend_required"):
-            agents.append("backend_agent")
-
-        if blueprint.get("frontend_required"):
-            agents.append("frontend_agent")
-
-        return agents
-
-    def dispatch_agent(self, project_id: str, agent_name: str, blueprint: dict) -> None:
-        """
-        Trigger agents based on execution order
-        """
-
-        self.log_action(project_id, f"Running {agent_name}")
-
-        if agent_name == "backend_agent":
-            print("Triggering Backend Generation Agent")
-
-        elif agent_name == "frontend_agent":
-            print("Triggering Frontend Generation Agent")
-
-        # Example state update
-        self.context_store.update_state(project_id,
-        {
-            "last_agent": agent_name,
-            "status": "completed"
-        })
-
-        print(f"State updated: {state}")
+    return {
+        "status": "success",
+        "blueprint": blueprint,
+        "pipeline_status": status,
+        "backend": backend_result,
+        "frontend": frontend_result,
+        "deploy": deploy_result
+    }
