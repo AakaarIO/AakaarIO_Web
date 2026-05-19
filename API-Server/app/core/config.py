@@ -16,7 +16,10 @@ ROOT_DIR: Path = Path(__file__).parent.parent.parent
 load_dotenv(join(ROOT_DIR, '.env'))
 
 # Core
-SECRET_KEY: str = str(getenv('SECRET_KEY'))
+SECRET_KEY = getenv('SECRET_KEY')
+if not SECRET_KEY or SECRET_KEY == 'None':
+    raise ValueError("SECRET_KEY must be set in .env file")
+SECRET_KEY = str(SECRET_KEY)
 
 # Database URI — auto-convert relative SQLite paths to absolute
 _raw_db_uri: str = str(getenv('DATABASE_URI', f'sqlite:///{ROOT_DIR / "app.db"}'))

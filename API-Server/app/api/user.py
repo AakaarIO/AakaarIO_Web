@@ -1,7 +1,7 @@
 from fastapi import Request, Form
 from fastapi.responses import JSONResponse
 
-from app.core.jwt_utilities import generate_token
+from app.core.jwt_utilities import generate_token, verify_token
 from app.core.config import limiter
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
@@ -10,7 +10,13 @@ from app.core.auth import (
 
 from app.forms.user import (
     userLogin, userSignUp,
+    changePassword, resetPassword,
+    sendOTP, updateProfile, submitFeedback
 )
+
+from app.core.jwt_utilities import generate_token, verify_token
+from datetime import datetime, timedelta
+import random
 
 from app.models.user import User
 from app.models import (
@@ -76,6 +82,14 @@ def login(request: Request, data: Annotated[userLogin, Form()], session: Session
 @userAPI.get('/auth/2fa/{uid}')
 @limiter.limit('3/minute')
 def init2FA(request: Request, uid: str, session: SessionDep):
+    # Auth check
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+    token = auth_header.split(" ")[1]
+    if not verify_token(token):
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
+
     user: User|None = get_user_by_id(uid, session)
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
@@ -99,3 +113,159 @@ async def verify2FA(req: Request, uid: str, session: SessionDep):
         })
     else:
         return JSONResponse(status_code=401, content={"statusText": "Invalid 2FA code"})
+
+
+# ── Change Password ───────────────────────────────────────────────
+@userAPI.post('/auth/change-password')
+@limiter.limit("3/minute")
+def change_password(request: Request, data: Annotated[changePassword, Form()], session: SessionDep):
+    user: User|None = get_user(data.email, session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    if not secure_password.verify(data.old_password, user.password):
+        return JSONResponse(status_code=401, content={"message": "Old password is incorrect"})
+
+    user.password = secure_password.hash(data.new_password)
+    session.add(user)
+    session.commit()
+    return JSONResponse(status_code=200, content={"message": "Password changed successfully"})
+
+
+# ── Send OTP ──────────────────────────────────────────────────────
+@userAPI.post('/auth/send-otp')
+@limiter.limit("3/minute")
+def send_otp(request: Request, data: Annotated[sendOTP, Form()], session: SessionDep):
+    user: User|None = get_user(data.email, session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    otp = str(random.randint(100000, 999999))
+    user.verification_code = otp
+    user.code_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    session.add(user)
+    session.commit()
+
+    # TODO: Send email — Sham's task
+    # send_email(user.email, otp)
+
+    return JSONResponse(status_code=200, content={"message": "OTP sent to registered email"})
+
+
+# ── Verify OTP ────────────────────────────────────────────────────
+@userAPI.post('/auth/verify-otp')
+@limiter.limit("5/minute")
+def verify_otp(request: Request, data: Annotated[dict, Form()], session: SessionDep):
+    email = data.get("email")
+    code = data.get("code")
+
+    user: User|None = get_user(email, session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    if user.verification_code != code:
+        return JSONResponse(status_code=400, content={"message": "Invalid OTP"})
+
+    if datetime.utcnow() > user.code_expires_at:
+        return JSONResponse(status_code=400, content={"message": "OTP expired. Please request a new one"})
+
+    # Clear OTP after successful verify
+    user.verification_code = None
+    user.code_expires_at = None
+    session.add(user)
+    session.commit()
+
+    return JSONResponse(status_code=200, content={"message": "OTP verified successfully"})
+
+
+# ── Reset Password ────────────────────────────────────────────────
+@userAPI.post('/auth/reset-password')
+@limiter.limit("3/minute")
+def reset_password(request: Request, data: Annotated[resetPassword, Form()], session: SessionDep):
+    user: User|None = get_user(data.email, session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    if user.verification_code != data.otp_code:
+        return JSONResponse(status_code=400, content={"message": "Invalid OTP"})
+
+    if datetime.utcnow() > user.code_expires_at:
+        return JSONResponse(status_code=400, content={"message": "OTP expired. Please request a new one"})
+
+    user.password = secure_password.hash(data.new_password)
+    user.verification_code = None
+    user.code_expires_at = None
+    session.add(user)
+    session.commit()
+
+    return JSONResponse(status_code=200, content={"message": "Password reset successfully"})
+
+
+# ── Get User Profile ──────────────────────────────────────────────
+@userAPI.get('/user/profile')
+@limiter.limit("10/minute")
+def get_profile(request: Request, session: SessionDep):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+
+    payload = verify_token(auth_header.split(" ")[1])
+    if not payload:
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
+
+    user: User|None = get_user_by_id(payload["uid"], session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    return JSONResponse(status_code=200, content={
+        "uid": str(user.uid),
+        "fullname": user.fullname,
+        "email": user.email,
+        "credits": user.credits,
+        "is_2FA_enabled": user.is_2FA_enabled,
+    })
+
+
+# ── Update User Profile ───────────────────────────────────────────
+@userAPI.put('/user/profile')
+@limiter.limit("5/minute")
+def update_profile(request: Request, data: Annotated[updateProfile, Form()], session: SessionDep):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+
+    payload = verify_token(auth_header.split(" ")[1])
+    if not payload:
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
+
+    user: User|None = get_user_by_id(payload["uid"], session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    user.fullname = data.fullname
+    session.add(user)
+    session.commit()
+
+    return JSONResponse(status_code=200, content={"message": "Profile updated successfully"})
+
+
+# ── Get Credits Balance ───────────────────────────────────────────
+@userAPI.get('/user/credits')
+@limiter.limit("10/minute")
+def get_credits(request: Request, session: SessionDep):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+
+    payload = verify_token(auth_header.split(" ")[1])
+    if not payload:
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
+
+    user: User|None = get_user_by_id(payload["uid"], session)
+    if user is None:
+        return JSONResponse(status_code=404, content={"message": "User not found"})
+
+    return JSONResponse(status_code=200, content={
+        "credits": user.credits,
+        "uid": str(user.uid),
+    })

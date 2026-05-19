@@ -23,6 +23,8 @@ from app.models.project import Project, GenerationJob
 from app.forms.design import DesignGenRequest
 
 from . import designAPI
+from app.core.config import limiter
+from app.core.jwt_utilities import verify_token
 
 
 # ─────────────────────────────────────────────────────────────────
@@ -108,6 +110,13 @@ async def generate_designs(request: Request, body: DesignGenRequest, session: Se
 
 @designAPI.get("/status/{task_id}")
 async def generation_status(request: Request, task_id: str):
+    # Auth check
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+    token = auth_header.split(" ")[1]
+    if not verify_token(token):
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
     """
     Server-Sent Events (SSE) stream.
     Client receives state updates in real time until APPROVED / FAILED / ESCALATED.
@@ -191,3 +200,28 @@ async def get_blueprint(request: Request, task_id: str, session: SessionDep):
         "task_id":   task_id,
         "project_id": job.project_id,
     })
+
+
+# ── Feedback ──────────────────────────────────────────────────────
+@designAPI.post("/feedback")
+@limiter.limit("5/minute")
+async def submit_feedback(request: Request, session: SessionDep):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized"})
+
+    payload = verify_token(auth_header.split(" ")[1])
+    if not payload:
+        return JSONResponse(status_code=401, content={"message": "Invalid token"})
+
+    body = await request.json()
+    message = body.get("message", "")
+    rating = body.get("rating", 0)
+
+    if not message:
+        return JSONResponse(status_code=400, content={"message": "Feedback message required"})
+
+    # TODO: Save to DB or send to email when feedback table is ready
+    print(f"Feedback from {payload['email']}: {rating}/5 — {message}")
+
+    return JSONResponse(status_code=200, content={"message": "Feedback submitted successfully"})

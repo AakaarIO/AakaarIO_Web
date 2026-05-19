@@ -24,7 +24,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 def get_user(email: str, session: SessionDep) -> User | None:
     try:
-        user = session.get(User, {"email": email})
+        user = session.get(User, email)
         return user
     except Exception as E:
         print(f"Database error while fetching user {email}: {E}")
@@ -49,7 +49,7 @@ def register_user(user: User, session: SessionDep) -> tuple[Literal[200, 500], s
         return 200, "Successfully Registered"
     except Exception as E:
         session.rollback()
-        return 500, str(E)
+        return 500, "Registration failed. Please try again."
 
 
 # ── Project helpers ───────────────────────────────────────────────
