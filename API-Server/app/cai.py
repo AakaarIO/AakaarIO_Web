@@ -32,11 +32,13 @@ SQLModel.metadata.create_all(engine)
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 app.add_middleware(CORSMiddleware, allow_origins=[
-    "http://127.0.0.1:5173", 
+    "http://127.0.0.1:5173",
     "http://localhost:8080",
+    "http://localhost:3000",        # ← ADD: Next.js dev server
+    "http://127.0.0.1:3000",        # ← ADD: same, alternate format
     "https://*.ngrok-free.app",
     "https://quiet-pup-summary.ngrok-free.app"
-], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
+],allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
     "127.0.0.1", "0.0.0.0",
