@@ -24,6 +24,7 @@ Rule 6: Use ONLY Tailwind CSS classes for all styling. Tailwind CDN is loaded in
 Rule 7: Use React.useState() and React.useEffect() — not destructured. They are global.
 Rule 8: All data must be hardcoded static variables inside the component. No fetch(), no API calls.
 Rule 9: Make it production-quality and visually polished. Not a wireframe.
+Rule 10: Use 'className' not 'class' for all HTML attributes. This is JSX not HTML.
 === END RULES ===
 
 === DESIGN GUIDELINES FOR NICHE: {niche} ===
