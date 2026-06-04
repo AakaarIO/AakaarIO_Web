@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Request
+from Database.database import Base, engine
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -7,13 +8,12 @@ from sqlmodel import SQLModel
 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-
-from app.models import engine
+from app.models.user import User
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler
 )
-from app.api.user import userAPI
+from app.api.user import router
 from app.api.design import designAPI
 
 from os import mkdir
@@ -21,6 +21,7 @@ from os import mkdir
 
 
 app: FastAPI = FastAPI(title="AI-Canvas")
+Base.metadata.create_all(bind=engine)
 
 # Initialize database
 try:
@@ -67,5 +68,5 @@ def server_status():
 
 
 # Initialize routers
-app.include_router(userAPI)
+app.include_router(router)
 app.include_router(designAPI)

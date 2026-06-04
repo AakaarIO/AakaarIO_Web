@@ -223,26 +223,27 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         style={{ pointerEvents: 'auto' }}
       >
         <div 
-          className={`w-full h-full ${style}`}
+          className={`w-full h-full ${style || ""}`}
           style={customGradient || {}}
         >
           {/* Content Rendering */}
           {type === 'text' && (
             <div className={`flex flex-col w-full h-full pointer-events-none ${
-              style.includes('text-center') ? 'justify-center items-center text-center' : 
-              style.includes('text-right') ? 'justify-end items-end text-right' : 
+              (style || "").includes('text-center') ? 'justify-center items-center text-center' : 
+              (style || "").includes('text-right') ? 'justify-end items-end text-right' : 
               'justify-center items-start text-left'
             }`}>
-              <div className="max-w-full leading-tight">
+              <div className={`max-w-full leading-tight ${style || ""}`}>
                 {content}
               </div>
             </div>
           )}
           {type === 'button' && (
-            <div className="flex items-center justify-center w-full h-full font-semibold pointer-events-none">
+            <button className={`w-full h-full font-semibold pointer-events-none ${style || ""}`}>
               {content}
-            </div>
+              </button>
           )}
+        
           {type === 'logo' && <span className="flex items-center justify-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
             <div className="flex flex-col justify-center w-full h-full px-4 pointer-events-none">
@@ -251,7 +252,8 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
             </div>
           )}
           {type === 'container' && <div className="w-full h-full pointer-events-none" />}
-        </div>
+         </div>
+
 
         {/* Figma-like Label */}
         {isSelected && (
@@ -1752,7 +1754,7 @@ export default function Editor() {
         }),
       });
 
-      if (!response.ok) {
+        if (!response.ok) {
         if (response.status === 401) {
           navigate('/login');
           return;
@@ -1764,6 +1766,30 @@ export default function Editor() {
       
       // --- DEBUGGING LOG ---
       console.log("Backend Response:", data);
+
+      if (data.elements) {
+  setElements(
+    data.elements.map((el, index) => ({
+      id: el.id || Date.now() + index,
+
+      type: el.type || "text",
+
+      content: el.content || "",
+
+      x: el.x || 0,
+      y: el.y || 0,
+
+      width: el.width || 200,
+      height: el.height || 60,
+
+      style: el.style || "",
+
+      locked: false,
+
+      ...el
+    }))
+  );
+}
       
       setIsTyping(false);
       
