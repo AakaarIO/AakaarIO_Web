@@ -10,13 +10,15 @@ from app.core.jwt_utilities import verify_token
 from app.core.ai.models import gemini_generate
 from app.core.frontend_gen.design_guide_reader import read_section, VALID_NICHES
 from app.core.frontend_gen.prompt_builder import build_prompt
+from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
 from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
 from app.core.frontend_gen.code_parser import parse_gemini_response, extract_jsx
-from app.forms.design import DesignGenRequest, UIGenRequest
+from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest
 
 from . import designAPI
 
 
+# ── EXISTING ENDPOINT — AI Canvas chat  ─────────────
 @designAPI.post("/generate")
 async def generate_designs(request: Request, body: DesignGenRequest):
     auth_header = request.headers.get("Authorization")
@@ -41,121 +43,126 @@ async def generate_designs(request: Request, body: DesignGenRequest):
     })
 
 
+# ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────
 @designAPI.post("/generate-ui")
-async def generate_ui(body: UIGenRequest):
+async def generate_ui(body: CanvasGenRequest):
+    """
+    Receives {prompt, template} from PromptEntry.jsx
+    or {prompt, context} from Editor.jsx chat.
+    Returns {elements: [...], message: "..."} for the canvas.
+    """
+
+    # Build prompt asking Gemini for canvas elements JSON
+    prompt = build_canvas_prompt(
+        prompt=body.prompt,
+        template=body.template
+    )
+
+    # Call Gemini
+    try:
+        raw_response = await call_gemini(prompt)
+    except Exception as e:
+        return JSONResponse(status_code=503, content={
+            "error": "Gemini unavailable",
+            "detail": str(e)
+        })
+
+    # Parse the JSON array from Gemini's response
+    try:
+        # Strip any accidental markdown fences
+        clean = raw_response.strip()
+        if clean.startswith("```"):
+            clean = clean.split("```")[1]
+            if clean.startswith("json"):
+                clean = clean[4:]
+        clean = clean.strip()
+
+        elements = json.loads(clean)
+
+        # Validate it's actually an array
+        if not isinstance(elements, list):
+            raise ValueError("Response is not a JSON array")
+
+    except Exception as e:
+        # Retry with a stricter prompt
+        print(f"[generate-ui] JSON parse failed, retrying: {e}")
+        try:
+            retry_prompt = build_canvas_prompt(
+                prompt=f"Simple version: {body.prompt}",
+                template=body.template
+            )
+            retry_response = await call_gemini(retry_prompt)
+            clean = retry_response.strip().lstrip("```json").lstrip("```").rstrip("```").strip()
+            elements = json.loads(clean)
+        except Exception as retry_error:
+            return JSONResponse(status_code=422, content={
+                "error": "Could not generate valid canvas elements",
+                "detail": str(retry_error)
+            })
+
+    return JSONResponse(status_code=200, content={
+        "message": "Design generated successfully",
+        "elements": elements
+    })
+
+
+# ── JSX GENERATOR — original sprint endpoint (kept for reference) ──
+@designAPI.post("/generate-ui/jsx")
+async def generate_ui_jsx(body: UIGenRequest):
+    """Original JSX generator — kept for sprint reference."""
     if body.niche not in VALID_NICHES:
         return JSONResponse(status_code=400, content={
             "error": f"Unknown niche '{body.niche}'",
             "valid_niches": VALID_NICHES
         })
-
     design_context = read_section(body.niche)
-
     try:
         prompt = build_prompt(body.description, body.niche, design_context)
         raw_response = await call_gemini(prompt)
     except Exception as e:
-        return JSONResponse(status_code=503, content={
-            "error": "Gemini unavailable", "detail": str(e)
-        })
+        return JSONResponse(status_code=503, content={"error": "Gemini unavailable", "detail": str(e)})
 
     clean_code, is_valid = parse_gemini_response(raw_response)
-
     if not is_valid:
-        print(f"[generate-ui] First attempt invalid — retrying for '{body.niche}'")
-        fallback_prompt = build_prompt(
-            description=f"Simple version: {body.description}",
-            niche=body.niche,
-            design_section="Keep it minimal. Focus only on the core layout."
-        )
-        try:
-            retry_response = await call_gemini(fallback_prompt)
-            clean_code, is_valid = parse_gemini_response(retry_response)
-        except Exception as e:
-            return JSONResponse(status_code=503, content={
-                "error": "Gemini unavailable on retry", "detail": str(e)
-            })
-
-    if not is_valid:
-        return JSONResponse(status_code=422, content={
-            "error": "Could not generate valid JSX after 2 attempts",
-            "hint": "Try a simpler description"
-        })
-
+        return JSONResponse(status_code=422, content={"error": "Could not generate valid JSX"})
     return JSONResponse(status_code=200, content={"code": clean_code})
 
 
+# ── STREAMING ENDPOINT ──────────────────────────────────────────────
 @designAPI.post("/generate-ui/stream")
 async def generate_ui_stream(body: UIGenRequest):
-    """
-    Streams Gemini response token by token to the frontend.
-
-    How it works:
-    - Sends raw tokens as they arrive (including ```jsx fences)
-    - Sends a special [DONE] signal when streaming completes
-    - Frontend accumulates tokens, strips fences, renders preview on [DONE]
-    """
-
     if body.niche not in VALID_NICHES:
-        return JSONResponse(status_code=400, content={
-            "error": f"Unknown niche '{body.niche}'",
-            "valid_niches": VALID_NICHES
-        })
+        return JSONResponse(status_code=400, content={"error": f"Unknown niche '{body.niche}'"})
 
     design_context = read_section(body.niche)
     prompt = build_prompt(body.description, body.niche, design_context)
 
     async def token_generator():
-        """
-        Inner async generator — yields chunks to StreamingResponse.
-        Each chunk is a Server-Sent Event (SSE) formatted string.
-        """
-        accumulated = ""  # collect all tokens to parse at the end
-
+        accumulated = ""
         try:
             async for chunk in stream_gemini(prompt):
                 accumulated += chunk
-
-                # Send each chunk immediately to the frontend
-                # SSE format: "data: <payload>\n\n"
                 yield f"data: {json.dumps({'token': chunk})}\n\n"
-
-                # Small sleep to prevent overwhelming the connection
                 await asyncio.sleep(0)
-
-            # Streaming complete — parse the accumulated response
             clean_code, is_valid = parse_gemini_response(accumulated)
-
             if is_valid:
-                # Send the final clean code as a special DONE event
                 yield f"data: {json.dumps({'done': True, 'code': clean_code})}\n\n"
             else:
                 yield f"data: {json.dumps({'error': 'Invalid JSX generated'})}\n\n"
-
         except Exception as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
-    return StreamingResponse(
-        token_generator(),
-        media_type="text/event-stream",  # tells browser this is a stream
-        headers={
-            "Cache-Control": "no-cache",       # don't cache streaming data
-            "X-Accel-Buffering": "no"          # disable nginx buffering if deployed
-        }
-    )
-# ── HEALTH ENDPOINT ────────────────────────────────────────────────
+    return StreamingResponse(token_generator(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ── HEALTH CHECK ────────────────────────────────────────────────────
 @designAPI.get("/health")
 def health_check():
-    """
-    Quick check that the server and config are alive.
-    Frontend can call this before generating to verify backend is up.
-    """
-    return JSONResponse(
-        status_code=200,
-        content={
-            "status": "ok",
-            "model": "gemini-2.5-flash",
-            "niches": len(VALID_NICHES),
-            "niche_list": VALID_NICHES
-        }
-    )
+    return JSONResponse(status_code=200, content={
+        "status": "ok",
+        "model": "gemini-2.5-flash",
+        "niches": len(VALID_NICHES),
+        "niche_list": VALID_NICHES
+    })
+
