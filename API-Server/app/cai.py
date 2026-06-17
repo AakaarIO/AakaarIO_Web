@@ -15,6 +15,7 @@ from app.core.config import (
 )
 from app.api.user import userAPI
 from app.api.design import designAPI
+from app.api.backend import backendAPI
 
 from os import mkdir
 
@@ -69,3 +70,4 @@ def server_status():
 # Initialize routers
 app.include_router(userAPI)
 app.include_router(designAPI)
+app.include_router(backendAPI)
