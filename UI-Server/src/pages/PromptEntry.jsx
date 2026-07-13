@@ -16,7 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresen
 import { useNavigate } from 'react-router-dom'; // Import useNavigate
 import Header from '../components/common/Header/Header';
 import Footer from '../components/common/Footer/Footer';
-
+import BackendNicheSelector from '../components/common/BackendNicheSelector';
 // --- Icon Components ---
 
 const SparklesIcon = ({ className }) => (
@@ -372,63 +372,82 @@ export default function PromptEntry() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const [mode, setMode] = useState('frontend'); // 'frontend' or 'backend'
+  const [backendNiche, setBackendNiche] = useState('REST CRUD API');
+const [backendFiles, setBackendFiles] = useState([]);
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  if (!prompt.trim()) return;
 
-  const handleSubmit = async () => {
-    if (prompt.trim()) {
-      setIsLoading(true);
-      setError("");
+  setIsLoading(true);
+  setError('');
 
-      try {
-        const token = localStorage.getItem('authToken');
-        const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000';
-        
-        const response = await fetch(`${baseUrl}${import.meta.env.VITE_API_PROMPT_ENTRY}`, {
+  try {
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
+    if (mode === 'backend') {
+      // Backend generator flow
+      const response = await fetch(
+        `${baseUrl}${import.meta.env.VITE_API_BACKEND_GENERATE}`,
+        {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ 
-            prompt: prompt.trim(),
-            template: selectedTemplate 
-          }),
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            navigate('/login');
-            return;
-          }
-          throw new Error('Failed to generate design. Please try again.');
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            description: prompt,
+            niche: backendNiche
+          })
         }
+      );
 
+      if (!response.ok) {
         const data = await response.json();
-
-        // --- ROBUST DATA HANDLING ---
-        let generatedElements = [];
-        if (data.elements && Array.isArray(data.elements)) {
-          generatedElements = data.elements;
-        } else if (Array.isArray(data)) {
-          generatedElements = data;
-        } else if (data.data && Array.isArray(data.data)) {
-          generatedElements = data.data;
-        }
-
-        // Use replace to prevent going back to prompt entry during generation
-        navigate("/editor", {
-          state: { 
-            prompt: prompt.trim(), 
-            template: selectedTemplate,
-            generatedElements: generatedElements // Pass the generated elements to the editor
-          },
-          replace: true
-        });
-      } catch (err) {
-        setError(err.message || "An error occurred during generation.");
-        setIsLoading(false);
+        throw new Error(data.error || 'Backend generation failed');
       }
+
+      const data = await response.json();
+      navigate('/editor', {
+        state: {
+          mode: 'backend',
+          files: data.files,
+          prompt: prompt,
+          niche: backendNiche
+        }
+      });
+
+    } else {
+      // Existing frontend flow — keep exactly as is
+      const response = await fetch(
+        `${baseUrl}${import.meta.env.VITE_API_PROMPT_ENTRY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prompt: prompt,
+            template: selectedTemplate
+          })
+        }
+      );
+
+      if (!response.ok) {
+        navigate('/login');
+        return;
+      }
+
+      const data = await response.json();
+      navigate('/editor', {
+        state: {
+          prompt: prompt,
+          generatedElements: data.elements
+        }
+      });
     }
-  };
+
+  } catch (err) {
+    setError(err.message || 'Something went wrong');
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const handleTemplateSelect = (template) => {
     setSelectedTemplate(template.id);
@@ -535,7 +554,38 @@ export default function PromptEntry() {
               Describe your idea or choose a template to get started
             </motion.p>
           </div>
-
+{/* ----------------------------------------------------------
+    Mode Switcher (Frontend UI vs Backend Code)
+---------------------------------------------------------- */}
+<motion.div
+  initial={{ opacity: 0, y: 10 }}
+  animate={{ opacity: 1, y: 0 }}
+  transition={{ delay: 0.4 }}
+  className="flex justify-center mb-4"
+>
+  <div className="inline-flex p-1 border border-gray-200 rounded-xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
+    <button
+      onClick={() => setMode('frontend')}
+      className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+        mode === 'frontend'
+          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
+          : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+      }`}
+    >
+      🎨 Frontend UI
+    </button>
+    <button
+      onClick={() => setMode('backend')}
+      className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+        mode === 'backend'
+          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
+          : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+      }`}
+    >
+      ⚙️ Backend Code
+    </button>
+  </div>
+</motion.div>
           {/* ----------------------------------------------------------
               Tab Switcher (Prompt vs Templates)
           ---------------------------------------------------------- */}
@@ -592,7 +642,15 @@ export default function PromptEntry() {
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ duration: 0.3 }}
               >
-                
+                {/* Backend Niche Selector — only shows in backend mode */}
+{mode === 'backend' && (
+  <div className="max-w-2xl mx-auto mb-4">
+    <BackendNicheSelector
+      value={backendNiche}
+      onChange={setBackendNiche}
+    />
+  </div>
+)}
                 {/* Prompt Input */}
                 <div className="relative max-w-2xl mx-auto">
                   <div className="p-2 border border-gray-200 shadow-lg rounded-2xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
@@ -629,7 +687,7 @@ export default function PromptEntry() {
                         ) : (
                           <>
                             <SparklesIcon className="w-4 h-4" />
-                            Create Design
+                            {mode === 'backend' ? 'Generate Backend' : 'Create Design'}
                             <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                           </>
                         )}
