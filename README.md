@@ -3,7 +3,7 @@
 <!-- Animated waving orange-glow header banner -->
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a0a,50:7a2e00,100:ff7a18&height=220&section=header&text=AakaarIO&fontSize=72&fontColor=ff8c1a&fontAlignY=34&desc=From%20Your%20Idea%20to%20Live%20Software&descSize=18&descAlignY=56&descColor=f0f0f0&animation=fadeIn" alt="AakaarIO" width="100%" />
 
-<img src="UI-Server/public/logo.svg" alt="AakaarIO Logo" width="150" />
+<img src="./UI-Server/public/logo.png" alt="AakaarIO Logo" width="200" />
 
 <!-- Animated typing tagline -->
 <a href="https://quiet-pup-summary.ngrok-free.app/">
