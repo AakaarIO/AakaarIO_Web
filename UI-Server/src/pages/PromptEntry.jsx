@@ -414,7 +414,38 @@ const handleSubmit = async (e) => {
         }
       });
 
-    } else {
+   } else if (mode === 'fullstack') {
+  // Full Stack — calls both APIs via unified endpoint
+  const response = await fetch(
+    `${baseUrl}${import.meta.env.VITE_API_GENERATE_FULL}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        description: prompt,
+        niche: selectedTemplate || 'SaaS Dashboard',
+        backend_niche: backendNiche
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || 'Full stack generation failed');
+  }
+
+  const data = await response.json();
+  navigate('/editor', {
+    state: {
+      mode: 'fullstack',
+      elements: data.elements,
+      files: data.files,
+      prompt: prompt,
+      metadata: data.metadata
+    }
+  });
+
+} else {
       // Existing frontend flow — keep exactly as is
       const response = await fetch(
         `${baseUrl}${import.meta.env.VITE_API_PROMPT_ENTRY}`,
@@ -563,28 +594,38 @@ const handleSubmit = async (e) => {
   transition={{ delay: 0.4 }}
   className="flex justify-center mb-4"
 >
-  <div className="inline-flex p-1 border border-gray-200 rounded-xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
-    <button
-      onClick={() => setMode('frontend')}
-      className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
-        mode === 'frontend'
-          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
-          : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
-      }`}
-    >
-      🎨 Frontend UI
-    </button>
-    <button
-      onClick={() => setMode('backend')}
-      className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
-        mode === 'backend'
-          ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
-          : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
-      }`}
-    >
-      ⚙️ Backend Code
-    </button>
-  </div>
+<div className="inline-flex p-1 border border-gray-200 rounded-xl backdrop-blur-md bg-white/50 dark:bg-gray-800/50 dark:border-gray-700">
+  <button
+    onClick={() => setMode('frontend')}
+    className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+      mode === 'frontend'
+        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
+        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+    }`}
+  >
+    Frontend UI
+  </button>
+  <button
+    onClick={() => setMode('backend')}
+    className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+      mode === 'backend'
+        ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg'
+        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+    }`}
+  >
+    Backend Code
+  </button>
+  <button
+    onClick={() => setMode('fullstack')}
+    className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+      mode === 'fullstack'
+        ? 'bg-gradient-to-r from-purple-600 to-blue-600 text-white shadow-lg'
+        : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+    }`}
+  >
+   Full Stack
+  </button>
+</div>
 </motion.div>
           {/* ----------------------------------------------------------
               Tab Switcher (Prompt vs Templates)
@@ -643,7 +684,7 @@ const handleSubmit = async (e) => {
                 transition={{ duration: 0.3 }}
               >
                 {/* Backend Niche Selector — only shows in backend mode */}
-{mode === 'backend' && (
+{(mode === 'backend' || mode === 'fullstack') && (
   <div className="max-w-2xl mx-auto mb-4">
     <BackendNicheSelector
       value={backendNiche}
@@ -687,8 +728,7 @@ const handleSubmit = async (e) => {
                         ) : (
                           <>
                             <SparklesIcon className="w-4 h-4" />
-                            {mode === 'backend' ? 'Generate Backend' : 'Create Design'}
-                            <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+{mode === 'backend' ? 'Generate Backend' : mode === 'fullstack' ? 'Generate Full Stack' : 'Create Design'}                            <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                           </>
                         )}
                       </button>

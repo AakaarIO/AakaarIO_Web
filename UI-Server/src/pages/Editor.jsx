@@ -1319,7 +1319,14 @@ export default function Editor() {
   const canvasRef = useRef(null);
 
   // --- 1. Data & Chat State ---
-  const { prompt: initialPrompt, generatedElements, mode: editorMode, files: backendFiles = [] } = location.state || { prompt: '', generatedElements: null, mode: 'frontend', files: [] };
+const { 
+  prompt: initialPrompt, 
+  generatedElements, 
+  mode: editorMode, 
+  files: backendFiles = [],
+  elements: fullstackElements,
+  metadata: fullstackMetadata
+} = location.state || { prompt: '', generatedElements: null, mode: 'frontend', files: [], elements: null, metadata: null };
   const [selectedFile, setSelectedFile] = useState(backendFiles[0] || null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -1468,8 +1475,10 @@ export default function Editor() {
       // Show only the user's initial prompt in chat
       setMessages([{ role: 'user', content: initialPrompt }]);
 
-      if (generatedElements && Array.isArray(generatedElements)) {
-        setElements(centerDesign(generatedElements));
+if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackElements)) {
+  setElements(centerDesign(fullstackElements));
+} else if (generatedElements && Array.isArray(generatedElements)) {
+  setElements(centerDesign(generatedElements));
       } else {
         // Fallback to individual elements if no generatedElements provided
         const initialElements = [
@@ -2569,22 +2578,73 @@ ${children.map(el => {
      RIGHT SIDE: INFINITE CANVAS or FILE EXPLORER
 ================================================================= */}
 {editorMode === 'backend' && backendFiles.length > 0 ? (
-<div className="flex-1 overflow-hidden" ref={(el) => {
-  if (el) {
-    const handleMessage = (e) => {
-      if (e.data?.type === 'DOWNLOAD_ZIP') {
-        const link = document.createElement('a');
-        link.href = 'data:application/zip;base64,' + e.data.data;
-        link.download = e.data.filename;
-        link.click();
+  /* ── BACKEND ONLY — Full FileExplorer ── */
+  <div className="flex-1 overflow-hidden" ref={(el) => {
+    if (el) {
+      const handleMessage = (e) => {
+        if (e.data?.type === 'DOWNLOAD_ZIP') {
+          const link = document.createElement('a');
+          link.href = 'data:application/zip;base64,' + e.data.data;
+          link.download = e.data.filename;
+          link.click();
+        }
+      };
+      window.addEventListener('message', handleMessage);
+      return () => window.removeEventListener('message', handleMessage);
+    }
+  }}>
+    <FileExplorer files={backendFiles} />
+  </div>
+) : editorMode === 'fullstack' && backendFiles.length > 0 ? (
+  /* ── FULL STACK — Canvas top + FileExplorer bottom ── */
+  <div className="flex-1 flex flex-col overflow-hidden">
+    <div className="overflow-hidden" style={{height: '50%'}}>
+      <div
+        ref={canvasRef}
+        className={`relative w-full h-full bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
+          activeTool === 'move' ? 'cursor-default' :
+          activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') :
+          'cursor-default'
+        }`}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onContextMenu={handleContextMenu}
+      >
+        <motion.div animate={{ x: pan.x, y: pan.y, scale: zoom }} transition={{ type: 'just' }} className="relative w-0 h-0">
+          {elements.filter(el => !showOnlyDisplay || el.type === 'container').map((el, index) => (
+            <CanvasElement
+              key={el.id}
+              element={el}
+              isSelected={selectedElementIds.includes(el.id)}
+              onSelect={(id) => { setSelectedElementId(id); setSelectedElementIds([id]); }}
+              onUpdate={updateElement}
+              zoom={zoom}
+              activeTool={activeTool}
+              index={index}
+              allElements={elements}
+            />
+          ))}
+        </motion.div>
+      </div>
+    </div>
+    <div className="border-t border-gray-700 overflow-hidden" style={{height: '50%'}} ref={(el) => {
+      if (el) {
+        const handleMessage = (e) => {
+          if (e.data?.type === 'DOWNLOAD_ZIP') {
+            const link = document.createElement('a');
+            link.href = 'data:application/zip;base64,' + e.data.data;
+            link.download = e.data.filename;
+            link.click();
+          }
+        };
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
       }
-    };
-    window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }
-}}>
-  <FileExplorer files={backendFiles} />
-</div>
+    }}>
+      <FileExplorer files={backendFiles} />
+    </div>
+  </div>
 ) : (
   <div
     ref={canvasRef}
