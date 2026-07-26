@@ -9,7 +9,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-
+import FileExplorer from '../components/common/FileExplorer';
 // --- Custom Styles for Scrollbars ---
 const scrollbarStyles = `
   .scrollbar-none::-webkit-scrollbar {
@@ -1319,7 +1319,8 @@ export default function Editor() {
   const canvasRef = useRef(null);
 
   // --- 1. Data & Chat State ---
-  const { prompt: initialPrompt, generatedElements } = location.state || { prompt: '', generatedElements: null };
+  const { prompt: initialPrompt, generatedElements, mode: editorMode, files: backendFiles = [] } = location.state || { prompt: '', generatedElements: null, mode: 'frontend', files: [] };
+  const [selectedFile, setSelectedFile] = useState(backendFiles[0] || null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -2564,11 +2565,29 @@ ${children.map(el => {
         </div>
       </div>
 
-      {/* =================================================================
-           RIGHT SIDE: INFINITE CANVAS
-      ================================================================= */}
-      <div 
-        ref={canvasRef}
+     {/* =================================================================
+     RIGHT SIDE: INFINITE CANVAS or FILE EXPLORER
+================================================================= */}
+{editorMode === 'backend' && backendFiles.length > 0 ? (
+<div className="flex-1 overflow-hidden" ref={(el) => {
+  if (el) {
+    const handleMessage = (e) => {
+      if (e.data?.type === 'DOWNLOAD_ZIP') {
+        const link = document.createElement('a');
+        link.href = 'data:application/zip;base64,' + e.data.data;
+        link.download = e.data.filename;
+        link.click();
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }
+}}>
+  <FileExplorer files={backendFiles} />
+</div>
+) : (
+  <div
+    ref={canvasRef}
         className={`relative flex-1 bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
           activeTool === 'move' ? 'cursor-default' : 
           activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 
@@ -2869,7 +2888,7 @@ ${children.map(el => {
         </motion.div>
 
       </div>
-
+)}
       {/* Right-click Context Menu */}
       <AnimatePresence>
         {contextMenu && (
