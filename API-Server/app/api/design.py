@@ -1,154 +1,168 @@
+# app/api/design.py
+
+import json
+import asyncio
+
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+
 from app.core.jwt_utilities import verify_token
 from app.core.ai.models import gemini_generate
-from app.agents.blueprint_agent import create_blueprint
-from app.forms.design import DesignGenRequest
+from app.core.frontend_gen.design_guide_reader import read_section, VALID_NICHES
+from app.core.frontend_gen.prompt_builder import build_prompt
+from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
+from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
+from app.core.frontend_gen.code_parser import parse_gemini_response, extract_jsx
+from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest
+
 from . import designAPI
 
 
+# ── EXISTING ENDPOINT — AI Canvas chat  ─────────────
 @designAPI.post("/generate")
 async def generate_designs(request: Request, body: DesignGenRequest):
-
-    # --- Authentication ---
     auth_header = request.headers.get("Authorization")
-
     if not auth_header or not auth_header.startswith("Bearer "):
-        return JSONResponse(
-            status_code=401,
-            content={"message": "Unauthorized: Missing Bearer token"}
-        )
+        return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
 
     token = auth_header.split(" ")[1]
 
     try:
         payload = verify_token(token)
-
     except Exception:
-        return JSONResponse(
-            status_code=401,
-            content={"message": "Unauthorized: Invalid token"}
-        )
+        return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
 
-    # -----------------------------
-    # PROMPT
-    # -----------------------------
-    prompt = body.prompt.lower()
-
-    print(f"📋 Generating blueprint for: {body.prompt}")
-
-    # -----------------------------
-    # DYNAMIC ELEMENTS
-    # -----------------------------
-    elements = []
-
-    # SaaS Dashboard
-    if "dashboard" in prompt:
-
-        elements = [
-            {
-                "id": "1",
-                "type": "text",
-                "content": "SaaS Dashboard",
-                "x": 220,
-                "y": 80,
-                "width": 600,
-                "height": 80,
-                "style": "text-center text-5xl font-bold text-white"
-            },
-
-            {
-                "id": "2",
-                "type": "text",
-                "content": "Analytics Charts & Data Tables",
-                "x": 220,
-                "y": 170,
-                "width": 600,
-                "height": 60,
-                "style": "text-center text-2xl text-blue-400"
-            },
-
-            {
-                "id": "3",
-                "type": "button",
-                "content": "View Reports",
-                "x": 380,
-                "y": 280,
-                "width": 220,
-                "height": 60,
-                "style": "bg-blue-600 text-white rounded-xl px-6 py-3"
-            }
-        ]
-
-    # Portfolio
-    elif "portfolio" in prompt:
-
-        elements = [
-            {
-                "id": "1",
-                "type": "text",
-                "content": "Welcome To My Portfolio",
-                "x": 220,
-                "y": 100,
-                "width": 600,
-                "height": 100,
-                "style": "text-center text-5xl font-bold text-white"
-            },
-
-            {
-                "id": "2",
-                "type": "button",
-                "content": "Contact Me",
-                "x": 380,
-                "y": 260,
-                "width": 220,
-                "height": 60,
-                "style": "bg-purple-600 text-white rounded-xl px-6 py-3"
-            }
-        ]
-
-    # Default
-    else:
-
-        elements = [
-            {
-                "id": "1",
-                "type": "text",
-                "content": body.prompt,
-                "x": 220,
-                "y": 120,
-                "width": 700,
-                "height": 100,
-                "style": "text-center text-4xl font-bold text-white"
-            },
-            {
-                "id": "2",
-                "type": "button",
-                "content": "contact Me",
-                "x": 420,
-                "y": 260,
-                "width": 220,
-                "height": 70,
-                "style": "bg-blue-600 text-white rounded-xl text-lg font-bold shadow-lg hover:bg-blue-700"
-            }
-        ]
-            
-
-    # -----------------------------
-    # RESPONSE
-    # -----------------------------
-    return JSONResponse(
-        status_code=200,
-        content={
-            "message": "Design generated successfully",
-
-            "blueprint": {
-                "title": body.prompt,
-                "description": "AI generated UI"
-            },
-
-            "elements": elements,
-
-            "user": payload
-        }
+    gemini_gen_code = await gemini_generate(
+        prompt=f'prompt: {body.prompt}\n context: {body.context}'
     )
+
+    return JSONResponse(status_code=200, content={
+        "message": "Design generated successfully",
+        "elements": gemini_gen_code,
+        "user": payload,
+    })
+
+
+# ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────
+@designAPI.post("/generate-ui")
+async def generate_ui(body: CanvasGenRequest):
+    """
+    Receives {prompt, template} from PromptEntry.jsx
+    or {prompt, context} from Editor.jsx chat.
+    Returns {elements: [...], message: "..."} for the canvas.
+    """
+
+    # Build prompt asking Gemini for canvas elements JSON
+    prompt = build_canvas_prompt(
+        prompt=body.prompt,
+        template=body.template
+    )
+
+    # Call Gemini
+    try:
+        raw_response = await call_gemini(prompt)
+    except Exception as e:
+        return JSONResponse(status_code=503, content={
+            "error": "Gemini unavailable",
+            "detail": str(e)
+        })
+
+    # Parse the JSON array from Gemini's response
+    try:
+        # Strip any accidental markdown fences
+        clean = raw_response.strip()
+        if clean.startswith("```"):
+            clean = clean.split("```")[1]
+            if clean.startswith("json"):
+                clean = clean[4:]
+        clean = clean.strip()
+
+        elements = json.loads(clean)
+
+        # Validate it's actually an array
+        if not isinstance(elements, list):
+            raise ValueError("Response is not a JSON array")
+
+    except Exception as e:
+        # Retry with a stricter prompt
+        print(f"[generate-ui] JSON parse failed, retrying: {e}")
+        try:
+            retry_prompt = build_canvas_prompt(
+                prompt=f"Simple version: {body.prompt}",
+                template=body.template
+            )
+            retry_response = await call_gemini(retry_prompt)
+            clean = retry_response.strip().lstrip("```json").lstrip("```").rstrip("```").strip()
+            elements = json.loads(clean)
+        except Exception as retry_error:
+            return JSONResponse(status_code=422, content={
+                "error": "Could not generate valid canvas elements",
+                "detail": str(retry_error)
+            })
+
+    return JSONResponse(status_code=200, content={
+        "message": "Design generated successfully",
+        "elements": elements
+    })
+
+
+# ── JSX GENERATOR — original sprint endpoint (kept for reference) ──
+@designAPI.post("/generate-ui/jsx")
+async def generate_ui_jsx(body: UIGenRequest):
+    """Original JSX generator — kept for sprint reference."""
+    if body.niche not in VALID_NICHES:
+        return JSONResponse(status_code=400, content={
+            "error": f"Unknown niche '{body.niche}'",
+            "valid_niches": VALID_NICHES
+        })
+    design_context = read_section(body.niche)
+    try:
+        prompt = build_prompt(body.description, body.niche, design_context)
+        raw_response = await call_gemini(prompt)
+    except Exception as e:
+        return JSONResponse(status_code=503, content={"error": "Gemini unavailable", "detail": str(e)})
+
+    clean_code, is_valid = parse_gemini_response(raw_response)
+    if not is_valid:
+        return JSONResponse(status_code=422, content={"error": "Could not generate valid JSX"})
+    return JSONResponse(status_code=200, content={"code": clean_code})
+
+
+# ── STREAMING ENDPOINT ──────────────────────────────────────────────
+@designAPI.post("/generate-ui/stream")
+async def generate_ui_stream(body: UIGenRequest):
+    if body.niche not in VALID_NICHES:
+        return JSONResponse(status_code=400, content={"error": f"Unknown niche '{body.niche}'"})
+
+    design_context = read_section(body.niche)
+    prompt = build_prompt(body.description, body.niche, design_context)
+
+    async def token_generator():
+        accumulated = ""
+        try:
+            async for chunk in stream_gemini(prompt):
+                accumulated += chunk
+                yield f"data: {json.dumps({'token': chunk})}\n\n"
+                await asyncio.sleep(0)
+            clean_code, is_valid = parse_gemini_response(accumulated)
+            if is_valid:
+                yield f"data: {json.dumps({'done': True, 'code': clean_code})}\n\n"
+            else:
+                yield f"data: {json.dumps({'error': 'Invalid JSX generated'})}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+
+    return StreamingResponse(token_generator(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ── HEALTH CHECK ────────────────────────────────────────────────────
+@designAPI.get("/health")
+def health_check():
+    return JSONResponse(status_code=200, content={
+        "status": "ok",
+        "model": "gemini-2.5-flash",
+        "niches": len(VALID_NICHES),
+        "niche_list": VALID_NICHES
+    })
+

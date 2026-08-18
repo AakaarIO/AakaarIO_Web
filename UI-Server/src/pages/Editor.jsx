@@ -1,4 +1,3 @@
-
 /**
  * Editor.jsx
  * ----------------------------------------
@@ -9,7 +8,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-
+import FileExplorer from '../components/common/FileExplorer';
 // --- Custom Styles for Scrollbars ---
 const scrollbarStyles = `
   .scrollbar-none::-webkit-scrollbar {
@@ -223,27 +222,26 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
         style={{ pointerEvents: 'auto' }}
       >
         <div 
-          className={`w-full h-full ${style || ""}`}
+          className={`w-full h-full ${style}`}
           style={customGradient || {}}
         >
           {/* Content Rendering */}
           {type === 'text' && (
             <div className={`flex flex-col w-full h-full pointer-events-none ${
-              (style || "").includes('text-center') ? 'justify-center items-center text-center' : 
-              (style || "").includes('text-right') ? 'justify-end items-end text-right' : 
+              style.includes('text-center') ? 'justify-center items-center text-center' : 
+              style.includes('text-right') ? 'justify-end items-end text-right' : 
               'justify-center items-start text-left'
             }`}>
-              <div className={`max-w-full leading-tight ${style || ""}`}>
+              <div className="max-w-full leading-tight">
                 {content}
               </div>
             </div>
           )}
           {type === 'button' && (
-            <button className={`w-full h-full font-semibold pointer-events-none ${style || ""}`}>
+            <div className="flex items-center justify-center w-full h-full font-semibold pointer-events-none">
               {content}
-              </button>
+            </div>
           )}
-        
           {type === 'logo' && <span className="flex items-center justify-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{content}</span>}
           {type === 'input' && (
             <div className="flex flex-col justify-center w-full h-full px-4 pointer-events-none">
@@ -252,8 +250,7 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
             </div>
           )}
           {type === 'container' && <div className="w-full h-full pointer-events-none" />}
-         </div>
-
+        </div>
 
         {/* Figma-like Label */}
         {isSelected && (
@@ -1321,7 +1318,8 @@ export default function Editor() {
   const canvasRef = useRef(null);
 
   // --- 1. Data & Chat State ---
-  const { prompt: initialPrompt, generatedElements } = location.state || { prompt: '', generatedElements: null };
+  const { prompt: initialPrompt, generatedElements, mode: editorMode, files: backendFiles = [] } = location.state || { prompt: '', generatedElements: null, mode: 'frontend', files: [] };
+  const [selectedFile, setSelectedFile] = useState(backendFiles[0] || null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
@@ -1754,7 +1752,7 @@ export default function Editor() {
         }),
       });
 
-        if (!response.ok) {
+      if (!response.ok) {
         if (response.status === 401) {
           navigate('/login');
           return;
@@ -1766,30 +1764,6 @@ export default function Editor() {
       
       // --- DEBUGGING LOG ---
       console.log("Backend Response:", data);
-
-      if (data.elements) {
-  setElements(
-    data.elements.map((el, index) => ({
-      id: el.id || Date.now() + index,
-
-      type: el.type || "text",
-
-      content: el.content || "",
-
-      x: el.x || 0,
-      y: el.y || 0,
-
-      width: el.width || 200,
-      height: el.height || 60,
-
-      style: el.style || "",
-
-      locked: false,
-
-      ...el
-    }))
-  );
-}
       
       setIsTyping(false);
       
@@ -1800,37 +1774,81 @@ export default function Editor() {
       }]);
 
       // --- ROBUST DATA HANDLING ---
-      let newElements = [];
+      // --- ROBUST DATA HANDLING ---
+let newElements = [];
 
-      // Case 1: Response is { elements: [...] }
-      if (data.elements && Array.isArray(data.elements)) {
-        newElements = data.elements;
-      } 
-      // Case 2: Response is just the array [...]
-      else if (Array.isArray(data)) {
-        newElements = data;
-      }
-      // Case 3: Response is { data: [...] }
-      else if (data.data && Array.isArray(data.data)) {
-        newElements = data.data;
-      }
+// Case 1: Backend response is:
+// { elements: { code: "[{\"id\":\"btn-1\",\"content\":\"Show Now\"}]" } }
+if (
+    data.elements &&
+    typeof data.elements === "object" &&
+    typeof data.elements.code === "string"
+) {
+    try {
+        newElements = JSON.parse(data.elements.code);
+    } catch (parseError) {
+        console.error("Failed to parse elements.code:", parseError);
+    }
+}
 
-      if (newElements.length > 0) {
-        saveToHistory(); // Save current state before updating
-        
-        // Recenter the new elements based on current view
-        const centered = centerDesign(newElements);
-        setElements(centered);
-        
-        // Reset Pan/Zoom to ensure user sees it
-        const canvasWidth = window.innerWidth - 384;
-        setPan({ x: canvasWidth / 2, y: window.innerHeight / 2 });
-        setZoom(1);
-        
-        console.log("State updated with elements:", centered);
-      } else {
-        console.error("No valid elements array found in response");
-      }
+// Case 2: Backend response is:
+// { elements: [...] }
+else if (data.elements && Array.isArray(data.elements)) {
+    newElements = data.elements;
+}
+
+// Case 3: Response itself is an array
+else if (Array.isArray(data)) {
+    newElements = data;
+}
+
+// Case 4: Response is:
+// { data: [...] }
+else if (data.data && Array.isArray(data.data)) {
+    newElements = data.data;
+}
+
+// --- UPDATE EXISTING CANVAS ELEMENTS ---
+if (newElements.length > 0) {
+    saveToHistory();
+
+    setElements(prevElements =>
+        prevElements.map(element => {
+            const update = newElements.find(
+                item => item.id === element.id
+            );
+
+            if (update) {
+                return {
+                    ...element,
+                    ...update
+                };
+            }
+
+            return element;
+        })
+    );
+
+    // Reset Pan/Zoom so the user can see the updated design
+    const canvasWidth = window.innerWidth - 384;
+
+    setPan({
+        x: canvasWidth / 2,
+        y: window.innerHeight / 2
+    });
+
+    setZoom(1);
+
+    console.log(
+        "State updated with elements:",
+        newElements
+    );
+} else {
+    console.error(
+        "No valid elements array found in response:",
+        data
+    );
+}
     } catch (error) {
       console.error('Error sending message:', error);
       setIsTyping(false);
@@ -2590,11 +2608,29 @@ ${children.map(el => {
         </div>
       </div>
 
-      {/* =================================================================
-           RIGHT SIDE: INFINITE CANVAS
-      ================================================================= */}
-      <div 
-        ref={canvasRef}
+     {/* =================================================================
+     RIGHT SIDE: INFINITE CANVAS or FILE EXPLORER
+================================================================= */}
+{editorMode === 'backend' && backendFiles.length > 0 ? (
+<div className="flex-1 overflow-hidden" ref={(el) => {
+  if (el) {
+    const handleMessage = (e) => {
+      if (e.data?.type === 'DOWNLOAD_ZIP') {
+        const link = document.createElement('a');
+        link.href = 'data:application/zip;base64,' + e.data.data;
+        link.download = e.data.filename;
+        link.click();
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }
+}}>
+  <FileExplorer files={backendFiles} />
+</div>
+) : (
+  <div
+    ref={canvasRef}
         className={`relative flex-1 bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
           activeTool === 'move' ? 'cursor-default' : 
           activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 
@@ -2895,7 +2931,7 @@ ${children.map(el => {
         </motion.div>
 
       </div>
-
+)}
       {/* Right-click Context Menu */}
       <AnimatePresence>
         {contextMenu && (
