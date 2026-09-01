@@ -7,6 +7,7 @@ from app.core.backend_gen.backend_guide_reader import read_section, VALID_NICHES
 from app.core.backend_gen.backend_prompt_builder import build_backend_prompt
 from app.core.backend_gen.backend_code_parser import parse_backend_files, validate_files
 from app.core.frontend_gen.gemini_client import call_gemini
+from app.core.backend_gen.readme_generator import generate_readme
 backendAPI = APIRouter(prefix="/api/v1/app/backend", tags=["Backend-Agent API"])
 
 
@@ -96,6 +97,22 @@ async def generate_backend(body: BackendGenRequest):
         })
 
     print(f"[Backend Agent] Done! Generated {len(files)} files")
+        # Generate README
+    readme_content = ""
+    if files:
+        filenames = [f["filename"] for f in files]
+        readme_content = await generate_readme(
+            description=body.description,
+            niche=body.niche,
+            filenames=filenames
+        )
+        # Add README to files list
+        if readme_content:
+            files.append({
+                "filename": "README.md",
+                "code": readme_content
+            })
+            print(f"[Backend Agent] README.md generated successfully")
 
     # Step 7 — Return files array
     return JSONResponse(status_code=200, content={
