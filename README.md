@@ -3,7 +3,7 @@
 <!-- Animated waving orange-glow header banner -->
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0a0a0a,50:7a2e00,100:ff7a18&height=220&section=header&text=AakaarIO&fontSize=72&fontColor=ff8c1a&fontAlignY=34&desc=From%20Your%20Idea%20to%20Live%20Software&descSize=18&descAlignY=56&descColor=f0f0f0&animation=fadeIn" alt="AakaarIO" width="100%" />
 
-<img src="./UI-Server/public/logo.png" alt="AakaarIO Logo" width="200" />
+<img src="./UI-Server/public/assets/logoA.png" alt="AakaarIO Logo" width="200" />
 
 <!-- Animated typing tagline -->
 <a href="https://quiet-pup-summary.ngrok-free.app/">
@@ -529,17 +529,31 @@ sequenceDiagram
 
 ```bash
 AakaarIO/
-├── 🌐 UI-Server/                 # Next.js 16 frontend
-│   ├── src/
-│   │   ├── app/                  # App Router (layout, pages)
-│   │   └── LandingPage/          # Landing page sections & components
-│   │       └── sections/         # Hero, Features, Capabilities, CTA...
+├── 🌐 UI-Server/                 # Next.js 16 frontend (App Router, static export)
+│   ├── app/                      # File-based routes
+│   │   ├── page.js               #   /                 landing page
+│   │   ├── login/ signup/        #   auth (orbiting tech-logo animation)
+│   │   ├── prompt-entry/         #   describe your app
+│   │   ├── editor/               #   canvas editor + AI chat
+│   │   ├── backend-generate/     #   backend file explorer
+│   │   ├── admin/dashboard/      #   admin
+│   │   ├── layout.js             #   root layout
+│   │   └── globals.css           #   Tailwind v4 + landing styles (merged)
+│   ├── components/
+│   │   ├── landing/              #   marketing sections, simulators, UI
+│   │   ├── common/               #   Header, Footer, modals, FileExplorer
+│   │   └── ui/                   #   Button primitives
+│   ├── hooks/                    # useInView, useParallax, useSmoothScroll...
+│   ├── lib/
+│   │   ├── api.js                #   backend base URL + endpoint paths
+│   │   ├── navState.js           #   router-state bridge (see note below)
+│   │   └── data.js constants.js  #   landing copy & theme data
 │   ├── public/                   # Static assets (logo, backgrounds)
-│   └── next.config.mjs
+│   └── next.config.js            # output: 'export'
 │
 ├── 🔧 API-Server/                # FastAPI backend
 │   ├── app/
-│   │   ├── agents/               # 🤖 AI agents (blueprint_agent)
+│   │   ├── agents/               # 🤖 Boss (Agent 0) + Blueprint (Agent 1)
 │   │   ├── api/                  # Route handlers (user, design)
 │   │   ├── core/                 # Config, auth, JWT utils
 │   │   │   └── ai/               # AI model integrations (Gemini/Claude)
@@ -743,3 +757,35 @@ Built with ❤️ by the **AakaarIO Team**
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:ff7a18,50:7a2e00,100:0a0a0a&reversal=true&height=130&section=footer&text=Your%20Idea.%20Our%20Technology.%20Success%20Together.&fontSize=17&fontColor=ffffff&fontAlignY=72&animation=fadeIn" alt="footer" width="100%" />
 
 </div>
+
+---
+
+## 🔀 Frontend Routing Note
+
+The frontend is a **Next.js App Router** app using **static export**
+(`output: 'export'`), so it deploys to any static host and talks to the
+FastAPI backend over client-side `fetch`.
+
+One migration detail worth knowing: react-router let you pass data through a
+navigation —
+
+```js
+navigate('/editor', { state: { generatedElements } })   // react-router
+```
+
+Next's App Router has no equivalent; `router.push()` carries no state. That
+handoff now goes through `lib/navState.js`, which stores the payload in
+`sessionStorage`:
+
+```js
+// app/prompt-entry/page.js
+setNavState('editor', { mode: 'fullstack', elements, files, prompt });
+router.push('/editor');
+
+// app/editor/page.js
+const [editorNavState] = React.useState(() => readNavState('editor'));
+```
+
+It survives a refresh and is scoped to the tab. If you add another
+page-to-page handoff, use the same helper rather than query params — the
+generated design payloads are far too large for a URL.

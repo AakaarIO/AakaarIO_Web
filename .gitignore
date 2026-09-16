@@ -66,3 +66,6 @@ API-Server/artifacts/
 # env backups — never commit (contain real keys)
 *.env.bak*
 .env.bak*
+
+# Next.js build cache
+.next/
