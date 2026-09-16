@@ -62,3 +62,7 @@ wheels/
 # Generated blueprint artifacts
 artifacts/
 API-Server/artifacts/
+
+# env backups — never commit (contain real keys)
+*.env.bak*
+.env.bak*

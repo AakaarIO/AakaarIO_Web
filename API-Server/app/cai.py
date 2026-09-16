@@ -12,7 +12,8 @@ from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 from app.core.config import (
     SECRET_KEY, limiter,
-    rate_limit_handler
+    rate_limit_handler,
+    database_file_path,
 )
 from app.api.user import userAPI
 from app.api.design import designAPI
@@ -20,17 +21,19 @@ from app.api.backend import backendAPI
 from app.api.generate_full import generateFullAPI
 from app.api.agents import agentsAPI
 
-from os import mkdir
+from os import makedirs
+from os.path import dirname
 
 
 
 app: FastAPI = FastAPI(title="AI-Canvas")
 
-# Initialize database
-try:
-    mkdir('./Database')
-except FileExistsError:
-    pass
+# Initialize database — create the parent directory of the CONFIGURED path,
+# not a hardcoded './Database', so it works whatever DATABASE_URI points at
+# and whatever directory the server is started from.
+_db_path = database_file_path()
+if _db_path:
+    makedirs(dirname(_db_path) or '.', exist_ok=True)
 SQLModel.metadata.create_all(engine)
 
 # Audit log must be append-only — enforced by a DB trigger, not app code.
