@@ -1,4 +1,6 @@
-﻿'use client';
+'use client';
+
+import { useRouter } from 'next/navigation';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { PROMPTS, BOTTOM_IMG, HERO_IMG, THEME_SETS, hexToRgb, BRAND_THEMES } from "@/lib/data.js";
@@ -133,7 +135,13 @@ function EarlyAccessModal({ isOpen, onClose }) {
     setIsSubmitting(true);
     setStatus({ type: null, message: '' });
     try {
-      const response = await fetch('https://quiet-pup-summary.ngrok-free.app/api/save-email', {
+      const signupUrl = process.env.NEXT_PUBLIC_WAITLIST_SIGNUP_URL;
+      if (!signupUrl) {
+          setStatus({ type: 'error', message: 'Waitlist signup is not configured yet.' });
+          setIsSubmitting(false);
+          return;
+      }
+      const response = await fetch(signupUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: emailValue }),
@@ -236,6 +244,7 @@ export default function HomePage() {
   const [showTop, setShowTop] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
   const [brandIdx, setBrandIdx] = useState(0);
@@ -376,7 +385,7 @@ export default function HomePage() {
                   <a href="https://www.instagram.com/aakaar.io/" target="_blank" rel="noreferrer" style={socialBtnStyle} onMouseEnter={socialHoverOn} onMouseLeave={socialHoverOff}><IconInstagram /></a>
                 </div>
                 <button style={{ fontSize: 13, padding: '10px 22px', borderRadius: 10, color: 'var(--c-main)', background: 'transparent', border: '1px solid var(--c-main)', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', transition: 'all 0.3s', letterSpacing: '0.01em' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.95)'; e.currentTarget.style.color = '#fff'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--c-main)'; e.currentTarget.style.color = 'var(--c-main)'; }}>How it works?</button>
-                <RippleBtn className="cta-btn" style={{ fontSize: 13, padding: '10px 24px', borderRadius: 10, fontWeight: 400 }} onClick={() => setModalOpen(true)}>Start Building</RippleBtn>
+                <RippleBtn className="cta-btn" style={{ fontSize: 13, padding: '10px 24px', borderRadius: 10, fontWeight: 400 }} onClick={() => router.push('/prompt-entry')}>Start Building</RippleBtn>
               </div>
             </>
           ) : (
@@ -388,7 +397,7 @@ export default function HomePage() {
         {isMobile && menuOpen && (
           <div style={{ position: 'absolute', top: 'calc(100% + 12px)', left: 16, right: 16, background: 'rgba(17,24,39,0.97)', backdropFilter: 'blur(24px)', borderRadius: 24, border: '1px solid rgba(107,114,128,0.3)', padding: '10px', boxShadow: '0 24px 70px rgba(0,0,0,0.7)', animation: 'mobileMenuIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both' }}>
             <div style={{ padding: '10px 10px 6px' }}>
-              <RippleBtn className="cta-btn" style={{ width: '100%', fontSize: 15, padding: '16px 0', borderRadius: 14, fontWeight: 400 }} onClick={() => setModalOpen(true)}>Start Building</RippleBtn>
+              <RippleBtn className="cta-btn" style={{ width: '100%', fontSize: 15, padding: '16px 0', borderRadius: 14, fontWeight: 400 }} onClick={() => router.push('/prompt-entry')}>Start Building</RippleBtn>
             </div>
           </div>
         )}

@@ -81,7 +81,7 @@ export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // API Configuration
 export const API_CONFIG = {
-    WAITLIST_URL: 'https://quiet-pup-summary.ngrok-free.app/api/count',
+    WAITLIST_URL: process.env.NEXT_PUBLIC_WAITLIST_COUNT_URL || '',
     FETCH_INTERVAL: 15000, // 15 seconds
 };
 

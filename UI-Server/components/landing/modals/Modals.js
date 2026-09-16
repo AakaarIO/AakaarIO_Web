@@ -36,7 +36,15 @@ export function EarlyAccessModal({ isOpen, onClose }) {
         setIsSubmitting(true);
         setStatus({ type: null, message: '' });
         try {
-            const response = await fetch('https://quiet-pup-summary.ngrok-free.app/api/save-email', {
+            const signupUrl = process.env.NEXT_PUBLIC_WAITLIST_SIGNUP_URL;
+            if (!signupUrl) {
+                // Waitlist backend not configured — tell the user plainly
+                // instead of firing a fetch at an empty URL.
+                setStatus({ type: 'error', message: 'Waitlist signup is not configured yet.' });
+                setIsSubmitting?.(false);
+                return;
+            }
+            const response = await fetch(signupUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: emailValue }),
