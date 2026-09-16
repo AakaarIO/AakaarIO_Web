@@ -1,24 +1,25 @@
-from google.genai import Client, types
 # from anthropic import AsyncAnthropic
 
-from app.core.config import GEMINI_API_KEY
+from app.core.llm.provider import llm, ModelTier
 
 from . import clean_json, CODE_GEN_PROMPT
 
 
-
 # --- FUNCTION 1: GEMINI ---
 async def gemini_generate(prompt: str) -> dict[str, str]:
-    client = Client(api_key=GEMINI_API_KEY)
-    response = await client.aio.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=CODE_GEN_PROMPT,
-            temperature=0.3,
-        )
+    """
+    Legacy AI-Canvas chat generator.
+    Goes through LLMProviderInterface like every other agent, so it picks up the
+    shared retry/backoff, token guard and cost tracking.
+    """
+    response = await llm.complete(
+        prompt,
+        tier=ModelTier.MID,
+        system_instruction=CODE_GEN_PROMPT,
+        temperature=0.3,
+        agent="ai.canvas",
     )
-    return clean_json(str(response.text))
+    return clean_json(response.text)
 
 # --- FUNCTION 2: CLAUDE ---
 # async def claude_generate(prompt: str) -> dict:

@@ -9,6 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.models import engine
+import app.models.pipeline  # noqa: F401 - registers pipeline tables
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler
@@ -17,6 +18,7 @@ from app.api.user import userAPI
 from app.api.design import designAPI
 from app.api.backend import backendAPI
 from app.api.generate_full import generateFullAPI
+from app.api.agents import agentsAPI
 
 from os import mkdir
 
@@ -30,6 +32,10 @@ try:
 except FileExistsError:
     pass
 SQLModel.metadata.create_all(engine)
+
+# Audit log must be append-only — enforced by a DB trigger, not app code.
+from app.services.audit_service import install_immutability_trigger
+install_immutability_trigger()
 
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
@@ -74,3 +80,4 @@ app.include_router(userAPI)
 app.include_router(designAPI)
 app.include_router(backendAPI)
 app.include_router(generateFullAPI)
+app.include_router(agentsAPI)

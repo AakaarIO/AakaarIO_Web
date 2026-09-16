@@ -14,3 +14,8 @@ generateFullAPI: APIRouter = APIRouter(
     prefix="/api/v1/app",
     tags=["Full Generator API"]
 )
+
+agentsAPI: APIRouter = APIRouter(
+    prefix="/api/v1/app/agents",
+    tags=["Agent Pipeline API"]
+)
