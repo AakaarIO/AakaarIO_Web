@@ -1,5 +1,4 @@
 from fastapi import FastAPI, Request
-from Database.database import Base, engine
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,20 +7,22 @@ from sqlmodel import SQLModel
 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
-from app.models.user import User
+
+from app.models import engine
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler
 )
-from app.api.user import router
+from app.api.user import userAPI
 from app.api.design import designAPI
+from app.api.backend import backendAPI
+from app.api.generate_full import generateFullAPI
 
 from os import mkdir
 
 
 
 app: FastAPI = FastAPI(title="AI-Canvas")
-Base.metadata.create_all(bind=engine)
 
 # Initialize database
 try:
@@ -33,11 +34,12 @@ SQLModel.metadata.create_all(engine)
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 app.add_middleware(CORSMiddleware, allow_origins=[
-    "http://127.0.0.1:5173", 
-    "http://localhost:8080",
-    "https://*.ngrok-free.app",
+    "http://127.0.0.1:5173",
     "http://localhost:8080",
     "http://127.0.0.1:8080",
+    "http://localhost:3000",        # Next.js dev server
+    "http://127.0.0.1:3000",
+    "https://*.ngrok-free.app",
     "https://quiet-pup-summary.ngrok-free.app"
 ], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
 )
@@ -68,5 +70,7 @@ def server_status():
 
 
 # Initialize routers
-app.include_router(router)
+app.include_router(userAPI)
 app.include_router(designAPI)
+app.include_router(backendAPI)
+app.include_router(generateFullAPI)

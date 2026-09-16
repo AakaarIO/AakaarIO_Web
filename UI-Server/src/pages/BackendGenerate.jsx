@@ -112,7 +112,7 @@ export default function BackendGenerate() {
       const response = await fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: description.trim(), niche }),
+        body: JSON.stringify({ description: description.trim(), niche }),
       });
 
       if (!response.ok) {

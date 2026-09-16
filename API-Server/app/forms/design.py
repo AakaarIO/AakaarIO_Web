@@ -1,6 +1,12 @@
 from pydantic import BaseModel
 from typing import Optional, Any
 
+# Unified generator — frontend UI + backend code together
+class FullGenRequest(BaseModel):
+    description: str
+    niche: Optional[str] = None
+    backend_niche: Optional[str] = None
+
 # Existing model — AI Canvas chat feature
 class DesignGenRequest(BaseModel):
     prompt: str

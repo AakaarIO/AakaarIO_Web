@@ -10,6 +10,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import Editor from './pages/Editor';
 import FeedbackModal from './components/common/FeedbackModal';
 import './styles/App.css'
+import BackendGenerate from './pages/BackendGenerate';
 
 function FeedbackTrigger() {
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
@@ -70,6 +71,7 @@ function AnimatedRoutes() {
         <Route path="/prompt-entry" element={<PromptEntry />} />
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
         <Route path="/editor" element={<Editor />} />
+        <Route path="/backend-generate" element={<BackendGenerate />} />
       </Routes>
     </AnimatePresence>
   );
