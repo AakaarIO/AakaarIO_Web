@@ -8,6 +8,7 @@ import { SpotlightCard, RippleBtn, RandomAnimatedButton, GlitchText } from '@/co
 import { NoiseOverlay, Marquee } from '@/components/landing/ui/TextOverlays.js';
 import LaunchSimulator from '@/components/landing/simulators/LaunchSimulator';
 import LogoSimulator from '@/components/landing/simulators/LogoSimulator';
+import Hero from '@/components/landing/sections/Hero';
 import Features from '@/components/landing/sections/Features';
 import Capabilities from '@/components/landing/sections/Capabilities';
 import Stats from '@/components/landing/sections/Stats';
@@ -264,6 +265,7 @@ export default function HomePage() {
 
   const heroRef = useRef(null);
   const tiltBoxRef = useRef(null);
+  const xrayGridRef = useRef(null);   // hero x-ray grid overlay (Hero.js)
 
   const handleHeroMouseMove = useCallback((e) => {
     if (tiltBoxRef.current && !isMobile) {
@@ -393,98 +395,24 @@ export default function HomePage() {
       </div>
       <div ref={wrapRef} style={{ position: 'fixed', top: 0, left: 0, right: 0, willChange: 'transform', width: '100%' }}>
         <div style={{ minHeight: '100vh', overflowX: 'hidden', background: '#09090b', color: '#fff', width: '100%' }}>
-          <section ref={heroRef} onMouseMove={handleHeroMouseMove} onMouseLeave={handleHeroMouseLeave} style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', width: '100%' }}>
-            <div ref={heroImgRef} style={{ position: 'absolute', inset: '-8%', backgroundImage: 'url(' + HERO_IMG + ')', backgroundSize: 'cover', backgroundRepeat: 'no-repeat', backgroundPosition: 'center center', backgroundColor: '#09090b', willChange: 'transform' }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(9,9,11,0.16) 0%, rgba(9,9,11,0.06) 44%, rgba(9,9,11,0.12) 70%, rgba(9,9,11,0.0) 100%)' }} />
-            <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 40% at 50% 60%, rgba(var(--c-main-rgb),0.02) 0%, transparent 70%)', pointerEvents: 'none' }} />
-            <div ref={orb1Ref} className="orb-float" style={{ position: 'absolute', top: '18%', left: isMobile ? '2%' : '7%', width: isMobile ? 150 : 260, height: isMobile ? 150 : 260, borderRadius: '50%', background: 'radial-gradient(circle,rgba(var(--c-main-rgb),0.1) 0%,transparent 70%)', pointerEvents: 'none', zIndex: 0 }} />
-            <div ref={orb2Ref} className="orb-float" style={{ position: 'absolute', bottom: '22%', right: isMobile ? '2%' : '6%', width: isMobile ? 110 : 200, height: isMobile ? 110 : 200, borderRadius: '50%', background: 'radial-gradient(circle,rgba(var(--c-main-rgb),0.08) 0%,transparent 68%)', pointerEvents: 'none', animationDelay: '-3.5s', zIndex: 0 }} />
-            <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', width: '100%', overflowX: 'hidden', paddingTop: isMobile ? 120 : 160, paddingBottom: 0 }}>
-              <div className="hero-entrance" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', maxWidth: '100%', width: '100%', paddingLeft: 20, paddingRight: 20, boxSizing: 'border-box' }}>
-                <Reveal delay={0}>
-                  <div data-magnetic style={{ display: 'inline-flex', alignItems: 'center', gap: 10, borderRadius: 16, padding: isMobile ? '8px 20px' : '10px 30px 10px 28px', fontSize: isMobile ? 12 : 13, color: '#fffefe', marginBottom: 8, background: 'rgba(var(--c-main-rgb),0.16)', border: '1px solid var(--c-main)', backdropFilter: 'none', WebkitBackdropFilter: 'none', fontWeight: 400, fontFamily: "'Syne', sans-serif" }}>
-                    <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 13, height: 13 }}>
-                      <span style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(var(--c-main-rgb),0.4)', animation: 'dotPing 2s ease-in-out infinite' }} />
-                      <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--c-main)' }} />
-                    </span>
-                    Now in Private Beta
-                  </div>
-                </Reveal>
-                <Reveal delay={0.1}>
-                  <h1 style={{ marginTop: 8, fontSize: isMobile ? 'clamp(28px,7vw,40px)' : 'clamp(36px,4vw,56px)', fontWeight: 500, lineHeight: 1.15, marginBottom: 8, color: '#f5f5f5', letterSpacing: '-0.02em', fontFamily: "'Syne', sans-serif" }}>
-                    Describe it. <span style={{ color: 'var(--c-main)' }}>Our AI builds</span><br />the whole stack.
-                  </h1>
-                </Reveal>
-                <Reveal delay={0.2}>
-                  <p style={{ color: 'rgba(255,255,255)', fontSize: isMobile ? 12 : 14, maxWidth: 650, margin: '10px auto 52px', lineHeight: 1.7, fontWeight: 300, fontFamily: "'Syne', sans-serif" }}>
-                    Aakaario's AI Agent Board generates your frontend, backend, database, and auth — validated through 8 quality checks before it ever reaches you. Production-ready. Not a prototype.
-                  </p>
-                </Reveal>
-                {/* ── Prompt card — Figma node 136:938 ── */}
-                <Reveal delay={0.22} style={{ width: '100%', maxWidth: isMobile ? '100%' : 650, zIndex: 20, boxSizing: 'border-box', marginBottom: isMobile ? 24 : 36 }}>
-                  <div ref={tiltBoxRef} style={{ borderRadius: 16, background: 'rgba(12,12,14,0.6)', backdropFilter: 'blur(28px) saturate(180%)', WebkitBackdropFilter: 'blur(28px) saturate(180%)', border: '0.5px solid rgba(255,255,255,0.85)', boxShadow: '0 24px 64px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.07)', transition: 'transform 0.15s ease-out', transformStyle: 'preserve-3d', willChange: 'transform', position: 'relative', overflow: 'hidden' }}>
-                    {/* Orange radial glow — Figma node 136:939 */}
-                    <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 80% 65% at 50% 140%, rgba(var(--c-main-rgb),0.16) 0%, rgba(var(--c-main-rgb),0.07) 45%, transparent 100%)', pointerEvents: 'none', zIndex: 0 }} />
-                    {/* Padding matches Figma: top 48px, left 64px, right 44px, bottom 44px */}
-                    <div style={{ padding: isMobile ? '22px 20px 20px' : '48px 44px 44px 64px', position: 'relative', zIndex: 1 }}>
-                      {/* Typed text — 60% white, Syne, 117px min-height */}
-                      <div style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'left', minHeight: isMobile ? 52 : 100, fontSize: isMobile ? 15 : 18, fontWeight: 400, letterSpacing: '0.01em', lineHeight: 1.55, fontFamily: "'Syne', sans-serif" }}>
-                        {typed}<span style={{ display: 'inline-block', width: 2, height: isMobile ? 21 : 27, background: 'rgba(255,255,255,0.55)', marginLeft: 3, verticalAlign: 'middle', animation: 'blink 1.1s step-end infinite' }} />
-                      </div>
-                      {/* Bottom row: buttons left · mic + arrow right */}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 }}>
-                        {/* Left buttons */}
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          {!isMobile && (
-                            <button style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: '#fff', background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.9)', padding: '8px 14px', borderRadius: 14, fontFamily: "'Syne', sans-serif", fontWeight: 400, cursor: 'pointer', transition: 'background 0.16s', whiteSpace: 'nowrap' }} onClick={() => setModalOpen(true)} onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}>
-                              <img src="/assets/command-key.png" alt="" style={{ width: 16, height: 16, opacity: 0.85, display: 'block' }} />
-                              <span>Start Fresh</span>
-                            </button>
-                          )}
-                          <button style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: '#fff', background: 'rgba(60,59,59,0.35)', border: '0.5px solid rgba(255,255,255,0.9)', padding: '8px 14px', borderRadius: 14, fontFamily: "'Syne', sans-serif", fontWeight: 400, cursor: 'pointer', transition: 'background 0.16s', whiteSpace: 'nowrap' }} onClick={() => setModalOpen(true)} onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(60,59,59,0.6)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(60,59,59,0.35)'; }}>
-                            <span style={{ fontSize: 14, lineHeight: 1 }}>✦</span>
-                            <span>Build</span>
-                          </button>
-                        </div>
-                        {/* Right: mic + arrow (matches Figma x=587, x=641 from card left) */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          <button aria-label="Voice input" onClick={() => { }} style={{ width: 37, height: 37, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer', transition: 'color 0.14s', padding: 0 }} onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }} onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; }}>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /><path d="M19 11v1a7 7 0 01-14 0v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /><path d="M12 18v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-                          </button>
-                          <RandomAnimatedButton onClick={() => setModalOpen(true)} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </Reveal>
-              </div>{/* end hero-entrance */}
-
-              {/* ── 3 Showcase Cards — Figma node 136:883 ─────────────────────────────
-                  Each card: gradient bg + 3px orange border + screenshot + 42px title
-                  Break out of centered padding with negative margin trick            */}
-              <div style={{ width: '100%', padding: isMobile ? 30 : 70 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: isMobile ? 16 : 40, maxWidth: 1360, margin: '0 auto' }}>
-                  {[
-                    { title: 'Web agency', subtitle: 'We build digital experience', subtitleColor: '#ff6b00', bg: 'linear-gradient(-41.78deg, #000000 45%, #87b700 140%)', img: '/assets/dashboard.png' },
-                    { title: 'Add agency', subtitle: 'Make your customer glued', subtitleColor: '#ff6b00', bg: 'linear-gradient(-41.51deg, #000000 52%, #ff6b00 100%)', img: '/assets/dev-portal.png' },
-                    { title: 'AI Security', subtitle: 'World class securing offering', subtitleColor: '#ff6b00', bg: 'linear-gradient(-50.05deg, #000000 56%, #0d6d88 100%)', img: '/assets/growth-web.png' },
-                  ].map((card, i) => (
-                    <div key={i} onClick={() => setModalOpen(true)} style={{ borderRadius: 16, background: card.bg, border: '3px solid rgba(var(--c-main-rgb),0.2)', overflow: 'hidden', cursor: 'pointer', display: 'flex', flexDirection: 'column', padding: isMobile ? '18px 18px 22px' : '36px 36px 32px', gap: 14, opacity: 0, animation: `galleryFadeIn 0.85s cubic-bezier(0.22,1,0.36,1) ${i * 0.13 + 0.1}s forwards`, transition: 'transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.5)'; e.currentTarget.style.transform = 'translateY(-5px)'; e.currentTarget.style.boxShadow = '0 20px 50px rgba(0,0,0,0.5)'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.2)'; e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = 'none'; }}>
-                      <div style={{ overflow: 'hidden', aspectRatio: '16/10', background: 'rgba(0,0,0,0.35)', flexShrink: 0 }}>
-                        <img src={card.img} alt={card.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                      </div>
-                      <div style={{ paddingTop: 4 }}>
-                        <div style={{ fontSize: isMobile ? 26 : 42, fontFamily: "'Syne', sans-serif", fontWeight: 400, color: '#fff', lineHeight: 1.1, marginBottom: 8, letterSpacing: '-0.01em' }}>{card.title}</div>
-                        <div style={{ fontSize: 14, color: card.subtitleColor, fontFamily: "'Syne', sans-serif", fontWeight: 400 }}>{card.subtitle}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-
-            </div>{/* end content-wrapper */}
-          </section>
+          {/* The full hero lives in components/landing/sections/Hero.js —
+              headline, waitlist counter, prompt box and the rotating
+              showcase cards. page.js previously inlined a shorter variant. */}
+          <Hero
+            isMobile={isMobile}
+            activeWaitlistCount={activeWaitlistCount}
+            typed={typed}
+            activeThemeIdx={activeThemeIdx}
+            setModalOpen={setModalOpen}
+            heroRef={heroRef}
+            handleHeroMouseMove={handleHeroMouseMove}
+            handleHeroMouseLeave={handleHeroMouseLeave}
+            heroImgRef={heroImgRef}
+            xrayGridRef={xrayGridRef}
+            tiltBoxRef={tiltBoxRef}
+            orb1Ref={orb1Ref}
+            orb2Ref={orb2Ref}
+          />
           <Features isMobile={isMobile} isTablet={isTablet} activeFeature={activeFeature} setActiveFeature={setActiveFeature} setModalOpen={setModalOpen} />
           <Capabilities isMobile={isMobile} />
           <Stats isMobile={isMobile} setModalOpen={setModalOpen} />
