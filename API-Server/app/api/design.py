@@ -15,6 +15,7 @@ from app.core.frontend_gen.design_system_reader import (
 from app.core.frontend_gen.prompt_builder import build_prompt
 from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
 from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
+from app.core.llm.provider import TIER_MODELS, ModelTier
 from app.core.frontend_gen.code_parser import parse_gemini_response, extract_jsx
 from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest
 
@@ -169,7 +170,7 @@ async def generate_ui_stream(body: UIGenRequest):
 def health_check():
     return JSONResponse(status_code=200, content={
         "status": "ok",
-        "model": "gemini-2.5-flash",
+        "model": TIER_MODELS[ModelTier.MID],
         "niches": len(VALID_NICHES),
         "niche_list": VALID_NICHES,
         "themes": list(VALID_THEMES),

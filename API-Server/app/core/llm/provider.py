@@ -26,11 +26,34 @@ class ModelTier(str, Enum):
 
 
 # Gemini model IDs per tier. Swap here, not at call sites.
+#
+# Google retires model versions: the 2.5 family this originally pinned now
+# returns 404 "no longer available to new users". Prefer the floating
+# "-latest" aliases so a retirement does not break the pipeline; pin a version
+# only where an alias is unreliable.
 TIER_MODELS: dict[ModelTier, str] = {
-    ModelTier.CHEAP: "gemini-2.5-flash-lite",
-    ModelTier.MID: "gemini-2.5-flash",
-    ModelTier.PREMIUM: "gemini-2.5-pro",
+    ModelTier.CHEAP: "gemini-flash-lite-latest",
+    # The full flash models are the natural choice here, but on a free-tier key
+    # gemini-3.8-flash is capped at 5 requests/minute and gemini-flash-latest
+    # returns 503 under load — a single pipeline run exhausts both. flash-lite
+    # has far more headroom. Override with GEMINI_MODEL_MID on a paid key.
+    ModelTier.MID: "gemini-flash-lite-latest",
+    # Pro is quota-limited on free-tier keys (429 RESOURCE_EXHAUSTED).
+    # Nothing routes here by default.
+    ModelTier.PREMIUM: "gemini-pro-latest",
 }
+
+# Env override, so a retirement can be worked around without a code change.
+import os as _os
+
+for _tier, _env in (
+    (ModelTier.CHEAP, "GEMINI_MODEL_CHEAP"),
+    (ModelTier.MID, "GEMINI_MODEL_MID"),
+    (ModelTier.PREMIUM, "GEMINI_MODEL_PREMIUM"),
+):
+    _override = _os.getenv(_env)
+    if _override:
+        TIER_MODELS[_tier] = _override.strip()
 
 # Conservative context ceilings; we reject before dispatch at 90% of these.
 TIER_CONTEXT_LIMIT: dict[ModelTier, int] = {
