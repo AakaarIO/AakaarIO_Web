@@ -23,6 +23,8 @@ from app.api.agents import agentsAPI
 
 from os import makedirs
 from os.path import dirname
+from app.api.blueprint import blueprintAPI
+
 
 
 
@@ -84,3 +86,4 @@ app.include_router(designAPI)
 app.include_router(backendAPI)
 app.include_router(generateFullAPI)
 app.include_router(agentsAPI)
+app.include_router(blueprintAPI)
