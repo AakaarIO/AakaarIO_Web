@@ -9,9 +9,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.core.jwt_utilities import verify_token
 from app.core.ai.models import gemini_generate
 from app.core.frontend_gen.design_guide_reader import read_section, VALID_NICHES
+from app.core.frontend_gen.design_system_reader import (
+    describe_theme, normalize_theme, VALID_THEMES,
+)
 from app.core.frontend_gen.prompt_builder import build_prompt
 from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
 from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
+from app.core.llm.provider import TIER_MODELS, ModelTier
 from app.core.frontend_gen.code_parser import parse_gemini_response, extract_jsx
 from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest
 
@@ -25,11 +29,13 @@ async def generate_designs(request: Request, body: DesignGenRequest):
     if not auth_header or not auth_header.startswith("Bearer "):
         return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
 
-    token = auth_header.split(" ")[1]
+    token = auth_header.split(" ", 1)[1].strip()
 
-    try:
-        payload = verify_token(token)
-    except Exception:
+    # verify_token() RETURNS None on an invalid or expired token — it does not
+    # raise. The previous try/except therefore never fired and any non-empty
+    # Bearer string was accepted, with `payload` silently None. Check the value.
+    payload = verify_token(token)
+    if not payload:
         return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
 
     gemini_gen_code = await gemini_generate(
@@ -117,7 +123,7 @@ async def generate_ui_jsx(body: UIGenRequest):
         })
     design_context = read_section(body.niche)
     try:
-        prompt = build_prompt(body.description, body.niche, design_context)
+        prompt = build_prompt(body.description, body.niche, design_context, body.theme)
         raw_response = await call_gemini(prompt)
     except Exception as e:
         return JSONResponse(status_code=503, content={"error": "Gemini unavailable", "detail": str(e)})
@@ -125,7 +131,10 @@ async def generate_ui_jsx(body: UIGenRequest):
     clean_code, is_valid = parse_gemini_response(raw_response)
     if not is_valid:
         return JSONResponse(status_code=422, content={"error": "Could not generate valid JSX"})
-    return JSONResponse(status_code=200, content={"code": clean_code})
+    return JSONResponse(status_code=200, content={
+        "code": clean_code,
+        **describe_theme(body.theme),
+    })
 
 
 # ── STREAMING ENDPOINT ──────────────────────────────────────────────
@@ -135,7 +144,7 @@ async def generate_ui_stream(body: UIGenRequest):
         return JSONResponse(status_code=400, content={"error": f"Unknown niche '{body.niche}'"})
 
     design_context = read_section(body.niche)
-    prompt = build_prompt(body.description, body.niche, design_context)
+    prompt = build_prompt(body.description, body.niche, design_context, body.theme)
 
     async def token_generator():
         accumulated = ""
@@ -161,8 +170,13 @@ async def generate_ui_stream(body: UIGenRequest):
 def health_check():
     return JSONResponse(status_code=200, content={
         "status": "ok",
-        "model": "gemini-2.5-flash",
+        "model": TIER_MODELS[ModelTier.MID],
         "niches": len(VALID_NICHES),
-        "niche_list": VALID_NICHES
+        "niche_list": VALID_NICHES,
+        "themes": list(VALID_THEMES),
+        "design_systems": {
+            "light": "Apple (apple-light.md)",
+            "dark": "xAI (xai-dark.md)",
+        },
     })
 

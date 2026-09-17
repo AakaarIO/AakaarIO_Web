@@ -1,5 +1,6 @@
 from fastapi import Depends
 from sqlmodel import Session, select, create_engine
+from uuid import UUID
 
 from app.core.config import DATABASE_URI
 
@@ -31,7 +32,16 @@ def get_user(email: str, session: SessionDep) -> User|None:
 
 def get_user_by_id(uid: str, session: SessionDep) -> User|None:
     try:
-        statement = select(User).where(User.uid == uid)
+        # User.uid is a UUID column. Binding a str raises
+        # "'str' object has no attribute 'hex'" at parameter binding, which
+        # made every /auth/2fa/{uid} request 500. Coerce, and treat a
+        # malformed uid as "no such user" rather than an error.
+        try:
+            key = uid if isinstance(uid, UUID) else UUID(str(uid))
+        except (ValueError, AttributeError, TypeError):
+            return None
+
+        statement = select(User).where(User.uid == key)
         user = session.exec(statement).first()
         return user
 

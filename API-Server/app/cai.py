@@ -9,38 +9,50 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.models import engine
+import app.models.pipeline  # noqa: F401 - registers pipeline tables
 from app.core.config import (
     SECRET_KEY, limiter,
-    rate_limit_handler
+    rate_limit_handler,
+    database_file_path,
 )
 from app.api.user import userAPI
 from app.api.design import designAPI
 from app.api.backend import backendAPI
 from app.api.generate_full import generateFullAPI
+from app.api.agents import agentsAPI
+
+from os import makedirs
+from os.path import dirname
 from app.api.blueprint import blueprintAPI
-from os import mkdir
+
 
 
 
 app: FastAPI = FastAPI(title="AI-Canvas")
 
-# Initialize database
-try:
-    mkdir('./Database')
-except FileExistsError:
-    pass
+# Initialize database — create the parent directory of the CONFIGURED path,
+# not a hardcoded './Database', so it works whatever DATABASE_URI points at
+# and whatever directory the server is started from.
+_db_path = database_file_path()
+if _db_path:
+    makedirs(dirname(_db_path) or '.', exist_ok=True)
 SQLModel.metadata.create_all(engine)
+
+# Audit log must be append-only — enforced by a DB trigger, not app code.
+from app.services.audit_service import install_immutability_trigger
+install_immutability_trigger()
 
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 app.add_middleware(CORSMiddleware, allow_origins=[
     "http://127.0.0.1:5173",
     "http://localhost:8080",
-    "http://localhost:3000",        # ← ADD: Next.js dev server
-    "http://127.0.0.1:3000",        # ← ADD: same, alternate format
+    "http://127.0.0.1:8080",
+    "http://localhost:3000",        # Next.js dev server
+    "http://127.0.0.1:3000",
     "https://*.ngrok-free.app",
     "https://quiet-pup-summary.ngrok-free.app"
-],allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
+], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
     "127.0.0.1", "0.0.0.0",
@@ -73,4 +85,5 @@ app.include_router(userAPI)
 app.include_router(designAPI)
 app.include_router(backendAPI)
 app.include_router(generateFullAPI)
+app.include_router(agentsAPI)
 app.include_router(blueprintAPI)

@@ -99,7 +99,7 @@ Check if the backend is running and configured correctly.
 ```json
 {
   "status": "ok",
-  "model": "gemini-2.5-flash",
+  "model": "<configured model, see /design/health>",
   "niches": 7,
   "niche_list": ["SaaS Dashboard", "E-commerce Store", "..."]
 }
