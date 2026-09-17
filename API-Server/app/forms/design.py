@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, Any, Literal
+from uuid import UUID
 
 # Unified generator — frontend UI + backend code together
 class FullGenRequest(BaseModel):
@@ -31,13 +32,15 @@ class CanvasGenRequest(BaseModel):
 # Blueprint Agent (Agent 1)
 class BlueprintRequest(BaseModel):
     requirement: str
-    project_id: Optional[str] = None
+    # UUID, not str: this value becomes a directory name when the blueprint
+    # artifact is written, so a free-form string would allow path traversal.
+    project_id: Optional[UUID] = None
 
 
 # Boss Agent (Agent 0) — full orchestrated run
 class PipelineRequest(BaseModel):
     requirement: str
-    project_id: Optional[str] = None
+    project_id: Optional[UUID] = None
     theme: Optional[Literal["light", "dark"]] = "light"
 
     

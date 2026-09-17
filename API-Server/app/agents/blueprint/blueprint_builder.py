@@ -5,6 +5,7 @@
 
 import json
 import logging
+import re
 from pathlib import Path
 
 from .schemas import (
@@ -64,10 +65,35 @@ def _derive_auth_model(api_map: APIEndpointMap) -> AuthModel:
     return AuthModel(strategy="jwt-bearer", roles=sorted(roles), permissions=permissions)
 
 
+# project_id / task_id become path segments, so they must be opaque identifiers.
+# Anything else (absolute paths, '..', separators) would escape ARTIFACT_ROOT:
+# pathlib does not normalise '..', and an absolute segment discards the base
+# entirely (Path('/a/b') / '/etc' == Path('/etc')).
+_SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _safe_segment(value: str, field: str) -> str:
+    text = str(value)
+    if not _SAFE_SEGMENT.match(text):
+        raise ValueError(
+            f"{field} must match [A-Za-z0-9_-]{{1,64}}; refusing to build a path from {text!r}"
+        )
+    return text
+
+
 def _write_artifact(project_id: str, task_id: str, blueprint: BlueprintJSON) -> str:
     """Persist blueprint.json and return its storage key."""
-    key = f"blueprints/{project_id}/{task_id}.json"
-    path = ARTIFACT_ROOT / project_id / f"{task_id}.json"
+    safe_project = _safe_segment(project_id, "project_id")
+    safe_task = _safe_segment(task_id, "task_id")
+
+    key = f"blueprints/{safe_project}/{safe_task}.json"
+    root = ARTIFACT_ROOT.resolve()
+    path = (root / safe_project / f"{safe_task}.json").resolve()
+
+    # Belt and braces: even with the segment check, assert containment.
+    if not path.is_relative_to(root):
+        raise ValueError("artifact path escapes the artifact root")
+
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(blueprint.model_dump(mode="json"), indent=2),

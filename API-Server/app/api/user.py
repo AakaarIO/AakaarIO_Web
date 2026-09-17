@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.jwt_utilities import generate_token
 from app.core.config import limiter
+from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
@@ -82,22 +83,31 @@ def login(request: Request, data: Annotated[userLogin, Form()], session: Session
 
 @userAPI.get('/auth/2fa/{uid}')
 @limiter.limit('3/minute')
-def init2FA(request: Request, uid: str, session: SessionDep):
+def init2FA(request: Request, uid: str, session: SessionDep, current: CurrentUser):
+    # 2FA enrolment must be authenticated AND restricted to the account owner.
+    # Previously this was anonymous and keyed only on the path uid, so anyone
+    # holding a uid could enrol — and the response handed back the raw TOTP
+    # seed, which is enough to generate valid codes for that account forever.
+    require_self(current, uid)
+
     user: User|None = get_user_by_id(uid, session)
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
-    
+
     twoFA_qr_uri = get_2FA_uri(user)
     stats, qr_code = get_qrcode(data=twoFA_qr_uri)
 
-    return JSONResponse(status_code=stats, content={
-        "data": qr_code, "twoFA_secret": user.twoFA_secret
-    })
+    # The QR image carries the secret for the authenticator app to read. The
+    # raw seed is deliberately NOT echoed in the JSON body.
+    return JSONResponse(status_code=stats, content={"data": qr_code})
 
 
 @userAPI.post('/auth/2fa/{uid}')
-async def verify2FA(req: Request, uid: str, session: SessionDep):
-    req_data = await req.json()
+@limiter.limit('5/minute')
+async def verify2FA(request: Request, uid: str, session: SessionDep, current: CurrentUser):
+    require_self(current, uid)
+
+    req_data = await request.json()
     code = req_data.get("code")
 
     if verify2FAcode(uid, code, session):

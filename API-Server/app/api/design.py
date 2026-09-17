@@ -28,11 +28,13 @@ async def generate_designs(request: Request, body: DesignGenRequest):
     if not auth_header or not auth_header.startswith("Bearer "):
         return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
 
-    token = auth_header.split(" ")[1]
+    token = auth_header.split(" ", 1)[1].strip()
 
-    try:
-        payload = verify_token(token)
-    except Exception:
+    # verify_token() RETURNS None on an invalid or expired token — it does not
+    # raise. The previous try/except therefore never fired and any non-empty
+    # Bearer string was accepted, with `payload` silently None. Check the value.
+    payload = verify_token(token)
+    if not payload:
         return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
 
     gemini_gen_code = await gemini_generate(

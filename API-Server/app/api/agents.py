@@ -32,7 +32,7 @@ log = logging.getLogger("aakaario.api.agents")
 @agentsAPI.post("/blueprint")
 async def generate_blueprint(body: BlueprintRequest):
     """Agent 1 on its own — natural language in, validated blueprint out."""
-    project_id = body.project_id or str(uuid4())
+    project_id = str(body.project_id) if body.project_id else str(uuid4())
     task_id = str(uuid4())
 
     try:
@@ -69,7 +69,7 @@ async def run_pipeline(body: PipelineRequest):
         result = await boss.run(
             body.requirement,
             user_id="api-user",
-            project_id=body.project_id,
+            project_id=str(body.project_id) if body.project_id else None,
             plan_config=PlanConstraints(),
         )
     except LLMError as e:
