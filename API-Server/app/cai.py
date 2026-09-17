@@ -17,7 +17,7 @@ from app.api.user import userAPI
 from app.api.design import designAPI
 from app.api.backend import backendAPI
 from app.api.generate_full import generateFullAPI
-
+from app.api.blueprint import blueprintAPI
 from os import mkdir
 
 
@@ -73,3 +73,4 @@ app.include_router(userAPI)
 app.include_router(designAPI)
 app.include_router(backendAPI)
 app.include_router(generateFullAPI)
+app.include_router(blueprintAPI)
