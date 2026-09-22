@@ -69,3 +69,4 @@ API-Server/artifacts/
 
 # Next.js build cache
 .next/
+.gstack/
