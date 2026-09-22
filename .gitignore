@@ -58,6 +58,9 @@ wheels/
 
 # Virtual environments
 .venv
+venv/
+*/venv/
+API-Server/venv/
 
 # Generated blueprint artifacts
 artifacts/
