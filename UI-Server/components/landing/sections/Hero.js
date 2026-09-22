@@ -1,7 +1,6 @@
 import React from 'react';
 import { HERO_IMG } from '@/lib/data';
 import { Reveal } from '../ui/Reveal';
-import { RandomAnimatedButton } from '../ui/Button';
 import { NoiseOverlay } from '../ui/TextOverlays';
 
 // ─── Showcase cards (Figma node 136:883) ────────────────────────────────────
@@ -86,19 +85,14 @@ const Hero = ({
   activeThemeIdx,
   setModalOpen,
   heroRef,
-  handleHeroMouseMove,
-  handleHeroMouseLeave,
   heroImgRef,
   xrayGridRef,
-  tiltBoxRef,
   orb1Ref,
   orb2Ref,
 }) => {
   return (
     <section
       ref={heroRef}
-      onMouseMove={handleHeroMouseMove}
-      onMouseLeave={handleHeroMouseLeave}
       style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
     >
       {/* ── Background layers ── */}
@@ -115,115 +109,116 @@ const Hero = ({
       <div ref={orb2Ref} className="orb-float" style={{ position: 'absolute', bottom: '22%', right: isMobile ? '2%' : '6%', width: isMobile ? 110 : 200, height: isMobile ? 110 : 200, borderRadius: '50%', background: 'radial-gradient(circle,rgba(255,80,0,0.08) 0%,transparent 68%)', pointerEvents: 'none', animationDelay: '-3.5s', zIndex: 0 }} />
 
       {/* ── Content wrapper ── */}
-      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', width: '100%', overflowX: 'hidden', paddingTop: isMobile ? 90 : 120, paddingBottom: 0 }}>
+      <div style={{ position: 'relative', zIndex: 10, flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', width: '100%', overflowX: 'hidden', paddingTop: isMobile ? 90 : 0, paddingBottom: 0 }}>
 
         {/* ── Centered copy block ── */}
         <div
           className="hero-entrance"
-          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', maxWidth: '100%', width: '100%', paddingLeft: isMobile ? 16 : 32, paddingRight: isMobile ? 16 : 32, boxSizing: 'border-box' }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', minHeight: isMobile ? 'auto' : '100vh', maxWidth: '100%', width: '100%', paddingLeft: isMobile ? 16 : 32, paddingRight: isMobile ? 16 : 32, paddingTop: isMobile ? 0 : 'clamp(78px, 10vh, 104px)', paddingBottom: isMobile ? 0 : 'clamp(16px, 3vh, 40px)', boxSizing: 'border-box' }}
         >
-          {/* Waitlist badge */}
+          {/* Eyebrow pill */}
           <Reveal delay={0}>
             <div
               data-magnetic
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, padding: isMobile ? '6px 18px' : '8px 24px', fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.75)', marginBottom: 20, background: 'rgba(var(--c-main-rgb),0.06)', border: '1px solid rgba(var(--c-main-rgb),0.25)', backdropFilter: 'blur(16px)', letterSpacing: '0.04em', fontWeight: 600 }}
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, padding: isMobile ? '7px 20px' : '8px 22px', fontSize: isMobile ? 11 : 12.5, color: 'rgba(255,255,255,0.88)', marginBottom: 0, background: 'rgba(20,14,10,0.45)', border: '1px solid rgba(var(--c-main-rgb),0.45)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', boxShadow: '0 0 28px rgba(var(--c-main-rgb),0.18), inset 0 1px 0 rgba(255,255,255,0.10)', letterSpacing: '0.01em', fontWeight: 400 }}
             >
-              <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 10, height: 10 }}>
-                <span style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(var(--c-main-rgb),0.4)', animation: 'dotPing 2s ease-in-out infinite' }} />
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)' }} />
-              </span>
-              <span style={{ color: '#fff', fontWeight: 800 }}>{activeWaitlistCount.toLocaleString()}</span> founders on the waitlist
+              Generate. Build. Launch
             </div>
           </Reveal>
 
           {/* H1 */}
           <Reveal delay={0.1}>
-            <h1 style={{ marginTop: 48, fontSize: isMobile ? 'clamp(28px,7vw,36px)' : 'clamp(32px,4vw,56px)', fontWeight: 400, lineHeight: 1.05, marginBottom: 16, color: 'white', letterSpacing: '-0.03em' }}>
+            <h1 style={{ marginTop: isMobile ? 26 : 'min(30px, 3.2vh)', fontSize: isMobile ? 'clamp(30px,8.4vw,42px)' : 'clamp(36px, min(5.8vw, 9vh), 76px)', fontWeight: 400, lineHeight: 1.02, marginBottom: isMobile ? 30 : 'min(44px, 4.8vh)', color: 'white', letterSpacing: '-0.035em' }}>
               Your entire startup,<br />built in <span style={{ color: 'var(--c-main)' }}>minutes</span>
             </h1>
           </Reveal>
 
-          {/* Subtitle */}
-          <Reveal delay={0.2}>
-            <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: isMobile ? 13 : 15, maxWidth: 520, margin: '0 auto', marginBottom: 56, lineHeight: 1.65, fontWeight: 400 }}>
-              Stop paying for a dozen different tools. Aakaario builds your website, customer forms, and database all in one place.
-            </p>
-          </Reveal>
-
-          {/* ── Prompt card (Figma node 136:938 / 136:939) ── */}
-          <Reveal delay={0.22} style={{ width: '100%', maxWidth: isMobile ? '100%' : 728, marginBottom: isMobile ? 32 : 60, zIndex: 20, boxSizing: 'border-box' }}>
+          {/* ── Prompt card: glass panel with specular gloss ── */}
+          <Reveal delay={0.22} style={{ width: '100%', maxWidth: isMobile ? '100%' : 'min(1000px, 72vw)', marginBottom: isMobile ? 32 : 0, zIndex: 20, boxSizing: 'border-box' }}>
             <div
-              ref={tiltBoxRef}
               style={{
-                borderRadius: 16,
-                /* Glassmorphism: warmer brown glass with stronger blur */
-                background: 'rgba(50,30,15,0.65)',
-                backdropFilter: 'blur(32px) saturate(200%)',
-                WebkitBackdropFilter: 'blur(32px) saturate(200%)',
-                border: '1px solid rgba(255,154,60,0.25)',
-                boxShadow: '0 24px 64px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,200,100,0.1)',
-                transition: 'transform 0.15s ease-out',
-                transformStyle: 'preserve-3d',
-                willChange: 'transform',
+                borderRadius: isMobile ? 20 : 30,
+                /* Translucent glass: the hero art reads through the panel */
+                background: 'linear-gradient(155deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.04) 30%, rgba(30,18,12,0.22) 62%, rgba(14,10,10,0.30) 100%)',
+                backdropFilter: 'blur(26px) saturate(175%)',
+                WebkitBackdropFilter: 'blur(26px) saturate(175%)',
+                border: '1.5px solid rgba(255,150,60,0.75)',
+                boxShadow: '0 34px 90px rgba(0,0,0,0.5), 0 0 80px rgba(var(--c-main-rgb),0.16), 0 0 0 1px rgba(var(--c-main-rgb),0.08), inset 0 1px 0 rgba(255,255,255,0.32), inset 0 -24px 60px rgba(var(--c-main-rgb),0.07)',
+                transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
                 position: 'relative',
                 overflow: 'hidden',
               }}
             >
-              {/* Orange radial glow (Figma node 136:939 — stronger warm gradient) */}
-              <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 100% 80% at 70% 130%, rgba(var(--c-main),0.25) 0%, rgba(204,86,0,0.12) 40%, transparent 85%)', pointerEvents: 'none', zIndex: 0 }} />
+              {/* Gloss 1 — top sheen, the highlight that reads as polished glass */}
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '52%', background: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.045) 45%, transparent 100%)', pointerEvents: 'none', zIndex: 0 }} />
+              {/* Gloss 2 — hairline specular edge along the top */}
+              <div style={{ position: 'absolute', top: 0, left: '8%', right: '8%', height: 1, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)', pointerEvents: 'none', zIndex: 1 }} />
+              {/* Gloss 3 — diagonal reflection streak */}
+              <div style={{ position: 'absolute', top: '-60%', left: '-12%', width: '48%', height: '220%', transform: 'rotate(18deg)', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent)', filter: 'blur(12px)', pointerEvents: 'none', zIndex: 0 }} />
+              {/* Gloss 4 — warm glow rising from the lower edge */}
+              <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 95% 80% at 72% 125%, rgba(var(--c-main-rgb),0.22) 0%, rgba(204,86,0,0.10) 42%, transparent 85%)', pointerEvents: 'none', zIndex: 0 }} />
 
-              {/* Inner padding matches Figma: top 48px, left 64px, right 44px, bottom 44px */}
-              <div style={{ padding: isMobile ? '22px 20px 20px' : '48px 44px 44px 64px', position: 'relative', zIndex: 1 }}>
+              <div style={{ padding: isMobile ? '18px 16px 14px' : 'min(26px, 2.8vh) 30px min(20px, 2.2vh)', position: 'relative', zIndex: 2 }}>
 
-                {/* Typed prompt — 60% white, Syne, min-height 117px (Figma) */}
-                <div style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'left', minHeight: isMobile ? 52 : 117, fontSize: isMobile ? 15 : 18, fontWeight: 400, letterSpacing: '0.01em', lineHeight: 1.55, fontFamily: "'Syne', sans-serif" }}>
-                  {typed}
-                  <span style={{ display: 'inline-block', width: 2, height: isMobile ? 21 : 27, background: 'rgba(255,255,255,0.55)', marginLeft: 3, verticalAlign: 'middle', animation: 'blink 1.1s step-end infinite' }} />
-                </div>
+                {/* Prompt input */}
+                <textarea
+                  className="hero-prompt-input"
+                  rows={isMobile ? 2 : 3}
+                  placeholder="Ask anything..."
+                  aria-label="Describe what you want to build"
+                  style={{ minHeight: isMobile ? 52 : 'min(112px, 11.5vh)', fontSize: isMobile ? 15 : 'clamp(17px, 1.35vw, 21px)' }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      setModalOpen(true);
+                    }
+                  }}
+                />
 
-                {/* Bottom row: buttons left · mic + arrow right */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 }}>
+                {/* Bottom row: attachment + image actions left · mic right */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: isMobile ? 10 : 'min(16px, 1.8vh)' }}>
 
-                  {/* Left buttons */}
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {!isMobile && (
-                      <button
-                        onClick={() => setModalOpen(true)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: '#fff', background: 'rgba(255,255,255,0.05)', border: '0.5px solid rgba(255,255,255,0.9)', padding: '8px 14px', borderRadius: 14, fontFamily: "'Syne', sans-serif", fontWeight: 400, cursor: 'pointer', transition: 'background 0.16s', whiteSpace: 'nowrap' }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; }}
-                      >
-                        <span>Start Fresh</span>
-                      </button>
-                    )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 26 }}>
                     <button
+                      type="button"
+                      className="hero-prompt-action"
                       onClick={() => setModalOpen(true)}
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 14, color: '#fff', background: 'rgba(60,59,59,0.35)', border: '0.5px solid rgba(255,255,255,0.9)', padding: '8px 14px', borderRadius: 14, fontFamily: "'Syne', sans-serif", fontWeight: 400, cursor: 'pointer', transition: 'background 0.16s', whiteSpace: 'nowrap' }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(60,59,59,0.6)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(60,59,59,0.35)'; }}
+                      style={{ fontSize: isMobile ? 12 : 15 }}
                     >
-                      <span style={{ fontSize: 14, lineHeight: 1 }}>✦</span>
-                      <span>Build</span>
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M12 8.2v7.6M8.2 12h7.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                      </svg>
+                      <span>{isMobile ? 'Attach' : 'Add attachment'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="hero-prompt-action"
+                      onClick={() => setModalOpen(true)}
+                      style={{ fontSize: isMobile ? 12 : 15 }}
+                    >
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="3" y="4.5" width="18" height="15" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
+                        <circle cx="8.6" cy="9.6" r="1.7" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M3.6 16.4l4.6-4a2 2 0 012.7.07l3 2.86a2 2 0 002.63.06l1.9-1.62a2 2 0 012.64.05l1.4 1.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      <span>{isMobile ? 'Images' : 'Generate images'}</span>
                     </button>
                   </div>
 
-                  {/* Right: mic icon + arrow submit */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button
-                      aria-label="Voice input"
-                      onClick={() => { }}
-                      style={{ width: 37, height: 37, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.65)', cursor: 'pointer', transition: 'color 0.14s', padding: 0 }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; }}
-                    >
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M19 11v1a7 7 0 01-14 0v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M12 18v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                    <RandomAnimatedButton onClick={() => setModalOpen(true)} />
-                  </div>
+                  <button
+                    type="button"
+                    className="hero-mic-btn"
+                    aria-label="Voice input"
+                    onClick={() => setModalOpen(true)}
+                  >
+                    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M19 11v1a7 7 0 01-14 0v-1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M12 18v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    </svg>
+                  </button>
                 </div>
 
               </div>
@@ -232,7 +227,7 @@ const Hero = ({
         </div>
 
         {/* ── 3 Showcase Cards (Figma node 136:883) — break out of centered block ── */}
-        <div style={{ width: '100%', paddingLeft: isMobile ? 16 : 40, paddingRight: isMobile ? 16 : 40, paddingBottom: isMobile ? 0 : 0, boxSizing: 'border-box' }}>
+        <div id="templates" style={{ width: '100%', paddingLeft: isMobile ? 16 : 40, paddingRight: isMobile ? 16 : 40, paddingBottom: isMobile ? 0 : 0, boxSizing: 'border-box' }}>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: isMobile ? 16 : 20, maxWidth: 1360, margin: '0 auto' }}>
             {SHOWCASE_CARDS.map((card, i) => (
               <div

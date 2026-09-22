@@ -273,27 +273,7 @@ export default function HomePage() {
   const orb2Ref = useParallax(-0.05, currentY);
 
   const heroRef = useRef(null);
-  const tiltBoxRef = useRef(null);
   const xrayGridRef = useRef(null);   // hero x-ray grid overlay (Hero.js)
-
-  const handleHeroMouseMove = useCallback((e) => {
-    if (tiltBoxRef.current && !isMobile) {
-      const rect = tiltBoxRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const centerX = rect.width / 2;
-      const centerY = rect.height / 2;
-      const rotateX = ((y - centerY) / centerY) * -3;
-      const rotateY = ((x - centerX) / centerX) * 3;
-      tiltBoxRef.current.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.01, 1.01, 1.01)`;
-    }
-  }, [isMobile]);
-
-  const handleHeroMouseLeave = useCallback(() => {
-    if (tiltBoxRef.current && !isMobile) {
-      tiltBoxRef.current.style.transform = `perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
-    }
-  }, [isMobile]);
 
   useEffect(() => {
     const interval = setInterval(() => { setActiveThemeIdx((prev) => (prev + 1) % THEME_SETS.length); }, 4500);
@@ -360,6 +340,27 @@ export default function HomePage() {
   const socialHoverOn = (e) => { e.currentTarget.style.background = 'rgba(var(--c-main-rgb),0.15)'; e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.4)'; e.currentTarget.style.color = 'var(--c-main)'; e.currentTarget.style.transform = 'translateY(-2px)'; };
   const socialHoverOff = (e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; e.currentTarget.style.transform = ''; };
 
+  // Nav links: the page uses a transform-driven smooth scroll, so anchor
+  // navigation has to move targetY instead of calling scrollIntoView.
+  const NAV_LINKS = [
+    { label: 'Templates', id: 'templates' },
+    { label: 'FAQs', id: 'faqs' },
+    { label: 'Features', id: 'features' },
+    { label: 'About us', id: 'about' },
+  ];
+  const targetYRef = targetY;
+  const scrollToId = (id) => {
+    const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + currentY.current - 110;
+    const max = Math.max(0, document.body.scrollHeight - window.innerHeight);
+    targetYRef.current = Math.max(0, Math.min(top, max));
+    setMenuOpen(false);
+  };
+  const navLinkStyle = { fontSize: 13.5, color: 'rgba(255,255,255,0.72)', background: 'transparent', border: 'none', padding: '6px 4px', cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.01em', whiteSpace: 'nowrap', transition: 'color 0.25s' };
+  const navLinkOn = (e) => { e.currentTarget.style.color = '#fff'; };
+  const navLinkOff = (e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.72)'; };
+
   return (
     <div style={{ fontFamily: "'Syne', sans-serif", background: '#09090b' }}>
       <PremiumCursor />
@@ -367,37 +368,48 @@ export default function HomePage() {
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: 'rgba(var(--c-main-rgb),0.08)' }}>
         <div style={{ height: '100%', width: scrollProgress + '%', background: 'linear-gradient(90deg,var(--c-dark),var(--c-main),var(--c-light))', backgroundSize: '200% 100%', animation: 'progressBar 2s linear infinite', transition: 'width 0.12s linear', boxShadow: '0 0 12px rgba(var(--c-main-rgb),0.7)' }} />
       </div>
-      <div style={{ position: 'fixed', top: 80, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
-        <nav style={{ borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '12px 20px' : '12px 20px', width: '100%', maxWidth: 1060, background: navScrolled ? 'rgba(10, 10, 10, 0.85)' : 'rgba(10, 10, 10, 0.3)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: navScrolled ? '1px solid rgba(255,255,255,0.85)' : '1px solid rgba(255,255,255,0.3)', boxShadow: navScrolled ? '0 24px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08)' : '0 8px 32px rgba(0,0,0,0.2)', transition: 'all 0.5s cubic-bezier(.22,1,.36,1)' }}>
+      <div style={{ position: 'fixed', top: 16, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
+        {/* Same glass + gloss recipe as the hero prompt box */}
+        <nav style={{ position: 'relative', overflow: 'hidden', borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '10px 10px 10px 18px' : '8px 8px 8px 22px', width: '100%', maxWidth: 900, background: navScrolled ? 'linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.035) 30%, rgba(24,15,10,0.60) 62%, rgba(12,9,9,0.68) 100%)' : 'linear-gradient(155deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.04) 30%, rgba(30,18,12,0.30) 62%, rgba(14,10,10,0.38) 100%)', backdropFilter: 'blur(26px) saturate(175%)', WebkitBackdropFilter: 'blur(26px) saturate(175%)', border: '1.5px solid rgba(255,150,60,0.55)', boxShadow: navScrolled ? '0 24px 60px rgba(0,0,0,0.5), 0 0 50px rgba(var(--c-main-rgb),0.14), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -14px 40px rgba(var(--c-main-rgb),0.06)' : '0 14px 44px rgba(0,0,0,0.35), 0 0 50px rgba(var(--c-main-rgb),0.12), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -14px 40px rgba(var(--c-main-rgb),0.06)', transition: 'background 0.5s cubic-bezier(.22,1,.36,1), box-shadow 0.5s cubic-bezier(.22,1,.36,1)' }}>
+          {/* Gloss 1 — top sheen */}
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '52%', background: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.045) 45%, transparent 100%)', pointerEvents: 'none', zIndex: 0 }} />
+          {/* Gloss 2 — hairline specular edge */}
+          <div style={{ position: 'absolute', top: 0, left: '8%', right: '8%', height: 1, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)', pointerEvents: 'none', zIndex: 1 }} />
+          {/* Gloss 3 — diagonal reflection streak */}
+          <div style={{ position: 'absolute', top: '-60%', left: '-12%', width: '30%', height: '220%', transform: 'rotate(18deg)', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent)', filter: 'blur(12px)', pointerEvents: 'none', zIndex: 0 }} />
+          {/* Gloss 4 — warm glow from the lower edge */}
+          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 95% 85% at 72% 135%, rgba(var(--c-main-rgb),0.20) 0%, rgba(204,86,0,0.09) 42%, transparent 85%)', pointerEvents: 'none', zIndex: 0 }} />
+
           {/* Logo */}
-          <a href="#" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
-            <img src="/assets/logo.svg" alt="Aakaar.io" style={{ display: 'block', width: isMobile ? 140 : 160, height: 'auto' }} />
+          <a href="#" style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+            <img src="/assets/logo.svg" alt="Aakaar.io" style={{ display: 'block', width: isMobile ? 126 : 134, height: 'auto' }} />
           </a>
           {!isMobile ? (
             <>
-              {/* Action buttons + Social icons â€” right */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                {/* Social icons â€” far right */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <a href="" target="_blank" rel="noreferrer" style={socialBtnStyle} onMouseEnter={socialHoverOn} onMouseLeave={socialHoverOff}><IconDiscord /></a>
-                  <a href="https://www.linkedin.com/company/aakaario" target="_blank" rel="noreferrer" style={socialBtnStyle} onMouseEnter={socialHoverOn} onMouseLeave={socialHoverOff}><IconLinkedIn /></a>
-                  <a href="https://x.com/aakaario" target="_blank" rel="noreferrer" style={socialBtnStyle} onMouseEnter={socialHoverOn} onMouseLeave={socialHoverOff}><IconX /></a>
-                  <a href="https://www.instagram.com/aakaar.io/" target="_blank" rel="noreferrer" style={socialBtnStyle} onMouseEnter={socialHoverOn} onMouseLeave={socialHoverOff}><IconInstagram /></a>
-                </div>
-                <button style={{ fontSize: 13, padding: '10px 22px', borderRadius: 10, color: 'var(--c-main)', background: 'transparent', border: '1px solid var(--c-main)', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', transition: 'all 0.3s', letterSpacing: '0.01em' }} onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.95)'; e.currentTarget.style.color = '#fff'; }} onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--c-main)'; e.currentTarget.style.color = 'var(--c-main)'; }}>How it works?</button>
-                <RippleBtn className="cta-btn" style={{ fontSize: 13, padding: '10px 24px', borderRadius: 10, fontWeight: 400 }} onClick={() => router.push('/prompt-entry')}>Start Building</RippleBtn>
+              {/* Section links â€” centered */}
+              <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 30 }}>
+                {NAV_LINKS.map((link) => (
+                  <button key={link.id} style={navLinkStyle} onMouseEnter={navLinkOn} onMouseLeave={navLinkOff} onClick={() => scrollToId(link.id)}>{link.label}</button>
+                ))}
+              </div>
+              {/* Log in â€” right */}
+              <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 12 }}>
+                <RippleBtn className="cta-btn" style={{ fontSize: 13.5, padding: '10px 26px', borderRadius: 999, fontWeight: 500 }} onClick={() => router.push('/login')}>Log in</RippleBtn>
               </div>
             </>
           ) : (
-            <button onClick={() => setMenuOpen((o) => !o)} style={{ padding: 8, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: 999 }}>
+            <button onClick={() => setMenuOpen((o) => !o)} style={{ position: 'relative', zIndex: 2, padding: 8, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: 999 }}>
               {menuOpen ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>}
             </button>
           )}
         </nav>
         {isMobile && menuOpen && (
           <div style={{ position: 'absolute', top: 'calc(100% + 12px)', left: 16, right: 16, background: 'rgba(17,24,39,0.97)', backdropFilter: 'blur(24px)', borderRadius: 24, border: '1px solid rgba(107,114,128,0.3)', padding: '10px', boxShadow: '0 24px 70px rgba(0,0,0,0.7)', animation: 'mobileMenuIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both' }}>
-            <div style={{ padding: '10px 10px 6px' }}>
-              <RippleBtn className="cta-btn" style={{ width: '100%', fontSize: 15, padding: '16px 0', borderRadius: 14, fontWeight: 400 }} onClick={() => router.push('/prompt-entry')}>Start Building</RippleBtn>
+            <div style={{ padding: '4px 10px 6px' }}>
+              {NAV_LINKS.map((link) => (
+                <button key={link.id} onClick={() => scrollToId(link.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 6px', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.85)', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>{link.label}</button>
+              ))}
+              <RippleBtn className="cta-btn" style={{ width: '100%', fontSize: 15, padding: '16px 0', borderRadius: 999, fontWeight: 500, marginTop: 14 }} onClick={() => router.push('/login')}>Log in</RippleBtn>
             </div>
           </div>
         )}
@@ -414,15 +426,14 @@ export default function HomePage() {
             activeThemeIdx={activeThemeIdx}
             setModalOpen={setModalOpen}
             heroRef={heroRef}
-            handleHeroMouseMove={handleHeroMouseMove}
-            handleHeroMouseLeave={handleHeroMouseLeave}
             heroImgRef={heroImgRef}
             xrayGridRef={xrayGridRef}
-            tiltBoxRef={tiltBoxRef}
             orb1Ref={orb1Ref}
             orb2Ref={orb2Ref}
           />
-          <Features isMobile={isMobile} isTablet={isTablet} activeFeature={activeFeature} setActiveFeature={setActiveFeature} setModalOpen={setModalOpen} />
+          <div id="features">
+            <Features isMobile={isMobile} isTablet={isTablet} activeFeature={activeFeature} setActiveFeature={setActiveFeature} setModalOpen={setModalOpen} />
+          </div>
           <Capabilities isMobile={isMobile} />
           <Stats isMobile={isMobile} setModalOpen={setModalOpen} />
           <SectionDivider type="valley" glow={false} height={60} />

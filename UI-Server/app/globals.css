@@ -1060,3 +1060,76 @@ button {
   border: 1px solid var(--c-main);
   color: var(--c-main);
 }
+
+/* ── Hero prompt box: glass + gloss (reference-matched) ── */
+.hero-prompt-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  display: block;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: 'Syne', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  caret-color: var(--c-main);
+}
+
+.hero-prompt-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+  font-weight: 400;
+}
+
+.hero-prompt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  padding: 6px 2px;
+  cursor: pointer;
+  font-family: 'Syne', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+.hero-prompt-action:hover {
+  color: #fff;
+}
+
+.hero-prompt-action svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: opacity 0.25s ease;
+}
+
+.hero-prompt-action:hover svg {
+  opacity: 1;
+}
+
+.hero-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.88);
+  transition: color 0.22s ease, background 0.22s ease, transform 0.22s ease;
+}
+
+.hero-mic-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.06);
+}

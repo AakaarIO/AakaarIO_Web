@@ -118,7 +118,7 @@ export function SectionDivider({
                 <path d="M0,300 Q600,40 1200,300" stroke="url(#statsTopGradient)" strokeWidth={isMobile ? 10 : 14} fill="none" strokeLinecap="round" />
             </svg>
 
-            <section style={{
+            <section id="faqs" style={{
                 position: 'relative',
                 backgroundImage: `url(/assets/bottom-bg.png)`,
                 backgroundPosition: 'center top',
@@ -379,7 +379,9 @@ export function SectionDivider({
                 </div>
             </section>
 
-            <Footer />
+            <div id="about">
+                <Footer />
+            </div>
         </>
     );
 }
