@@ -21,7 +21,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
 
   const iconBtn = (label, path) => (
     <button type="button" className="prompt-v2-icon-btn" title={label} aria-label={label}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">{path}</svg>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">{path}</svg>
     </button>
   );
 
@@ -140,15 +140,15 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           delay={0.13}
           style={{
             width: '100%',
-            maxWidth: 'min(720px, 54vw, 104vh)',
+            maxWidth: 'min(620px, 47vw, 90vh)',
             marginTop: isMobile ? 26 : 'clamp(18px, min(2.2vw, 3.6vh), 44px)',
           }}
         >
           <div
             className="prompt-v2 prompt-v2--lit"
             style={{
-              borderRadius: isMobile ? 16 : 18,
-              padding: isMobile ? '14px 14px 11px' : 'min(17px, 2.9vh) min(19px, 1.5vw) min(13px, 2.2vh)',
+              borderRadius: isMobile ? 15 : 16,
+              padding: isMobile ? '13px 13px 10px' : 'min(14px, 2.5vh) min(16px, 1.3vw) min(11px, 1.9vh)',
               textAlign: 'left',
             }}
           >
@@ -158,7 +158,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               rows={isMobile ? 2 : 1}
               placeholder="Describe what you want to build..."
               aria-label="Describe what you want to build"
-              style={{ fontSize: isMobile ? 14 : 'clamp(13px, min(0.98vw, 1.7vh), 16px)', height: isMobile ? 40 : 'min(26px, 4.2vh)' }}
+              style={{ fontSize: isMobile ? 13 : 'clamp(12px, min(0.86vw, 1.5vh), 14.5px)', height: isMobile ? 36 : 'min(23px, 3.7vh)' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -167,8 +167,8 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               }}
             />
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: isMobile ? 10 : 'min(14px, 2.4vh)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: isMobile ? 8 : 'min(11px, 2vh)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {iconBtn('Add attachment', (
                   <>
                     <path d="M21 11.5V7a2 2 0 00-2-2H9L7 3H5a2 2 0 00-2 2v14a2 2 0 002 2h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -194,13 +194,13 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
                 type="button"
                 className="prompt-v2-cta"
                 onClick={submit}
-                style={{ padding: isMobile ? '10px 16px' : 'min(11px, 1.7vh) min(21px, 1.6vw)', fontSize: isMobile ? 13 : 'clamp(12px, min(0.9vw, 1.55vh), 15px)' }}
+                style={{ padding: isMobile ? '9px 14px' : 'min(9px, 1.5vh) min(18px, 1.4vw)', fontSize: isMobile ? 12 : 'clamp(11px, min(0.8vw, 1.4vh), 13.5px)' }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z" />
                 </svg>
                 Start with AI
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" xmlns="http://www.w3.org/2000/svg">
                   <path d="M5 12h14M13 6l6 6-6 6" />
                 </svg>
               </button>
