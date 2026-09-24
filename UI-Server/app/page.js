@@ -6,10 +6,11 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { hexToRgb, BRAND_THEMES } from "@/lib/data.js";
 import PromptForm from '@/components/landing/forms/PromptForm';
 import ThemeForm from '@/components/landing/forms/ThemeForm';
-import { SpotlightCard, RippleBtn, RandomAnimatedButton, GlitchText } from '@/components/landing/ui/Button.js';
+import { SpotlightCard, RandomAnimatedButton, GlitchText } from '@/components/landing/ui/Button.js';
 import { NoiseOverlay, Marquee } from '@/components/landing/ui/TextOverlays.js';
 import LaunchSimulator from '@/components/landing/simulators/LaunchSimulator';
 import LogoSimulator from '@/components/landing/simulators/LogoSimulator';
+import FloatingNav from '@/components/landing/ui/FloatingNav';
 import Hero from '@/components/landing/sections/Hero';
 import Features from '@/components/landing/sections/Features';
 import Capabilities from '@/components/landing/sections/Capabilities';
@@ -278,7 +279,7 @@ export default function HomePage() {
     { label: 'Product', id: 'features' },
     { label: 'Templates', id: null },
     { label: 'Pricing', id: null },
-    { label: 'Resources', id: 'faqs' },
+    { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];
   const targetYRef = targetY;
   const scrollToId = (id) => {
@@ -297,78 +298,24 @@ export default function HomePage() {
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: 'rgba(var(--c-main-rgb),0.08)' }}>
         <div style={{ height: '100%', width: scrollProgress + '%', background: 'linear-gradient(90deg,var(--c-dark),var(--c-main),var(--c-light))', backgroundSize: '200% 100%', animation: 'progressBar 2s linear infinite', transition: 'width 0.12s linear', boxShadow: '0 0 12px rgba(var(--c-main-rgb),0.7)' }} />
       </div>
-      {/* Floating pill nav. The hero's badge is a real component now, so its
-          position is under our control and the nav no longer has to squeeze
-          itself into an image's top margin — back to comfortable fixed
-          sizing, which browser zoom scales naturally. */}
-      <div style={{ position: 'fixed', top: isMobile ? 10 : 10, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
-        <nav className="floating-nav" style={{ borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '5px 5px 5px 14px' : '5px 5px 5px 18px', width: '100%', maxWidth: 1000, height: isMobile ? 42 : 44, boxSizing: 'border-box' }}>
-          {/* Logo — resets the custom scroll state, not a raw #top anchor
-              jump (the page hijacks the wheel via a transform wrapper, so a
-              native hash jump would desync currentY/targetY from the DOM). */}
-          <button
-            onClick={() => { targetYRef.current = 0; }}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
-          >
-            <span style={{ fontSize: isMobile ? 14 : 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-              <span style={{ color: 'var(--hero-orange)' }}>A</span>
-              <span style={{ color: 'var(--hero-text)' }}>akaar</span>
-              <span style={{ color: 'var(--hero-orange)' }}>.io</span>
-            </span>
-          </button>
-
-          {!isMobile ? (
-            <>
-              {/* Center links */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
-                {NAV_LINKS.map((link) => (
-                  <button key={link.label} className="floating-nav-link" style={{ fontSize: 11.5, fontFamily: 'inherit' }} onClick={() => scrollToId(link.id)}>
-                    {link.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Right: theme icon, sign in, get started */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                <button className="nav-theme-btn" aria-label="Toggle theme" title="Dark mode (site is dark-only for now)">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => router.push('/login')}
-                  style={{ fontSize: 11.5, color: 'var(--hero-text)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', transition: 'background 0.2s ease', whiteSpace: 'nowrap' }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; }}
-                >
-                  Sign in
-                </button>
-                <RippleBtn className="prompt-v2-cta" style={{ fontSize: 11.5, padding: '7px 15px', whiteSpace: 'nowrap' }} onClick={() => handleStartWithAI('')}>
-                  Get Started
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                </RippleBtn>
-              </div>
-            </>
-          ) : (
-            <button onClick={() => setMenuOpen((o) => !o)} style={{ padding: 8, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: 999 }}>
-              {menuOpen ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>}
-            </button>
-          )}
-        </nav>
-        {isMobile && menuOpen && (
-          <div style={{ position: 'absolute', top: 'calc(100% + 12px)', left: 16, right: 16, background: 'rgba(15,21,28,0.97)', backdropFilter: 'blur(24px)', borderRadius: 24, border: '1px solid rgba(255,255,255,0.12)', padding: '10px', boxShadow: '0 24px 70px rgba(0,0,0,0.7)', animation: 'mobileMenuIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both' }}>
-            <div style={{ padding: '4px 10px 6px' }}>
-              {NAV_LINKS.map((link) => (
-                <button key={link.label} onClick={() => scrollToId(link.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 6px', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.07)', color: 'var(--hero-text-secondary)', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>{link.label}</button>
-              ))}
-              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-                <button onClick={() => router.push('/login')} style={{ flex: 1, fontSize: 14, color: 'var(--hero-text)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', padding: '12px 0', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>Sign in</button>
-                <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: 14, padding: '12px 0', justifyContent: 'center' }} onClick={() => handleStartWithAI('')}>Get Started</RippleBtn>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Floating pill nav — liquid glass, GSAP-driven. Full implementation
+          in components/landing/ui/FloatingNav.js: base glass + gradient rim
+          (globals.css, unchanged), an SVG-displacement distortion sheen, a
+          pill that glides between hovered links, and a cursor-tracking
+          specular highlight. The hero's badge is a real component, so the
+          nav's vertical position is under our control rather than squeezed
+          into an image's top margin. */}
+      <FloatingNav
+        isMobile={isMobile}
+        navScrolled={navScrolled}
+        links={NAV_LINKS}
+        onNavigate={scrollToId}
+        onLogoClick={() => { targetYRef.current = 0; }}
+        onSignIn={() => router.push('/login')}
+        onGetStarted={() => handleStartWithAI('')}
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+      />
       <div ref={wrapRef} style={{ position: 'fixed', top: 0, left: 0, right: 0, willChange: 'transform', width: '100%' }}>
         <div style={{ minHeight: '100vh', overflowX: 'hidden', background: 'var(--hero-bg)', color: '#fff', width: '100%' }}>
           {/* Hero + product-preview dashboard: components/landing/sections/

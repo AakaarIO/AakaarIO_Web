@@ -323,7 +323,7 @@ export const MOTION = {
 
 // Features data
 export const FEATURES = [
-    { tabLabel: 'Generate', tag: 'USER-FRIENDLY EDITING', title: 'Generate', desc: "Every app Aakaario generates is yours — clean, exportable, standard TypeScript and React. Hire a developer later and they'll understand it on day one. No lock-in. No proprietary format. Just real code" },
+    { tabLabel: 'Generate', tag: 'USER-FRIENDLY EDITING', title: 'Generate', desc: "Real code, not a black box. Clean TypeScript and React, yours to export and hand to any developer — no lock-in, ever." },
     { tabLabel: 'Customize', tag: 'EASY TO EDIT', title: 'Customize', desc: 'No coding needed. Just click on anything you want to change. Easily swap images, edit text, or add new sections to match your exact brand.' },
     { tabLabel: 'Launch', tag: 'GO LIVE INSTANTLY', title: 'Launch', desc: 'Stop worrying about hosting servers or buying complicated domains. Click one button, and your website is live and secure for the world to see.' },
 ];

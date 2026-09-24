@@ -61,7 +61,7 @@ const LOGOS = [
 
 export default function TrustedLogos({ isMobile }) {
   return (
-    <div style={{ width: '100%', textAlign: 'center', position: 'relative', zIndex: 10 }}>
+    <div className="hero-focus-fade" style={{ width: '100%', textAlign: 'center', position: 'relative', zIndex: 10 }}>
       {/* Soft scrim: the logo row sits over the earth's city lights, which
           washed the marks out. This lifts contrast without reading as a
           visible panel. */}

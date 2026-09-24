@@ -1158,12 +1158,39 @@ button {
 }
 
 /* ── Floating nav ── */
+/* Same gradient-ring technique as .prompt-v2--lit: warm amber at the
+   top-left easing to near-neutral at the bottom-right. A flat border can't
+   do that, so it's a masked gradient pseudo-element instead of `border`. */
 .floating-nav {
+  position: relative;
   background: rgba(15, 21, 28, 0.65);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(200, 220, 235, 0.10);
+  border: 1px solid transparent;
+  box-shadow:
+    0 10px 40px rgba(0, 0, 0, 0.25),
+    0 0 26px rgba(255, 130, 50, 0.07),
+    inset 0 1px 0 rgba(200, 220, 235, 0.10);
+}
+.floating-nav::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 176, 100, 0.70) 0%,
+    rgba(255, 146, 62, 0.38) 22%,
+    rgba(255, 255, 255, 0.13) 52%,
+    rgba(255, 255, 255, 0.07) 78%,
+    rgba(255, 170, 95, 0.20) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
 .floating-nav-link {
@@ -1198,11 +1225,16 @@ button {
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 30px 70px -20px rgba(255, 106, 0, 0.10);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.35s cubic-bezier(.22,1,.36,1);
+  transform: scale(1);
+  transform-origin: center;
 }
+/* "Pop out" on focus — the box lifts and enlarges slightly the moment you
+   click in to type, paired with the background blur below. */
 .prompt-v2:focus-within {
   border-color: rgba(255, 106, 0, 0.4);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 30px 80px -16px rgba(255, 106, 0, 0.22);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45), 0 30px 80px -16px rgba(255, 106, 0, 0.22);
+  transform: scale(1.025);
 }
 
 .prompt-v2-input {
@@ -1346,7 +1378,7 @@ button {
    the gradient rather than the panel edge. */
 .prompt-v2--lit {
   position: relative;
-  background: rgba(10, 14, 20, 0.74);
+  background: rgba(10, 14, 20, 0.10);
   border: 1px solid transparent;
   box-shadow:
     0 20px 52px rgba(0, 0, 0, 0.5),
@@ -1393,14 +1425,222 @@ button {
 .prompt-v2--lit .prompt-v2-input::placeholder {
   color: rgba(255, 255, 255, 0.46);
 }
+/* The panel fill sits around 10% opacity now, so these were nearly
+   invisible against the bright earth photo behind it — solid dark fill and
+   a real shadow instead of relying on the (mostly absent) panel behind them. */
 .prompt-v2--lit .prompt-v2-icon-btn {
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  color: rgba(255, 255, 255, 0.62);
+  background: rgba(12, 16, 22, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 .prompt-v2--lit .prompt-v2-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 170, 100, 0.5);
   color: #fff;
+}
+
+
+/* Typing focus: the earth plate blurs behind the prompt box the moment you
+   click into it, so the box visually "pops" forward. Pure CSS via :has() —
+   no JS state, no re-render on every keystroke. */
+.hero-bg-plate {
+  transition: filter 0.45s ease, transform 0.45s ease;
+}
+#top:has(.prompt-v2-input:focus) .hero-bg-plate {
+  filter: blur(14px) brightness(0.82);
+  transform: scale(1.06);
+}
+
+/* Everything below the prompt box — the trusted-by row and the dashboard
+   preview — recedes with it: blurred and dimmed so the focused box reads as
+   the one sharp thing on the page, not just popped over a still-crisp
+   backdrop. */
+.hero-focus-fade {
+  transition: filter 0.45s ease, opacity 0.45s ease;
+}
+#top:has(.prompt-v2-input:focus) .hero-focus-fade {
+  filter: blur(6px);
+  opacity: 0.55;
+}
+
+/* ── Liquid glass nav: distortion sheen, GSAP-driven pill and cursor sheen ── */
+
+/* Static distortion layer. Never continuously re-animated from JS (the
+   ripple only retunes the SVG filter's own baseFrequency, which the browser
+   re-rasterizes on its own schedule) — so this costs one paint, not a loop. */
+.liquid-nav-distort {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 176, 100, 0.07) 30%,
+    transparent 55%,
+    rgba(255, 255, 255, 0.05) 78%,
+    transparent 100%
+  );
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Cursor-tracking specular highlight (GSAP quickTo drives x/y). */
+.liquid-nav-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 180px;
+  height: 180px;
+  margin-left: -90px;
+  margin-top: -90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 170, 100, 0.10) 45%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+/* Liquid pill: glides + fades behind whichever nav link is hovered. */
+.liquid-nav-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 30px;
+  width: 0;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 150, 70, 0.20), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 170, 100, 0.22);
+  box-shadow: 0 0 16px rgba(255, 130, 50, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-nav-sheen,
+  .liquid-nav-pill {
+    display: none;
+  }
+}
+
+/* ── "Try It For Free" (Features section) — liquid glass treatment ──
+   Same recipe as the hero prompt box / nav: a masked gradient rim rather
+   than a flat border, plus a glowing halo and a glass sheen highlight on
+   top of the solid fill. The fill itself stays solid/vivid (not see-
+   through) — a fully translucent CTA would undercut its own contrast, so
+   "glass" here means the gloss and the rim, not transparency. Scoped to
+   its own class rather than touching the shared .cta-btn used elsewhere. */
+.cta-btn--glass {
+  position: relative;
+  background: linear-gradient(135deg, var(--c-main), var(--c-dark));
+  border: none;
+  overflow: visible;
+  /* A tight, grounded drop shadow rather than a wide orange bloom — the
+     bloom read as gaudy; this reads as a well-made physical button. */
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 2px 5px rgba(var(--c-main-rgb), 0.25);
+  transition: transform 0.4s cubic-bezier(.22,1,.36,1), box-shadow 0.4s ease;
+}
+.cta-btn--glass::before {
+  /* Gloss: a soft highlight across the top half, the same trick used on
+     the hero prompt panel — reads as light catching a curved glass
+     surface rather than a flat sticker. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, transparent 70%);
+  pointer-events: none;
+}
+.cta-btn--glass::after {
+  /* Masked gradient rim, same technique as .prompt-v2--lit / .floating-nav. */
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.15) 35%, rgba(255,255,255,0.35) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.cta-btn--glass:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(var(--c-main-rgb), 0.3);
+}
+
+/* Feature badge icon chips (Real Code / No Lock-in / Production Ready) —
+   frosted glass squares: translucent fill, blurred backdrop, gradient rim,
+   rather than a flat 1px border. */
+.feature-badge-icon {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid transparent;
+}
+.feature-badge-icon::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.05) 60%, rgba(var(--c-main-rgb),0.25) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ── Tab switcher (Features section) — liquid glass, pill-rounded ──
+   Same recipe as .floating-nav / .prompt-v2--lit: masked gradient rim
+   instead of a flat border, translucent blurred fill, and a gloss sheen on
+   the active pill rather than a flat solid fill. */
+.tab-switcher-glass {
+  position: relative;
+  background: rgba(20, 22, 26, 0.55);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid transparent;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.tab-switcher-glass::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 45%, rgba(var(--c-main-rgb),0.18) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.tab-pill-active {
+  position: relative;
+  background: linear-gradient(135deg, var(--c-main), var(--c-dark));
+  box-shadow: 0 4px 14px rgba(var(--c-main-rgb), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.tab-pill-active::before {
+  /* Gloss highlight, same trick as the hero prompt panel and the CTA
+     button — a soft top-half sheen rather than a flat colour fill. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.tab-pill-inactive:hover {
+  background: rgba(255, 255, 255, 0.06);
 }

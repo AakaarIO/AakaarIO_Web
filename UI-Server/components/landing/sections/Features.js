@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useLayoutEffect } from 'react';
 import { FEATURES, MARQUEE_ITEMS, MARQUEE_ITEMS_2 } from '@/lib/data';
 import { useInView } from '@/hooks/useInView';
 import { RippleBtn } from '../ui/Button';
@@ -50,6 +50,26 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
     { label: 'Launch', icon: '/assets/launch-gray.svg' },
   ];
 
+  // Sliding pill indicator: one shared element that glides to whichever tab
+  // is active, rather than each button independently swapping its own
+  // background (which just cross-fades in place — no actual motion between
+  // tabs). Measured against the real button widths since "Generate",
+  // "Customize" and "Launch" aren't the same length.
+  const tabsWrapRef = useRef(null);
+  const tabRefs = useRef([]);
+  const pillRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const wrap = tabsWrapRef.current;
+    const btn = tabRefs.current[activeFeature];
+    const pill = pillRef.current;
+    if (!wrap || !btn || !pill) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    pill.style.transform = `translateX(${btnRect.left - wrapRect.left}px)`;
+    pill.style.width = `${btnRect.width}px`;
+  }, [activeFeature, isMobile]);
+
   const getPreview = (tabLabel) => {
     switch (tabLabel) {
       case 'Generate':
@@ -69,14 +89,34 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
         <Marquee items={MARQUEE_ITEMS} />
         <Marquee items={MARQUEE_ITEMS_2} reverse={true} />
       </div>
-      <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '34px 16px 180px' : '62px 20px 300px', position: 'relative', overflow: 'hidden' }}>
+      <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '26px 16px 180px' : '40px 20px 300px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 32 : 48 }}>
-            <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 16 }}>FULL STACK. ZERO ASSEMBLY</p>
-            <h3 style={{ fontSize: isMobile ? 'clamp(26px,8vw,36px)' : 'clamp(36px,5vw,48px)', fontWeight: 200, color: '#fff', letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
+          <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 20 : 28 }}>
+            <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
+            <h3 style={{ fontSize: isMobile ? 'clamp(26px,8vw,36px)' : 'clamp(36px,5vw,48px)', fontWeight: 200, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
           </Reveal>
-          <Reveal delay={0.1} style={{ display: 'flex', justifyContent: 'center', marginBottom: isMobile ? 40 : 64 }}>
-            <div style={{ display: 'inline-flex', background: '#252525', border: '1px solid rgba(255,255,255,0.04)', borderRadius: 18, padding: 6, gap: 4 }}>
+          <Reveal delay={0.1} style={{ display: 'flex', justifyContent: 'center', marginBottom: isMobile ? 28 : 36 }}>
+            <div ref={tabsWrapRef} className="tab-switcher-glass" style={{ position: 'relative', display: 'inline-flex', borderRadius: 999, padding: 6, gap: 4 }}>
+              {/* The one element that actually moves — glides under whichever
+                  button is active. Starts at width 0 (invisible) until the
+                  layout effect above measures the initial active tab and
+                  positions it, so there's no flash at the wrong spot. */}
+              <div
+                ref={pillRef}
+                aria-hidden="true"
+                className="tab-pill-active"
+                style={{
+                  position: 'absolute',
+                  top: 6,
+                  bottom: 6,
+                  left: 0,
+                  width: 0,
+                  borderRadius: 999,
+                  transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), width 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                  pointerEvents: 'none',
+                  zIndex: 0,
+                }}
+              />
               {FEATURES.map((f, i) => {
                 const isActive = activeFeature === i;
                 const iconFilter = isActive
@@ -86,16 +126,20 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
                 return (
                   <button
                     key={i}
+                    ref={(el) => { tabRefs.current[i] = el; }}
                     onClick={() => setActiveFeature(i)}
+                    className={isActive ? '' : 'tab-pill-inactive'}
                     style={{
+                      position: 'relative',
+                      zIndex: 1,
                       padding: isMobile ? '10px 16px' : '12px 28px',
-                      borderRadius: 10,
+                      borderRadius: 999,
                       fontSize: 14,
                       fontWeight: 400,
                       color: isActive ? '#fff' : 'rgba(255,255,255,0.5)',
-                      background: isActive ? 'var(--c-main)' : 'transparent',
+                      background: 'transparent',
                       border: 'none',
-                      transition: 'all 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
+                      transition: 'color 0.3s ease',
                       cursor: 'pointer'
                     }}
                   >
@@ -121,12 +165,42 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
           </Reveal>
           <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : '1fr 1.2fr', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
             <Reveal delay={0.08} from="left">
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: 14, fontWeight: 400, marginBottom: 20, letterSpacing: '0em', textTransform: 'uppercase' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: 14, fontWeight: 400, marginBottom: 12, letterSpacing: '0em', textTransform: 'uppercase' }}>
                 <span>✦</span><span>{FEATURES[activeFeature].tag}</span>
               </div>
-              <h3 style={{ fontSize: isMobile ? 'clamp(36px,8vw,46px)' : 'clamp(44px,4vw,54px)', fontWeight: 400, color: '#fff', marginBottom: 20, letterSpacing: '0em' }}>{FEATURES[activeFeature].title} your business</h3>
-              <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: 15, lineHeight: 1.2, marginBottom: 40, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
-              <RippleBtn className="cta-btn" style={{ padding: '16px 36px', borderRadius: 12, fontSize: 14, fontWeight: 200 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
+              <h3 style={{ fontSize: isMobile ? 'clamp(36px,8vw,46px)' : 'clamp(44px,4vw,54px)', fontWeight: 400, color: '#fff', lineHeight: 1.02, marginBottom: 14, letterSpacing: '-0.01em' }}>{FEATURES[activeFeature].title} your business</h3>
+              <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: 15, lineHeight: 1.5, marginBottom: 24, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
+              <RippleBtn className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: 14, fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
+
+              {/* Kept on one row rather than wrapping — nowrap + whiteSpace:
+                  nowrap on each label below. On very narrow phones the row
+                  can exceed the column width, so it scrolls horizontally
+                  instead of breaking onto a second line or overflowing the
+                  page. */}
+              <div style={{ display: 'flex', gap: isMobile ? 10 : 20, flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: isMobile ? 4 : 0 }}>
+                {[
+                  {
+                    label: 'Real Code', sub: 'Export anytime',
+                    icon: (<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 4L2 12l6 8M16 4l6 8-6 8" /></svg>),
+                  },
+                  {
+                    label: 'No Lock-in', sub: 'Your code, always',
+                    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="10" width="16" height="10" rx="2" /><path d="M8 10V7a4 4 0 018 0v3" /></svg>),
+                  },
+                  {
+                    label: 'Production Ready', sub: 'Deploy in one click',
+                    icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-14h-7l0-6z" /></svg>),
+                  },
+                ].map((b) => (
+                  <div key={b.label} style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 10, minWidth: 0, flex: '0 1 auto' }}>
+                    <div className="feature-badge-icon" style={{ width: isMobile ? 28 : 34, height: isMobile ? 28 : 34, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'rgba(255,255,255,0.8)' }}>{b.icon}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: isMobile ? 11 : 12.5, color: '#fff', fontWeight: 500, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.label}</div>
+                      <div style={{ fontSize: isMobile ? 9.5 : 11, color: 'rgba(255,255,255,0.4)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.sub}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </Reveal>
             <Reveal delay={0.2} from="right"><div className="float-anim">{getPreview(FEATURES[activeFeature].tabLabel)}</div></Reveal>
           </div>

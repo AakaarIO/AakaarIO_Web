@@ -46,6 +46,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           arrangement in the reference. The section runs taller than the
           image, and the overlay below fades that remainder into the page. */}
       <div
+        className="hero-bg-plate"
         style={{
           position: 'absolute',
           // Lifted by a width-scaled amount. The plate's height tracks
@@ -96,11 +97,11 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           textAlign: 'center',
           paddingLeft: isMobile ? 20 : 32,
           paddingRight: isMobile ? 20 : 32,
-          paddingTop: isMobile ? 74 : 'clamp(48px, min(5.6vw, 9vh), 100px)',
+          paddingTop: isMobile ? 74 : 'clamp(88px, min(6.4vw, 10.2vh), 130px)',
           boxSizing: 'border-box',
         }}
       >
-        {/* Headline */}
+        {/* Headline — plain, solid, no hover effect. */}
         <Reveal delay={0}>
           <h1
             style={{
@@ -114,25 +115,9 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               maxWidth: 1000,
             }}
           >
-            Turn your ideas into<br />
-            <span className="hero-title-gradient">real software.</span>
+            Skip the build queue.<br />
+            <span className="hero-title-gradient">Ship it live.</span>
           </h1>
-        </Reveal>
-
-        {/* Subheading */}
-        <Reveal delay={0.06}>
-          <p
-            style={{
-              color: 'rgba(245,247,250,0.66)',
-              fontSize: isMobile ? 13.5 : 'clamp(12px, min(1vw, 1.7vh), 17px)',
-              lineHeight: 1.55,
-              fontWeight: 400,
-              maxWidth: 660,
-              margin: `${isMobile ? '12px' : 'clamp(8px, min(0.8vw, 1.4vh), 17px)'} auto 0`,
-            }}
-          >
-            Design, build, deploy, and scale full-stack applications with AI.
-          </p>
         </Reveal>
 
         {/* Prompt box */}
@@ -236,6 +221,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
         }}
       >
         <img
+          className="hero-focus-fade"
           src={DASHBOARD}
           alt="The Aakaar.io workspace: describe your app, AI designs and builds it, review and customise, then deploy."
           style={{
