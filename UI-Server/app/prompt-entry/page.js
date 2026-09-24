@@ -1,6 +1,6 @@
 'use client';
 
-import { setNavState } from '@/lib/navState';
+import { setNavState, takeNavState } from '@/lib/navState';
 
 /**
  * PromptEntry.jsx
@@ -15,7 +15,7 @@ import { setNavState } from '@/lib/navState';
  * - lucide-react icons
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
  // Import useNavigate
 import Header from '@/components/common/Header/Header';
@@ -371,6 +371,15 @@ const templates = [
 
 export default function PromptEntry() {
   const [prompt, setPrompt] = useState("");
+
+  // Prefill from the landing-page hero's "Start with AI" handoff, if any.
+  // Read-once: takeNavState clears it so a refresh doesn't keep re-filling
+  // over whatever the user has since typed here.
+  useEffect(() => {
+    const stashed = takeNavState('heroPrompt');
+    if (stashed && stashed.prompt) setPrompt(stashed.prompt);
+  }, []);
+
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [activeTab, setActiveTab] = useState("prompt");
   const [darkMode, setDarkMode] = useState(false);

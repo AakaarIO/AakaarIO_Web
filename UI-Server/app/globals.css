@@ -1133,3 +1133,274 @@ button {
   background: rgba(255, 255, 255, 0.08);
   transform: scale(1.06);
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+   HERO REDESIGN — "premium AI infrastructure" reference
+   Planet backdrop, floating nav, prompt builder v2, trusted logos,
+   product preview dashboard. All static/CSS-driven — no rAF, no JS
+   animation loops added here (the page already has plenty; see the
+   lag conversation this section was built to not make worse).
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --hero-bg: #05080D;
+  --hero-surface: #0B1016;
+  --hero-surface-2: #111820;
+  --hero-glass: rgba(255, 255, 255, 0.045);
+  --hero-border: rgba(255, 255, 255, 0.10);
+  --hero-text: #F5F7FA;
+  --hero-text-secondary: #8D98A5;
+  --hero-text-muted: #5D6875;
+  --hero-orange: #FF6A00;
+  --hero-orange-light: #FFB15C;
+  --hero-blue: #8DB7D9;
+  --hero-green: #36D98B;
+}
+
+/* ── Floating nav ── */
+.floating-nav {
+  background: rgba(15, 21, 28, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(200, 220, 235, 0.10);
+}
+
+.floating-nav-link {
+  color: var(--hero-text-secondary);
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.floating-nav-link:hover { color: var(--hero-text); }
+
+.nav-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--hero-text-secondary);
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.nav-theme-btn:hover { color: var(--hero-text); background: rgba(255, 255, 255, 0.08); }
+
+/* ── Prompt builder v2 ── */
+.prompt-v2 {
+  background: rgba(18, 25, 32, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 30px 70px -20px rgba(255, 106, 0, 0.10);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.prompt-v2:focus-within {
+  border-color: rgba(255, 106, 0, 0.4);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 30px 80px -16px rgba(255, 106, 0, 0.22);
+}
+
+.prompt-v2-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  color: var(--hero-text);
+  font-family: inherit;
+  line-height: 1.5;
+  caret-color: var(--hero-orange);
+}
+.prompt-v2-input::placeholder { color: var(--hero-text-muted); }
+
+.prompt-v2-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--hero-text-secondary);
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.prompt-v2-icon-btn:hover { color: var(--hero-text); background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); }
+
+.prompt-v2-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--hero-orange), var(--hero-orange-light));
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease;
+  box-shadow: 0 10px 28px rgba(255, 106, 0, 0.28);
+}
+.prompt-v2-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 106, 0, 0.4); }
+
+/* ── Headline gradient (static — no shifting animation) ── */
+.hero-title-gradient {
+  background: linear-gradient(90deg, var(--hero-orange) 0%, var(--hero-orange-light) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Trusted-by logo row ── */
+/* These sit over the earth's city lights, so the old muted-slate at 75%
+   opacity disappeared into the artwork. Near-white with a drop shadow reads
+   cleanly against both the dark sky and the lit ground. */
+.trusted-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.88);
+  opacity: 1;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.75);
+  transition: color 0.25s ease, filter 0.25s ease;
+  white-space: nowrap;
+}
+.trusted-logo svg {
+  filter: drop-shadow(0 1px 8px rgba(0, 0, 0, 0.85));
+}
+.trusted-logo:hover { color: #fff; }
+.trusted-logo:hover svg { filter: drop-shadow(0 1px 10px rgba(0, 0, 0, 0.9)); }
+
+/* ── Product preview dashboard ── */
+.product-preview-card {
+  background: var(--hero-surface);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55);
+}
+
+.pp-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--hero-text-secondary);
+  border-radius: 10px;
+  cursor: default;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.pp-sidebar-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--hero-text); }
+.pp-sidebar-item.active {
+  background: rgba(255, 106, 0, 0.12);
+  color: var(--hero-orange-light);
+  border: 1px solid rgba(255, 106, 0, 0.25);
+}
+
+.pp-workflow-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+.pp-workflow-card:hover {
+  border-color: rgba(255, 106, 0, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  transform: translateY(-2px);
+}
+
+.pp-tab {
+  color: var(--hero-text-muted);
+  border-bottom: 2px solid transparent;
+  padding-bottom: 8px;
+  cursor: default;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.pp-tab.active { color: var(--hero-text); border-color: var(--hero-orange); }
+
+.pp-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hero-green);
+  background: rgba(54, 217, 139, 0.12);
+  border: 1px solid rgba(54, 217, 139, 0.3);
+  border-radius: 999px;
+}
+.pp-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hero-green);
+  box-shadow: 0 0 6px rgba(54, 217, 139, 0.8);
+}
+
+/* Prompt panel, reference-matched: orange-lit rim with an outer bloom, and
+   circular icon buttons with a visible ring (the live version had a faint
+   white border and rounded squares). */
+/* Gradient rim: warm amber at the top-left easing to near-neutral at the
+   bottom-right, which is what the reference shows — a flat single-colour
+   border can't do that. Drawn as a 1px ring by masking a gradient-filled
+   pseudo-element against its own content box, so the border itself carries
+   the gradient rather than the panel edge. */
+.prompt-v2--lit {
+  position: relative;
+  background: rgba(10, 14, 20, 0.74);
+  border: 1px solid transparent;
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.5),
+    0 0 34px rgba(255, 130, 50, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.prompt-v2--lit::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 176, 100, 0.80) 0%,
+    rgba(255, 146, 62, 0.44) 22%,
+    rgba(255, 255, 255, 0.13) 52%,
+    rgba(255, 255, 255, 0.07) 78%,
+    rgba(255, 170, 95, 0.22) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.prompt-v2--lit:focus-within {
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.5),
+    0 0 44px rgba(255, 130, 50, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.prompt-v2--lit:focus-within::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 186, 116, 0.95) 0%,
+    rgba(255, 152, 70, 0.62) 24%,
+    rgba(255, 255, 255, 0.2) 55%,
+    rgba(255, 255, 255, 0.12) 80%,
+    rgba(255, 176, 100, 0.34) 100%
+  );
+}
+.prompt-v2--lit .prompt-v2-input::placeholder {
+  color: rgba(255, 255, 255, 0.46);
+}
+.prompt-v2--lit .prompt-v2-icon-btn {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: rgba(255, 255, 255, 0.62);
+}
+.prompt-v2--lit .prompt-v2-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}

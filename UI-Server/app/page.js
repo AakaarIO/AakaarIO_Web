@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { PROMPTS, BOTTOM_IMG, HERO_IMG, THEME_SETS, hexToRgb, BRAND_THEMES } from "@/lib/data.js";
+import { hexToRgb, BRAND_THEMES } from "@/lib/data.js";
 import PromptForm from '@/components/landing/forms/PromptForm';
 import ThemeForm from '@/components/landing/forms/ThemeForm';
 import { SpotlightCard, RippleBtn, RandomAnimatedButton, GlitchText } from '@/components/landing/ui/Button.js';
@@ -14,15 +14,14 @@ import Hero from '@/components/landing/sections/Hero';
 import Features from '@/components/landing/sections/Features';
 import Capabilities from '@/components/landing/sections/Capabilities';
 import Stats from '@/components/landing/sections/Stats';
-import { useWaitlistCounter } from '@/hooks/useWaitlistCounter';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { useScrollProgress } from '@/hooks/useScrollProgress';
 import { useInView } from '@/hooks/useInView';
-import { useParallax } from '@/hooks/useParallax';
 import { useViewport } from '@/hooks/useViewport';
 import { Reveal, SplitReveal } from '@/components/landing/ui/Reveal';
 import { Counter, AnimatedBars, AnimatedCircle } from '@/components/landing/ui/DataViz';
 import { SectionDivider } from '@/components/landing/sections/Divider.js';
+import { setNavState } from '@/lib/navState';
 
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -30,61 +29,6 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // Using shared Reveal/SplitReveal from components/ui/Reveal
 
 // PREMIUM CURSOR
-function PremiumCursor() {
-  const outerRef = useRef(null);
-  const innerRef = useRef(null);
-  const pos = useRef({ x: -100, y: -100 });
-  const target = useRef({ x: -100, y: -100 });
-  const scale = useRef(1);
-  const scaleT = useRef(1);
-  const opacity = useRef(0);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => { setIsMobile(window.innerWidth < 768 || 'ontouchstart' in window); }, []);
-
-  useEffect(() => {
-    if (isMobile) return;
-    const move = (e) => { target.current = { x: e.clientX, y: e.clientY }; opacity.current = 1; };
-    const over = (e) => { if (e.target.closest('button, a, [data-magnetic]')) scaleT.current = 1.8; };
-    const out = () => { scaleT.current = 1; };
-
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseover', over);
-    window.addEventListener('mouseout', out);
-
-    let raf;
-    const tick = () => {
-      pos.current.x += (target.current.x - pos.current.x) * 0.11;
-      pos.current.y += (target.current.y - pos.current.y) * 0.11;
-      scale.current += (scaleT.current - scale.current) * 0.12;
-
-      if (outerRef.current) {
-        outerRef.current.style.transform = `translate(${pos.current.x - 20}px, ${pos.current.y - 20}px) scale(${scale.current})`;
-        outerRef.current.style.opacity = String(opacity.current);
-      }
-      if (innerRef.current) {
-        innerRef.current.style.transform = `translate(${target.current.x - 3}px, ${target.current.y - 3}px)`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseover', over);
-      window.removeEventListener('mouseout', out);
-      cancelAnimationFrame(raf);
-    };
-  }, [isMobile]);
-
-  if (isMobile) return null;
-  return (
-    <>
-      <div ref={outerRef} style={{ position: 'fixed', width: 40, height: 40, borderRadius: '50%', border: '1px solid rgba(var(--c-main-rgb),0.6)', pointerEvents: 'none', zIndex: 99999999, willChange: 'transform', top: 0, left: 0 }} />
-      <div ref={innerRef} style={{ position: 'fixed', width: 5, height: 5, borderRadius: '50%', background: 'var(--c-main)', pointerEvents: 'none', zIndex: 99999999, willChange: 'transform', top: 0, left: 0 }} />
-    </>
-  );
-}
-
 // Using shared Counter/AnimatedBars/AnimatedCircle from components/ui/DataViz
 
 // ICONS
@@ -237,10 +181,7 @@ export default function HomePage() {
       document.body.classList.remove('landing-locked', 'landing-root');
     };
   }, []);
-  const [typed, setTyped] = useState('');
-  const [promptIdx, setPromptIdx] = useState(0);
   const [activeFeature, setActiveFeature] = useState(0);
-  const [activeThemeIdx, setActiveThemeIdx] = useState(0);
   const [showTop, setShowTop] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -261,24 +202,22 @@ export default function HomePage() {
     rootStyle.setProperty('--c-light-rgb', hexToRgb(brand.colors[5]));
   }, [brandIdx]);
 
-  const activeWaitlistCount = useWaitlistCounter();
   const { wrapRef, currentY, targetY } = useSmoothScroll(0.068);
   const scrollProgress = useScrollProgress(currentY);
   const { w } = useViewport();
   const isMobile = w < 640;
   const isTablet = w < 1024;
 
-  const heroImgRef = useParallax(0.16, currentY);
-  const orb1Ref = useParallax(0.07, currentY);
-  const orb2Ref = useParallax(-0.05, currentY);
-
   const heroRef = useRef(null);
-  const xrayGridRef = useRef(null);   // hero x-ray grid overlay (Hero.js)
 
-  useEffect(() => {
-    const interval = setInterval(() => { setActiveThemeIdx((prev) => (prev + 1) % THEME_SETS.length); }, 4500);
-    return () => clearInterval(interval);
-  }, []);
+  // Hero prompt → prompt-entry handoff: stash the typed text (if any) so
+  // /prompt-entry can prefill itself, same pattern lib/navState.js already
+  // uses for the editor handoff. Empty prompt still navigates — prompt-entry
+  // has its own input, this is just a head start.
+  const handleStartWithAI = useCallback((promptText) => {
+    if (promptText) setNavState('heroPrompt', { prompt: promptText });
+    router.push('/prompt-entry');
+  }, [router]);
 
   useEffect(() => {
     let raf;
@@ -291,17 +230,6 @@ export default function HomePage() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [currentY]);
-
-  useEffect(() => {
-    let i = 0;
-    setTyped('');
-    const full = PROMPTS[promptIdx];
-    const iv = setInterval(() => {
-      if (i <= full.length) { setTyped(full.slice(0, i)); i++; }
-      else { clearInterval(iv); setTimeout(() => setPromptIdx((p) => (p + 1) % PROMPTS.length), 2600); }
-    }, 48);
-    return () => clearInterval(iv);
-  }, [promptIdx]);
 
   useEffect(() => {
     if (menuOpen) document.body.style.overflow = 'hidden';
@@ -342,14 +270,19 @@ export default function HomePage() {
 
   // Nav links: the page uses a transform-driven smooth scroll, so anchor
   // navigation has to move targetY instead of calling scrollIntoView.
+  // Product → the existing Features section (id="features"). Resources →
+  // the existing FAQ section (id="faqs", inside Divider.js). Templates and
+  // Pricing don't have dedicated sections in this build yet, so those two
+  // are inert placeholders rather than faking a jump to the wrong place.
   const NAV_LINKS = [
-    { label: 'Templates', id: 'templates' },
-    { label: 'FAQs', id: 'faqs' },
-    { label: 'Features', id: 'features' },
-    { label: 'About us', id: 'about' },
+    { label: 'Product', id: 'features' },
+    { label: 'Templates', id: null },
+    { label: 'Pricing', id: null },
+    { label: 'Resources', id: 'faqs' },
   ];
   const targetYRef = targetY;
   const scrollToId = (id) => {
+    if (!id) return;
     const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
     if (!el) return;
     const top = el.getBoundingClientRect().top + currentY.current - 110;
@@ -357,79 +290,95 @@ export default function HomePage() {
     targetYRef.current = Math.max(0, Math.min(top, max));
     setMenuOpen(false);
   };
-  const navLinkStyle = { fontSize: 13.5, color: 'rgba(255,255,255,0.72)', background: 'transparent', border: 'none', padding: '6px 4px', cursor: 'pointer', fontFamily: 'inherit', letterSpacing: '0.01em', whiteSpace: 'nowrap', transition: 'color 0.25s' };
-  const navLinkOn = (e) => { e.currentTarget.style.color = '#fff'; };
-  const navLinkOff = (e) => { e.currentTarget.style.color = 'rgba(255,255,255,0.72)'; };
 
   return (
-    <div style={{ fontFamily: "'Syne', sans-serif", background: '#09090b' }}>
-      <PremiumCursor />
+    <div style={{ fontFamily: "'Inter', sans-serif", background: 'var(--hero-bg)' }}>
       <EarlyAccessModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: 'rgba(var(--c-main-rgb),0.08)' }}>
         <div style={{ height: '100%', width: scrollProgress + '%', background: 'linear-gradient(90deg,var(--c-dark),var(--c-main),var(--c-light))', backgroundSize: '200% 100%', animation: 'progressBar 2s linear infinite', transition: 'width 0.12s linear', boxShadow: '0 0 12px rgba(var(--c-main-rgb),0.7)' }} />
       </div>
-      <div style={{ position: 'fixed', top: 16, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
-        {/* Same glass + gloss recipe as the hero prompt box */}
-        <nav style={{ position: 'relative', overflow: 'hidden', borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '10px 10px 10px 18px' : '8px 8px 8px 22px', width: '100%', maxWidth: 900, background: navScrolled ? 'linear-gradient(155deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.035) 30%, rgba(24,15,10,0.60) 62%, rgba(12,9,9,0.68) 100%)' : 'linear-gradient(155deg, rgba(255,255,255,0.11) 0%, rgba(255,255,255,0.04) 30%, rgba(30,18,12,0.30) 62%, rgba(14,10,10,0.38) 100%)', backdropFilter: 'blur(26px) saturate(175%)', WebkitBackdropFilter: 'blur(26px) saturate(175%)', border: '1.5px solid rgba(255,150,60,0.55)', boxShadow: navScrolled ? '0 24px 60px rgba(0,0,0,0.5), 0 0 50px rgba(var(--c-main-rgb),0.14), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -14px 40px rgba(var(--c-main-rgb),0.06)' : '0 14px 44px rgba(0,0,0,0.35), 0 0 50px rgba(var(--c-main-rgb),0.12), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 -14px 40px rgba(var(--c-main-rgb),0.06)', transition: 'background 0.5s cubic-bezier(.22,1,.36,1), box-shadow 0.5s cubic-bezier(.22,1,.36,1)' }}>
-          {/* Gloss 1 — top sheen */}
-          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '52%', background: 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.045) 45%, transparent 100%)', pointerEvents: 'none', zIndex: 0 }} />
-          {/* Gloss 2 — hairline specular edge */}
-          <div style={{ position: 'absolute', top: 0, left: '8%', right: '8%', height: 1, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent)', pointerEvents: 'none', zIndex: 1 }} />
-          {/* Gloss 3 — diagonal reflection streak */}
-          <div style={{ position: 'absolute', top: '-60%', left: '-12%', width: '30%', height: '220%', transform: 'rotate(18deg)', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent)', filter: 'blur(12px)', pointerEvents: 'none', zIndex: 0 }} />
-          {/* Gloss 4 — warm glow from the lower edge */}
-          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 95% 85% at 72% 135%, rgba(var(--c-main-rgb),0.20) 0%, rgba(204,86,0,0.09) 42%, transparent 85%)', pointerEvents: 'none', zIndex: 0 }} />
+      {/* Floating pill nav. The hero's badge is a real component now, so its
+          position is under our control and the nav no longer has to squeeze
+          itself into an image's top margin — back to comfortable fixed
+          sizing, which browser zoom scales naturally. */}
+      <div style={{ position: 'fixed', top: isMobile ? 10 : 10, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
+        <nav className="floating-nav" style={{ borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '5px 5px 5px 14px' : '5px 5px 5px 18px', width: '100%', maxWidth: 1000, height: isMobile ? 42 : 44, boxSizing: 'border-box' }}>
+          {/* Logo — resets the custom scroll state, not a raw #top anchor
+              jump (the page hijacks the wheel via a transform wrapper, so a
+              native hash jump would desync currentY/targetY from the DOM). */}
+          <button
+            onClick={() => { targetYRef.current = 0; }}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
+          >
+            <span style={{ fontSize: isMobile ? 14 : 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
+              <span style={{ color: 'var(--hero-orange)' }}>A</span>
+              <span style={{ color: 'var(--hero-text)' }}>akaar</span>
+              <span style={{ color: 'var(--hero-orange)' }}>.io</span>
+            </span>
+          </button>
 
-          {/* Logo */}
-          <a href="#" style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
-            <img src="/assets/logo.svg" alt="Aakaar.io" style={{ display: 'block', width: isMobile ? 126 : 134, height: 'auto' }} />
-          </a>
           {!isMobile ? (
             <>
-              {/* Section links â€” centered */}
-              <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 30 }}>
+              {/* Center links */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
                 {NAV_LINKS.map((link) => (
-                  <button key={link.id} style={navLinkStyle} onMouseEnter={navLinkOn} onMouseLeave={navLinkOff} onClick={() => scrollToId(link.id)}>{link.label}</button>
+                  <button key={link.label} className="floating-nav-link" style={{ fontSize: 11.5, fontFamily: 'inherit' }} onClick={() => scrollToId(link.id)}>
+                    {link.label}
+                  </button>
                 ))}
               </div>
-              {/* Log in â€” right */}
-              <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 12 }}>
-                <RippleBtn className="cta-btn" style={{ fontSize: 13.5, padding: '10px 26px', borderRadius: 999, fontWeight: 500 }} onClick={() => router.push('/login')}>Log in</RippleBtn>
+
+              {/* Right: theme icon, sign in, get started */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <button className="nav-theme-btn" aria-label="Toggle theme" title="Dark mode (site is dark-only for now)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => router.push('/login')}
+                  style={{ fontSize: 11.5, color: 'var(--hero-text)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', padding: '6px 13px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit', transition: 'background 0.2s ease', whiteSpace: 'nowrap' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)'; }}
+                >
+                  Sign in
+                </button>
+                <RippleBtn className="prompt-v2-cta" style={{ fontSize: 11.5, padding: '7px 15px', whiteSpace: 'nowrap' }} onClick={() => handleStartWithAI('')}>
+                  Get Started
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                </RippleBtn>
               </div>
             </>
           ) : (
-            <button onClick={() => setMenuOpen((o) => !o)} style={{ position: 'relative', zIndex: 2, padding: 8, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: 999 }}>
-              {menuOpen ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>}
+            <button onClick={() => setMenuOpen((o) => !o)} style={{ padding: 8, background: 'rgba(255,255,255,0.05)', border: 'none', borderRadius: 999 }}>
+              {menuOpen ? <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>}
             </button>
           )}
         </nav>
         {isMobile && menuOpen && (
-          <div style={{ position: 'absolute', top: 'calc(100% + 12px)', left: 16, right: 16, background: 'rgba(17,24,39,0.97)', backdropFilter: 'blur(24px)', borderRadius: 24, border: '1px solid rgba(107,114,128,0.3)', padding: '10px', boxShadow: '0 24px 70px rgba(0,0,0,0.7)', animation: 'mobileMenuIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both' }}>
+          <div style={{ position: 'absolute', top: 'calc(100% + 12px)', left: 16, right: 16, background: 'rgba(15,21,28,0.97)', backdropFilter: 'blur(24px)', borderRadius: 24, border: '1px solid rgba(255,255,255,0.12)', padding: '10px', boxShadow: '0 24px 70px rgba(0,0,0,0.7)', animation: 'mobileMenuIn 0.35s cubic-bezier(0.34,1.56,0.64,1) both' }}>
             <div style={{ padding: '4px 10px 6px' }}>
               {NAV_LINKS.map((link) => (
-                <button key={link.id} onClick={() => scrollToId(link.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 6px', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.85)', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>{link.label}</button>
+                <button key={link.label} onClick={() => scrollToId(link.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '14px 6px', background: 'transparent', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.07)', color: 'var(--hero-text-secondary)', fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>{link.label}</button>
               ))}
-              <RippleBtn className="cta-btn" style={{ width: '100%', fontSize: 15, padding: '16px 0', borderRadius: 999, fontWeight: 500, marginTop: 14 }} onClick={() => router.push('/login')}>Log in</RippleBtn>
+              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+                <button onClick={() => router.push('/login')} style={{ flex: 1, fontSize: 14, color: 'var(--hero-text)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', padding: '12px 0', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit' }}>Sign in</button>
+                <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: 14, padding: '12px 0', justifyContent: 'center' }} onClick={() => handleStartWithAI('')}>Get Started</RippleBtn>
+              </div>
             </div>
           </div>
         )}
       </div>
       <div ref={wrapRef} style={{ position: 'fixed', top: 0, left: 0, right: 0, willChange: 'transform', width: '100%' }}>
-        <div style={{ minHeight: '100vh', overflowX: 'hidden', background: '#09090b', color: '#fff', width: '100%' }}>
-          {/* The full hero lives in components/landing/sections/Hero.js —
-              headline, waitlist counter, prompt box and the rotating
-              showcase cards. page.js previously inlined a shorter variant. */}
+        <div style={{ minHeight: '100vh', overflowX: 'hidden', background: 'var(--hero-bg)', color: '#fff', width: '100%' }}>
+          {/* Hero + product-preview dashboard: components/landing/sections/
+              Hero.js and ProductPreview.js. Everything below "features" is
+              the pre-existing funnel (Features/Capabilities/Stats/Divider),
+              left as-is — this redesign only covers the fold + preview. */}
           <Hero
             isMobile={isMobile}
-            activeWaitlistCount={activeWaitlistCount}
-            typed={typed}
-            activeThemeIdx={activeThemeIdx}
-            setModalOpen={setModalOpen}
             heroRef={heroRef}
-            heroImgRef={heroImgRef}
-            xrayGridRef={xrayGridRef}
-            orb1Ref={orb1Ref}
-            orb2Ref={orb2Ref}
+            onStartWithAI={handleStartWithAI}
           />
           <div id="features">
             <Features isMobile={isMobile} isTablet={isTablet} activeFeature={activeFeature} setActiveFeature={setActiveFeature} setModalOpen={setModalOpen} />

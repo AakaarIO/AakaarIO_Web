@@ -69,7 +69,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
         <Marquee items={MARQUEE_ITEMS} />
         <Marquee items={MARQUEE_ITEMS_2} reverse={true} />
       </div>
-      <section style={{ background: '#09090b', padding: isMobile ? '80px 16px 180px' : '140px 20px 300px', position: 'relative', overflow: 'hidden' }}>
+      <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '34px 16px 180px' : '62px 20px 300px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 32 : 48 }}>
             <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 16 }}>FULL STACK. ZERO ASSEMBLY</p>
