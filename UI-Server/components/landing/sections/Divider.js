@@ -1,11 +1,9 @@
-import { useState, useEffect } from "react";
-import { hexToRgb } from "@/lib/utils.js";
+import { useState } from "react";
 import { Reveal, SplitReveal } from '../ui/Reveal.js';
 import { Icons, IconDiscord, IconLinkedIn, IconX, IconInstagram } from '../ui/Icons.js'
 import { SpotlightCard, RippleBtn, RandomAnimatedButton } from '../ui/Button.js';
 import { Counter, AnimatedBars, AnimatedCircle } from "../ui/DataViz.js";
 import AICanvasSimulator from '../simulators/AICanvasSimulator';
-import { BRAND_THEMES } from "@/lib/constants.js";
 import LogoSimulator from "../simulators/LogoSimulator.js";
 import { FAQItem } from '../modals/Modals.js';
 import { NoiseOverlay } from "../ui/TextOverlays.js";
@@ -33,39 +31,15 @@ export function SectionDivider({
     const brandCols = isMobile ? '1fr' : '1fr 1.2fr';
     const [openFaqIndex, setOpenFaqIndex] = useState(null);
 
-
-
-    const [brandIdx, setBrandIdx] = useState(0);
-
-    const [isGeneratingBrand, setIsGeneratingBrand] = useState(false);
-
-    const currentBrand = BRAND_THEMES[brandIdx];
-    useEffect(() => {
-        const brand = BRAND_THEMES[brandIdx];
-
-        const rootStyle = document.documentElement.style;
-        rootStyle.setProperty('--c-dark', brand.colors[3]);
-        rootStyle.setProperty('--c-main', brand.colors[4]);
-        rootStyle.setProperty('--c-light', brand.colors[5]);
-        rootStyle.setProperty('--c-dark-rgb', hexToRgb(brand.colors[3]));
-        rootStyle.setProperty('--c-main-rgb', hexToRgb(brand.colors[4]));
-        rootStyle.setProperty('--c-light-rgb', hexToRgb(brand.colors[5]));
-    }, [brandIdx]);
-
-    const handleGenerateBrand = () => {
-        if (isGeneratingBrand) return;
-        setIsGeneratingBrand(true);
-        let count = 0;
-        const interval = setInterval(() => {
-            setBrandIdx(Math.floor(Math.random() * BRAND_THEMES.length));
-            count++;
-            if (count > 6) {
-                clearInterval(interval);
-                setBrandIdx((prev) => (prev + 1) % BRAND_THEMES.length);
-                setIsGeneratingBrand(false);
-            }
-        }, 150);
-    };
+    // Note: the live --c-main/--c-dark/--c-light brand colour is owned
+    // entirely by <BrandGenerator> below, which only re-applies the theme
+    // when the visitor actually picks a new one (see its own mount guard).
+    // This component used to keep a second, unpersisted brandIdx + an
+    // unconditional useEffect that reset those same CSS variables to theme
+    // 0 (default orange) on every mount — including every time you
+    // navigated back to "/" from elsewhere in the app, which is what made
+    // the colour "snap back" after visiting Build.io. Don't re-add a
+    // second writer here; BrandGenerator is the single source of truth.
 
     const stats = [
         { value: '10', suffix: '+', label: 'Tools Replaced' },
@@ -97,10 +71,6 @@ export function SectionDivider({
             <BrandGenerator
                 isMobile={isMobile}
                 isTablet={isTablet}
-                brandIdx={brandIdx}
-                setBrandIdx={setBrandIdx}
-                isGeneratingBrand={isGeneratingBrand}
-                handleGenerateBrand={handleGenerateBrand}
             />
             <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: isMobile ? 150 : 200 }}>
                 <path d="M0,300 Q600,40 1200,300 L1200,0 L0,0 Z" fill="#f7f3f1" />

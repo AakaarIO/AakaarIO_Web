@@ -1,0 +1,224 @@
+'use client';
+
+/**
+ * ConsoleHeader
+ * ----------------------------------------
+ * No bar — three floating glass capsules over the page:
+ *  - Left:   the Aakaar.io logo.
+ *  - Centre: a pill switcher between the main pages — Build (this page),
+ *            Templates and Gallery. The highlight sits on the current page,
+ *            glides to whichever item is hovered or focused (GSAP), and
+ *            returns on leave.
+ *  - Right:  Sign In, or the account menu (Open Canvas, Sign Out) when
+ *            signed in. (Get Started lives on the landing page.)
+ * On small screens the logo and Sign In shrink to icons so all three fit.
+ */
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import gsap from 'gsap';
+import { LogIn, LogOut, Sparkles, User } from 'lucide-react';
+import BrandWordmark from './BrandWordmark';
+import styles from '../prompt-entry.module.css';
+import { EASE, prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motion';
+
+const PAGES = [
+  { href: '/prompt-entry', label: 'Build', match: (p) => p === '/prompt-entry' },
+  { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
+  { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
+];
+
+function PillNav({ pathname }) {
+  const navRef = useRef(null);
+  const indRef = useRef(null);
+  const itemRefs = useRef([]);
+  const placed = useRef(false);
+  const activeIndex = PAGES.findIndex((p) => p.match(pathname || ''));
+
+  const moveTo = useCallback((i, animate = true) => {
+    const el = itemRefs.current[i];
+    const ind = indRef.current;
+    if (!el || !ind) return;
+    const vars = { x: el.offsetLeft, width: el.offsetWidth, opacity: 1 };
+    if (animate && placed.current && !prefersReducedMotion()) {
+      gsap.to(ind, { ...vars, duration: 0.45, ease: EASE.outQuart, overwrite: 'auto' });
+    } else {
+      gsap.set(ind, vars);
+    }
+    placed.current = true;
+  }, []);
+
+  const rest = useCallback(() => {
+    if (activeIndex >= 0) moveTo(activeIndex);
+    else if (indRef.current) gsap.to(indRef.current, { opacity: 0, duration: 0.2 });
+  }, [activeIndex, moveTo]);
+
+  // Sit on the current page; re-measure when fonts load or the size changes.
+  useIsoLayoutEffect(() => {
+    if (activeIndex >= 0) moveTo(activeIndex, false);
+    else if (indRef.current) gsap.set(indRef.current, { opacity: 0 });
+  }, [activeIndex, moveTo]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      if (activeIndex >= 0) moveTo(activeIndex, false);
+    });
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [activeIndex, moveTo]);
+
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Pages"
+      className={`${styles.pillNav} ${styles.glass}`}
+      onMouseLeave={rest}
+      onPointerMove={trackGlass}
+    >
+      <span ref={indRef} className={styles.pillInd} aria-hidden="true" />
+      {PAGES.map((page, i) => {
+        const current = i === activeIndex;
+        return (
+          <Link
+            key={page.href}
+            ref={(el) => (itemRefs.current[i] = el)}
+            href={page.href}
+            className={styles.pillLink}
+            aria-current={current ? 'page' : undefined}
+            onMouseEnter={() => moveTo(i)}
+            onFocus={() => moveTo(i)}
+            onBlur={rest}
+          >
+            {page.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export default function ConsoleHeader() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const headerRef = useRef(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    try {
+      setIsLoggedIn(!!localStorage.getItem('authToken'));
+    } catch {
+      setIsLoggedIn(false);
+    }
+  }, []);
+
+  // Close the account menu on navigation and on outside click.
+  useEffect(() => {
+    setUserMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onDown = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
+
+  // Entrance: the three capsules drop in one after another.
+  useIsoLayoutEffect(() => {
+    if (prefersReducedMotion()) return undefined;
+    const ctx = gsap.context(() => {
+      gsap.from('[data-capsule]', { y: -18, opacity: 0, duration: 0.6, stagger: 0.07, ease: EASE.outExpo });
+    }, headerRef);
+    return () => ctx.revert();
+  }, []);
+
+  const closeUserMenu = useCallback(() => setUserMenuOpen(false), []);
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem('authToken');
+    } catch {
+      /* storage unavailable */
+    }
+    setIsLoggedIn(false);
+    router.push('/');
+  };
+
+  return (
+    <header ref={headerRef} className={styles.header}>
+      <Link
+        href="/"
+        className={`${styles.brand} ${styles.brandCapsule} ${styles.glass}`}
+        aria-label="Aakaar.io home"
+        onPointerMove={trackGlass}
+        data-capsule
+      >
+        <BrandWordmark />
+      </Link>
+
+      <div data-capsule className={styles.pillSlot}>
+        <PillNav pathname={pathname} />
+      </div>
+
+      <div className={styles.actions} data-capsule>
+        {isLoggedIn ? (
+          <div className={styles.dropdownWrap}>
+            <button
+              type="button"
+              className={`${styles.avatar} ${styles.glass}`}
+              aria-label="Account menu"
+              aria-expanded={userMenuOpen}
+              aria-controls="menu-user"
+              onClick={() => setUserMenuOpen((v) => !v)}
+              onPointerMove={trackGlass}
+            >
+              <User size={18} aria-hidden="true" />
+            </button>
+            {userMenuOpen && (
+              <UserMenu onOpenCanvas={() => router.push('/editor')} onLogout={handleLogout} onClose={closeUserMenu} />
+            )}
+          </div>
+        ) : (
+          <Link
+            href="/login"
+            className={`${styles.signIn} ${styles.glass}`}
+            aria-label="Sign in"
+            onPointerMove={trackGlass}
+          >
+            <LogIn size={16} aria-hidden="true" />
+            <span className={styles.signInText}>Sign In</span>
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function UserMenu({ onOpenCanvas, onLogout, onClose }) {
+  const ref = useRef(null);
+  useIsoLayoutEffect(() => {
+    if (!ref.current || prefersReducedMotion()) return;
+    gsap.fromTo(ref.current, { opacity: 0, scale: 0.96, y: -4 }, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: EASE.outQuart });
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div ref={ref} id="menu-user" className={`${styles.menu} ${styles.menuRight} ${styles.glass}`}>
+      <button type="button" className={styles.menuItem} onClick={onOpenCanvas}>
+        <Sparkles size={16} aria-hidden="true" /> Open Canvas
+      </button>
+      <div className={styles.menuDivider} />
+      <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={onLogout}>
+        <LogOut size={16} aria-hidden="true" /> Sign Out
+      </button>
+    </div>
+  );
+}

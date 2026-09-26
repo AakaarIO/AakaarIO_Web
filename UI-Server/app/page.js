@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { hexToRgb, BRAND_THEMES } from "@/lib/data.js";
 import PromptForm from '@/components/landing/forms/PromptForm';
 import ThemeForm from '@/components/landing/forms/ThemeForm';
 import { SpotlightCard, RandomAnimatedButton, GlitchText } from '@/components/landing/ui/Button.js';
@@ -189,19 +188,15 @@ export default function HomePage() {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState(null);
-  const [brandIdx, setBrandIdx] = useState(0);
-  const [isGeneratingBrand, setIsGeneratingBrand] = useState(false);
 
-  useEffect(() => {
-    const brand = BRAND_THEMES[brandIdx];
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--c-dark', brand.colors[3]);
-    rootStyle.setProperty('--c-main', brand.colors[4]);
-    rootStyle.setProperty('--c-light', brand.colors[5]);
-    rootStyle.setProperty('--c-dark-rgb', hexToRgb(brand.colors[3]));
-    rootStyle.setProperty('--c-main-rgb', hexToRgb(brand.colors[4]));
-    rootStyle.setProperty('--c-light-rgb', hexToRgb(brand.colors[5]));
-  }, [brandIdx]);
+  // Note: the live --c-main/--c-dark/--c-light brand colour is owned by the
+  // Brand Identity generator inside <SectionDivider> (components/landing/
+  // sections/Divider.js), which persists the chosen theme across remounts.
+  // This component used to keep its own separate, unpersisted brandIdx and
+  // reset those same CSS variables to theme 0 on every mount — including
+  // when navigating back to "/" from elsewhere in the app — which is what
+  // caused the colour to "snap back" to the default orange. Don't re-add a
+  // second brandIdx/useEffect pair here; there must be only one writer.
 
   const { wrapperRef, wrapRef, currentY, targetY } = useSmoothScroll(0.068);
   const scrollProgress = useScrollProgress(currentY);
@@ -238,21 +233,6 @@ export default function HomePage() {
     return () => { document.body.style.overflow = 'auto'; };
   }, [menuOpen]);
 
-  const handleGenerateBrand = () => {
-    if (isGeneratingBrand) return;
-    setIsGeneratingBrand(true);
-    let count = 0;
-    const interval = setInterval(() => {
-      setBrandIdx(Math.floor(Math.random() * BRAND_THEMES.length));
-      count++;
-      if (count > 6) {
-        clearInterval(interval);
-        setBrandIdx((prev) => (prev + 1) % BRAND_THEMES.length);
-        setIsGeneratingBrand(false);
-      }
-    }, 150);
-  };
-
   const features = [
     { tabLabel: 'Generate', tag: 'USER-FRIENDLY EDITING', title: 'Generate', desc: 'Tell us what you do in a single sentence. Aakaario handles the restâ€”creating your website layout, writing the text, and even setting up your customer database.', preview: <PromptForm /> },
     { tabLabel: 'Customize', tag: 'EASY TO EDIT', title: 'Customize', desc: 'No coding needed. Just click on anything you want to change. Easily swap images, edit text, or add new sections to match your exact brand.', preview: <ThemeForm /> },
@@ -263,7 +243,6 @@ export default function HomePage() {
   const marqueeItems2 = ['Websites', 'Online Stores', 'Portfolios', 'Landing Pages', 'Customer Forms', 'Analytics', 'Custom Domains', 'SEO Ready'];
 
   const brandCols = isMobile ? '1fr' : '1fr 1.2fr';
-  const currentBrand = BRAND_THEMES[brandIdx];
 
   const socialBtnStyle = { width: 36, height: 36, borderRadius: 50, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.65)', transition: 'all 0.3s cubic-bezier(.22,1,.36,1)', cursor: 'pointer' };
   const socialHoverOn = (e) => { e.currentTarget.style.background = 'rgba(var(--c-main-rgb),0.15)'; e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.4)'; e.currentTarget.style.color = 'var(--c-main)'; e.currentTarget.style.transform = 'translateY(-2px)'; };

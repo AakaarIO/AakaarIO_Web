@@ -1,14 +1,17 @@
 # app/api/blueprint.py
 # FastAPI endpoint for the Blueprint Agent
 # POST /api/v1/app/blueprint/generate
+# POST /api/v1/app/blueprint/followups
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
+from pydantic import Field
 
 from agents.blueprint.blueprint_builder import build_blueprint
 from agents.blueprint.blueprint_checks import run_all_checks, BlueprintCheckError
+from agents.blueprint.followup_questions import generate_followups
 
 blueprintAPI = APIRouter(
     prefix="/api/v1/app/blueprint",
@@ -99,6 +102,57 @@ async def generate_blueprint(body: BlueprintRequest):
         )
 
 
+class AnsweredQuestion(BaseModel):
+    id: Optional[str] = None
+    question: str
+    answer: str
+
+
+class FollowupRequest(BaseModel):
+    description: str
+    system_type: Optional[str] = None
+    entities: list[str] = Field(default_factory=list)
+    answered: list[AnsweredQuestion] = Field(default_factory=list)
+    limit: int = Field(default=4, ge=1, le=5)
+    user_id: Optional[str] = "anonymous"
+
+
+@blueprintAPI.post("/followups")
+async def blueprint_followups(body: FollowupRequest):
+    """
+    Blueprint Agent — follow-up questions.
+
+    After the first blueprint, returns a few short, plain-language questions
+    (each with 2–4 tap-able options) that fill in context the description
+    left out. Questions already answered are never repeated. Each option may
+    switch product features on or off (see followup_questions.FEATURES).
+
+    Returns:
+        200 — {"questions": [{id, question, why, options, allow_custom}]}
+        503 — Gemini unavailable or no usable questions
+    """
+    try:
+        questions = await generate_followups(
+            user_request=body.description,
+            system_type=body.system_type or "",
+            entities=body.entities,
+            answered=[a.model_dump() for a in body.answered],
+            limit=body.limit,
+            user_id=body.user_id,
+        )
+        return JSONResponse(status_code=200, content={"questions": questions})
+    except ValueError as e:
+        return JSONResponse(
+            status_code=503,
+            content={"error": "Follow-up questions unavailable", "detail": str(e)}
+        )
+    except Exception as e:
+        return JSONResponse(
+            status_code=500,
+            content={"error": "Unexpected error", "detail": str(e)}
+        )
+
+
 @blueprintAPI.get("/health")
 def blueprint_health():
     """Quick health check for Blueprint Agent."""
@@ -115,7 +169,8 @@ def blueprint_health():
                 "api_planner",
                 "schema_planner",
                 "blueprint_builder",
-                "blueprint_checks"
+                "blueprint_checks",
+                "followup_questions"
             ]
         }
     )

@@ -8,153 +8,19 @@
 
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useRef } from "react";
+import { useGlyphField } from "@/hooks/useGlyphField";
 
 const UI = "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif";
 const WORD = "'Sora', 'Plus Jakarta Sans', sans-serif";
-const GLYPHS = "#$%&@*+=<>/\\{}[]();:~?!8B0#%&@$";
-const CELL_W = 16;
-const CELL_H = 21;
-
-// Theme tokens come back from getComputedStyle as "rgb(r, g, b)" (they're
-// registered <color> properties) or as hex if set before registration.
-function parseColor(str, fallback) {
-  const s = (str || "").trim();
-  let m = s.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-  if (m) return [+m[1], +m[2], +m[3]];
-  m = s.match(/^#([0-9a-f]{6})$/i);
-  if (m) { const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-  return fallback;
-}
-const mixRgb = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 export default function Footer() {
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const hazeRef = useRef(null);
 
-  useEffect(() => {
-    const root = rootRef.current;
-    const canvas = canvasRef.current;
-    const haze = hazeRef.current;
-    if (!root || !canvas) return;
-    const ctx = canvas.getContext("2d");
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    let w = 0, h = 0, cols = 0, rows = 0, grid = [];
-    let colors = { main: [255, 107, 0], light: [255, 179, 71], deep: [227, 81, 0] };
-    const readColors = () => {
-      const cs = getComputedStyle(document.documentElement);
-      colors = {
-        main: parseColor(cs.getPropertyValue("--c-main"), colors.main),
-        light: parseColor(cs.getPropertyValue("--c-light"), colors.light),
-        deep: parseColor(cs.getPropertyValue("--c-deep"), colors.deep),
-      };
-    };
-    const randGlyph = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
-
-    const resize = () => {
-      const r = root.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = r.width; h = r.height;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      cols = Math.ceil(w / CELL_W) + 1;
-      rows = Math.ceil(h / CELL_H) + 1;
-      grid = Array.from({ length: cols * rows }, randGlyph);
-    };
-
-    // Spotlight position: eases toward the cursor while hovering, otherwise
-    // drifts along a slow Lissajous path so the footer is never static.
-    const pointer = { x: 0, y: 0, active: false };
-    const spot = { x: 0, y: 0, r: 0 };
-
-    const draw = (t) => {
-      const tx = pointer.active ? pointer.x : w * (0.5 + 0.34 * Math.sin(t * 0.00031));
-      const ty = pointer.active ? pointer.y : h * (0.42 + 0.18 * Math.sin(t * 0.00053 + 1.3));
-      const targetR = pointer.active ? 230 : 190;
-      spot.x += (tx - spot.x) * (reduced ? 1 : 0.08);
-      spot.y += (ty - spot.y) * (reduced ? 1 : 0.08);
-      spot.r += (targetR - spot.r) * (reduced ? 1 : 0.06);
-
-      if (!reduced) {
-        const n = Math.max(1, (grid.length * 0.012) | 0);
-        for (let k = 0; k < n; k++) grid[(Math.random() * grid.length) | 0] = randGlyph();
-      }
-
-      ctx.clearRect(0, 0, w, h);
-      ctx.font = `600 13px 'JetBrains Mono', ui-monospace, monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const R1 = spot.r * spot.r;
-      const R2 = (spot.r * 2.6) * (spot.r * 2.6);
-      for (let row = 0; row < rows; row++) {
-        const cy = row * CELL_H + CELL_H / 2;
-        // Fade the field toward the very top so it blends into the section above.
-        const e = Math.min(1, cy / (h * 0.45));
-        const edge = e * e * (3 - 2 * e); // smoothstep
-        for (let col = 0; col < cols; col++) {
-          const cx = col * CELL_W + CELL_W / 2;
-          const dx = cx - spot.x, dy = cy - spot.y;
-          const d2 = dx * dx + dy * dy;
-          const hot = Math.exp(-d2 / R1);
-          const wide = Math.exp(-d2 / R2);
-          const alpha = (0.045 + 0.24 * wide + 0.75 * hot) * edge;
-          if (alpha < 0.03) continue;
-          let rgb = mixRgb(colors.deep, colors.main, Math.min(1, wide * 1.2));
-          if (hot > 0.35) rgb = mixRgb(rgb, colors.light, (hot - 0.35) / 0.65);
-          ctx.fillStyle = `rgba(${rgb[0] | 0}, ${rgb[1] | 0}, ${rgb[2] | 0}, ${Math.min(1, alpha).toFixed(3)})`;
-          ctx.fillText(grid[row * cols + col], cx, cy);
-        }
-      }
-      if (haze) {
-        haze.style.setProperty("--fx", `${spot.x}px`);
-        haze.style.setProperty("--fy", `${spot.y}px`);
-      }
-    };
-
-    let raf = 0, running = false, frame = 0, last = 0;
-    const loop = (t) => {
-      raf = requestAnimationFrame(loop);
-      if (t - last < 33) return; // ~30fps is plenty for a glyph shimmer
-      last = t;
-      if (frame++ % 30 === 0) readColors();
-      draw(t);
-    };
-    const start = () => { if (!running && !reduced) { running = true; raf = requestAnimationFrame(loop); } };
-    const stop = () => { running = false; cancelAnimationFrame(raf); };
-
-    const onMove = (e) => {
-      const r = root.getBoundingClientRect();
-      pointer.x = e.clientX - r.left;
-      pointer.y = e.clientY - r.top;
-      pointer.active = true;
-      if (reduced) draw(performance.now());
-    };
-    const onLeave = () => { pointer.active = false; };
-
-    resize();
-    readColors();
-    spot.x = w / 2; spot.y = h * 0.42; spot.r = 190;
-    draw(performance.now());
-
-    const ro = new ResizeObserver(() => { resize(); draw(performance.now()); });
-    ro.observe(root);
-    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? start() : stop()), { threshold: 0 });
-    io.observe(root);
-    root.addEventListener("pointermove", onMove);
-    root.addEventListener("pointerleave", onLeave);
-    return () => {
-      stop();
-      ro.disconnect();
-      io.disconnect();
-      root.removeEventListener("pointermove", onMove);
-      root.removeEventListener("pointerleave", onLeave);
-    };
-  }, []);
+  // Glyph field + spotlight (shared with the prompt-entry hero).
+  useGlyphField(rootRef, canvasRef, hazeRef);
 
   return (
     <footer ref={rootRef} className="site-footer" style={{ position: "relative", overflow: "hidden", background: "linear-gradient(180deg, #0B0C0E 0%, #050506 45%)", fontFamily: UI, isolation: "isolate" }}>

@@ -72,11 +72,14 @@ import {
   Monitor,
   Smartphone,
   Tablet,
-  Laptop
+  Laptop,
+  Share2,
+  Users
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
+import ShareModal from '@/components/common/ShareModal';
 
 // --- Chat Message Component ---
 const ChatMessage = ({ role, content }) => (
@@ -86,7 +89,7 @@ const ChatMessage = ({ role, content }) => (
     className={`flex gap-3 mb-6 ${role === 'user' ? 'flex-row-reverse' : ''}`}
   >
     <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-      role === 'ai' ? 'bg-blue-600' : 'bg-gray-600'
+      role === 'ai' ? 'bg-[var(--c-main)]' : 'bg-gray-600'
     }`}>
       {role === 'ai' ? <Bot size={16} className="text-white" /> : <User size={16} className="text-white" />}
     </div>
@@ -477,7 +480,7 @@ const PropertiesPanel = ({
             <select 
               value={selectedElement.type}
               onChange={(e) => onUpdate(selectedElement.id, { type: e.target.value })}
-              className="w-full px-3 py-2 text-xs text-gray-300 capitalize border border-gray-800 rounded-lg appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 capitalize border border-gray-800 rounded-lg appearance-none bg-gray-950 focus:outline-none focus:ring-1 focus:ring-[var(--c-main)]"
             >
               <option value="container">Container</option>
               <option value="text">Text</option>
@@ -497,7 +500,7 @@ const PropertiesPanel = ({
             <textarea 
               value={selectedElement.content}
               onChange={(e) => onUpdate(selectedElement.id, { content: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-500 min-h-[60px] resize-none"
+              className="w-full px-3 py-2 bg-gray-950 border border-gray-800 rounded-lg text-xs text-gray-300 focus:outline-none focus:ring-1 focus:ring-[var(--c-main)] min-h-[60px] resize-none"
             />
           </div>
         )}
@@ -898,7 +901,7 @@ const PropertiesPanel = ({
               type="text" 
               value={selectedElement.style}
               onChange={(e) => onUpdate(selectedElement.id, { style: e.target.value })}
-              className="w-full px-3 py-2 text-xs text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-xs text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none focus:ring-1 focus:ring-[var(--c-main)]"
               placeholder="e.g. bg-blue-500 rounded-xl"
             />
           </div>
@@ -1140,7 +1143,7 @@ const LivePreview = ({ onClose, elements }) => {
                   }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
                     activeGroup === key 
-                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' 
+                      ? 'bg-[var(--c-main)] text-white shadow-lg shadow-[var(--c-main)]/20' 
                       : 'text-gray-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -1376,6 +1379,24 @@ const {
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [collaboratorCount, setCollaboratorCount] = useState(0);
+
+  // Keeps the "N people" presence pill in sync with who's been invited,
+  // without the Share modal needing to be open.
+  useEffect(() => {
+    const readCount = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem('aakaario:share:invites') || '[]');
+        setCollaboratorCount(Array.isArray(list) ? list.length : 0);
+      } catch {
+        setCollaboratorCount(0);
+      }
+    };
+    readCount();
+    window.addEventListener('storage', readCount);
+    return () => window.removeEventListener('storage', readCount);
+  }, [showShareModal]);
 
   // --- 5. Derived State ---
   const [showOnlyDisplay, setShowOnlyDisplay] = useState(false);
@@ -2469,7 +2490,7 @@ ${children.map(el => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden font-sans text-gray-100 select-none bg-gray-950 selection:bg-blue-500/30">
+    <div className="flex h-screen overflow-hidden font-sans text-gray-100 select-none bg-gray-950 selection:bg-[var(--c-main)]/30">
       
       {/* Welcome Toast Notification */}
       <AnimatePresence>
@@ -2496,31 +2517,39 @@ ${children.map(el => {
         {/* Header with Tabs */}
         <div className="bg-gray-900 border-b border-gray-800 shadow-sm">
           <div className="flex items-center gap-3 px-4 h-14">
-            <button 
-              onClick={() => router.push('/')} 
-              className="p-2 text-gray-400 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
+            <button
+              onClick={() => router.push('/')}
+              className="p-2 text-gray-400 transition-colors rounded-lg hover:text-[var(--c-main)] hover:bg-gray-800"
             >
               <ArrowLeft size={18} />
             </button>
-            <h1 className="text-sm font-semibold text-white">Editor & Chat</h1>
+            <h1 className="text-sm font-semibold text-white flex-1">Editor & Chat</h1>
+            <button
+              onClick={() => setShowShareModal(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-300 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
+              title="Invite people"
+            >
+              <Users size={14} />
+              {collaboratorCount > 0 && <span style={{ color: 'var(--c-main)' }}>{collaboratorCount}</span>}
+            </button>
           </div>
           
           <div className="flex px-4 pb-0">
             <button 
               onClick={() => setActiveTab('chat')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'chat' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'chat' ? 'border-[var(--c-main)] text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Chat
             </button>
             <button 
               onClick={() => setActiveTab('library')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'library' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'library' ? 'border-[var(--c-main)] text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Library
             </button>
             <button 
               onClick={() => setActiveTab('layers')}
-              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'layers' ? 'border-blue-500 text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
+              className={`flex-1 py-2 text-xs font-medium border-b-2 transition-all ${activeTab === 'layers' ? 'border-[var(--c-main)] text-white' : 'border-transparent text-gray-500 hover:text-gray-300'}`}
             >
               Layers
             </button>
@@ -2538,7 +2567,7 @@ ${children.map(el => {
                 ))}
                 {isTyping && (
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-3 mb-6">
-                    <div className="flex items-center justify-center w-8 h-8 bg-blue-600 rounded-full">
+                    <div className="flex items-center justify-center w-8 h-8 bg-[var(--c-main)] rounded-full">
                       <Bot size={16} className="text-white" />
                     </div>
                     <div className="flex items-center gap-1 p-3 bg-gray-800 border border-gray-700 rounded-tl-none rounded-2xl">
@@ -2558,12 +2587,12 @@ ${children.map(el => {
                     onChange={(e) => setInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), handleSendMessage())}
                     placeholder="Type instructions..."
-                    className="w-full h-12 py-3 pl-4 pr-12 text-sm text-gray-200 border border-gray-800 resize-none select-text rounded-xl bg-gray-950 focus:outline-none focus:ring-1 focus:ring-blue-500 scrollbar-none placeholder:text-gray-600"
+                    className="w-full h-12 py-3 pl-4 pr-12 text-sm text-gray-200 border border-gray-800 resize-none select-text rounded-xl bg-gray-950 focus:outline-none focus:ring-1 focus:ring-[var(--c-main)] scrollbar-none placeholder:text-gray-600"
                   />
                   <button 
                     onClick={handleSendMessage}
                     disabled={!input.trim()}
-                    className="absolute right-2 top-2 p-1.5 bg-blue-600 rounded-lg text-white hover:bg-blue-500 disabled:opacity-50 disabled:hover:bg-blue-600 transition-colors"
+                    className="absolute right-2 top-2 p-1.5 bg-[var(--c-main)] rounded-lg text-white hover:brightness-110 disabled:opacity-50 transition-colors"
                   >
                     <Send size={14} />
                   </button>
@@ -2586,7 +2615,7 @@ ${children.map(el => {
                   <button
                     key={item.name}
                     onClick={() => addLibraryComponent(item)}
-                    className="relative flex flex-col w-full overflow-hidden text-left transition-all border rounded-2xl group bg-gray-800/40 border-white/5 hover:border-blue-500/50"
+                    className="relative flex flex-col w-full overflow-hidden text-left transition-all border rounded-2xl group bg-gray-800/40 border-white/5 hover:border-[var(--c-main)]/50"
                   >
                     <div className="flex items-center justify-center w-full h-24 p-4 bg-gray-950/50">
                       {/* Mini preview of the component */}
@@ -2596,7 +2625,7 @@ ${children.map(el => {
                     </div>
                     <div className="flex items-center justify-between p-3">
                       <div>
-                        <div className="text-[11px] font-bold text-white group-hover:text-blue-400 transition-colors">{item.name}</div>
+                        <div className="text-[11px] font-bold text-white group-hover:text-[var(--c-main)] transition-colors">{item.name}</div>
                         <div className="text-[9px] text-gray-500 uppercase tracking-tighter">{item.type}</div>
                       </div>
                       <Plus size={14} className="text-gray-600 group-hover:text-white" />
@@ -2611,7 +2640,7 @@ ${children.map(el => {
                 <button
                   key={el.id}
                   onClick={() => setSelectedElementId(el.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${selectedElementId === el.id ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${selectedElementId === el.id ? 'bg-[var(--c-main)]/10 text-[var(--c-main)] border border-[var(--c-main)]/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
                 >
                   <div className="p-1.5 bg-gray-800 rounded">
                     {el.type === 'container' ? <Square size={12} /> : el.type === 'text' ? <Type size={12} /> : el.type === 'button' ? <MousePointer2 size={12} /> : <Grid size={12} />}
@@ -2654,7 +2683,7 @@ ${children.map(el => {
     <div className="overflow-hidden" style={{height: '50%'}}>
       <div
         ref={canvasRef}
-        className={`relative w-full h-full bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
+        className={`relative w-full h-full bg-[radial-gradient(#333333_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
           activeTool === 'move' ? 'cursor-default' :
           activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') :
           'cursor-default'
@@ -2701,7 +2730,7 @@ ${children.map(el => {
 ) : (
   <div
     ref={canvasRef}
-        className={`relative flex-1 bg-[radial-gradient(#2d3748_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
+        className={`relative flex-1 bg-[radial-gradient(#333333_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
           activeTool === 'move' ? 'cursor-default' : 
           activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 
           'cursor-default'
@@ -2776,7 +2805,7 @@ ${children.map(el => {
                   className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-700 rounded text-xs text-gray-300 hover:text-white transition-colors"
                   onClick={(e) => { e.stopPropagation(); updateElement(selectedElement.id, { locked: !selectedElement.locked }); }}
                 >
-                  {selectedElement.locked ? <Unlock size={14} className="text-blue-400" /> : <Lock size={14} />}
+                  {selectedElement.locked ? <Unlock size={14} style={{ color: "var(--c-main)" }} /> : <Lock size={14} />}
                   <span>{selectedElement.locked ? 'Unlock' : 'Lock'}</span>
                 </button>
                 <div className="w-px h-4 mx-1 bg-gray-600"></div>
@@ -2811,14 +2840,14 @@ ${children.map(el => {
           <div className="flex items-center gap-1 pr-2 border-r border-white/10">
             <button 
               onClick={() => setActiveTool('move')}
-              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'move' ? 'bg-[var(--c-main)] text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Move Tool (V)"
             >
               <MousePointer2 size={20} />
             </button>
             <button 
               onClick={() => setActiveTool('hand')}
-              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'hand' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${activeTool === 'hand' ? 'bg-[var(--c-main)] text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Hand Tool (H)"
             >
               <Hand size={20} />
@@ -2826,7 +2855,7 @@ ${children.map(el => {
             <div className="w-px h-4 mx-1 bg-white/10" />
             <button 
               onClick={() => setDragSelectEnabled(!dragSelectEnabled)}
-              className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
+              className={`p-2.5 rounded-xl transition-all group relative ${dragSelectEnabled ? 'bg-[var(--c-main)] text-white' : 'text-gray-400 hover:text-white hover:bg-white/10'}`}
               title="Drag Select (S)"
             >
               <Box size={20} className={dragSelectEnabled ? 'text-white' : 'text-gray-400'} />
@@ -2922,33 +2951,36 @@ ${children.map(el => {
         </div>
 
         {/* Canvas Controls (Top Right) */}
-        <motion.div 
+        <motion.div
           animate={{ right: (selectedElementId || selectedElementIds.length > 0) ? 350 : 24 }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
           className="flex absolute top-6 z-[3000] gap-3"
         >
           <div className="flex items-center gap-2">
-            <button 
+            <button
               onClick={() => setShowLivePreview(true)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-blue-600 border-blue-500 text-white hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-gray-900/80 border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
               title="Open Live Preview"
             >
               <Eye size={16} />
               <span className="text-xs font-medium">Live Preview</span>
             </button>
 
-            <button 
+            <button
               onClick={() => setShowOnlyDisplay(!showOnlyDisplay)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ${showOnlyDisplay ? 'bg-blue-500/20 border-blue-500/50 text-blue-400' : 'bg-gray-800 border-white/10 text-gray-400 hover:text-white'}`}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all backdrop-blur-md"
+              style={showOnlyDisplay
+                ? { background: 'rgba(var(--c-main-rgb), 0.16)', borderColor: 'rgba(var(--c-main-rgb), 0.4)', color: 'var(--c-main)' }
+                : { background: 'rgba(31,41,55,0.8)', borderColor: 'rgba(255,255,255,0.1)', color: '#9CA3AF' }}
               title={showOnlyDisplay ? "Show All Components" : "Show Display Only"}
             >
               {showOnlyDisplay ? <EyeOff size={16} /> : <Eye size="16" />}
               <span className="text-xs font-medium">{showOnlyDisplay ? "Display Mode" : "Full Edit"}</span>
             </button>
-            <button 
+            <button
               onClick={handleExportCode}
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-4 py-2 font-medium text-white transition-all bg-blue-600 shadow-lg rounded-xl hover:bg-blue-500 shadow-blue-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 font-medium rounded-xl border bg-gray-900/80 border-white/10 text-gray-200 hover:text-white hover:border-white/20 transition-all backdrop-blur-md disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <div className="w-4 h-4 border-2 rounded-full animate-spin border-white/20 border-t-white" />
@@ -2959,8 +2991,38 @@ ${children.map(el => {
               )}
               <span>{isSubmitting ? 'Zipping...' : copied ? 'Downloaded!' : 'Export Code'}</span>
             </button>
+
+            <div className="w-px h-6 mx-0.5 bg-white/10" />
+
+            {collaboratorCount > 0 && (
+              <button
+                onClick={() => setShowShareModal(true)}
+                className="flex items-center gap-1.5 pl-1 pr-3 py-1 rounded-full border bg-gray-900/80 border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
+                title={`${collaboratorCount} ${collaboratorCount === 1 ? 'person' : 'people'} invited`}
+              >
+                <span
+                  className="flex items-center justify-center w-6 h-6 text-[10px] font-bold text-white rounded-full"
+                  style={{ background: 'linear-gradient(135deg, var(--c-main), var(--c-dark, var(--c-main)))', boxShadow: '0 0 0 2px rgba(17,17,20,0.9)' }}
+                >
+                  {collaboratorCount}
+                </span>
+                <span className="text-xs font-medium">Shared</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => setShowShareModal(true)}
+              className="flex items-center gap-2 px-4 py-2 font-semibold text-white transition-all rounded-xl shadow-lg"
+              style={{ background: 'var(--c-main)', boxShadow: '0 8px 24px -6px rgba(var(--c-main-rgb), 0.55)' }}
+              title="Invite people to this project"
+            >
+              <Share2 size={17} />
+              <span>Share</span>
+            </button>
           </div>
         </motion.div>
+
+        <ShareModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} />
 
         {/* Undo Toast */}
         <AnimatePresence>
@@ -2978,7 +3040,7 @@ ${children.map(el => {
               <div className="w-px h-4 bg-gray-700" />
               <button
                 onClick={undo}
-                className="flex items-center gap-2 text-sm font-bold text-blue-400 transition-colors hover:text-blue-300"
+                className="flex items-center gap-2 text-sm font-bold text-[var(--c-main)] transition-colors hover:opacity-80"
               >
                 <ArrowLeft size={16} />
                 Undo
@@ -3022,7 +3084,7 @@ ${children.map(el => {
                 }
                 setContextMenu(null);
               }}
-              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
             >
               <Copy size={14} />
               Duplicate
@@ -3036,7 +3098,7 @@ ${children.map(el => {
                 }
                 setContextMenu(null);
               }}
-              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
             >
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? <Unlock size={14} /> : <Lock size={14} />}
               {elements.find(i => i.id === contextMenu.elementId)?.locked ? 'Unlock' : 'Lock'}
@@ -3051,7 +3113,7 @@ ${children.map(el => {
                 });
                 setContextMenu(null);
               }}
-              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
             >
               <Layers size={14} />
               Bring to Front
@@ -3065,7 +3127,7 @@ ${children.map(el => {
                 });
                 setContextMenu(null);
               }}
-              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-blue-600 hover:text-white"
+              className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
             >
               <Layers size={14} className="rotate-180" />
               Send to Back
