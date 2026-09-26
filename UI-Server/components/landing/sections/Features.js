@@ -89,7 +89,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
         <Marquee items={MARQUEE_ITEMS} />
         <Marquee items={MARQUEE_ITEMS_2} reverse={true} />
       </div>
-      <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '26px 16px 180px' : '40px 20px 300px', position: 'relative', overflow: 'hidden' }}>
+      <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '26px 16px 64px' : '40px 20px 88px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 20 : 28 }}>
             <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
@@ -163,7 +163,14 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
               })}
             </div>
           </Reveal>
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : '1fr 1.2fr', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
+          {/* minmax(0, ...) rather than bare 1fr/1.2fr — a grid track's
+              implicit min-width is "auto" (its content's own min-content
+              width), so a wide child (like the preview card's title bar)
+              can force the TRACK itself wider than its fr share, growing
+              the whole grid past maxWidth. minmax(0, …) is what makes the
+              column actually respect its share and let content shrink or
+              scroll internally instead. */}
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
             <Reveal delay={0.08} from="left">
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: 14, fontWeight: 400, marginBottom: 12, letterSpacing: '0em', textTransform: 'uppercase' }}>
                 <span>✦</span><span>{FEATURES[activeFeature].tag}</span>
@@ -205,8 +212,14 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
             <Reveal delay={0.2} from="right"><div className="float-anim">{getPreview(FEATURES[activeFeature].tabLabel)}</div></Reveal>
           </div>
         </div>
+        {/* Shrunk from 200px to 120px, and its own flat fill area (below the
+            wave) recoloured from #f7f3f1 to #fbfbfa so it's the SAME colour
+            as Capabilities' own section background — before, those two
+            near-white tones met at a faint but visible seam partway through
+            what looked like one continuous gap. Matching them makes this
+            curve's fill and the section below it read as one surface. */}
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: -2, pointerEvents: 'none' }}>
-          <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 200 }}>
+          <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 80 }}>
             <defs>
               <linearGradient id="curveGradient" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="var(--c-main)" stopOpacity="0.6" />
@@ -214,7 +227,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
                 <stop offset="100%" stopColor="var(--c-main)" stopOpacity="0.6" />
               </linearGradient>
             </defs>
-            <path d="M0,0 Q600,260 1200,0 L1200,300 L0,300 Z" fill="#f7f3f1" />
+            <path d="M0,0 Q600,260 1200,0 L1200,300 L0,300 Z" fill="#fbfbfa" />
             <path d="M0,0 Q600,260 1200,0" stroke="url(#curveGradient)" strokeWidth="14" fill="none" strokeLinecap="round" />
           </svg>
         </div>

@@ -87,15 +87,7 @@ export function SectionDivider({
                 isTablet={isTablet}
             />
             <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 200 }}>
-                <defs>
-                    <linearGradient id="curveGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="var(--c-main)" stopOpacity="0.6" />
-                        <stop offset="50%" stopColor="var(--c-main)" stopOpacity="1" />
-                        <stop offset="100%" stopColor="var(--c-main)" stopOpacity="0.6" />
-                    </linearGradient>
-                </defs>
                 <path d="M0,0 Q600,260 1200,0 L1200,300 L0,300 Z" fill="#f7f3f1" />
-                <path d="M0,0 Q600,260 1200,0" stroke="url(#curveGradient)" strokeWidth="14" fill="none" strokeLinecap="round" />
             </svg>
 
             <BrandGenerator
@@ -107,15 +99,7 @@ export function SectionDivider({
                 handleGenerateBrand={handleGenerateBrand}
             />
             <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: isMobile ? 150 : 200 }}>
-                <defs>
-                    <linearGradient id="statsTopGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="var(--c-main)" stopOpacity="0.65" />
-                        <stop offset="50%" stopColor="var(--c-main)" stopOpacity="1" />
-                        <stop offset="100%" stopColor="var(--c-main)" stopOpacity="0.65" />
-                    </linearGradient>
-                </defs>
                 <path d="M0,300 Q600,40 1200,300 L1200,0 L0,0 Z" fill="#f7f3f1" />
-                <path d="M0,300 Q600,40 1200,300" stroke="url(#statsTopGradient)" strokeWidth={isMobile ? 10 : 14} fill="none" strokeLinecap="round" />
             </svg>
 
             <section id="faqs" style={{
@@ -131,7 +115,8 @@ export function SectionDivider({
             }}>
                 <div style={{
                     position: 'absolute',
-                    inset: 0
+                    inset: 0,
+                    pointerEvents: 'none',
                 }} />
                 <div style={{ position: 'relative', zIndex: 1 }}>
                     <div style={{
@@ -157,14 +142,14 @@ export function SectionDivider({
                     </div>
                     <div style={{ position: 'relative', minHeight: '86vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', padding: isMobile ? '80px 16px' : '100px 20px', marginTop: '0px' }}>
                         <div style={{
-                            position: 'absolute', inset: 0,
+                            position: 'absolute', inset: 0, pointerEvents: 'none',
                         }} />
                         <div style={{
-                            position: 'absolute', inset: 0,
+                            position: 'absolute', inset: 0, pointerEvents: 'none',
 
                         }} />
                         <div style={{
-                            position: 'absolute', inset: 0,
+                            position: 'absolute', inset: 0, pointerEvents: 'none',
 
                         }} />
                         <NoiseOverlay opacity={0.016} />

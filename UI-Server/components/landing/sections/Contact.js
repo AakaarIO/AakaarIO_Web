@@ -105,7 +105,7 @@ const Contact = ({
                       <span style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(var(--c-main-rgb),0.4)', animation: 'dotPing 2s ease-in-out infinite' }} />
                       <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)' }} />
                     </span>
-                    <span style={{ color: '#fff', fontWeight: 800 }}>{activeWaitlistCount.toLocaleString()}</span> founders on the waitlist
+                    <span style={{ color: '#fff', fontWeight: 800 }}>{activeWaitlistCount.toLocaleString('en-US')}</span> founders on the waitlist
                   </div>
                 </Reveal>
                 <Reveal delay={0.1}>

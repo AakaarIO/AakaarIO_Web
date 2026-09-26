@@ -24,7 +24,7 @@ export function Counter({ target, suffix = '', duration = 2400, format = false }
 
 	let displayVal;
 	if (format) {
-		displayVal = Math.round(val).toLocaleString();
+		displayVal = Math.round(val).toLocaleString('en-US');
 	} else {
 		const isFloat = String(target).includes('.');
 		displayVal = isFloat ? val.toFixed(1) : Math.round(val);
