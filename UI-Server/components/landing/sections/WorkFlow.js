@@ -7,7 +7,7 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const UI = "'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif";
 
@@ -21,7 +21,7 @@ const Svg = ({ size = 20, children, fill = "none", stroke = "currentColor", sw =
 const IconBulb = (p) => <Svg {...p}><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 00-3.5 10.9c.6.4 1 1.1 1 1.9v.2h5v-.2c0-.8.4-1.5 1-1.9A6 6 0 0012 3z" /></Svg>;
 const IconBlueprint = (p) => <Svg {...p}><path d="M6 2.5h8l4 4v14.5a1 1 0 01-1 1H6a1 1 0 01-1-1V3.5a1 1 0 011-1z" /><path d="M14 2.5V7h4.5" /><path d="M8.2 12h7.6M8.2 15.3h7.6M8.2 18.6h5" /></Svg>;
 const IconCode = (p) => <Svg {...p}><path d="M8.5 8L4 12l4.5 4M15.5 8L20 12l-4.5 4M13.5 5l-3 14" /></Svg>;
-const IconStack = (p) => <><ellipse cx="12" cy="6" rx="7.5" ry="3" /><path d="M4.5 6v5.4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6" /><path d="M4.5 11.4v5.4c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-5.4" /></>;
+const IconStack = (p) => <Svg {...p}><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.2c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5" /><path d="M4.5 11.7v6.2c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6.2" /></Svg>;
 const IconLink = (p) => <Svg {...p}><path d="M9.5 14.5l5-5" /><path d="M8 17.2l-1.6 1.6a3.6 3.6 0 01-5.1-5.1L4.9 11a3.6 3.6 0 015.1 0" /><path d="M16 6.8l1.6-1.6a3.6 3.6 0 015.1 5.1L19.1 13a3.6 3.6 0 01-5.1 0" /></Svg>;
 const IconCloudUp = (p) => <Svg {...p}><path d="M17.5 19a4.5 4.5 0 00.5-8.97A6.5 6.5 0 005.2 11.2A3.9 3.9 0 006 19h4.5" /><path d="M12 21v-7M9.2 16.8L12 14l2.8 2.8" /></Svg>;
 const IconCube = (p) => <Svg {...p}><path d="M12 2.5l8.5 4.9v9.2L12 21.5l-8.5-4.9V7.4L12 2.5z" /><path d="M3.5 7.4L12 12.3l8.5-4.9M12 12.3v9.2" /></Svg>;
@@ -30,15 +30,16 @@ const IconBars = (p) => <Svg {...p}><path d="M6 20V11M12 20V5M18 20v-7" /></Svg>
 const IconShield = (p) => <Svg {...p}><path d="M12 2.5l7.5 3.4V11c0 5-3.2 8.4-7.5 10-4.3-1.6-7.5-5-7.5-10V5.9L12 2.5z" /></Svg>;
 const IconUsers = (p) => <Svg {...p}><path d="M15.5 19v-1.6a3.6 3.6 0 00-3.6-3.6H6.6A3.6 3.6 0 003 17.4V19" /><circle cx="9.6" cy="7.8" r="3.4" /><path d="M21 19v-1.6a3.6 3.6 0 00-2.6-3.46M15 4.2a3.4 3.4 0 010 6.8" /></Svg>;
 const IconSparkle = (p) => <Svg {...p} fill="currentColor" stroke="none"><path d="M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6L12 3z" /></Svg>;
-const IconArrow = (p) => <Svg {...p}><path d="M4.5 12h13M12.5 6.5l6 5.5-6 5.5" /></Svg>;
-const IconChevDown = (p) => <Svg {...p}><path d="M6 9l6 6 6-6" /></Svg>;
+const IconArrow = (p) => <Svg {...p}><path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5" /></Svg>;
 
+// `accent` alternates the icon colour between orange and white, as in the
+// reference design.
 const STEPS = [
-  { n: "01", icon: IconBulb, title: "Idea & Input", desc: "Describe your idea in natural language." },
+  { n: "01", icon: IconBulb, title: "Idea & Input", desc: "Describe your idea in natural language.", accent: true },
   { n: "02", icon: IconBlueprint, title: "Plan & Blueprint", desc: "Generates requirements, architecture and roadmap." },
-  { n: "03", icon: IconCode, title: "Frontend Agent", desc: "Creates modern, responsive UI." },
+  { n: "03", icon: IconCode, title: "Frontend Agent", desc: "Creates modern, responsive UI.", accent: true },
   { n: "04", icon: IconStack, title: "Backend Agent", desc: "Builds APIs, database and core logic." },
-  { n: "05", icon: IconLink, title: "Connect Agent", desc: "Integrates APIs, services and third-party tools." },
+  { n: "05", icon: IconLink, title: "Connect Agent", desc: "Integrates APIs, services and third-party tools.", accent: true },
   { n: "06", icon: IconCloudUp, title: "Deploy Agent", desc: "Deploys, configures domain, SSL and CI/CD." },
   { n: "07", icon: IconCube, title: "Live Product", desc: "Your app is ready to scale.", live: true },
 ];
@@ -54,7 +55,7 @@ const FEATURES = [
 // Simplified brand-colour stand-ins, same approach as the tech marks used
 // elsewhere on this page — not official logo artwork.
 const NextLogo = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.3" stroke="rgba(255,255,255,0.85)" strokeWidth="1.15" /><text x="12" y="16.4" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">N</text></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10.3" fill="#000" stroke="rgba(255,255,255,0.85)" strokeWidth="1.15" /><text x="12" y="16.4" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff" fontFamily="system-ui, sans-serif">N</text></svg>
 );
 const ReactLogo = () => (
   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#61DAFB" strokeWidth="1.15"><circle cx="12" cy="12" r="2" fill="#61DAFB" stroke="none" /><ellipse cx="12" cy="12" rx="10" ry="3.9" /><ellipse cx="12" cy="12" rx="10" ry="3.9" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="10" ry="3.9" transform="rotate(120 12 12)" /></svg>
@@ -96,7 +97,7 @@ const GithubLogo = () => (
   <svg width="17" height="17" viewBox="0 0 24 24" fill="#fff"><path d="M12 1.5a10.5 10.5 0 00-3.3 20.5c.5.1.7-.2.7-.5v-1.9c-2.9.6-3.6-1.3-3.6-1.3-.5-1.2-1.2-1.6-1.2-1.6-1-.6.1-.6.1-.6 1 .1 1.6 1.1 1.6 1.1.9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.7-1.4-2.3-.3-4.7-1.1-4.7-5.1 0-1.1.4-2 1.1-2.8-.1-.3-.5-1.4.1-2.9 0 0 .9-.3 3 1.1a10 10 0 015.3 0c2.1-1.4 3-1.1 3-1.1.6 1.5.2 2.6.1 2.9.7.8 1.1 1.7 1.1 2.8 0 4-2.4 4.8-4.7 5.1.4.3.7 1 .7 2v2.9c0 .3.2.6.7.5A10.5 10.5 0 0012 1.5z" /></svg>
 );
 const IntegrationsLogo = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path fill="#A78BFA" d="M13.5 2.5l3 3-4 4-3-3z" /><path fill="#F472B6" d="M17.5 6.5l3 3-4 4-3-3z" /><path fill="#38BDF8" d="M6.5 9.5l3 3-4 4-3-3z" /><path fill="#34D399" d="M10.5 13.5l3 3-4 4-3-3z" /></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 012 17c.01-.7.2-1.4.57-2" /><path d="M6 17l3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 116.89-4.06" /><path d="M12 6l3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 010 8" /></svg>
 );
 
 const STACK_GROUPS = [
@@ -107,125 +108,187 @@ const STACK_GROUPS = [
   { label: "Integrations", items: [SlackLogo, GithubLogo, IntegrationsLogo] },
 ];
 
+const BG = "#0B0C0E";
+const ORANGE = "var(--c-main)";
+const CARD_GAP = 28; // horizontal gap between step cards — the arrows live in it
+const DIVIDER = "rgba(255,255,255,0.08)";
+const STEP_MS = 1500; // how long each lifecycle stage stays active
+const LOOP = STEPS.length; // extra "Maintain & Improve" phase after the last step
+
+// Tracks the rendered width of an element so the layout adapts to the space
+// the section actually gets, not just the window size.
+function useWidth() {
+  const ref = useRef(null);
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    if (!ref.current) return;
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+
 export default function GenerationWorkflow() {
-  const [width, setWidth] = useState(0);
+  const [wrapRef, cw] = useWidth();
+  const sectionRef = useRef(null);
+  const [inView, setInView] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    onResize();
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const io = new IntersectionObserver(([e]) => {
+      setInView(e.isIntersecting);
+      if (e.isIntersecting) setRevealed(true);
+    }, { threshold: 0.2 });
+    if (sectionRef.current) io.observe(sectionRef.current);
+    return () => io.disconnect();
   }, []);
 
-  // width === 0 (pre-mount) reads as desktop rather than mobile, same
-  // reasoning used elsewhere on this page: treating the SSR/pre-hydration
-  // default as narrow makes wide layouts flash into place after mount.
-  const isMobile = width > 0 && width < 700;
-  const isTablet = width > 0 && width < 1120;
+  // Walk the lifecycle only while it's on screen and not being hovered.
+  useEffect(() => {
+    if (!inView || paused || reducedMotion) return;
+    const t = setInterval(() => setActive((a) => (a + 1) % (LOOP + 1)), STEP_MS);
+    return () => clearInterval(t);
+  }, [inView, paused, reducedMotion]);
+
+  // cw === 0 (pre-mount) reads as desktop, same reasoning used elsewhere on
+  // this page: a narrow SSR default makes wide layouts flash in after mount.
+  const wide = cw === 0 || cw >= 1040; // 7 cards in a row + loop bracket
+  const narrow = cw > 0 && cw < 560;
+  const featureRow = cw === 0 || cw >= 1080; // 5 features with dividers
+  const stackRow = cw === 0 || cw >= 1120; // stack groups on a single line
+
+  const hover = (i) => ({
+    onMouseEnter: () => { setPaused(true); setActive(i); },
+    onMouseLeave: () => setPaused(false),
+  });
+  const looping = active === LOOP;
 
   return (
     <section
+      ref={sectionRef}
       style={{
         position: "relative",
-        background: "#0D0E11",
-        padding: isMobile ? "56px 16px" : "88px 20px",
+        background: BG,
+        padding: "clamp(56px, 7vw, 88px) clamp(16px, 3vw, 32px)",
         overflow: "hidden",
       }}
     >
-      <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+      <div ref={wrapRef} style={{ maxWidth: 1400, margin: "0 auto" }}>
         {/* ── Header ─────────────────────────────────────────────────── */}
-        <div style={{ textAlign: "center", marginBottom: isMobile ? 36 : 52 }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 9, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "7px 18px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#ff6a00", flexShrink: 0 }} />
-            <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", textTransform: "uppercase", color: "rgba(255,255,255,0.7)", fontFamily: UI }}>AI-Powered Development</span>
+        <div style={{ textAlign: "center", marginBottom: "clamp(36px, 4.5vw, 56px)" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "9px 20px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
+            <span className="wf-pulse-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />
+            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
           </div>
-          <h2 style={{ fontSize: isMobile ? "clamp(30px,8vw,40px)" : "clamp(38px,4.4vw,54px)", fontWeight: 800, letterSpacing: "-0.03em", color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
-            Generation <span style={{ color: "#ff6a00" }}>Workflow.</span>
+          <h2 style={{ fontSize: "clamp(32px, 4.2vw, 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
+            Generation <span style={{ color: ORANGE }}>Workflow.</span>
           </h2>
-          <p style={{ color: "rgba(255,255,255,0.48)", fontSize: isMobile ? 13.5 : 15.5, margin: 0, fontFamily: UI }}>
+          <p style={{ color: "rgba(255,255,255,0.62)", fontSize: "clamp(14px, 1.35vw, 18px)", margin: 0, fontFamily: UI }}>
             From idea to a live, scalable product — powered by AI agents.
           </p>
         </div>
 
         {/* ── Step pipeline ──────────────────────────────────────────── */}
-        {isTablet ? (
+        {wide ? (
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", columnGap: CARD_GAP, alignItems: "stretch" }}>
+              {STEPS.map((s, i) => (
+                <div key={s.n} style={{ position: "relative", ...revealStyle(revealed, i) }} {...hover(i)}>
+                  <StepCard step={s} state={stepState(i, active)} />
+                  {i < STEPS.length - 1 && (
+                    <div style={{ position: "absolute", top: "50%", right: -CARD_GAP, width: CARD_GAP, transform: "translateY(-50%)", display: "flex", justifyContent: "center", color: ORANGE, pointerEvents: "none" }}>
+                      <span
+                        key={active === i + 1 ? `on-${active}` : "off"}
+                        className={active === i + 1 ? "wf-arrow-hop" : undefined}
+                        style={{ display: "flex", opacity: active > i ? 1 : 0.35, transition: "opacity 0.4s ease" }}
+                      >
+                        <IconArrow size={16} sw={1.8} />
+                      </span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Loop-back bracket — its ends sit exactly under the centres of
+                the first and last card: with 7 equal columns and 6 fixed
+                gaps, a column's half-width is (100% - 6·gap) / 14. During the
+                loop phase a comet runs along it from Live Product back to 01. */}
+            <div style={{ position: "relative", height: 52, marginTop: 2 }} aria-hidden="true">
+              <div
+                style={{
+                  position: "absolute",
+                  top: 4,
+                  bottom: 0,
+                  left: `calc((100% - ${6 * CARD_GAP}px) / 14)`,
+                  right: `calc((100% - ${6 * CARD_GAP}px) / 14)`,
+                  borderStyle: "none solid solid solid",
+                  borderWidth: 1.5,
+                  borderColor: `rgba(var(--c-main-rgb), ${looping ? 0.95 : 0.5})`,
+                  borderRadius: "0 0 18px 18px",
+                  transition: "border-color 0.4s ease",
+                }}
+              >
+                <span style={{ ...dotStyle, left: -4.5 }} />
+                <span style={{ ...dotStyle, right: -4.5 }} />
+                {looping && <span key={`comet-${active}`} className="wf-comet" style={{ animationDuration: `${STEP_MS}ms` }} />}
+              </div>
+            </div>
+            <div style={{ textAlign: "center", marginTop: -21, marginBottom: "clamp(36px, 4vw, 48px)" }}>
+              <MaintainPill glowing={looping} />
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "10px 0 0", fontFamily: UI }}>
+                AI agents monitor, fix issues and optimize performance.
+              </p>
+            </div>
+          </>
+        ) : (
           // Below the width a 7-across row + arrows can read cleanly, cards
           // wrap into a plain grid instead — arrows between wrapped rows
           // would point at the wrong neighbour, so they're dropped rather
           // than mis-rendered.
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(220px, 1fr))", gap: 14, marginBottom: isMobile ? 32 : 44 }}>
-            {STEPS.map((s) => <StepCard key={s.n} step={s} isMobile={isMobile} />)}
-          </div>
-        ) : (
-          <div style={{ marginBottom: 0 }}>
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr auto 1fr auto 1fr auto 1fr auto 1fr auto 1fr auto 1fr",
-                alignItems: "stretch",
-                gap: 0,
-                marginBottom: 26,
-              }}
-            >
+          <>
+            <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "repeat(auto-fill, minmax(200px, 1fr))", gap: 20, marginBottom: 32 }}>
               {STEPS.map((s, i) => (
-                <React.Fragment key={s.n}>
-                  <div style={{ padding: "0 6px" }}><StepCard step={s} isMobile={false} /></div>
-                  {i < STEPS.length - 1 && (
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", color: "#ff6a00", padding: "0 2px" }}>
-                      <IconArrow size={16} />
-                    </div>
-                  )}
-                </React.Fragment>
+                <div key={s.n} style={revealStyle(revealed, i)} {...hover(i)}>
+                  <StepCard step={s} state={stepState(i, active)} />
+                </div>
               ))}
             </div>
-
-            {/* Loop-back connector — a decorative bracket under the first and
-                last card, not measured against their exact centres via JS:
-                this is an ambient background flourish, and the row's outer
-                cards already sit close to its own edges, so a viewBox-scaled
-                path lands close enough without adding a ResizeObserver. */}
-            <div style={{ position: "relative", marginBottom: 10 }}>
-              <svg viewBox="0 0 1200 92" preserveAspectRatio="none" style={{ display: "block", width: "100%", height: 92 }} aria-hidden="true">
-                <path
-                  d="M60,0 L60,52 Q60,72 80,72 L1120,72 Q1140,72 1140,52 L1140,0"
-                  fill="none" stroke="rgba(255,106,0,0.55)" strokeWidth="1.5"
-                />
-                <circle cx="60" cy="4" r="4" fill="#ff6a00" />
-                <circle cx="1140" cy="4" r="4" fill="#ff6a00" />
-              </svg>
-              <div style={{ position: "absolute", left: "50%", bottom: 4, transform: "translateX(-50%)", display: "inline-flex", alignItems: "center", padding: "8px 20px", borderRadius: 999, background: "#1a1006", border: "1px solid rgba(255,106,0,0.5)", whiteSpace: "nowrap" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#ff9d52", fontFamily: UI }}>Maintain &amp; Improve</span>
-              </div>
+            <div style={{ textAlign: "center", marginBottom: 36 }}>
+              <MaintainPill glowing={looping} />
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "10px 0 0", fontFamily: UI }}>
+                AI agents monitor, fix issues and optimize performance.
+              </p>
             </div>
-            <p style={{ textAlign: "center", color: "rgba(255,255,255,0.4)", fontSize: 12.5, marginTop: 4, marginBottom: 44, fontFamily: UI }}>
-              AI agents monitor, fix issues and optimize performance.
-            </p>
-          </div>
-        )}
-        {isTablet && (
-          <div style={{ textAlign: "center", marginBottom: isMobile ? 32 : 44 }}>
-            <div style={{ display: "inline-flex", alignItems: "center", padding: "8px 20px", borderRadius: 999, background: "#1a1006", border: "1px solid rgba(255,106,0,0.5)", marginBottom: 10 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: "#ff9d52", fontFamily: UI }}>Maintain &amp; Improve</span>
-            </div>
-            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12.5, margin: 0, fontFamily: UI }}>
-              AI agents monitor, fix issues and optimize performance.
-            </p>
-          </div>
+          </>
         )}
 
         {/* ── Feature strip ──────────────────────────────────────────── */}
-        <div style={{ border: "1px solid #24272B", borderRadius: 16, background: "rgba(255,255,255,0.015)", padding: isMobile ? "22px 16px" : "28px 30px", marginBottom: 20 }}>
-          <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr 1fr" : "repeat(5, 1fr)", gap: isMobile ? 20 : 16 }}>
-            {FEATURES.map((f) => {
+        <div style={{ ...stripStyle, padding: featureRow ? "22px 0" : "22px 18px", marginBottom: 16 }}>
+          <div style={{ display: "grid", gridTemplateColumns: featureRow ? "repeat(5, minmax(0, 1fr))" : narrow ? "1fr" : "repeat(2, minmax(0, 1fr))", gap: featureRow ? 0 : 20 }}>
+            {FEATURES.map((f, i) => {
               const Icon = f.icon;
               return (
-                <div key={f.title} className="wf-feature" style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 11, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(145deg, rgba(255,106,0,0.20), rgba(255,106,0,0.06))", border: "1px solid rgba(255,106,0,0.3)", color: "#ff8f36" }}>
-                    <Icon size={18} />
+                <div
+                  key={f.title}
+                  className="wf-feature"
+                  style={{
+                    display: "flex", alignItems: "center", gap: 14, minWidth: 0,
+                    padding: featureRow ? "0 clamp(14px, 1.6vw, 24px)" : 0,
+                    borderLeft: featureRow && i > 0 ? `1px solid ${DIVIDER}` : "none",
+                  }}
+                >
+                  <span style={{ ...tileStyle, width: 48, height: 48, color: ORANGE }}>
+                    <Icon size={22} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "#fff", marginBottom: 3, fontFamily: UI }}>{f.title}</div>
-                    <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)", lineHeight: 1.4, fontFamily: UI }}>{f.desc}</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, color: "#fff", marginBottom: 4, fontFamily: UI }}>{f.title}</div>
+                    <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{f.desc}</div>
                   </div>
                 </div>
               );
@@ -234,24 +297,34 @@ export default function GenerationWorkflow() {
         </div>
 
         {/* ── Modern stack strip ─────────────────────────────────────── */}
-        <div style={{ border: "1px solid #24272B", borderRadius: 16, background: "rgba(255,255,255,0.015)", padding: isMobile ? "22px 16px" : "26px 30px" }}>
-          <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: isMobile ? 22 : 30, flexWrap: "wrap" }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", lineHeight: 1.3, flexShrink: 0, fontFamily: UI, minWidth: isMobile ? "auto" : 130 }}>
-              Powered by a<br />Modern Stack
+        <div style={{ ...stripStyle, padding: stackRow ? "22px 28px" : "22px 18px" }}>
+          <div
+            style={
+              stackRow
+                ? { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }
+                : { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(156px, 1fr))", gap: 20 }
+            }
+          >
+            <div style={{ fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.4, flexShrink: 0, fontFamily: UI, gridColumn: stackRow ? undefined : "1 / -1" }}>
+              Powered by a{stackRow ? <br /> : " "}Modern Stack
             </div>
             {STACK_GROUPS.map((g) => (
-              <div key={g.label} style={{ flexShrink: 0 }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.4)", marginBottom: 9, fontFamily: UI }}>{g.label}</div>
-                <div style={{ display: "flex", gap: 7 }}>
-                  {g.items.map((Logo, i) => (
-                    <div key={i} className="wf-stack-icon" style={{ width: 38, height: 38, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", background: "#16181C", border: "1px solid #24272B" }}>
-                      <Logo />
-                    </div>
-                  ))}
+              <React.Fragment key={g.label}>
+                {stackRow && <VDivider />}
+                <div style={{ flexShrink: 0 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.75)", marginBottom: 10, fontFamily: UI }}>{g.label}</div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    {g.items.map((Logo, i) => (
+                      <div key={i} className="wf-stack-icon" style={{ width: 42, height: 42, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(160deg, #17181c, #0f1013)", border: "1px solid rgba(255,255,255,0.09)" }}>
+                        <span style={{ display: "flex", transform: "scale(1.3)" }}><Logo /></span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              </React.Fragment>
             ))}
-            <div style={{ fontSize: 12, color: "rgba(255,255,255,0.35)", fontFamily: UI, flexShrink: 0 }}>and 100+ more</div>
+            {stackRow && <VDivider />}
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", fontFamily: UI, flexShrink: 0, alignSelf: stackRow ? "center" : "end" }}>and 100+ more</div>
           </div>
         </div>
       </div>
@@ -259,31 +332,113 @@ export default function GenerationWorkflow() {
   );
 }
 
-function StepCard({ step, isMobile }) {
+// "done" = already passed this lap, "active" = current stage.
+function stepState(i, active) {
+  if (i === active) return "active";
+  if (i < active) return "done";
+  return "idle";
+}
+
+// Staggered fade-up the first time the section scrolls into view.
+function revealStyle(revealed, i) {
+  return {
+    opacity: revealed ? 1 : 0,
+    transform: revealed ? "none" : "translateY(18px)",
+    transition: `opacity 0.6s ease ${i * 80}ms, transform 0.6s ease ${i * 80}ms`,
+  };
+}
+
+const dotStyle = {
+  position: "absolute", top: -4, width: 8, height: 8, borderRadius: "50%",
+  background: ORANGE, boxShadow: "0 0 8px rgba(var(--c-main-rgb), 0.9)",
+};
+
+const stripStyle = {
+  border: `1px solid ${DIVIDER}`,
+  borderRadius: 16,
+  background: "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))",
+};
+
+// Dark icon tile with a faint inner highlight, used by step cards and the
+// feature strip.
+const tileStyle = {
+  borderRadius: 12,
+  flexShrink: 0,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  background: "linear-gradient(150deg, #1d1e22, #121316)",
+  border: "1px solid rgba(255,255,255,0.08)",
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 18px rgba(0,0,0,0.35)",
+  transition: "background 0.4s ease, border-color 0.4s ease, color 0.4s ease, box-shadow 0.4s ease",
+};
+
+function VDivider() {
+  return <span style={{ width: 1, alignSelf: "stretch", minHeight: 56, background: DIVIDER, flexShrink: 0 }} />;
+}
+
+function MaintainPill({ glowing }) {
+  return (
+    <div
+      className={glowing ? "wf-pill-glow" : undefined}
+      style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 22px", borderRadius: 999, background: "linear-gradient(180deg, #3a1a06, #1e0e04)", border: "1px solid rgba(var(--c-main-rgb), 0.8)", boxShadow: "0 0 20px rgba(var(--c-main-rgb), 0.22)", whiteSpace: "nowrap" }}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={ORANGE} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={glowing ? "wf-spin" : undefined} aria-hidden="true">
+        <path d="M20 12a8 8 0 11-2.34-5.66M20 4v4.5h-4.5" />
+      </svg>
+      <span style={{ fontSize: 14, fontWeight: 600, color: "#fff", fontFamily: UI }}>Maintain &amp; Improve</span>
+    </div>
+  );
+}
+
+function StepCard({ step, state }) {
   const Icon = step.icon;
+  const live = step.live;
+  const isActive = state === "active";
+  const lit = live || isActive;
   return (
     <div
       className="wf-step"
       style={{
         position: "relative", height: "100%", boxSizing: "border-box",
-        padding: isMobile ? "16px 14px" : "18px 16px", borderRadius: 16,
-        border: step.live ? "1px solid rgba(255,106,0,0.55)" : "1px solid #24272B",
-        background: step.live ? "rgba(255,106,0,0.10)" : "rgba(255,255,255,0.015)",
+        padding: "22px clamp(12px, 1.2vw, 18px) 20px", borderRadius: 14,
+        border: `1px solid ${isActive ? ORANGE : live ? "rgba(var(--c-main-rgb), 0.7)" : "rgba(255,255,255,0.09)"}`,
+        background: lit
+          ? "linear-gradient(170deg, rgba(var(--c-main-rgb), 0.2), rgba(120,40,0,0.1) 70%)"
+          : "linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012))",
+        boxShadow: isActive
+          ? "0 0 36px rgba(var(--c-main-rgb), 0.28), inset 0 0 24px rgba(var(--c-main-rgb), 0.1)"
+          : live ? "0 0 28px rgba(var(--c-main-rgb), 0.12)" : "none",
+        transform: isActive ? "translateY(-4px)" : "none",
+        transition: "border-color 0.4s ease, background 0.4s ease, box-shadow 0.4s ease, transform 0.4s ease",
+        overflow: "visible",
       }}
     >
-      <span style={{ position: "absolute", top: -11, left: 16, fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.4)", background: "#0D0E11", padding: "0 4px", fontFamily: UI }}>{step.n}</span>
+      {/* Step number punched into the top border */}
+      <span style={{ position: "absolute", top: -9, left: 14, fontSize: 12, fontWeight: 500, lineHeight: "18px", color: lit || state === "done" ? ORANGE : "rgba(255,255,255,0.85)", background: BG, padding: "0 6px", fontFamily: UI, transition: "color 0.4s ease" }}>{step.n}</span>
       <span
         style={{
-          width: 40, height: 40, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14,
-          background: step.live ? "linear-gradient(145deg, #ff8f36, #e35100)" : "rgba(255,255,255,0.05)",
-          border: step.live ? "1px solid rgba(255,255,255,0.2)" : "1px solid rgba(255,255,255,0.08)",
-          color: step.live ? "#fff" : "rgba(255,255,255,0.75)",
+          ...tileStyle,
+          width: 48, height: 48, marginBottom: 16,
+          ...(lit && {
+            background: "linear-gradient(150deg, rgba(var(--c-main-rgb), 0.3), rgba(var(--c-main-rgb), 0.12))",
+            border: "1px solid rgba(255,138,51,0.5)",
+            boxShadow: isActive ? "0 0 18px rgba(var(--c-main-rgb), 0.45)" : tileStyle.boxShadow,
+          }),
+          color: lit || step.accent || state === "done" ? ORANGE : "#fff",
         }}
       >
-        <Icon size={18} />
+        <Icon size={22} sw={1.7} />
       </span>
-      <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginBottom: 5, fontFamily: UI }}>{step.title}</div>
-      <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.45)", lineHeight: 1.45, fontFamily: UI }}>{step.desc}</div>
+      <div style={{ fontSize: "clamp(13.5px, 1.05vw, 15px)", fontWeight: 600, color: "#fff", marginBottom: 6, fontFamily: UI }}>{step.title}</div>
+      <div style={{ fontSize: "clamp(12px, 0.9vw, 13px)", color: lit ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{step.desc}</div>
+
+      {/* Progress bar showing how long this stage stays active */}
+      {isActive && (
+        <span style={{ position: "absolute", left: 14, right: 14, bottom: 8, height: 2, borderRadius: 2, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
+          <span className="wf-fill" style={{ animationDuration: `${STEP_MS}ms` }} />
+        </span>
+      )}
     </div>
   );
 }

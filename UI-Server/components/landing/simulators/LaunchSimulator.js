@@ -198,7 +198,7 @@ const LaunchSimulator = () => {
               border: '1px solid transparent',
               boxShadow: live
                 ? '0 14px 30px rgba(0,0,0,0.4), 0 0 22px rgba(255,138,0,0.09), inset 0 1px 0 rgba(255,255,255,0.05)'
-                : '0 10px 26px rgba(255,106,0,0.28)',
+                : '0 10px 26px rgba(var(--c-main-rgb), 0.28)',
               transition: 'all 0.5s ease', overflow: 'hidden',
             }}
           >

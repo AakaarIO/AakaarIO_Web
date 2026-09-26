@@ -119,7 +119,7 @@ export default function ProductPreview({ isMobile, isTablet }) {
                   <div style={{ fontSize: 12, color: 'var(--hero-text-muted)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '7px 12px' }}>
                     Search projects...
                   </div>
-                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(255,106,0,0.15)', border: '1px solid rgba(255,106,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: 'var(--hero-orange-light)' }}>P</div>
+                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(var(--c-main-rgb), 0.15)', border: '1px solid rgba(var(--c-main-rgb), 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: 'var(--hero-orange-light)' }}>P</div>
                 </div>
               )}
             </div>

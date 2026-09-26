@@ -74,9 +74,9 @@ function IconTile({ id, size = 44, icon = 19 }) {
       className="stats-card-accent"
       style={{
         width: size, height: size, borderRadius: 12, flexShrink: 0,
-        background: 'linear-gradient(145deg, rgba(255,106,0,0.20), rgba(255,106,0,0.07))',
-        border: '1px solid rgba(255,106,0,0.32)',
-        boxShadow: '0 0 18px rgba(255,106,0,0.16), inset 0 1px 0 rgba(255,255,255,0.06)',
+        background: 'linear-gradient(145deg, rgba(var(--c-main-rgb), 0.20), rgba(var(--c-main-rgb), 0.07))',
+        border: '1px solid rgba(var(--c-main-rgb), 0.32)',
+        boxShadow: '0 0 18px rgba(var(--c-main-rgb), 0.16), inset 0 1px 0 rgba(255,255,255,0.06)',
         color: 'var(--c-main)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         transition: 'background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease',
@@ -418,7 +418,7 @@ const ACTIVITY_POOL = [
 // Green for succeeded, orange only for active/secondary — per the brief.
 const TONES = {
   green: { bg: 'rgba(16,185,129,0.16)', border: '1px solid rgba(16,185,129,0.34)', fg: '#34D399' },
-  orange: { bg: 'rgba(255,106,0,0.16)', border: '1px solid rgba(255,106,0,0.34)', fg: '#FF8A2B' },
+  orange: { bg: 'rgba(var(--c-main-rgb), 0.16)', border: '1px solid rgba(var(--c-main-rgb), 0.34)', fg: 'var(--c-soft)' },
 };
 const relTime = (mins) => (mins < 1 ? 'just now' : `${mins} minute${mins === 1 ? '' : 's'} ago`);
 
@@ -436,7 +436,7 @@ const hoverPanel = (el, on) => {
   const ease = 'power2.out';
   gsap.to(el, { y: on ? -3 : 0, duration: D, ease, overwrite: 'auto' });
   if (el.dataset.gradient !== 'true') {
-    gsap.to(el, { borderColor: on ? 'rgba(255,106,0,0.34)' : '#24272B', duration: D, ease, overwrite: 'auto' });
+    gsap.to(el, { borderColor: on ? 'rgba(var(--c-main-rgb), 0.34)' : '#24272B', duration: D, ease, overwrite: 'auto' });
   }
   const icons = el.querySelectorAll('[data-hov="icon"]');
   if (icons.length) gsap.to(icons, { scale: on ? 1.04 : 1, duration: D, ease, overwrite: 'auto' });
@@ -666,7 +666,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
               {FEATURE_ROWS.map((f) => (
                 <div key={f.title} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 11 }}>
-                  <div className="stats-card-accent" style={{ width: 27, height: 27, borderRadius: 8, background: 'rgba(var(--c-main-rgb),0.13)', border: '1px solid rgba(255,106,0,0.2)', color: 'var(--c-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <div className="stats-card-accent" style={{ width: 27, height: 27, borderRadius: 8, background: 'rgba(var(--c-main-rgb),0.13)', border: '1px solid rgba(var(--c-main-rgb), 0.2)', color: 'var(--c-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon id={f.icon} size={12} />
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>

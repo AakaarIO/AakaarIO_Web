@@ -221,7 +221,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
         }}
       >
         <img
-          className="hero-focus-fade"
+          className="hero-focus-fade brand-tinted"
           src={DASHBOARD}
           alt="The Aakaar.io workspace: describe your app, AI designs and builds it, review and customise, then deploy."
           style={{

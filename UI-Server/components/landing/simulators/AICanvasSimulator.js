@@ -215,7 +215,7 @@ const IconPencil = (p) => <Svg {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.
 const IconFolder = ({ size = 14 }) => (
   <Svg size={size} fill="none" stroke="none">
     <path d="M2.4 6.2c0-1.1.9-2 2-2h4.1l2 2h9.1c1.1 0 2 .9 2 2v9.6c0 1.1-.9 2-2 2H4.4c-1.1 0-2-.9-2-2V6.2z" fill="#E8833A" />
-    <path d="M2.4 8.6h19.2v9.2c0 1.1-.9 2-2 2H4.4c-1.1 0-2-.9-2-2V8.6z" fill="#FF9D52" />
+    <path d="M2.4 8.6h19.2v9.2c0 1.1-.9 2-2 2H4.4c-1.1 0-2-.9-2-2V8.6z" style={{ fill: "var(--c-soft)" }} />
   </Svg>
 );
 // React's atom mark — the reference uses it for every .tsx file.
@@ -259,7 +259,7 @@ function TopButton({ children, icon, onClick, primary }) {
         display: 'flex', alignItems: 'center', gap: 5, padding: '0 10px', height: 27,
         borderRadius: 8, cursor: 'pointer', fontFamily: UI, fontSize: 10.5, fontWeight: 600,
         color: primary ? '#fff' : (hov ? '#fff' : 'rgba(255,255,255,0.86)'),
-        background: primary ? 'linear-gradient(135deg, #ff8f36, #e35100)' : (hov ? '#22252A' : '#191B1F'),
+        background: primary ? 'linear-gradient(135deg, var(--c-soft), var(--c-deep))' : (hov ? '#22252A' : '#191B1F'),
         border: `1px solid ${primary ? 'rgba(255,255,255,0.18)' : (hov ? '#3A3F46' : '#2A2E33')}`,
         transition: 'background 0.2s ease, border-color 0.2s ease, color 0.2s ease',
         whiteSpace: 'nowrap', flexShrink: 0,
@@ -280,9 +280,9 @@ function GhostIcon({ children, size = 28, onClick, label, active = false }) {
       style={{
         width: size, height: size, borderRadius: 8, flexShrink: 0, cursor: 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: active ? 'rgba(255,106,0,0.16)' : hov ? 'rgba(255,255,255,0.07)' : 'transparent',
-        border: `1px solid ${active ? 'rgba(255,106,0,0.4)' : 'transparent'}`,
-        color: active ? '#ff8f36' : hov ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)',
+        background: active ? 'rgba(var(--c-main-rgb), 0.16)' : hov ? 'rgba(255,255,255,0.07)' : 'transparent',
+        border: `1px solid ${active ? 'rgba(var(--c-main-rgb), 0.4)' : 'transparent'}`,
+        color: active ? 'var(--c-soft)' : hov ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)',
         transition: 'background 0.2s ease, color 0.2s ease, border-color 0.2s ease',
       }}
     >
@@ -468,7 +468,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
         <span style={{ paddingLeft: 14, whiteSpace: 'pre', minWidth: 0 }}>
           {segs}
           {isActive && (
-            <span style={{ display: 'inline-block', width: 1.5, height: CODE_FS * 1.1, background: caretOn ? '#ff8f36' : 'transparent', verticalAlign: 'text-bottom' }} />
+            <span style={{ display: 'inline-block', width: 1.5, height: CODE_FS * 1.1, background: caretOn ? 'var(--c-soft)' : 'transparent', verticalAlign: 'text-bottom' }} />
           )}
         </span>
       </div>
@@ -503,7 +503,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
           {/* ── Top bar ─────────────────────────────────────────────── */}
           <div style={{ height: isNarrow ? 40 : 43, flexShrink: 0, display: 'flex', alignItems: 'center', gap: isNarrow ? 7 : 11, padding: isNarrow ? '0 9px' : '0 12px', background: '#0D0E11', borderBottom: '1px solid #1E2126' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-              <span style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(140deg, #ff9d52, #e35100)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12.5, fontWeight: 800, lineHeight: 1 }}>A</span>
+              <span style={{ width: 22, height: 22, borderRadius: 6, background: 'linear-gradient(140deg, var(--c-soft), var(--c-deep))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 12.5, fontWeight: 800, lineHeight: 1 }}>A</span>
               <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', letterSpacing: '-0.01em' }}>Aakaario</span>
             </div>
 
@@ -554,7 +554,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
               )}
               <TopButton icon={<IconCloud size={13} />} onClick={onOpenModal}>Deploy</TopButton>
               <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-                <span style={{ width: 23, height: 23, borderRadius: '50%', background: 'linear-gradient(140deg, #ff9d52, #d94a00)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10, fontWeight: 700 }}>P</span>
+                <span style={{ width: 23, height: 23, borderRadius: '50%', background: 'linear-gradient(140deg, var(--c-soft), var(--c-deep))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10, fontWeight: 700 }}>P</span>
                 <span style={{ color: 'rgba(255,255,255,0.4)', display: 'flex' }}><IconChevDown size={11} /></span>
               </div>
             </div>
@@ -585,8 +585,8 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                         style={{
                           display: 'flex', alignItems: 'center', gap: 5, height: 19, borderRadius: 5,
                           paddingLeft: 4 + item.level * 13, paddingRight: 6,
-                          background: item.active ? 'rgba(255,106,0,0.16)' : 'transparent',
-                          boxShadow: item.active ? 'inset 0 0 0 1px rgba(255,106,0,0.24)' : 'none',
+                          background: item.active ? 'rgba(var(--c-main-rgb), 0.16)' : 'transparent',
+                          boxShadow: item.active ? 'inset 0 0 0 1px rgba(var(--c-main-rgb), 0.24)' : 'none',
                         }}
                       >
                         {item.kind === 'folder' ? (
@@ -623,14 +623,14 @@ const AICanvasSimulator = ({ onOpenModal }) => {
 
               {/* Tab bar */}
               <div style={{ height: 32, flexShrink: 0, display: 'flex', alignItems: 'stretch', background: '#0D0E11', borderBottom: '1px solid #1E2126' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', background: '#0A0B0D', borderTop: '2px solid #ff6a00', borderRight: '1px solid #1E2126', minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px', background: '#0A0B0D', borderTop: '2px solid var(--c-main)', borderRight: '1px solid #1E2126', minWidth: 0 }}>
                   <IconReact size={13} />
                   <span style={{ fontSize: 11.5, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap' }}>{set.file}</span>
                   {/* Unambiguous confirmation that edit mode is actually on —
                       the textarea alone can look identical enough to the
                       demo view to leave a visitor unsure the click landed. */}
                   {isEditing && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 2, fontSize: 9.5, fontWeight: 700, color: '#ff8f36', background: 'rgba(255,106,0,0.14)', border: '1px solid rgba(255,106,0,0.32)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 2, fontSize: 9.5, fontWeight: 700, color: 'var(--c-soft)', background: 'rgba(var(--c-main-rgb), 0.14)', border: '1px solid rgba(var(--c-main-rgb), 0.32)', borderRadius: 999, padding: '2px 7px', whiteSpace: 'nowrap' }}>
                       <IconPencil size={9} /> Editing
                     </span>
                   )}
@@ -691,7 +691,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                       aria-label="Code editor"
                       style={{
                         flex: 1, minWidth: 0, resize: 'none', border: 'none', outline: 'none',
-                        background: 'transparent', color: C.txt, caretColor: '#ff8f36',
+                        background: 'transparent', color: C.txt, caretColor: 'var(--c-soft)',
                         fontFamily: MONO, fontSize: CODE_FS, lineHeight: `${LINE_H}px`,
                         padding: '6px 14px', overflow: 'auto', whiteSpace: 'pre',
                       }}
@@ -715,7 +715,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                               style={{
                                 height: 2, borderRadius: 1,
                                 width: `${Math.min(100, (len / 52) * 100)}%`,
-                                background: i === 0 ? '#ff8f36' : revealed ? 'rgba(120,170,220,0.7)' : 'rgba(255,255,255,0.12)',
+                                background: i === 0 ? 'var(--c-soft)' : revealed ? 'rgba(120,170,220,0.7)' : 'rgba(255,255,255,0.12)',
                                 transition: 'background 0.3s ease',
                               }}
                             />
@@ -745,9 +745,9 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                     </div>
                     <div style={{ flex: 1, overflowY: 'auto', padding: '7px 12px 9px', fontFamily: MONO, fontSize: CODE_FS - 0.5, lineHeight: 1.75 }}>
                       {runLines.map((line, i) => (
-                        <div key={i} style={{ color: line.startsWith('✓') ? '#4ADE80' : line.startsWith('$') ? '#ff8f36' : 'rgba(255,255,255,0.68)' }}>{line}</div>
+                        <div key={i} style={{ color: line.startsWith('✓') ? '#4ADE80' : line.startsWith('$') ? 'var(--c-soft)' : 'rgba(255,255,255,0.68)' }}>{line}</div>
                       ))}
-                      {running && <span style={{ display: 'inline-block', width: 6, height: CODE_FS, background: caretOn ? '#ff8f36' : 'transparent', verticalAlign: 'text-bottom' }} />}
+                      {running && <span style={{ display: 'inline-block', width: 6, height: CODE_FS, background: caretOn ? 'var(--c-soft)' : 'transparent', verticalAlign: 'text-bottom' }} />}
                     </div>
                   </div>
                 )}
@@ -762,7 +762,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                 onClick={onOpenModal}
                 style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 9, height: isNarrow ? 36 : 41, padding: isNarrow ? '0 9px' : '0 11px', borderRadius: 11, background: '#101215', border: '1px solid #2A2E33', cursor: 'pointer' }}
               >
-                <span style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,106,0,0.14)', border: '1px solid rgba(255,106,0,0.3)', color: '#ff8f36' }}>
+                <span style={{ width: 28, height: 28, borderRadius: 8, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(var(--c-main-rgb), 0.14)', border: '1px solid rgba(var(--c-main-rgb), 0.3)', color: 'var(--c-soft)' }}>
                   <Svg size={15} fill="currentColor" stroke="none"><path d="M12 2.6l1.9 5.6 5.5 1.8-5.5 1.8L12 17.4l-1.9-5.6L4.6 10l5.5-1.8L12 2.6z" /></Svg>
                 </span>
                 <span style={{ flex: 1, minWidth: 0, fontSize: isNarrow ? 12 : 13, color: 'rgba(255,255,255,0.62)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -772,7 +772,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
               </div>
               <button
                 type="button" onClick={onOpenModal}
-                style={{ display: 'flex', alignItems: 'center', gap: 7, height: isNarrow ? 36 : 41, padding: isNarrow ? '0 12px' : '0 16px', borderRadius: 11, flexShrink: 0, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(135deg, #ff8f36, #e35100)', color: '#fff', fontFamily: UI, fontSize: isNarrow ? 11.5 : 12, fontWeight: 700, boxShadow: '0 4px 16px rgba(227,81,0,0.35)' }}
+                style={{ display: 'flex', alignItems: 'center', gap: 7, height: isNarrow ? 36 : 41, padding: isNarrow ? '0 12px' : '0 16px', borderRadius: 11, flexShrink: 0, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.18)', background: 'linear-gradient(135deg, var(--c-soft), var(--c-deep))', color: '#fff', fontFamily: UI, fontSize: isNarrow ? 11.5 : 12, fontWeight: 700, boxShadow: '0 4px 16px rgba(227,81,0,0.35)' }}
               >
                 <IconRocket size={15} />
                 Build
@@ -785,7 +785,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                 the "next" button sits outside it so it never scrolls away. */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               {!isNarrow && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, color: '#ff8f36' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, color: 'var(--c-soft)' }}>
                   <IconBolt size={13} />
                   <span style={{ fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.86)' }}>Suggestions</span>
                 </div>
@@ -797,9 +797,9 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                     style={{
                       flexShrink: 0, height: 27, padding: '0 11px', borderRadius: 8, cursor: 'pointer',
                       fontFamily: UI, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap',
-                      color: i === active ? '#ff9d52' : 'rgba(255,255,255,0.7)',
-                      background: i === active ? 'rgba(255,106,0,0.12)' : '#121417',
-                      border: `1px solid ${i === active ? 'rgba(255,106,0,0.5)' : '#26292E'}`,
+                      color: i === active ? 'var(--c-soft)' : 'rgba(255,255,255,0.7)',
+                      background: i === active ? 'rgba(var(--c-main-rgb), 0.12)' : '#121417',
+                      border: `1px solid ${i === active ? 'rgba(var(--c-main-rgb), 0.5)' : '#26292E'}`,
                       transition: 'color 0.2s ease, background 0.2s ease, border-color 0.2s ease',
                     }}
                   >

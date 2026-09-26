@@ -175,7 +175,7 @@ const Capabilities = ({ isMobile }) => {
                       background: '#fff', border: '1px solid rgba(0,0,0,0.07)', borderRadius: 18,
                       padding: isMobile ? '22px 20px' : '26px 24px', boxSizing: 'border-box',
                       boxShadow: isTarget
-                        ? '0 26px 60px rgba(0,0,0,0.14), 0 4px 14px rgba(255,106,0,0.10)'
+                        ? '0 26px 60px rgba(0,0,0,0.14), 0 4px 14px rgba(var(--c-main-rgb), 0.10)'
                         : '0 1px 3px rgba(0,0,0,0.03)',
                       cursor: 'pointer',
                       outline: 'none', overflow: 'hidden',
@@ -183,7 +183,7 @@ const Capabilities = ({ isMobile }) => {
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                      <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(255,106,0,0.10)', border: '1px solid rgba(255,106,0,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(var(--c-main-rgb), 0.10)', border: '1px solid rgba(var(--c-main-rgb), 0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <img src={CARD_ICONS[cap.icon] || CARD_ICONS.Lightning} alt="" aria-hidden="true" style={{ width: 22, height: 22, objectFit: 'contain', display: 'block' }} />
                       </div>
                       <span style={{ fontSize: 13, fontWeight: 500, color: 'rgba(0,0,0,0.3)', fontVariantNumeric: 'tabular-nums' }}>{String(originalIdx + 1).padStart(2, '0')}</span>

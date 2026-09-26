@@ -172,8 +172,8 @@ function FAQItem({ q, a, index, isOpen, onToggle }) {
 
 export default function HomePage() {
 
-  // The landing page locks the viewport. Scoped to this route so the editor
-  // and dashboard keep their normal scrolling.
+  // Landing-route scoping classes (reset styles). Scrolling itself is native,
+  // eased by GSAP ScrollSmoother in hooks/useSmoothScroll.js.
   useEffect(() => {
     document.documentElement.classList.add('landing-locked');
     document.body.classList.add('landing-locked', 'landing-root');
@@ -203,7 +203,7 @@ export default function HomePage() {
     rootStyle.setProperty('--c-light-rgb', hexToRgb(brand.colors[5]));
   }, [brandIdx]);
 
-  const { wrapRef, currentY, targetY } = useSmoothScroll(0.068);
+  const { wrapperRef, wrapRef, currentY, targetY } = useSmoothScroll(0.068);
   const scrollProgress = useScrollProgress(currentY);
   const { w } = useViewport();
   const isMobile = w < 640;
@@ -269,8 +269,8 @@ export default function HomePage() {
   const socialHoverOn = (e) => { e.currentTarget.style.background = 'rgba(var(--c-main-rgb),0.15)'; e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.4)'; e.currentTarget.style.color = 'var(--c-main)'; e.currentTarget.style.transform = 'translateY(-2px)'; };
   const socialHoverOff = (e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; e.currentTarget.style.transform = ''; };
 
-  // Nav links: the page uses a transform-driven smooth scroll, so anchor
-  // navigation has to move targetY instead of calling scrollIntoView.
+  // Nav links: routed through targetY so ScrollSmoother eases the jump
+  // instead of the browser snapping to the anchor.
   // Product → the existing Features section (id="features"). Resources →
   // the existing FAQ section (id="faqs", inside Divider.js). Templates and
   // Pricing don't have dedicated sections in this build yet, so those two
@@ -316,7 +316,8 @@ export default function HomePage() {
         menuOpen={menuOpen}
         setMenuOpen={setMenuOpen}
       />
-      <div ref={wrapRef} style={{ position: 'fixed', top: 0, left: 0, right: 0, willChange: 'transform', width: '100%' }}>
+      <div ref={wrapperRef} id="smooth-wrapper">
+      <div ref={wrapRef} id="smooth-content" style={{ width: '100%' }}>
         <div style={{ minHeight: '100vh', overflowX: 'hidden', background: 'var(--hero-bg)', color: '#fff', width: '100%' }}>
           {/* Hero + product-preview dashboard: components/landing/sections/
               Hero.js and ProductPreview.js. Everything below "features" is
@@ -332,9 +333,10 @@ export default function HomePage() {
           </div>
           <Capabilities isMobile={isMobile} />
           <Stats isMobile={isMobile} setModalOpen={setModalOpen} />
-          <SectionDivider type="valley" glow={false} height={60} />
+          <SectionDivider type="valley" glow={false} height={60} isMobile={isMobile} isTablet={isTablet} setModalOpen={setModalOpen} />
 
         </div>
+      </div>
       </div>
     </div>
   );
