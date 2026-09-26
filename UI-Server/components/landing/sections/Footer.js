@@ -186,26 +186,23 @@ export default function Footer() {
   );
 }
 
-// The Aakaar "A" mark, redrawn as a vector so it stays crisp at display size
-// and its gradient follows the theme: a rounded Λ, the "i" dot, the "i" stem
-// and the swoosh crossbar.
+// The real Aakaar "A" mark (public/assets/aakaar-mark-*.png), traced from
+// the brand's own logo artwork rather than redrawn by eye. It's split into
+// two layers so the "i" dot can still bounce on hover independently of the
+// rest of the mark:
+//   aakaar-mark-base.png – the Λ, crossbar and "i" stem (dot cut out)
+//   aakaar-mark-dot.png  – just the "i" dot, same 1024×1024 frame, so it
+//                          lines up over the base with no offset math.
+// Both are plain orange-on-transparent PNGs; `.brand-tinted` hue-rotates
+// them to the live theme colour the same way the FAQ illustration does.
+// `idPrefix` is no longer used (there are no per-instance SVG defs to scope
+// any more) but stays in the signature so existing call sites don't need to
+// change.
 export function LogoMark({ idPrefix = "ft" }) {
   return (
-    <svg viewBox="0 0 140 140" className="ft-mark" style={{ height: "0.86em", width: "auto", overflow: "visible", flexShrink: 0, marginRight: "-0.02em" }} aria-hidden="true">
-      <defs>
-        <linearGradient id={`${idPrefix}-mark-grad`} x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0" style={{ stopColor: "var(--c-main)" }} />
-          <stop offset="1" style={{ stopColor: "var(--c-light)" }} />
-        </linearGradient>
-        <linearGradient id={`${idPrefix}-mark-stem`} x1="1" y1="1" x2="0" y2="0">
-          <stop offset="0" style={{ stopColor: "var(--c-light)" }} />
-          <stop offset="1" style={{ stopColor: "var(--c-main)" }} />
-        </linearGradient>
-      </defs>
-      <path d="M34 118 C54 98 82 94 104 101 L110 116 C86 108 60 112 42 131 Z" style={{ fill: "var(--c-deep)" }} />
-      <path d="M16 128 L70 18 L84 42" fill="none" stroke={`url(#${idPrefix}-mark-grad)`} strokeWidth="25" strokeLinecap="round" strokeLinejoin="round" />
-      <circle className="ft-dot" cx="93" cy="57" r="12" fill={`url(#${idPrefix}-mark-stem)`} />
-      <path d="M105 84 L125 127" fill="none" stroke={`url(#${idPrefix}-mark-stem)`} strokeWidth="23" strokeLinecap="round" />
-    </svg>
+    <span className="ft-mark" style={{ position: "relative", display: "inline-block", height: "0.86em", aspectRatio: "1 / 1", flexShrink: 0, marginRight: "-0.02em" }} aria-hidden="true">
+      <img src="/assets/aakaar-mark-base.png" alt="" draggable={false} className="brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
+      <img src="/assets/aakaar-mark-dot.png" alt="" draggable={false} className="ft-dot brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
+    </span>
   );
 }

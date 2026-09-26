@@ -4,6 +4,10 @@ export const metadata = {
   title: 'Aakaar.io — Your entire startup, built in minutes',
   description:
     'Stop paying for a dozen different tools. Aakaario builds your website, customer forms, and database all in one place.',
+  // Favicon/tab icons come from Next's file-convention metadata instead of
+  // an `icons` field here: app/favicon.ico, app/icon.png and
+  // app/apple-icon.png are picked up automatically and get the correct
+  // hashed URLs + sizes/type attributes computed from the files themselves.
 };
 
 export const viewport = {

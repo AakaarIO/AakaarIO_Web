@@ -1161,14 +1161,18 @@ button {
    do that, so it's a masked gradient pseudo-element instead of `border`. */
 .floating-nav {
   position: relative;
-  background: rgba(15, 21, 28, 0.65);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  /* Shared "frosted glass" recipe with the hero prompt box (.prompt-v2--lit):
+     a faint top-lit sheen over a translucent slate fill, heavy blur, and a
+     soft neutral rim that only warms toward the bottom-right. */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(18, 22, 28, 0.42);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
   border: 1px solid transparent;
   box-shadow:
-    0 10px 40px rgba(0, 0, 0, 0.25),
-    0 0 26px rgba(255, 130, 50, 0.07),
-    inset 0 1px 0 rgba(200, 220, 235, 0.10);
+    0 14px 44px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 .floating-nav::before {
   content: '';
@@ -1178,11 +1182,10 @@ button {
   padding: 1px;
   background: linear-gradient(
     135deg,
-    rgba(255, 176, 100, 0.70) 0%,
-    rgba(255, 146, 62, 0.38) 22%,
-    rgba(255, 255, 255, 0.13) 52%,
-    rgba(255, 255, 255, 0.07) 78%,
-    rgba(255, 170, 95, 0.20) 100%
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 38%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(var(--c-main-rgb), 0.32) 100%
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -1252,31 +1255,42 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 29px;
-  height: 29px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--hero-text-secondary);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.82);
   cursor: pointer;
-  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
-.prompt-v2-icon-btn:hover { color: var(--hero-text); background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.14); }
+.prompt-v2-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.10); border-color: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
 
+/* Soft pastel-orange pill with dark ink, as in the reference — lighter than
+   the brand orange so it glows against the dark glass. Follows the theme. */
 .prompt-v2-cta {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, var(--hero-orange), var(--hero-orange-light));
-  color: #fff;
+  gap: 9px;
+  background: linear-gradient(180deg, var(--c-light) 0%, var(--c-soft) 100%);
+  color: #1A0F06;
   border: none;
   border-radius: 999px;
   font-weight: 600;
+  letter-spacing: -0.005em;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease;
-  box-shadow: 0 10px 28px rgba(var(--c-main-rgb), 0.28);
+  transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease, filter 0.25s ease;
+  box-shadow:
+    0 8px 26px rgba(var(--c-main-rgb), 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.prompt-v2-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(var(--c-main-rgb), 0.4); }
+.prompt-v2-cta:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 12px 34px rgba(var(--c-main-rgb), 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
 
 /* ── Headline gradient (static — no shifting animation) ── */
 .hero-title-gradient {
@@ -1376,12 +1390,15 @@ button {
    the gradient rather than the panel edge. */
 .prompt-v2--lit {
   position: relative;
-  background: rgba(10, 14, 20, 0.10);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(18, 22, 28, 0.42);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
   border: 1px solid transparent;
   box-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.5),
-    0 0 34px rgba(255, 130, 50, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 22px 60px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 .prompt-v2--lit::before {
   content: '';
@@ -1391,11 +1408,10 @@ button {
   padding: 1px;
   background: linear-gradient(
     135deg,
-    rgba(255, 176, 100, 0.80) 0%,
-    rgba(255, 146, 62, 0.44) 22%,
-    rgba(255, 255, 255, 0.13) 52%,
-    rgba(255, 255, 255, 0.07) 78%,
-    rgba(255, 170, 95, 0.22) 100%
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 38%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(var(--c-main-rgb), 0.32) 100%
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -1406,39 +1422,22 @@ button {
 }
 .prompt-v2--lit:focus-within {
   box-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.5),
-    0 0 44px rgba(255, 130, 50, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 24px 64px rgba(0, 0, 0, 0.55),
+    0 0 40px rgba(var(--c-main-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .prompt-v2--lit:focus-within::before {
   background: linear-gradient(
     135deg,
-    rgba(255, 186, 116, 0.95) 0%,
-    rgba(255, 152, 70, 0.62) 24%,
-    rgba(255, 255, 255, 0.2) 55%,
-    rgba(255, 255, 255, 0.12) 80%,
-    rgba(255, 176, 100, 0.34) 100%
+    rgba(255, 255, 255, 0.40) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(255, 255, 255, 0.10) 68%,
+    rgba(var(--c-main-rgb), 0.55) 100%
   );
 }
 .prompt-v2--lit .prompt-v2-input::placeholder {
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, 0.55);
 }
-/* The panel fill sits around 10% opacity now, so these were nearly
-   invisible against the bright earth photo behind it — solid dark fill and
-   a real shadow instead of relying on the (mostly absent) panel behind them. */
-.prompt-v2--lit .prompt-v2-icon-btn {
-  border-radius: 50%;
-  background: rgba(12, 16, 22, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  color: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-.prompt-v2--lit .prompt-v2-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 170, 100, 0.5);
-  color: #fff;
-}
-
 
 /* Typing focus: the earth plate blurs behind the prompt box the moment you
    click into it, so the box visually "pops" forward. Pure CSS via :has() —
@@ -2079,7 +2078,7 @@ button {
 @media (prefers-reduced-motion: reduce) { .faq-comets { display: none; } }
 
 /* ── Footer wordmark ─────────────────────────────────────────────────── */
-.ft-word .ft-dot { transform-box: fill-box; transform-origin: center; }
+.ft-word .ft-dot { transform-origin: center; }
 .ft-word:hover .ft-dot { animation: ft-dot-bounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes ft-dot-bounce {
   0% { transform: translateY(0); }
