@@ -1238,6 +1238,26 @@ button {
   transform: scale(1.025);
 }
 
+/* "User request" hand-off: the box lights up orange and its own contents
+   sink into a blur beneath the request card. */
+.prompt-v2[data-handoff] {
+  border-color: var(--c-main);
+  box-shadow:
+    0 0 0 5px rgba(var(--c-main-rgb), 0.08),
+    0 0 42px -4px rgba(var(--c-main-rgb), 0.5),
+    0 26px 70px rgba(0, 0, 0, 0.45);
+  transform: scale(1.025);
+}
+.prompt-v2--lit[data-handoff]::before {
+  opacity: 0;
+}
+.prompt-v2[data-handoff] > :not([data-ho='card']) {
+  filter: blur(7px);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: filter 0.5s ease, opacity 0.5s ease;
+}
+
 .prompt-v2-input {
   width: 100%;
   background: transparent;

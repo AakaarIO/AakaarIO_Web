@@ -10,6 +10,12 @@ export function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// The page is drawn at 75% on desktop (CSS zoom). Pointer positions are in
+// screen pixels; divide by this to get the element's own pixels.
+export function cssZoom(el) {
+  return (el && el.currentCSSZoom) || 1;
+}
+
 export function hasFinePointer() {
   return typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 }
@@ -32,8 +38,9 @@ export function useMagnetic(ref, strength = 0.25) {
     const yTo = gsap.quickTo(el, 'y', { duration: 0.6, ease: EASE.outQuart });
     const move = (e) => {
       const r = el.getBoundingClientRect();
-      xTo((e.clientX - (r.left + r.width / 2)) * strength);
-      yTo((e.clientY - (r.top + r.height / 2)) * strength);
+      const z = cssZoom(el);
+      xTo(((e.clientX - (r.left + r.width / 2)) * strength) / z);
+      yTo(((e.clientY - (r.top + r.height / 2)) * strength) / z);
     };
     const leave = () => gsap.to(el, { x: 0, y: 0, duration: 0.8, ease: 'elastic.out(1, 0.45)' });
     el.addEventListener('pointermove', move);
@@ -51,8 +58,9 @@ export function useMagnetic(ref, strength = 0.25) {
 export function trackSpotlight(e) {
   const el = e.currentTarget;
   const r = el.getBoundingClientRect();
-  el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-  el.style.setProperty('--my', `${e.clientY - r.top}px`);
+  const z = cssZoom(el);
+  el.style.setProperty('--mx', `${(e.clientX - r.left) / z}px`);
+  el.style.setProperty('--my', `${(e.clientY - r.top) / z}px`);
 }
 
 // Moves the glass highlight (see .glass in prompt-entry.module.css) toward
@@ -60,6 +68,7 @@ export function trackSpotlight(e) {
 export function trackGlass(e) {
   const el = e.currentTarget;
   const r = el.getBoundingClientRect();
-  el.style.setProperty('--gx', `${e.clientX - r.left}px`);
-  el.style.setProperty('--gy', `${e.clientY - r.top}px`);
+  const z = cssZoom(el);
+  el.style.setProperty('--gx', `${(e.clientX - r.left) / z}px`);
+  el.style.setProperty('--gy', `${(e.clientY - r.top) / z}px`);
 }

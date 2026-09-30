@@ -15,7 +15,7 @@
  * Motion (GSAP): intro timeline with masked headline lines, sliding mode
  * highlight, template text typing itself in, detail meter, section chips
  * popping into the plan, magnetic Create button, target-lock cursor, and a
- * curtain wipe when handing off to the editor. All of it is skipped under
+ * "User request" read-back in the box, and a curtain wipe into Canvas.io. All of it is skipped under
  * prefers-reduced-motion.
  */
 
@@ -23,7 +23,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import gsap from 'gsap';
 import { AlertCircle, ArrowUp, Globe, Layers, LayoutTemplate, Lightbulb, Server, X } from 'lucide-react';
-import { setNavState, takeNavState } from '@/lib/navState';
+import { takeNavState } from '@/lib/navState';
+import { loadProject, saveProject, startProject } from '@/lib/project';
+import PlanSheet from '@/components/blueprint/PlanSheet';
 import styles from './prompt-entry.module.css';
 import ConsoleHeader from './_components/ConsoleHeader';
 import ConsoleFooter from './_components/ConsoleFooter';
@@ -33,10 +35,11 @@ import Sidebar from './_components/Sidebar';
 import BackendPicker from './_components/BackendPicker';
 import { addToHistory, clearHistory, loadHistory, removeFromHistory } from './_components/history';
 import TargetCursor from './_components/TargetCursor';
+import RequestHandoff, { requestChips } from './_components/RequestHandoff';
 import HeroWordmark from './_components/HeroWordmark';
 import ShellGlyphs from './_components/ShellGlyphs';
 import RotatingLede from './_components/RotatingLede';
-import { BUILD_STEPS, IDEAS, LEDES, MODES, NICHES, TEMPLATES, detectSections } from './_components/data';
+import { IDEAS, LEDES, MODES, NICHES, TEMPLATES, detectSections } from './_components/data';
 import {
   EASE,
   prefersReducedMotion,
@@ -120,19 +123,6 @@ function detailLevel(text, sectionCount) {
   return 3;
 }
 
-// Turns raw errors into something a non-technical person can act on. The
-// original error is still logged to the console for debugging.
-function friendlyError(err) {
-  const message = err?.message || '';
-  if (/failed to fetch|networkerror|load failed/i.test(message)) {
-    return 'We couldn’t reach our servers. Check your internet connection and try again.';
-  }
-  if (!message || err instanceof TypeError || /undefined|parse url|unexpected token/i.test(message)) {
-    return 'Something went wrong on our side. Please try again in a minute.';
-  }
-  return message;
-}
-
 export default function PromptEntry() {
   const router = useRouter();
 
@@ -142,11 +132,12 @@ export default function PromptEntry() {
   const [backendNiche, setBackendNiche] = useState('REST CRUD API');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [step, setStep] = useState(0);
   const [shortcut, setShortcut] = useState('Ctrl');
   const [history, setHistory] = useState([]);
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [sideTab, setSideTab] = useState('templates');
+  const [handoffChips, setHandoffChips] = useState(null);
+  const [planOpen, setPlanOpen] = useState(false);
 
   const rootRef = useRef(null);
   const shellRef = useRef(null);
@@ -157,8 +148,6 @@ export default function PromptEntry() {
   const curtainRef = useRef(null);
   const curtainTextRef = useRef(null);
   const typeTween = useRef(null);
-  const stepTimer = useRef(null);
-  const leaving = useRef(false);
 
   const currentMode = MODES.find((m) => m.id === mode);
   const template = TEMPLATES.find((t) => t.id === selectedTemplate) || null;
@@ -166,14 +155,29 @@ export default function PromptEntry() {
   const sections = useMemo(() => detectSections(prompt), [prompt]);
   const level = detailLevel(prompt, sections.length);
   const hasPrompt = prompt.trim().length > 0;
-  const blueprint = useBlueprintSession(prompt, mode);
+  const blueprint = useBlueprintSession(prompt, mode, template);
 
   // Prefill from the landing-page hero's "Start with AI" handoff, if any.
   // Read-once: takeNavState clears it so a refresh doesn't keep re-filling
   // over whatever the user has since typed here.
   useEffect(() => {
     const stashed = takeNavState('heroPrompt');
-    if (stashed && stashed.prompt) setPrompt(stashed.prompt);
+    if (stashed && stashed.prompt) {
+      // A plain website stays a website; anything with data or accounts
+      // starts as a complete app.
+      const guessed = guessProductType(stashed.prompt, 'fullstack') === 'CONTENT_SITE' ? 'frontend' : 'fullstack';
+      setPrompt(stashed.prompt);
+      setMode(guessed);
+      startProject(stashed.prompt, { mode: guessed });
+    } else {
+      // Coming back from Canvas.io or Code: pick the project up again.
+      const project = loadProject();
+      if (project?.prompt) {
+        setPrompt(project.prompt);
+        if (project.mode) setMode(project.mode);
+        blueprint.restore(project);
+      }
+    }
     if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setShortcut('⌘');
     const past = loadHistory();
     setHistory(past);
@@ -210,7 +214,6 @@ export default function PromptEntry() {
 
   useEffect(
     () => () => {
-      clearInterval(stepTimer.current);
       typeTween.current?.kill();
     },
     []
@@ -320,129 +323,78 @@ export default function PromptEntry() {
     textareaRef.current?.focus();
   };
 
-  // ─── Canva.io: open the canvas editor with the blueprint ───────────
-  // Stored under its own 'blueprint' key so the editor's usual handoff
-  // ('editor': generated elements / files) is left untouched.
-  const openCanvas = () => {
-    const ai = blueprint.data && !blueprint.stale ? blueprint.data : null;
-    const type = ai ? ai.type : guessProductType(prompt, mode);
-    setNavState('blueprint', {
-      prompt,
-      fullPrompt: blueprint.fullPrompt,
-      mode,
-      template: selectedTemplate,
-      niche: needsNiche ? backendNiche : null,
-      productType: type,
-      answers: blueprint.answers.map(({ id, question, answer }) => ({ id, question, answer })),
-      features: featuresFor(type, blueprint.answers).map((f) => f.id),
-      blueprint: ai ? ai.raw : null,
-    });
-    router.push('/editor');
-  };
-
-  // ─── Hand-off to the editor ────────────────────────────────────────
+  // ─── Hand-off to Canvas.io ─────────────────────────────────────────
+  // Everything Blueprint.io decided travels on in the project context
+  // (lib/project.js): the prompt, the answers, the features and the plan.
   const playExit = () =>
     new Promise((resolve) => {
       if (prefersReducedMotion() || !curtainRef.current) {
         resolve();
         return;
       }
+      // A hidden tab pauses animation frames; never let that hold up the
+      // hand-off.
+      const fallback = setTimeout(resolve, 1200);
       gsap
-        .timeline({ onComplete: resolve })
+        .timeline({
+          onComplete: () => {
+            clearTimeout(fallback);
+            resolve();
+          },
+        })
         .to(curtainRef.current, { scaleY: 1, duration: 0.6, ease: EASE.inOutQuart })
         .to(curtainTextRef.current, { opacity: 1, duration: 0.3 }, '-=0.15');
     });
 
-  const goToEditor = async (state) => {
-    clearInterval(stepTimer.current);
-    setStep(BUILD_STEPS.length - 1);
-    setNavState('editor', state);
-    leaving.current = true;
+  const openCanvas = async () => {
+    const plan = blueprint.plan.status === 'ready' ? blueprint.plan.data : null;
+    if (!plan) return;
+    // The plan settles the mode: a "Website" that needs sign-in or payments
+    // was planned as a complete app.
+    const effectiveMode = plan.mode || mode;
+    const samePlan = loadProject()?.plan?.createdAt === plan.createdAt;
+    saveProject({
+      prompt,
+      fullPrompt: blueprint.fullPrompt,
+      mode: effectiveMode,
+      template: selectedTemplate,
+      niche: needsNiche ? backendNiche : null,
+      productType: plan.type,
+      answers: blueprint.answers.map(({ topic, question, answer, values, features_on, features_off }) => ({ topic, question, answer, values, features_on, features_off })),
+      features: plan.requirements.coreFeatures.map((f) => f.id),
+      plan,
+      // Same plan as before (coming back from Canvas.io or Code): keep the
+      // design and the code. A new plan starts them afresh.
+      ...(samePlan ? {} : { canvas: null, code: null }),
+      stage: 'plan',
+    });
+    setPlanOpen(false);
     await playExit();
     router.push('/editor');
   };
 
-  const handleSubmit = async (e) => {
+  // ─── Send: read the request back, then start the discovery ─────────
+  const handleSubmit = (e) => {
     e?.preventDefault?.();
     if (!prompt.trim() || isLoading) return;
     typeTween.current?.kill();
 
     setHistory(addToHistory({ prompt, mode, template: selectedTemplate, niche: needsNiche ? backendNiche : null }));
-
+    // A new description starts a new project; re-sending the same one keeps
+    // the plan, design and code already made from it.
+    if (loadProject()?.prompt !== prompt) startProject(prompt, { mode, template: selectedTemplate, stage: 'blueprint' });
     setIsLoading(true);
     setError('');
-    setStep(0);
-    clearInterval(stepTimer.current);
-    // The API answers in one go, so the first steps advance on a timer and
-    // wait on "Building it" until the response arrives.
-    stepTimer.current = setInterval(() => setStep((s) => Math.min(s + 1, 2)), 1400);
+    const type = blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode);
+    setHandoffChips(requestChips({ prompt, template, type, features: featuresFor(type, blueprint.answers) }));
+    blueprint.start();
+  };
 
-    // What gets built: the description plus any follow-up answers.
-    const description = blueprint.fullPrompt;
-
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
-
-      if (mode === 'backend') {
-        // Backend generator flow
-        const response = await fetch(`${baseUrl}${process.env.NEXT_PUBLIC_API_BACKEND_GENERATE}`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('authToken')}`,
-          },
-          body: JSON.stringify({ description, niche: backendNiche }),
-        });
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'Backend generation failed');
-        }
-        const data = await response.json();
-        await goToEditor({ mode: 'backend', files: data.files, prompt, niche: backendNiche });
-      } else if (mode === 'fullstack') {
-        // Full Stack — calls both APIs via unified endpoint
-        const response = await fetch(`${baseUrl}${process.env.NEXT_PUBLIC_API_GENERATE_FULL}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            description,
-            niche: selectedTemplate || 'SaaS Dashboard',
-            backend_niche: backendNiche,
-          }),
-        });
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'Full stack generation failed');
-        }
-        const data = await response.json();
-        await goToEditor({
-          mode: 'fullstack',
-          elements: data.elements,
-          files: data.files,
-          prompt,
-          metadata: data.metadata,
-        });
-      } else {
-        // Frontend flow
-        const response = await fetch(`${baseUrl}${process.env.NEXT_PUBLIC_API_PROMPT_ENTRY}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ prompt: description, template: selectedTemplate }),
-        });
-        if (!response.ok) {
-          router.push('/login');
-          return;
-        }
-        const data = await response.json();
-        await goToEditor({ prompt, generatedElements: data.elements });
-      }
-    } catch (err) {
-      console.error('[prompt-entry] generation failed:', err);
-      setError(friendlyError(err));
-    } finally {
-      clearInterval(stepTimer.current);
-      if (!leaving.current) setIsLoading(false);
-    }
+  // The card has read the request back: hand over to Blueprint.io.
+  const finishHandoff = () => {
+    setHandoffChips(null);
+    setIsLoading(false);
+    if (planCollapsed) togglePlan();
   };
 
   const handleKeyDown = (e) => {
@@ -532,7 +484,11 @@ export default function PromptEntry() {
                 })}
               </div>
 
-              <div className={styles.composer} data-invalid={error ? 'true' : 'false'}>
+              <div
+                className={styles.composer}
+                data-invalid={error ? 'true' : 'false'}
+                data-handoff={handoffChips ? 'true' : undefined}
+              >
                 <label htmlFor="describe" className={styles.composerLabel}>
                   Describe More
                 </label>
@@ -616,13 +572,9 @@ export default function PromptEntry() {
                     </span>
                   </div>
                 </div>
+                {handoffChips && <RequestHandoff chips={handoffChips} onDone={finishHandoff} />}
               </div>
 
-              {isLoading && (
-                <p className={styles.statusInline} aria-hidden="true">
-                  Step {step + 1} of {BUILD_STEPS.length}: {BUILD_STEPS[step]}…
-                </p>
-              )}
 
               {error && (
                 <div ref={alertRef} className={styles.alert}>
@@ -672,9 +624,9 @@ export default function PromptEntry() {
             prompt={prompt}
             hasPrompt={hasPrompt}
             loading={isLoading}
-            step={step}
             blueprint={blueprint}
             onOpenCanvas={openCanvas}
+            onViewPlan={() => setPlanOpen(true)}
           />
         </aside>
 
@@ -682,8 +634,15 @@ export default function PromptEntry() {
       </div>
 
       <div ref={curtainRef} className={styles.curtain} aria-hidden="true">
-        <span ref={curtainTextRef} className={styles.curtainText}>Opening the editor…</span>
+        <span ref={curtainTextRef} className={styles.curtainText}>Opening Canvas.io…</span>
       </div>
+
+      <PlanSheet
+        plan={blueprint.plan.data}
+        open={planOpen && !!blueprint.plan.data}
+        onClose={() => setPlanOpen(false)}
+        action={blueprint.plan.status === 'ready' ? { label: 'Open Canvas.io', onClick: openCanvas } : null}
+      />
     </div>
   );
 }

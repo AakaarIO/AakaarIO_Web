@@ -27,6 +27,27 @@ FEATURES = (
     "blog_cms", "contact_form", "newsletter", "inventory", "shipping",
 )
 
+# Discovery topics the UI walks through (UI-Server/app/prompt-entry/
+# _components/discovery.js TOPICS). Used to steer the next question.
+TOPICS = {
+    "business": "what the product is for and the business it serves",
+    "users": "who uses it day to day",
+    "features": "which features the first release needs",
+    "flows": "the first journey someone takes through it",
+    "auth": "how people sign in",
+    "roles": "roles and what each can see or change",
+    "database": "which records it has to keep",
+    "frontend": "what the main screen shows first",
+    "design": "the look and feel",
+    "apis": "outside services and integrations",
+    "backend": "background jobs, live updates and webhooks",
+    "technical": "devices and platforms",
+    "goals": "what success looks like in three months",
+    "scale": "how many people will use it",
+    "deployment": "where it is hosted",
+    "constraints": "deadlines, budget, privacy or other limits",
+}
+
 MAX_QUESTIONS = 5
 MAX_OPTIONS = 4
 MAX_QUESTION_CHARS = 140
@@ -146,7 +167,8 @@ def sanitize_questions(raw, answered_ids=(), limit: int = MAX_QUESTIONS) -> list
 
 
 def build_prompt(safe_input: str, system_type: str, entities: list[str],
-                 answered: list[dict], limit: int) -> str:
+                 answered: list[dict], limit: int,
+                 focus_topics: list[str] | None = None) -> str:
     lines = [
         "Ask follow-up questions about this app idea.",
         "",
@@ -160,6 +182,11 @@ def build_prompt(safe_input: str, system_type: str, entities: list[str],
         for a in answered[:20]:
             lines.append(f"- [{_snake(a.get('id') or a.get('question'))}] "
                          f"{_clip(a.get('question'), 140)} -> {_clip(a.get('answer'), 140)}")
+    focus = [t for t in (focus_topics or []) if t in TOPICS]
+    if focus:
+        lines += ["", "ASK ABOUT THESE TOPICS, in this order (one question each, "
+                      "tailored to the idea and to the answers above):"]
+        lines += [f"- {t}: {TOPICS[t]}" for t in focus]
     lines += ["", f"Return at most {limit} questions as JSON."]
     return "\n".join(lines)
 
@@ -171,6 +198,7 @@ async def generate_followups(
     answered: list[dict] | None = None,
     limit: int = 4,
     user_id: str = "anonymous",
+    focus_topics: list[str] | None = None,
 ) -> list[dict]:
     """
     Asks Gemini for follow-up questions and returns them cleaned.
@@ -190,7 +218,7 @@ async def generate_followups(
         "{features}", ", ".join(FEATURES))
     prompt = build_prompt(
         wrap_user_input(user_request, user_id=user_id),
-        system_type, entities or [], answered, limit,
+        system_type, entities or [], answered, limit, focus_topics,
     )
 
     try:

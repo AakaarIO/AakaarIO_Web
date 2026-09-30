@@ -1,6 +1,9 @@
 'use client';
 
 import { readNavState } from '@/lib/navState';
+import { loadProject, saveProject } from '@/lib/project';
+import { elementsFromPlan } from '@/lib/canvasFromPlan';
+import PlanSheet from '@/components/blueprint/PlanSheet';
 
 
 /**
@@ -74,12 +77,28 @@ import {
   Tablet,
   Laptop,
   Share2,
-  Users
+  Users,
+  FileText,
+  ArrowRight
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import ShareModal from '@/components/common/ShareModal';
+
+// The screens on the canvas: every frame that came from the plan, plus
+// any top-level container added since. Passed on to Code.
+const canvasScreens = (elements) =>
+  elements
+    .filter((el) => el.type === 'container' && !el.parentId)
+    .map((el, i) => ({
+      id: el.id,
+      name: el.screen || `Screen ${i + 1}`,
+      width: Math.round(el.width),
+      height: Math.round(el.height),
+      parts: elements.filter((c) => c.parentId === el.id).length,
+      texts: elements.filter((c) => c.parentId === el.id && (c.type === 'text' || c.type === 'button')).map((c) => c.content).slice(0, 24),
+    }));
 
 // --- Chat Message Component ---
 const ChatMessage = ({ role, content }) => (
@@ -1332,6 +1351,18 @@ export default function Editor() {
 
 const [editorNavState] = React.useState(() => readNavState('editor'));
 
+// Canvas.io in the workflow: a Blueprint.io plan (lib/project.js) is the
+// starting point unless a generation for this same prompt was handed over.
+// Read after mount, so the server and first client render agree.
+const [project, setProject] = useState(null);
+const [projectChecked, setProjectChecked] = useState(false);
+useEffect(() => {
+  setProject(loadProject());
+  setProjectChecked(true);
+}, []);
+const fromPlan = !!project?.plan && (!editorNavState || editorNavState.prompt !== project.prompt);
+const [planOpen, setPlanOpen] = useState(false);
+
 const { 
   prompt: initialPrompt, 
   generatedElements, 
@@ -1501,7 +1532,31 @@ const {
   }, [selectedElementId, selectedElementIds, elements]);
 
   // --- 6. Initialization ---
+  // From the Blueprint.io plan: the saved canvas if coming back from Code,
+  // otherwise one frame per planned screen.
   useEffect(() => {
+    if (!fromPlan) return;
+    const plan = project.plan;
+    const saved = project.canvas?.elements;
+    if (saved?.length) {
+      setElements(saved);
+      if (project.canvas.zoom) setZoom(project.canvas.zoom);
+    } else {
+      const layout = elementsFromPlan(plan);
+      setElements(layout.elements);
+      setZoom(layout.zoom);
+    }
+    setMessages([
+      { role: 'user', content: project.prompt },
+      {
+        role: 'ai',
+        content: `Here is a first layout of ${plan.name} from the Blueprint.io plan — ${Math.min(plan.pages.length, 9)} screens. Move, resize or restyle anything, add sections from the library, then press "Continue to Code" when the design is ready.`,
+      },
+    ]);
+  }, [fromPlan]);
+
+  useEffect(() => {
+    if (!projectChecked || fromPlan) return;
     if (initialPrompt) {
       // Show only the user's initial prompt in chat
       setMessages([{ role: 'user', content: initialPrompt }]);
@@ -1576,7 +1631,33 @@ if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackEl
         setElements(centerDesign(initialElements));
       }
     }
-  }, [initialPrompt, generatedElements]);
+  }, [initialPrompt, generatedElements, projectChecked, fromPlan]);
+
+  // Keep the project's canvas in step with the design, so Code (and a
+  // return trip from Code) sees exactly this state.
+  const savedCanvas = useRef('');
+  useEffect(() => {
+    if (!fromPlan || !elements.length) return undefined;
+    const t = setTimeout(() => {
+      // Only a real change to the design counts as a new version.
+      const json = JSON.stringify(elements);
+      if (json === savedCanvas.current) return;
+      const first = !savedCanvas.current && project?.canvas?.elements?.length && JSON.stringify(project.canvas.elements) === json;
+      savedCanvas.current = json;
+      if (first) return;
+      saveProject({ canvas: { elements, zoom, screens: canvasScreens(elements), updatedAt: Date.now() }, stage: 'canvas' });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [elements, zoom]);
+
+  const continueToCode = () => {
+    const unchanged = project?.canvas?.elements && JSON.stringify(project.canvas.elements) === JSON.stringify(elements);
+    saveProject({
+      canvas: unchanged ? { ...loadProject()?.canvas, zoom } : { elements, zoom, screens: canvasScreens(elements), updatedAt: Date.now() },
+      stage: 'code',
+    });
+    router.push('/code');
+  };
 
   // Auto-scroll chat
   useEffect(() => {
@@ -2957,6 +3038,16 @@ ${children.map(el => {
           className="flex absolute top-6 z-[3000] gap-3"
         >
           <div className="flex items-center gap-2">
+            {project?.plan && (
+              <button
+                onClick={() => setPlanOpen(true)}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-gray-900/80 border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
+                title="The Blueprint.io plan this canvas was built from"
+              >
+                <FileText size={16} />
+                <span className="text-xs font-medium">Blueprint</span>
+              </button>
+            )}
             <button
               onClick={() => setShowLivePreview(true)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-gray-900/80 border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
@@ -3012,17 +3103,32 @@ ${children.map(el => {
 
             <button
               onClick={() => setShowShareModal(true)}
-              className="flex items-center gap-2 px-4 py-2 font-semibold text-white transition-all rounded-xl shadow-lg"
-              style={{ background: 'var(--c-main)', boxShadow: '0 8px 24px -6px rgba(var(--c-main-rgb), 0.55)' }}
+              className="flex items-center gap-2 px-4 py-2 font-medium rounded-xl border bg-gray-900/80 border-white/10 text-gray-200 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
               title="Invite people to this project"
             >
               <Share2 size={17} />
               <span>Share</span>
             </button>
+
+            <button
+              onClick={continueToCode}
+              className="flex items-center gap-2 px-4 py-2 font-semibold text-black transition-all rounded-xl shadow-lg hover:brightness-110"
+              style={{ background: 'var(--c-main)', boxShadow: '0 8px 24px -6px rgba(var(--c-main-rgb), 0.55)' }}
+              title="Hand this design, the plan and your changes to the Code section"
+            >
+              <span>Continue to Code</span>
+              <ArrowRight size={17} />
+            </button>
           </div>
         </motion.div>
 
         <ShareModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} />
+        <PlanSheet
+          plan={project?.plan}
+          open={planOpen}
+          onClose={() => setPlanOpen(false)}
+          action={{ label: 'Continue to Code', onClick: continueToCode }}
+        />
 
         {/* Undo Toast */}
         <AnimatePresence>

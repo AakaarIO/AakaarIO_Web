@@ -210,6 +210,9 @@ export default function HomePage() {
   // /prompt-entry can prefill itself, same pattern lib/navState.js already
   // uses for the editor handoff. Empty prompt still navigates — prompt-entry
   // has its own input, this is just a head start.
+  // Build.io picks the prompt up and Blueprint.io starts its discovery
+  // from it — the first stage of Landing → Build.io → Blueprint.io →
+  // Canvas.io → Code.
   const handleStartWithAI = useCallback((promptText) => {
     if (promptText) setNavState('heroPrompt', { prompt: promptText });
     router.push('/prompt-entry');

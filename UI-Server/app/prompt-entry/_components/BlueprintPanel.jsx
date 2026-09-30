@@ -5,20 +5,21 @@
  * ----------------------------------------
  * Reads the description and explains what will be built, in plain words:
  *  1. Product type — what kind of product this is (marketplace, store, …).
- *  2. Follow-up questions — the Blueprint AI asks a few, one at a time;
- *     every answer updates the features, stack and plan.
+ *  2. Discovery — the Blueprint AI asks about the business, users,
+ *     features, flows, data, design, integrations and more, one question
+ *     at a time; then its final analysis produces the project plan.
  *  3. Overview — a short summary.
  *  4. Features — recommended for this type, adjusted by the answers.
  *  5. Tech stack — what those features need, with logos (SVG).
  *  6. Full blueprint — pages, data, API routes and database tables.
- *  7. Canva.io — opens the canvas editor with this blueprint.
+ *  7. Canvas.io — opens the canvas with the plan; locked until the plan
+ *     is ready.
  *
  * The Blueprint AI starts by itself once the description is written; until
- * it answers, a quick in-browser preview fills 1, 3–5. While a project is
- * being created, the panel shows step-by-step progress instead.
+ * it answers, a quick in-browser preview fills 1, 3–5.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import {
   ArrowUpRight,
@@ -35,9 +36,9 @@ import {
   Table2,
 } from 'lucide-react';
 import styles from '../prompt-entry.module.css';
-import { BUILD_STEPS, WRITING_TIPS } from './data';
+import { WRITING_TIPS } from './data';
 import { PRODUCT_TYPES, aiOverview, featuresFor, guessProductType, quickOverview, stackFor } from './blueprint';
-import FollowUpCard from './FollowUpCard';
+import DiscoveryChat from './DiscoveryChat';
 import { EASE, prefersReducedMotion, useIsoLayoutEffect } from './motion';
 
 const LIST_MAX = 8;
@@ -79,14 +80,13 @@ export default function BlueprintPanel({
   prompt,
   hasPrompt,
   loading,
-  step,
   blueprint,
   onOpenCanvas,
+  onViewPlan,
 }) {
   const bodyRef = useRef(null);
   const stackRef = useRef(null);
   const seenTech = useRef(new Set());
-  const barRef = useRef(null);
 
   // The last AI blueprint stays on screen while a newer one is being made.
   const ai = blueprint.data && !blueprint.stale ? blueprint.data : null;
@@ -98,7 +98,7 @@ export default function BlueprintPanel({
   const overview = ai ? aiOverview(ai, features) : quickOverview(type, sections, features, mode.id);
   const featuresRef = useRef(null);
   const seenFeatures = useRef(new Set());
-  const phase = loading ? 'progress' : !hasPrompt ? 'empty' : ai ? 'ai' : 'quick';
+  const phase = !hasPrompt ? 'empty' : ai ? 'ai' : 'quick';
 
   // New stack tiles pop in; tiles already shown stay put.
   useIsoLayoutEffect(() => {
@@ -146,17 +146,11 @@ export default function BlueprintPanel({
     );
   }, [phase]);
 
-  useEffect(() => {
-    if (!loading || !barRef.current) return;
-    gsap.to(barRef.current, {
-      scaleX: (step + 1) / BUILD_STEPS.length,
-      duration: prefersReducedMotion() ? 0 : 0.6,
-      ease: EASE.outQuart,
-    });
-  }, [loading, step]);
-
   let status;
-  if (loading) status = { state: 'busy', text: 'Building' };
+  if (blueprint.plan.status === 'analysing') status = { state: 'busy', text: 'Analysing your project…' };
+  else if (blueprint.plan.status === 'ready') status = { state: 'live', text: 'Plan ready' };
+  else if (blueprint.qStatus === 'ready' || blueprint.qStatus === 'loading') status = { state: 'live', text: 'Discovery in progress' };
+  else if (loading) status = { state: 'busy', text: 'Reading your request' };
   else if (blueprint.updating && !blueprint.stale) status = { state: 'busy', text: 'Updating the blueprint…' };
   else if (blueprint.status === 'loading') status = { state: 'busy', text: 'Analysing…' };
   else if (ai) status = { state: 'live', text: 'Blueprint AI' };
@@ -217,32 +211,6 @@ export default function BlueprintPanel({
       </span>
 
       <div ref={bodyRef} className={styles.bpBody}>
-        {phase === 'progress' && (
-          <div className={styles.progress} role="status" aria-live="polite" data-bp-block>
-            <div className={styles.progressBar}>
-              <span ref={barRef} />
-            </div>
-            <ol className={styles.progressSteps}>
-              {BUILD_STEPS.map((label, i) => {
-                const state = i < step ? 'done' : i === step ? 'active' : 'todo';
-                return (
-                  <li key={label} data-state={state}>
-                    <span className={styles.stepIcon} aria-hidden="true">
-                      {state === 'done' && <Check size={14} />}
-                      {state === 'active' && <span className={styles.miniSpinner} />}
-                      {state === 'todo' && <i />}
-                    </span>
-                    {label}
-                    <span className={styles.srOnly}>
-                      {state === 'done' ? ' (done)' : state === 'active' ? ' (in progress)' : ''}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-        )}
-
         {phase === 'empty' && (
           <>
             <p className={styles.planEmpty} data-bp-block>
@@ -279,8 +247,8 @@ export default function BlueprintPanel({
               </span>
             </section>
 
-            {/* 2. Follow-up questions */}
-            <FollowUpCard session={blueprint} disabled={loading} />
+            {/* 2. Discovery → analysis → plan */}
+            <DiscoveryChat session={blueprint} disabled={loading} onViewPlan={onViewPlan} />
 
             {/* 3. Overview */}
             <section className={styles.planBlock} aria-labelledby="bp-overview" data-bp-block>
@@ -346,44 +314,32 @@ export default function BlueprintPanel({
               </section>
             )}
 
-            {/* Blueprint AI — run it, or show the full blueprint */}
-            {!ai && (
+            {/* Discovery not started yet */}
+            {blueprint.qStatus === 'idle' && blueprint.plan.status === 'idle' && (
               <section className={styles.bpAnalyse} data-bp-block>
-                {blueprint.status === 'loading' && !blueprint.data ? (
+                {blueprint.status === 'loading' ? (
                   <div className={styles.bpAnalysing} role="status">
                     <span className={styles.miniSpinner} aria-hidden="true" />
                     <span>
-                      Analysing your idea…
-                      <small>Planning pages, data and API. This takes a few seconds.</small>
+                      Reading your idea…
+                      <small>Blueprint.io will ask a few questions before it plans anything.</small>
                     </span>
                   </div>
                 ) : (
                   <>
-                    {blueprint.status === 'error' && (
-                      <p className={styles.bpError} role="alert">
-                        {blueprint.error}
-                      </p>
-                    )}
-                    <button type="button" className={styles.bpAnalyseBtn} onClick={blueprint.analyse}>
-                      {blueprint.stale || blueprint.status === 'error' ? (
-                        <RefreshCw size={16} aria-hidden="true" />
-                      ) : (
-                        <Sparkles size={16} aria-hidden="true" />
-                      )}
-                      {blueprint.stale
-                        ? 'Update the blueprint'
-                        : blueprint.status === 'error'
-                          ? 'Try again'
-                          : 'Analyse with Blueprint AI'}
+                    <button type="button" className={styles.bpAnalyseBtn} onClick={blueprint.start}>
+                      <Sparkles size={16} aria-hidden="true" />
+                      Start Blueprint discovery
                     </button>
-                    <p className={styles.bpHint}>
-                      {blueprint.stale
-                        ? 'Your description changed since the last analysis.'
-                        : 'Gets the full plan: pages, data, API routes and database.'}
-                    </p>
+                    <p className={styles.bpHint}>Blueprint.io asks about your goals, users, data and design, then writes the full plan.</p>
                   </>
                 )}
               </section>
+            )}
+            {blueprint.status === 'error' && blueprint.qStatus !== 'idle' && (
+              <p className={styles.bpHint} data-bp-block>
+                Blueprint AI is offline, so the built-in questions are used. The plan still covers everything.
+              </p>
             )}
 
             {ai && (
@@ -444,17 +400,26 @@ export default function BlueprintPanel({
               </section>
             )}
 
-            {/* 7. Canva.io */}
+            {/* 7. Canvas.io — only once the plan is ready */}
             <section className={styles.bpCanvas} data-bp-block>
-              <button type="button" className={styles.bpCanvasBtn} onClick={onOpenCanvas} data-cursor="Open canvas">
+              <button
+                type="button"
+                className={styles.bpCanvasBtn}
+                onClick={onOpenCanvas}
+                disabled={blueprint.plan.status !== 'ready'}
+                data-cursor={blueprint.plan.status === 'ready' ? 'Open canvas' : undefined}
+              >
                 <span>
-                  Open in <Wordmark name="Canva" />
+                  Open <Wordmark name="Canvas" />
                 </span>
-                <ArrowUpRight size={18} aria-hidden="true" />
+                {blueprint.plan.status === 'ready' ? <ArrowUpRight size={18} aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />}
               </button>
               <p className={styles.bpHint}>
-                Opens the canvas editor{ai ? ' with this blueprint' : ''}
-                {template ? ` · ${template.name} template` : ''}.
+                {blueprint.plan.status === 'ready'
+                  ? `Opens the canvas with the ${blueprint.plan.data.name} plan${template ? ` · ${template.name} template` : ''}.`
+                  : blueprint.plan.status === 'stale'
+                    ? 'Your answers changed — update the plan to open the canvas.'
+                    : 'Unlocks once Blueprint.io has finished the plan.'}
               </p>
             </section>
           </>

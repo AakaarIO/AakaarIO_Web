@@ -80,14 +80,19 @@ export default function TargetCursor() {
       }
     };
 
-    const update = (x, y) => {
+    const update = (sx, sy) => {
+      // Screen px → the cursor's own px (the page may be CSS-zoomed).
+      const z = box.currentCSSZoom || 1;
+      const x = sx / z;
+      const y = sy / z;
       dotX(x);
       dotY(y);
       labX(x + 16);
       labY(y + 18);
 
       if (target) {
-        const r = target.getBoundingClientRect();
+        const b = target.getBoundingClientRect();
+        const r = { left: b.left / z, top: b.top / z, width: b.width / z, height: b.height / z };
         // Lean toward the pointer a little, so the lock feels magnetic.
         const lx = (x - (r.left + r.width / 2)) * 0.08;
         const ly = (y - (r.top + r.height / 2)) * 0.08;
@@ -113,7 +118,7 @@ export default function TargetCursor() {
       if (next !== target) {
         target = next;
         if (target) {
-          const r = target.getBoundingClientRect();
+          const r = { height: target.getBoundingClientRect().height / (box.currentCSSZoom || 1) };
           const disabled = target.matches(':disabled, [aria-disabled="true"]');
           gsap.to(box, { '--r': `${radiusOf(target, r.height + PAD * 2)}px`, opacity: disabled ? 0.35 : 1, duration: 0.3, ease: EASE.outQuart });
           gsap.to(dot, { scale: 0, duration: 0.2 });

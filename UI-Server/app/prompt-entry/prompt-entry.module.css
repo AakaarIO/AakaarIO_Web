@@ -959,6 +959,268 @@
 }
 
 /* ─── Follow-up questions (FollowUpCard) ─────────────────────────── */
+/* ─── Discovery chat (Blueprint.io) ──────────────────────────────────── */
+.dcCard {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--c-line-strong);
+  background: rgba(255, 255, 255, 0.035);
+}
+.dcHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.dcHead svg {
+  color: var(--c-accent);
+}
+.dcCoverage {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-ink);
+}
+.dcMeter {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.dcMeter span {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out-expo);
+}
+.dcThread {
+  max-height: 440px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 -4px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.dcPair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dcBubbleAi {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: 4px 12px 12px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--c-line);
+}
+.dcBubbleMe {
+  align-self: flex-end;
+  max-width: 88%;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px 4px 12px 12px;
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--c-ink-strong);
+}
+.dcUndo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--c-muted);
+  cursor: pointer;
+  opacity: 0.6;
+}
+.dcBubbleMe:hover .dcUndo {
+  opacity: 1;
+}
+.dcTopic {
+  display: block;
+  margin-bottom: 3px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-accent);
+}
+.dcQ {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--c-ink-strong);
+}
+.dcWhy {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.dcAsk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dcOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dcOption {
+  min-height: 38px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--c-ink);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-instant) var(--ease-out-quart),
+    border-color var(--dur-instant) var(--ease-out-quart);
+}
+.dcOption:hover:not(:disabled) {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+.dcOption[data-on='true'] {
+  border-color: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--c-ink-strong);
+}
+.dcOption:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dcArrow {
+  margin-left: auto;
+  color: var(--c-muted);
+}
+.dcCheck {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1.5px solid var(--c-line-strong);
+  color: var(--c-accent-ink);
+}
+.dcOption[data-on='true'] .dcCheck {
+  border-color: var(--c-accent);
+  background: var(--c-accent);
+}
+.dcContinue {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--accent-rgb), 0.5);
+  border-radius: var(--radius-md);
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--c-ink-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dcContinue:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.22);
+}
+.dcFinish {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-line);
+}
+.dcFinishBtn {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-ink-strong);
+  color: #000;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dcFinishBtn:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--c-subtle);
+  cursor: not-allowed;
+}
+.dcPlanName {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--c-ink-strong);
+}
+.dcStats {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.dcStats li {
+  padding: 8px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.dcStats b {
+  display: block;
+  font-size: 17px;
+  color: var(--c-ink-strong);
+}
+.dcPlanActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dcRecap summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--c-muted);
+  margin-bottom: 8px;
+}
+.bpCanvasBtn:disabled {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--c-subtle);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
 .fuCard {
   padding: 14px;
   display: flex;
@@ -2344,6 +2606,175 @@
   opacity: 0;
 }
 
+/* ─── Request hand-off (inside the description box, before the Builder) ─ */
+
+/* The box keeps its size; its contents give way to the card. */
+.composer[data-handoff='true'] {
+  border-color: transparent;
+  box-shadow: none;
+}
+.composer[data-handoff='true'] > :not([data-ho='card']) {
+  visibility: hidden;
+}
+.hoCard {
+  /* Works on the landing page too, which doesn't define this page's tokens. */
+  --ho-accent: var(--c-accent, var(--c-main, #FF6B00));
+  --ho-accent-dark: var(--c-accent-dark, var(--c-dark, #FF5500));
+  --ho-rgb: var(--accent-rgb, var(--c-main-rgb, 255, 107, 0));
+  --ho-mono: var(--font-mono, var(--font-geist-mono, ui-monospace, SFMono-Regular, Menlo, monospace));
+
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 30px;
+  border: 1.5px solid var(--ho-accent);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 140% at 50% -40%, rgba(120, 140, 170, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(20, 24, 34, 0.82), rgba(9, 11, 16, 0.9));
+  box-shadow:
+    0 0 0 6px rgba(var(--ho-rgb), 0.08),
+    0 0 44px -6px rgba(var(--ho-rgb), 0.45),
+    0 40px 100px rgba(0, 0, 0, 0.7),
+    inset 0 1px 1px rgba(255, 255, 255, 0.08);
+  animation: hoGlow 2.4s ease-in-out infinite;
+}
+@keyframes hoGlow {
+  50% {
+    box-shadow:
+      0 0 0 8px rgba(var(--ho-rgb), 0.12),
+      0 0 64px -4px rgba(var(--ho-rgb), 0.6),
+      0 40px 100px rgba(0, 0, 0, 0.7),
+      inset 0 1px 1px rgba(255, 255, 255, 0.08);
+  }
+}
+.hoLabel {
+  margin: 0;
+  font-family: var(--ho-mono);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ho-accent);
+}
+.hoChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hoChip {
+  padding: 7px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.06);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #FFFFFF;
+}
+.hoStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  color: #FFFFFF;
+}
+.hoPhase {
+  font-family: var(--ho-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hoTrack {
+  position: relative;
+  flex: 0 1 292px;
+  height: 5px;
+  margin-left: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.hoFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ho-accent-dark), var(--ho-accent));
+  box-shadow: 0 0 10px rgba(var(--ho-rgb), 0.7);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+/* Bare: sits inside a box that already has its own border (landing hero). */
+.hoBare {
+  inset: 0;
+  padding: inherit;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+  border-radius: inherit;
+  justify-content: flex-start;
+}
+.hoBare .hoLabel {
+  font-size: 11px;
+}
+.hoBare .hoChips {
+  gap: 7px;
+  margin-top: 9px;
+}
+.hoBare .hoChip {
+  padding: 4px 11px;
+  font-size: 12.5px;
+}
+.hoBare .hoStatus {
+  gap: 9px;
+  margin-top: 11px;
+}
+.hoBare .hoPhase {
+  font-size: 11px;
+}
+.hoBare .hoTrack {
+  flex-basis: 200px;
+  height: 4px;
+}
+.hoBare svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 640px) {
+  .hoCard:not(.hoBare) {
+    padding: 16px 18px;
+  }
+  .hoChip {
+    padding: 7px 13px;
+    font-size: 15px;
+  }
+  .hoStatus {
+    flex-wrap: wrap;
+  }
+  .hoPhase {
+    font-size: 12px;
+    letter-spacing: 0.16em;
+  }
+  .hoTrack {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hoCard {
+    animation: none;
+  }
+}
+
 /* ─── Footer ─────────────────────────────────────────────────────────── */
 
 .footer {
@@ -2523,9 +2954,28 @@
   }
 }
 
+/* ─── Scale ─────────────────────────────────────────────────────────────
+   Same as Code: on desktop screens the page is drawn at 75% — the look it
+   has at 75% browser zoom — with full-height panels corrected for the zoom
+   (100vh inside a zoomed box is scaled too). Breakpoints below are in real
+   screen pixels; the 1280px layout breakpoint falls under 1024px here. */
+@media (min-width: 1024px) {
+  .root {
+    zoom: 0.75;
+    min-height: calc(100vh / 0.75);
+  }
+  .shell {
+    min-height: calc(100vh / 0.75 - var(--header-h));
+  }
+  .side,
+  .plan {
+    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+  }
+}
+
 /* ─── Responsive ─────────────────────────────────────────────────────── */
 
-@media (max-width: 1279px) {
+@media (max-width: 1023px) {
   .shell {
     grid-template-columns: var(--side-w, 280px) minmax(0, 1fr);
     grid-template-rows: auto;

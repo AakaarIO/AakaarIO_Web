@@ -63,11 +63,14 @@ export default function FloatingMenu({ anchorRef, menuRef, placement, onClose, c
     const anchor = anchorRef.current;
     const menu = menuRef.current;
     if (!anchor || !menu) return;
-    const r = anchor.getBoundingClientRect();
+    // Work in the menu's own px: the page may be CSS-zoomed on desktop.
+    const z = menu.currentCSSZoom || 1;
+    const b = anchor.getBoundingClientRect();
+    const r = { left: b.left / z, top: b.top / z, right: b.right / z, bottom: b.bottom / z };
     const w = menu.offsetWidth;
     const h = menu.offsetHeight;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vw = window.innerWidth / z;
+    const vh = window.innerHeight / z;
     let left;
     let top;
     if (placement === 'right') {

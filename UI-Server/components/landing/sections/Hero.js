@@ -1,6 +1,8 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { Reveal } from '../ui/Reveal';
 import TrustedLogos from './TrustedLogos';
+import RequestHandoff, { requestChips } from '@/app/prompt-entry/_components/RequestHandoff';
+import { featuresFor, guessProductType } from '@/app/prompt-entry/_components/blueprint';
 
 // Clean plate (no text baked in) + the dashboard as its own transparent
 // asset, so every piece of UI here is a real component again: the badge,
@@ -12,12 +14,55 @@ import TrustedLogos from './TrustedLogos';
 const BG = '/assets/hero-space-bg.jpg';
 const DASHBOARD = '/assets/dashboard-preview.webp';
 
+const reducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The box zooms toward the viewer and fades, then the next page opens.
+function playBoxExit(box, go) {
+  if (!box || reducedMotion()) {
+    go();
+    return;
+  }
+  const zoom = box.animate(
+    [
+      { transform: 'scale(1.025)', opacity: 1 },
+      { transform: 'scale(1.25)', opacity: 0 },
+    ],
+    { duration: 450, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' }
+  );
+  // A hidden tab pauses animations; go anyway after a moment.
+  let gone = false;
+  const once = () => {
+    if (gone) return;
+    gone = true;
+    go();
+  };
+  zoom.onfinish = once;
+  setTimeout(once, 900);
+}
+
 const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
   const inputRef = useRef(null);
+  const boxRef = useRef(null);
+  const sentRef = useRef('');
+  const [chips, setChips] = useState(null);
 
+  // An empty box goes straight to Build.io; a written request plays the
+  // "User request" read-back in the box, then opens Build.io with it.
   const submit = () => {
-    onStartWithAI(inputRef.current ? inputRef.current.value.trim() : '');
+    if (chips) return;
+    const text = inputRef.current ? inputRef.current.value.trim() : '';
+    if (!text) {
+      onStartWithAI('');
+      return;
+    }
+    sentRef.current = text;
+    inputRef.current?.blur();
+    const type = guessProductType(text, 'fullstack');
+    setChips(requestChips({ prompt: text, template: null, type, features: featuresFor(type, []) }));
   };
+
+  const finish = () => playBoxExit(boxRef.current, () => onStartWithAI(sentRef.current));
 
   const iconBtn = (label, path) => (
     <button type="button" className="prompt-v2-icon-btn" title={label} aria-label={label}>
@@ -130,8 +175,11 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           }}
         >
           <div
+            ref={boxRef}
             className="prompt-v2 prompt-v2--lit"
+            data-handoff={chips ? 'true' : undefined}
             style={{
+              position: 'relative',
               borderRadius: isMobile ? 15 : 16,
               padding: isMobile ? '14px 13px 11px' : 'min(15px, 2.2vh) min(18px, 1.4vw) min(12px, 1.8vh)',
               textAlign: 'left',
@@ -142,6 +190,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               className="prompt-v2-input"
               rows={isMobile ? 2 : 1}
               placeholder="Describe what you want to build..."
+              readOnly={!!chips}
               aria-label="Describe what you want to build"
               style={{ fontSize: isMobile ? 13.5 : 'clamp(12.5px, min(0.95vw, 1.7vh), 15px)', height: isMobile ? 38 : 'min(26px, 3.9vh)' }}
               onKeyDown={(e) => {
@@ -188,6 +237,8 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
                 </svg>
               </button>
             </div>
+
+            {chips && <RequestHandoff bare chips={chips} onDone={finish} />}
           </div>
         </Reveal>
 

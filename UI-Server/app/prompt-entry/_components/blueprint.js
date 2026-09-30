@@ -17,7 +17,7 @@
  * backend's base stack plus whatever those features need.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiAuth0,
   SiChartdotjs,
@@ -70,6 +70,8 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import { MIN_TOPICS_TO_PLAN, applicableTopics, discoveryContext, nextBuiltinQuestion, nextTopic } from './discovery';
+import { buildPlan } from './plan';
 
 // ─── Product types ──────────────────────────────────────────────────
 // Keys match the Blueprint Agent's SystemType enum, plus CONTENT_SITE for
@@ -331,124 +333,6 @@ export function withAnswers(prompt, answers) {
   return `${text}\n\nMore details:\n${useful.map((a) => `- ${a.question} ${a.answer}`).join('\n')}`;
 }
 
-// ─── Follow-up questions ────────────────────────────────────────────
-// Used when the agent's /followups endpoint is unreachable, so the flow
-// still works. Same shape as the API returns.
-const Q = (id, question, why, options) => ({
-  id,
-  question,
-  why,
-  allow_custom: true,
-  options: options.map(([label, on = [], off = []]) => ({ label, features_on: on, features_off: off })),
-});
-
-const COMMON_QUESTIONS = {
-  audience: Q('audience', 'Who will use it most?', 'Shapes the tone, layout and what comes first.', [
-    ['The general public'],
-    ['My customers or clients'],
-    ['My team or staff', ['roles_permissions']],
-  ]),
-  accounts: Q('accounts', 'Do people need to sign in?', 'Decides whether we add accounts and profiles.', [
-    ['Yes, with email', ['user_accounts']],
-    ['Yes, with Google too', ['user_accounts', 'social_login']],
-    ['No sign-in needed', [], ['user_accounts', 'social_login', 'roles_permissions']],
-  ]),
-  payments: Q('payments', 'Will people pay inside the app?', 'Adds checkout, receipts and payouts if needed.', [
-    ['Yes, one-off payments', ['payments']],
-    ['Yes, monthly plans', ['subscriptions', 'payments']],
-    ['No payments', [], ['payments', 'subscriptions']],
-  ]),
-  languages: Q('languages', 'Should it work in more than one language?', 'Adds a language switcher and translations.', [
-    ['Just one language', [], ['multi_language']],
-    ['Yes, a few languages', ['multi_language']],
-  ]),
-  notifications: Q('notifications', 'How should people hear about updates?', 'Decides which alerts we build.', [
-    ['By email', ['email', 'notifications']],
-    ['Live, inside the app', ['realtime_updates', 'notifications']],
-    ['No alerts needed', [], ['notifications']],
-  ]),
-};
-
-const TYPE_QUESTIONS = {
-  MARKETPLACE: [
-    Q('sellers', 'Who can sell or list things?', 'Decides seller sign-up and approval.', [
-      ['Anyone can sign up', ['user_accounts']],
-      ['Only people I approve', ['roles_permissions', 'admin_dashboard']],
-    ]),
-    Q('buyer_seller_chat', 'Should buyers and sellers message each other?', 'Adds in-app chat between people.', [
-      ['Yes, in-app chat', ['messaging', 'realtime_updates']],
-      ['No, keep it simple', [], ['messaging']],
-    ]),
-  ],
-  E_COMMERCE: [
-    Q('delivery', 'How do customers get their order?', 'Adds shipping options and tracking if needed.', [
-      ['I ship it to them', ['shipping']],
-      ['They pick it up', [], ['shipping']],
-      ['It’s digital', [], ['shipping', 'inventory']],
-    ]),
-  ],
-  BOOKING_SYSTEM: [
-    Q('booking_payment', 'Do people pay when they book?', 'Adds deposits or full payment at booking.', [
-      ['Yes, pay to book', ['payments']],
-      ['No, pay later', [], ['payments']],
-    ]),
-    Q('reminders', 'Should we send booking reminders?', 'Adds reminder emails before appointments.', [
-      ['Yes, email reminders', ['email', 'notifications']],
-      ['No reminders', [], ['notifications']],
-    ]),
-  ],
-  SAAS_DASHBOARD: [
-    Q('teams', 'Will teams share one account?', 'Adds team invites and roles.', [
-      ['Yes, teams with roles', ['roles_permissions']],
-      ['No, one person each', [], ['roles_permissions']],
-    ]),
-  ],
-  SOCIAL_PLATFORM: [
-    Q('posts', 'What will people share?', 'Decides uploads and what a post looks like.', [
-      ['Text posts', []],
-      ['Photos and videos', ['file_uploads']],
-      ['Links and articles', ['blog_cms']],
-    ]),
-  ],
-  LOGISTICS: [
-    Q('tracking', 'Should customers track deliveries live?', 'Adds a live map for customers.', [
-      ['Yes, on a live map', ['maps', 'realtime_updates']],
-      ['Status updates are enough', ['notifications'], ['realtime_updates']],
-    ]),
-  ],
-  CONTENT_SITE: [
-    Q('updates', 'Will you post news or articles?', 'Adds a blog you can update yourself.', [
-      ['Yes, regularly', ['blog_cms', 'seo']],
-      ['No, it stays the same', [], ['blog_cms']],
-    ]),
-    Q('contact', 'How should visitors reach you?', 'Adds the right contact options.', [
-      ['A contact form', ['contact_form']],
-      ['Book a call or visit', ['calendar_booking']],
-      ['Just show my details', [], ['contact_form']],
-    ]),
-  ],
-};
-
-function fallbackQuestions(type, answeredIds, limit = 4) {
-  const pool = [
-    ...(TYPE_QUESTIONS[type] || []),
-    COMMON_QUESTIONS.audience,
-    ...(type === 'CONTENT_SITE' ? [] : [COMMON_QUESTIONS.accounts]),
-    ...(['MARKETPLACE', 'E_COMMERCE', 'SAAS_DASHBOARD'].includes(type) ? [] : [COMMON_QUESTIONS.payments]),
-    COMMON_QUESTIONS.notifications,
-    COMMON_QUESTIONS.languages,
-  ];
-  const seen = new Set(answeredIds);
-  const out = [];
-  for (const q of pool) {
-    if (seen.has(q.id)) continue;
-    seen.add(q.id);
-    out.push(q);
-    if (out.length === limit) break;
-  }
-  return out;
-}
-
 // ─── Blueprint Agent calls ──────────────────────────────────────────
 const API_BASE = () => process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
 const BLUEPRINT_PATH = process.env.NEXT_PUBLIC_API_BLUEPRINT || '/api/v1/app/blueprint/generate';
@@ -502,31 +386,74 @@ function friendlyAgentError(err) {
 const AUTO_MIN_CHARS = 30;
 const AUTO_DELAY_MS = 1800;
 
+const SERVER_FEATURES = ['user_accounts', 'payments', 'subscriptions', 'messaging', 'realtime_updates'];
+
+// The final analysis shows its steps for at least this long, so the plan
+// never appears to come from nowhere.
+export const PLAN_STEPS = ['Reading your answers', 'Mapping requirements', 'Designing the architecture', 'Planning the roadmap'];
+const PLAN_MIN_MS = 2600;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// One answer to a discovery question. Multi-choice answers switch on what
+// was picked and switch off what was offered but left out.
+function makeAnswer(question, option, customText, picked) {
+  const base = { id: question.id, topic: question.topic, question: question.question, source: question.source };
+  if (customText) return { ...base, answer: customText.trim(), values: [], custom: true, features_on: [], features_off: [] };
+  if (picked) {
+    const chosen = question.options.filter((o) => picked.includes(o.label));
+    const on = [...new Set(chosen.flatMap((o) => o.features_on))];
+    const off = [
+      ...new Set(
+        question.options
+          .filter((o) => !picked.includes(o.label))
+          .flatMap((o) => o.features_on)
+          .filter((f) => !on.includes(f))
+      ),
+    ];
+    return {
+      ...base,
+      answer: chosen.length ? chosen.map((o) => o.label).join(', ') : 'None of these',
+      values: chosen.map((o) => o.value || o.label),
+      features_on: on,
+      features_off: off,
+    };
+  }
+  return {
+    ...base,
+    answer: option.label,
+    values: [option.value || option.label],
+    features_on: option.features_on || [],
+    features_off: option.features_off || [],
+  };
+}
+
 /**
- * useBlueprintSession(prompt, mode)
+ * useBlueprintSession(prompt, mode, template)
  * ----------------------------------------
  * The whole Blueprint.io conversation:
- *  1. Auto-analyse once the description is written (or on demand).
- *  2. Fetch follow-up questions (agent, or a built-in set if unreachable).
- *  3. After each answer, update features instantly and re-run the agent
- *     in the background with the answers included.
- *
- * Returns blueprint state (status, data, error, stale, updating), the
- * question flow (questions, index, current, qStatus, answers) and actions
- * (analyse, answer, skip, removeAnswer, askMore).
+ *  1. Analyse once the description is written (or on demand).
+ *  2. Discovery — one question at a time across the architect's topics
+ *     (business, users, features, flows, auth, roles, data, frontend,
+ *     design, integrations, backend, technical, goals, scale, deployment,
+ *     constraints). The Blueprint Agent writes each question when the API
+ *     is up; the built-in engine otherwise. Features update per answer.
+ *  3. Final analysis — re-runs the agent with every answer, then builds the
+ *     structured plan. Only a ready plan unlocks Canvas.io.
  */
-export function useBlueprintSession(prompt, mode) {
+export function useBlueprintSession(prompt, mode, template = null) {
   const [bp, setBp] = useState({ status: 'idle', data: null, error: '', forPrompt: '' });
-  const [questions, setQuestions] = useState([]);
-  const [index, setIndex] = useState(0);
+  const [current, setCurrent] = useState(null);
   const [qStatus, setQStatus] = useState('idle'); // idle | loading | ready | done
-  const [qSource, setQSource] = useState(null); // 'agent' | 'builtin'
   const [answers, setAnswers] = useState([]);
+  const [skipped, setSkipped] = useState([]);
+  const [plan, setPlan] = useState({ status: 'idle', data: null, step: 0 }); // idle | analysing | ready | stale
   const bpCtrl = useRef(null);
   const qCtrl = useRef(null);
   const autoRan = useRef(false);
-  const latest = useRef({ prompt, answers, bp, mode });
-  latest.current = { prompt, answers, bp, mode };
+  const agentAsks = useRef(null); // null = untried, false = unreachable
+  const latest = useRef({});
+  latest.current = { ...latest.current, prompt, answers, skipped, bp, mode, template, current };
   const qStatusRef = useRef(qStatus);
   qStatusRef.current = qStatus;
 
@@ -538,69 +465,83 @@ export function useBlueprintSession(prompt, mode) {
     []
   );
 
-  const fetchQuestions = useCallback(async (data, answered) => {
-    const { prompt: text, mode: m } = latest.current;
-    const type = data ? data.type : guessProductType(text, m);
+  // ─── Discovery: pick and ask the next question ─────────────────────
+  const askNext = useCallback(async (answered, skippedTopics) => {
+    const { bp: b, prompt: text, mode: m } = latest.current;
+    const type = b.data ? b.data.type : guessProductType(text, m);
+    const ctx = discoveryContext({ prompt: text, mode: m, type, answers: answered });
+    const covered = new Set([...answered.map((a) => a.topic), ...skippedTopics]);
+    const topic = nextTopic(ctx, covered);
+    if (!topic) {
+      setCurrent(null);
+      setQStatus('done');
+      return;
+    }
     qCtrl.current?.abort();
     const ctrl = new AbortController();
     qCtrl.current = ctrl;
     setQStatus('loading');
-    let next;
-    try {
-      const body = await postJSON(
-        FOLLOWUPS_PATH,
-        {
-          description: withAnswers(text, answered),
-          system_type: type,
-          entities: data ? data.entities.map((e) => e.name) : [],
-          answered: answered.map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
-          limit: 4,
-        },
-        ctrl.signal
-      );
-      next = Array.isArray(body?.questions) ? body.questions : [];
-      setQSource('agent');
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      console.warn('[blueprint] follow-up questions unavailable, using built-in set:', err.body || err);
-      next = null;
+
+    let q = null;
+    if (agentAsks.current !== false) {
+      try {
+        const body = await postJSON(
+          FOLLOWUPS_PATH,
+          {
+            description: withAnswers(text, answered),
+            system_type: type,
+            entities: b.data ? b.data.entities.map((e) => e.name) : [],
+            answered: answered.map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
+            focus_topics: [topic],
+            limit: 1,
+          },
+          ctrl.signal
+        );
+        const first = Array.isArray(body?.questions) ? body.questions[0] : null;
+        if (first) {
+          q = { ...first, id: topic, topic, source: 'agent' };
+          agentAsks.current = true;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        console.warn('[blueprint] agent questions unavailable, using the built-in engine:', err.body || err);
+        agentAsks.current = false;
+      }
     }
-    if (!next || !next.length) {
-      next = fallbackQuestions(type, answered.map((a) => a.id));
-      setQSource('builtin');
-    }
-    setQuestions(next);
-    setIndex(0);
-    setQStatus(next.length ? 'ready' : 'done');
+    if (!q) q = nextBuiltinQuestion(ctx, covered);
+    setCurrent(q);
+    setQStatus(q ? 'ready' : 'done');
   }, []);
 
   const analyse = useCallback(
     async (answersOverride) => {
-      const { prompt: text, answers: current } = latest.current;
+      const { prompt: text, answers: currentAnswers } = latest.current;
       const base = text.trim();
-      if (!base) return;
-      const used = answersOverride || current;
+      if (!base) return null;
+      const used = answersOverride || currentAnswers;
       bpCtrl.current?.abort();
       const ctrl = new AbortController();
       bpCtrl.current = ctrl;
       setBp((s) => ({ ...s, status: 'loading', error: '' }));
+      let data = null;
       try {
         const body = await postJSON(BLUEPRINT_PATH, { description: withAnswers(base, used) }, ctrl.signal);
         if (!body?.blueprint) throw Object.assign(new Error('agent'), { status: 500, body });
-        const data = normalise(body);
-        setBp({ status: 'done', data, error: '', forPrompt: base });
-        // First analysis of this description → start the questions.
-        if (!answersOverride && qStatusRef.current === 'idle') fetchQuestions(data, used);
+        data = normalise(body);
+        const next = { status: 'done', data, error: '', forPrompt: base };
+        setBp(next);
+        latest.current.bp = next;
       } catch (err) {
-        if (err.name === 'AbortError') return;
+        if (err.name === 'AbortError') return null;
         // A warning, not an error: an offline API is an expected state.
         console.warn('[blueprint] analysis failed:', err.body || err);
         setBp((s) => ({ ...s, status: 'error', error: friendlyAgentError(err) }));
-        // Keep the conversation going even without the agent.
-        if (qStatusRef.current === 'idle') fetchQuestions(null, used);
       }
+      // First analysis of this description → start the discovery.
+      if (!answersOverride && qStatusRef.current === 'idle') askNext(used, latest.current.skipped);
+      return data;
     },
-    [fetchQuestions]
+    [askNext]
   );
 
   // 1. Auto-start once, after the person pauses on a real description.
@@ -620,55 +561,99 @@ export function useBlueprintSession(prompt, mode) {
     qCtrl.current?.abort();
     autoRan.current = false;
     setBp({ status: 'idle', data: null, error: '', forPrompt: '' });
-    setQuestions([]);
-    setIndex(0);
+    setCurrent(null);
     setQStatus('idle');
-    setQSource(null);
     setAnswers([]);
+    setSkipped([]);
+    setPlan({ status: 'idle', data: null, step: 0 });
   }, [prompt]);
 
-  const advance = useCallback(() => {
-    setIndex((i) => {
-      const next = i + 1;
-      if (next >= questions.length) setQStatus('done');
-      return next;
-    });
-  }, [questions.length]);
+  // Anything that changes the answers makes a finished plan out of date.
+  const markStale = () => setPlan((p) => (p.status === 'ready' ? { ...p, status: 'stale' } : p));
 
-  // 3. Each answer: record it, move on, and refresh the blueprint.
+  // 2. Each answer: record it and move on to the next topic.
   const answer = useCallback(
-    (question, option, customText) => {
-      const entry = {
-        id: question.id,
-        question: question.question,
-        answer: customText ? customText.trim() : option.label,
-        custom: !!customText,
-        features_on: option?.features_on || [],
-        features_off: option?.features_off || [],
-      };
-      const next = [...latest.current.answers.filter((a) => a.id !== entry.id), entry];
+    (question, option, customText, picked) => {
+      const entry = makeAnswer(question, option, customText, picked);
+      const next = [...latest.current.answers.filter((a) => a.topic !== entry.topic), entry];
       setAnswers(next);
-      advance();
+      markStale();
       autoRan.current = true;
-      analyse(next);
+      askNext(next, latest.current.skipped);
     },
-    [advance, analyse]
+    [askNext]
   );
 
-  const skip = useCallback(() => advance(), [advance]);
+  const skip = useCallback(() => {
+    const topic = latest.current.current?.topic;
+    const nextSkipped = topic ? [...latest.current.skipped, topic] : latest.current.skipped;
+    setSkipped(nextSkipped);
+    askNext(latest.current.answers, nextSkipped);
+  }, [askNext]);
 
   const removeAnswer = useCallback(
-    (id) => {
-      const next = latest.current.answers.filter((a) => a.id !== id);
+    (topic) => {
+      const next = latest.current.answers.filter((a) => a.topic !== topic);
       setAnswers(next);
-      analyse(next);
+      markStale();
+      if (qStatusRef.current === 'done') askNext(next, latest.current.skipped);
     },
-    [analyse]
+    [askNext]
   );
 
+  // Bring back the skipped topics.
   const askMore = useCallback(() => {
-    fetchQuestions(latest.current.bp.data, latest.current.answers);
-  }, [fetchQuestions]);
+    setSkipped([]);
+    askNext(latest.current.answers, []);
+  }, [askNext]);
+
+  // Starts the discovery now (the description was sent before the
+  // auto-start kicked in).
+  const start = useCallback(() => {
+    autoRan.current = true;
+    if (qStatusRef.current === 'idle') analyse();
+  }, [analyse]);
+
+  // Coming back to Build.io from Canvas.io or Code: pick the conversation
+  // and the plan up where they were.
+  const restore = useCallback((saved) => {
+    if (!saved?.answers?.length && !saved?.plan) return;
+    autoRan.current = true;
+    setAnswers((saved.answers || []).map((x) => ({ features_on: [], features_off: [], values: [], ...x, id: x.topic })));
+    setQStatus('done');
+    if (saved.plan) setPlan({ status: 'ready', data: saved.plan, step: PLAN_STEPS.length });
+  }, []);
+
+  // 3. Final analysis → plan.
+  const finish = useCallback(async () => {
+    const { answers: used, mode: m, template: tpl, prompt: text } = latest.current;
+    qCtrl.current?.abort();
+    setPlan({ status: 'analysing', data: null, step: 0 });
+    const started = Date.now();
+    const stepper = setInterval(
+      () => setPlan((p) => (p.status === 'analysing' ? { ...p, step: Math.min(p.step + 1, PLAN_STEPS.length - 1) } : p)),
+      PLAN_MIN_MS / PLAN_STEPS.length
+    );
+    const fresh = await analyse(used);
+    const prev = latest.current.bp;
+    const ai = fresh || (prev.data && prev.forPrompt === text.trim() ? prev.data : null);
+    const wait = PLAN_MIN_MS - (Date.now() - started);
+    if (wait > 0) await sleep(wait);
+    clearInterval(stepper);
+    const type = ai ? ai.type : guessProductType(text, m);
+    const features = featuresFor(type, used);
+    // Sign-in, payments or live updates need a server even when "Website"
+    // was picked; the plan then covers the backend too.
+    const needsServer = features.some((f) => SERVER_FEATURES.includes(f.id));
+    const planMode = m === 'frontend' && needsServer ? 'fullstack' : m;
+    const data = buildPlan({ prompt: text, mode: planMode, type, template: tpl, answers: used, features, stack: stackFor(planMode, features), ai });
+    setPlan({ status: 'ready', data, step: PLAN_STEPS.length });
+  }, [analyse]);
+
+  const type = bp.data ? bp.data.type : guessProductType(prompt, mode);
+  const ctx = useMemo(() => discoveryContext({ prompt, mode, type, answers }), [prompt, mode, type, answers]);
+  const applicable = useMemo(() => applicableTopics(ctx), [ctx]);
+  const coveredTopics = answers.map((a) => a.topic).filter((t) => applicable.includes(t));
 
   const stale = bp.data != null && bp.forPrompt !== prompt.trim();
   return {
@@ -678,16 +663,21 @@ export function useBlueprintSession(prompt, mode) {
     stale,
     updating: bp.status === 'loading' && bp.data != null,
     analyse: () => analyse(),
-    questions,
-    index,
-    current: qStatus === 'ready' ? questions[index] : null,
+    start,
+    restore,
+    current: qStatus === 'ready' ? current : null,
     qStatus,
-    qSource,
+    qSource: current?.source || null,
     answers,
+    skipped,
     answer,
     skip,
     removeAnswer,
     askMore,
+    coverage: { covered: coveredTopics.length, total: applicable.length, topics: applicable },
+    canFinish: answers.length >= MIN_TOPICS_TO_PLAN || qStatus === 'done',
+    finish,
+    plan,
     fullPrompt: withAnswers(prompt, answers),
   };
 }

@@ -113,6 +113,9 @@ class FollowupRequest(BaseModel):
     system_type: Optional[str] = None
     entities: list[str] = Field(default_factory=list)
     answered: list[AnsweredQuestion] = Field(default_factory=list)
+    # Discovery topics to ask about next, most important first (e.g.
+    # ["auth"], ["database", "roles"]). Empty = the agent picks.
+    focus_topics: list[str] = Field(default_factory=list)
     limit: int = Field(default=4, ge=1, le=5)
     user_id: Optional[str] = "anonymous"
 
@@ -137,6 +140,7 @@ async def blueprint_followups(body: FollowupRequest):
             system_type=body.system_type or "",
             entities=body.entities,
             answered=[a.model_dump() for a in body.answered],
+            focus_topics=body.focus_topics,
             limit=body.limit,
             user_id=body.user_id,
         )
