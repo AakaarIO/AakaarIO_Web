@@ -30,37 +30,18 @@
   box-sizing: border-box;
 }
 
-/* Soft orange light pooling behind the mascots, dark at the top. */
-/* The studio background image: dark top, orange glow, a glowing curved
-   horizon and a shiny floor. Sized so the horizon sits just behind the
-   mascots' feet on any screen shape. */
+/* The room the mascots live in (sofas, desk, the glowing floor ring).
+   Cover-fitted and centred: the 3D layer (components/mascots/stage.js)
+   assumes exactly this fit, so the mascots stand on the picture's floor —
+   keep the two in step. */
 .backdrop {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: #0b0807 url('/assets/login-bg.webp') no-repeat center 40% / max(100vw, calc(115vh * 1.777)) auto;
-}
-/* Tones the shiny floor down: a soft dark wash over the lower part. */
-.backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 78%, rgba(8, 5, 4, 0.35) 86%, rgba(8, 5, 4, 0.6) 100%);
+  background: #140a06 url('/assets/login-room.webp') no-repeat center / cover;
 }
 
 /* The 3D layer: above the page, never in the way of a click. */
-.stage {
-  position: fixed;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.9s ease;
-}
-.stage[data-ready='true'] {
-  opacity: 1;
-}
-
 .main {
   position: relative;
   z-index: 2;
@@ -71,6 +52,15 @@
   justify-content: center;
   /* the bottom band belongs to the mascots; logo + card centre above it */
   padding: 16px 16px 27dvh;
+}
+/* Wide screens: the card hangs in front of the window (38% across the
+   picture) so the desk, the chair and the sofas stay in view for the
+   mascots. The picture is max(100vw, 177.7vh) wide, centred. */
+@media (min-width: 1024px) {
+  .main {
+    justify-content: flex-start;
+    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 186px));
+  }
 }
 /* The card sits in the exact centre; the logo hangs just above it. */
 .center {
@@ -427,7 +417,68 @@
   .socialBtn[data-touched='true'] {
     animation: none;
   }
-  .stage {
-    transition: none;
-  }
+}
+
+/* ── Sign-up extras (password strength, hint, terms) ── */
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.strengthBars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.strengthBars span {
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.25s ease;
+}
+.strengthBars span[data-on='weak'] { background: #ff6369; }
+.strengthBars span[data-on='medium'] { background: #ffb547; }
+.strengthBars span[data-on='strong'] { background: var(--accent); }
+.strengthBars span[data-on='great'] { background: #36d98b; }
+.strengthLabel {
+  min-width: 70px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--subtle);
+}
+.hint {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--subtle);
+  cursor: pointer;
+}
+.terms input {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.terms a {
+  color: var(--accent-light);
+  text-decoration: none;
+}
+.terms a:hover {
+  text-decoration: underline;
+}
+.terms[data-invalid='true'] {
+  color: #ff8a8f;
 }

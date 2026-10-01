@@ -8,7 +8,10 @@
  * mascots react to it:
  *   email focus / typing  → they stop, turn and watch the field
  *   password focus        → they close their eyes and look away
- *   Continue with Google  → one of them walks over to check the button
+ *   Continue with Google  → the nearest free mascot walks to the card and
+ *   / GitHub                presents that provider's logo card from its pocket
+ *   sign-in error         → the nearest one or two look confused
+ *   signed in             → everyone celebrates briefly, then we redirect
  *
  * Email sign-in posts to NEXT_PUBLIC_API_USER_LOGIN as before. Google and
  * GitHub redirect to NEXT_PUBLIC_API_GOOGLE_AUTH / _GITHUB_AUTH when set.
@@ -19,8 +22,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
-import MascotStage from '@/components/login/MascotStage';
+import { MascotScene } from '@/components/mascots';
 import styles from '@/components/login/login.module.css';
+import { caretRect, rectOf } from '@/components/login/authDom';
 
 function GithubMark() {
   return (
@@ -44,25 +48,6 @@ function GoogleG() {
   );
 }
 
-// Where the caret is in an input, in screen px (for the mascots' eyes).
-function caretRect(input) {
-  const r = input.getBoundingClientRect();
-  const cs = getComputedStyle(input);
-  const canvas = caretRect.canvas || (caretRect.canvas = document.createElement('canvas'));
-  const ctx = canvas.getContext('2d');
-  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const text = input.type === 'password' ? '•'.repeat(input.value.length) : input.value.slice(0, input.selectionStart ?? input.value.length);
-  const pad = parseFloat(cs.paddingLeft) || 0;
-  const x = r.left + Math.min(pad + ctx.measureText(text).width, r.width - 12);
-  return { x, y: r.top + r.height / 2, w: 0, h: 0 };
-}
-
-const rectOf = (el) => {
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-};
-
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -73,6 +58,7 @@ export default function LoginPage() {
   const [invalid, setInvalid] = useState([]);
   const [loading, setLoading] = useState(false);
   const [touched, setTouched] = useState(0);
+  const [ghTouched, setGhTouched] = useState(0);
 
   const stage = useRef(null);
   const cardRef = useRef(null);
@@ -80,6 +66,7 @@ export default function LoginPage() {
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
   const googleRef = useRef(null);
+  const githubRef = useRef(null);
 
   // Tell the mascots where the form is.
   const syncTargets = useCallback(() => {
@@ -89,6 +76,7 @@ export default function LoginPage() {
     s.setTarget('email', rectOf(emailRef.current));
     s.setTarget('password', rectOf(passwordRef.current));
     s.setTarget('google', rectOf(googleRef.current));
+    s.setTarget('github', rectOf(githubRef.current));
     const active = document.activeElement;
     if (active === emailRef.current || active === passwordRef.current) s.setTarget('caret', caretRect(active));
   }, []);
@@ -181,9 +169,14 @@ export default function LoginPage() {
       }
       const data = await response.json();
       if (data.token) localStorage.setItem('authToken', data.token);
+      // a short celebration from the mascots before moving on
+      stage.current?.react('success');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
       router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : '/prompt-entry');
     } catch (err) {
       setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
+      stage.current?.react('error');
     } finally {
       setLoading(false);
     }
@@ -203,19 +196,23 @@ export default function LoginPage() {
 
   const handleGoogle = () => {
     syncTargets();
-    // One mascot goes over to check the button first.
-    stage.current?.google();
+    // the nearest mascot presents a Google card from its hoodie pocket
+    stage.current?.react('google');
     startOAuth('Google', process.env.NEXT_PUBLIC_API_GOOGLE_AUTH, 1400);
   };
 
-  const handleGithub = () => startOAuth('GitHub', process.env.NEXT_PUBLIC_API_GITHUB_AUTH, 200);
+  const handleGithub = () => {
+    syncTargets();
+    stage.current?.react('github');
+    startOAuth('GitHub', process.env.NEXT_PUBLIC_API_GITHUB_AUTH, 1400);
+  };
 
   return (
     <div className={styles.page}>
       <div className={styles.backdrop} aria-hidden="true" />
 
       <main className={styles.main}>
-        <div ref={centerRef} className={styles.center}>
+        <div ref={centerRef} className={styles.center} data-mascot-block>
           <Link href="/" className={styles.logo} aria-label="Aakaar.io home">
             <span className={styles.wordmark}>
               <LogoMark />
@@ -243,7 +240,14 @@ export default function LoginPage() {
                 <GoogleG />
                 Continue with Google
               </button>
-              <button type="button" className={styles.socialBtn} onClick={handleGithub}>
+              <button
+                ref={githubRef}
+                type="button"
+                className={styles.socialBtn}
+                onClick={handleGithub}
+                data-touched={ghTouched ? 'true' : undefined}
+                key={`gh-${ghTouched}`}
+              >
                 <GithubMark />
                 Continue with GitHub
               </button>
@@ -330,7 +334,12 @@ export default function LoginPage() {
         </div>
       </main>
 
-      <MascotStage ref={stage} onGoogleTouch={() => setTouched((n) => n + 1)} />
+      <MascotScene
+        ref={stage}
+        energy="calm"
+        onGoogleTouch={() => setTouched((n) => n + 1)}
+        onSocialPresent={(provider) => provider === 'github' && setGhTouched((n) => n + 1)}
+      />
     </div>
   );
 }
