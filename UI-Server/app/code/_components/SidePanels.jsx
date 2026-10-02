@@ -4,19 +4,17 @@
  * SidePanels
  * ----------------------------------------
  * The left panel of the Code section, one view per activity-bar item:
- * Agents, Explorer, Source control, Database, API, Environment, Services.
+ * Agents, Source control, Database, API, Environment, Services. (The
+ * Explorer and Search panels have their own components: FileTree.jsx and
+ * SearchPanel.jsx.)
  * All state lives in ../page.js; these only render and report actions.
  */
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   Check,
-  ChevronDown,
-  ChevronRight,
   Eye,
   EyeOff,
-  File,
-  Folder,
   GitCommitHorizontal,
   Play,
   Plus,
@@ -26,7 +24,9 @@ import {
   Table2,
   Trash2,
 } from 'lucide-react';
+import { FileText, Undo2 } from 'lucide-react';
 import styles from '../code.module.css';
+import ide from '../ide.module.css';
 
 export const StatusDot = ({ done, busy }) => (
   <span className={`${styles.status} ${done ? styles.statusDone : ''} ${busy ? styles.statusBusy : ''}`} aria-hidden="true">
@@ -96,74 +96,8 @@ export function AgentsPanel({ ws, agentState, phase, deploy }) {
   );
 }
 
-// ─── Explorer ───────────────────────────────────────────────────────
-function buildTree(paths) {
-  const root = { name: '', children: new Map(), path: '' };
-  for (const p of paths) {
-    const parts = p.split('/');
-    let node = root;
-    parts.forEach((part, i) => {
-      const path = parts.slice(0, i + 1).join('/');
-      if (!node.children.has(part)) node.children.set(part, { name: part, path, children: new Map(), file: i === parts.length - 1 });
-      node = node.children.get(part);
-    });
-  }
-  return root;
-}
-
-function TreeNode({ node, depth, active, onOpen, modified, open, toggle }) {
-  const kids = [...node.children.values()].sort((a, b) => Number(a.file) - Number(b.file) || a.name.localeCompare(b.name));
-  return kids.map((n) =>
-    n.file ? (
-      <button
-        key={n.path}
-        type="button"
-        className={`${styles.treeItem} ${n.path === active ? styles.treeActive : ''}`}
-        style={{ paddingLeft: 10 + depth * 12 }}
-        onClick={() => onOpen(n.path)}
-        title={n.path}
-      >
-        <File size={13} />
-        <span>{n.name}</span>
-        {modified.has(n.path) && <b className={styles.treeMark}>M</b>}
-      </button>
-    ) : (
-      <div key={n.path}>
-        <button type="button" className={styles.treeItem} style={{ paddingLeft: 10 + depth * 12 }} onClick={() => toggle(n.path)}>
-          {open.has(n.path) ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          <Folder size={13} className={styles.folderIcon} />
-          <span>{n.name}</span>
-        </button>
-        {open.has(n.path) && <TreeNode node={n} depth={depth + 1} active={active} onOpen={onOpen} modified={modified} open={open} toggle={toggle} />}
-      </div>
-    )
-  );
-}
-
-export function ExplorerPanel({ ws, paths, active, onOpen, modified }) {
-  const tree = useMemo(() => buildTree(paths), [paths]);
-  const [open, setOpen] = useState(() => new Set(paths.flatMap((p) => p.split('/').slice(0, -1).map((_, i, a) => a.slice(0, i + 1).join('/')))));
-  const toggle = (p) =>
-    setOpen((s) => {
-      const n = new Set(s);
-      n.has(p) ? n.delete(p) : n.add(p);
-      return n;
-    });
-  return (
-    <>
-      <Head title="Explorer">
-        <span className={styles.count}>{paths.length} files</span>
-      </Head>
-      <p className={styles.sideSub}>{ws.slug}</p>
-      <div className={styles.tree}>
-        {paths.length ? <TreeNode node={tree} depth={0} active={active} onOpen={onOpen} modified={modified} open={open} toggle={toggle} /> : <p className={styles.sideEmpty}>The agents are about to write the first files…</p>}
-      </div>
-    </>
-  );
-}
-
 // ─── Source control ─────────────────────────────────────────────────
-export function GitPanel({ changes, commits, onCommit, onOpen, branch }) {
+export function GitPanel({ changes, commits, onCommit, onOpen, onDiff, onRevert, branch }) {
   const [msg, setMsg] = useState('');
   return (
     <>
@@ -193,12 +127,22 @@ export function GitPanel({ changes, commits, onCommit, onOpen, branch }) {
       {changes.length ? (
         <ul className={styles.changes}>
           {changes.map((c) => (
-            <li key={c.path}>
-              <button type="button" onClick={() => onOpen(c.path)} title={c.path}>
+            <li key={c.path} className={ide.changeRow}>
+              <button type="button" onClick={() => onDiff(c.path)} title={`Compare ${c.path} with the last commit`}>
                 <span>{c.path.split('/').pop()}</span>
                 <small>{c.path.split('/').slice(0, -1).join('/')}</small>
                 <b data-kind={c.kind}>{c.kind}</b>
               </button>
+              <span className={ide.rowActions}>
+                {c.kind !== 'D' && (
+                  <button type="button" className={ide.rowAction} onClick={() => onOpen(c.path)} aria-label={`Open ${c.path}`} title="Open file">
+                    <FileText size={13} />
+                  </button>
+                )}
+                <button type="button" className={ide.rowAction} onClick={() => onRevert(c.path)} aria-label={`Revert ${c.path}`} title={c.kind === 'A' ? 'Delete this new file' : 'Discard changes'}>
+                  <Undo2 size={13} />
+                </button>
+              </span>
             </li>
           ))}
         </ul>

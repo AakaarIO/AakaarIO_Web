@@ -16,8 +16,9 @@ export const DEFAULT_PROMPT =
 // A direct visit (no project yet) still opens a complete workspace.
 export function defaultPlan() {
   const type = 'SAAS_DASHBOARD';
-  const features = featuresFor(type, []).map((f) => ({ id: f.id, label: FEATURES[f.id].label }));
-  return buildPlan({ prompt: DEFAULT_PROMPT, mode: 'fullstack', type, template: null, answers: [], features, stack: stackFor('fullstack', features), ai: null });
+  const picked = featuresFor(type, []);
+  const features = picked.map((f) => ({ id: f.id, label: FEATURES[f.id].label }));
+  return buildPlan({ prompt: DEFAULT_PROMPT, mode: 'fullstack', type, template: null, answers: [], features, stack: stackFor('fullstack', picked), ai: null });
 }
 
 const camel = (s) => {
