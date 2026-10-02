@@ -180,23 +180,24 @@ const HELLO = ['Hi!', 'Hello!', 'Hey!', 'Welcome!'];
 // and furniture it likes, and its walking pace. `anchor` keeps a mascot at
 // its home spot (the robot holds the middle; it only leaves for the desk).
 export const PERSONALITY = {
-  duck: { trait: 'friendly', pace: 1.0, w: { pair: 0.34, greet: 0.14, act: 0.14, spot: 0.26, wander: 0.08, look: 0.06, home: 0.04 }, acts: ['happy', 'thumbs', 'coffee', 'love', 'cheer', 'gamepad'], likes: ['sofa', 'rug'] },
-  fox: { trait: 'curious', pace: 1.05, w: { pair: 0.22, greet: 0.06, act: 0.14, spot: 0.24, wander: 0.22, look: 0.12, home: 0.04 }, acts: ['think', 'phone', 'point', 'tablet', 'music'], likes: ['desk', 'pouf'] },
-  panda: { trait: 'calm', pace: 0.8, w: { pair: 0.16, greet: 0.06, act: 0.2, spot: 0.42, wander: 0.05, look: 0.08, home: 0.05 }, acts: ['sit', 'read', 'eat', 'sleep', 'coffee'], likes: ['sofa'] },
-  bunny: { trait: 'energetic', pace: 1.2, w: { pair: 0.28, greet: 0.12, act: 0.2, spot: 0.18, wander: 0.18, look: 0.02, home: 0.02 }, acts: ['excited', 'cheer', 'carrot', 'skate', 'happy'], likes: ['pouf', 'rug'] },
-  cat: { trait: 'playful', pace: 1.05, w: { pair: 0.2, greet: 0.06, act: 0.26, spot: 0.3, wander: 0.14, look: 0.02, home: 0.02 }, acts: ['cool', 'phone', 'music', 'skate', 'love'], likes: ['desk', 'sofa'] },
-  dino: { trait: 'confident', pace: 0.95, w: { pair: 0.28, greet: 0.1, act: 0.22, spot: 0.24, wander: 0.1, look: 0.04, home: 0.02 }, acts: ['cool', 'thumbs', 'music', 'excited', 'gamepad'], likes: ['rug', 'chair'] },
-  penguin: { trait: 'quiet', pace: 0.85, w: { pair: 0.12, greet: 0.04, act: 0.24, spot: 0.36, wander: 0.08, look: 0.12, home: 0.04 }, acts: ['read', 'music', 'think', 'coffee', 'sit'], likes: ['sofa', 'pouf'] },
-  bear: { trait: 'helpful', pace: 0.9, w: { pair: 0.3, greet: 0.14, act: 0.16, spot: 0.24, wander: 0.08, look: 0.06, home: 0.02 }, acts: ['point', 'thumbs', 'coffee', 'eat', 'happy'], likes: ['sofa', 'rug'] },
-  husky: { trait: 'lively', pace: 1.15, w: { pair: 0.28, greet: 0.1, act: 0.2, spot: 0.18, wander: 0.2, look: 0.02, home: 0.02 }, acts: ['excited', 'skate', 'phone', 'music', 'gamepad'], likes: ['rug', 'pouf'] },
-  robot: { trait: 'technical', pace: 0.9, anchor: true, w: { pair: 0.2, greet: 0.08, act: 0.36, spot: 0.16, wander: 0, look: 0.2, home: 0 }, acts: ['laptop', 'tablet', 'think', 'point', 'thumbs'], likes: ['chair'], strict: true },
+  duck: { trait: 'friendly', pace: 1.0, w: { pair: 0.34, greet: 0.14, act: 0.14, spot: 0.26, wander: 0.08, look: 0.06, home: 0.04 }, acts: ['happy', 'coffee', 'dance', 'jacks', 'gamepad', 'phone'], likes: ['sofa', 'rug'] },
+  fox: { trait: 'curious', pace: 1.05, w: { pair: 0.22, greet: 0.06, act: 0.14, spot: 0.24, wander: 0.22, look: 0.12, home: 0.04 }, acts: ['think', 'phone', 'run', 'juggle', 'music', 'stretch'], likes: ['desk', 'pouf'] },
+  panda: { trait: 'calm', pace: 0.8, w: { pair: 0.16, greet: 0.06, act: 0.2, spot: 0.42, wander: 0.05, look: 0.08, home: 0.05 }, acts: ['read', 'eat', 'sleep', 'yoga', 'stretch', 'laptop'], likes: ['sofa'] },
+  bunny: { trait: 'energetic', pace: 1.2, w: { pair: 0.28, greet: 0.12, act: 0.2, spot: 0.18, wander: 0.18, look: 0.02, home: 0.02 }, acts: ['jacks', 'dance', 'carrot', 'skate', 'run', 'cheer'], likes: ['pouf', 'rug'] },
+  cat: { trait: 'playful', pace: 1.05, w: { pair: 0.2, greet: 0.06, act: 0.26, spot: 0.3, wander: 0.14, look: 0.02, home: 0.02 }, acts: ['cool', 'phone', 'dance', 'skate', 'yoga', 'sleep'], likes: ['desk', 'sofa'] },
+  dino: { trait: 'confident', pace: 0.95, w: { pair: 0.28, greet: 0.1, act: 0.22, spot: 0.24, wander: 0.1, look: 0.04, home: 0.02 }, acts: ['cool', 'juggle', 'dance', 'squats', 'gamepad'], likes: ['rug', 'chair'] },
+  penguin: { trait: 'quiet', pace: 0.85, w: { pair: 0.12, greet: 0.04, act: 0.24, spot: 0.36, wander: 0.08, look: 0.12, home: 0.04 }, acts: ['read', 'music', 'yoga', 'phone', 'sleep', 'laptop'], likes: ['sofa', 'pouf'] },
+  bear: { trait: 'helpful', pace: 0.9, w: { pair: 0.3, greet: 0.14, act: 0.16, spot: 0.24, wander: 0.08, look: 0.06, home: 0.02 }, acts: ['squats', 'stretch', 'coffee', 'eat', 'sleep', 'thumbs'], likes: ['sofa', 'rug'] },
+  husky: { trait: 'lively', pace: 1.15, w: { pair: 0.28, greet: 0.1, act: 0.2, spot: 0.18, wander: 0.2, look: 0.02, home: 0.02 }, acts: ['run', 'juggle', 'jacks', 'skate', 'phone'], likes: ['rug', 'pouf'] },
+  robot: { trait: 'technical', pace: 0.9, anchor: true, w: { pair: 0.2, greet: 0.08, act: 0.36, spot: 0.16, wander: 0, look: 0.2, home: 0 }, acts: ['laptop', 'tablet', 'dance', 'squats', 'think'], likes: ['chair'], strict: true },
 };
 const DEFAULT_PERSONALITY = { trait: 'friendly', pace: 1, w: { pair: 0.3, greet: 0.12, act: 0.2, spot: 0.2, wander: 0.1, look: 0.05, home: 0.03 }, acts: ['happy', 'think', 'coffee'], likes: [] };
 const ACT_DUR = {
   gamepad: [6, 9],
-  sit: [4, 6], laptop: [5, 8], tablet: [4, 6], think: [2.4, 3.4], excited: [1.4, 1.4], point: [2, 2], sleep: [5, 7],
+  jacks: [5, 7], stretch: [8, 9], squats: [5, 7], dance: [6, 9], run: [9, 13], yoga: [9, 12], juggle: [8, 11],
+  sit: [4, 6], laptop: [9, 14], tablet: [4, 6], think: [2.4, 3.4], excited: [1.4, 1.4], point: [2, 2], sleep: [12, 18],
   coffee: [4.5, 6.5], read: [5, 7], eat: [4, 6], skate: [9, 13], thumbs: [2, 2], celebrate: [1.8, 1.8],
-  phone: [3, 4.5], carrot: [3, 4.5], cheer: [2.6, 2.6], music: [4.5, 7], cool: [3, 4], love: [2.4, 2.4], happy: [2.2, 3],
+  phone: [9, 14], carrot: [3, 4.5], cheer: [2.6, 2.6], music: [4.5, 7], cool: [3, 4], love: [2.4, 2.4], happy: [2.2, 3],
 };
 
 export const MASCOT_STATES = ['idle', 'happy', 'thinking', 'excited', 'wave', 'working', 'sleeping', 'surprised', 'error', 'success', 'celebrate'];
@@ -682,6 +683,19 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     }
     m.task = { t: 0, ...task };
     m.pace = m.persona.pace; // (skating speeds it up for the ride)
+    if (task.type !== 'perch' && task.type !== 'getDown') {
+      m.t.lie = 0;
+      m.t.recline = 0;
+      m.t.spread = 0;
+      m.t.bend = 0;
+      m.t.crouch = 0;
+      m.kickL = 0;
+      m.kickR = 0;
+      m.breathRate = 1;
+      m.breathDepth = 1;
+      if (!m.perch) m.legSit = 1.45;
+    }
+    if (B.owner === m && task.type !== 'juggle') ballEnd(); // a juggle cut short drops the ball
     if (task.type === 'idle') {
       m.t.x = m.c.x;
       m.t.z = m.c.z;
@@ -695,6 +709,513 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       m.neutralArms();
     }
   }
+
+  // ─── Activity routines ────────────────────────────────────────────
+  // Longer activities are a run of varied segments (scroll · text · a
+  // laugh · a call …), planned once per task, so nothing loops mechanically.
+  function segment(task, plan) {
+    if (!task.segs) {
+      task.segs = [];
+      for (let at = 0; at < task.dur + 30; ) {
+        const s = plan(task.segs.length);
+        task.segs.push({ ...s, at });
+        at += s.len;
+      }
+    }
+    let cur = task.segs[0];
+    for (const s of task.segs) {
+      if (s.at > task.t) break;
+      cur = s;
+    }
+    return [cur.mode, task.t - cur.at];
+  }
+
+  // On the phone: thumb-scrolling with pauses to read, two-thumb texting,
+  // laughing at something, a call held to the ear (pacing about when
+  // standing), a selfie.
+  function phonePose(m, task, dt, seated) {
+    const ending = task.t > task.dur - 0.5;
+    const [mode, t] = segment(task, (i) => {
+      if (i === 0) return { mode: 'scroll', len: rand(2.5, 4) };
+      const r = Math.random();
+      if (r < 0.3) return { mode: 'scroll', len: rand(2.5, 4.5) };
+      if (r < 0.5) return { mode: 'text', len: rand(2, 3.2) };
+      if (r < 0.64) return { mode: 'laugh', len: 1.5 };
+      if (r < 0.86) return { mode: 'call', len: rand(4.5, 7) };
+      return { mode: 'selfie', len: 2.6 };
+    });
+    m.prop = ending ? 'none' : 'phone';
+    m.talk = 0;
+    m.nod = 0;
+    m.happy = 0;
+    m.t.mouth = 0;
+    m.t.headTilt = 0;
+    m.pace = m.persona.pace;
+    if (!seated && mode !== 'call') {
+      m.t.x = m.c.x;
+      m.t.z = m.c.z;
+      m.t.yaw = task.faceYaw ??= rand(-0.35, 0.35);
+    }
+    switch (mode) {
+      case 'scroll': {
+        // a quick flick of the thumb, then a pause to read
+        const flick = t % 1.15 < 0.2;
+        if (flick) m.screenScroll += dt * 1.4;
+        m.t.armR = [1.5 + (flick ? 0.05 : 0), -0.45];
+        m.t.armL = [1.15, -0.5]; // the other hand cradles it
+        m.t.headPitch = 0.34;
+        m.t.headYaw = 0.05;
+        m.t.eyeY = -0.6;
+        m.t.eyeX = Math.sin(t * 2.3) * 0.2;
+        m.setExpression(t % 4 > 3.2 ? 'surprised' : 'smile');
+        break;
+      }
+      case 'text':
+        m.t.armR = [1.55 + Math.max(0, Math.sin(t * 24)) * 0.05, -0.5];
+        m.t.armL = [1.55 + Math.max(0, Math.sin(t * 21 + 1)) * 0.05, -0.5];
+        m.t.headPitch = 0.36;
+        m.t.eyeY = -0.6;
+        m.t.mouth = 0.08;
+        m.setExpression('thinking');
+        break;
+      case 'laugh':
+        m.t.armR = [1.45, -0.45];
+        m.t.armL = [0.8, -0.3];
+        m.t.headPitch = -0.08;
+        m.t.lean = -0.06;
+        m.happy = 0.7;
+        m.t.mouth = 0.7;
+        m.setExpression('laugh');
+        break;
+      case 'call': {
+        m.t.armR = [2.45, -0.38]; // phone to the ear
+        m.t.headTilt = 0.16;
+        m.t.headPitch = 0.05;
+        const speaking = Math.floor(t / 1.6) % 2 === 0;
+        m.talk = speaking ? 0.8 : 0;
+        m.nod = speaking ? 0.2 : 0.5;
+        m.t.armL = speaking ? [0.6 + Math.sin(t * 4) * 0.25, 0.25] : [0.2, 0.05];
+        m.setExpression(speaking ? 'happy' : 'smile');
+        if (!seated) {
+          // pacing slowly back and forth while talking
+          if (!task.paceA) {
+            task.paceA = [m.c.x, m.c.z];
+            task.paceB = inTerritory(m.c.x + pick([-1, 1]) * 1.8 * L.scale, m.c.z + rand(-0.8, 0.8));
+          }
+          const p = Math.floor(t / 2.8) % 2 ? task.paceA : task.paceB;
+          m.t.x = p[0];
+          m.t.z = p[1];
+          m.pace = 0.4;
+        }
+        break;
+      }
+      default: // selfie: arm out and up, head tilted, a wink for the photo
+        m.t.armR = [2.55, 0.5];
+        m.t.armL = t > 0.8 && t < 2 ? [2.3, 0.35] : [0.2, 0];
+        m.t.headTilt = -0.18;
+        m.t.headYaw = 0.25;
+        m.setExpression(t > 0.9 && t < 1.8 ? 'wink' : 'happy');
+        m.happy = t > 0.9 && t < 1.8 ? 0.3 : 0;
+    }
+  }
+
+  // On the laptop: the lid opens, then bursts of typing (each hand on its
+  // own rhythm, eyes along the line), reading and scrolling, thinking with
+  // a hand on the chin, a stretch, a little fist pump when it works.
+  function laptopPose(m, task, dt) {
+    const ending = task.t > task.dur - 0.9; // closes the lid before leaving
+    const [mode, t] = segment(task, (i) => {
+      if (i === 0) return { mode: 'open', len: 0.9 };
+      const r = Math.random();
+      if (r < 0.45) return { mode: 'type', len: rand(2.2, 4.2) };
+      if (r < 0.7) return { mode: 'read', len: rand(1.8, 3) };
+      if (r < 0.85) return { mode: 'think', len: rand(1.5, 2.4) };
+      if (r < 0.93) return { mode: 'stretch', len: 2.2 };
+      return { mode: 'yes', len: 1.3 };
+    });
+    m.prop = ending ? 'none' : 'laptop';
+    m.t.headYaw = 0;
+    m.happy = 0;
+    m.t.mouth = 0;
+    m.t.recline = 0;
+    m.t.lean = 0;
+    m.t.headTilt = 0;
+    switch (ending ? 'open' : mode) {
+      case 'open':
+        m.t.armL = [0.8, -0.25];
+        m.t.armR = [0.8, -0.25];
+        m.t.headPitch = 0.2;
+        m.setExpression('smile');
+        break;
+      case 'type': {
+        const burst = Math.sin(t * 2.7) > -0.4;
+        const kL = burst ? Math.max(0, Math.sin(t * 19)) * 0.07 : 0;
+        const kR = burst ? Math.max(0, Math.sin(t * 23 + 1.3)) * 0.07 : 0;
+        m.t.armL = [0.95 + kL, -0.27];
+        m.t.armR = [0.95 + kR, -0.27];
+        m.t.headPitch = 0.3;
+        m.t.eyeY = -0.5;
+        m.t.eyeX = ((t * 0.9) % 1) * 0.6 - 0.3;
+        if (burst) m.screenScroll += dt * 0.04;
+        m.setExpression('smile');
+        break;
+      }
+      case 'read':
+        m.t.armR = [0.92 + Math.sin(t * 3) * 0.02, -0.15]; // on the touchpad
+        m.t.armL = [0.7, -0.15];
+        m.t.headPitch = 0.28;
+        m.t.lean = 0.08; // leaning in to read
+        m.t.eyeY = -0.4;
+        m.t.eyeX = ((t * 1.4) % 1) * 0.7 - 0.35;
+        if (t % 1.5 < 0.4) m.screenScroll += dt * 0.12;
+        m.setExpression(t % 3 > 2.4 ? 'surprised' : 'smile');
+        break;
+      case 'think':
+        m.t.armR = [2.05, -0.55];
+        m.t.armL = [0.9, -0.25];
+        m.t.headTilt = 0.14;
+        m.t.headPitch = -0.05;
+        m.t.eyeX = 0.5;
+        m.t.eyeY = 0.7;
+        m.setExpression('thinking');
+        break;
+      case 'stretch':
+        m.t.armL = [3.0, 0.25];
+        m.t.armR = [3.0, 0.25];
+        m.t.recline = 0.5;
+        m.t.headPitch = -0.2;
+        m.t.mouth = t > 0.3 && t < 1.3 ? 0.75 : 0; // and a yawn
+        m.setExpression('happy');
+        break;
+      default: // it works!
+        m.t.armR = [2.3 + Math.sin(t * 9) * 0.15, 0.1];
+        m.t.armL = [0.95, -0.27];
+        m.setExpression('laugh');
+        m.happy = 0.5;
+    }
+  }
+
+  // Asleep: a yawn, then curled up on its side (floor) or sunk back into
+  // the seat; slow deep breaths, z's floating up, on a seat the head
+  // sometimes drops and jerks back up; then it wakes with a big stretch.
+  function sleepPose(m, task, dt, where) {
+    const seat = where === 'seat';
+    const t = task.t;
+    const wakeAt = task.dur - 2.6;
+    m.prop = 'none';
+    m.t.headYaw = 0;
+    if (t < 1.8) {
+      // a big yawn, hand to the mouth
+      if (!seat) m.t.sit = 1;
+      m.t.armR = [2.15, -0.55];
+      m.t.armL = [0.4, 0.1];
+      m.t.mouth = t > 0.3 && t < 1.5 ? 0.9 : 0;
+      m.t.eyes = 0.4;
+      m.t.headPitch = -0.15;
+      m.setExpression('smile');
+      return;
+    }
+    if (t < wakeAt) {
+      if (seat) m.t.recline = 1;
+      else {
+        m.t.lie = 1;
+        m.t.sit = 0.65; // knees drawn up
+        m.t.yaw = task.lieYaw ??= pick([-0.15, 0.15]);
+      }
+      m.breathRate = 0.42;
+      m.breathDepth = 2.6;
+      m.t.eyes = 0.04;
+      m.t.mouth = 0;
+      m.setExpression('smile');
+      m.t.armL = seat ? [0.4, -0.15] : [1.25, -0.55];
+      m.t.armR = seat ? [0.4, -0.15] : [1.25, -0.55];
+      m.t.headTilt = seat ? 0.32 : 0.05;
+      m.t.headPitch = seat ? 0.3 : 0.15;
+      if (seat) {
+        task.nod ??= rand(0, 4);
+        const c = (t + task.nod) % 8.5;
+        if (c > 7.7) {
+          m.t.headPitch = -0.06; // nodding off: the head jerks back up
+          m.t.eyes = c < 7.95 ? 0.45 : 0.04;
+        }
+      }
+      task.nextZ = (task.nextZ ?? 1) - dt;
+      if (task.nextZ <= 0) {
+        task.nextZ = rand(1.1, 1.7);
+        spawnZ(m);
+      }
+      return;
+    }
+    // waking: sit up, a long stretch with a yawn, blink awake
+    const w = t - wakeAt;
+    m.t.lie = 0;
+    m.t.recline = 0;
+    m.breathRate = 1;
+    m.breathDepth = 1;
+    if (!seat) m.t.sit = 1;
+    m.t.eyes = w < 0.5 ? 0.3 : 1;
+    const up = w > 0.4 && w < 1.8;
+    m.t.armL = up ? [3.0, 0.3] : [0.4, 0];
+    m.t.armR = up ? [3.0, 0.3] : [0.4, 0];
+    m.t.mouth = w > 0.5 && w < 1.6 ? 0.8 : 0;
+    m.t.headPitch = up ? -0.2 : 0;
+    m.t.headTilt = 0;
+    m.setExpression(w < 1.8 ? 'smile' : 'happy');
+  }
+
+  // ─── Floating z's over sleepers ───────────────────────────────────
+  const zTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.font = '800 52px "Geist", system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineWidth = 6;
+    g.strokeStyle = 'rgba(40,20,10,0.55)';
+    g.strokeText('z', 32, 34);
+    g.fillStyle = '#ffe2c4';
+    g.fillText('z', 32, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const zs = Array.from({ length: 14 }, () => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false, opacity: 0 }));
+    s.visible = false;
+    s.userData = { life: 1 };
+    scene.add(s);
+    return s;
+  });
+  const headW = new THREE.Vector3();
+  function spawnZ(m) {
+    const s = zs.find((z) => z.userData.life >= 1);
+    if (!s) return;
+    m.head.getWorldPosition(headW);
+    s.position.set(headW.x + 0.3 * L.scale, headW.y + 0.35 * L.scale, headW.z + 0.2);
+    s.userData = { life: 0, x: s.position.x, drift: rand(0.6, 1.2) };
+    s.visible = true;
+  }
+  function stepZ(dt) {
+    for (const s of zs) {
+      const u = s.userData;
+      if (u.life >= 1) continue;
+      u.life = Math.min(1, u.life + dt / 2.6);
+      s.position.y += dt * 0.45 * L.scale;
+      s.position.x = u.x + Math.sin(u.life * 5) * 0.12 * L.scale + u.life * u.drift * 0.3 * L.scale;
+      const sc = (0.2 + u.life * 0.3) * L.scale;
+      s.scale.set(sc, sc, 1);
+      s.material.opacity = Math.min(1, u.life * 5) * (1 - u.life) * 0.9;
+      s.visible = u.life < 1;
+    }
+  }
+
+  // ─── Screen glow ──────────────────────────────────────────────────
+  // One soft cool light from the nearest laptop or phone screen onto its
+  // user's face (a single light, always present, so shaders never rebuild).
+  const screenLight = new THREE.PointLight('#a9c8ff', 0, 2, 1.5);
+  scene.add(screenLight);
+  const scrW = new THREE.Vector3();
+  function stepScreenLight(dt) {
+    let best = null;
+    for (const m of active) {
+      const lap = m.laptop.visible && m.lidAmt > 0.6;
+      if (!lap && m.prop !== 'phone') continue;
+      if (!best || m.c.z > best.m.c.z) best = { m, lap };
+    }
+    const want = best ? (best.lap ? 3 : 1.6) * (0.92 + 0.08 * Math.sin(clock * 11)) : 0;
+    screenLight.intensity += (want - screenLight.intensity) * Math.min(1, dt * 6);
+    if (!best) return;
+    (best.lap ? best.m.laptop.userData.screen : best.m.phone.userData.screen).getWorldPosition(scrW);
+    best.m.head.getWorldPosition(headW);
+    screenLight.position.lerpVectors(scrW, headW, 0.3);
+    screenLight.distance = 1.8 * L.scale;
+  }
+
+  // ─── The ball: gravity, bounces, rolling friction, spin ───────────
+  const GRAV = 40; // world units/s² (a mascot is ~0.5 m tall at 2.1 units)
+  const FRICTION = 0.9; // rolling: speed decays by e^(-FRICTION·t), so it stops after v/FRICTION
+  const ballR = 0.24;
+  const ballTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f6f4ef';
+    g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#ff7a1a';
+    for (const [x, y] of [[32, 30], [96, 90], [160, 30], [224, 90], [0, 90], [256, 90]]) {
+      g.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        g.lineTo(x + Math.cos(a) * 18, y + Math.sin(a) * 18);
+      }
+      g.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.42 }));
+  ball.visible = false;
+  scene.add(ball);
+  const ballShadow = new THREE.Mesh(shadowGeo, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0 }));
+  ballShadow.rotation.x = -Math.PI / 2;
+  scene.add(ballShadow);
+  const B = { on: false, owner: null, target: null, pair: null, p: new THREE.Vector3(), v: new THREE.Vector3(), size: 0 };
+  const spinAxis = new THREE.Vector3();
+  function ballStart(m, height) {
+    B.on = true;
+    B.owner = m;
+    B.target = m;
+    B.pair = null;
+    B.p.set(m.c.x + Math.sin(m.c.yaw) * 0.5 * L.scale, height, m.c.z + Math.cos(m.c.yaw) * 0.5 * L.scale);
+    B.v.set(0, 0, 0);
+  }
+  function ballEnd() {
+    B.on = false;
+    B.owner = null;
+    B.target = null;
+    B.pair = null;
+  }
+  function ballStep(dt) {
+    B.size += ((B.on ? 1 : 0) - B.size) * Math.min(1, dt * 10);
+    ball.visible = ballShadow.visible = B.size > 0.02;
+    if (!ball.visible) return;
+    const r = ballR * L.scale;
+    if (B.on) {
+      B.v.y -= GRAV * L.scale * dt;
+      B.p.addScaledVector(B.v, dt);
+      if (B.p.y < r) {
+        B.p.y = r;
+        // bounce, losing energy; small ones die out and it rolls
+        B.v.y = B.v.y < -1.5 * L.scale ? -B.v.y * 0.55 : 0;
+      }
+      if (B.p.y <= r + 0.001) {
+        const f = Math.exp(-FRICTION * dt);
+        B.v.x *= f;
+        B.v.z *= f;
+      }
+      // off the walkable floor: it bounces back off the furniture
+      if (!inPoly(B.p.x, B.p.z)) {
+        const [x, z] = inTerritory(B.p.x, B.p.z);
+        B.p.x = x;
+        B.p.z = z;
+        B.v.x *= -0.4;
+        B.v.z *= -0.4;
+      }
+      // spin from rolling
+      const sp = Math.hypot(B.v.x, B.v.z);
+      if (sp > 1e-3) {
+        spinAxis.set(B.v.z, 0, -B.v.x).normalize();
+        ball.rotateOnWorldAxis(spinAxis, (sp / r) * dt);
+      }
+    }
+    ball.position.copy(B.p);
+    ball.scale.setScalar(r * B.size);
+    ballShadow.position.set(B.p.x, 0.003, B.p.z);
+    const lift = Math.max(0, B.p.y - r) / L.scale;
+    ballShadow.scale.setScalar(r * 1.6 * (1 - Math.min(0.5, lift * 0.25)));
+    ballShadow.material.opacity = 0.5 * B.size * (1 - Math.min(0.7, lift * 0.35));
+  }
+
+  // Passing the ball: whoever it's heading to runs to where it will stop,
+  // gets behind it facing the partner, traps it if it's fast, and kicks it
+  // back (sometimes lofted); the other waits in a ready stance.
+  function ballGame(m, task, partner, ready, dt) {
+    if (!ready) {
+      m.t.x = m.c.x;
+      m.t.z = m.c.z;
+      m.lookAt(headPoint(partner));
+      task.t = 0;
+      task.waited = (task.waited || 0) + dt;
+      task.done = task.waited > 6;
+      return;
+    }
+    task.spot ??= [m.c.x, m.c.z];
+    if (task.side === 0 && !task.served) {
+      task.served = true;
+      if (B.on) {
+        task.done = true;
+        return;
+      }
+      ballStart(m, ballR * L.scale);
+      B.pair = [m, partner];
+    }
+    if (!B.on || !B.pair?.includes(m)) {
+      if (task.served || task.t > 1) task.done = true;
+      return;
+    }
+    const ending = task.t > task.dur;
+    m.lookAt(B.p);
+    m.t.crouch = 0;
+    if (task.kickT != null) {
+      task.kickT += dt;
+      const k = Math.sin(Math.min(1, task.kickT / 0.34) * Math.PI);
+      m.kickR = k;
+      m.t.armL = [0.4, 0.8];
+      m.t.armR = [0.3, 0.6];
+      m.t.lean = -0.08 * k;
+      if (!task.hit && task.kickT > 0.1) {
+        task.hit = true;
+        const dx = partner.c.x - B.p.x;
+        const dz = partner.c.z - B.p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const ang = Math.atan2(dx, dz) + rand(-0.12, 0.12);
+        const lofted = Math.random() < 0.25;
+        const v = d * FRICTION * (lofted ? 0.75 : 1.05);
+        B.v.set(Math.sin(ang) * v, lofted ? 7 * L.scale : 0.6, Math.cos(ang) * v);
+        B.target = partner;
+      }
+      if (task.kickT > 0.34) {
+        task.kickT = null;
+        task.hit = false;
+        m.kickR = 0;
+        m.t.lean = 0;
+      }
+      return;
+    }
+    if (B.target === m) {
+      const speed = Math.hypot(B.v.x, B.v.z);
+      // where it will come to rest, approached from behind (facing the partner)
+      const [rx, rz] = inTerritory(B.p.x + B.v.x / FRICTION, B.p.z + B.v.z / FRICTION);
+      const dx = partner.c.x - rx;
+      const dz = partner.c.z - rz;
+      const d = Math.hypot(dx, dz) || 1;
+      [m.t.x, m.t.z] = inTerritory(rx - (dx / d) * 0.55 * L.scale, rz - (dz / d) * 0.55 * L.scale);
+      m.t.yaw = Math.atan2(dx, dz);
+      m.pace = 1.6; // hurrying after it (a jog)
+      m.t.armL = [0.2, 0.2];
+      m.t.armR = [0.2, 0.2];
+      const foot = Math.hypot(B.p.x - (m.c.x + Math.sin(m.c.yaw) * 0.5 * L.scale), B.p.z - (m.c.z + Math.cos(m.c.yaw) * 0.5 * L.scale));
+      if (speed > 1.5 && foot < 0.6 * L.scale && B.p.y < 0.5 * L.scale) {
+        B.v.x *= 0.2; // first touch: trap it
+        B.v.z *= 0.2;
+      }
+      const set = Math.hypot(m.c.x - m.t.x, m.c.z - m.t.z) < 0.4 * L.scale && foot < 0.7 * L.scale;
+      if (set && ending && speed < 1.2) {
+        ballEnd(); // scoops it up: game over
+        task.done = true;
+        return;
+      }
+      if (set && speed < 1.5 && B.p.y < 0.45 * L.scale && Math.abs(wrapA(m.c.yaw - m.t.yaw)) < 0.5) task.kickT = 0;
+      m.setExpression('happy');
+    } else {
+      // ready stance at its spot, watching the ball come
+      m.t.x = task.spot[0];
+      m.t.z = task.spot[1];
+      m.t.crouch = 0.15;
+      m.t.armL = [0.3, 0.5];
+      m.t.armR = [0.3, 0.5];
+      m.t.yaw = facing(m, B.p.x, B.p.z);
+      m.setExpression(Math.hypot(B.v.x, B.v.z) > 3 ? 'surprised' : 'smile');
+    }
+    if (task.t > task.dur + 12) {
+      task.done = true;
+      ballEnd();
+    }
+  }
+  const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   // Thumbs on a game controller: hands up in front, little twitches, and a
   // face that follows the game (focus, a gasp, a laugh).
@@ -717,6 +1238,11 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     m.t.lean = 0;
     m.t.yaw = s.face;
     m.prop = 'none';
+    if (act !== 'sleep') {
+      m.t.recline = 0;
+      m.breathRate = 1;
+      m.breathDepth = 1;
+    }
     const lookAround = () => {
       task.nextLook = (task.nextLook ?? 0) - dt;
       if (task.nextLook <= 0) {
@@ -728,19 +1254,11 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     };
     switch (act) {
       case 'work': {
-        // laptop on the lap in the desk chair, a gentle swivel while
-        // thinking, now and then a look up at the visitor
-        const glance = t % 8 > 5.8 && t % 8 < 7.2;
-        m.prop = ending ? 'none' : 'laptop';
+        // at the laptop in the desk chair, swivelling gently; now and then
+        // a look up at the visitor
+        laptopPose(m, task, dt);
         m.t.yaw = s.face + Math.sin(t * 0.5) * 0.18;
-        m.t.armL = glance ? [0.7, -0.2] : [0.95 + Math.sin(t * 13) * 0.06, -0.25];
-        m.t.armR = glance ? [0.7, -0.2] : [0.95 + Math.cos(t * 11) * 0.06, -0.25];
-        if (glance) m.lookAt(camera.position);
-        else {
-          m.t.headYaw = 0;
-          m.t.headPitch = 0.3;
-        }
-        m.setExpression(glance ? 'happy' : Math.floor(t / 2.5) % 3 === 2 ? 'thinking' : 'smile');
+        if (t % 9 > 7.4 && t % 9 < 8.6 && t < task.dur - 1) m.lookAt(camera.position);
         break;
       }
       case 'spin': {
@@ -769,12 +1287,7 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         gamePose(m, t);
         break;
       case 'laptop':
-        m.prop = ending ? 'none' : 'laptop';
-        m.t.armL = [0.95 + Math.sin(t * 13) * 0.06, -0.25];
-        m.t.armR = [0.95 + Math.cos(t * 11) * 0.06, -0.25];
-        m.t.headPitch = 0.3;
-        m.t.headYaw = 0;
-        m.setExpression(Math.floor(t / 2.5) % 2 ? 'thinking' : 'happy');
+        laptopPose(m, task, dt);
         break;
       case 'read':
         m.prop = ending ? 'none' : 'book';
@@ -795,26 +1308,12 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         break;
       }
       case 'sleep':
-        m.t.armL = [0.45, -0.1];
-        m.t.armR = [0.45, -0.1];
-        m.t.headPitch = 0.38;
-        m.t.headTilt = 0.18;
-        m.t.eyes = ending ? 1 : 0.04;
-        m.setExpression('smile');
+        sleepPose(m, task, dt, 'seat');
         break;
-      case 'phone': {
-        // scrolling, a laugh at something now and then
-        m.prop = ending ? 'none' : 'phone';
-        const lol = t % 5 > 3.6;
-        m.t.armR = [1.55 + Math.sin(t * 2) * 0.04, -0.4];
-        m.t.armL = [0.6, -0.1];
-        m.t.headPitch = 0.3;
-        m.t.headYaw = 0.1;
+      case 'phone':
+        phonePose(m, task, dt, true);
         m.kick = s.kind === 'desk' ? 0.4 : 0;
-        m.setExpression(lol ? 'laugh' : 'smile');
-        m.happy = lol ? 0.3 : 0;
         break;
-      }
       case 'music':
         m.prop = ending ? 'none' : 'music';
         m.nod = 1;
@@ -844,6 +1343,15 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     }
   }
 
+  // How long a walk has made no progress (someone in the way): seconds.
+  function stalled(task, away, dt) {
+    if (task.best == null || away < task.best - 0.04) {
+      task.best = away;
+      task.stall = 0;
+    } else task.stall += dt;
+    return task.stall;
+  }
+
   function runTask(m, dt) {
     if (!m.task) {
       if (m.queue.length) startTask(m, m.queue.shift());
@@ -871,9 +1379,12 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         done = task.t > task.dur;
         break;
       }
-      case 'walk':
-        done = Math.hypot(m.t.x - m.c.x, m.t.z - m.c.z) < 0.03 * L.scale;
+      case 'walk': {
+        const away = Math.hypot(m.t.x - m.c.x, m.t.z - m.c.z);
+        // someone standing on the spot: close enough counts
+        done = away < 0.03 * L.scale || (away < 1.6 * L.scale && stalled(task, away, dt) > 1.5);
         break;
+      }
       case 'greet': {
         // Wave hello at the person at the screen.
         m.t.yaw = 0;
@@ -906,7 +1417,7 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
             done = true; // couldn't get there: give up (frees the spot)
             break;
           }
-          if (away < 0.08 * L.scale || task.t > 40) {
+          if (away < 0.08 * L.scale || task.t > 40 || (away < 1.0 * L.scale && stalled(task, away, dt) > 1.2)) {
             task.phase = 'climb';
             task.t = 0;
             task.fx = m.c.x;
@@ -972,6 +1483,184 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         }
         break;
       }
+      case 'jacks': {
+        // jumping jacks: arms and legs out on one jump, in on the next
+        const open = 0.5 - 0.5 * Math.cos(task.t * 1.4 * Math.PI * 2);
+        m.t.yaw = 0;
+        m.t.armL = [0.2, 2.45 * open];
+        m.t.armR = [0.2, 2.45 * open];
+        m.t.spread = open;
+        m.t.hop = hopArc(task.t, 2.8, 0.13 * L.scale);
+        const tired = task.t > task.dur * 0.6;
+        m.setExpression(tired ? 'laugh' : 'happy');
+        m.t.mouth = tired ? 0.4 : 0.1; // puffing a bit by the end
+        done = task.t > task.dur;
+        break;
+      }
+      case 'stretch': {
+        // reach up on tiptoe · bend left · bend right · touch the toes · shake out
+        const t = task.t;
+        m.t.yaw = 0;
+        m.t.bend = 0;
+        m.t.lean = 0;
+        m.t.hop = 0;
+        m.happy = 0;
+        if (t < 2.2) {
+          m.t.armL = [3.05, 0.15];
+          m.t.armR = [3.05, 0.15];
+          m.t.hop = 0.03 * L.scale;
+          m.t.headPitch = -0.25;
+          m.t.eyes = 0.3;
+          m.t.mouth = t > 0.6 && t < 1.6 ? 0.6 : 0;
+          m.setExpression('happy');
+        } else if (t < 5.4) {
+          const left = t < 3.8;
+          m.t.bend = left ? 0.3 : -0.3;
+          m.t.armL = left ? [3.0, 0.55] : [2.9, 0.05];
+          m.t.armR = left ? [2.9, 0.05] : [3.0, 0.55];
+          m.t.headTilt = left ? 0.15 : -0.15;
+          m.t.eyes = 1;
+          m.t.mouth = 0;
+          m.setExpression('smile');
+        } else if (t < 7) {
+          m.t.lean = 0.7;
+          m.t.armL = [0.65, 0];
+          m.t.armR = [0.65, 0];
+          m.t.headPitch = 0.35;
+          m.t.headTilt = 0;
+          m.setExpression('thinking');
+        } else {
+          m.t.armL = [0.3 + Math.sin(t * 18) * 0.15, 0.3];
+          m.t.armR = [0.3 + Math.cos(t * 17) * 0.15, 0.3];
+          m.t.headPitch = 0;
+          m.happy = 0.3;
+          m.setExpression('laugh');
+        }
+        done = t > task.dur;
+        break;
+      }
+      case 'squats': {
+        // down with arms out front, breathing out on the way up
+        const c = 0.5 - 0.5 * Math.cos(task.t * 0.7 * Math.PI * 2);
+        const rising = Math.sin(task.t * 0.7 * Math.PI * 2) < 0;
+        m.t.yaw = 0;
+        m.t.crouch = c;
+        m.t.armL = [0.3 + 1.3 * c, 0.05];
+        m.t.armR = [0.3 + 1.3 * c, 0.05];
+        m.t.headPitch = -0.1 * c;
+        m.t.mouth = rising && c < 0.6 ? 0.35 : 0;
+        m.setExpression(c > 0.7 ? 'thinking' : 'happy');
+        done = task.t > task.dur;
+        break;
+      }
+      case 'dance': {
+        // on the beat: little bounces, hips swaying, a step to each side,
+        // arms swapping; the robot pops into sharp poses instead
+        const beat = task.t * 2.2;
+        const b = Math.floor(beat);
+        if (!task.base) task.base = [m.c.x, m.c.z];
+        const side = Math.floor(beat / 2) % 2 ? 1 : -1;
+        [m.t.x, m.t.z] = inTerritory(task.base[0] + side * 0.25 * L.scale, task.base[1]);
+        m.pace = 0.7;
+        m.t.yaw = b % 16 >= 13 ? m.c.yaw + 1.3 : Math.sin((beat * Math.PI) / 4) * 0.35;
+        m.t.hop = hopArc(task.t, 2.2, 0.05 * L.scale);
+        if (m.spec.robot) {
+          const poses = [[[1.57, 0], [0, 0]], [[0, 0], [1.57, 0]], [[1.57, 1.4], [1.57, 1.4]], [[2.9, 0.2], [0.2, 0]]];
+          [m.t.armL, m.t.armR] = poses[b % 4];
+          m.t.bend = 0;
+          m.t.headTilt = b % 2 ? 0.2 : -0.2;
+        } else {
+          const up = b % 2;
+          m.t.armL = up ? [2.6, 0.45] : [0.7, 0.7];
+          m.t.armR = up ? [0.7, 0.7] : [2.6, 0.45];
+          m.t.bend = Math.sin(beat * Math.PI) * 0.16;
+          m.t.headTilt = Math.sin(beat * Math.PI) * 0.12;
+        }
+        m.happy = 0.3;
+        m.setExpression(b % 6 < 3 ? 'laugh' : 'wink');
+        done = task.t > task.dur;
+        break;
+      }
+      case 'yoga': {
+        // cross-legged on the floor, hands on the knees, eyes closed, slow
+        // deep breaths
+        const ending = task.t > task.dur - 1.2;
+        m.t.yaw = 0;
+        m.t.sit = ending ? 0 : 1;
+        m.legSit = 1.1;
+        m.t.spread = ending ? 0 : 0.55;
+        m.t.armL = [0.55, 0.6];
+        m.t.armR = [0.55, 0.6];
+        m.t.eyes = task.t > 1 && !ending ? 0.04 : 1;
+        m.breathRate = ending ? 1 : 0.5;
+        m.breathDepth = ending ? 1 : 2.2;
+        m.t.headPitch = 0.04;
+        m.setExpression('smile');
+        done = task.t > task.dur;
+        break;
+      }
+      case 'juggle': {
+        // keepy-uppy: the ball is dropped, then kicked up foot to foot
+        if (!task.set) {
+          task.set = true;
+          if (B.on) {
+            done = true;
+            break;
+          }
+          m.t.yaw = 0;
+          ballStart(m, 1.0 * L.scale);
+          task.kicks = 0;
+        }
+        if (B.owner !== m) {
+          done = true;
+          break;
+        }
+        m.t.x = m.c.x;
+        m.t.z = m.c.z;
+        const fx = m.c.x + Math.sin(m.c.yaw) * 0.45 * L.scale;
+        const fz = m.c.z + Math.cos(m.c.yaw) * 0.45 * L.scale;
+        B.v.x += (fx - B.p.x) * 6 * dt; // little corrections keep it over the feet
+        B.v.z += (fz - B.p.z) * 6 * dt;
+        B.v.x *= Math.exp(-2 * dt);
+        B.v.z *= Math.exp(-2 * dt);
+        m.lookAt(B.p);
+        if (task.t > task.dur) {
+          // catch it to finish
+          m.t.armL = [1.3, -0.3];
+          m.t.armR = [1.3, -0.3];
+          if (B.v.y < 0 && B.p.y < 1.3 * L.scale) {
+            ballEnd();
+            done = true;
+          }
+          break;
+        }
+        m.t.armL = [0.35, 0.75];
+        m.t.armR = [0.35, 0.75];
+        if (!task.kicking && B.v.y < 0 && B.p.y < 0.55 * L.scale) {
+          task.kicking = 0.001;
+          task.foot = task.kicks++ % 2;
+        }
+        if (task.kicking) {
+          task.kicking += dt;
+          const k = Math.sin(Math.min(1, task.kicking / 0.32) * Math.PI) * 0.7;
+          if (task.foot) m.kickL = k;
+          else m.kickR = k;
+          if (!task.hit && task.kicking > 0.08) {
+            task.hit = true;
+            B.v.y = Math.sqrt(2 * GRAV * L.scale * rand(1.0, 1.7) * L.scale);
+            B.v.x += rand(-0.3, 0.3);
+            B.v.z += rand(-0.2, 0.2);
+          }
+          if (task.kicking > 0.32) {
+            task.kicking = 0;
+            task.hit = false;
+            m.kickL = 0;
+            m.kickR = 0;
+          }
+        }
+        m.setExpression(task.kicks > 6 ? 'laugh' : 'happy');
+        break;
+      }
       case 'twirl': {
         // a happy spin on the spot with a little hop (someone clicked it)
         const spin = task.t < 1.25;
@@ -992,24 +1681,14 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         const ending = task.t > task.dur - 0.6;
         m.t.sit = ending ? 0 : 1;
         m.t.yaw = task.type === 'laptop' || task.type === 'gamepad' ? 0 : m.t.yaw;
-        m.prop = (task.type === 'laptop' || task.type === 'gamepad') && !ending ? task.type : 'none';
+        m.prop = task.type === 'gamepad' && !ending ? 'gamepad' : 'none';
         if (task.type === 'gamepad') gamePose(m, task.t);
         else if (task.type === 'laptop') {
-          // typing: hands on the keys, looking down at the screen
-          m.t.armL = [0.95 + Math.sin(task.t * 13) * 0.06, -0.25];
-          m.t.armR = [0.95 + Math.cos(task.t * 11) * 0.06, -0.25];
-          m.t.headPitch = 0.3;
-          m.t.headYaw = 0;
-          m.setExpression(Math.floor(task.t / 2.5) % 2 ? 'thinking' : 'happy');
+          m.t.sit = 1;
+          laptopPose(m, task, dt);
         } else if (task.type === 'sleep') {
-          m.t.armL = [0.45, -0.1];
-          m.t.armR = [0.45, -0.1];
-          m.t.headPitch = 0.38;
-          m.t.headTilt = 0.18;
-          m.t.eyes = ending ? 1 : 0.04;
-          m.setExpression('smile');
-          m.say('Zz');
-          m.bubbleOn = !ending && task.t > 1;
+          sleepPose(m, task, dt, 'floor');
+          if (!ending) m.t.sit = m.t.lie > 0.5 ? 0.65 : 1;
         } else {
           m.t.armL = [0.5, -0.05];
           m.t.armR = [0.5, -0.05];
@@ -1050,38 +1729,41 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         done = task.t > task.dur;
         break;
       }
-      case 'skate': {
-        // ride the glowing ring on the floor on a skateboard, arms out for
-        // balance, leaning into the curve
-        m.prop = 'skate';
-        m.t.armL = [0.4, 0.9];
-        m.t.armR = [0.4, 0.9];
-        m.setExpression(task.t > 0.4 ? 'laugh' : 'happy');
+      case 'skate':
+      case 'run': {
+        // laps of the glowing ring: on a skateboard (arms out for balance,
+        // leaning into the curve) or jogging (the rig's running gait)
+        const skate = task.type === 'skate';
+        m.prop = skate ? 'skate' : 'none';
+        if (skate) {
+          m.t.armL = [0.4, 0.9];
+          m.t.armR = [0.4, 0.9];
+        } else m.neutralArms();
+        m.setExpression(task.t > 0.4 ? (skate ? 'laugh' : 'happy') : 'happy');
+        if (!skate) m.t.mouth = task.t > task.dur * 0.5 ? 0.3 : 0.1;
         if (!task.set) {
           task.set = true;
           task.dir = Math.random() < 0.5 ? 1 : -1;
           task.ang = Math.atan2(m.c.x - ringC.x, m.c.z - ringC.z);
           task.pace = m.pace;
-          m.pace = 1.8;
         }
+        m.pace = skate ? 1.8 : 2.3;
         const ending = task.t > task.dur;
         if (!ending) {
           task.ang += (task.dir * m.speed * dt) / ringR;
           const ahead = task.ang + task.dir * 0.35;
           m.t.x = ringC.x + Math.sin(ahead) * ringR;
           m.t.z = ringC.z + Math.cos(ahead) * ringR;
-          m.t.lean = 0.06;
-          m.t.headTilt = -task.dir * 0.12;
+          m.t.lean = skate ? 0.06 : 0;
+          m.t.headTilt = skate ? -task.dir * 0.12 : 0;
         } else if (!task.stop) {
           task.stop = true;
           m.t.x = m.c.x + Math.sin(m.c.yaw) * 0.8;
           m.t.z = m.c.z + Math.cos(m.c.yaw) * 0.8;
         }
         done = ending && (Math.hypot(m.t.x - m.c.x, m.t.z - m.c.z) < 0.05 * L.scale || task.t > task.dur + 2);
-        if (done) {
-          m.pace = task.pace;
-          m.t.lean = 0;
-        }
+        if (ending) m.pace = task.pace;
+        if (done) m.t.lean = 0;
         break;
       }
       case 'thumbs': {
@@ -1151,21 +1833,10 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
         done = task.t > task.dur;
         break;
       }
-      case 'phone': {
-        // selfie: phone held up, a wink
-        m.t.yaw = 0;
-        m.prop = task.t < task.dur - 0.3 ? 'phone' : 'none';
-        m.t.armR = [2.05, -0.3];
-        m.t.headTilt = -0.15;
-        m.setExpression(Math.floor(task.t / 1.5) % 2 ? 'wink' : 'happy');
-        if (!task.said && task.t > 0.8) {
-          task.said = true;
-          m.say('Selfie!');
-        }
-        m.bubbleOn = task.t > 0.8 && task.t < 2.2;
+      case 'phone':
+        phonePose(m, task, dt, false);
         done = task.t > task.dur;
         break;
-      }
       case 'carrot': {
         m.t.yaw = 0;
         m.prop = task.t < task.dur - 0.3 ? 'carrot' : 'none';
@@ -1318,9 +1989,15 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       case 'wave':
       case 'highfive':
       case 'game':
+      case 'ball':
       case 'hug': {
         if (!partner) {
           done = true;
+          break;
+        }
+        if (task.type === 'ball') {
+          ballGame(m, task, partner, partnerReady, dt);
+          done = !!task.done;
           break;
         }
         m.t.yaw = facing(m, partner.c.x, partner.c.z);
@@ -1436,6 +2113,16 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       m.t.sit = 0;
       m.t.lean = 0;
       m.kick = 0;
+      m.t.lie = 0;
+      m.t.recline = 0;
+      m.t.spread = 0;
+      m.t.bend = 0;
+      m.t.crouch = 0;
+      m.kickL = 0;
+      m.kickR = 0;
+      m.breathRate = 1;
+      m.breathDepth = 1;
+      if (!m.perch) m.legSit = 1.45;
       m.prop = 'none';
       m.setExpression(null);
       if (task.type !== 'idle') m.neutralArms();
@@ -1514,6 +2201,31 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     l.task = null;
     r.task = null;
   }
+  // Two pass a ball back and forth, ~4.5 apart.
+  function startBall(a, b) {
+    const [l, r] = a.c.x < b.c.x ? [a, b] : [b, a];
+    const half = 2.25 * L.scale;
+    let spotL;
+    let spotR;
+    if (l.anchor || r.anchor) {
+      const an = l.anchor ? l : r;
+      const other = inTerritory(an.c.x + (an === l ? 2 : -2) * half, an.c.z);
+      spotL = an === l ? [l.c.x, l.c.z] : other;
+      spotR = an === r ? [r.c.x, r.c.z] : other;
+    } else {
+      const [cx, cz] = inTerritory((l.c.x + r.c.x) / 2, (l.c.z + r.c.z) / 2);
+      spotL = inTerritory(cx - half, cz);
+      spotR = inTerritory(cx + half, cz);
+    }
+    const id = ++pairId;
+    const dur = rand(12, 18);
+    const leaveL = l.anchor ? [l.home.x, l.home.z] : openSpot(l, 0.8);
+    const leaveR = r.anchor ? [r.home.x, r.home.z] : openSpot(r, 0.8);
+    l.queue.push({ type: 'walk', x: spotL[0], z: spotL[1] }, { type: 'ball', partner: r, pairId: id, dur, side: 0 }, { type: 'walk', x: leaveL[0], z: leaveL[1] });
+    r.queue.push({ type: 'walk', x: spotR[0], z: spotR[1] }, { type: 'ball', partner: l, pairId: id, dur, side: 1 }, { type: 'walk', x: leaveR[0], z: leaveR[1] });
+    l.task = null;
+    r.task = null;
+  }
   const ringOnScreen = () => vis.u0 < 0.17 && vis.u1 > 0.82;
 
   function direct(dt) {
@@ -1541,9 +2253,13 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       if (near.length) {
         const o = pick(near);
         // conversations are body language at a comfortable distance — no contact
-        const kind = pick(['talk', 'talk', 'talk', 'wave', 'game', 'game']);
+        const kind = pick(['talk', 'talk', 'talk', 'wave', 'game', 'game', 'ball', 'ball']);
         if (kind === 'game') {
           startGame(m, o);
+          return;
+        }
+        if (kind === 'ball' && !B.on) {
+          startBall(m, o);
           return;
         }
         // Half the distance between them; heads are ~1.1 wide, so never closer.
@@ -1578,7 +2294,8 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     }
     if (choose('act')) {
       let kind = pick(m.persona.acts);
-      if (kind === 'skate' && !ringOnScreen()) kind = 'happy';
+      if ((kind === 'skate' || kind === 'run') && (!ringOnScreen() || m.anchor)) kind = 'stretch';
+      if (kind === 'juggle' && B.on) kind = 'jacks';
       const [a, b] = ACT_DUR[kind] || [2.5, 3.5];
       m.queue.push({ type: kind, dur: rand(a, b) });
       m.task = null;
@@ -1608,6 +2325,13 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
     if (!m.perch) m.t.sit = 0;
     m.prop = 'none';
     m.kick = 0;
+    m.t.lie = 0;
+    m.t.recline = 0;
+    m.t.crouch = 0;
+    m.t.spread = 0;
+    m.t.bend = 0;
+    m.breathRate = 1;
+    m.breathDepth = 1;
   };
   // climbing on or off furniture finishes before anything else
   const climbing = (m) => m.task && (m.task.type === 'getDown' || (m.task.type === 'perch' && m.task.phase === 'climb'));
@@ -2245,6 +2969,9 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       b.scale.set(bs, bs * 0.545, 1);
     }
     separate();
+    ballStep(dt);
+    stepZ(dt);
+    stepScreenLight(dt);
     // a soft orange light accent after a successful sign-in
     flash = Math.max(0, flash - dt * 0.8);
     under.intensity = 30 + flash * 40;
@@ -2288,6 +3015,8 @@ export function createStage(container, { reducedMotion = false, onGoogleTouch, o
       bubbleCache.forEach((t) => t.dispose());
       bubbleCache.clear();
       shadowGeo.dispose();
+      zTex.dispose();
+      ballTex.dispose();
       envTex.dispose();
       pmrem.dispose();
       scene.traverse((o) => {

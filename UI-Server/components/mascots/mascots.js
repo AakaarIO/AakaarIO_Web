@@ -933,21 +933,86 @@ function buildHead(spec, kit, head) {
   return { eyes, face, mouths, brows, ears, tears, R };
 }
 
+// ─── Screens: glowing canvas textures (shared by every mascot) ─────
+// The laptop shows a code editor that scrolls as its owner types; the
+// phone a feed of cards that scrolls under the thumb.
+const screenCache = {};
+function screenTexture(kind) {
+  if (screenCache[kind]) return screenCache[kind];
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext('2d');
+  if (kind === 'code') {
+    g.fillStyle = '#12141b';
+    g.fillRect(0, 0, 256, 512);
+    const cols = ['#ff8a2a', '#7fb8ff', '#c8a2ff', '#9be29b', '#e6e6ea', '#5d6475'];
+    let y = 10;
+    let seed = 7;
+    const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    while (y < 504) {
+      let x = 12 + Math.floor(r() * 4) * 14;
+      const parts = 1 + Math.floor(r() * 4);
+      for (let i = 0; i < parts && x < 240; i++) {
+        const w = 14 + r() * 60;
+        g.fillStyle = cols[Math.floor(r() * cols.length)];
+        g.fillRect(x, y, Math.min(w, 244 - x), 7);
+        x += w + 8;
+      }
+      y += 16;
+    }
+  } else {
+    g.fillStyle = '#f4f2ee';
+    g.fillRect(0, 0, 256, 512);
+    for (let y = 8; y < 512; y += 96) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(10, y, 236, 86);
+      g.fillStyle = y % 192 < 96 ? '#ff8a2a' : '#7fb8ff';
+      g.fillRect(18, y + 8, 70, 70);
+      g.fillStyle = '#2b2c31';
+      g.fillRect(98, y + 14, 130, 10);
+      g.fillStyle = '#9a9aa2';
+      g.fillRect(98, y + 34, 110, 8);
+      g.fillRect(98, y + 50, 80, 8);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 0.5); // shows half the page; offset.y scrolls it
+  screenCache[kind] = tex;
+  return tex;
+}
+
+// each device scrolls on its own: a copy sharing the same canvas
+function ownCopy(tex) {
+  const t = tex.clone();
+  t.needsUpdate = true;
+  return t;
+}
+
 // ─── Props (laptop, tablet) ─────────────────────────────────────────
 function buildProps(kit) {
   const { plastic, roundedBox } = kit;
+  // Laptop on the lap: the hinge is at the far edge, so the screen faces
+  // its owner (and lights the face) while we see the logo on the lid.
   const laptop = new THREE.Group();
   laptop.add(mesh(roundedBox(0.62, 0.04, 0.42, 0.02), plastic('#2b2c31'), {}));
+  laptop.add(mesh(roundedBox(0.54, 0.008, 0.2, 0.004), plastic('#17181c'), { p: [0, 0.022, -0.04] })); // keys
   const lid = new THREE.Group();
-  lid.position.set(0, 0.02, -0.2);
+  lid.position.set(0, 0.02, 0.2);
   lid.add(mesh(roundedBox(0.62, 0.42, 0.03, 0.02), plastic('#2b2c31'), { p: [0, 0.21, 0] }));
   const logo = new THREE.Mesh(kit.logoGeo, kit.logoMat);
-  logo.position.set(0, 0.21, -0.02);
-  logo.rotation.y = Math.PI;
+  logo.position.set(0, 0.21, 0.018);
   logo.scale.set(0.16, 0.16, 1);
   lid.add(logo);
-  lid.rotation.x = -0.25;
+  const lapScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.36), new THREE.MeshBasicMaterial({ map: ownCopy(screenTexture('code')), transparent: true }));
+  lapScreen.position.set(0, 0.215, -0.017);
+  lapScreen.rotation.y = Math.PI;
+  lid.add(lapScreen);
+  lid.rotation.x = 0.3; // open, leaning back a little
   laptop.add(lid);
+  laptop.userData = { lid, screen: lapScreen };
   laptop.visible = false;
 
   const tablet = new THREE.Group();
@@ -997,6 +1062,10 @@ function buildProps(kit) {
 
   const phone = new THREE.Group();
   phone.add(mesh(roundedBox(0.16, 0.3, 0.025, 0.02), plastic('#1c1c1f'), {}));
+  const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.135, 0.27), new THREE.MeshBasicMaterial({ map: ownCopy(screenTexture('feed')), transparent: true }));
+  phoneScreen.position.z = 0.0135;
+  phone.add(phoneScreen);
+  phone.userData = { screen: phoneScreen };
   const phoneLogo = new THREE.Mesh(kit.logoGeo, kit.logoMat);
   phoneLogo.position.set(0, 0, -0.015);
   phoneLogo.rotation.y = Math.PI;
@@ -1077,6 +1146,13 @@ export class Mascot {
     this.elev = 0; // height above the floor when up on furniture (set by the stage)
     this.legSit = 1.45; // how far the legs come up when sitting (lower = dangling)
     this.kick = 0; // legs swinging while seated, 0..1
+    this.kickL = 0; // a kick (ball games), 0..1 per leg, driven by the stage
+    this.kickR = 0;
+    this.breathRate = 1; // slower and deeper when asleep
+    this.breathDepth = 1;
+    this.breathPhase = Math.random() * 10;
+    this.lidAmt = 0;
+    this.screenScroll = 0; // how far the screen content has scrolled
     this.bob = new THREE.Group(); // hops, breathing, sitting height
     this.root.add(this.bob);
     this.body = new THREE.Group(); // lean
@@ -1381,6 +1457,9 @@ export class Mascot {
     const pose = () => ({
       x: 0, z: 0, yaw: 0, lean: 0, headYaw: 0, headPitch: 0, headTilt: 0,
       eyes: 1, eyeX: 0, eyeY: 0, mouth: 0, hop: 0, sit: 0,
+      // lie: on its side (sleeping on the floor) · recline: sunk back into a
+      // seat · spread: legs apart · bend: side bend · crouch: a squat
+      lie: 0, recline: 0, spread: 0, bend: 0, crouch: 0,
       armL: [0, 0], armR: [0, 0], // [raise (x rot), spread (z rot)]
     });
     this.c = pose();
@@ -1403,6 +1482,7 @@ export class Mascot {
     this.springs = {
       headYaw: sp(), headPitch: sp(), headTilt: sp(),
       lean: sp(), sit: sp(), squash: sp(),
+      lie: sp(), recline: sp(), spread: sp(), bend: sp(), crouch: sp(),
       armL0: sp(), armL1: sp(), armR0: sp(), armR1: sp(),
       tail: sp(), earL: sp(), earR: sp(),
     };
@@ -1547,9 +1627,19 @@ export class Mascot {
     c.headYaw = S.headYaw.step(tg.headYaw, dt, 1.5, 0.72); // head follows the eyes
     c.headPitch = S.headPitch.step(tg.headPitch, dt, 1.6, 0.75);
     c.headTilt = S.headTilt.step(tg.headTilt, dt, 1.3, 0.7);
-    const leanTarget = tg.lean + walk * 0.07 + clamp(this.accel * 0.05, -0.07, 0.09);
+    // Running: past a brisk walk the gait changes: more forward lean,
+    // arms pumping, knees up, a bouncier stride with a flight phase.
+    const run = skating ? 0 : clamp((this.speed / (scale * this.stride) - 1.15) / 0.8, 0, 1);
+    this.runAmt = (this.runAmt || 0) + (run - (this.runAmt || 0)) * k(5);
+    const R = this.runAmt;
+    const leanTarget = tg.lean + walk * 0.07 + R * 0.16 + clamp(this.accel * 0.05, -0.07, 0.09);
     c.lean = S.lean.step(leanTarget, dt, 1.4, 0.85);
     c.sit = S.sit.step(tg.sit, dt, 1.25, 0.92);
+    c.lie = S.lie.step(tg.lie, dt, 0.7, 0.95);
+    c.recline = S.recline.step(tg.recline, dt, 0.6, 0.95);
+    c.spread = S.spread.step(tg.spread, dt, 3.2, 0.72);
+    c.bend = S.bend.step(tg.bend, dt, 1.3, 0.8);
+    c.crouch = S.crouch.step(tg.crouch, dt, 2.0, 0.78);
     c.mouth += (tg.mouth - c.mouth) * k(14);
     c.hop += (tg.hop - c.hop) * k(16);
     c.eyes += (tg.eyes - c.eyes) * k(tg.eyes < c.eyes ? 12 : 5);
@@ -1589,16 +1679,19 @@ export class Mascot {
     const eyeOpen = Math.max(0.06, Math.min(c.eyes, 1 - blinking));
 
     // ── hops: squash & stretch with a bouncy landing ──
-    const vy = (c.hop - this.prevHop) / dt / scale;
-    const airborne = c.hop / scale > 0.008;
+    // (hopping on and off furniture counts too, so those landings squash)
+    const lift = c.hop + this.elev;
+    const vy = (lift - this.prevHop) / dt / scale;
+    const airborne = c.hop / scale > 0.008 || Math.abs(vy) > 0.6;
     if (this.prevAir && !airborne && this.prevVy < -0.25) S.squash.v -= Math.min(5, -this.prevVy * 2.2);
     const sq = clamp(S.squash.step(airborne ? clamp(vy * 0.05, -0.06, 0.1) : 0, dt, 3.2, 0.32), -0.14, 0.14);
-    this.prevHop = c.hop;
+    this.prevHop = lift;
     this.prevVy = vy;
     this.prevAir = airborne;
 
     // ── apply to the rig ──
-    const breath = Math.sin(t * 1.9 + this.breathOffset); // ~3.3 s breath
+    this.breathPhase += dt * 1.9 * this.breathRate; // ~3.3 s breath awake, slower asleep
+    const breath = Math.sin(this.breathPhase + this.breathOffset) * this.breathDepth;
     const idle = (1 - G) * (1 - clamp(c.sit, 0, 1));
     const shift = Math.sin(t * 0.55 + this.breathOffset) * idle; // slow weight shift
     const happyBounce = Math.abs(Math.sin(t * 7.5)) * this.happyAmt;
@@ -1608,33 +1701,41 @@ export class Mascot {
     this.root.rotation.set(g ? g.tx : 0, c.yaw, g ? g.tz : 0);
 
     // two dips per stride (at each footfall), sway over the stance leg
-    const walkBob = (0.5 - 0.5 * Math.cos(2 * phi)) * 0.04 * G;
-    this.bob.position.y = c.hop / scale + walkBob - c.sit * 0.2 + (skating ? 0.12 : 0) + happyBounce * 0.02;
-    this.bob.position.x = stride * 0.028 * G + shift * 0.012;
+    const walkBob = (0.5 - 0.5 * Math.cos(2 * phi)) * (0.04 + 0.08 * R) * G;
+    // lying on its side: the body rolls 90° and rests its flank on the floor
+    const lie = clamp(c.lie, 0, 1);
+    this.bob.position.y = c.hop / scale + walkBob - c.sit * 0.2 - c.crouch * 0.2 + lie * 0.46 + (skating ? 0.12 : 0) + happyBounce * 0.02;
+    this.bob.position.x = stride * 0.028 * G + shift * 0.012 + lie * 0.95;
+    this.bob.position.z = -c.recline * 0.12;
     this.bob.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
-    this.body.rotation.x = c.lean - c.sit * 0.08;
-    this.body.rotation.z = -stride * 0.055 * G - shift * 0.02 - this.yawVel * 0.035 * walk + Math.sin(t * 7.5) * 0.03 * this.happyAmt;
+    this.body.rotation.x = c.lean - c.sit * 0.08 - c.recline * 0.5 + c.crouch * 0.3;
+    // banking: leans into a turn the faster it goes, like anything with momentum
+    const bank = clamp(-this.yawVel * (this.speed / scale) * 0.06, -0.2, 0.2);
+    this.body.rotation.z = -stride * 0.055 * G - shift * 0.02 + bank + c.bend + lie * (Math.PI / 2) + Math.sin(t * 7.5) * 0.03 * this.happyAmt;
     this.body.rotation.y = stride * 0.09 * G; // hips twist with the stride
     this.torso.rotation.y = -stride * 0.13 * G; // shoulders counter-twist
     this.torso.scale.set(1 + breath * 0.005, 1 + breath * 0.011, 1 + breath * 0.008); // breathe in the chest
+    this.head.position.y = 1.02 + (this.breathDepth > 1 ? breath * 0.006 : 0); // asleep, the head rises and falls with it
 
     // legs: swing, and the swinging foot lifts clear of the ground
     for (const [i, leg] of this.legs.entries()) {
       const side = i === 0 ? 1 : -1;
       const swingPhase = side * Math.cos(phi);
       const swingLeg = Math.sin(t * 4.2 + i * Math.PI) * 0.32 * this.kick * clamp(c.sit, 0, 1);
-      leg.rotation.x = side * stride * 0.5 * this.stride * G - c.sit * this.legSit + swingLeg;
-      leg.rotation.z = side * shift * 0.03;
-      leg.position.y = leg.userData.baseY + Math.max(0, swingPhase) * 0.045 * G;
+      const kicking = i === 0 ? this.kickL : this.kickR;
+      leg.rotation.x = side * stride * 0.5 * this.stride * (1 + 0.35 * R) * G - c.sit * this.legSit + swingLeg - kicking * 1.25 - c.crouch * 0.55;
+      leg.rotation.z = side * shift * 0.03 - side * c.spread * 0.45;
+      leg.position.y = leg.userData.baseY + Math.max(0, swingPhase) * (0.045 + 0.07 * R) * G;
     }
 
     // arms: counter-swing with a slight lag, spring-driven poses, smooth wave
-    const swing = Math.sin(phi - 0.35) * 0.42 * G;
+    const swing = Math.sin(phi - 0.35) * (0.42 + 0.45 * R) * G;
+    const pump = R * 0.55 * G; // running: arms bent forward, pumping
     const [aL, aR] = this.arms;
-    aL.rotation.x = -c.armL[0] - swing + breath * 0.015 * idle;
-    aL.rotation.z = -0.18 - c.armL[1] - shift * 0.02;
-    aR.rotation.x = -c.armR[0] + swing + breath * 0.015 * idle;
-    aR.rotation.z = 0.18 + c.armR[1] + Math.sin(t * 10) * this.waveAmt * 0.32 - shift * 0.02;
+    aL.rotation.x = -c.armL[0] - swing - pump + breath * 0.015 * idle;
+    aL.rotation.z = -0.18 - c.armL[1] - shift * 0.02 + R * 0.12 * G;
+    aR.rotation.x = -c.armR[0] + swing - pump + breath * 0.015 * idle;
+    aR.rotation.z = 0.18 + c.armR[1] + Math.sin(t * 10) * this.waveAmt * 0.32 - shift * 0.02 - R * 0.12 * G;
 
     // head: spring pose + gentle idle drift; steadier than the body while
     // walking (partly cancels the shoulder twist)
@@ -1729,7 +1830,17 @@ export class Mascot {
     }
 
     // props
-    this.laptop.visible = this.prop === 'laptop' && c.sit > 0.5;
+    // the lid opens once it's on the lap, and closes before it's put away
+    const lapOn = this.prop === 'laptop' && c.sit > 0.5;
+    this.lidAmt += ((lapOn ? 1 : 0) - this.lidAmt) * k(lapOn ? 3.5 : 9);
+    this.laptop.visible = lapOn || this.lidAmt > 0.04;
+    const LD = this.laptop.userData;
+    LD.lid.rotation.x = -Math.PI / 2 + (Math.PI / 2 + 0.3) * this.lidAmt;
+    LD.screen.visible = this.lidAmt > 0.6;
+    if (this.laptop.visible || this.prop === 'phone') {
+      const tex = this.prop === 'phone' ? this.phone.userData.screen.material.map : LD.screen.material.map;
+      tex.offset.y = (this.screenScroll % 1 + 1) % 1;
+    }
     this.tablet.visible = this.prop === 'tablet';
     this.coffee.visible = this.prop === 'coffee';
     this.book.visible = this.prop === 'book' && c.sit > 0.5;
