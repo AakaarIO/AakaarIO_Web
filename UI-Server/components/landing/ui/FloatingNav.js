@@ -3,6 +3,7 @@
 import React, { useRef, useLayoutEffect, useCallback, useId } from 'react';
 import gsap from 'gsap';
 import { RippleBtn } from './Button.js';
+import { LogoMark } from '../sections/Footer';
 
 // ─── Liquid glass floating nav ───────────────────────────────────────────
 //
@@ -200,10 +201,12 @@ export default function FloatingNav({
           onClick={onLogoClick}
           style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
         >
-          <span style={{ fontSize: isMobile ? 14 : 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
-            <span style={{ color: 'var(--hero-orange)' }}>A</span>
-            <span style={{ color: 'var(--hero-text)' }}>akaar</span>
-            <span style={{ color: 'var(--hero-orange)' }}>.io</span>
+          {/* the wordmark as the footer sets it: the "A" logo mark stands in for the first letter */}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.04em', fontFamily: "'Sora', 'Plus Jakarta Sans', sans-serif", fontSize: isMobile ? 19 : 18, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.045em' }}>
+            <LogoMark />
+            <span style={{ color: 'var(--hero-text)' }}>
+              akaar<span style={{ color: 'var(--hero-orange)' }}>.io</span>
+            </span>
           </span>
         </button>
 
