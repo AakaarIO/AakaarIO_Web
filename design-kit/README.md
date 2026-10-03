@@ -20,6 +20,8 @@ Cursor rules, `/docs` folder) so every design and animation decision follows one
 | `07-QUALITY-CHECKLIST.md` | Pre-ship review: craft, performance, accessibility, responsiveness. |
 | `08-THEME-DARK-DEVTOOL.md` | Alternate theme: black, monochrome, Geist, deep shadows with inset highlights — for developer tools and AI products. |
 | `09-COMPONENT-SPEC-STANDARD.md` | How every component is specified: 7 required states, keyboard/pointer/touch, edge cases, testable a11y criteria, reference specs. |
+| `animation.md` | The hover-animation system: pointer-tracked glass/spotlight, mark tilt + dot bounce, sliding pill indicator, spring CTA lift, flat chip hover, icon slide. Copy-paste, one project's real recipes, generalised. |
+| `cursor.md` | Custom cursor styles: Dot + Label (→ `04`) vs Target Lock (full code here) — how to pick, configure and extend one. |
 | `AGENT-INSTRUCTIONS.md` | A short, paste-ready instruction block for AI coding tools that points to all of the above. |
 
 ## How to use

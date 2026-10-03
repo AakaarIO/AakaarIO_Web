@@ -13,6 +13,8 @@ editorial typography, restrained colour, generous whitespace, and smooth purpose
 - `design-kit/07-QUALITY-CHECKLIST.md` — verify before calling work done
 - `design-kit/08-THEME-DARK-DEVTOOL.md` — use instead of 02's palette/type for developer & AI products (`data-theme="devtool"`)
 - `design-kit/09-COMPONENT-SPEC-STANDARD.md` — required states, interaction contract and a11y criteria for every component
+- `design-kit/animation.md` — hover-animation recipes (glass/spotlight tracking, mark tilt, pill indicator, spring buttons); reuse before inventing a new hover
+- `design-kit/cursor.md` — before adding any custom cursor: pick Dot + Label or Target Lock, don't build a third from scratch
 
 **Core defaults**
 - Stack: React/Next.js, Tailwind, GSAP (+ScrollTrigger, SplitText), Lenis, Motion (Framer Motion).

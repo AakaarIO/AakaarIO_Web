@@ -4,6 +4,7 @@ import { readNavState } from '@/lib/navState';
 import { loadProject, saveProject } from '@/lib/project';
 import { elementsFromPlan } from '@/lib/canvasFromPlan';
 import PlanSheet from '@/components/blueprint/PlanSheet';
+import CodeHandoff from './_components/CodeHandoff';
 
 
 /**
@@ -1411,6 +1412,7 @@ const {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [handingOff, setHandingOff] = useState(false);
   const [collaboratorCount, setCollaboratorCount] = useState(0);
 
   // Keeps the "N people" presence pill in sync with who's been invited,
@@ -1656,7 +1658,7 @@ if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackEl
       canvas: unchanged ? { ...loadProject()?.canvas, zoom } : { elements, zoom, screens: canvasScreens(elements), updatedAt: Date.now() },
       stage: 'code',
     });
-    router.push('/code');
+    setHandingOff(true);
   };
 
   // Auto-scroll chat
@@ -3129,6 +3131,8 @@ ${children.map(el => {
           onClose={() => setPlanOpen(false)}
           action={{ label: 'Continue to Code', onClick: continueToCode }}
         />
+
+        <AnimatePresence>{handingOff && <CodeHandoff onDone={() => router.push('/code')} />}</AnimatePresence>
 
         {/* Undo Toast */}
         <AnimatePresence>
