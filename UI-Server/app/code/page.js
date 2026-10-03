@@ -6,10 +6,11 @@
  * Landing → Build.io → Blueprint.io (questions → analysis → plan)
  *   → Canvas.io (visual design) → Code
  *
- * Opens on the project context (lib/project.js), never on an empty state:
- * the architecture the plan describes, then the agents write the project —
- * frontend, backend, database schema and tests — file by file, shaped by
- * the plan and the Canvas.io screens. After that it is an IDE on that code:
+ * Opens on the project context (lib/project.js), never on an empty state, in
+ * the Builder (BuilderShell): the architecture the plan describes, then the
+ * agents write the project — frontend, backend, database schema and tests —
+ * file by file, shaped by the plan and the Canvas.io screens, beside a live
+ * preview. The IDE pill in the top bar opens the full editor on that code:
  *
  *   top bar       brand · project · branch · search / command palette (Ctrl K)
  *                 · Run · Deploy · account
@@ -29,7 +30,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, ChevronDown, Columns2, Database, Download, Ellipsis, FileText, Files, GitBranch, KeyRound, Maximize2, Minimize2, Moon, PanelRightClose, PanelRightOpen, Plug, Search as SearchIcon, Server, Settings, Sun, X } from 'lucide-react';
+import { Bot, ChevronDown, Columns2, Database, Download, Ellipsis, FileText, Files, GitBranch, KeyRound, Maximize2, Minimize2, Moon, PanelLeftOpen, PanelRightClose, PanelRightOpen, Rocket, Plug, Search as SearchIcon, Server, Settings, Sun, X } from 'lucide-react';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import { loadProject, saveProject } from '@/lib/project';
 import { kebab } from '@/app/prompt-entry/_components/plan';
@@ -39,6 +40,7 @@ import { identifiersOf } from './_lib/complete';
 import { usePrefs } from './_lib/prefs';
 import { languageLabel, languageOf, LANGUAGES } from './_components/highlight';
 import Architecture from './_components/Architecture';
+import BuilderShell from './_components/BuilderShell';
 import CodeEditor from './_components/CodeEditor';
 import CommandPalette from './_components/CommandPalette';
 import DiffView from './_components/DiffView';
@@ -52,7 +54,7 @@ import ProblemsPanel from './_components/ProblemsPanel';
 import Resizer from './_components/Resizer';
 import RightPanel from './_components/RightPanel';
 import SearchPanel from './_components/SearchPanel';
-import { AgentsPanel, ApiPanel, DatabasePanel, EnvPanel, GitPanel, ServicesPanel, StatusDot } from './_components/SidePanels';
+import { AgentsPanel, ApiPanel, DatabasePanel, DeployPanel, EnvPanel, GitPanel, ServicesPanel, StatusDot } from './_components/SidePanels';
 import StatusBar from './_components/StatusBar';
 import Terminal from './_components/Terminal';
 import Toasts from './_components/Toasts';
@@ -73,6 +75,7 @@ const RAIL = [
   { id: 'git', label: 'Source control', Icon: GitBranch, key: 'Ctrl+Shift+G' },
   { id: 'agents', label: 'Agents', Icon: Bot },
   { id: 'database', label: 'Database', Icon: Database },
+  { id: 'deploy', label: 'Deploy', Icon: Rocket },
   { id: 'api', label: 'API', Icon: Plug },
   { id: 'env', label: 'Environment', Icon: KeyRound },
   { id: 'run', label: 'Services', Icon: Server },
@@ -83,6 +86,8 @@ const RAIL = [
 function buildCommands(mod) {
   const c = (id, title, group, extra = {}) => ({ id, title, group, ...extra });
   return [
+    c('mode.builder', 'Open the Builder (architecture, agents and live preview)', 'View', { suggest: true }),
+    c('mode.ide', 'Open the IDE', 'View', { suggest: true }),
     c('file.new', 'New File', 'File', { shortcut: 'Alt N', suggest: true }),
     c('file.save', 'Save', 'File', { shortcut: `${mod} S`, suggest: true }),
     c('file.close', 'Close Editor', 'File', { shortcut: 'Alt W' }),
@@ -203,7 +208,8 @@ export default function CodePage() {
   const [asking, setAsking] = useState(false);
 
   // Layout state
-  const [view, setView] = useState('code'); // code | database | deploy
+  const [mode, setMode] = useState('builder'); // builder (agents build page) | ide (full editor)
+  const [view, setView] = useState('code'); // code | database | deploy | diff
   const [rail, setRail] = useState('agents');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [bottomTab, setBottomTab] = useState('log');
@@ -396,6 +402,7 @@ export default function CodePage() {
   // ─── Diff, revert, history, quick fixes ───────────────────────────
   const openDiff = (path, kind = 'commit', index = 0) => {
     setDiffTarget({ path, kind, index });
+    setMode('ide');
     setView('diff');
   };
   const askRevert = (path) => {
@@ -493,7 +500,6 @@ export default function CodePage() {
     setTabs([dash, ...w.files.filter((f) => /schema\.prisma|server\/index/.test(f.path)).map((f) => f.path)]);
     setActive(dash);
     setRecent([dash, ...w.files.slice(0, 5).map((f) => f.path)].filter((p, i, a) => a.indexOf(p) === i));
-    setRail('explorer');
     setMessages((m) => [
       ...m,
       { role: 'ai', text: `Build finished: ${w.files.length} files, ${w.plan.dev.entities.length} tables migrated, tests passing. The preview is live on :3000. What would you like to change?` },
@@ -535,7 +541,6 @@ export default function CodePage() {
       setTabs([first]);
       setActive(first);
       setRecent([first]);
-      setRail('explorer');
       setLog([{ who: 'workspace', verb: 'resumed', what: `${Object.keys(saved0.contents).length} files · ${saved0.commits?.length || 0} commits` }]);
       generatedAt.current = saved0.generatedAt || 0;
       // The design moved on since the code was written: say so, offer a sync.
@@ -688,6 +693,7 @@ export default function CodePage() {
     setRail(id);
     setSidebarOpen(true);
     if (id === 'database') setView('database');
+    if (id === 'deploy') setView('deploy');
   };
   const showBottom = (tab) => {
     setBottomTab(tab);
@@ -952,12 +958,35 @@ export default function CodePage() {
     ask(text);
   };
 
+  // The pill in the top bar: Design · Code (Builder) · IDE · Database · Deploy
+  const goPill = (id) => {
+    if (id === 'design') return router.push('/editor');
+    if (id === 'code') {
+      setMode('builder');
+      setRail('agents'); // the Builder's side panel is Builder Agents
+      return setView('code');
+    }
+    if (id === 'ide') {
+      setMode('ide');
+      setView('code');
+      setSidebarOpen(true);
+      return setRail((r) => (r === 'agents' ? 'explorer' : r));
+    }
+    setView(id);
+    // in the IDE the Database and Deploy pills also open their sidebar panel
+    // (the Builder's left panel follows the page by itself)
+    if (mode === 'ide' && (id === 'database' || id === 'deploy')) setRail(id);
+  };
+  const activePill = view === 'database' ? 'database' : view === 'deploy' ? 'deploy' : mode === 'ide' ? 'ide' : 'code';
+
   // ─── Commands & shortcuts ─────────────────────────────────────────
   // Every command has an id. The palette, the keyboard and the menus all go
   // through exec(id), so there is one place that knows what each one does.
   const exec = (id, arg) => {
     switch (id) {
       case 'palette': return openPalette(arg || '');
+      case 'mode.builder': return goPill('code');
+      case 'mode.ide': return goPill('ide');
       case 'file.new': return newFilePrompt();
       case 'file.save': return save();
       case 'file.close': return current && closeTab(current);
@@ -997,7 +1026,7 @@ export default function CodePage() {
       case 'go.log': return showBottom('log');
       case 'go.code': return setView('code');
       case 'go.database': return (setView('database'), setRail('database'));
-      case 'go.deploy': return setView('deploy');
+      case 'go.deploy': return (setView('deploy'), setRail('deploy'));
       case 'run.dev': return runInTerminal('npm run dev');
       case 'run.test': return runInTerminal('npm test');
       case 'run.build': return runInTerminal('npm run build');
@@ -1090,64 +1119,8 @@ export default function CodePage() {
     views,
   });
 
-  const sideLabel = RAIL.find((r) => r.id === rail)?.label;
-  const previewOn = prefs.previewOpen && !full;
-
-  return (
-    <div className={`${styles.root} ${ide.ide}`} style={{ '--ui-zoom': prefs.uiScale }}>
-      <TopBar
-        project={ws.plan.name}
-        changes={changes.length}
-        mod={mod}
-        running={running}
-        canRun={phase === 'ready' && !termBusy}
-        canDeploy={phase === 'ready'}
-        onPalette={() => openPalette('')}
-        onRun={() => runInTerminal('npm run dev')}
-        onDeploy={() => setView('deploy')}
-        onPlan={() => setPlanOpen(true)}
-        onDesign={() => router.push('/editor')}
-        onNewProject={() => router.push('/prompt-entry')}
-        onGit={() => showPanel('git')}
-        onSignIn={() => router.push('/login')}
-        onSettings={() => setSettingsOpen(true)}
-        onShortcuts={() => setShortcutsOpen(true)}
-        onView={(v) => exec(v === 'database' ? 'go.database' : 'go.deploy')}
-      />
-
-      <div className={ide.body}>
-        {/* ─── Activity bar ─── */}
-        {!full && (
-          <nav className={ide.rail} aria-label="Tools">
-            <div className={ide.railTop}>
-              {RAIL.map(({ id, label, Icon, key }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={ide.railBtn}
-                  data-active={rail === id && sidebarOpen ? 'true' : 'false'}
-                  onClick={() => (rail === id && sidebarOpen && id !== 'database' ? setSidebarOpen(false) : showPanel(id))}
-                  aria-label={label}
-                  aria-pressed={rail === id && sidebarOpen}
-                  title={key ? `${label} (${key.replace('Ctrl', mod)})` : label}
-                >
-                  <Icon size={19} strokeWidth={1.7} />
-                  {id === 'git' && changes.length > 0 && <i className={ide.railBadge}>{changes.length}</i>}
-                </button>
-              ))}
-            </div>
-            <div className={ide.railBottom}>
-              <button type="button" className={ide.railBtn} data-settings-trigger data-active={settingsOpen ? 'true' : 'false'} onClick={() => setSettingsOpen((o) => !o)} aria-label="Settings" title={`Settings (${mod} ,)`}>
-                <Settings size={18} strokeWidth={1.7} />
-              </button>
-            </div>
-          </nav>
-        )}
-
-        {/* ─── Sidebar ─── */}
-        {!full && sidebarOpen && (
-          <>
-            <aside className={ide.sidebar} style={{ width: prefs.sidebarW }} aria-label={sideLabel}>
+  const sidePanel = (
+    <>
               {rail === 'explorer' && (
                 <FileTree
                   slug={ws.slug}
@@ -1212,11 +1185,184 @@ export default function CodePage() {
                   <EnvPanel env={env} onChange={setEnv} />
                 </div>
               )}
+              {rail === 'deploy' && (
+                <div className={`${styles.side} ${ide.sideScroll}`}>
+                  <DeployPanel plan={ws.plan} deploy={deploy} ready={phase === 'ready'} onDeploy={runDeploy} />
+                </div>
+              )}
               {rail === 'run' && (
                 <div className={`${styles.side} ${ide.sideScroll}`}>
                   <ServicesPanel services={services} onToggle={toggleService} onRestart={restartService} />
                 </div>
               )}
+    </>
+  );
+  const overlays = (
+    <>
+      <CommandPalette
+        open={palette.open}
+        initial={palette.initial}
+        onClose={() => {
+          setPalette((p) => ({ ...p, open: false }));
+          sendEd('focus');
+        }}
+        files={filePaths}
+        recent={recent.filter((p) => contents[p] != null)}
+        commands={commands}
+        symbols={symbols}
+        wsSymbols={wsSymbols}
+        lines={lineCount}
+        onCommand={(cmd) => exec(cmd.id)}
+        onOpenFile={(p) => openFile(p)}
+        onOpenAt={(p, line) => openFile(p, { line })}
+        onGoto={gotoLine}
+        onAsk={askFromPalette}
+      />
+      {settingsOpen && <SettingsPanel prefs={prefs} update={updatePrefs} onClose={() => setSettingsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog mod={mod} onClose={() => setShortcutsOpen(false)} />}
+      {dialog && <ConfirmDialog title={dialog.title} message={dialog.message} confirmLabel={dialog.confirmLabel} onConfirm={dialog.onConfirm} onCancel={() => setDialog(null)} />}
+      {notesOpen && <Notifications items={notes} onClear={() => (setNotes([]), setUnread(0))} onClose={() => setNotesOpen(false)} />}
+      <Toasts items={toasts} />
+      <PlanSheet plan={ws.plan} open={planOpen} onClose={() => setPlanOpen(false)} />
+    </>
+  );
+
+  // The Builder has no tool rail: its left panel follows the page
+  const builderSide = (
+    <div className={`${styles.side} ${ide.sideScroll}`}>
+      {view === 'database' ? (
+        <DatabasePanel plan={ws.plan} selected={table} onSelect={(n) => (setTable(n), setView('database'))} migrated={migrated} />
+      ) : view === 'deploy' ? (
+        <DeployPanel plan={ws.plan} deploy={deploy} ready={phase === 'ready'} onDeploy={runDeploy} />
+      ) : (
+        <AgentsPanel ws={ws} agentState={agentState} phase={phase} deploy={deploy} />
+      )}
+    </div>
+  );
+
+  // ─── The Builder: what opens after "Continue with Code" ───
+  if (mode === 'builder') {
+    return (
+      <BuilderShell
+        c={{
+          ws, phase, view, activePill, onPill: goPill, full,
+          onPlan: () => setPlanOpen(true),
+          changes: changes.length,
+          onRun: () => runInTerminal('npm run dev'),
+          termBusy,
+          rightOpen,
+          sidePanel: builderSide,
+          editorPath,
+          codeTabs: writing && !tabs.includes(writing.path) ? [...tabs, writing.path] : tabs,
+          writing,
+          onSelectTab: (p) => !writing && setActive(p),
+          onCloseTab: closeTab,
+          editorContent,
+          onEdit: (v) => setContents((c0) => ({ ...c0, [active]: v })),
+          modified,
+          onToggleFull: () => setEditorFull((f) => !f),
+          webRunning,
+          frontendDone,
+          onToggleWeb: () => toggleService('web'),
+          components,
+          componentsDone,
+          table,
+          onSelectTable: setTable,
+          migrated,
+          migrating,
+          onMigrate: migrate,
+          deploy,
+          onDeploy: runDeploy,
+          bottomOpen,
+          bottomTab,
+          onBottomTab: showBottom,
+          problemCount: totals.errors + totals.warnings,
+          stages: STAGES,
+          stagesDone,
+          onToggleBottom: () => setBottomOpen((o) => !o),
+          term,
+          onCommand: runCommand,
+          log,
+          problemsNode: <ProblemsPanel groups={problemGroups} onOpen={(p, line, col) => { goPill('ide'); openFile(p, { line, col }); }} onFix={applyQuickFix} onFixAll={fixAllInFile} />,
+          messages,
+          onAsk: ask,
+          asking,
+          onDesign: () => router.push('/editor'),
+          onHideRight: () => setRightOpen(false),
+          onShowRight: () => setRightOpen(true),
+        }}
+      >
+        {overlays}
+      </BuilderShell>
+    );
+  }
+
+  const sideLabel = RAIL.find((r) => r.id === rail)?.label;
+  const previewOn = prefs.previewOpen && !full;
+
+  return (
+    <div className={`${styles.root} ${ide.ide}`} style={{ '--ui-zoom': prefs.uiScale }}>
+      <TopBar
+        project={ws.plan.name}
+        changes={changes.length}
+        mod={mod}
+        running={running}
+        canRun={phase === 'ready' && !termBusy}
+        canDeploy={phase === 'ready'}
+        onPalette={() => openPalette('')}
+        onRun={() => runInTerminal('npm run dev')}
+        onDeploy={() => setView('deploy')}
+        onPlan={() => setPlanOpen(true)}
+        onDesign={() => router.push('/editor')}
+        onNewProject={() => router.push('/prompt-entry')}
+        onGit={() => showPanel('git')}
+        onSignIn={() => router.push('/login')}
+        onSettings={() => setSettingsOpen(true)}
+        onShortcuts={() => setShortcutsOpen(true)}
+        sidebarOpen={sidebarOpen && !full}
+        rightOpen={rightOpen && !full}
+        onToggleSidebar={() => setSidebarOpen((o) => !o)}
+        onToggleRight={() => setRightOpen((o) => !o)}
+        onView={(v) => exec(v === 'database' ? 'go.database' : 'go.deploy')}
+        pill={activePill}
+        onPill={goPill}
+        onCollapse={() => goPill('code')}
+      />
+
+      <div className={ide.body}>
+        {/* ─── Activity bar ─── */}
+        {!full && (
+          <nav className={ide.rail} aria-label="Tools">
+            <div className={ide.railTop}>
+              {RAIL.map(({ id, label, Icon, key }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={ide.railBtn}
+                  data-active={rail === id && sidebarOpen ? 'true' : 'false'}
+                  onClick={() => (rail === id && sidebarOpen && id !== 'database' && id !== 'deploy' ? setSidebarOpen(false) : showPanel(id))}
+                  aria-label={label}
+                  aria-pressed={rail === id && sidebarOpen}
+                  title={key ? `${label} (${key.replace('Ctrl', mod)})` : label}
+                >
+                  <Icon size={19} strokeWidth={1.7} />
+                  {id === 'git' && changes.length > 0 && <i className={ide.railBadge}>{changes.length}</i>}
+                </button>
+              ))}
+            </div>
+            <div className={ide.railBottom}>
+              <button type="button" className={ide.railBtn} data-settings-trigger data-active={settingsOpen ? 'true' : 'false'} onClick={() => setSettingsOpen((o) => !o)} aria-label="Settings" title={`Settings (${mod} ,)`}>
+                <Settings size={18} strokeWidth={1.7} />
+              </button>
+            </div>
+          </nav>
+        )}
+
+        {/* ─── Sidebar ─── */}
+        {!full && sidebarOpen && (
+          <>
+            <aside className={ide.sidebar} style={{ width: prefs.sidebarW }} aria-label={sideLabel}>
+              {sidePanel}
             </aside>
             <Resizer axis="x" value={prefs.sidebarW} min={190} max={520} onChange={(v) => updatePrefs({ sidebarW: v })} onReset={() => updatePrefs({ sidebarW: 264 })} label="Resize sidebar" />
           </>
@@ -1525,6 +1671,19 @@ export default function CodePage() {
             </div>
           </>
         )}
+        {/* open-tabs on the edge of a closed side panel */}
+        {!full && !sidebarOpen && (
+          <button type="button" className={`${ide.edgeTab} ${ide.edgeLeft}`} onClick={() => setSidebarOpen(true)} aria-label="Open the sidebar" title={`Open the sidebar (${mod} B)`}>
+            <PanelLeftOpen size={14} />
+            <span>{RAIL.find((r) => r.id === rail)?.label || 'Sidebar'}</span>
+          </button>
+        )}
+        {!full && !rightOpen && (
+          <button type="button" className={`${ide.edgeTab} ${ide.edgeRight}`} onClick={() => setRightOpen(true)} aria-label="Open the assistant panel" title={`Open the assistant panel (${mod} ⇧ A)`}>
+            <PanelRightOpen size={14} />
+            <span>Assistant</span>
+          </button>
+        )}
       </div>
 
       <StatusBar
@@ -1554,31 +1713,7 @@ export default function CodePage() {
         onNotes={() => (setNotesOpen((o) => !o), setUnread(0))}
       />
 
-      <CommandPalette
-        open={palette.open}
-        initial={palette.initial}
-        onClose={() => {
-          setPalette((p) => ({ ...p, open: false }));
-          sendEd('focus');
-        }}
-        files={filePaths}
-        recent={recent.filter((p) => contents[p] != null)}
-        commands={commands}
-        symbols={symbols}
-        wsSymbols={wsSymbols}
-        lines={lineCount}
-        onCommand={(cmd) => exec(cmd.id)}
-        onOpenFile={(p) => openFile(p)}
-        onOpenAt={(p, line) => openFile(p, { line })}
-        onGoto={gotoLine}
-        onAsk={askFromPalette}
-      />
-      {settingsOpen && <SettingsPanel prefs={prefs} update={updatePrefs} onClose={() => setSettingsOpen(false)} />}
-      {shortcutsOpen && <ShortcutsDialog mod={mod} onClose={() => setShortcutsOpen(false)} />}
-      {dialog && <ConfirmDialog title={dialog.title} message={dialog.message} confirmLabel={dialog.confirmLabel} onConfirm={dialog.onConfirm} onCancel={() => setDialog(null)} />}
-      {notesOpen && <Notifications items={notes} onClear={() => (setNotes([]), setUnread(0))} onClose={() => setNotesOpen(false)} />}
-      <Toasts items={toasts} />
-      <PlanSheet plan={ws.plan} open={planOpen} onClose={() => setPlanOpen(false)} />
+      {overlays}
     </div>
   );
 }

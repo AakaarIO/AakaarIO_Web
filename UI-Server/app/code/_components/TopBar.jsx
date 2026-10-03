@@ -12,12 +12,13 @@
  */
 
 import Link from 'next/link';
-import { Cloud, Command, FileText, GitBranch, Keyboard, Layers, LogIn, Palette, Pencil, Play, Plus, Search, Settings, ChevronDown } from 'lucide-react';
+import { Cloud, Command, FileText, GitBranch, Keyboard, Layers, LogIn, Palette, Minimize2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Play, Plus, Search, Settings, ChevronDown } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { DropMenu } from './menus';
+import PillNav from './PillNav';
 import styles from '../ide.module.css';
 
-export default function TopBar({ project, changes, mod, running, canRun, canDeploy, onPalette, onRun, onDeploy, onPlan, onDesign, onNewProject, onGit, onSignIn, onSettings, onShortcuts, onView }) {
+export default function TopBar({ project, changes, mod, running, canRun, canDeploy, onPalette, onRun, onDeploy, onPlan, onDesign, onNewProject, onGit, onSignIn, onSettings, onShortcuts, onView, sidebarOpen, rightOpen, onToggleSidebar, onToggleRight, pill, onPill, onCollapse }) {
   const initial = (project || 'P').trim().charAt(0).toUpperCase();
   return (
     <header className={styles.topbar}>
@@ -70,6 +71,8 @@ export default function TopBar({ project, changes, mod, running, canRun, canDepl
         />
       </div>
 
+      <PillNav variant="ide" active={pill} onPick={onPill} />
+
       <button type="button" className={styles.paletteTrigger} onClick={onPalette} aria-label="Search files, components, or ask AI. Opens the command palette">
         <Search size={15} aria-hidden="true" />
         <span>Search files, components, or ask AI…</span>
@@ -79,6 +82,17 @@ export default function TopBar({ project, changes, mod, running, canRun, canDepl
       </button>
 
       <div className={styles.topRight}>
+        <button type="button" className={styles.collapseBtn} onClick={onCollapse} title="Collapse the IDE and go back to the Builder">
+          <Minimize2 size={14} /> Collapse IDE
+        </button>
+        <span className={styles.topSep} aria-hidden="true" />
+        <button type="button" className={styles.iconTop} onClick={onToggleSidebar} aria-pressed={sidebarOpen} aria-label={sidebarOpen ? 'Collapse the sidebar' : 'Open the sidebar'} title={`${sidebarOpen ? 'Collapse' : 'Open'} the sidebar (${mod} B)`}>
+          {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+        </button>
+        <button type="button" className={styles.iconTop} onClick={onToggleRight} aria-pressed={rightOpen} aria-label={rightOpen ? 'Collapse the assistant panel' : 'Open the assistant panel'} title={`${rightOpen ? 'Collapse' : 'Open'} the assistant panel (${mod} ⇧ A)`}>
+          {rightOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+        </button>
+        <span className={styles.topSep} aria-hidden="true" />
         <button type="button" className={styles.iconTop} onClick={onDesign} title="Edit the design in Canvas.io" aria-label="Edit the design in Canvas.io">
           <Pencil size={16} />
         </button>

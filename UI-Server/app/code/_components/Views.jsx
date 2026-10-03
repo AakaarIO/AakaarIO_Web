@@ -87,13 +87,16 @@ export function DatabaseView({ plan, selected, onSelect, migrated, migrating, on
 
 export const PIPELINE = ['Install dependencies', 'Type check', 'Run tests', 'Build', 'Migrate database', 'Deploy'];
 
+export const DEPLOY_ENVS = [
+  { id: 'preview', name: 'Preview', detail: 'Every change gets its own link' },
+  { id: 'staging', name: 'Staging', detail: 'Tested before production' },
+  { id: 'production', name: 'Production', detail: 'What your users see' },
+];
+export const envUrl = (id, slug) => (id === 'production' ? `${slug}.aakaar.app` : `${id}-${slug}.aakaar.app`);
+
 export function DeployView({ plan, deploy, onDeploy, ready }) {
   const host = plan.system.infrastructure[0]?.replace(/ \(recommended\)/, '') || 'Aakaar Cloud';
-  const envs = [
-    { id: 'preview', name: 'Preview', detail: 'Every change gets its own link' },
-    { id: 'staging', name: 'Staging', detail: 'Tested before production' },
-    { id: 'production', name: 'Production', detail: 'What your users see' },
-  ];
+  const envs = DEPLOY_ENVS;
   const slug = projectSlug(plan.name);
   return (
     <div className={styles.deployView}>
@@ -117,7 +120,7 @@ export function DeployView({ plan, deploy, onDeploy, ready }) {
               <small>{e.detail}</small>
               {live ? (
                 <a href="#" onClick={(ev) => ev.preventDefault()} className={styles.liveUrl}>
-                  {e.id === 'production' ? `${slug}.aakaar.app` : `${e.id}-${slug}.aakaar.app`} <ExternalLink size={11} />
+                  {envUrl(e.id, slug)} <ExternalLink size={11} />
                 </a>
               ) : (
                 <small className={styles.dim}>Not deployed</small>
