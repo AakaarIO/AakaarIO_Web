@@ -41,6 +41,19 @@ export function startProject(prompt, extra = {}) {
   return saveProject({ prompt, stage: 'prompt', ...extra });
 }
 
+// A stable id for real-time collaboration (Canvas.io's WebSocket presence
+// room and server-persisted canvas) — separate from the slug, which is
+// derived from the name and can repeat across projects. Assigned once and
+// kept for the life of the project; older projects get one lazily the
+// first time it's needed.
+export function ensureProjectId() {
+  const existing = loadProject()?.id;
+  if (existing) return existing;
+  const id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `p-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  saveProject({ id });
+  return id;
+}
+
 // Short project slug for paths and breadcrumbs: "CRM dashboard" → "crm-dashboard".
 export function projectSlug(name) {
   return (

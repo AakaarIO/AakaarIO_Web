@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
+import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler,
@@ -20,6 +21,8 @@ from app.api.design import designAPI
 from app.api.backend import backendAPI
 from app.api.generate_full import generateFullAPI
 from app.api.agents import agentsAPI
+import app.api.canvas_sync  # noqa: F401 - attaches routes to canvasAPI
+from app.api import canvasAPI
 
 from os import makedirs
 from os.path import dirname
@@ -87,3 +90,4 @@ app.include_router(backendAPI)
 app.include_router(generateFullAPI)
 app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
+app.include_router(canvasAPI)

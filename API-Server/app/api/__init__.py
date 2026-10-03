@@ -19,3 +19,8 @@ agentsAPI: APIRouter = APIRouter(
     prefix="/api/v1/app/agents",
     tags=["Agent Pipeline API"]
 )
+
+canvasAPI: APIRouter = APIRouter(
+    prefix="/api/v1/app/canvas",
+    tags=["Canvas.io Collaboration API"]
+)

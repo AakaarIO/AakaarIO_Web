@@ -124,7 +124,7 @@ function RolePicker({ value, onChange, disabled }) {
   );
 }
 
-export default function ShareModal({ isOpen, onClose, projectName = 'this project' }) {
+export default function ShareModal({ isOpen, onClose, projectName = 'this project', shareUrl }) {
   const [invites, setInvites] = useState([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('edit');
@@ -198,7 +198,7 @@ export default function ShareModal({ isOpen, onClose, projectName = 'this projec
 
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareUrl || window.location.href);
     } catch {
       /* clipboard blocked — the button still shows the link is ready to copy manually */
     }

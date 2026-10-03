@@ -1,10 +1,11 @@
 'use client';
 
 import { readNavState } from '@/lib/navState';
-import { loadProject, saveProject } from '@/lib/project';
+import { loadProject, saveProject, ensureProjectId } from '@/lib/project';
 import { elementsFromPlan } from '@/lib/canvasFromPlan';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import CodeHandoff from './_components/CodeHandoff';
+import { usePresence } from './_components/usePresence';
 
 
 /**
@@ -80,12 +81,98 @@ import {
   Share2,
   Users,
   FileText,
-  ArrowRight
+  ArrowRight,
+  Group,
+  Ungroup,
+  Droplets,
+  Wand2,
+  PlayCircle,
+  FilePlus2,
+  Pencil,
+  CircleDashed
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import ShareModal from '@/components/common/ShareModal';
+import gsap from 'gsap';
+
+// --- Effects & textures ---------------------------------------------
+// Element-level visual effects (shadow, blur, opacity, blend mode) and
+// flat texture overlays, rendered as an inline style merged onto the
+// element's content div alongside its Tailwind classes and fill.
+const TEXTURE_CSS = {
+  dots: { backgroundImage: 'radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1.5px)', backgroundSize: '10px 10px' },
+  grid: {
+    backgroundImage:
+      'linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px)',
+    backgroundSize: '22px 22px',
+  },
+  diagonal: { backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.1) 0 2px, transparent 2px 11px)' },
+  noise: {
+    backgroundImage:
+      "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E\")",
+    backgroundSize: '140px 140px',
+  },
+  grain: {
+    backgroundImage:
+      "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.65' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E\")",
+    backgroundSize: '90px 90px',
+  },
+};
+export const TEXTURES = [
+  { id: 'none', name: 'None' },
+  { id: 'dots', name: 'Dots' },
+  { id: 'grid', name: 'Grid' },
+  { id: 'diagonal', name: 'Diagonal' },
+  { id: 'noise', name: 'Noise' },
+  { id: 'grain', name: 'Grain' },
+];
+export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'difference', 'color-dodge'];
+
+function effectsToStyle(effects) {
+  if (!effects) return {};
+  const style = {};
+  if (effects.shadow?.enabled) {
+    const s = effects.shadow;
+    style.boxShadow = `${s.x ?? 0}px ${s.y ?? 4}px ${s.blur ?? 20}px ${s.spread ?? 0}px ${s.color || 'rgba(0,0,0,0.4)'}`;
+  }
+  if (effects.blur) style.filter = `blur(${effects.blur}px)`;
+  if (effects.opacity !== undefined && effects.opacity !== null && effects.opacity !== 100) style.opacity = effects.opacity / 100;
+  if (effects.blendMode && effects.blendMode !== 'normal') style.mixBlendMode = effects.blendMode;
+  if (effects.texture && TEXTURE_CSS[effects.texture]) Object.assign(style, TEXTURE_CSS[effects.texture]);
+  return style;
+}
+
+// --- GSAP animation presets -------------------------------------------
+// Applied to an element's content div (never the draggable wrapper, so
+// they never fight framer-motion's own x/y transform for dragging).
+export const ANIM_PRESETS = {
+  fadeIn: { name: 'Fade In', from: { opacity: 0 }, to: { opacity: 1 } },
+  slideUp: { name: 'Slide Up', from: { opacity: 0, y: 36 }, to: { opacity: 1, y: 0 } },
+  slideDown: { name: 'Slide Down', from: { opacity: 0, y: -36 }, to: { opacity: 1, y: 0 } },
+  slideLeft: { name: 'Slide Left', from: { opacity: 0, x: 36 }, to: { opacity: 1, x: 0 } },
+  slideRight: { name: 'Slide Right', from: { opacity: 0, x: -36 }, to: { opacity: 1, x: 0 } },
+  scaleIn: { name: 'Scale In', from: { opacity: 0, scale: 0.82 }, to: { opacity: 1, scale: 1 } },
+  bounce: { name: 'Bounce', from: { opacity: 0, y: -22 }, to: { opacity: 1, y: 0 }, ease: 'bounce.out' },
+  rotateIn: { name: 'Rotate In', from: { opacity: 0, rotate: -9, scale: 0.92 }, to: { opacity: 1, rotate: 0, scale: 1 } },
+  pulse: { name: 'Pulse', from: { scale: 1 }, to: { scale: 1.045 }, yoyo: true, repeat: 1 },
+};
+
+export function playPresetAnimation(node, presetKey, opts = {}) {
+  if (!node || !presetKey || presetKey === 'none') return;
+  const preset = ANIM_PRESETS[presetKey];
+  if (!preset) return;
+  gsap.killTweensOf(node);
+  gsap.fromTo(node, preset.from, {
+    ...preset.to,
+    duration: opts.duration ?? 0.6,
+    delay: opts.delay ?? 0,
+    ease: preset.ease || opts.ease || 'power3.out',
+    repeat: preset.repeat ?? (opts.loop ? -1 : 0),
+    yoyo: preset.yoyo ?? !!opts.loop,
+  });
+}
 
 // The screens on the canvas: every frame that came from the plan, plus
 // any top-level container added since. Passed on to Code.
@@ -124,31 +211,50 @@ const ChatMessage = ({ role, content }) => (
 );
 
 // --- Canvas Element Component ---
-const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, activeTool, allElements = [] }) => {
-  const { id, type, x, y, width, height, content, style, locked, customGradient } = element;
+const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, activeTool, allElements = [], peerColor }) => {
+  const { id, type, x, y, width, height, content, style, locked, customGradient, groupId, effects, animation } = element;
   const [resizeType, setResizeType] = useState(null); // 'nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'
   const resizeStartRef = useRef({ mouseX: 0, mouseY: 0, width: 0, height: 0, x: 0, y: 0 });
+  const contentRef = useRef(null);
 
   const handleDrag = (e, info) => {
     if (locked || resizeType) return;
     const dx = info.delta.x / zoom;
     const dy = info.delta.y / zoom;
-    
+
     // Move this element
-    onUpdate(id, (prevEl) => ({ 
-      x: prevEl.x + dx, 
-      y: prevEl.y + dy 
+    onUpdate(id, (prevEl) => ({
+      x: prevEl.x + dx,
+      y: prevEl.y + dy
     }));
-    
+
     // Move all children of this element with parent
     const children = allElements.filter(el => el.parentId === id);
     children.forEach(child => {
-      onUpdate(child.id, (prevEl) => ({ 
-        x: prevEl.x + dx, 
-        y: prevEl.y + dy 
+      onUpdate(child.id, (prevEl) => ({
+        x: prevEl.x + dx,
+        y: prevEl.y + dy
       }));
     });
+
+    // Move every other member of this element's group by the same delta
+    if (groupId) {
+      allElements.forEach((mate) => {
+        if (mate.id !== id && mate.groupId === groupId && !mate.locked) {
+          onUpdate(mate.id, (prevEl) => ({ x: prevEl.x + dx, y: prevEl.y + dy }));
+        }
+      });
+    }
   };
+
+  // "On load" trigger: play once when this element enters the canvas
+  // (first mount — including switching back to the page it lives on).
+  useEffect(() => {
+    if (animation?.trigger === 'load' && animation.preset && animation.preset !== 'none') {
+      playPresetAnimation(contentRef.current, animation.preset, animation);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleResizeStart = (e, direction) => {
     if (locked) return;
@@ -245,13 +351,20 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
       }}
       transition={{ type: 'just' }}
     >
-      <div 
-        className={`w-full h-full relative ${isSelected ? 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent' : ''}`}
-        style={{ pointerEvents: 'auto' }}
+      <div
+        className={`w-full h-full relative ${isSelected ? (groupId ? 'ring-2 ring-purple-500 ring-dashed ring-offset-2 ring-offset-transparent' : 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent') : ''}`}
+        style={{ pointerEvents: 'auto', boxShadow: !isSelected && peerColor ? `0 0 0 2px ${peerColor}` : undefined }}
+        onMouseEnter={() => {
+          if (animation?.trigger === 'hover' && animation.preset && animation.preset !== 'none' && activeTool === 'move') {
+            playPresetAnimation(contentRef.current, animation.preset, animation);
+          }
+        }}
       >
-        <div 
+        <div
+          ref={contentRef}
+          data-anim-id={id}
           className={`w-full h-full ${style}`}
-          style={customGradient || {}}
+          style={{ ...(customGradient || {}), ...effectsToStyle(effects) }}
         >
           {/* Content Rendering */}
           {type === 'text' && (
@@ -282,10 +395,11 @@ const CanvasElement = ({ element, isSelected, onSelect, onUpdate, zoom, index, a
 
         {/* Figma-like Label */}
         {isSelected && (
-          <div 
-            className="absolute -top-6 left-0 px-2 py-0.5 bg-blue-500 text-[10px] text-white font-bold rounded-t shadow-lg pointer-events-none whitespace-nowrap z-10"
+          <div
+            className={`absolute -top-6 left-0 flex items-center gap-1 px-2 py-0.5 text-[10px] text-white font-bold rounded-t shadow-lg pointer-events-none whitespace-nowrap z-10 ${groupId ? 'bg-purple-500' : 'bg-blue-500'}`}
             style={{ transform: `scale(${1/zoom})`, transformOrigin: 'left bottom' }}
           >
+            {groupId && <Group size={10} />}
             {type.charAt(0).toUpperCase() + type.slice(1)}
           </div>
         )}
@@ -342,7 +456,9 @@ const PropertiesPanel = ({
   onSendToBack, 
   onSendToBackMultiple,
   onSnapToGrid,
-  onAlign
+  onAlign,
+  onGroup,
+  onUngroup
 }) => {
   const [customFrom, setCustomFrom] = useState('#2563eb');
   const [customTo, setCustomTo] = useState('#0891b2');
@@ -956,7 +1072,31 @@ const PropertiesPanel = ({
               <ArrowDown size={12} /> Send Back
             </button>
           </div>
+          {(isMulti || selectedElement?.groupId) && (
+            <div className="flex gap-2">
+              {isMulti && (
+                <button
+                  onClick={() => onGroup(selectedElements.map(el => el.id))}
+                  className="flex items-center justify-center flex-1 gap-2 px-3 py-2 text-[10px] text-gray-400 transition-all border border-gray-800 rounded-lg bg-gray-950 hover:text-white hover:border-purple-500/50"
+                >
+                  <Group size={12} /> Group
+                </button>
+              )}
+              {!isMulti && selectedElement?.groupId && (
+                <button
+                  onClick={() => onUngroup([selectedElement.id])}
+                  className="flex items-center justify-center flex-1 gap-2 px-3 py-2 text-[10px] text-gray-400 transition-all border border-gray-800 rounded-lg bg-gray-950 hover:text-white"
+                >
+                  <Ungroup size={12} /> Ungroup
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
+        <EffectsSection selectedElement={selectedElement} selectedElements={selectedElements} isMulti={isMulti} onUpdate={onUpdate} onUpdateMultiple={onUpdateMultiple} />
+
+        <AnimateSection selectedElement={selectedElement} selectedElements={selectedElements} isMulti={isMulti} onUpdate={onUpdate} onUpdateMultiple={onUpdateMultiple} />
       </div>
 
       <div className="p-4 bg-gray-900 border-t border-gray-800">
@@ -979,6 +1119,240 @@ const PropertiesPanel = ({
     </motion.div>
   );
 };
+
+// --- Effects & Textures section (Properties Panel) --------------------
+function EffectsSection({ selectedElement, selectedElements, isMulti, onUpdate, onUpdateMultiple }) {
+  const effects = (isMulti ? selectedElements[0] : selectedElement)?.effects || {};
+  const shadow = effects.shadow || { enabled: false, x: 0, y: 4, blur: 20, spread: 0, color: 'rgba(0,0,0,0.4)' };
+
+  const apply = (patch) => {
+    if (isMulti) {
+      onUpdateMultiple(selectedElements.map((el) => el.id), (el) => ({ effects: { ...(el.effects || {}), ...patch } }));
+    } else if (selectedElement) {
+      onUpdate(selectedElement.id, (el) => ({ effects: { ...(el.effects || {}), ...patch } }));
+    }
+  };
+  const applyShadow = (patch) => apply({ shadow: { ...shadow, ...patch } });
+
+  return (
+    <div className="space-y-3">
+      <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
+        <Droplets size={12} /> Effects & Textures
+      </label>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] text-gray-500">
+          <span>Opacity</span>
+          <span className="text-gray-300">{effects.opacity ?? 100}%</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={effects.opacity ?? 100}
+          onChange={(e) => apply({ opacity: Number(e.target.value) })}
+          className="w-full accent-[var(--c-main)]"
+        />
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] text-gray-500">
+          <span>Blur</span>
+          <span className="text-gray-300">{effects.blur ?? 0}px</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={24}
+          value={effects.blur ?? 0}
+          onChange={(e) => apply({ blur: Number(e.target.value) })}
+          className="w-full accent-[var(--c-main)]"
+        />
+      </div>
+
+      <select
+        value={effects.blendMode || 'normal'}
+        onChange={(e) => apply({ blendMode: e.target.value })}
+        className="w-full px-3 py-2 text-xs text-gray-300 capitalize border border-gray-800 rounded-lg bg-gray-950 focus:outline-none focus:ring-1 focus:ring-[var(--c-main)]"
+      >
+        {BLEND_MODES.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+
+      <div className="p-2.5 space-y-2 border border-gray-800 rounded-lg bg-gray-950/50">
+        <button onClick={() => applyShadow({ enabled: !shadow.enabled })} className="flex items-center justify-between w-full text-[10px] text-gray-400">
+          <span>Drop Shadow</span>
+          <span className={`w-7 h-4 rounded-full relative transition-colors ${shadow.enabled ? 'bg-[var(--c-main)]' : 'bg-gray-700'}`}>
+            <span className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${shadow.enabled ? 'left-3.5' : 'left-0.5'}`} />
+          </span>
+        </button>
+        {shadow.enabled && (
+          <div className="grid grid-cols-4 gap-1.5 pt-1">
+            {['x', 'y', 'blur', 'spread'].map((k) => (
+              <input
+                key={k}
+                type="number"
+                value={shadow[k] ?? 0}
+                onChange={(e) => applyShadow({ [k]: Number(e.target.value) })}
+                placeholder={k}
+                title={k}
+                className="w-full px-1.5 py-1 text-[10px] text-center text-gray-300 border border-gray-800 rounded bg-gray-950 focus:outline-none"
+              />
+            ))}
+            <input
+              type="color"
+              value={/^#/.test(shadow.color || '') ? shadow.color : '#000000'}
+              onChange={(e) => applyShadow({ color: e.target.value })}
+              className="w-full h-6 col-span-4 bg-transparent border border-gray-800 rounded cursor-pointer"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        {TEXTURES.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => apply({ texture: t.id === 'none' ? undefined : t.id })}
+            className={`py-1.5 text-[10px] rounded-lg border transition-all ${
+              (effects.texture || 'none') === t.id ? 'border-[var(--c-main)] text-white bg-[var(--c-main)]/10' : 'border-gray-800 text-gray-500 hover:text-gray-300 bg-gray-950'
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// --- Animate section (Properties Panel) -------------------------------
+// GSAP-backed entrance/hover presets. Previewed live via playPresetAnimation
+// against the element's content div (data-anim-id), never the draggable
+// wrapper, so a preview can never fight canvas dragging.
+function AnimateSection({ selectedElement, selectedElements, isMulti, onUpdate, onUpdateMultiple }) {
+  const animation = (isMulti ? selectedElements[0] : selectedElement)?.animation || {};
+
+  const apply = (patch) => {
+    if (isMulti) {
+      onUpdateMultiple(selectedElements.map((el) => el.id), (el) => ({ animation: { ...(el.animation || {}), ...patch } }));
+    } else if (selectedElement) {
+      onUpdate(selectedElement.id, (el) => ({ animation: { ...(el.animation || {}), ...patch } }));
+    }
+  };
+
+  const preview = () => {
+    const ids = isMulti ? selectedElements.map((el) => el.id) : [selectedElement?.id];
+    ids.filter(Boolean).forEach((id) => {
+      const node = document.querySelector(`[data-anim-id="${id}"]`);
+      playPresetAnimation(node, animation.preset, animation);
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      <label className="text-[10px] uppercase font-bold text-gray-500 tracking-wider flex items-center gap-2">
+        <Wand2 size={12} /> Animate
+      </label>
+
+      <div className="grid grid-cols-3 gap-1.5">
+        <button
+          onClick={() => apply({ preset: 'none' })}
+          className={`py-2 text-[10px] rounded-lg border transition-all ${
+            !animation.preset || animation.preset === 'none' ? 'border-[var(--c-main)] text-white bg-[var(--c-main)]/10' : 'border-gray-800 text-gray-500 hover:text-gray-300 bg-gray-950'
+          }`}
+        >
+          None
+        </button>
+        {Object.entries(ANIM_PRESETS).map(([key, p]) => (
+          <button
+            key={key}
+            onClick={() => apply({ preset: key })}
+            className={`py-2 text-[10px] rounded-lg border transition-all ${
+              animation.preset === key ? 'border-[var(--c-main)] text-white bg-[var(--c-main)]/10' : 'border-gray-800 text-gray-500 hover:text-gray-300 bg-gray-950'
+            }`}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+
+      {animation.preset && animation.preset !== 'none' && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 block">
+              <span className="text-[10px] text-gray-500">Trigger</span>
+              <select
+                value={animation.trigger || 'load'}
+                onChange={(e) => apply({ trigger: e.target.value })}
+                className="w-full px-2 py-1.5 text-[10px] text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none"
+              >
+                <option value="load">On load</option>
+                <option value="hover">On hover</option>
+              </select>
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-[10px] text-gray-500">Ease</span>
+              <select
+                value={animation.ease || 'power3.out'}
+                onChange={(e) => apply({ ease: e.target.value })}
+                className="w-full px-2 py-1.5 text-[10px] text-gray-300 border border-gray-800 rounded-lg bg-gray-950 focus:outline-none"
+              >
+                {['power3.out', 'power1.out', 'back.out(1.7)', 'elastic.out(1,0.5)', 'bounce.out', 'linear'].map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1 block">
+              <span className="text-[10px] text-gray-500">Duration {animation.duration ?? 0.6}s</span>
+              <input
+                type="range"
+                min={0.1}
+                max={2}
+                step={0.1}
+                value={animation.duration ?? 0.6}
+                onChange={(e) => apply({ duration: Number(e.target.value) })}
+                className="w-full accent-[var(--c-main)]"
+              />
+            </label>
+            <label className="space-y-1 block">
+              <span className="text-[10px] text-gray-500">Delay {animation.delay ?? 0}s</span>
+              <input
+                type="range"
+                min={0}
+                max={1.5}
+                step={0.1}
+                value={animation.delay ?? 0}
+                onChange={(e) => apply({ delay: Number(e.target.value) })}
+                className="w-full accent-[var(--c-main)]"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <button onClick={() => apply({ loop: !animation.loop })} className="flex items-center gap-2 text-[10px] text-gray-400">
+              <span className={`w-7 h-4 rounded-full relative transition-colors ${animation.loop ? 'bg-[var(--c-main)]' : 'bg-gray-700'}`}>
+                <span className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${animation.loop ? 'left-3.5' : 'left-0.5'}`} />
+              </span>
+              Loop
+            </button>
+            <button onClick={preview} className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] font-medium text-white rounded-lg bg-[var(--c-main)] hover:brightness-110">
+              <PlayCircle size={12} /> Preview
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 // --- Library Component Templates ---
 const LIBRARY_COMPONENTS = [
@@ -1339,6 +1713,111 @@ const LivePreview = ({ onClose, elements }) => {
   );
 };
 
+// --- Responsive Compare (Figma Sites-style breakpoint view) --------------
+// Desktop / Tablet / Mobile, side by side, read-only preview of the active
+// page — proportional scaling of the same absolute design, not true reflow
+// (this tool has no constraints/auto-layout yet), but enough for a layman
+// to see "does this still look OK narrow" without switching devices one at
+// a time the way the single-device Live Preview requires.
+const BREAKPOINTS = [
+  { id: 'desktop', label: 'Desktop', range: '1440 and up', width: 1440, Icon: Monitor },
+  { id: 'tablet', label: 'Tablet', range: '768 – 1439', width: 834, Icon: Tablet },
+  { id: 'mobile', label: 'Mobile', range: 'up to 767', width: 390, Icon: Smartphone },
+];
+
+function ResponsiveFrame({ bp, container, kids }) {
+  const contentScale = Math.min(1, bp.width / (container.width || bp.width));
+  const frameHeight = Math.min(760, (container.height || 600) * contentScale + 24);
+  return (
+    <div className="flex flex-col flex-shrink-0 gap-2" style={{ width: bp.width * contentScale + 2 }}>
+      <div className="flex items-center gap-2 px-1 text-xs text-gray-400">
+        <bp.Icon size={13} />
+        <span className="font-semibold text-white">{bp.label}</span>
+        <span className="text-gray-600">· {bp.range}</span>
+      </div>
+      <div
+        className="relative overflow-hidden bg-[#0a0a0a] border border-white/10 rounded-xl shadow-2xl"
+        style={{ width: bp.width * contentScale, height: frameHeight }}
+      >
+        <div className="w-full h-full overflow-y-auto scrollbar-none">
+          <div className="relative" style={{ width: bp.width, height: (container.height || 600) * contentScale }}>
+            <div
+              className="absolute top-0 left-0"
+              style={{ width: container.width, height: container.height, transform: `scale(${contentScale})`, transformOrigin: 'top left' }}
+            >
+              {kids.map((el) => {
+                const relX = el.x - container.x;
+                const relY = el.y - container.y;
+                const specificClasses =
+                  el.type === 'button' ? 'justify-center font-medium' : el.type === 'input' ? 'px-4' : el.type === 'logo' ? 'gap-2 font-bold' : '';
+                return (
+                  <div
+                    key={el.id}
+                    className={`absolute flex items-center ${specificClasses} ${el.style}`}
+                    style={{ left: relX, top: relY, width: el.width, height: el.height }}
+                  >
+                    {el.content}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResponsiveCompare({ elements, onClose }) {
+  const container = elements.find((el) => el.type === 'container') || { id: 'fallback', x: 0, y: 0, width: 800, height: 600 };
+  const kids = elements.filter((el) => el.id !== container.id);
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[5000] flex flex-col bg-black/95 backdrop-blur-xl">
+      <div className="flex items-center justify-between p-4 border-b border-white/10 bg-black/50">
+        <div className="flex items-center gap-2 text-sm font-semibold text-white">
+          <Monitor size={16} /> Responsive Preview
+        </div>
+        <button
+          onClick={onClose}
+          className="flex items-center gap-2 px-4 py-2 text-sm font-bold text-red-400 transition-all border rounded-xl bg-red-500/20 hover:bg-red-500/30 border-red-500/20"
+        >
+          <X size={16} /> Exit
+        </button>
+      </div>
+      <div className="flex items-start flex-1 gap-8 p-8 overflow-auto">
+        {BREAKPOINTS.map((bp) => (
+          <ResponsiveFrame key={bp.id} bp={bp} container={container} kids={kids} />
+        ))}
+      </div>
+    </motion.div>
+  );
+}
+
+// A collaborator's cursor, rendered in canvas world space (a child of the
+// same pan/zoom-transformed container the elements live in) so it lands in
+// the right spot for every viewer regardless of their own pan/zoom, and is
+// counter-scaled so the glyph itself stays a constant screen size.
+function PeerCursor({ peer, zoom }) {
+  if (!peer.cursor) return null;
+  return (
+    <div
+      className="absolute z-[2500] pointer-events-none"
+      style={{ left: peer.cursor.x, top: peer.cursor.y, transform: `scale(${1 / zoom})`, transformOrigin: 'top left', transition: 'left 60ms linear, top 60ms linear' }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.5))' }}>
+        <path d="M4 2L4 18L8.5 14.5L11 21L13.5 20L11 13.5L17 13.5Z" fill={peer.color} stroke="white" strokeWidth="1.2" />
+      </svg>
+      <span
+        className="inline-block px-2 py-0.5 -mt-1 ml-3 text-[10px] font-semibold text-white rounded-full shadow whitespace-nowrap"
+        style={{ background: peer.color }}
+      >
+        {peer.name}
+      </span>
+    </div>
+  );
+}
+
 export default function Editor() {
   const pathname = usePathname();
   const router = useRouter();
@@ -1357,11 +1836,25 @@ const [editorNavState] = React.useState(() => readNavState('editor'));
 // Read after mount, so the server and first client render agree.
 const [project, setProject] = useState(null);
 const [projectChecked, setProjectChecked] = useState(false);
+// A share link opens as /editor?pid=<id>. If that id isn't this tab's own
+// project, we're a collaborator joining someone else's canvas — skip
+// synthesizing any local/demo content and let the presence WebSocket's
+// "init" message populate it instead.
+const [projectId, setProjectId] = useState(null);
+const [joiningShared, setJoiningShared] = useState(false);
 useEffect(() => {
-  setProject(loadProject());
+  const loaded = loadProject();
+  setProject(loaded);
   setProjectChecked(true);
+  const urlPid = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('pid') : null;
+  if (urlPid && urlPid !== loaded?.id) {
+    setProjectId(urlPid);
+    setJoiningShared(true);
+  } else {
+    setProjectId(ensureProjectId());
+  }
 }, []);
-const fromPlan = !!project?.plan && (!editorNavState || editorNavState.prompt !== project.prompt);
+const fromPlan = !joiningShared && !!project?.plan && (!editorNavState || editorNavState.prompt !== project.prompt);
 const [planOpen, setPlanOpen] = useState(false);
 
 const { 
@@ -1411,9 +1904,65 @@ const {
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLivePreview, setShowLivePreview] = useState(false);
+  const [showResponsive, setShowResponsive] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [handingOff, setHandingOff] = useState(false);
   const [collaboratorCount, setCollaboratorCount] = useState(0);
+
+  // --- Pages (Figma-style switchable canvases) ---------------------
+  // `elements` above always holds the ACTIVE page's content; every other
+  // page's elements live in pageCache until you switch back to it.
+  const [pages, setPages] = useState([{ id: 'page-1', name: 'Page 1' }]);
+  const [activePageId, setActivePageId] = useState('page-1');
+  const [renamingPageId, setRenamingPageId] = useState(null);
+  const pageCache = useRef({});
+
+  // Restore saved pages once the project has loaded (client-only, like the
+  // rest of the project state, to avoid an SSR/first-paint mismatch).
+  useEffect(() => {
+    if (!projectChecked) return;
+    const savedPages = project?.canvas?.pages;
+    if (Array.isArray(savedPages) && savedPages.length) {
+      setPages(savedPages);
+      setActivePageId(project.canvas.activePageId || savedPages[0].id);
+      pageCache.current = { ...(project.canvas.pageElements || {}) };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectChecked]);
+
+  // --- Real-time collaboration --------------------------------------
+  // One WebSocket per project id: live cursors, selections, and a
+  // last-write-wins sync of the canvas itself, so a share link actually
+  // opens the same design (see app/editor/_components/usePresence.js and
+  // API-Server's app/api/canvas_sync.py).
+  // Content hash of the last canvas state we sent or received — compared
+  // (not a timing-based flag) so the broadcast effect below can tell "this
+  // is what we just got from the network" from "this is a new local edit"
+  // regardless of how React/rAF happen to schedule around it.
+  const lastSyncedCanvasJson = useRef('');
+  const canvasSyncJson = (c) => JSON.stringify({ elements: c.elements, pages: c.pages, activePageId: c.activePageId, zoom: c.zoom });
+  const applyRemoteCanvas = (canvas) => {
+    if (!canvas) return;
+    lastSyncedCanvasJson.current = canvasSyncJson(canvas);
+    if (Array.isArray(canvas.elements)) setElements(canvas.elements);
+    if (Array.isArray(canvas.pages) && canvas.pages.length) setPages(canvas.pages);
+    if (canvas.activePageId) setActivePageId(canvas.activePageId);
+    if (canvas.pageElements) pageCache.current = { ...canvas.pageElements };
+    if (canvas.zoom) setZoom(canvas.zoom);
+  };
+  const presence = usePresence(projectId, { onRemoteCanvas: applyRemoteCanvas });
+  const lastCursorSend = useRef(0);
+  const peerSelections = React.useMemo(() => {
+    const map = {};
+    presence.peers.forEach((p) => (p.selection || []).forEach((id) => { map[id] = p.color; }));
+    return map;
+  }, [presence.peers]);
+
+  useEffect(() => {
+    const ids = selectedElementId ? [selectedElementId] : selectedElementIds;
+    presence.sendSelection(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedElementId, selectedElementIds]);
 
   // Keeps the "N people" presence pill in sync with who's been invited,
   // without the Share modal needing to be open.
@@ -1511,6 +2060,14 @@ const {
         setActiveTool('hand');
       } else if (e.key === 's') {
         setDragSelectEnabled(prev => !prev);
+      } else if (e.key.toLowerCase() === 'g' && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+        e.preventDefault();
+        if (selectedElementIds.length >= 2) {
+          groupElements(selectedElementIds);
+        } else {
+          const ids = selectedElementId ? [selectedElementId] : selectedElementIds;
+          ungroupElements(ids);
+        }
       } else if (e.key === 'g' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         if (selectedElementId) {
@@ -1558,7 +2115,7 @@ const {
   }, [fromPlan]);
 
   useEffect(() => {
-    if (!projectChecked || fromPlan) return;
+    if (!projectChecked || fromPlan || joiningShared) return;
     if (initialPrompt) {
       // Show only the user's initial prompt in chat
       setMessages([{ role: 'user', content: initialPrompt }]);
@@ -1635,6 +2192,49 @@ if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackEl
     }
   }, [initialPrompt, generatedElements, projectChecked, fromPlan]);
 
+  // Switch to another page: stash the current page's elements, load the
+  // target page's. Pages (unlike elements) persist across the switch.
+  const switchPage = (pageId) => {
+    if (pageId === activePageId) return;
+    pageCache.current[activePageId] = elements;
+    setActivePageId(pageId);
+    setElements(pageCache.current[pageId] || []);
+    setSelectedElementId(null);
+    setSelectedElementIds([]);
+    setHistory([]);
+  };
+
+  const addPage = () => {
+    pageCache.current[activePageId] = elements;
+    const id = `page-${Date.now()}`;
+    pageCache.current[id] = [];
+    setPages(prev => [...prev, { id, name: `Page ${prev.length + 1}` }]);
+    setActivePageId(id);
+    setElements([]);
+    setSelectedElementId(null);
+    setSelectedElementIds([]);
+    setHistory([]);
+  };
+
+  const renamePage = (id, name) => {
+    setPages(prev => prev.map(p => (p.id === id ? { ...p, name: name.trim() || p.name } : p)));
+  };
+
+  const deletePage = (id) => {
+    if (pages.length <= 1) return;
+    const next = pages.filter(p => p.id !== id);
+    delete pageCache.current[id];
+    setPages(next);
+    if (activePageId === id) {
+      const fallback = next[0];
+      setActivePageId(fallback.id);
+      setElements(pageCache.current[fallback.id] || []);
+      setSelectedElementId(null);
+      setSelectedElementIds([]);
+      setHistory([]);
+    }
+  };
+
   // Keep the project's canvas in step with the design, so Code (and a
   // return trip from Code) sees exactly this state.
   const savedCanvas = useRef('');
@@ -1647,15 +2247,52 @@ if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackEl
       const first = !savedCanvas.current && project?.canvas?.elements?.length && JSON.stringify(project.canvas.elements) === json;
       savedCanvas.current = json;
       if (first) return;
-      saveProject({ canvas: { elements, zoom, screens: canvasScreens(elements), updatedAt: Date.now() }, stage: 'canvas' });
+      saveProject({
+        canvas: {
+          elements,
+          zoom,
+          screens: canvasScreens(elements),
+          pages,
+          activePageId,
+          pageElements: { ...pageCache.current, [activePageId]: elements },
+          updatedAt: Date.now(),
+        },
+        stage: 'canvas',
+      });
     }, 600);
     return () => clearTimeout(t);
-  }, [elements, zoom]);
+  }, [elements, zoom, pages, activePageId]);
+
+  // Broadcast canvas edits to collaborators. Separate from the sessionStorage
+  // save above (which only runs on the Blueprint → Canvas handoff path) —
+  // a joining collaborator has no local plan but still needs to broadcast.
+  useEffect(() => {
+    if (!projectId) return undefined;
+    const t = setTimeout(() => {
+      const payload = { elements, zoom, pages, activePageId, pageElements: { ...pageCache.current, [activePageId]: elements } };
+      const json = canvasSyncJson(payload);
+      if (json === lastSyncedCanvasJson.current) return; // this is exactly what we just received — not a new local edit
+      lastSyncedCanvasJson.current = json;
+      presence.sendCanvas(payload, project?.plan?.name);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elements, zoom, pages, activePageId, projectId]);
 
   const continueToCode = () => {
     const unchanged = project?.canvas?.elements && JSON.stringify(project.canvas.elements) === JSON.stringify(elements);
     saveProject({
-      canvas: unchanged ? { ...loadProject()?.canvas, zoom } : { elements, zoom, screens: canvasScreens(elements), updatedAt: Date.now() },
+      canvas: unchanged
+        ? { ...loadProject()?.canvas, zoom }
+        : {
+            elements,
+            zoom,
+            screens: canvasScreens(elements),
+            pages,
+            activePageId,
+            pageElements: { ...pageCache.current, [activePageId]: elements },
+            updatedAt: Date.now(),
+          },
       stage: 'code',
     });
     setHandingOff(true);
@@ -2151,6 +2788,38 @@ if (newElements.length > 0) {
     }));
   };
 
+  // --- Grouping ---------------------------------------------------
+  // Groups share a groupId: clicking or dragging any member affects the
+  // whole group, like a Figma group (not a new container in the tree).
+  const groupElements = (ids) => {
+    if (ids.length < 2) return;
+    saveToHistory();
+    const gid = `group-${Date.now()}`;
+    setElements(prev => prev.map(el => (ids.includes(el.id) ? { ...el, groupId: gid } : el)));
+  };
+
+  const ungroupElements = (ids) => {
+    const gids = new Set(
+      elements.filter(el => ids.includes(el.id) && el.groupId).map(el => el.groupId)
+    );
+    if (gids.size === 0) return;
+    saveToHistory();
+    setElements(prev => prev.map(el => (gids.has(el.groupId) ? { ...el, groupId: undefined } : el)));
+  };
+
+  // Clicking any member of a group selects every member, like Figma.
+  const selectWithGroup = (id) => {
+    const el = elements.find(e => e.id === id);
+    if (el?.groupId) {
+      const mates = elements.filter(e => e.groupId === el.groupId).map(e => e.id);
+      setSelectedElementIds(mates);
+      setSelectedElementId(mates.length === 1 ? mates[0] : null);
+    } else {
+      setSelectedElementId(id);
+      setSelectedElementIds([id]);
+    }
+  };
+
   const handleContextMenu = (e) => {
     e.preventDefault();
     const isElement = e.target.closest('.cursor-move');
@@ -2392,6 +3061,14 @@ if (newElements.length > 0) {
   };
 
   const handleMouseMove = (e) => {
+    // Broadcast cursor position in canvas world space, throttled — every
+    // mousemove would be 60-120Hz, far more than presence needs.
+    if (canvasRef.current && Date.now() - lastCursorSend.current > 40) {
+      lastCursorSend.current = Date.now();
+      const rect = canvasRef.current.getBoundingClientRect();
+      presence.sendCursor((e.clientX - rect.left - pan.x) / zoom, (e.clientY - rect.top - pan.y) / zoom);
+    }
+
     const dx = e.clientX - lastMousePos.x;
     const dy = e.clientY - lastMousePos.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
@@ -2421,19 +3098,25 @@ if (newElements.length > 0) {
       const x2 = Math.max(marqueeStart.x, marqueeEnd.x);
       const y2 = Math.max(marqueeStart.y, marqueeEnd.y);
 
-      const inSelection = elements.filter(el => {
+      const hits = elements.filter(el => {
+        if (el.locked) return false;
         const elX2 = el.x + el.width;
         const elY2 = el.y + el.height;
-        
+
         // Intersects selection logic:
         // Returns true if any part of the element is within the selection box
         return (
-          el.x <= x2 && 
-          elX2 >= x1 && 
-          el.y <= y2 && 
+          el.x <= x2 &&
+          elX2 >= x1 &&
+          el.y <= y2 &&
           elY2 >= y1
         );
       });
+      // A marquee that touches any member of a group picks up the whole group.
+      const groupIds = new Set(hits.filter(el => el.groupId).map(el => el.groupId));
+      const inSelection = groupIds.size
+        ? elements.filter(el => hits.includes(el) || (el.groupId && groupIds.has(el.groupId)))
+        : hits;
 
       if (inSelection.length === 1) {
         setSelectedElementId(inSelection[0].id);
@@ -2607,6 +3290,24 @@ ${children.map(el => {
               <ArrowLeft size={18} />
             </button>
             <h1 className="text-sm font-semibold text-white flex-1">Editor & Chat</h1>
+            {presence.peers.length > 0 && (
+              <div className="flex items-center -space-x-1.5" title={presence.peers.map((p) => p.name).join(', ')}>
+                {presence.peers.slice(0, 4).map((p) => (
+                  <span
+                    key={p.id}
+                    className="flex items-center justify-center w-5 h-5 text-[9px] font-bold text-white border rounded-full border-gray-900"
+                    style={{ background: p.color }}
+                  >
+                    {p.name.charAt(0)}
+                  </span>
+                ))}
+                {presence.peers.length > 4 && (
+                  <span className="flex items-center justify-center w-5 h-5 text-[9px] font-bold text-gray-300 bg-gray-700 border border-gray-900 rounded-full">
+                    +{presence.peers.length - 4}
+                  </span>
+                )}
+              </div>
+            )}
             <button
               onClick={() => setShowShareModal(true)}
               className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-300 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
@@ -2616,7 +3317,57 @@ ${children.map(el => {
               {collaboratorCount > 0 && <span style={{ color: 'var(--c-main)' }}>{collaboratorCount}</span>}
             </button>
           </div>
-          
+
+          {/* Pages — Figma-style switchable canvases */}
+          <div className="flex items-center gap-1 px-3 pb-2 overflow-x-auto scrollbar-none">
+            {pages.map((p) => (
+              <div key={p.id} className="relative flex-shrink-0 group/page">
+                {renamingPageId === p.id ? (
+                  <input
+                    autoFocus
+                    defaultValue={p.name}
+                    onBlur={(e) => { renamePage(p.id, e.target.value); setRenamingPageId(null); }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                      if (e.key === 'Escape') setRenamingPageId(null);
+                    }}
+                    className="w-24 px-2 py-1 text-[11px] font-medium text-white border rounded-lg bg-gray-950 border-[var(--c-main)] focus:outline-none"
+                  />
+                ) : (
+                  <button
+                    onClick={() => switchPage(p.id)}
+                    onDoubleClick={() => setRenamingPageId(p.id)}
+                    title="Double-click to rename"
+                    className={`flex items-center gap-1.5 pl-3 pr-2 py-1 text-[11px] font-medium rounded-lg border transition-all whitespace-nowrap ${
+                      p.id === activePageId
+                        ? 'bg-[var(--c-main)]/15 border-[var(--c-main)]/40 text-white'
+                        : 'bg-gray-950 border-gray-800 text-gray-400 hover:text-white hover:border-gray-700'
+                    }`}
+                  >
+                    {p.name}
+                    {pages.length > 1 && (
+                      <span
+                        role="button"
+                        onClick={(e) => { e.stopPropagation(); deletePage(p.id); }}
+                        className="opacity-0 group-hover/page:opacity-60 hover:!opacity-100 transition-opacity"
+                        title="Delete page"
+                      >
+                        <X size={11} />
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              onClick={addPage}
+              title="Add page"
+              className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-gray-500 transition-colors rounded-lg hover:text-white hover:bg-gray-800"
+            >
+              <FilePlus2 size={13} />
+            </button>
+          </div>
+
           <div className="flex px-4 pb-0">
             <button 
               onClick={() => setActiveTab('chat')}
@@ -2718,22 +3469,48 @@ ${children.map(el => {
               </div>
             </div>
           ) : (
-            <div className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
-              {elements.slice().reverse().map((el) => (
-                <button
-                  key={el.id}
-                  onClick={() => setSelectedElementId(el.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${selectedElementId === el.id ? 'bg-[var(--c-main)]/10 text-[var(--c-main)] border border-[var(--c-main)]/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
-                >
-                  <div className="p-1.5 bg-gray-800 rounded">
-                    {el.type === 'container' ? <Square size={12} /> : el.type === 'text' ? <Type size={12} /> : el.type === 'button' ? <MousePointer2 size={12} /> : <Grid size={12} />}
-                  </div>
-                  <span className="text-xs font-medium truncate">
-                    {el.content || el.type.charAt(0).toUpperCase() + el.type.slice(1)}
-                  </span>
-                  {el.locked && <Lock size={10} className="ml-auto text-gray-600" />}
-                </button>
-              ))}
+            <div className="flex flex-col flex-1 overflow-hidden">
+              {selectedElementIds.length > 1 && (
+                <div className="flex gap-2 px-4 pt-3 pb-1">
+                  <button
+                    onClick={() => groupElements(selectedElementIds)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-medium text-gray-300 transition-all border border-gray-800 rounded-lg bg-gray-950 hover:text-white hover:border-purple-500/50"
+                  >
+                    <Group size={11} /> Group
+                  </button>
+                  <button
+                    onClick={() => ungroupElements(selectedElementIds)}
+                    className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-medium text-gray-300 transition-all border border-gray-800 rounded-lg bg-gray-950 hover:text-white hover:border-gray-700"
+                  >
+                    <Ungroup size={11} /> Ungroup
+                  </button>
+                </div>
+              )}
+              <div className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-800">
+                {elements.slice().reverse().map((el) => (
+                  <button
+                    key={el.id}
+                    onClick={() => selectWithGroup(el.id)}
+                    className={`w-full group flex items-center gap-3 px-3 py-2 rounded-lg transition-all ${el.parentId ? 'pl-7' : ''} ${(selectedElementId === el.id || selectedElementIds.includes(el.id)) ? 'bg-[var(--c-main)]/10 text-[var(--c-main)] border border-[var(--c-main)]/20' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}
+                  >
+                    <div className={`p-1.5 rounded ${el.groupId ? 'bg-purple-500/20' : 'bg-gray-800'}`}>
+                      {el.type === 'container' ? <Square size={12} /> : el.type === 'text' ? <Type size={12} /> : el.type === 'button' ? <MousePointer2 size={12} /> : <Grid size={12} />}
+                    </div>
+                    <span className="text-xs font-medium truncate">
+                      {el.content || el.type.charAt(0).toUpperCase() + el.type.slice(1)}
+                    </span>
+                    {el.groupId && <CircleDashed size={10} className="ml-auto text-purple-400" />}
+                    <span
+                      role="button"
+                      onClick={(e) => { e.stopPropagation(); updateElement(el.id, { locked: !el.locked }); }}
+                      className={el.groupId ? '' : 'ml-auto'}
+                      title={el.locked ? 'Unlock' : 'Lock'}
+                    >
+                      {el.locked ? <Lock size={10} className="text-gray-500" /> : <Unlock size={10} className="text-gray-700 opacity-0 group-hover:opacity-100" />}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -2782,12 +3559,13 @@ ${children.map(el => {
               key={el.id}
               element={el}
               isSelected={selectedElementIds.includes(el.id)}
-              onSelect={(id) => { setSelectedElementId(id); setSelectedElementIds([id]); }}
+              onSelect={selectWithGroup}
               onUpdate={updateElement}
               zoom={zoom}
               activeTool={activeTool}
               index={index}
               allElements={elements}
+              peerColor={peerSelections[el.id]}
             />
           ))}
         </motion.div>
@@ -2840,21 +3618,19 @@ ${children.map(el => {
                 key={el.id}
                 element={el}
                 isSelected={selectedElementIds.includes(el.id)}
-                onSelect={(id) => {
-                  setSelectedElementId(id);
-                  setSelectedElementIds([id]);
-                }}
+                onSelect={selectWithGroup}
                 onUpdate={updateElement}
                 zoom={zoom}
                 activeTool={activeTool}
                 index={index}
                 allElements={elements}
+                peerColor={peerSelections[el.id]}
               />
             ))}
 
           {/* Selection Marquee Box */}
            {marqueeStart && marqueeEnd && (
-             <div 
+             <div
                className="absolute border border-blue-500 bg-blue-500/10 pointer-events-none z-[1000]"
                style={{
                  left: Math.min(marqueeStart.x, marqueeEnd.x),
@@ -2864,6 +3640,11 @@ ${children.map(el => {
                }}
              />
            )}
+
+           {/* Collaborators' live cursors */}
+           {presence.peers.map((p) => (
+             <PeerCursor key={p.id} peer={p} zoom={zoom} />
+           ))}
 
            {/* Selection Toolbar (Floating above selected element) */}
           <AnimatePresence>
@@ -3060,6 +3841,15 @@ ${children.map(el => {
             </button>
 
             <button
+              onClick={() => setShowResponsive(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-gray-900/80 border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-all backdrop-blur-md"
+              title="Compare Desktop, Tablet and Mobile side by side"
+            >
+              <Monitor size={16} />
+              <span className="text-xs font-medium">Responsive</span>
+            </button>
+
+            <button
               onClick={() => setShowOnlyDisplay(!showOnlyDisplay)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all backdrop-blur-md"
               style={showOnlyDisplay
@@ -3124,7 +3914,11 @@ ${children.map(el => {
           </div>
         </motion.div>
 
-        <ShareModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} />
+        <ShareModal
+          isOpen={showShareModal}
+          onClose={() => setShowShareModal(false)}
+          shareUrl={typeof window !== 'undefined' && projectId ? `${window.location.origin}${pathname}?pid=${projectId}` : undefined}
+        />
         <PlanSheet
           plan={project?.plan}
           open={planOpen}
@@ -3242,8 +4036,31 @@ ${children.map(el => {
               <Layers size={14} className="rotate-180" />
               Send to Back
             </button>
+            {selectedElementIds.length > 1 && selectedElementIds.includes(contextMenu.elementId) && (
+              <>
+                <div className="my-1 border-t border-gray-800" />
+                <button
+                  onClick={() => { groupElements(selectedElementIds); setContextMenu(null); }}
+                  className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
+                >
+                  <Group size={14} />
+                  Group
+                  <span className="ml-auto text-[10px] opacity-50">⌘⇧G</span>
+                </button>
+              </>
+            )}
+            {elements.find(i => i.id === contextMenu.elementId)?.groupId && (
+              <button
+                onClick={() => { ungroupElements([contextMenu.elementId]); setContextMenu(null); }}
+                className="flex items-center w-full gap-3 px-3 py-2 text-xs text-gray-300 transition-colors hover:bg-[var(--c-main)] hover:text-white"
+              >
+                <Ungroup size={14} />
+                Ungroup
+                <span className="ml-auto text-[10px] opacity-50">⌘⇧G</span>
+              </button>
+            )}
             <div className="my-1 border-t border-gray-800" />
-            <button 
+            <button
               onClick={() => {
                 deleteElement(contextMenu.elementId);
                 setContextMenu(null);
@@ -3280,17 +4097,23 @@ ${children.map(el => {
             onSendToBackMultiple={sendToBackMultiple}
             onSnapToGrid={snapToGrid}
             onAlign={alignElements}
+            onGroup={groupElements}
+            onUngroup={ungroupElements}
           />
         )}
       </AnimatePresence>
 
       <AnimatePresence>
         {showLivePreview && (
-          <LivePreview 
-            onClose={() => setShowLivePreview(false)} 
-            elements={elements} 
+          <LivePreview
+            onClose={() => setShowLivePreview(false)}
+            elements={elements}
           />
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showResponsive && <ResponsiveCompare elements={elements} onClose={() => setShowResponsive(false)} />}
       </AnimatePresence>
     </div>
   );
