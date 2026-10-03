@@ -2207,3 +2207,37 @@
   border-color: rgba(var(--c-main-rgb, 255, 107, 0), 0.5);
   background: #07080A;
 }
+
+/* The Builder's left panel holds the same panels as the IDE sidebar; each
+   brings its own padding, so this only frames and scrolls them. */
+.builderSide {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.builderSide > * {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The Builder has no tool rail: the left panel is the first column. */
+.shell.noRail {
+  grid-template-columns: 256px minmax(0, 1fr) 320px;
+  padding-left: 12px;
+}
+.shell.noRail.shellNoRight {
+  grid-template-columns: 256px minmax(0, 1fr) 40px;
+}
+@media (max-width: 1124px) {
+  .shell.noRail {
+    grid-template-columns: 236px minmax(0, 1fr) 290px;
+  }
+}
+@media (max-width: 1023px) {
+  .shell.noRail,
+  .shell.noRail.shellNoRight {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+}
