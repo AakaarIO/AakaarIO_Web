@@ -1,0 +1,79 @@
+/* Editor chrome tokens (ARCHITECTURE.md §9). Components use them through
+   Tailwind arbitrary values, e.g. bg-[var(--s-panel)] text-[var(--s-muted)].
+   Light is the Simple-mode default (Canva-like), dark the Pro default
+   (Affinity-like); the accent is the brand colour, never theirs. */
+
+.root {
+  --s-accent: var(--c-main, #ff6b00);
+  --s-on-accent: #111113;
+  --s-radius: 8px;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--s-text);
+  background: var(--s-app);
+}
+
+.root[data-theme='light'] {
+  --s-app: #eceef2;
+  --s-dots: rgba(15, 23, 42, 0.09);
+  --s-bar: #ffffff;
+  --s-rail: #ffffff;
+  --s-panel: #ffffff;
+  --s-raised: #f2f3f6;
+  --s-hover: #eef0f3;
+  --s-active: color-mix(in srgb, var(--s-accent) 12%, transparent);
+  --s-border: #e2e5ea;
+  --s-strong-border: #cfd4db;
+  --s-text: #0e1318;
+  --s-muted: #5b636e;
+  --s-faint: #98a0aa;
+  --s-pop: #ffffff;
+  --s-shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 6px 20px rgba(16, 24, 40, 0.1);
+  color-scheme: light;
+}
+
+.root[data-theme='dark'] {
+  --s-app: #1c1c1e;
+  --s-dots: rgba(255, 255, 255, 0.07);
+  --s-bar: #2a2a2d;
+  --s-rail: #2a2a2d;
+  --s-panel: #2f2f32;
+  --s-raised: #39393d;
+  --s-hover: #3a3a3e;
+  --s-active: color-mix(in srgb, var(--s-accent) 18%, transparent);
+  --s-border: #3e3e42;
+  --s-strong-border: #55555b;
+  --s-text: #ececee;
+  --s-muted: #a9a9b0;
+  --s-faint: #77777e;
+  --s-pop: #333337;
+  --s-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+.root input[type='range'] {
+  accent-color: var(--s-accent);
+}
+
+.root :focus-visible {
+  outline: 2px solid var(--s-accent);
+  outline-offset: 1px;
+}
+
+/* Thin, theme-coloured scrollbars inside panels */
+.scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--s-strong-border) transparent;
+}
+
+.hscroll {
+  scrollbar-width: none;
+}
+.hscroll::-webkit-scrollbar {
+  display: none;
+}
+
+.canvas {
+  background-color: var(--s-app);
+  background-image: radial-gradient(var(--s-dots) 1px, transparent 1px);
+  background-size: 24px 24px;
+}

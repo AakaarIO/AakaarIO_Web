@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -p 8080",
     "lint": "next lint",
+    "test:editor": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/editor/_engine/__tests__/",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "prebuild": "npm run clean"
   },
@@ -17,14 +18,17 @@
     "file-saver": "^2.0.5",
     "framer-motion": "^12.4.7",
     "gsap": "^3.15.0",
+    "immer": "^10.2.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.475.0",
     "next": "^16.2.4",
+    "rbush": "^4.0.1",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-icons": "^5.6.0",
     "tailwind-merge": "^3.0.1",
-    "three": "^0.186.1"
+    "three": "^0.186.1",
+    "zustand": "^5.0.15"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

@@ -153,7 +153,7 @@ export function elementsFromPlan(plan) {
     const ox = -totalW / 2 + (i % cols) * (FRAME_W + GAP_X);
     const oy = -totalH / 2 + Math.floor(i / cols) * (FRAME_H + GAP_Y);
     // Screen name above the frame, like an artboard label.
-    add({ type: 'text', x: ox, y: oy - 44, width: 480, height: 32, content: `${page.name}  ·  ${page.path}`, style: 'text-white/60 text-lg font-medium font-mono' });
+    add({ type: 'text', x: ox, y: oy - 44, width: 480, height: 32, content: `${page.name}  ·  ${page.path}`, style: 'text-neutral-500 text-lg font-medium font-mono' });
     const build = plan.type === 'CONTENT_SITE' ? siteScreen : appScreen;
     build(page, i, plan, ox, oy, theme, add);
     return { name: page.name, path: page.path, id: slug(page.name) };
