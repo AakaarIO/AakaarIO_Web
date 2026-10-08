@@ -13,7 +13,7 @@ export function UndoToast({ show, onUndo }) {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          className="absolute bottom-16 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-4 px-4 h-11 rounded-xl bg-[#1d1d20] text-white shadow-[var(--s-shadow)] text-[13px]"
+          className="absolute bottom-[84px] left-1/2 -translate-x-1/2 z-[60] flex items-center gap-4 px-4 h-11 rounded-xl bg-[#1d1d20] text-white shadow-[var(--s-shadow)] text-[13px]"
         >
           <span className="flex items-center gap-2">
             <Trash2 size={15} className="opacity-70" /> Deleted

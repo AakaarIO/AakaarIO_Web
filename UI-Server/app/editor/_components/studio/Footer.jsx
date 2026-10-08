@@ -34,7 +34,11 @@ export const SHORTCUTS = [
 
 function PageStrip({ a }) {
   return (
-    <div className={cx('absolute left-1/2 -translate-x-1/2 bottom-14 z-[45] flex items-end gap-2 max-w-[90%] p-2 rounded-2xl border border-[var(--s-border)] bg-[var(--s-pop)] shadow-[var(--s-shadow)] overflow-x-auto', styles.hscroll)}>
+    // Centred over the visible canvas (right of the floating rail/flyout),
+    // like the other floating bars; the strip is pointer-events:none so the
+    // canvas on either side stays clickable.
+    <div className="absolute z-[45] flex justify-center pointer-events-none bottom-14" style={{ left: 'var(--chrome-left, 12px)', right: 'var(--chrome-gap, 12px)' }}>
+    <div className={cx('flex items-end gap-2 max-w-full p-2 rounded-2xl border border-[var(--s-border)] bg-[var(--s-pop)] shadow-[var(--s-shadow)] overflow-x-auto pointer-events-auto', styles.hscroll)}>
       {a.pages.map((p, i) => (
         <div key={p.id} className="relative group shrink-0">
           <button
@@ -69,12 +73,14 @@ function PageStrip({ a }) {
         <Plus size={22} />
       </button>
     </div>
+    </div>
   );
 }
 
 function PagesGrid({ a, onClose }) {
   return (
-    <div className="absolute inset-0 z-[55] p-8 overflow-y-auto bg-[var(--s-app)]">
+    // Starts below the floating top nav (z-60), which still sits over it.
+    <div className="absolute inset-0 z-[55] p-8 overflow-y-auto bg-[var(--s-app)]" style={{ paddingTop: 'calc(var(--chrome-top, 74px) + 8px)' }}>
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-lg font-semibold">All pages</h2>
         <button type="button" onClick={onClose} className="p-2 rounded-md hover:bg-[var(--s-hover)]" title="Close grid view">

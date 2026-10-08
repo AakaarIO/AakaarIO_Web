@@ -141,14 +141,40 @@ export function useStudioActions(ctx) {
     const v = viewportSize();
     return { x: (clientX - v.left - pan.x) / zoom, y: (clientY - v.top - pan.y) / zoom };
   };
-  const viewportCenter = () => {
+  // The part of the canvas not covered by the floating chrome (top nav,
+  // context bar, rail, flyout, quick-tools bar — each tagged with
+  // data-chrome-edge), in canvas-local pixels. The canvas runs underneath
+  // that chrome, so centring on the raw canvas rect would put fitted or
+  // newly inserted content partly behind the rail/flyout.
+  const visibleArea = () => {
     const v = viewportSize();
-    return { x: (v.w / 2 - pan.x) / zoom, y: (v.h / 2 - pan.y) / zoom };
+    let left = 0;
+    let top = 0;
+    let bottom = 0;
+    const root = canvasRef.current?.closest('main');
+    root?.querySelectorAll('[data-chrome-edge]').forEach((n) => {
+      const r = n.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const edge = n.getAttribute('data-chrome-edge');
+      if (edge === 'left') left = Math.max(left, r.right - v.left);
+      else if (edge === 'top') top = Math.max(top, r.bottom - v.top);
+      else if (edge === 'bottom') bottom = Math.max(bottom, v.top + v.h - r.top);
+    });
+    // Never let the chrome claim the whole viewport (e.g. the flyout open on
+    // a phone overlays most of the canvas) — keep a usable area.
+    left = Math.min(left, Math.max(0, v.w - 200));
+    top = Math.min(top, Math.max(0, v.h - 200));
+    bottom = Math.min(bottom, Math.max(0, v.h - top - 120));
+    return { x: left, y: top, w: Math.max(1, v.w - left), h: Math.max(1, v.h - top - bottom) };
+  };
+  const viewportCenter = () => {
+    const a = visibleArea();
+    return { x: (a.x + a.w / 2 - pan.x) / zoom, y: (a.y + a.h / 2 - pan.y) / zoom };
   };
   const zoomTo = (z) => {
     const nz = Math.min(5, Math.max(0.1, z));
-    const v = viewportSize();
-    const c = { x: v.w / 2, y: v.h / 2 };
+    const a = visibleArea();
+    const c = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
     const world = { x: (c.x - pan.x) / zoom, y: (c.y - pan.y) / zoom };
     setZoom(nz);
     setPan({ x: c.x - world.x * nz, y: c.y - world.y * nz });
@@ -156,10 +182,10 @@ export function useStudioActions(ctx) {
   const fitToScreen = () => {
     const b = boundsOf(elements);
     if (!b) return;
-    const v = viewportSize();
-    const nz = Math.min(2, Math.max(0.1, Math.min((v.w - 120) / b.width, (v.h - 160) / b.height)));
+    const a = visibleArea();
+    const nz = Math.min(2, Math.max(0.1, Math.min((a.w - 80) / b.width, (a.h - 80) / b.height)));
     setZoom(nz);
-    setPan({ x: v.w / 2 - (b.x + b.width / 2) * nz, y: v.h / 2 - (b.y + b.height / 2) * nz });
+    setPan({ x: a.x + a.w / 2 - (b.x + b.width / 2) * nz, y: a.y + a.h / 2 - (b.y + b.height / 2) * nz });
   };
 
   // --- inserting -------------------------------------------------------------

@@ -48,7 +48,7 @@ import { ContextToolbar } from './_components/studio/ContextToolbar';
 import { QuickActions } from './_components/studio/QuickActions';
 import { Footer, ShortcutsDialog } from './_components/studio/Footer';
 import { UndoToast } from './_components/studio/UndoToast';
-import { ToolDock } from './_components/studio/ToolDock';
+import { QuickBar } from './_components/studio/QuickBar';
 import { DesignPanel } from './_components/studio/design/DesignPanel';
 import { PrototypePlayer } from './_components/studio/PrototypePlayer';
 import { PrototypeLinks } from './_components/canvas/PrototypeLinks';
@@ -120,6 +120,7 @@ const {
   const history = useStore(store, selectPast);
   const pages = useStore(store, selectPages);
   const activePageId = useStore(store, (s) => s.activePageId);
+  const flyoutOpen = useStore(store, (s) => s.ui.flyoutOpen);
   const variables = useStore(store, selectVariables);
   const variableMode = useStore(store, (s) => s.ui.variableMode);
   const { setElements, loadElements, loadCanvas, getPageElements, undo: undoDocument, redo } = store.getState();
@@ -401,6 +402,9 @@ const {
   });
 
 
+  const isBackendView = editorMode === 'backend' && backendFiles.length > 0;
+  const isFullstackView = editorMode === 'fullstack' && backendFiles.length > 0;
+
   const cursor = activeTool === 'hand' ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : activeTool === 'move' ? 'cursor-default' : 'cursor-crosshair';
 
   return (
@@ -413,19 +417,28 @@ const {
       style={variableStyle(variables, variableMode)}
     >
       <LoginToast showLoginToast={showLoginToast} />
-      <TopBar />
 
       <div className="flex flex-1 min-h-0">
-        <Rail />
-        <Flyout />
-
-        <main className="relative flex flex-col flex-1 min-w-0">
-          {editorMode === 'backend' && backendFiles.length > 0 ? (
-            <BackendWorkspace backendFiles={backendFiles} />
+        <main className={`${studioStyles.stage} relative flex flex-col flex-1 min-w-0`} data-flyout={flyoutOpen ? 'open' : 'closed'}>
+          {/* The stage: the canvas fills it edge to edge, and the top nav,
+              left rail, flyout, context bar and quick-tools bar float above
+              it (geometry tokens in .stage, studio.module.css). The code
+              workspaces aren't a pannable canvas, so they get padding equal
+              to the floating chrome instead of running underneath it. */}
+          <div className="relative flex flex-1 min-h-0">
+          {/* Chrome first in the DOM so keyboard Tab order reaches the
+              navigation before the canvas; z-index handles the stacking. */}
+          <TopBar />
+          <Rail />
+          <Flyout />
+          {isBackendView ? (
+            <div className="flex flex-col flex-1 min-w-0 min-h-0" style={{ paddingTop: 'var(--chrome-top)', paddingLeft: 'var(--chrome-left)' }}>
+              <BackendWorkspace backendFiles={backendFiles} />
+            </div>
           ) : (
             <>
-              <ContextToolbar />
-              {editorMode === 'fullstack' && backendFiles.length > 0 ? (
+              {isFullstackView ? (
+                <div className="flex flex-col flex-1 min-w-0 min-h-0" style={{ paddingTop: 'calc(var(--chrome-top) + 56px)', paddingLeft: 'var(--chrome-left)' }}>
                 <FullstackWorkspace
                   canvasRef={canvasRef}
                   activeTool={activeTool}
@@ -445,10 +458,11 @@ const {
                   onEditDone={onEditDone}
                   backendFiles={backendFiles}
                 />
+                </div>
               ) : (
                 <div
                   ref={canvasRef}
-                  className={`relative flex-1 overflow-hidden ${studioStyles.canvas} ${cursor}`}
+                  className={`relative flex-1 min-w-0 overflow-hidden ${studioStyles.canvas} ${cursor}`}
                   onMouseDown={handleMouseDown}
                   onMouseMove={handleMouseMove}
                   onMouseUp={handleMouseUp}
@@ -516,13 +530,15 @@ const {
                     <QuickActions zoom={zoom} />
                   </motion.div>
 
-                  {studio.mode === 'pro' && <ToolDock />}
                   <UndoToast show={showUndoToast && history.length > 0} onUndo={undo} />
                 </div>
               )}
-              <Footer />
+              <ContextToolbar />
+              {!isFullstackView && <QuickBar />}
             </>
           )}
+          </div>
+          {!isBackendView && <Footer />}
         </main>
 
         {/* Pro mode: Figma-style Design panel with exact values */}

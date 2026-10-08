@@ -412,9 +412,17 @@ export function ContextToolbar() {
     );
   }
 
+  // Floats as a pill under the top nav, centred over the part of the canvas
+  // that isn't covered by the rail/flyout (--chrome-left). The outer strip is
+  // pointer-events:none so the canvas stays clickable on either side of it.
   return (
-    <div className={cx('flex items-center h-12 gap-1 px-3 shrink-0 overflow-x-auto border-b border-[var(--s-border)] bg-[var(--s-bar)]', styles.hscroll)}>
-      {content}
+    <div
+      className="absolute z-[47] flex justify-center pointer-events-none"
+      style={{ top: 'var(--chrome-top)', left: 'var(--chrome-left)', right: 'var(--chrome-gap)' }}
+    >
+      <div data-chrome-edge="top" className={cx('flex items-center h-11 gap-1 px-2 max-w-full rounded-full overflow-x-auto', styles.pill, styles.hscroll)}>
+        {content}
+      </div>
     </div>
   );
 }

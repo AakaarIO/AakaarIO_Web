@@ -1,8 +1,10 @@
 'use client';
 
-// Canva-style header: Home · File · Resize · Editing ▾ · undo/redo · saved ·
-// title … people · Preview · Continue to Code · Share. The gradient uses the
-// brand palette (--c-dark / --c-main / --c-light), not Canva's.
+// Floating pill navigation: Home · File · Resize · Editing ▾ · undo/redo ·
+// saved · title … people · Present · Continue to Code · Share. It floats
+// over the canvas (see .stage in studio.module.css) and takes its colours
+// from the editor theme tokens, so light and dark both work; the brand
+// colour shows up in the Home mark and the Share button.
 
 import React, { useState } from 'react';
 import {
@@ -29,10 +31,14 @@ import {
   Laptop,
 } from 'lucide-react';
 import { Menu, DropdownLabel, cx } from './ui';
+import styles from './studio.module.css';
 import { useEditorActions } from './actions';
 import { FRAMES } from '../../_lib/insert';
 
-const barButton = 'inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-[14px] font-medium text-white/95 hover:bg-white/15 transition-colors disabled:opacity-40 disabled:hover:bg-transparent';
+const barButton =
+  'inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[13.5px] font-medium text-[var(--s-text)] hover:bg-[var(--s-hover)] transition-colors shrink-0 whitespace-nowrap disabled:opacity-40 disabled:hover:bg-transparent';
+const iconButton = cx(barButton, 'w-9 justify-center !px-0');
+const divider = <span className="w-px h-5 mx-1 shrink-0 bg-[var(--s-border)]" />;
 
 const RESIZE_ICONS = { desktop: Laptop, tablet: Tablet, mobile: Smartphone, section: Frame };
 
@@ -87,11 +93,17 @@ export function TopBar() {
 
   return (
     <header
-      className="relative z-[60] flex items-center h-14 gap-1 px-3 shrink-0 text-white"
-      style={{ background: 'linear-gradient(90deg, var(--c-dark, #9a3412) 0%, var(--c-main, #ff6b00) 55%, var(--c-light, #ffb26b) 100%)' }}
+      data-chrome-edge="top"
+      className={cx('absolute z-[60] flex items-center gap-0.5 px-2 rounded-full overflow-x-auto', styles.pill, styles.hscroll)}
+      style={{ top: 'var(--chrome-gap)', left: 'var(--chrome-gap)', right: 'var(--chrome-gap)', height: 'var(--chrome-top-h)' }}
     >
-      <button className={cx(barButton, 'w-9 justify-center !px-0')} title="Home" onClick={() => a.router.push('/')}>
-        <Home size={20} />
+      <button
+        className="flex items-center justify-center w-9 h-9 mr-1 rounded-full shrink-0 text-white transition-opacity hover:opacity-90"
+        style={{ background: 'linear-gradient(135deg, var(--c-light, #ffb26b), var(--c-main, #ff6b00) 55%, var(--c-dark, #9a3412))' }}
+        title="Home"
+        onClick={() => a.router.push('/')}
+      >
+        <Home size={18} />
       </button>
       <Menu trigger={({ toggle }) => <button className={barButton} onClick={toggle}>File</button>} items={fileItems} width={280} />
       <Menu trigger={({ toggle }) => <button className={barButton} onClick={toggle}>Resize</button>} items={resizeItems} width={260} />
@@ -105,17 +117,17 @@ export function TopBar() {
         items={modeItems}
         width={300}
       />
-      <span className="w-px h-6 mx-1 bg-white/30" />
-      <button className={cx(barButton, 'w-9 justify-center !px-0')} title="Undo (Ctrl+Z)" disabled={!a.canUndo} onClick={a.undo}>
-        <Undo2 size={20} />
+      {divider}
+      <button className={iconButton} title="Undo (Ctrl+Z)" disabled={!a.canUndo} onClick={a.undo}>
+        <Undo2 size={18} />
       </button>
-      <button className={cx(barButton, 'w-9 justify-center !px-0')} title="Redo (Ctrl+Shift+Z)" disabled={!a.canRedo} onClick={a.redo}>
-        <Redo2 size={20} />
+      <button className={iconButton} title="Redo (Ctrl+Shift+Z)" disabled={!a.canRedo} onClick={a.redo}>
+        <Redo2 size={18} />
       </button>
-      <span className="w-px h-6 mx-1 bg-white/30" />
-      <span className="inline-flex items-center h-9 px-2 text-white/90" title="All changes saved in this tab">
+      {divider}
+      <span className="hidden sm:inline-flex items-center h-9 px-2 shrink-0 text-[var(--s-muted)]" title="All changes saved in this tab">
         <span className="relative">
-          <Cloud size={20} />
+          <Cloud size={19} />
           <Check size={10} strokeWidth={3} className="absolute left-[5px] top-[6px]" />
         </span>
       </span>
@@ -128,33 +140,34 @@ export function TopBar() {
             setEditingTitle(false);
           }}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === 'Escape') && e.currentTarget.blur()}
-          className="h-9 px-3 ml-1 text-[14px] font-medium rounded-lg bg-white/20 text-white placeholder:text-white/60 outline-none w-64"
+          className="h-9 px-3 ml-1 text-[13.5px] font-medium rounded-full bg-[var(--s-raised)] text-[var(--s-text)] outline-none border border-[var(--s-accent)] w-56 shrink-0"
         />
       ) : (
-        <button className={cx(barButton, 'ml-1 max-w-[260px] text-white/80')} title="Rename" onClick={() => setEditingTitle(true)}>
+        <button className={cx(barButton, 'hidden md:inline-flex ml-1 max-w-[240px] text-[var(--s-muted)]')} title="Rename" onClick={() => setEditingTitle(true)}>
           <span className="truncate">{a.title}</span>
         </button>
       )}
 
-      <div className="flex-1" />
+      <div className="flex-1 min-w-2" />
 
       {a.presence.peers.length > 0 && (
         <div className="flex items-center mr-2 -space-x-2" title={a.presence.peers.map((p) => p.name).join(', ')}>
           {a.presence.peers.slice(0, 4).map((p) => (
-            <span key={p.id} className="flex items-center justify-center w-8 h-8 text-xs font-bold text-white border-2 border-white rounded-full" style={{ background: p.color }}>
+            <span key={p.id} className="flex items-center justify-center w-8 h-8 text-xs font-bold text-white border-2 border-[var(--s-bar)] rounded-full" style={{ background: p.color }}>
               {p.name?.[0]?.toUpperCase() || '?'}
             </span>
           ))}
         </div>
       )}
-      <button className={cx(barButton, 'border border-white/40')} onClick={() => a.setUI({ presenting: { frameId: (a.frames.find((f) => f.flowStart) || a.selectedFrame || a.frames[0])?.id } })} title="Present the prototype">
-        <Play size={16} /> Present
+      <button className={cx(barButton, 'border border-[var(--s-border)]')} onClick={() => a.setUI({ presenting: { frameId: (a.frames.find((f) => f.flowStart) || a.selectedFrame || a.frames[0])?.id } })} title="Present the prototype">
+        <Play size={15} /> <span className="hidden lg:inline">Present</span>
       </button>
-      <button className={cx(barButton, 'border border-white/40 font-semibold')} onClick={a.continueToCode} title="Hand this design, the plan and your changes to Code">
-        Continue to Code
+      <button className={cx(barButton, 'ml-1 border border-[var(--s-border)] font-semibold')} onClick={a.continueToCode} title="Hand this design, the plan and your changes to Code">
+        <span className="hidden lg:inline">Continue to Code</span>
+        <ArrowRight size={15} className="lg:hidden" />
       </button>
       <button
-        className="inline-flex items-center h-9 px-4 ml-1 rounded-lg text-[14px] font-semibold bg-white text-[#111113] hover:bg-white/90 transition-colors"
+        className="inline-flex items-center h-9 px-4 ml-1 rounded-full text-[13.5px] font-semibold shrink-0 bg-[var(--s-accent)] text-white hover:brightness-105 transition"
         onClick={() => a.setShowShareModal(true)}
       >
         Share

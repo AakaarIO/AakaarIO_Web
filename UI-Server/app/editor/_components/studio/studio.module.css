@@ -77,3 +77,50 @@
   background-image: radial-gradient(var(--s-dots) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+
+/* ── Floating chrome geometry ─────────────────────────────────────────────
+   The canvas fills the whole stage; the top nav, left rail, flyout, context
+   bar and quick-tools bar float above it. Every offset derives from these
+   few tokens so the pieces can never drift out of alignment with each
+   other. Popovers inside the bars are position:fixed, so nothing here may
+   use `transform` for positioning — a transformed ancestor would become
+   their containing block and mis-anchor every dropdown. */
+.stage {
+  --chrome-gap: 12px;
+  --chrome-top-h: 52px;
+  --chrome-rail-w: 56px;
+  --chrome-flyout-w: 340px;
+  --chrome-flyout-space: 0px;
+  --chrome-top: calc(var(--chrome-gap) + var(--chrome-top-h) + 10px);
+  --chrome-rail-right: calc(var(--chrome-gap) + var(--chrome-rail-w));
+  --chrome-flyout-left: calc(var(--chrome-rail-right) + 8px);
+  --chrome-left: calc(var(--chrome-rail-right) + var(--chrome-gap) + var(--chrome-flyout-space));
+}
+@media (min-width: 768px) {
+  .stage {
+    --chrome-rail-w: 72px;
+  }
+  /* Only reserve room for the open flyout where there's width to spare; on
+     small screens it overlays the bars instead of squeezing them to nothing. */
+  .stage[data-flyout='open'] {
+    --chrome-flyout-space: calc(var(--chrome-flyout-w) + 8px);
+  }
+}
+
+/* One surface for every floating bar, so they read as one system. */
+.pill {
+  background: var(--s-bar);
+  border: 1px solid var(--s-border);
+  box-shadow: var(--s-shadow);
+  pointer-events: auto;
+}
+
+/* Hide rail labels on small screens — icons + tooltips only. */
+.railLabel {
+  display: none;
+}
+@media (min-width: 768px) {
+  .railLabel {
+    display: block;
+  }
+}
