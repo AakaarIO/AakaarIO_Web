@@ -95,6 +95,9 @@
   --chrome-rail-right: calc(var(--chrome-gap) + var(--chrome-rail-w));
   --chrome-flyout-left: calc(var(--chrome-rail-right) + 8px);
   --chrome-left: calc(var(--chrome-rail-right) + var(--chrome-gap) + var(--chrome-flyout-space));
+  /* Right edge the centred bars stop at; widened when Pro's floating Design
+     panel is open (width set inline as --chrome-design-w). */
+  --chrome-right: var(--chrome-gap);
 }
 @media (min-width: 768px) {
   .stage {
@@ -104,6 +107,9 @@
      small screens it overlays the bars instead of squeezing them to nothing. */
   .stage[data-flyout='open'] {
     --chrome-flyout-space: calc(var(--chrome-flyout-w) + 8px);
+  }
+  .stage[data-design='open'] {
+    --chrome-right: calc(var(--chrome-gap) * 2 + var(--chrome-design-w, 280px));
   }
 }
 

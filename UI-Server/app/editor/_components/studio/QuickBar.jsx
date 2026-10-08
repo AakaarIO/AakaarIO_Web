@@ -32,7 +32,7 @@ export function QuickBar() {
       className="absolute z-[47] flex justify-center pointer-events-none"
       style={{
         left: 'var(--chrome-left)',
-        right: 'var(--chrome-gap)',
+        right: 'var(--chrome-right)',
         bottom: a.pagesOpen ? 120 : 'var(--chrome-gap)',
         transition: 'bottom 0.2s ease',
       }}

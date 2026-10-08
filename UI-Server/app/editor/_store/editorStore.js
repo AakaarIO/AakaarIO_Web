@@ -126,6 +126,8 @@ export const DEFAULT_UI = {
   designTab: 'design', // Pro panel: design | prototype | inspect
   presenting: null, // prototype player: null | { frameId }
   pagesOpen: false, // the page thumbnail strip above the footer
+  designCollapsed: false, // Pro: the floating Design panel folded down to a pill
+  designWidth: 280, // Pro: Design panel width, drag-resizable 240–480
 };
 
 export const selectTheme = (s) => s.ui.themes[s.ui.mode];

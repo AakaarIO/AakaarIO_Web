@@ -151,6 +151,7 @@ export function useStudioActions(ctx) {
     let left = 0;
     let top = 0;
     let bottom = 0;
+    let right = 0;
     const root = canvasRef.current?.closest('main');
     root?.querySelectorAll('[data-chrome-edge]').forEach((n) => {
       const r = n.getBoundingClientRect();
@@ -159,13 +160,15 @@ export function useStudioActions(ctx) {
       if (edge === 'left') left = Math.max(left, r.right - v.left);
       else if (edge === 'top') top = Math.max(top, r.bottom - v.top);
       else if (edge === 'bottom') bottom = Math.max(bottom, v.top + v.h - r.top);
+      else if (edge === 'right') right = Math.max(right, v.left + v.w - r.left);
     });
     // Never let the chrome claim the whole viewport (e.g. the flyout open on
     // a phone overlays most of the canvas) — keep a usable area.
     left = Math.min(left, Math.max(0, v.w - 200));
+    right = Math.min(right, Math.max(0, v.w - left - 200));
     top = Math.min(top, Math.max(0, v.h - 200));
     bottom = Math.min(bottom, Math.max(0, v.h - top - 120));
-    return { x: left, y: top, w: Math.max(1, v.w - left), h: Math.max(1, v.h - top - bottom) };
+    return { x: left, y: top, w: Math.max(1, v.w - left - right), h: Math.max(1, v.h - top - bottom) };
   };
   const viewportCenter = () => {
     const a = visibleArea();

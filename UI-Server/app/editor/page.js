@@ -36,7 +36,7 @@ import { useProjectCanvas } from './_hooks/useProjectCanvas';
 import { LoginToast } from './_components/LoginToast';
 import { BackendWorkspace } from './_components/BackendWorkspace';
 import { FullstackWorkspace } from './_components/FullstackWorkspace';
-import ShareModal from '@/components/common/ShareModal';
+import { TeamPanel } from './_components/studio/TeamPanel';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import CodeHandoff from './_components/CodeHandoff';
 import studioStyles from './_components/studio/studio.module.css';
@@ -121,6 +121,8 @@ const {
   const pages = useStore(store, selectPages);
   const activePageId = useStore(store, (s) => s.activePageId);
   const flyoutOpen = useStore(store, (s) => s.ui.flyoutOpen);
+  const designOpen = useStore(store, (s) => s.ui.mode === 'pro' && !s.ui.designCollapsed);
+  const designWidth = useStore(store, (s) => s.ui.designWidth) || 280;
   const variables = useStore(store, selectVariables);
   const variableMode = useStore(store, (s) => s.ui.variableMode);
   const { setElements, loadElements, loadCanvas, getPageElements, undo: undoDocument, redo } = store.getState();
@@ -419,7 +421,12 @@ const {
       <LoginToast showLoginToast={showLoginToast} />
 
       <div className="flex flex-1 min-h-0">
-        <main className={`${studioStyles.stage} relative flex flex-col flex-1 min-w-0`} data-flyout={flyoutOpen ? 'open' : 'closed'}>
+        <main
+          className={`${studioStyles.stage} relative flex flex-col flex-1 min-w-0`}
+          data-flyout={flyoutOpen ? 'open' : 'closed'}
+          data-design={designOpen ? 'open' : 'closed'}
+          style={{ '--chrome-design-w': `${designWidth}px` }}
+        >
           {/* The stage: the canvas fills it edge to edge, and the top nav,
               left rail, flyout, context bar and quick-tools bar float above
               it (geometry tokens in .stage, studio.module.css). The code
@@ -431,6 +438,9 @@ const {
           <TopBar />
           <Rail />
           <Flyout />
+          {/* Pro mode: the Design panel floats on the right, collapsible and
+              drag-resizable (it used to be a fixed 280px column). */}
+          {studio.mode === 'pro' && <DesignPanel />}
           {isBackendView ? (
             <div className="flex flex-col flex-1 min-w-0 min-h-0" style={{ paddingTop: 'var(--chrome-top)', paddingLeft: 'var(--chrome-left)' }}>
               <BackendWorkspace backendFiles={backendFiles} />
@@ -541,8 +551,6 @@ const {
           {!isBackendView && <Footer />}
         </main>
 
-        {/* Pro mode: Figma-style Design panel with exact values */}
-        {studio.mode === 'pro' && <DesignPanel />}
       </div>
 
       <ContextMenu
@@ -565,8 +573,11 @@ const {
         {showResponsive && <ResponsiveCompare elements={elements} onClose={() => setShowResponsive(false)} />}
       </AnimatePresence>
 
-      <ShareModal
-        isOpen={showShareModal}
+      {/* Team replaces the old Share dialog. It reuses the same open state
+          (showShareModal) so useCollaboration's invite-count refresh, which
+          keys off it, keeps working unchanged. */}
+      <TeamPanel
+        open={showShareModal}
         onClose={() => setShowShareModal(false)}
         shareUrl={typeof window !== 'undefined' && projectId ? `${window.location.origin}${pathname}?pid=${projectId}` : undefined}
       />

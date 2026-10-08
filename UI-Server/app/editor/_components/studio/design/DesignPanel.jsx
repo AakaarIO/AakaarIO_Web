@@ -5,7 +5,7 @@
 // fill, stroke, effects, Tailwind classes and "copy as code". Everything is
 // an exact value; every change is one undo step.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlignStartVertical,
   AlignCenterVertical,
@@ -27,12 +27,15 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import { FONTS, fontStack, primaryFamily, loadFont } from '../../../_lib/fonts';
 import { BLEND_MODES } from '../../../_lib/effects';
 import { FRAMES } from '../../../_lib/insert';
 import { variableIdOf } from '../../../_lib/variables';
 import { useEditorActions } from '../actions';
+import { useEditorStore } from '../../../_store/editorStore';
 import { cx } from '../ui';
 import styles from '../studio.module.css';
 import { ComponentBlock, ConnectorBlock, PrototypeTab, InspectTab } from './Phase4Blocks';
@@ -625,17 +628,92 @@ function CodeBlock({ a, el }) {
 
 const TEXTUAL = new Set(['text', 'button', 'logo', 'input']);
 
+// Width limits for the drag-to-resize handle on the panel's left edge.
+export const DESIGN_MIN_W = 240;
+export const DESIGN_MAX_W = 480;
+export const DESIGN_DEFAULT_W = 280;
+
+// Collapsed state: a small floating pill in the panel's corner that brings
+// it back. Tagged as right-edge chrome so Fit/zoom/insert steer clear of it.
+function CollapsedDesignPill({ onOpen, count }) {
+  return (
+    <button
+      type="button"
+      data-chrome-edge="right"
+      onClick={onOpen}
+      title="Show Design panel"
+      className={cx('absolute z-[48] flex items-center gap-2 h-10 pl-3 pr-3.5 rounded-full text-[12.5px] font-semibold text-[var(--s-text)] hover:bg-[var(--s-hover)] transition-colors', styles.pill)}
+      style={{ top: 'var(--chrome-top)', right: 'var(--chrome-gap)' }}
+    >
+      <PanelRightOpen size={16} />
+      Design
+      {count > 0 && <span className="px-1.5 rounded-full text-[10.5px] bg-[var(--s-active)] text-[var(--s-accent)]">{count}</span>}
+    </button>
+  );
+}
+
 export function DesignPanel() {
   const a = useEditorActions();
+  const collapsed = useEditorStore((s) => s.ui.designCollapsed);
+  const width = useEditorStore((s) => s.ui.designWidth) || DESIGN_DEFAULT_W;
+  const setUI = useEditorStore((s) => s.setUI);
+  const drag = useRef(null);
   const sel = a.selection;
   const el = sel.length === 1 ? sel[0] : null;
   const parent = el?.parentId ? a.elements.find((e) => e.id === el.parentId) : null;
   const tab = a.designTab || 'design';
   const connector = el?.type === 'connector';
 
+  if (collapsed) return <CollapsedDesignPill onOpen={() => setUI({ designCollapsed: false })} count={sel.length} />;
+
+  // Drag the left edge to resize. Pointer capture keeps the drag alive when
+  // the cursor leaves the thin handle; the width lives in the editor store so
+  // the rest of the floating chrome (context bar, quick bar, Fit) re-centres
+  // around it live.
+  const onResizeDown = (e) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, w: width };
+  };
+  const onResizeMove = (e) => {
+    if (!drag.current) return;
+    const next = drag.current.w + (drag.current.x - e.clientX);
+    setUI({ designWidth: Math.round(Math.min(DESIGN_MAX_W, Math.max(DESIGN_MIN_W, next))) });
+  };
+  const onResizeUp = (e) => {
+    drag.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+  };
+
   return (
-    <aside aria-label="Design" className={cx('flex flex-col w-[280px] shrink-0 border-l border-[var(--s-border)] bg-[var(--s-panel)] text-[var(--s-text)] z-[40]', styles.scroll)}>
-      <div className="flex items-center h-10 gap-1 px-2 border-b border-[var(--s-border)] shrink-0" role="tablist">
+    <aside
+      aria-label="Design"
+      data-chrome-edge="right"
+      className={cx('absolute z-[48] flex flex-col rounded-2xl text-[var(--s-text)]', styles.pill)}
+      style={{
+        top: 'var(--chrome-top)',
+        right: 'var(--chrome-gap)',
+        bottom: 'var(--chrome-gap)',
+        width: `min(${width}px, calc(100% - var(--chrome-gap) * 2))`,
+        background: 'var(--s-panel)',
+      }}
+    >
+      {/* Resize handle — the left edge of the card. */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize Design panel"
+        title="Drag to resize · double-click to reset"
+        onPointerDown={onResizeDown}
+        onPointerMove={onResizeMove}
+        onPointerUp={onResizeUp}
+        onPointerCancel={onResizeUp}
+        onDoubleClick={() => setUI({ designWidth: DESIGN_DEFAULT_W })}
+        className="group absolute top-4 bottom-4 -left-1.5 w-3 z-10 cursor-col-resize"
+      >
+        <span className="absolute left-1/2 top-1/2 -ml-px -mt-6 w-0.5 h-12 rounded-full bg-[var(--s-strong-border)] opacity-0 group-hover:opacity-100 transition-opacity" />
+      </div>
+      <div className="flex items-center h-11 gap-1 px-2 border-b border-[var(--s-border)] shrink-0" role="tablist">
         {[
           ['design', 'Design'],
           ['prototype', 'Prototype'],
@@ -652,9 +730,18 @@ export function DesignPanel() {
             {label}
           </button>
         ))}
-        {sel.length > 1 && <span className="ml-auto pr-2 text-[11px] text-[var(--s-muted)]">{sel.length} selected</span>}
+        <span className="flex-1" />
+        {sel.length > 1 && <span className="pr-1 text-[11px] text-[var(--s-muted)] whitespace-nowrap">{sel.length} selected</span>}
+        <button
+          type="button"
+          title="Hide Design panel"
+          onClick={() => setUI({ designCollapsed: true })}
+          className="flex items-center justify-center w-7 h-7 rounded-md shrink-0 text-[var(--s-muted)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)]"
+        >
+          <PanelRightClose size={15} />
+        </button>
       </div>
-      <div className={cx('flex-1 overflow-y-auto', styles.scroll)}>
+      <div className={cx('flex-1 min-h-0 overflow-y-auto rounded-b-2xl', styles.scroll)}>
         {tab === 'prototype' && <PrototypeTab a={a} el={el} />}
         {tab === 'inspect' && <InspectTab a={a} el={el} />}
         {tab === 'design' && (

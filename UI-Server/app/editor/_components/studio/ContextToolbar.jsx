@@ -418,7 +418,7 @@ export function ContextToolbar() {
   return (
     <div
       className="absolute z-[47] flex justify-center pointer-events-none"
-      style={{ top: 'var(--chrome-top)', left: 'var(--chrome-left)', right: 'var(--chrome-gap)' }}
+      style={{ top: 'var(--chrome-top)', left: 'var(--chrome-left)', right: 'var(--chrome-right)' }}
     >
       <div data-chrome-edge="top" className={cx('flex items-center h-11 gap-1 px-2 max-w-full rounded-full overflow-x-auto', styles.pill, styles.hscroll)}>
         {content}

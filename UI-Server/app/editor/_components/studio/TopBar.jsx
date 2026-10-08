@@ -29,6 +29,7 @@ import {
   Smartphone,
   Tablet,
   Laptop,
+  Users,
 } from 'lucide-react';
 import { Menu, DropdownLabel, cx } from './ui';
 import styles from './studio.module.css';
@@ -169,8 +170,9 @@ export function TopBar() {
       <button
         className="inline-flex items-center h-9 px-4 ml-1 rounded-full text-[13.5px] font-semibold shrink-0 bg-[var(--s-accent)] text-white hover:brightness-105 transition"
         onClick={() => a.setShowShareModal(true)}
+        title="Team — members, projects, activity and sharing"
       >
-        Share
+        <Users size={15} className="mr-1.5" /> Team
       </button>
     </header>
   );

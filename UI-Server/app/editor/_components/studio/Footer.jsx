@@ -37,7 +37,7 @@ function PageStrip({ a }) {
     // Centred over the visible canvas (right of the floating rail/flyout),
     // like the other floating bars; the strip is pointer-events:none so the
     // canvas on either side stays clickable.
-    <div className="absolute z-[45] flex justify-center pointer-events-none bottom-14" style={{ left: 'var(--chrome-left, 12px)', right: 'var(--chrome-gap, 12px)' }}>
+    <div className="absolute z-[45] flex justify-center pointer-events-none bottom-14" style={{ left: 'var(--chrome-left, 12px)', right: 'var(--chrome-right, 12px)' }}>
     <div className={cx('flex items-end gap-2 max-w-full p-2 rounded-2xl border border-[var(--s-border)] bg-[var(--s-pop)] shadow-[var(--s-shadow)] overflow-x-auto pointer-events-auto', styles.hscroll)}>
       {a.pages.map((p, i) => (
         <div key={p.id} className="relative group shrink-0">
