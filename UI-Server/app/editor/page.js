@@ -344,6 +344,10 @@ const {
   useEffect(() => {
     actionsRef.current = { ...studio.actions, historyLength: history.length };
   });
+  // Keep Arix's handle on the editor current (see actionsRef above).
+  useEffect(() => {
+    actionsRef.current = { ...studio.actions, historyLength: history.length };
+  });
 
   useEditorShortcuts({
     setIsSpacePressed,
