@@ -86,6 +86,14 @@ async def run_pipeline(body: PipelineRequest):
 def agent_status():
     """Which agents are wired and reachable."""
     from app.agents.boss.agent_dispatcher import _runners
+    from datetime import timedelta
+    from app.deployer.models import WorkerHeartbeat, now
+    from app.deployer.settings import Settings
+    deployment_settings = Settings.load()
+    with Session(engine) as session:
+        worker = session.get(WorkerHeartbeat, "docker")
+        deploy_ready = bool(deployment_settings.enabled and deployment_settings.domain
+                            and worker and worker.checked_at > now() - timedelta(seconds=90))
     return JSONResponse(status_code=200, content={
         "status": "ok",
         "agents": {
@@ -93,7 +101,10 @@ def agent_status():
             "1_blueprint": {"ready": 1 in _runners, "role": "system specification"},
             "2_backend": {"ready": 2 in _runners, "role": "API + data layer"},
             "3_frontend": {"ready": 3 in _runners, "role": "UI layer"},
-            "4_deploy": {"ready": INCLUDE_DEPLOY, "role": "infrastructure (out of scope)"},
+            "4_deploy": {"ready": deploy_ready, "role": "authenticated deployment API",
+                         "endpoint": "/api/v1/app/deployer", "capabilities_endpoint": "/api/v1/app/deployer/capabilities",
+                         "automatic_generation_deploy": False,
+                         "note": "Requires an authenticated application owner and a configured deployment worker"},
         },
         "quality_gate": {
             "blueprint_checks": ["Completeness", "Consistency", "Feasibility", "FormatValidity"],

@@ -1,0 +1,195 @@
+/* Arix — the canvas's frontend-agent fox. All motion is CSS keyframes on
+   SVG groups (transform-box: fill-box so each part pivots around itself),
+   and every animation is switched off for prefers-reduced-motion. */
+
+.fox {
+  overflow: visible;
+  display: block;
+}
+
+/* Idle "breathing" bob of the whole fox; a quicker hop while walking. */
+.body {
+  animation: bob 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.walking .body {
+  animation: hop 0.42s ease-in-out infinite;
+}
+
+.tail {
+  animation: wag 1.9s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 74px 90px;
+}
+.walking .tail {
+  animation-duration: 0.6s;
+}
+
+.head {
+  animation: tilt 5.5s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 60px 64px;
+}
+
+.eye {
+  animation: blink 4.6s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.earL {
+  animation: twitch 6.2s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 44px 38px;
+}
+.earR {
+  animation: twitch 6.2s ease-in-out 1.4s infinite;
+  transform-box: view-box;
+  transform-origin: 76px 38px;
+}
+
+.mouth {
+  transform-box: fill-box;
+  transform-origin: center top;
+  transform: scaleY(0.2);
+}
+.talking .mouth {
+  animation: talk 0.32s ease-in-out infinite alternate;
+}
+
+/* "Thinking" while the AI works: a slow head sway and three dots. */
+.thinking .head {
+  animation: think 1.6s ease-in-out infinite;
+}
+.dot {
+  animation: dots 1.2s ease-in-out infinite;
+}
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-2px) scale(1.012, 0.988); }
+}
+@keyframes hop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes wag {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(11deg); }
+}
+@keyframes tilt {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  78% { transform: rotate(-5deg); }
+  88% { transform: rotate(3deg); }
+}
+@keyframes think {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes twitch {
+  0%, 86%, 100% { transform: rotate(0deg); }
+  90% { transform: rotate(-9deg); }
+  94% { transform: rotate(4deg); }
+}
+@keyframes talk {
+  from { transform: scaleY(0.2); }
+  to { transform: scaleY(1); }
+}
+@keyframes dots {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+/* Speech bubble and chat entrance. */
+.pop {
+  animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Speech bubble: a tail pointing down at the fox (--tail is set from the
+   render loop), and a thin line that shrinks while the tip is shown. */
+.bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: calc(var(--tail, 50%) - 6px);
+  width: 12px;
+  height: 12px;
+  background: var(--s-pop);
+  border-right: 1px solid var(--s-border);
+  border-bottom: 1px solid var(--s-border);
+  border-bottom-right-radius: 3px;
+  transform: rotate(45deg);
+}
+.timer {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 5px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--s-accent);
+  opacity: 0.35;
+  transform-origin: left;
+  animation: shrink linear both;
+}
+@keyframes shrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Napping: z z Z drifting up from his head. */
+.zz {
+  position: absolute;
+  top: 2px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  font: 700 11px/1 ui-rounded, system-ui, sans-serif;
+  color: var(--s-muted);
+  pointer-events: none;
+}
+.zz span {
+  animation: zz 2.4s ease-in-out infinite;
+  opacity: 0;
+}
+.zz span:nth-child(2) { animation-delay: 0.6s; font-size: 13px; }
+.zz span:nth-child(3) { animation-delay: 1.2s; font-size: 16px; }
+@keyframes zz {
+  0% { opacity: 0; transform: translate(0, 6px); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(6px, -10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer,
+  .zz span {
+    animation: none !important;
+  }
+  .zz span { opacity: 0.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .tail,
+  .head,
+  .eye,
+  .earL,
+  .earR,
+  .walking .body,
+  .walking .tail,
+  .talking .mouth,
+  .thinking .head,
+  .dot,
+  .pop {
+    animation: none !important;
+  }
+}

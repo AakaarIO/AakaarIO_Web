@@ -6,8 +6,11 @@ import { Diamond } from 'lucide-react';
 import { MiniCanvas } from '../../canvas/MiniCanvas';
 import { useEditorActions } from '../actions';
 import { Section } from '../ui';
-import { LIBRARY_COMPONENTS } from '../../../_lib/library';
-import { PanelBody, SearchBox, TileSection, matches, Empty } from './common';
+import { MORE_SHAPES, LINES, GRADIENTS, UI_CONTROLS } from '../../../_lib/elements';
+import { PanelBody, SearchBox, TileSection, matches } from './common';
+import { LibraryBrowser } from './LibraryBrowser';
+import { WebImport } from './WebImport';
+import { IconLibrary } from './IconLibrary';
 
 // A main component: click inserts an instance, drag drops one.
 function ComponentTile({ c }) {
@@ -32,17 +35,19 @@ function ComponentTile({ c }) {
   );
 }
 
-const SECTIONS = LIBRARY_COMPONENTS.map((c) => ({ ...c, key: `lib-${c.name}` }));
+const ALL_SHAPES = [...SHAPES, ...MORE_SHAPES];
 
 export function ElementsPanel() {
   const a = useEditorActions();
   const [q, setQ] = useState('');
   const comps = a.components.filter((c) => matches(q, c.name, c.variant, 'component'));
   const board = WHITEBOARD.filter((i) => matches(q, i.name, 'sticky note whiteboard section'));
-  const shapes = SHAPES.filter((i) => matches(q, i.name, 'shape'));
+  const shapes = ALL_SHAPES.filter((i) => matches(q, i.name, 'shape'));
+  const lines = LINES.filter((i) => matches(q, i.name, 'line arrow divider'));
+  const gradients = GRADIENTS.filter((i) => matches(q, i.name, 'gradient background'));
+  const controls = UI_CONTROLS.filter((i) => matches(q, i.name, 'ui control component'));
   const ui = UI_ITEMS.filter((i) => matches(q, i.name, 'button form input'));
   const frames = FRAMES.filter((i) => matches(q, i.name, i.note, 'frame'));
-  const sections = SECTIONS.filter((i) => matches(q, i.name, 'section'));
 
   return (
     <PanelBody>
@@ -56,12 +61,25 @@ export function ElementsPanel() {
           </div>
         </Section>
       )}
-      <TileSection title="Shapes" items={shapes} columns={3} rowHeight={84} />
+      {/* Icons: styled, searchable (the search box above searches them too). */}
+      <Section title="Icons">
+        <IconLibrary q={q} />
+      </Section>
+      <TileSection title="Shapes" items={shapes} columns={3} rowHeight={84} initial={6} />
+      <TileSection title="Lines & arrows" items={lines} columns={2} rowHeight={64} labelled initial={4} />
+      <TileSection title="UI controls" items={controls} columns={2} rowHeight={72} labelled initial={4} />
       <TileSection title="Buttons & forms" items={ui} columns={2} rowHeight={72} labelled initial={2} />
-      <TileSection title="Frames" items={frames} columns={2} rowHeight={84} labelled initial={2} />
+      <TileSection title="Gradients" items={gradients} columns={3} rowHeight={72} initial={3} />
       <TileSection title="Whiteboard" items={board} columns={3} rowHeight={80} initial={3} />
-      <TileSection title="Sections" items={sections} columns={2} rowHeight={96} labelled initial={2} background="#0b0b0d" />
-      {!shapes.length && !ui.length && !frames.length && !sections.length && <Empty>No elements match “{q}”.</Empty>}
+      <TileSection title="Frames" items={frames} columns={2} rowHeight={84} labelled initial={2} />
+
+      {/* Sections & components library (moved here from Templates). */}
+      <LibraryBrowser q={q} />
+
+      {/* Photos, brand logos and image links from the web. */}
+      <Section title="Photos & logos">
+        <WebImport />
+      </Section>
     </PanelBody>
   );
 }

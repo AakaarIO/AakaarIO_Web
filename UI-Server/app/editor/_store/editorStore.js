@@ -117,7 +117,7 @@ export const DEFAULT_UI = {
   mode: 'simple',
   themes: { simple: 'light', pro: 'dark' },
   railTab: 'design', // design | elements | text | brand | uploads | ai | layers
-  flyoutOpen: true,
+  flyoutOpen: false, // side panels start collapsed; a rail tab opens one
   // A contextual panel opened from the context toolbar (Canva shows these in
   // the left panel): null | 'color' | 'textColor' | 'font' | 'effects' | 'animate' | 'position'
   flyoutView: null,
@@ -126,8 +126,9 @@ export const DEFAULT_UI = {
   designTab: 'design', // Pro panel: design | prototype | inspect
   presenting: null, // prototype player: null | { frameId }
   pagesOpen: false, // the page thumbnail strip above the footer
-  designCollapsed: false, // Pro: the floating Design panel folded down to a pill
+  designCollapsed: true, // Pro: the floating Design panel starts folded to its pill
   designWidth: 280, // Pro: Design panel width, drag-resizable 240–480
+  arixChat: false, // Arix's chat bar on the canvas (opened by clicking the fox)
 };
 
 export const selectTheme = (s) => s.ui.themes[s.ui.mode];

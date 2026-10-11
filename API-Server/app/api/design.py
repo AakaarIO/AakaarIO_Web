@@ -17,7 +17,9 @@ from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
 from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
 from app.core.llm.provider import TIER_MODELS, ModelTier
 from app.core.frontend_gen.code_parser import parse_gemini_response, extract_jsx
-from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest
+from app.forms.design import DesignGenRequest, UIGenRequest, CanvasGenRequest, ArixRequest
+from app.core.frontend_gen.arix_agent import run_arix, ArixError
+from app.core.frontend_gen.arix_page import run_arix_page, is_page_request
 
 from . import designAPI
 
@@ -47,6 +49,32 @@ async def generate_designs(request: Request, body: DesignGenRequest):
         "elements": gemini_gen_code,
         "user": payload,
     })
+
+
+# ── ARIX — the canvas's frontend agent (OpenRouter) ──────────────
+# Same auth as /generate: the OpenRouter key lives only on this server, and
+# only signed-in users can spend it.
+@designAPI.post("/arix")
+async def arix_chat(request: Request, body: ArixRequest):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
+    if not verify_token(auth_header.split(" ", 1)[1].strip()):
+        return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
+    if not body.prompt or not body.prompt.strip():
+        return JSONResponse(status_code=400, content={"message": "Tell me what to change."})
+
+    try:
+        # "Create a landing page for …" → research the web, plan, build from
+        # the template library. Anything else → edit the current page.
+        if is_page_request(body.prompt) and body.catalog:
+            result = await run_arix_page(body.prompt, body.catalog, body.project)
+        else:
+            result = await run_arix(body.prompt, body.context, body.history, body.state, body.catalog, body.kit)
+    except ArixError as err:
+        # A friendly failure, shown as Arix's reply; nothing on the canvas changes.
+        return JSONResponse(status_code=200, content={"message": str(err), "elements": [], "add": [], "remove": [], "actions": []})
+    return JSONResponse(status_code=200, content=result)
 
 
 # ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────

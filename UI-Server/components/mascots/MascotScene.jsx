@@ -33,6 +33,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import styles from './mascots.module.css';
+import { prefersReducedMotion } from '@/lib/userSettings';
 
 const MascotScene = forwardRef(function MascotScene({ energy = 'calm', lineup = null, onGoogleTouch, onSocialPresent, className = '' }, ref) {
   const hostRef = useRef(null);
@@ -71,7 +72,7 @@ const MascotScene = forwardRef(function MascotScene({ energy = 'calm', lineup = 
 
   useEffect(() => {
     let disposed = false;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = prefersReducedMotion(); // system setting or /settings
     import('./stage')
       .then(({ createStage }) => {
         if (disposed || !hostRef.current) return;

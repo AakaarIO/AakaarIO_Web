@@ -101,7 +101,7 @@ function containerAt(elements, x, y, width, height) {
  * centre, or its top-left when `corner` is true). Returns { elements, rootId }.
  */
 export function materialize(item, at, { corner = false, existing = [] } = {}) {
-  const { elements: kids = [], key, name, note, frame, fromLibrary, ...base } = item;
+  const { elements: kids = [], key, name, note, frame, fromLibrary, category, ...base } = item;
   const x = Math.round(corner ? at.x : at.x - item.width / 2);
   const y = Math.round(corner ? at.y : at.y - item.height / 2);
   const rootId = newId(item.type);

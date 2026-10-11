@@ -11,6 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler,
@@ -23,6 +24,7 @@ from app.api.generate_full import generateFullAPI
 from app.api.agents import agentsAPI
 import app.api.canvas_sync  # noqa: F401 - attaches routes to canvasAPI
 from app.api import canvasAPI
+from app.api.deployments import deploymentAPI
 
 from os import makedirs
 from os.path import dirname
@@ -40,6 +42,8 @@ _db_path = database_file_path()
 if _db_path:
     makedirs(dirname(_db_path) or '.', exist_ok=True)
 SQLModel.metadata.create_all(engine)
+from app.deployer.migrate import migrate as migrate_deployer
+migrate_deployer(engine)
 
 # Audit log must be append-only — enforced by a DB trigger, not app code.
 from app.services.audit_service import install_immutability_trigger
@@ -91,3 +95,4 @@ app.include_router(generateFullAPI)
 app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
+app.include_router(deploymentAPI)

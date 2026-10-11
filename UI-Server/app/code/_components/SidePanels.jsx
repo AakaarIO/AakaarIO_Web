@@ -25,8 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ExternalLink, FileText, Rocket, Undo2 } from 'lucide-react';
-import { projectSlug } from '@/lib/project';
-import { DEPLOY_ENVS, PIPELINE, envUrl } from './Views';
+import { DEPLOY_ENVS, PIPELINE } from './Views';
 import styles from '../code.module.css';
 import ide from '../ide.module.css';
 
@@ -194,9 +193,8 @@ export function DatabasePanel({ plan, selected, onSelect, migrated }) {
 // The Deploy page's sidebar: where each environment stands, how the run in
 // progress is going, and what was deployed recently.
 export function DeployPanel({ plan, deploy, ready, onDeploy }) {
-  const slug = projectSlug(plan.name);
   const host = plan.system.infrastructure[0]?.replace(/ \(recommended\)/, '') || 'Aakaar Cloud';
-  const running = deploy.status === 'running';
+  const running = ['queued', 'validating', 'building', 'deploying', 'verifying', 'activating'].includes(deploy.status);
   const pct = running ? Math.round(((deploy.step + 0.5) / PIPELINE.length) * 100) : deploy.status === 'live' ? 100 : 0;
   return (
     <>
@@ -211,7 +209,7 @@ export function DeployPanel({ plan, deploy, ready, onDeploy }) {
           <div className={ide.deployBar}>
             <i style={{ width: `${pct}%` }} data-done={deploy.status === 'live' ? 'true' : undefined} />
           </div>
-          <small>{running ? `Step ${deploy.step + 1} of ${PIPELINE.length} · ${PIPELINE[deploy.step]}` : `All ${PIPELINE.length} steps passed`}</small>
+          <small>{running ? `Step ${deploy.step + 1} of ${PIPELINE.length} · ${PIPELINE[deploy.step]}` : `Release verified`}</small>
         </div>
       )}
 
@@ -225,8 +223,8 @@ export function DeployPanel({ plan, deploy, ready, onDeploy }) {
               <div>
                 <b>{e.name}</b>
                 {live ? (
-                  <a href="#" onClick={(ev) => ev.preventDefault()}>
-                    {envUrl(e.id, slug)} <ExternalLink size={10} />
+                  <a href={live.url} target="_blank" rel="noopener noreferrer">
+                    {live.url?.replace("https://", "")} <ExternalLink size={10} />
                   </a>
                 ) : (
                   <small>Not deployed</small>

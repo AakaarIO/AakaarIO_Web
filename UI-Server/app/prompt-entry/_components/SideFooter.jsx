@@ -136,6 +136,11 @@ export default function SideFooter({ compact, prefs, onPrefsChange }) {
               checked={prefs.glyphs}
               onChange={(v) => onPrefsChange({ ...prefs, glyphs: v })}
             />
+            <div className={styles.menuDivider} />
+            {/* everything else: assistants, editor theme, motion, data */}
+            <Link href="/settings" className={styles.menuItem} onClick={() => setSettingsOpen(false)}>
+              <Settings size={16} aria-hidden="true" /> All settings
+            </Link>
           </FloatingMenu>
         )}
       </div>

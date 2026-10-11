@@ -130,5 +130,14 @@ ${children.map(el => {
     }
   };
 
-  return { handleExportCode };
+  const prepareDeployment = () => {
+    const files = generateExportFiles(elements);
+    // Explicitly deploy the standalone canvas preview, not an inferred React app.
+    sessionStorage.setItem('aakaar:deployment-draft', JSON.stringify({
+      name: 'Canvas preview', files: { 'index.html': files['index.html'] },
+    }));
+    window.location.assign('/deployments');
+  };
+
+  return { handleExportCode, prepareDeployment };
 }

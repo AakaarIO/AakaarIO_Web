@@ -59,19 +59,21 @@ export function Kbd({ children }) {
   return <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-[var(--s-border)] bg-[var(--s-raised)] text-[var(--s-muted)]">{children}</kbd>;
 }
 
+// A colour chip. Clickable (a <button>) only when it has an onClick; without
+// one it's a plain preview (<span>), so it can sit inside another button —
+// e.g. the toolbar's Colour button — without nesting buttons.
 export function Swatch({ color, size = 28, selected, onClick, title, className }) {
-  const isGradient = /gradient/.test(color || '');
+  const Tag = onClick ? 'button' : 'span';
   return (
-    <button
-      type="button"
+    <Tag
+      {...(onClick ? { type: 'button', onClick } : { 'aria-hidden': true })}
       title={title || color}
-      onClick={onClick}
-      className={cx('rounded-md border shrink-0 transition-transform hover:scale-105', selected ? 'ring-2 ring-[var(--s-accent)] ring-offset-2 ring-offset-[var(--s-panel)]' : '', className)}
+      className={cx('block rounded-md border shrink-0', onClick && 'transition-transform hover:scale-105', selected ? 'ring-2 ring-[var(--s-accent)] ring-offset-2 ring-offset-[var(--s-panel)]' : '', className)}
       style={{
         width: size,
         height: size,
         borderColor: 'var(--s-border)',
-        background: color && color !== 'transparent' ? (isGradient ? color : color) : 'repeating-conic-gradient(#d9dce1 0 25%, #fff 0 50%) 50% / 10px 10px',
+        background: color && color !== 'transparent' ? color : 'repeating-conic-gradient(#d9dce1 0 25%, #fff 0 50%) 50% / 10px 10px',
       }}
     />
   );
