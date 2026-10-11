@@ -1,10 +1,11 @@
 from fastapi import Request, Form, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.core.jwt_utilities import generate_token
 from app.core.config import limiter
 from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
+from app.core import google_oauth
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
     verify2FAcode
@@ -26,6 +27,7 @@ from uuid import uuid4
 from typing import Annotated
 from datetime import datetime, timedelta
 from random import randint
+from secrets import token_urlsafe
 from pydantic import EmailStr
 from pyotp import random_base32
 from passlib.hash import pbkdf2_sha256 as secure_password
@@ -79,6 +81,58 @@ def login(request: Request, data: Annotated[userLogin, Form()], session: Session
     return JSONResponse(status_code=200, content={
         "token": token, "uid": str(user.uid)
     })
+
+
+# ── Continue with Google (OAuth 2.0) ────────────────────────────────
+# See app/core/google_oauth.py for the flow. Errors bounce back to the login
+# page as ?error=<code>; success lands on /auth/callback#token=… .
+@userAPI.get('/auth/google')
+@limiter.limit("10/minute")
+def google_login(request: Request):
+    if not google_oauth.is_configured():
+        return RedirectResponse(google_oauth.frontend('/login?error=google_not_configured'), status_code=302)
+    return RedirectResponse(google_oauth.authorization_url(request.session), status_code=302)
+
+
+@userAPI.get('/auth/google/callback')
+@limiter.limit("10/minute")
+async def google_callback(request: Request, session: SessionDep, code: str | None = None, state: str | None = None, error: str | None = None):
+    def back(err: str) -> RedirectResponse:
+        return RedirectResponse(google_oauth.frontend(f'/login?error={err}'), status_code=302)
+
+    if error:  # the user cancelled on Google's screen, or Google refused
+        request.session.pop(google_oauth.STATE_KEY, None)
+        return back('google_cancelled')
+    try:
+        google_oauth.check_state(request.session, state)
+        if not code:
+            return back('google_exchange')
+        profile = await google_oauth.fetch_profile(code)
+    except google_oauth.OAuthError as err:
+        return back(err.code)
+
+    # Find the account by its (verified) Google email, or create one. New
+    # accounts get a random, unusable password: they sign in with Google.
+    user: User | None = get_user(profile['email'], session)
+    created = False
+    if user is None:
+        user = User(
+            uid=uuid4(),
+            fullname=profile['name'],
+            email=profile['email'],
+            twoFA_secret=random_base32(),
+            password=secure_password.hash(token_urlsafe(32)),
+        )
+        stats, _msg = register_user(user, session)
+        if stats != 200:
+            return back('google_account')
+        created = True
+
+    token: str = generate_token({"uid": str(user.uid), "email": user.email})
+    return RedirectResponse(
+        google_oauth.frontend(f"/auth/callback#token={token}&uid={user.uid}&new={'1' if created else '0'}"),
+        status_code=302,
+    )
 
 
 @userAPI.get('/auth/2fa/{uid}')

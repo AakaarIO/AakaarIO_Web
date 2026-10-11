@@ -9,7 +9,7 @@
  *            Templates and Gallery. The highlight sits on the current page,
  *            glides to whichever item is hovered or focused (GSAP), and
  *            returns on leave.
- *  - Right:  Sign In, or the account menu (Open Canvas, Sign Out) when
+ *  - Right:  Sign In, or the account menu (Open Canvas, Settings, Sign Out) when
  *            signed in. (Get Started lives on the landing page.)
  * On small screens the logo and Sign In shrink to icons so all three fit.
  */
@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import gsap from 'gsap';
-import { LogIn, LogOut, Sparkles, User } from 'lucide-react';
+import { LogIn, LogOut, Settings, Sparkles, User } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
 import styles from '../prompt-entry.module.css';
 import { EASE, prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motion';
@@ -100,7 +100,10 @@ function PillNav({ pathname }) {
   );
 }
 
-export default function ConsoleHeader() {
+// showNav={false} hides the Build · Templates · Gallery pill (e.g. on
+// /settings, which has its own navigation) — the slot stays, so the logo and
+// account button keep their places.
+export default function ConsoleHeader({ showNav = true }) {
   const router = useRouter();
   const pathname = usePathname();
   const headerRef = useRef(null);
@@ -162,7 +165,7 @@ export default function ConsoleHeader() {
       </Link>
 
       <div data-capsule className={styles.pillSlot}>
-        <PillNav pathname={pathname} />
+        {showNav && <PillNav pathname={pathname} />}
       </div>
 
       <div className={styles.actions} data-capsule>
@@ -180,7 +183,7 @@ export default function ConsoleHeader() {
               <User size={18} aria-hidden="true" />
             </button>
             {userMenuOpen && (
-              <UserMenu onOpenCanvas={() => router.push('/editor')} onLogout={handleLogout} onClose={closeUserMenu} />
+              <UserMenu onOpenCanvas={() => router.push('/editor')} onSettings={() => router.push('/settings')} onLogout={handleLogout} onClose={closeUserMenu} />
             )}
           </div>
         ) : (
@@ -199,7 +202,7 @@ export default function ConsoleHeader() {
   );
 }
 
-function UserMenu({ onOpenCanvas, onLogout, onClose }) {
+function UserMenu({ onOpenCanvas, onSettings, onLogout, onClose }) {
   const ref = useRef(null);
   useIsoLayoutEffect(() => {
     if (!ref.current || prefersReducedMotion()) return;
@@ -214,6 +217,9 @@ function UserMenu({ onOpenCanvas, onLogout, onClose }) {
     <div ref={ref} id="menu-user" className={`${styles.menu} ${styles.menuRight} ${styles.glass}`}>
       <button type="button" className={styles.menuItem} onClick={onOpenCanvas}>
         <Sparkles size={16} aria-hidden="true" /> Open Canvas
+      </button>
+      <button type="button" className={styles.menuItem} onClick={onSettings}>
+        <Settings size={16} aria-hidden="true" /> Settings
       </button>
       <div className={styles.menuDivider} />
       <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={onLogout}>

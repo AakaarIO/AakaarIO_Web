@@ -1,21 +1,16 @@
 'use client';
 
-// Canva's footer and page strip: notes · zoom slider · % · Pages · n / N ·
-// grid view · full screen · help. The strip of page thumbnails (with +)
-// floats above the footer when "Pages" is on.
+// Page strip, all-pages grid, page notes and the shortcuts list. The strip
+// of page thumbnails (with +) floats above the quick-tools bar when "Pages"
+// is on; the controls that open these live in QuickBar.jsx.
 
-import React, { useState } from 'react';
-import { StickyNote, PanelsTopLeft, LayoutGrid, Maximize, Minimize, HelpCircle, Plus, X } from 'lucide-react';
+import React from 'react';
+import { Plus, X } from 'lucide-react';
 import { MiniCanvas } from '../canvas/MiniCanvas';
 import { useEditorActions } from './actions';
-import { Menu, Popover, Kbd, cx } from './ui';
+import { Popover, Kbd, cx } from './ui';
+import { useEditorStore } from '../../_store/editorStore';
 import styles from './studio.module.css';
-
-// Zoom slider is logarithmic so 10%–500% feels even.
-const ZMIN = 0.1;
-const ZMAX = 5;
-const toSlider = (z) => Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN);
-const fromSlider = (t) => ZMIN * Math.pow(ZMAX / ZMIN, t);
 
 export const SHORTCUTS = [
   ['Select / move', 'V'],
@@ -37,7 +32,8 @@ function PageStrip({ a }) {
     // Centred over the visible canvas (right of the floating rail/flyout),
     // like the other floating bars; the strip is pointer-events:none so the
     // canvas on either side stays clickable.
-    <div className="absolute z-[45] flex justify-center pointer-events-none bottom-14" style={{ left: 'var(--chrome-left, 12px)', right: 'var(--chrome-right, 12px)' }}>
+    // Sits just above the floating quick-tools bar.
+    <div className="absolute z-[45] flex justify-center pointer-events-none" style={{ bottom: 74, left: 'var(--chrome-left, 12px)', right: 'calc(var(--chrome-right, 12px) + var(--chrome-arix, 0px))' }}>
     <div className={cx('flex items-end gap-2 max-w-full p-2 rounded-2xl border border-[var(--s-border)] bg-[var(--s-pop)] shadow-[var(--s-shadow)] overflow-x-auto pointer-events-auto', styles.hscroll)}>
       {a.pages.map((p, i) => (
         <div key={p.id} className="relative group shrink-0">
@@ -114,90 +110,38 @@ function PagesGrid({ a, onClose }) {
   );
 }
 
-export function Footer() {
+// The page strip and the all-pages grid, rendered at <main> level. The old
+// fixed footer bar that hosted Notes / zoom / Pages / grid / full screen /
+// help is gone — those controls now live in the floating quick-tools bar
+// (QuickBar.jsx), so the canvas runs all the way to the bottom of the screen.
+export function PageOverlays() {
   const a = useEditorActions();
-  const [grid, setGrid] = useState(false);
-  const [full, setFull] = useState(false);
-  const pageIndex = a.pages.findIndex((p) => p.id === a.activePageId);
-
-  const toggleFull = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else document.documentElement.requestFullscreen?.();
-    setFull(!document.fullscreenElement);
-  };
-
+  const grid = useEditorStore((s) => s.ui.pagesGrid);
   return (
     <>
       {a.pagesOpen && <PageStrip a={a} />}
-      {grid && <PagesGrid a={a} onClose={() => setGrid(false)} />}
-      <footer className="relative z-[50] flex items-center h-12 gap-1 px-3 shrink-0 border-t border-[var(--s-border)] bg-[var(--s-bar)] text-[13px]">
-        <Popover
-          width={320}
-          trigger={({ toggle, open }) => (
-            <button type="button" onClick={toggle} className={cx('inline-flex items-center gap-1.5 h-8 px-2 rounded-md hover:bg-[var(--s-hover)]', open && 'bg-[var(--s-hover)]')}>
-              <StickyNote size={17} /> Notes
-            </button>
-          )}
-        >
-          <label className="block space-y-2">
-            <span className="text-xs font-semibold">Notes for “{a.pages[pageIndex]?.name}”</span>
-            <textarea
-              value={a.notes[a.activePageId] || ''}
-              onChange={(e) => a.setNote(a.activePageId, e.target.value)}
-              rows={6}
-              placeholder="Ideas, feedback, what this page is for…"
-              className="w-full p-2 text-[13px] rounded-md border border-[var(--s-border)] bg-[var(--s-raised)] outline-none focus:border-[var(--s-accent)] resize-none"
-            />
-          </label>
-        </Popover>
-
-        <div className="flex-1" />
-
-        <input
-          aria-label="Zoom"
-          type="range"
-          min={0}
-          max={1}
-          step={0.001}
-          value={toSlider(a.zoom)}
-          onChange={(e) => a.zoomTo(fromSlider(Number(e.target.value)))}
-          className="w-40"
-        />
-        <Menu
-          align="right"
-          width={160}
-          trigger={({ toggle }) => (
-            <button type="button" onClick={toggle} className="w-14 h-8 rounded-md hover:bg-[var(--s-hover)] tabular-nums font-medium">
-              {Math.round(a.zoom * 100)}%
-            </button>
-          )}
-          items={[
-            { label: 'Fit to screen', onClick: a.fitToScreen },
-            { divider: true },
-            ...[300, 200, 125, 100, 75, 50, 25, 10].map((z) => ({ label: `${z}%`, checked: Math.round(a.zoom * 100) === z, onClick: () => a.zoomTo(z / 100) })),
-          ]}
-        />
-        <button
-          type="button"
-          onClick={() => a.setUI({ pagesOpen: !a.pagesOpen })}
-          className={cx('inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md', a.pagesOpen ? 'bg-[var(--s-active)] text-[var(--s-text)]' : 'hover:bg-[var(--s-hover)]')}
-        >
-          <PanelsTopLeft size={17} /> Pages
-        </button>
-        <span className="px-2 tabular-nums text-[var(--s-muted)]">
-          {pageIndex + 1} / {a.pages.length}
-        </span>
-        <button type="button" title="Grid view" onClick={() => setGrid(true)} className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-[var(--s-hover)]">
-          <LayoutGrid size={17} />
-        </button>
-        <button type="button" title="Full screen" onClick={toggleFull} className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-[var(--s-hover)]">
-          {full ? <Minimize size={17} /> : <Maximize size={17} />}
-        </button>
-        <button type="button" title="Keyboard shortcuts (?)" onClick={() => a.setShortcutsOpen(true)} className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-[var(--s-hover)]">
-          <HelpCircle size={18} />
-        </button>
-      </footer>
+      {grid && <PagesGrid a={a} onClose={() => a.setUI({ pagesGrid: false })} />}
     </>
+  );
+}
+
+// Notes for the current page — the popover the footer used to host.
+export function NotesPopover({ trigger }) {
+  const a = useEditorActions();
+  const pageIndex = a.pages.findIndex((p) => p.id === a.activePageId);
+  return (
+    <Popover width={320} trigger={trigger}>
+      <label className="block space-y-2">
+        <span className="text-xs font-semibold">Notes for “{a.pages[pageIndex]?.name}”</span>
+        <textarea
+          value={a.notes[a.activePageId] || ''}
+          onChange={(e) => a.setNote(a.activePageId, e.target.value)}
+          rows={6}
+          placeholder="Ideas, feedback, what this page is for…"
+          className="w-full p-2 text-[13px] rounded-md border border-[var(--s-border)] bg-[var(--s-raised)] outline-none focus:border-[var(--s-accent)] resize-none"
+        />
+      </label>
+    </Popover>
   );
 }
 

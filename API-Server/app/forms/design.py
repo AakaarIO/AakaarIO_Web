@@ -14,6 +14,23 @@ class DesignGenRequest(BaseModel):
     prompt: str
     context: Optional[Any] = None
 
+# Arix (the canvas's frontend agent): the request, the page's elements, and
+# the recent chat turns so follow-ups ("make it bigger") have context.
+class ArixRequest(BaseModel):
+    prompt: str
+    context: Optional[Any] = None
+    history: Optional[list[dict]] = None
+    # The editor's section-template library ({key, category, name, slots}),
+    # used when the request is "build me a page".
+    catalog: Optional[list[dict]] = None
+    # Editor state (selection ids, pages, mode, theme) so "this"/"these" work,
+    # and the element kit ({key, name}) Arix can insert from.
+    state: Optional[dict] = None
+    kit: Optional[list[dict]] = None
+    # Project context for page builds: a compact Blueprint plan summary and
+    # the project's brand (only when the user has customised it).
+    project: Optional[dict] = None
+
 # JSX Generator
 class UIGenRequest(BaseModel):
     description: str

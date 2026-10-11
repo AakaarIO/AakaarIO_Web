@@ -23,8 +23,22 @@ import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
+import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
+import { rememberNext, takeNext } from '@/lib/authReturn';
+
+// Why a Google sign-in bounced back here (the API sets ?error=<code>).
+const OAUTH_ERRORS = {
+  google_not_configured: 'Google sign-in isn’t set up on this server yet — please use your email for now.',
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_state: 'That Google sign-in link expired or was already used. Please try again.',
+  google_exchange: 'Google couldn’t confirm your sign-in. Please try again.',
+  google_profile: 'We couldn’t read your Google profile. Please try again.',
+  google_unverified: 'That Google account’s email isn’t verified, so we can’t use it to sign in.',
+  google_unreachable: 'We couldn’t reach Google. Check your connection and try again.',
+  google_account: 'We couldn’t create your account. Please try again.',
+};
 
 function GithubMark() {
   return (
@@ -61,6 +75,7 @@ export default function LoginPage() {
   const [ghTouched, setGhTouched] = useState(0);
 
   const stage = useRef(null);
+  const settings = useUserSettings(); // /settings: sign-in mascots on/off
   const cardRef = useRef(null);
   const centerRef = useRef(null);
   const emailRef = useRef(null);
@@ -114,6 +129,16 @@ export default function LoginPage() {
       window.removeEventListener('resize', fit);
     };
   }, [syncTargets]);
+
+  // Remember ?next=… (e.g. back to the editor), and explain a bounced Google
+  // sign-in. Done after mount, so the static page renders the same everywhere.
+  useEffect(() => {
+    rememberNext();
+    const code = new URLSearchParams(window.location.search).get('error');
+    if (!code) return undefined;
+    const t = setTimeout(() => setError(OAUTH_ERRORS[code] || 'Sign-in didn’t complete. Please try again.'), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   // Messages change the card's height, which moves the fields and button.
   useEffect(() => {
@@ -173,7 +198,7 @@ export default function LoginPage() {
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : '/prompt-entry');
+      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : takeNext('/prompt-entry'));
     } catch (err) {
       setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
       stage.current?.react('error');
@@ -334,12 +359,14 @@ export default function LoginPage() {
         </div>
       </main>
 
-      <MascotScene
-        ref={stage}
-        energy="calm"
-        onGoogleTouch={() => setTouched((n) => n + 1)}
-        onSocialPresent={(provider) => provider === 'github' && setGhTouched((n) => n + 1)}
-      />
+      {settings.authMascots && (
+        <MascotScene
+          ref={stage}
+          energy="calm"
+          onGoogleTouch={() => setTouched((n) => n + 1)}
+          onSocialPresent={(provider) => provider === 'github' && setGhTouched((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }

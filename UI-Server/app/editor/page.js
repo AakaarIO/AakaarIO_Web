@@ -33,7 +33,7 @@ import { useCanvasPointer } from './_hooks/useCanvasPointer';
 import { ContextMenu } from './_components/ContextMenu';
 import { useCollaboration } from './_hooks/useCollaboration';
 import { useProjectCanvas } from './_hooks/useProjectCanvas';
-import { LoginToast } from './_components/LoginToast';
+import { LoginToast, LOGIN_TOAST_MS } from './_components/LoginToast';
 import { BackendWorkspace } from './_components/BackendWorkspace';
 import { FullstackWorkspace } from './_components/FullstackWorkspace';
 import { TeamPanel } from './_components/studio/TeamPanel';
@@ -46,9 +46,10 @@ import { Rail } from './_components/studio/Rail';
 import { Flyout } from './_components/studio/Flyout';
 import { ContextToolbar } from './_components/studio/ContextToolbar';
 import { QuickActions } from './_components/studio/QuickActions';
-import { Footer, ShortcutsDialog } from './_components/studio/Footer';
+import { PageOverlays, ShortcutsDialog } from './_components/studio/Footer';
 import { UndoToast } from './_components/studio/UndoToast';
 import { QuickBar } from './_components/studio/QuickBar';
+import { Arix } from './_components/studio/arix/Arix';
 import { DesignPanel } from './_components/studio/design/DesignPanel';
 import { PrototypePlayer } from './_components/studio/PrototypePlayer';
 import { PrototypeLinks } from './_components/canvas/PrototypeLinks';
@@ -252,8 +253,8 @@ const {
     if (token && !hasSeenWelcome) {
       setShowLoginToast(true);
       sessionStorage.setItem('welcomeShown', 'true');
-      // Hide after 4 seconds
-      const timer = setTimeout(() => setShowLoginToast(false), 4000);
+      // Hide after 2 seconds (the toast shows a matching countdown line)
+      const timer = setTimeout(() => setShowLoginToast(false), LOGIN_TOAST_MS);
       return () => clearTimeout(timer);
     }
   }, []);
@@ -304,8 +305,14 @@ const {
 
 
 
+  // Arix, the frontend agent (OpenRouter, called via the API server). He
+  // drives the editor through its real actions; actionsRef always holds the
+  // latest ones (studio actions are created further down this component),
+  // plus the undo-history length so his replies can offer an exact Undo.
+  const actionsRef = useRef(null);
   const { handleSendMessage } = useAIChat({
     input,
+    messages,
     setMessages,
     setInput,
     setIsTyping,
@@ -313,8 +320,7 @@ const {
     router,
     saveToHistory,
     setElements,
-    setPan,
-    setZoom,
+    actionsRef,
   });
 
 
@@ -333,6 +339,10 @@ const {
     messages, input, setInput, handleSendMessage, isTyping, scrollRef,
     presence, setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal,
     handleExportCode, continueToCode,
+  });
+  // Keep Arix's handle on the editor current (see actionsRef above).
+  useEffect(() => {
+    actionsRef.current = { ...studio.actions, historyLength: history.length };
   });
 
   useEditorShortcuts({
@@ -418,7 +428,7 @@ const {
       // Colour variables for the current mode (Light / Dark), used as var(--cv-…).
       style={variableStyle(variables, variableMode)}
     >
-      <LoginToast showLoginToast={showLoginToast} />
+      <LoginToast showLoginToast={showLoginToast} onClose={() => setShowLoginToast(false)} />
 
       <div className="flex flex-1 min-h-0">
         <main
@@ -448,7 +458,7 @@ const {
           ) : (
             <>
               {isFullstackView ? (
-                <div className="flex flex-col flex-1 min-w-0 min-h-0" style={{ paddingTop: 'calc(var(--chrome-top) + 56px)', paddingLeft: 'var(--chrome-left)' }}>
+                <div className="flex flex-col flex-1 min-w-0 min-h-0" style={{ paddingTop: 'calc(var(--chrome-top) + 56px)', paddingLeft: 'var(--chrome-left)', paddingBottom: 70 }}>
                 <FullstackWorkspace
                   canvasRef={canvasRef}
                   activeTool={activeTool}
@@ -544,11 +554,14 @@ const {
                 </div>
               )}
               <ContextToolbar />
-              {!isFullstackView && <QuickBar />}
+              <QuickBar />
+              {/* Arix, the frontend-agent fox: wanders the canvas, guides
+                  each step, and opens a chat when clicked. */}
+              <Arix />
             </>
           )}
           </div>
-          {!isBackendView && <Footer />}
+          {!isBackendView && <PageOverlays />}
         </main>
 
       </div>

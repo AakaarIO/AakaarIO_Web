@@ -21,6 +21,20 @@ SECRET_KEY: str = str(getenv('SECRET_KEY'))
 
 GEMINI_API_KEY: str = str(getenv('GEMINI_API_KEY'))
 
+# Arix, the editor's frontend agent, runs on OpenRouter. The key stays on the
+# server (never in the browser bundle — the UI is a static export, so any
+# NEXT_PUBLIC_* value would ship to every visitor).
+OPENROUTER_API_KEY: str = (getenv('OPENROUTER_API_KEY') or '').strip()
+ARIX_MODEL: str = (getenv('ARIX_MODEL') or 'cohere/north-mini-code:free').strip()
+
+# "Continue with Google" (OAuth 2.0 authorization-code flow). Create a Web
+# OAuth client in Google Cloud Console and add GOOGLE_REDIRECT_URI to its
+# "Authorized redirect URIs". FRONTEND_URL is where users land afterwards.
+GOOGLE_CLIENT_ID: str = (getenv('GOOGLE_CLIENT_ID') or '').strip()
+GOOGLE_CLIENT_SECRET: str = (getenv('GOOGLE_CLIENT_SECRET') or '').strip()
+GOOGLE_REDIRECT_URI: str = (getenv('GOOGLE_REDIRECT_URI') or 'http://localhost:8000/api/v1/app/user/auth/google/callback').strip()
+FRONTEND_URL: str = (getenv('FRONTEND_URL') or 'http://localhost:8080').strip().rstrip('/')
+
 def _resolve_database_uri() -> str:
     """
     Resolve DATABASE_URI, defaulting to a SQLite file under the project root.

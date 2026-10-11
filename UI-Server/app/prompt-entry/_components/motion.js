@@ -2,12 +2,14 @@
 
 import { useEffect, useLayoutEffect } from 'react';
 import gsap from 'gsap';
+import { prefersReducedMotion as reducedSetting } from '@/lib/userSettings';
 
 // useLayoutEffect warns during server rendering; fall back to useEffect there.
 export const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
+// The system setting, or the app's own "Reduce motion" switch (/settings).
 export function prefersReducedMotion() {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return reducedSetting();
 }
 
 // The page is drawn at 75% on desktop (CSS zoom). Pointer positions are in

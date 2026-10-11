@@ -453,7 +453,8 @@ export function useStudioActions(ctx) {
     const el = selection[0];
     const what = selection.length > 1 ? `${selection.length} selected elements` : `the selected ${el.type}${el.content && el.type !== 'image' ? ` “${String(el.content).slice(0, 40)}”` : ''}`;
     setInput(`Change ${what}: `);
-    setUI({ railTab: 'ai', flyoutOpen: true, flyoutView: null });
+    // Opens Arix's chat bar on the canvas (the mascot), prefilled.
+    setUI({ arixChat: true });
   };
 
   const theme = ui.themes[ui.mode];
@@ -476,7 +477,9 @@ export function useStudioActions(ctx) {
       mode: ui.mode,
       setMode: (mode) => {
         // Pro opens with Layers on the left, like Figma.
-        setUI(mode === 'pro' ? { mode, flyoutView: null, railTab: 'layers', flyoutOpen: true } : { mode, flyoutView: null });
+        // Panels stay as they are (collapsed by default); in Pro the rail's
+        // Layers tab is the natural first stop when one is opened.
+        setUI(mode === 'pro' ? { mode, flyoutView: null, railTab: 'layers' } : { mode, flyoutView: null });
         persist({ ui: { ...(project?.ui || {}), mode } });
       },
       theme,
@@ -496,8 +499,10 @@ export function useStudioActions(ctx) {
       shortcutsOpen, setShortcutsOpen,
       elements, selection, selectedIds, selectWithGroup, toggleSelect, select, selectedFrame,
       updateElement, updateSelection, applyCss, applyColor, currentColor, computedStyle,
+      // { id: patch } for several elements at once (Arix's fixes); one undo step.
+      patchElements: (map) => updateElements(Object.keys(map), (el) => map[el.id], false),
       insertAt, insertAtCenter, duplicateSelection, deleteSelection, reorder, alignTo, alignElements, groupElements, ungroupElements,
-      brand, setBrand: (b) => persist({ brand: b }),
+      brand, setBrand: (b) => persist({ brand: b }), brandIsCustom: !!project?.brand, plan: project?.plan,
       uploads, addUpload: (img) => setUploads((u) => [img, ...u]), documentImages,
       activeTool, setActiveTool, dragSelectEnabled, setDragSelectEnabled,
       pages, activePageId, switchPage, addPage, renamePage, deletePage, pageElements,

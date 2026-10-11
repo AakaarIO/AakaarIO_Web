@@ -4,9 +4,13 @@
 // the panel, like Canva. Tools / Pages / Layers bring Figma's tools in.
 // Rendered as a floating vertical pill over the canvas; below md it drops the
 // labels (tooltips keep the names) so it stays compact.
+//
+// One calm, monochrome look: icons in a soft neutral tone; hover brightens
+// and lifts them; the open panel's tab lights up in the brand colour — a
+// glowing tile, a bold label and a small accent bar on the rail's edge.
 
 import React from 'react';
-import { LayoutTemplate, Shapes, Type, Palette, CloudUpload, PenTool, PanelsTopLeft, Layers, Sparkles } from 'lucide-react';
+import { LayoutTemplate, Shapes, Type, Palette, CloudUpload, PenTool, PanelsTopLeft, Layers } from 'lucide-react';
 import { useEditorStore } from '../../_store/editorStore';
 import { cx } from './ui';
 import styles from './studio.module.css';
@@ -20,7 +24,8 @@ export const RAIL_TABS = [
   { id: 'tools', label: 'Tools', Icon: PenTool },
   { id: 'pages', label: 'Pages', Icon: PanelsTopLeft },
   { id: 'layers', label: 'Layers', Icon: Layers },
-  { id: 'ai', label: 'Magic AI', Icon: Sparkles },
+  // Arix (the AI chat, formerly "Magic AI") isn't a rail tab any more: he
+  // lives on the canvas as the walking fox mascot — click him to chat.
 ];
 
 export function Rail() {
@@ -50,17 +55,12 @@ export function Rail() {
             aria-pressed={active}
             title={label}
             onClick={() => setUI(active ? { flyoutOpen: false } : { railTab: id, flyoutOpen: true, flyoutView: null })}
-            className="group flex flex-col items-center w-full gap-1 py-1.5 text-[10.5px] font-medium text-[var(--s-muted)] hover:text-[var(--s-text)] shrink-0"
+            className={cx('group relative flex flex-col items-center w-full gap-1 py-1.5 shrink-0', styles.railItem, active && styles.railItemActive)}
           >
-            <span
-              className={cx(
-                'flex items-center justify-center w-10 h-9 rounded-full transition-colors',
-                active ? 'bg-[var(--s-active)] text-[var(--s-accent)]' : 'group-hover:bg-[var(--s-hover)] text-[var(--s-text)]',
-              )}
-            >
-              <Icon size={20} strokeWidth={1.75} />
+            <span className={cx('flex items-center justify-center w-10 h-9 rounded-xl', styles.railIcon, active && styles.railIconActive)}>
+              <Icon size={20} strokeWidth={active ? 2 : 1.7} />
             </span>
-            <span className={cx(styles.railLabel, 'leading-none whitespace-nowrap', active && 'text-[var(--s-text)]')}>{label}</span>
+            <span className={cx(styles.railLabel, 'leading-none whitespace-nowrap')}>{label}</span>
           </button>
         );
       })}

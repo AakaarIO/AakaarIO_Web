@@ -1,6 +1,6 @@
 'use client';
 
-// The small floating bar above the selection (Canva): Magic AI, lock,
+// The small floating bar above the selection (Canva): Ask Arix, lock,
 // duplicate, delete, more. Lives in world space inside the pan/zoom
 // transform and is counter-scaled, so it stays the same size on screen.
 // Follows a running drag or resize through the store's `transient`.
@@ -38,8 +38,8 @@ export function QuickActions({ zoom }) {
       onPointerDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <button type="button" className={`${btn} gap-1.5 text-[13px] font-medium`} title="Edit with Magic AI" onClick={a.magicEdit}>
-        <Sparkles size={15} className="text-[var(--s-accent)]" /> Magic
+      <button type="button" className={`${btn} gap-1.5 text-[13px] font-medium`} title="Ask Arix to change this" onClick={a.magicEdit}>
+        <Sparkles size={15} className="text-[var(--s-accent)]" /> Ask Arix
       </button>
       <span className="w-px h-5 mx-0.5 bg-[var(--s-border)]" />
       <button type="button" className={btn} title={locked ? 'Unlock' : 'Lock'} onClick={() => a.updateSelection({ locked: !locked })}>
