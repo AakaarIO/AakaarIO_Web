@@ -20,7 +20,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
+import { ENDPOINTS, apiUrl } from '@/lib/api';
+import { describeError, setSession } from '@/lib/auth';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import styles from '@/components/login/login.module.css';
@@ -52,6 +54,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
+  const [needsTotp, setNeedsTotp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -159,21 +163,30 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_LOGIN}`, {
-        method: 'POST',
-        body: formData,
-      });
+      formData.append('remember_me', 'false');
+      if (needsTotp && totp) formData.append('totp_code', totp.trim());
+      // apiUrl/ENDPOINTS carry defaults: the raw env vars were undefined
+      // without a .env.local and the request went to "undefinedundefined".
+      const response = await fetch(apiUrl(ENDPOINTS.login), { method: 'POST', body: formData });
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (response.status === 401 && data.requires_2fa) {
+          setNeedsTotp(true);
+          throw new Error(totp ? 'That code didn’t work. Try the latest one from your app.' : 'Enter the 6-digit code from your authenticator app.');
+        }
         if (response.status === 401) throw new Error('That email and password don’t match.');
-        throw new Error(`Sign-in failed (${response.status}). Please try again.`);
+        if (response.status === 429) throw new Error(describeError(429, data) || 'Too many attempts. Please wait a few minutes.');
+        throw new Error(describeError(response.status, data));
       }
-      const data = await response.json();
-      if (data.token) localStorage.setItem('authToken', data.token);
+      setSession(data);
       // a short celebration from the mascots before moving on
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : '/prompt-entry');
+      // Only same-site paths: an absolute or protocol-relative "next" would be an open redirect.
+      const next = new URLSearchParams(window.location.search).get('next');
+      const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
+      router.push(safeNext || (data.isAdmin ? '/admin/dashboard' : '/prompt-entry'));
     } catch (err) {
       setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
       stage.current?.react('error');
@@ -309,6 +322,27 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              {needsTotp && (
+                <>
+                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-totp">
+                    Authentication code
+                  </label>
+                  <div className={styles.field}>
+                    <KeyRound size={15} aria-hidden="true" />
+                    <input
+                      id="login-totp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={8}
+                      placeholder="123456"
+                      value={totp}
+                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+                      autoFocus
+                    />
+                  </div>
+                </>
+              )}
               <Link href="/forgot-password" className={styles.forgot}>
                 Forgot password?
               </Link>

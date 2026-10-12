@@ -35,7 +35,7 @@ import PlanSheet from '@/components/blueprint/PlanSheet';
 import { loadProject, saveProject } from '@/lib/project';
 import { kebab } from '@/app/prompt-entry/_components/plan';
 import { buildWorkspace } from './_lib/workspace';
-import { applyFix, baseName, diagnose, dirName, fixAll, symbolsOf, template } from './_lib/editor';
+import { applyFix, baseName, diagnose, dirName, fixAll, formatText, symbolsOf, template } from './_lib/editor';
 import { identifiersOf } from './_lib/complete';
 import { usePrefs } from './_lib/prefs';
 import { languageLabel, languageOf, LANGUAGES } from './_components/highlight';
@@ -59,7 +59,8 @@ import StatusBar from './_components/StatusBar';
 import Terminal from './_components/Terminal';
 import Toasts from './_components/Toasts';
 import TopBar from './_components/TopBar';
-import { DatabaseView, DeployView, PIPELINE } from './_components/Views';
+import { DatabaseView, DeployView, PIPELINE, pipelineStep } from './_components/Views';
+import { apiFetch } from '@/lib/auth';
 import { FileIcon } from './_components/icons';
 import styles from './code.module.css';
 import ide from './ide.module.css';
@@ -537,7 +538,10 @@ export default function CodePage() {
       setDeploy((d) => ({ ...d, history: saved0.deploys || [] }));
       setAgentState(Object.fromEntries(w.agents.map((a) => [a.id, 'done'])));
       setPhase('ready');
-      const first = w.files.find((f) => f.path.startsWith('app/'))?.path || w.files[0].path;
+      // Pick the first tab from the SAVED session: the fresh workspace may
+      // list files that were since renamed or deleted (review bug #6).
+      const savedPaths = saved0.openTabs?.filter((p) => p in saved0.contents) || Object.keys(saved0.contents);
+      const first = savedPaths.find((p) => p.startsWith('app/')) || savedPaths[0];
       setTabs([first]);
       setActive(first);
       setRecent([first]);
@@ -742,24 +746,59 @@ export default function CodePage() {
     addLog('database', 'migrated', `${ws.plan.dev.entities.length} tables`);
   };
 
+  // Agent 5 (Deploy) for real: the workspace files go to the API, which
+  // bundles them (Agent 4 — Connect) and ships them to AWS. Progress is the
+  // server's own step list, polled until the app is live (or the bundle is
+  // ready, when this server has no AWS configured).
   const runDeploy = async (envId) => {
     setView('deploy');
     const head = commits[0]?.id || hash();
-    setDeploy((d) => ({ ...d, status: 'running', step: 0, env: envId }));
-    for (let i = 0; i < PIPELINE.length; i++) {
-      if (!alive.current) return;
-      setDeploy((d) => ({ ...d, step: i }));
-      addLog('deploy', envId, PIPELINE[i]);
-      await sleep(reduced() ? 0 : 750);
+    setDeploy((d) => ({ ...d, status: 'running', step: 0, env: envId, error: null }));
+    let dep;
+    try {
+      const res = await apiFetch('/api/v1/app/deploy', {
+        method: 'POST',
+        body: {
+          project_id: `${ws.slug}-${envId}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64),
+          app_name: envId === 'production' ? ws.plan.name : `${ws.plan.name} ${envId}`,
+          files: Object.entries(contents).map(([path, content]) => ({ path, content })),
+        },
+      });
+      dep = res.deployment;
+      (res.connect_notes || []).forEach((n) => addLog('connect', 'wired', n));
+    } catch (e) {
+      setDeploy((d) => ({ ...d, status: 'idle', error: e.message }));
+      toast(e.message, 'error');
+      return;
     }
+
+    for (;;) {
+      if (!alive.current) return;
+      await sleep(2000);
+      try {
+        dep = await apiFetch(`/api/v1/app/deploy/${dep.id}`);
+      } catch {
+        continue; // transient: keep polling
+      }
+      setDeploy((d) => ({ ...d, step: pipelineStep(dep.steps) }));
+      if (!['PENDING', 'BUILDING', 'DEPLOYING'].includes(dep.status)) break;
+    }
+
+    if (dep.status === 'FAILED') {
+      setDeploy((d) => ({ ...d, status: 'idle', error: dep.error }));
+      addLog('deploy', 'failed', dep.error || 'deployment failed');
+      toast(dep.error || 'Deployment failed', 'error');
+      return;
+    }
+    const bundled = dep.status === 'BUNDLED';
     setDeploy((d) => ({
       ...d,
       status: 'live',
       step: PIPELINE.length,
-      history: [{ id: hash(), env: envId, commit: head, when: now() }, ...d.history.filter((h) => h.env !== envId)],
+      history: [{ id: dep.id, env: envId, commit: head, when: now(), url: dep.url, bundled }, ...d.history.filter((h) => h.env !== envId)],
     }));
-    addLog('deploy', 'live', `${envId} · ${head}`);
-    toast(`Deployed to ${envId}`);
+    addLog('deploy', bundled ? 'bundled' : 'live', bundled ? `${envId} · bundle ready (AWS not configured)` : `${envId} · ${dep.url}`);
+    toast(bundled ? 'Bundle ready — this server has no AWS account configured yet' : `Deployed to ${envId}`);
   };
 
   // ─── Terminal ─────────────────────────────────────────────────────

@@ -85,7 +85,22 @@ export function DatabaseView({ plan, selected, onSelect, migrated, migrating, on
   );
 }
 
-export const PIPELINE = ['Install dependencies', 'Type check', 'Run tests', 'Build', 'Migrate database', 'Deploy'];
+// The Deploy Agent's real steps (API-Server app/agents/deploy/engine.py),
+// grouped into what a person cares about.
+export const PIPELINE = ['Connect frontend + backend', 'Upload source', 'Build image', 'Configure secrets & database', 'Ship to AWS', 'Health check'];
+const STEP_GROUP = { connect: 0, upload: 1, repository: 1, build: 2, configure: 3, task: 3, target_group: 4, route: 4, dns: 4, service: 4, stabilise: 4, verify: 5 };
+
+/** Index of the first PIPELINE group not finished yet, from the server's step list. */
+export function pipelineStep(steps = []) {
+  let done = -1;
+  for (const s of steps) {
+    const g = STEP_GROUP[s.name];
+    if (g === undefined) continue;
+    if (s.status === 'done') done = Math.max(done, g);
+  }
+  const running = steps.find((s) => s.status === 'running');
+  return running && STEP_GROUP[running.name] !== undefined ? STEP_GROUP[running.name] : done + 1;
+}
 
 export const DEPLOY_ENVS = [
   { id: 'preview', name: 'Preview', detail: 'Every change gets its own link' },
@@ -118,10 +133,12 @@ export function DeployView({ plan, deploy, onDeploy, ready }) {
             <div key={e.id} className={styles.envCard} data-live={live ? 'true' : 'false'}>
               <b>{e.name}</b>
               <small>{e.detail}</small>
-              {live ? (
-                <a href="#" onClick={(ev) => ev.preventDefault()} className={styles.liveUrl}>
-                  {envUrl(e.id, slug)} <ExternalLink size={11} />
+              {live?.url ? (
+                <a href={live.url} target="_blank" rel="noopener noreferrer" className={styles.liveUrl}>
+                  {live.url.replace(/^https?:\/\//, '')} <ExternalLink size={11} />
                 </a>
+              ) : live ? (
+                <small className={styles.dim}>{live.bundled ? 'Bundle ready · AWS not configured' : envUrl(e.id, slug)}</small>
               ) : (
                 <small className={styles.dim}>Not deployed</small>
               )}
@@ -147,6 +164,7 @@ export function DeployView({ plan, deploy, onDeploy, ready }) {
       </ol>
 
       {!ready && <p className={styles.sideEmpty}>Deploys unlock when the agents have finished the build.</p>}
+      {deploy.error && <p className={styles.sideEmpty} role="alert">{deploy.error}</p>}
 
       {deploy.history.length > 0 && (
         <>

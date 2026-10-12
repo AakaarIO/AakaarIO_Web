@@ -15,7 +15,8 @@ from .schemas import (
 
 log = logging.getLogger("aakaario.blueprint.builder")
 
-# Local artifact store. Swap for S3/R2 by replacing _write_artifact.
+# Blueprints go to the artifact store (app/services/artifacts.py): S3 when
+# ARTIFACTS_BUCKET is set, API-Server/artifacts/ otherwise (P6).
 ARTIFACT_ROOT = Path(__file__).resolve().parents[3] / "artifacts" / "blueprints"
 
 ALWAYS_PAGES = [
@@ -82,24 +83,26 @@ def _safe_segment(value: str, field: str) -> str:
 
 
 def _write_artifact(project_id: str, task_id: str, blueprint: BlueprintJSON) -> str:
-    """Persist blueprint.json and return its storage key."""
+    """Persist blueprint.json to the artifact store (P6) and return its key."""
+    from app.services.artifacts import sha256, store
+
     safe_project = _safe_segment(project_id, "project_id")
     safe_task = _safe_segment(task_id, "task_id")
 
     key = f"blueprints/{safe_project}/{safe_task}.json"
-    root = ARTIFACT_ROOT.resolve()
-    path = (root / safe_project / f"{safe_task}.json").resolve()
+    data = json.dumps(blueprint.model_dump(mode="json"), indent=2).encode("utf-8")
+    store.put(key, data, content_type="application/json")
+    log.info("blueprint written to %s", key)
 
-    # Belt and braces: even with the segment check, assert containment.
-    if not path.is_relative_to(root):
-        raise ValueError("artifact path escapes the artifact root")
+    # IP-51: Orion's embedding worker fetches the body by key; the event never carries it.
+    from app.core.context import current_user_id
+    from app.services.outbox import emit_standalone
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(blueprint.model_dump(mode="json"), indent=2),
-        encoding="utf-8",
-    )
-    log.info("blueprint written to %s", path)
+    uid = current_user_id.get()
+    if uid:
+        emit_standalone("artifact.created", tenant_key=uid, subject=("project", safe_project), agent=1,
+                        payload={"kind": "blueprint", "key": key, "sha256": sha256(data),
+                                 "bytes": len(data), "store": "s3" if store.is_remote else "local"})
     return key
 
 

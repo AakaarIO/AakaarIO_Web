@@ -1,89 +1,115 @@
+import logging
+import time
+from os import getenv
+
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-
+from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
-from sqlmodel import SQLModel
-
+from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.middleware.sessions import SessionMiddleware
 
-from app.models import engine
-import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.models.integration  # noqa: F401 - registers the outbox table
+import app.models.pipeline  # noqa: F401 - registers pipeline tables
 from app.core.config import (
-    SECRET_KEY, limiter,
-    rate_limit_handler,
-    database_file_path,
+    CORS_ORIGINS, IS_PRODUCTION, TRUSTED_HOSTS, limiter, rate_limit_handler,
 )
-from app.api.user import userAPI
-from app.api.design import designAPI
-from app.api.backend import backendAPI
-from app.api.generate_full import generateFullAPI
-from app.api.agents import agentsAPI
-import app.api.canvas_sync  # noqa: F401 - attaches routes to canvasAPI
-from app.api import canvasAPI
+from app.models import engine
 
-from os import makedirs
-from os.path import dirname
-from app.api.blueprint import blueprintAPI
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("aakaario")
 
+# Schema: Alembic, not create_all (P2). Locally the app migrates itself on
+# boot; in staging/production the deploy's pre-start job runs
+# `python -m app.core.migrate` once, so N replicas never race on DDL.
+if not IS_PRODUCTION or getenv("AUTO_MIGRATE", "").lower() == "true":
+    from app.core.migrate import migrate
 
-
-
-app: FastAPI = FastAPI(title="AI-Canvas")
-
-# Initialize database — create the parent directory of the CONFIGURED path,
-# not a hardcoded './Database', so it works whatever DATABASE_URI points at
-# and whatever directory the server is started from.
-_db_path = database_file_path()
-if _db_path:
-    makedirs(dirname(_db_path) or '.', exist_ok=True)
-SQLModel.metadata.create_all(engine)
+    migrate()
 
 # Audit log must be append-only — enforced by a DB trigger, not app code.
-from app.services.audit_service import install_immutability_trigger
+from app.services.audit_service import install_immutability_trigger  # noqa: E402
+
 install_immutability_trigger()
 
-#Security-Middleware Setup
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
-app.add_middleware(CORSMiddleware, allow_origins=[
-    "http://127.0.0.1:5173",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:3000",        # Next.js dev server
-    "http://127.0.0.1:3000",
-    "https://*.ngrok-free.app",
-    "https://quiet-pup-summary.ngrok-free.app"
-], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
-    "127.0.0.1", "0.0.0.0",
-    "localhost", "intelaicanvas.xyz",
-    "quiet-pup-summary.ngrok-free.app"
-])
+from app.api import canvasAPI  # noqa: E402
+import app.api.canvas_sync  # noqa: E402,F401 - attaches routes to canvasAPI
+from app.api.agents import agentsAPI  # noqa: E402
+from app.api.backend import backendAPI  # noqa: E402
+from app.api.billing import billingAPI  # noqa: E402
+from app.api.blueprint import blueprintAPI  # noqa: E402
+from app.api.deploy import deployAPI  # noqa: E402
+from app.api.design import designAPI  # noqa: E402
+from app.api.generate_full import generateFullAPI  # noqa: E402
+from app.api.orion import orionAPI  # noqa: E402
+from app.api.user import userAPI  # noqa: E402
 
-#Http-Middleware Setup
+app: FastAPI = FastAPI(
+    title="AakaarIO API",
+    # Interactive docs are a discovery surface; keep them out of production.
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
+
+# Security middleware. (The SessionMiddleware that used to sit here signed
+# cookies with SECRET_KEY but nothing ever read request.session; removed.)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,          # explicit list from env, never "*"
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+    max_age=600,
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
+
+
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
+    started = time.monotonic()
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    # The API only serves JSON/SSE: nothing it returns should ever execute.
+    response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+    if IS_PRODUCTION:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    response.headers["Server-Timing"] = f"app;dur={(time.monotonic() - started) * 1000:.1f}"
     return response
 
-# Initialize rate limiting
+
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, rate_limit_handler)  # type: ignore
+app.add_exception_handler(RateLimitExceeded, rate_limit_handler)  # type: ignore[arg-type]
+
+
+@app.exception_handler(Exception)
+async def unhandled_error(request: Request, exc: Exception):
+    # Never leak stack traces or driver messages to clients.
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(status_code=500, content={"message": "Internal server error"})
 
 
 @app.get('/api/status')
 def server_status():
+    """Liveness: the process is up. Deliberately touches nothing else."""
     return JSONResponse({"status": "ok"})
 
 
-# Initialize routers
+@app.get('/api/ready')
+def server_ready():
+    """Readiness: the database answers. Load balancers gate traffic on this."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception as e:  # noqa: BLE001
+        log.warning("readiness check failed: %s", e)
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return JSONResponse({"status": "ready"})
+
+
 app.include_router(userAPI)
 app.include_router(designAPI)
 app.include_router(backendAPI)
@@ -91,3 +117,6 @@ app.include_router(generateFullAPI)
 app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
+app.include_router(deployAPI)
+app.include_router(orionAPI)
+app.include_router(billingAPI)

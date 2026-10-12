@@ -52,6 +52,15 @@ class EscalationHandler:
         )
         with Session(self._engine) as session:
             session.add(ticket)
+            session.flush()
+            # IP-13: a CRM Task "Generation escalated" in Orion.
+            from app.services.outbox import emit
+
+            emit(session, "task.escalated", tenant_key=str(task.user_id),
+                 subject=("ticket", str(ticket.id)), agent=task.agent_id,
+                 payload={"project_id": task.project_id, "task_id": str(task_id),
+                          "agent_id": task.agent_id, "reason": ticket.reason[:300],
+                          "attempts": len(ticket.attempt_history)})
             session.commit()
             session.refresh(ticket)
 

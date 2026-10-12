@@ -113,3 +113,33 @@ class EscalationTicket(SQLModel, table=True):
     attempt_history: list = Field(default_factory=list, sa_column=Column(JSON))
     created_at: datetime = Field(default_factory=utcnow)
     resolved: bool = Field(default=False)
+
+
+class JobStatus(str, Enum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+
+
+class PipelineJob(SQLModel, table=True):
+    """
+    One asynchronous unit of work (a full Boss pipeline run, or a deployment).
+    The HTTP request only creates this row and enqueues it; a worker runs it.
+    Status moves QUEUED -> RUNNING -> SUCCEEDED | FAILED via conditional
+    updates, so an at-least-once queue can never run a job twice concurrently.
+    """
+    __tablename__ = "pipeline_jobs"
+
+    job_id: UUID = Field(default_factory=uuid4, primary_key=True)
+    kind: str = Field(default="pipeline", index=True)          # pipeline | deploy
+    user_id: str = Field(index=True)
+    project_id: str = Field(index=True)
+    status: str = Field(default=JobStatus.QUEUED.value, index=True)
+    request: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    result: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    error: Optional[str] = Field(default=None)
+    attempts: int = Field(default=0)
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    started_at: Optional[datetime] = Field(default=None)
+    finished_at: Optional[datetime] = Field(default=None)

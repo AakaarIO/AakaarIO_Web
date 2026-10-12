@@ -1,0 +1,67 @@
+# One domain for the whole product (AakaarIO + its CRM, Orion):
+#
+#   /                 AakaarIO web app (static export, this image)
+#   /api/v1/app/*     AakaarIO API (+ canvas WebSockets)
+#   /crm*             CRM web app (Orion, basePath /crm)
+#   /orion/crm/*      CRM API          (prefix stripped)
+#   /orion/data/*     Data Belt API    (prefix stripped)
+#
+# Same origin everywhere: no CORS, cookies and tokens never cross sites.
+# TLS is automatic when DOMAIN is a real hostname.
+{
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN:localhost:8080} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Metrics are scraped on the private network, never through the public edge.
+	# (A handle block: in Caddy `handle` runs before `respond`.)
+	@metrics path /metrics /orion/*/metrics
+	handle @metrics {
+		respond "Not found" 404
+	}
+
+	# Bound request bodies at the edge (deploy bundles are the largest).
+	request_body {
+		max_size 30MB
+	}
+
+	@aakaarioApi path /api/v1/app/* /api/status /api/ready
+	handle @aakaarioApi {
+		reverse_proxy {$AAKAARIO_API:aakaario-api:8100} {
+			health_uri /api/status
+			lb_try_duration 5s
+		}
+	}
+
+	handle_path /orion/crm/* {
+		reverse_proxy {$ORION_CRM_API:crm-api:8000}
+	}
+	handle_path /orion/data/* {
+		reverse_proxy {$ORION_DATABELT_API:databelt-api:8001}
+	}
+
+	handle /crm* {
+		reverse_proxy {$ORION_WEB:orion-web:3000}
+	}
+
+	handle {
+		root * /srv/aakaario
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}

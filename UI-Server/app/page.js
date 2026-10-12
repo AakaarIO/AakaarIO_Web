@@ -260,12 +260,18 @@ export default function HomePage() {
   const NAV_LINKS = [
     { label: 'Product', id: 'features' },
     { label: 'Templates', id: null },
-    { label: 'Pricing', id: null },
+    { label: 'Pricing', id: 'route:/pricing' },
+    { label: 'CRM', id: 'route:/workspace/crm' },
     { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];
   const targetYRef = targetY;
   const scrollToId = (id) => {
     if (!id) return;
+    // Links to other pages (Pricing, CRM) rather than sections of this one.
+    if (id.startsWith('route:')) {
+      window.location.assign(id.slice(6));
+      return;
+    }
     const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
     if (!el) return;
     const top = el.getBoundingClientRect().top + currentY.current - 110;

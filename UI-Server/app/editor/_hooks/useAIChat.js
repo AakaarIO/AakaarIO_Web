@@ -1,3 +1,5 @@
+import { ENDPOINTS, apiUrl } from '@/lib/api';
+import { getToken } from '@/lib/auth';
 import { forAIContext } from '../_lib/elementStyle';
 export function useAIChat({
   input,
@@ -21,15 +23,12 @@ export function useAIChat({
     setIsTyping(true);
 
     try {
-      const token = localStorage.getItem('authToken');
-      // Use the API base URL from environment variables or fallback to localhost:5000
-      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:5000';
-      
-      const response = await fetch(`${baseUrl}${process.env.NEXT_PUBLIC_API_USER_DESIGN_GENERATE}`, {
+      const token = getToken();
+      const response = await fetch(apiUrl(ENDPOINTS.designGenerate), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ 
           prompt: currentInput,
@@ -39,9 +38,10 @@ export function useAIChat({
 
       if (!response.ok) {
         if (response.status === 401) {
-          router.push('/login');
+          router.push('/login?next=/editor');
           return;
         }
+        if (response.status === 402) throw new Error('You are out of credits for AI edits. Upgrade or top up to keep going.');
         throw new Error('Failed to generate design');
       }
 

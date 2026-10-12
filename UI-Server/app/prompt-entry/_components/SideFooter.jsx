@@ -18,7 +18,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronUp, KeyRound, LogOut, Settings, Sparkles, User } from 'lucide-react';
+import { BriefcaseBusiness, ChevronUp, KeyRound, LogOut, Settings, Sparkles, User } from 'lucide-react';
+import { clearSession, isPremium } from '@/lib/auth';
 import styles from '../prompt-entry.module.css';
 import FloatingMenu, { usePopover } from './FloatingMenu';
 
@@ -72,11 +73,7 @@ export default function SideFooter({ compact, prefs, onPrefsChange }) {
   }, []);
 
   const signOut = () => {
-    try {
-      localStorage.removeItem('authToken');
-    } catch {
-      /* storage unavailable */
-    }
+    clearSession();
     setIsLoggedIn(false);
     router.push('/');
   };
@@ -165,6 +162,10 @@ export default function SideFooter({ compact, prefs, onPrefsChange }) {
             >
               <Link href="/editor" className={styles.menuItem}>
                 <Sparkles size={16} aria-hidden="true" /> Open Canvas
+              </Link>
+              <Link href="/workspace/crm" className={styles.menuItem}>
+                <BriefcaseBusiness size={16} aria-hidden="true" /> CRM &amp; Maintenance
+                {!isPremium() && <span className={styles.menuBadge}>ORION</span>}
               </Link>
               <Link href="/change-password" className={styles.menuItem}>
                 <KeyRound size={16} aria-hidden="true" /> Change password

@@ -8,6 +8,7 @@
  * Includes logo, desktop navigation, and mobile menu.
  */
 
+import { clearSession } from '@/lib/auth';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresence
  // Import useNavigate
@@ -61,7 +62,7 @@ const FloatingHeader = () => {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('authToken');
+    clearSession();
     setIsLoggedIn(false);
     router.push('/');
   };

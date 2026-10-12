@@ -579,7 +579,11 @@ const {
       <TeamPanel
         open={showShareModal}
         onClose={() => setShowShareModal(false)}
-        shareUrl={typeof window !== 'undefined' && projectId ? `${window.location.origin}${pathname}?pid=${projectId}` : undefined}
+        shareUrl={
+          typeof window !== 'undefined' && projectId
+            ? `${window.location.origin}${pathname}?pid=${projectId}${presence.shareToken ? `&share=${encodeURIComponent(presence.shareToken)}` : ''}`
+            : undefined
+        }
       />
       <PlanSheet plan={project?.plan} open={planOpen} onClose={() => setPlanOpen(false)} action={{ label: 'Continue to Code', onClick: continueToCode }} />
       <AnimatePresence>{handingOff && <CodeHandoff onDone={() => router.push('/code')} />}</AnimatePresence>

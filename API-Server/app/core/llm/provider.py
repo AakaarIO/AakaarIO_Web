@@ -9,6 +9,7 @@ import asyncio
 import json
 import re
 import logging
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Awaitable
@@ -90,16 +91,32 @@ class LLMResponse:
 
 @dataclass
 class CostTracker:
-    """In-memory per-agent usage tally. Swap for Prometheus in production."""
-    calls: list[dict] = field(default_factory=list)
+    """
+    Per-call usage. The durable record is the llm.usage integration event
+    (IP-50 / P5), written to the outbox and attributed to the calling user;
+    the relay rolls those up per user per minute before they reach Orion.
+    The in-memory window is bounded (it used to grow forever) and is only a
+    local debugging aid.
+    """
+    calls: deque = field(default_factory=lambda: deque(maxlen=10_000))
 
     def record(self, *, agent: str, model: str, input_tokens: int, output_tokens: int) -> None:
-        self.calls.append({
+        call = {
             "agent": agent,
             "model": model,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
-        })
+        }
+        self.calls.append(call)
+
+        from app.core.context import current_project_id, current_user_id
+
+        uid = current_user_id.get()
+        if uid:
+            from app.services.outbox import emit_standalone
+
+            emit_standalone("llm.usage", tenant_key=uid, subject=("user", uid),
+                            payload={**call, "project_id": current_project_id.get()})
 
     def totals(self) -> dict:
         return {

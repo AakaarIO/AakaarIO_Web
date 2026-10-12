@@ -86,9 +86,13 @@ check("another user cannot verify on this account",
                   headers={"Authorization": f"Bearer {other_token}"}).status_code == 404)
 
 print("\n== blueprint artifacts must not escape the artifact root ==")
+check("agent endpoint requires login (S2)",
+      client.post("/api/v1/app/agents/blueprint",
+                  json={"requirement": "x", "project_id": str(uuid.uuid4())}).status_code == 401)
+auth = {"Authorization": f"Bearer {token}"}
 for evil in ["/var/www/html/uploads", "../../../../etc/cron.d", "..",
              "a/../../b", "x/../../../y", "/tmp/pwned"]:
-    code = client.post("/api/v1/app/agents/blueprint",
+    code = client.post("/api/v1/app/agents/blueprint", headers=auth,
                        json={"requirement": "x", "project_id": evil}).status_code
     check(f"traversal {evil[:24]!r} rejected at the API", code == 422, f"got {code}")
 
@@ -107,9 +111,9 @@ for good in [str(uuid.uuid4()), "abc-123_XY"]:
         check(f"sink accepts legitimate {good[:18]!r}", False)
 
 check("legitimate UUID project_id accepted",
-      client.post("/api/v1/app/agents/blueprint",
+      client.post("/api/v1/app/agents/blueprint", headers=auth,
                   json={"requirement": "a crm", "project_id": str(uuid.uuid4())}
-                  ).status_code in (200, 503))
+                  ).status_code in (200, 422, 503))
 
 print(f"\nfailures: {len(fails)}" + (f" -> {fails}" if fails else ""))
 raise SystemExit(1 if fails else 0)

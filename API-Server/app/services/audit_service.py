@@ -18,7 +18,9 @@ from app.models.pipeline import AuditEvent
 
 log = logging.getLogger("aakaario.audit")
 
-# Monotonic counter so two events written in the same microsecond still order.
+# P3: ordering and cursors use the DB primary key, which is monotonic across
+# restarts and replicas. This counter is only an intra-process tiebreak kept
+# for readers of the `sequence` column; it resets on restart by design.
 _sequence = itertools.count(1)
 
 
@@ -121,6 +123,15 @@ class AuditService:
         )
         with Session(self._engine) as session:
             session.add(event)
+            # IP-14: verbatim mirror to Orion, committed with the audit row.
+            from app.services.outbox import emit
+
+            emit(session, "audit.event",
+                 tenant_key=str((payload or {}).get("user_id") or project_id or task_id or "system"),
+                 subject=("task" if task_id else "project", str(task_id or project_id or "-")),
+                 payload={"event_type": event_type, "task_id": event.task_id,
+                          "project_id": event.project_id, "actor_type": actor_type,
+                          "data": payload or {}})
             session.commit()
             session.refresh(event)
         log.debug("audit %s task=%s", event_type, task_id)
@@ -131,7 +142,7 @@ class AuditService:
             stmt = (
                 select(AuditEvent)
                 .where(AuditEvent.task_id == str(task_id))
-                .order_by(AuditEvent.sequence)  # type: ignore[arg-type]
+                .order_by(AuditEvent.id)  # type: ignore[arg-type]
             )
             return list(session.exec(stmt))
 
@@ -140,7 +151,7 @@ class AuditService:
             stmt = (
                 select(AuditEvent)
                 .where(AuditEvent.project_id == str(project_id))
-                .order_by(AuditEvent.sequence)  # type: ignore[arg-type]
+                .order_by(AuditEvent.id)  # type: ignore[arg-type]
             )
             return list(session.exec(stmt))
 

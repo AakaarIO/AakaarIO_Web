@@ -14,6 +14,7 @@
  * On small screens the logo and Sign In shrink to icons so all three fit.
  */
 
+import { clearSession } from '@/lib/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,6 +28,9 @@ const PAGES = [
   { href: '/prompt-entry', label: 'Build', match: (p) => p === '/prompt-entry' },
   { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
   { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
+  // ORION — the CRM & Maintenance side of AakaarIO (paid plans, 14-day trial).
+  { href: '/workspace/crm', label: 'CRM', match: (p) => p.startsWith('/workspace/crm') },
+  { href: '/pricing', label: 'Pricing', match: (p) => p === '/pricing' },
 ];
 
 function PillNav({ pathname }) {
@@ -141,7 +145,7 @@ export default function ConsoleHeader() {
 
   const handleLogout = () => {
     try {
-      localStorage.removeItem('authToken');
+      clearSession();
     } catch {
       /* storage unavailable */
     }

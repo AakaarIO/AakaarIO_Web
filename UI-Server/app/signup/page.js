@@ -22,6 +22,8 @@ import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
+import { ENDPOINTS, apiUrl } from '@/lib/api';
+import { describeError, setSession } from '@/lib/auth';
 
 /* ----------------------------- Helpers ----------------------------- */
 const calculatePasswordStrength = (pass) => {
@@ -146,7 +148,8 @@ export default function SignUpPage() {
 
     // RegEx Patterns
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    // Same rule the API enforces (any characters allowed; 8-128 long, a letter and a number).
+    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/s;
 
     // Validate form inputs
     if (!formData.fullName) newInvalidFields.push('fullName');
@@ -169,27 +172,13 @@ export default function SignUpPage() {
       const form = new FormData();
       form.append('fullname', formData.fullName);
       form.append('email', formData.email);
-      if (formData.password && formData.confirmPassword && formData.password === formData.confirmPassword) {
-        form.append('password', formData.password);
-      }
+      form.append('password', formData.password);
 
       // Don't set Content-Type: the browser adds it with the boundary
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_SIGNUP}`, {
-        method: 'POST',
-        body: form,
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || `Signup failed: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-
-      // Store auth token if provided
-      if (data.token) {
-        localStorage.setItem('authToken', data.token);
-      }
+      const response = await fetch(apiUrl(ENDPOINTS.signup), { method: 'POST', body: form });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(describeError(response.status, data));
+      setSession(data);
 
       // a short celebration from the mascots, then on to the editor
       stage.current?.react('success');
@@ -300,7 +289,7 @@ export default function SignUpPage() {
                 </div>
               )}
               <p id="signup-password-hint" className={styles.hint}>
-                At least 8 characters, with upper and lower case, a number and a symbol (@$!%*?&).
+                At least 8 characters, including a letter and a number. Any symbols are welcome.
               </p>
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-confirm">

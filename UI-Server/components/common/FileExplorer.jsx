@@ -4,8 +4,44 @@
 // Renders generated backend files in a sandboxed iframe
 // Uses srcdoc technique — same as SandboxPreview for frontend agent
 // Prism.js and JSZip loaded via CDN inside the iframe
+//
+// Security (review S1): the iframe is sandboxed WITHOUT allow-same-origin, so
+// its messages arrive with origin "null" — an origin check cannot tell it from
+// any other page. Instead the listener lives here, next to the iframe, and only
+// accepts messages whose `source` is this iframe's own window. A page that
+// frames or opens the editor can no longer trigger a download with a chosen
+// name and content.
+
+import { useEffect, useRef } from 'react';
+
+const MAX_ZIP_BASE64 = 30 * 1024 * 1024;
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function safeZipName(name) {
+  const base = String(name || 'backend-generated.zip').split(/[\\/]/).pop().replace(/[^\w.-]/g, '_').slice(0, 80);
+  return base.endsWith('.zip') ? base : `${base || 'download'}.zip`;
+}
 
 export default function FileExplorer({ files }) {
+  const frameRef = useRef(null);
+
+  useEffect(() => {
+    const onMessage = (e) => {
+      if (!frameRef.current || e.source !== frameRef.current.contentWindow) return;
+      const msg = e.data;
+      if (msg?.type !== 'DOWNLOAD_ZIP' || typeof msg.data !== 'string') return;
+      if (msg.data.length > MAX_ZIP_BASE64 || !/^[A-Za-z0-9+/=]+$/.test(msg.data)) return;
+      const link = document.createElement('a');
+      link.href = 'data:application/zip;base64,' + msg.data;
+      link.download = safeZipName(msg.filename);
+      link.click();
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
   if (!files || files.length === 0) return null;
 
   // Escape backticks and backslashes to safely embed code in JS template literal
@@ -19,7 +55,7 @@ export default function FileExplorer({ files }) {
            onclick="selectFile(${i})"
            id="file-item-${i}">
         <span class="file-icon">📄</span>
-        <span class="file-name" title="${file.filename}">${file.filename}</span>
+        <span class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</span>
       </div>
     `).join('');
   };
@@ -289,6 +325,7 @@ function copyCurrentFile() {
 
   return (
     <iframe
+      ref={frameRef}
       srcDoc={srcdoc}
       sandbox="allow-scripts"
       className="w-full h-full border-0"

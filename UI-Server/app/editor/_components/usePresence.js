@@ -17,6 +17,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { API_BASE } from '@/lib/api';
+import { authProtocols, getToken } from '@/lib/auth';
 
 const GUEST_ADJ = ['Swift', 'Amber', 'Quiet', 'Bold', 'Calm', 'Bright', 'Lucky', 'Clever', 'Gentle', 'Sharp'];
 const GUEST_ANIMAL = ['Fox', 'Otter', 'Hawk', 'Wren', 'Lynx', 'Finch', 'Heron', 'Mole', 'Owl', 'Stag'];
@@ -34,15 +35,32 @@ function guestName() {
   }
 }
 
-function wsUrl(projectId, name) {
+// Collaborators join with the room's share token (from the owner's share
+// link, ?share=...). The session token is NOT in the URL: it travels as a
+// WebSocket subprotocol (see authProtocols) so it never lands in access logs.
+function shareFromUrl() {
+  if (typeof window === 'undefined') return null;
+  try {
+    return new URLSearchParams(window.location.search).get('share');
+  } catch {
+    return null;
+  }
+}
+
+function wsUrl(projectId, name, share) {
   const base = API_BASE.replace(/^http/, 'ws');
-  return `${base}/api/v1/app/canvas/ws/${encodeURIComponent(projectId)}?name=${encodeURIComponent(name)}`;
+  const q = new URLSearchParams({ name });
+  if (share) q.set('share', share);
+  return `${base}/api/v1/app/canvas/ws/${encodeURIComponent(projectId)}?${q.toString()}`;
 }
 
 export function usePresence(projectId, { onRemoteCanvas } = {}) {
   const [self, setSelf] = useState(null);
   const [peers, setPeers] = useState([]);
   const [connected, setConnected] = useState(false);
+  const [shareToken, setShareToken] = useState(null);
+  // 4401: not signed in; 4404: no access to this room without its share link.
+  const [denied, setDenied] = useState(null);
   const wsRef = useRef(null);
   const onRemoteCanvasRef = useRef(onRemoteCanvas);
   onRemoteCanvasRef.current = onRemoteCanvas;
@@ -53,15 +71,22 @@ export function usePresence(projectId, { onRemoteCanvas } = {}) {
     if (!projectId || typeof window === 'undefined') return undefined;
     let cancelled = false;
     let socket;
+    // Live collaboration needs an account; the editor itself works without one.
+    if (!getToken()) return undefined;
     try {
-      socket = new WebSocket(wsUrl(projectId, nameRef.current));
+      socket = new WebSocket(wsUrl(projectId, nameRef.current, shareFromUrl()), authProtocols());
     } catch {
       return undefined;
     }
     wsRef.current = socket;
 
     socket.onopen = () => !cancelled && setConnected(true);
-    socket.onclose = () => !cancelled && setConnected(false);
+    socket.onclose = (ev) => {
+      if (cancelled) return;
+      setConnected(false);
+      if (ev.code === 4401) setDenied('signin');
+      else if (ev.code === 4404) setDenied('forbidden');
+    };
     socket.onerror = () => {};
     socket.onmessage = (ev) => {
       if (cancelled) return;
@@ -74,6 +99,8 @@ export function usePresence(projectId, { onRemoteCanvas } = {}) {
       switch (msg.type) {
         case 'init':
           setSelf(msg.self);
+          setDenied(null);
+          if (msg.shareToken) setShareToken(msg.shareToken);
           setPeers((msg.roster || []).filter((p) => p.id !== msg.self?.id).map((p) => ({ ...p, cursor: null })));
           if (msg.canvas) onRemoteCanvasRef.current?.(msg.canvas);
           break;
@@ -116,6 +143,8 @@ export function usePresence(projectId, { onRemoteCanvas } = {}) {
     self,
     peers,
     connected,
+    denied,
+    shareToken,
     name: nameRef.current,
     sendCursor: (x, y) => send({ type: 'cursor', x, y }),
     sendSelection: (ids) => send({ type: 'selection', ids }),

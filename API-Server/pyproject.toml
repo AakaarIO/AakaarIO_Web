@@ -1,7 +1,7 @@
 [project]
 name = "ai-canvas-backend"
 version = "0.1.0"
-description = "Add your description here"
+description = "AakaarIO API: AI app builder (agents 0-6)"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -21,4 +21,24 @@ dependencies = [
     "qrcode[pil]>=8.2",
     "google-genai>=1.60.0",
     "anthropic>=0.76.0",
+    "alembic>=1.16",
+    "psycopg[binary]>=3.2",
+    "redis>=5.2",
+    "celery[redis]>=5.5",
+    "boto3>=1.40",
+    "cryptography>=45",
+    "httpx>=0.28",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-asyncio>=1.0",
+    "httpx>=0.28",
+    "moto[s3,ecr,ecs,elbv2,codebuild,secretsmanager,logs]>=5.1",
+]
+
+[tool.pytest.ini_options]
+# The older tests/test_*.py files are standalone scripts (python tests/<file>.py).
+testpaths = ["tests/pytest"]
+asyncio_mode = "auto"
