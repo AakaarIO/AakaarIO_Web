@@ -29,6 +29,7 @@ import {
   Tablet,
   Laptop,
   Users,
+  Rocket,
 } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { Menu, DropdownLabel, cx } from './ui';
@@ -56,6 +57,7 @@ export function TopBar() {
     { divider: true },
     { label: 'Download code (.zip)', description: 'React + Tailwind, one file per frame', icon: <Download size={16} />, onClick: a.handleExportCode },
     { label: 'Continue to Code', icon: <ArrowRight size={16} />, onClick: a.continueToCode },
+    { label: 'Deploy with Deployer.io', description: 'Publish this design as a live website', icon: <Rocket size={16} />, onClick: a.deployCanvas },
     { divider: true },
     { heading: 'View' },
     { label: a.theme === 'dark' ? 'Light theme' : 'Dark theme', icon: a.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />, onClick: a.toggleTheme },

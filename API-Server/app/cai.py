@@ -11,6 +11,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 from app.core.config import (
     SECRET_KEY, limiter,
     rate_limit_handler,
@@ -91,3 +92,8 @@ app.include_router(generateFullAPI)
 app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
+
+# Site Host engine: hosted sites, deployment API and worker. Must come last —
+# it adds the outermost middleware (see app/sitehost/api.py).
+from app.sitehost.api import install as install_sitehost
+install_sitehost(app)

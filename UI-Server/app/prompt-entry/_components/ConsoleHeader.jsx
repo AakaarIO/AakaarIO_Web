@@ -27,6 +27,7 @@ const PAGES = [
   { href: '/prompt-entry', label: 'Build', match: (p) => p === '/prompt-entry' },
   { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
   { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
+  { href: '/deployer', label: 'Deploy', match: (p) => p === '/deployer' || p.startsWith('/deployer/') },
 ];
 
 function PillNav({ pathname }) {

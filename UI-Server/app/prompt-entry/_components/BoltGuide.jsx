@@ -19,9 +19,10 @@
 //    box's top edge and back, works on his laptop, listens to music (♪
 //    notes float over him). The stroll only goes as far as the free edge —
 //    measured up to the last mode tab, so he never walks behind it.
-//  • Click him for another tip. × hides the current bubble. While the
-//    pointer is on the bubble (or on him) it never hides, so you can read
-//    it; explanations stay up long enough to read even after you move on.
+//  • Click him for another tip. × hides the current bubble, and so does
+//    moving the pointer off him (instantly; onto the bubble keeps it). While
+//    the pointer is on the bubble (or on him) it never hides; explanations
+//    of other things stay up long enough to read even after you move on.
 //
 // The 3D stage (boltStage.js, Three.js) loads lazily; without WebGL Bolt
 // simply isn't shown. /settings can turn him off (nothing loads at all),
@@ -29,14 +30,22 @@
 // rebuilds him in his calm mode. Hidden on narrow screens and during the request
 // hand-off animation. Honours prefers-reduced-motion.
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import styles from '../prompt-entry.module.css';
 import { explain } from './boltExplain';
 import { useUserSettings, prefersReducedMotion } from '@/lib/userSettings';
 
 const W = 280; // canvas size (px); he's ~80px tall sitting. His corner is
-const H = 100; // HOME px in from the right; the rest is room to stroll.
+// HOME px in from the right; the rest is room to stroll. 150px tall (not the
+// 100 he needs sitting) so his helmet isn't cut off when he stands up to
+// stroll or wave — same scale and seat line on the box edge, more headroom.
+const H = 150;
+// boltStage's VIEW_TOP / VIEW_BOTTOM (not imported: that would pull Three.js
+// into the page's main bundle — the stage loads lazily).
+const BASE_SCALE = 100 / (2.05 + 0.32); // CSS px per world unit at the original size
+const VIEW_TOP = -0.32 + H / BASE_SCALE;
+const SEAT = Math.floor(VIEW_TOP * BASE_SCALE); // canvas px from its top to the box edge
 const HOME = 56;
 const MAX_STROLL = 150; // px
 const TYPING_PAUSE = 900; // ms after the last keystroke before he speaks
@@ -84,7 +93,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
   const stageRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [dismissed, setDismissed] = useState(null);
+  const [dismissed, setDismissed] = useState([]); // tip ids hidden (× or moving off Bolt)
   const [expired, setExpired] = useState(null);
   const [modeNote, setModeNote] = useState(null);
   const [extra, setExtra] = useState(null);
@@ -105,11 +114,12 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
     setHeld(v);
   };
   // Run `fn` now, or once the pointer has left the bubble.
-  const whenFree = useRef(null);
-  whenFree.current ??= (fn) => {
+  // (A useCallback, not a ref: dev hot-reload refreshes callbacks on every
+  // edit but keeps refs.)
+  const whenFree = useCallback((fn) => {
     const attempt = () => (heldRef.current ? setTimeout(attempt, 400) : fn());
     attempt();
-  };
+  }, []);
   const [activity, setActivity] = useState(null);
 
   // Boot the 3D stage (lazy chunk).
@@ -123,6 +133,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
           stageRef.current = createBoltStage(hostRef.current, {
             reducedMotion: reduced,
             homeFromRight: HOME,
+            viewTop: VIEW_TOP,
             onActivity: setActivity,
             // follow him without re-rendering: click area and music notes
             onFrame: (px) => {
@@ -210,7 +221,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
       // stay up until it's had time to be read (and while you're on it)
       const wait = Math.max(HOVER_LINGER, readTime(showingText) - (Date.now() - lastShownAt));
       clearT = setTimeout(() => {
-        whenFree.current(() => {
+        whenFree(() => {
           if (!showing) return;
           showing = null;
           setHoverTip(null);
@@ -286,7 +297,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
     if (mode === prevMode.current) return undefined;
     prevMode.current = mode;
     const show = setTimeout(() => setModeNote({ id: `mode-${mode}-${Date.now()}`, text: MODE_NOTES[mode] }), 0);
-    const hide = setTimeout(() => whenFree.current(() => setModeNote(null)), 5000);
+    const hide = setTimeout(() => whenFree(() => setModeNote(null)), 5000);
     return () => {
       clearTimeout(show);
       clearTimeout(hide);
@@ -295,15 +306,27 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
 
   // What to say, most important first.
   const hasPrompt = prompt.trim().length > 0;
-  let tip;
-  if (isLoading) tip = { id: 'loading', text: 'Planning your project — this takes a few seconds…' };
-  else if (hoverTip) tip = hoverTip;
-  else if (error) tip = { id: `error-${error}`, text: `Hmm — ${error.charAt(0).toLowerCase()}${error.slice(1)}` };
-  else if (extra) tip = extra;
-  else if (modeNote) tip = modeNote;
-  else if (template && hasPrompt) tip = { id: `tpl-${template.id}-${level}`, text: `Nice pick! The ${template.name} template is filled in — change the details to make it yours.` };
-  else if (!hasPrompt) tip = { id: `hello-${mode}`, text: HELLO[mode] || HELLO.frontend };
-  else tip = { id: `level-${level}`, text: LEVEL_TIPS[level] || `That’s plenty to work with. Press ${shortcut} + Enter, or the arrow, to start.` };
+  // Everything that applies right now, most important first (so moving off
+  // Bolt can silence all of it); the first one shows.
+  const candidates = [];
+  if (isLoading) candidates.push({ id: 'loading', text: 'Planning your project — this takes a few seconds…' });
+  if (hoverTip) candidates.push(hoverTip);
+  if (error) candidates.push({ id: `error-${error}`, text: `Hmm — ${error.charAt(0).toLowerCase()}${error.slice(1)}` });
+  if (extra) candidates.push(extra);
+  if (modeNote) candidates.push(modeNote);
+  if (template && hasPrompt) candidates.push({ id: `tpl-${template.id}-${level}`, text: `Nice pick! The ${template.name} template is filled in — change the details to make it yours.` });
+  else if (!hasPrompt) candidates.push({ id: `hello-${mode}`, text: HELLO[mode] || HELLO.frontend });
+  else candidates.push({ id: `level-${level}`, text: LEVEL_TIPS[level] || `That’s plenty to work with. Press ${shortcut} + Enter, or the arrow, to start.` });
+  const tip = candidates[0];
+
+  // Pointer moves off Bolt (and not onto his bubble): the bubble goes at once,
+  // with everything queued behind it — it comes back only for something new.
+  const leave = (e) => {
+    hold(false);
+    if (e?.relatedTarget instanceof Node && rootRef.current?.contains(e.relatedTarget)) return;
+    setExtra(null);
+    setDismissed((d) => [...new Set([...d, ...candidates.map((c) => c.id)])].slice(-40));
+  };
 
   // A tip hides itself after a while (except "planning…") — never while
   // you're on it, and a few seconds after you leave — and stays hidden once
@@ -317,7 +340,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
     return () => clearTimeout(t);
   }, [tip?.id, held]);
 
-  const speaking = ready && !hidden && tip && dismissed !== tip.id && expired !== tip.id && (!typing || isLoading || !!extra || !!hoverTip);
+  const speaking = ready && !hidden && tip && !dismissed.includes(tip.id) && expired !== tip.id && (!typing || isLoading || !!extra || !!hoverTip);
 
   // Click Bolt: another tip.
   const nextTip = () => {
@@ -326,11 +349,11 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
     const id = `extra-${extraIndex.current}`;
     setExtra({ id, text });
     stageRef.current?.react('nod');
-    setTimeout(() => whenFree.current(() => setExtra((e) => (e?.id === id ? null : e))), 8000);
+    setTimeout(() => whenFree(() => setExtra((e) => (e?.id === id ? null : e))), 8000);
   };
 
   return (
-    <div ref={rootRef} className={styles.bolt} data-hidden={hidden || !ready ? 'true' : undefined} style={{ width: W, height: H }}>
+    <div ref={rootRef} className={styles.bolt} data-hidden={hidden || !ready ? 'true' : undefined} style={{ width: W, height: H, top: -SEAT }}>
       <div ref={hostRef} className={styles.boltCanvas} />
       {activity === 'music' && (
         <span ref={notesRef} className={styles.boltNotes} aria-hidden="true">
@@ -348,9 +371,9 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
           stageRef.current?.setHover(true);
           hold(true);
         }}
-        onMouseLeave={() => {
+        onMouseLeave={(e) => {
           stageRef.current?.setHover(false);
-          hold(false);
+          leave(e);
         }}
         onFocus={() => stageRef.current?.setHover(true)}
         onBlur={() => stageRef.current?.setHover(false)}
@@ -362,7 +385,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
           key={tip.id}
           className={styles.boltBubble}
           onMouseEnter={() => hold(true)}
-          onMouseLeave={() => hold(false)}
+          onMouseLeave={leave}
           // hover explanations follow the mouse, so they aren't announced
           {...(tip === hoverTip ? { 'data-explain': 'true' } : { role: 'status', 'aria-live': 'polite' })}
         >
@@ -372,7 +395,7 @@ function Bolt({ prompt, level, mode, template, isLoading, error, shortcut = 'Ctr
             type="button"
             className={styles.boltClose}
             onClick={() => {
-              setDismissed(tip.id);
+              setDismissed((d) => [...d, tip.id].slice(-40));
               hold(false);
             }}
             aria-label="Hide this tip"

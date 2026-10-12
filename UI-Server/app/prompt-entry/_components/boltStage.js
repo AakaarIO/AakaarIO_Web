@@ -12,6 +12,9 @@
 //   laptop  works on his laptop for a while, looking up at you now and then
 //   music   listens to music: nods and sways to the beat, taps his knees,
 //           legs swinging (the page floats ♪ notes over him)
+//   jacks   (optional) stands up and does jumping jacks on his corner
+//   skate   (optional) rides a skateboard along the box's edge and back,
+//           arms out for balance, leaning into each turn
 // The page tells him what's happening and he reacts — that always wins over
 // the routine (mid-stroll he walks straight back to his corner first):
 //
@@ -29,7 +32,12 @@
 // Options: homeFromRight — where his corner is, in CSS px from the canvas's
 // right edge; onFrame(px) — his x in canvas px every frame (for the click
 // area and notes); onActivity(id | null) — 'stroll' / 'laptop' / 'music' /
-// 'rest' while he's free to do his own thing, null otherwise.
+// 'rest' while he's free to do his own thing, null otherwise; species — which
+// mascot sits there ('robot' = Bolt; Deployer.io uses 'penguin' = Pip);
+// routine — the idle activities in order (default: Bolt's; 'jacks' and
+// 'skate' can be added); viewTop — the top of the view in world units
+// (default VIEW_TOP); raise it, with a taller canvas, for headroom when the
+// mascot stands, jumps or skates.
 //
 // World units: the seat (the box's top edge) is y = 0; the canvas shows
 // [VIEW_BOTTOM, VIEW_TOP], so the caller lines the box edge up with
@@ -40,15 +48,17 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createKit, Mascot, SPECIES } from '@/components/mascots/mascots';
+import { createKit, hopArc, Mascot, SPECIES } from '@/components/mascots/mascots';
 
-const VIEW_TOP = 2.05;
-const VIEW_BOTTOM = -0.32;
+export const VIEW_TOP = 2.05;
+export const VIEW_BOTTOM = -0.32;
 export const SEAT_FRACTION = VIEW_TOP / (VIEW_TOP - VIEW_BOTTOM); // where y = 0 falls, from the top
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createBoltStage(host, { reducedMotion = false, homeFromRight = 56, onFrame, onActivity } = {}) {
+export const DEFAULT_ROUTINE = ['rest', 'stroll', 'laptop', 'rest', 'music'];
+
+export function createBoltStage(host, { reducedMotion = false, homeFromRight = 56, onFrame, onActivity, species = 'robot', routine = DEFAULT_ROUTINE, viewTop = VIEW_TOP } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -80,13 +90,13 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   camera.position.set(0, 1.1, 10);
   camera.lookAt(0, 1.1, 0);
-  camera.top = VIEW_TOP - 1.1;
+  camera.top = viewTop - 1.1;
   camera.bottom = VIEW_BOTTOM - 1.1;
 
   const logoTex = new THREE.TextureLoader().load('/assets/aakaar-mark.png');
   logoTex.colorSpace = THREE.SRGBColorSpace;
   const kit = createKit(logoTex);
-  const bolt = new Mascot(SPECIES.find((s) => s.id === 'robot'), kit, 0);
+  const bolt = new Mascot(SPECIES.find((s) => s.id === species) || SPECIES.find((s) => s.id === 'robot'), kit, 0);
   bolt.groundFn = () => ({ y: 0, tx: 0, tz: 0 });
   // Sitting on the edge, legs hanging over it (placed at home on resize).
   bolt.elev = 0;
@@ -107,8 +117,8 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false);
-    halfW = ((VIEW_TOP - VIEW_BOTTOM) / 2) * (w / h);
-    scale = h / (VIEW_TOP - VIEW_BOTTOM);
+    halfW = ((viewTop - VIEW_BOTTOM) / 2) * (w / h);
+    scale = h / (viewTop - VIEW_BOTTOM);
     camera.left = -halfW;
     camera.right = halfW;
     camera.updateProjectionMatrix();
@@ -132,8 +142,9 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
 
   // The idle routine loops through SEQ; a stroll is skipped when there's
   // no room to walk.
-  const SEQ = ['rest', 'stroll', 'laptop', 'rest', 'music'];
-  const DUR = { rest: [5, 9], laptop: [9, 13], music: [9, 13] }; // a stroll ends when he's back
+  const SEQ = routine.length ? routine : DEFAULT_ROUTINE;
+  const DUR = { rest: [5, 9], laptop: [9, 13], music: [9, 13], jacks: [5, 7] }; // a stroll or a skate ends when he's back
+  const MOVES = new Set(['stroll', 'skate']); // need room along the edge
   let walkMax = 0; // world units he may stroll to the left
   let routineOn = true;
   let seq = 0;
@@ -142,7 +153,7 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
   const next = () => {
     for (let i = 0; i < SEQ.length; i += 1) {
       seq = (seq + 1) % SEQ.length;
-      if (SEQ[seq] !== 'stroll' || walkMax > 0.6) break;
+      if (!MOVES.has(SEQ[seq]) || walkMax > 0.6) break;
     }
     act = start(SEQ[seq]);
   };
@@ -257,6 +268,90 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
     bolt.setExpression(phase === 0 ? 'happy' : phase === 1 ? 'wink' : 'laugh');
   }
 
+  // Jumping jacks on his corner: stand up, then arms and legs out on one
+  // jump, in on the next (same move as the sign-in page's mascots).
+  function jacksFrame() {
+    bolt.t.sit = 0;
+    bolt.t.yaw = 0;
+    bolt.t.headYaw = 0;
+    bolt.t.headPitch = 0;
+    if (act.t < 0.7 || act.t > act.dur - 0.5) {
+      // getting up / catching his breath before sitting down again
+      neutralArms();
+      bolt.setExpression('happy');
+      return;
+    }
+    const t = act.t - 0.7;
+    const open = 0.5 - 0.5 * Math.cos(t * 1.4 * Math.PI * 2);
+    bolt.t.armL = [0.2, 2.45 * open];
+    bolt.t.armR = [0.2, 2.45 * open];
+    bolt.t.spread = open;
+    bolt.t.hop = hopArc(t, 2.8, 0.13);
+    const tired = act.t > act.dur * 0.6;
+    bolt.setExpression(tired ? 'laugh' : 'happy');
+    bolt.t.mouth = tired ? 0.4 : 0.1; // puffing a bit by the end
+  }
+
+  // Skating: board under his feet, out along the edge and back a couple of
+  // times, arms out, leaning into each turn. `free` false = head home now.
+  function skateFrame(dt, free) {
+    act.pt += dt;
+    if (!free && act.phase !== 'sit' && act.phase !== 'back') setPhase(act.phase === 'up' && bolt.c.sit > 0.5 ? 'sit' : 'back');
+    bolt.kick = 0;
+    const riding = act.phase === 'ride' || act.phase === 'back';
+    if (riding || (act.phase === 'up' && bolt.c.sit < 0.3)) bolt.prop = 'skate';
+    switch (act.phase) {
+      case 'up':
+        bolt.t.sit = 0;
+        bolt.t.x = bolt.c.x;
+        bolt.neutralArms();
+        bolt.setExpression('happy');
+        if (act.pt > 0.7 && bolt.c.sit < 0.15) {
+          act.legs = 0;
+          act.toX = homeX - walkMax * rand(0.75, 1);
+          setPhase('ride');
+        }
+        break;
+      case 'ride': {
+        bolt.t.sit = 0;
+        bolt.pace = 1.8;
+        bolt.t.x = act.toX;
+        bolt.t.armL = [0.4, 0.9];
+        bolt.t.armR = [0.4, 0.9];
+        bolt.t.lean = 0.06;
+        bolt.t.headTilt = (act.toX < bolt.c.x ? 1 : -1) * 0.12;
+        bolt.setExpression(act.pt > 0.4 ? 'laugh' : 'happy');
+        if (Math.abs(bolt.c.x - act.toX) < 0.06) {
+          act.legs += 1;
+          if (act.legs >= 3) setPhase('back');
+          else {
+            act.toX = act.toX < homeX - walkMax / 2 ? homeX - rand(0.05, 0.25) : homeX - walkMax * rand(0.7, 1);
+            act.pt = 0.4;
+          }
+        }
+        break;
+      }
+      case 'back':
+        bolt.t.sit = 0;
+        bolt.pace = 1.8;
+        bolt.t.x = homeX;
+        bolt.t.armL = [0.4, 0.9];
+        bolt.t.armR = [0.4, 0.9];
+        bolt.setExpression('smile');
+        if (Math.abs(bolt.c.x - homeX) < 0.04) setPhase('sit');
+        break;
+      default: // 'sit': off the board, back on the corner
+        bolt.pace = 1;
+        bolt.prop = 'none';
+        bolt.t.x = homeX;
+        bolt.t.yaw = -0.18;
+        bolt.t.sit = 1;
+        neutralArms();
+        if (act.pt > 0.9 && free) next();
+        else if (act.pt > 0.9) act = start('rest');
+    }
+  }
+
   const clock = new THREE.Clock();
   let raf = 0;
   const frame = () => {
@@ -271,14 +366,19 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
     bolt.t.headTilt = 0;
     bolt.t.mouth = 0;
     bolt.happy = 0;
+    bolt.t.spread = 0;
+    bolt.t.hop = 0;
+    bolt.t.lean = 0;
 
     const free = state === 'idle' && !gesture && !hover && !focus && !reducedMotion && routineOn;
     act.t += dt;
     bolt.wave = gesture?.id === 'wave' ? 1 : 0;
-    if (act.id !== 'stroll') bolt.t.x = homeX;
+    if (!MOVES.has(act.id)) bolt.t.x = homeX;
 
     if (act.id === 'stroll') {
       strollFrame(dt, now, free);
+    } else if (act.id === 'skate') {
+      skateFrame(dt, free);
     } else if (gesture) {
       gesture.t += dt;
       const g = gesture;
@@ -354,6 +454,9 @@ export function createBoltStage(host, { reducedMotion = false, homeFromRight = 5
       bolt.setExpression('smile');
     } else if (act.id === 'music' && free) {
       musicFrame(now);
+      if (act.t > act.dur) next();
+    } else if (act.id === 'jacks' && free) {
+      jacksFrame();
       if (act.t > act.dur) next();
     } else if (act.id === 'laptop' && free) {
       // his own work: laptop on his lap; looks up at you now and then

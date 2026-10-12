@@ -25,8 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ExternalLink, FileText, Rocket, Undo2 } from 'lucide-react';
-import { projectSlug } from '@/lib/project';
-import { DEPLOY_ENVS, PIPELINE, envUrl } from './Views';
+import { DEPLOY_ENVS } from './Views';
 import styles from '../code.module.css';
 import ide from '../ide.module.css';
 
@@ -193,40 +192,29 @@ export function DatabasePanel({ plan, selected, onSelect, migrated }) {
 // ─── Deploy ─────────────────────────────────────────────────────────
 // The Deploy page's sidebar: where each environment stands, how the run in
 // progress is going, and what was deployed recently.
-export function DeployPanel({ plan, deploy, ready, onDeploy }) {
-  const slug = projectSlug(plan.name);
-  const host = plan.system.infrastructure[0]?.replace(/ \(recommended\)/, '') || 'Aakaar Cloud';
+export function DeployPanel({ deploy, ready, onDeploy }) {
   const running = deploy.status === 'running';
-  const pct = running ? Math.round(((deploy.step + 0.5) / PIPELINE.length) * 100) : deploy.status === 'live' ? 100 : 0;
   return (
     <>
       <Head title="Deploy">
-        <span className={styles.count}>{host}</span>
+        <span className={styles.count}>Deployer.io</span>
       </Head>
       <p className={styles.sideSub}>
-        {!ready ? 'Waiting for the build to finish' : running ? `Deploying to ${deploy.env}…` : deploy.status === 'live' ? `Live on ${deploy.env}` : 'Ready to deploy'}
+        {!ready ? 'Waiting for the build to finish' : running ? `Deploying to ${deploy.env}…` : deploy.status === 'live' ? `Live on ${deploy.env}` : deploy.error ? deploy.error.message : 'Ready to deploy'}
       </p>
-      {(running || deploy.status === 'live') && (
-        <div className={ide.deployRun} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Deploy progress">
-          <div className={ide.deployBar}>
-            <i style={{ width: `${pct}%` }} data-done={deploy.status === 'live' ? 'true' : undefined} />
-          </div>
-          <small>{running ? `Step ${deploy.step + 1} of ${PIPELINE.length} · ${PIPELINE[deploy.step]}` : `All ${PIPELINE.length} steps passed`}</small>
-        </div>
-      )}
 
       <p className={styles.sideLabel}>Environments</p>
       <ul className={ide.envRows}>
         {DEPLOY_ENVS.map((e) => {
-          const live = deploy.history.find((h) => h.env === e.id);
+          const live = deploy.targets[e.id];
           return (
             <li key={e.id} data-live={live ? 'true' : 'false'}>
               <span className={styles.svcDot} data-on={live ? 'true' : 'false'} />
               <div>
                 <b>{e.name}</b>
                 {live ? (
-                  <a href="#" onClick={(ev) => ev.preventDefault()}>
-                    {envUrl(e.id, slug)} <ExternalLink size={10} />
+                  <a href={live.url} target="_blank" rel="noopener noreferrer">
+                    {live.url.replace(/^https?:\/\//, '')} <ExternalLink size={10} />
                   </a>
                 ) : (
                   <small>Not deployed</small>
@@ -244,16 +232,16 @@ export function DeployPanel({ plan, deploy, ready, onDeploy }) {
       {deploy.history.length ? (
         <ul className={styles.deployHistory}>
           {deploy.history.map((h) => (
-            <li key={h.id}>
-              <span className={styles.svcDot} data-on="true" />
+            <li key={h.id} title={h.error?.message || ''}>
+              <span className={styles.svcDot} data-on={h.status === 'LIVE' ? 'true' : 'false'} />
               <b>{h.env}</b>
-              <code>{h.commit}</code>
+              <code>{h.status.toLowerCase()}</code>
               <small>{h.when}</small>
             </li>
           ))}
         </ul>
       ) : (
-        <p className={styles.sideEmpty}>Nothing deployed yet.</p>
+        <p className={styles.sideEmpty}>{deploy.loading ? 'Loading…' : 'Nothing deployed yet.'}</p>
       )}
     </>
   );

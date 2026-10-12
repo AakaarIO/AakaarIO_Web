@@ -35,6 +35,24 @@ GOOGLE_CLIENT_SECRET: str = (getenv('GOOGLE_CLIENT_SECRET') or '').strip()
 GOOGLE_REDIRECT_URI: str = (getenv('GOOGLE_REDIRECT_URI') or 'http://localhost:8000/api/v1/app/user/auth/google/callback').strip()
 FRONTEND_URL: str = (getenv('FRONTEND_URL') or 'http://localhost:8080').strip().rstrip('/')
 
+# Site Host engine (app/sitehost). Hosted sites are served on their own host
+# names, <slug>.<SITEHOST_SITES_DOMAIN>, so untrusted site code runs on a
+# different origin from the API and the app. In production use a domain that
+# is NOT a subdomain of the app's own (a separate registrable domain), so
+# cookies can never be shared with it.
+SITEHOST_DATA_DIR: Path = Path(getenv('SITEHOST_DATA_DIR') or join(ROOT_DIR, 'Database', 'deployments'))
+SITEHOST_SITES_DOMAIN: str = (getenv('SITEHOST_SITES_DOMAIN') or 'localhost').strip().lower().strip('.')
+SITEHOST_SITES_SCHEME: str = (getenv('SITEHOST_SITES_SCHEME') or 'http').strip().lower()
+SITEHOST_SITES_PORT: str = (getenv('SITEHOST_SITES_PORT') if getenv('SITEHOST_SITES_PORT') is not None else '8000').strip()
+SITEHOST_MAX_FILES: int = int(getenv('SITEHOST_MAX_FILES') or 2000)
+SITEHOST_MAX_FILE_MB: int = int(getenv('SITEHOST_MAX_FILE_MB') or 10)
+SITEHOST_MAX_TOTAL_MB: int = int(getenv('SITEHOST_MAX_TOTAL_MB') or 50)
+SITEHOST_KEEP_RELEASES: int = int(getenv('SITEHOST_KEEP_RELEASES') or 10)
+# Running a project's build script runs ITS code with THIS server's privileges.
+# There is no container sandbox yet, so builds are OFF unless explicitly
+# enabled — only do that on a machine where the projects are your own.
+SITEHOST_ALLOW_LOCAL_BUILDS: bool = (getenv('SITEHOST_ALLOW_LOCAL_BUILDS') or '').strip().lower() in ('1', 'true', 'yes')
+
 def _resolve_database_uri() -> str:
     """
     Resolve DATABASE_URI, defaulting to a SQLite file under the project root.

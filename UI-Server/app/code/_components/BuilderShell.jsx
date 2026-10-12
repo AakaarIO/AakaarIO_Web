@@ -124,7 +124,7 @@ export default function BuilderShell({ c, children }) {
             )}
 
             {view === 'database' && <DatabaseView plan={ws.plan} selected={c.table} onSelect={c.onSelectTable} migrated={c.migrated} migrating={c.migrating} onMigrate={c.onMigrate} />}
-            {view === 'deploy' && <DeployView plan={ws.plan} deploy={c.deploy} onDeploy={c.onDeploy} ready={phase === 'ready'} />}
+            {view === 'deploy' && <DeployView deploy={c.deploy} run={c.deployRun} files={c.deployFiles} ready={phase === 'ready'} onDeploy={c.onDeploy} onRollback={c.onRollback} onCancel={c.onCancelDeploy} />}
           </div>
 
           {/* ─── Bottom panel ─── */}
