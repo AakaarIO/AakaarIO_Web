@@ -43,9 +43,6 @@ __pycache__
 .env.production.local
 *.env
 
-# Legacy files
-API.py
-
 # Python-generated files
 __pycache__/
 *.py[cod]
