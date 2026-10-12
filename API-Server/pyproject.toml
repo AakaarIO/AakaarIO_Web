@@ -26,7 +26,9 @@ dependencies = [
     "redis>=5.2",
     "celery[redis]>=5.5",
     "boto3>=1.40",
-    "cryptography>=45",
+    "cryptography>=46.0.0",
+    "dnspython>=2.7.0",
+    "python-dotenv>=1.0.0",
     "httpx>=0.28",
 ]
 

@@ -64,7 +64,7 @@ export function ItemTile({ item, label, height = 96, background, className }) {
     >
       <span
         ref={box}
-        className="flex items-center justify-center w-full overflow-hidden rounded-lg border border-[var(--s-border)] transition-colors group-hover:border-[var(--s-accent)]"
+        className="flex items-center justify-center w-full overflow-hidden rounded-xl border border-[var(--s-border)] transition-[border-color,box-shadow] group-hover:border-[var(--s-accent)] group-hover:shadow-[0_0_0_3px_var(--s-active)]"
         style={{ height, background: background || 'var(--s-raised)' }}
       >
         {width > 0 && <MiniCanvas elements={preview} width={width} height={height - 2} padding={10} />}

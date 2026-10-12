@@ -17,7 +17,9 @@ from app.core.frontend_gen.design_system_reader import VALID_THEMES, describe_th
 from app.core.frontend_gen.gemini_client import call_gemini, stream_gemini
 from app.core.frontend_gen.prompt_builder import build_prompt
 from app.core.llm.provider import TIER_MODELS, ModelTier
-from app.forms.design import CanvasGenRequest, DesignGenRequest, UIGenRequest
+from app.core.frontend_gen.arix_agent import ArixError, run_arix
+from app.core.frontend_gen.arix_page import is_page_request, run_arix_page
+from app.forms.design import ArixRequest, CanvasGenRequest, DesignGenRequest, UIGenRequest
 from app.services.credits import charge, credit_charge
 from app.services.outbox import emit_standalone
 
@@ -65,6 +67,32 @@ async def generate_designs(request: Request, body: DesignGenRequest, current: Cu
         "elements": gemini_gen_code,
         "user": {"uid": current["uid"], "email": current["email"]},
     })
+
+
+# ── ARIX — the canvas's frontend agent (OpenRouter) ──────────────
+# Same guard as every generation route: a verified (non-revoked) session, a
+# per-account rate limit and a credit charge, refunded when Arix fails. The
+# OpenRouter key lives only on this server.
+@designAPI.post("/arix")
+@limiter.limit(GEN_LIMIT, key_func=user_or_ip)
+async def arix_chat(request: Request, body: ArixRequest, current: CurrentUser):
+    if not body.prompt or not body.prompt.strip():
+        return JSONResponse(status_code=400, content={"message": "Tell me what to change."})
+
+    with credit_charge(current["uid"], "design.arix") as billing:
+        try:
+            # "Create a landing page for …" → research the web, plan, build from
+            # the template library. Anything else → edit the current page.
+            if is_page_request(body.prompt) and body.catalog:
+                result = await run_arix_page(body.prompt, body.catalog, body.project)
+            else:
+                result = await run_arix(body.prompt, body.context, body.history, body.state, body.catalog, body.kit)
+        except ArixError as err:
+            # A friendly failure, shown as Arix's reply; nothing on the canvas changes.
+            billing.refund()
+            return JSONResponse(status_code=200, content={"message": str(err), "elements": [], "add": [], "remove": [], "actions": []})
+    _generated(current, "arix", True)
+    return JSONResponse(status_code=200, content=result)
 
 
 # ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────────────

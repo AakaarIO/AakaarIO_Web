@@ -29,6 +29,7 @@ COSTS: dict[str, int] = {
     "design.generate": 2,
     "design.generate_ui": 5,
     "design.generate_jsx": 5,
+    "design.arix": 1,
     "backend.generate": 10,
     "generate_full": 15,
     "deploy": 25,

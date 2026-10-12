@@ -59,6 +59,15 @@
   outline-offset: 1px;
 }
 
+/* A text field inside a <label> wrapper (search boxes, the URL importer,
+   notes) already shows focus on the wrapper's border, so the field's own
+   outline would draw a second box inside it. Checkboxes, radios, colour
+   pickers and sliders keep their outline — it's their only focus cue. */
+.root label > input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):focus-visible,
+.root label > textarea:focus-visible {
+  outline: none;
+}
+
 /* Thin, theme-coloured scrollbars inside panels */
 .scroll {
   scrollbar-width: thin;
@@ -98,6 +107,9 @@
   /* Right edge the centred bars stop at; widened when Pro's floating Design
      panel is open (width set inline as --chrome-design-w). */
   --chrome-right: var(--chrome-gap);
+  /* Arix's corner at the right end of the bottom-bar line (strip width +
+     a gap); the bottom bar and page strip end before it. */
+  --chrome-arix: 272px;
 }
 @media (min-width: 768px) {
   .stage {
@@ -121,6 +133,78 @@
   pointer-events: auto;
 }
 
+/* Rail: one premium monochrome look. Icons and labels sit in a soft
+   neutral tone; hover brightens them and lifts the icon on a faint tile;
+   the open panel's tab lights up in the brand colour — a softly glowing
+   tile, a semibold label and a short accent bar on the rail's left edge. */
+.railItem {
+  color: var(--s-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  transition: color 0.2s ease;
+}
+.railItem:hover {
+  color: var(--s-text);
+}
+.railIcon {
+  color: inherit;
+  opacity: 0.82;
+  transition: background-color 0.25s ease, color 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.railItem:hover .railIcon {
+  opacity: 1;
+  background: var(--s-hover);
+  transform: translateY(-1px);
+}
+.railItem:hover .railIcon svg {
+  animation: railPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.railItem:focus-visible {
+  outline: none;
+}
+.railItem:focus-visible .railIcon {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--s-accent);
+}
+
+/* open panel */
+.railItemActive,
+.railItemActive:hover {
+  color: var(--s-text);
+  font-weight: 600;
+}
+.railItemActive::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 22px;
+  margin-top: -18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--s-accent);
+  box-shadow: 0 0 10px var(--s-accent);
+}
+.railIcon.railIconActive,
+.railItem:hover .railIcon.railIconActive {
+  opacity: 1;
+  color: var(--s-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--s-accent) 20%, transparent), color-mix(in srgb, var(--s-accent) 10%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s-accent) 32%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--s-accent) 70%, transparent);
+  transform: none;
+}
+@keyframes railPop {
+  0% { transform: scale(1) rotate(0); }
+  45% { transform: scale(1.1) rotate(-4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .railIcon { transition: none; }
+  .railItem:hover .railIcon { transform: none; }
+  .railItem:hover .railIcon svg { animation: none; }
+}
+
 /* Hide rail labels on small screens — icons + tooltips only. */
 .railLabel {
   display: none;
@@ -128,5 +212,42 @@
 @media (min-width: 768px) {
   .railLabel {
     display: block;
+  }
+}
+
+/* AakaarIO logo in the top bar: the "i" dot hops every few seconds (a
+   small hop, then rest) and bounces higher on hover / focus. The mark
+   tilts slightly on hover, like the landing page's footer logo. */
+.brandMark :global(.ft-mark) {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease;
+}
+.brandMark :global(.ft-dot) {
+  transform-origin: center;
+  animation: brandDotIdle 4.2s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s infinite;
+}
+.brandMark:hover :global(.ft-mark),
+.brandMark:focus-visible :global(.ft-mark) {
+  transform: translateY(-3%) rotate(-6deg);
+  filter: drop-shadow(0 0 8px rgba(var(--c-main-rgb, 255, 107, 0), 0.55));
+}
+.brandMark:hover :global(.ft-dot),
+.brandMark:focus-visible :global(.ft-dot) {
+  animation: brandDotBounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes brandDotIdle {
+  0%, 78%, 100% { transform: translateY(0); }
+  84% { transform: translateY(-26%) scale(1.06); }
+  91% { transform: translateY(4%) scale(0.97, 1.03); }
+}
+@keyframes brandDotBounce {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-38%) scale(1.08); }
+  65% { transform: translateY(6%) scale(0.96, 1.04); }
+  100% { transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brandMark :global(.ft-dot),
+  .brandMark:hover :global(.ft-dot) {
+    animation: none;
   }
 }

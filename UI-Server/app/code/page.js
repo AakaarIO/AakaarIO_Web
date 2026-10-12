@@ -59,8 +59,8 @@ import StatusBar from './_components/StatusBar';
 import Terminal from './_components/Terminal';
 import Toasts from './_components/Toasts';
 import TopBar from './_components/TopBar';
-import { DatabaseView, DeployView, PIPELINE, pipelineStep } from './_components/Views';
-import { apiFetch } from '@/lib/auth';
+import { DatabaseView } from './_components/Views';
+import DeploymentWorkspace from '../deployments/DeploymentWorkspace';
 import { FileIcon } from './_components/icons';
 import styles from './code.module.css';
 import ide from './ide.module.css';
@@ -204,6 +204,7 @@ export default function CodePage() {
   const [services, setServices] = useState([]);
   const [migrated, setMigrated] = useState(false);
   const [migrating, setMigrating] = useState(false);
+  const [deployRequest, setDeployRequest] = useState(null);
   const [deploy, setDeploy] = useState({ status: 'idle', step: 0, env: null, history: [] });
   const [messages, setMessages] = useState([]);
   const [asking, setAsking] = useState(false);
@@ -233,6 +234,16 @@ export default function CodePage() {
   const [searchSeed, setSearchSeed] = useState(null);
   const [edCmd, setEdCmd] = useState(null); // a command for the focused editor pane
   const [savePending, setSavePending] = useState(false);
+
+  // The dedicated Deployer.IO entry route opens this exact Builder workspace.
+  // Read the query on the client so the static export remains deployable.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') !== 'deploy') return;
+    setMode('builder');
+    setView('deploy');
+    setRail('deploy');
+    setBottomTab('log');
+  }, []);
 
   const full = editorFull && view === 'code' && phase !== 'architecture';
 
@@ -535,7 +546,7 @@ export default function CodePage() {
       setCommits(saved0.commits || []);
       setEnv(saved0.env || w.env);
       setMigrated(!!saved0.migrated);
-      setDeploy((d) => ({ ...d, history: saved0.deploys || [] }));
+      // Deployment state is loaded from the authenticated API, never local history.
       setAgentState(Object.fromEntries(w.agents.map((a) => [a.id, 'done'])));
       setPhase('ready');
       // Pick the first tab from the SAVED session: the fresh workspace may
@@ -746,59 +757,9 @@ export default function CodePage() {
     addLog('database', 'migrated', `${ws.plan.dev.entities.length} tables`);
   };
 
-  // Agent 5 (Deploy) for real: the workspace files go to the API, which
-  // bundles them (Agent 4 — Connect) and ships them to AWS. Progress is the
-  // server's own step list, polled until the app is live (or the bundle is
-  // ready, when this server has no AWS configured).
-  const runDeploy = async (envId) => {
+  const runDeploy = (envId) => {
     setView('deploy');
-    const head = commits[0]?.id || hash();
-    setDeploy((d) => ({ ...d, status: 'running', step: 0, env: envId, error: null }));
-    let dep;
-    try {
-      const res = await apiFetch('/api/v1/app/deploy', {
-        method: 'POST',
-        body: {
-          project_id: `${ws.slug}-${envId}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 64),
-          app_name: envId === 'production' ? ws.plan.name : `${ws.plan.name} ${envId}`,
-          files: Object.entries(contents).map(([path, content]) => ({ path, content })),
-        },
-      });
-      dep = res.deployment;
-      (res.connect_notes || []).forEach((n) => addLog('connect', 'wired', n));
-    } catch (e) {
-      setDeploy((d) => ({ ...d, status: 'idle', error: e.message }));
-      toast(e.message, 'error');
-      return;
-    }
-
-    for (;;) {
-      if (!alive.current) return;
-      await sleep(2000);
-      try {
-        dep = await apiFetch(`/api/v1/app/deploy/${dep.id}`);
-      } catch {
-        continue; // transient: keep polling
-      }
-      setDeploy((d) => ({ ...d, step: pipelineStep(dep.steps) }));
-      if (!['PENDING', 'BUILDING', 'DEPLOYING'].includes(dep.status)) break;
-    }
-
-    if (dep.status === 'FAILED') {
-      setDeploy((d) => ({ ...d, status: 'idle', error: dep.error }));
-      addLog('deploy', 'failed', dep.error || 'deployment failed');
-      toast(dep.error || 'Deployment failed', 'error');
-      return;
-    }
-    const bundled = dep.status === 'BUNDLED';
-    setDeploy((d) => ({
-      ...d,
-      status: 'live',
-      step: PIPELINE.length,
-      history: [{ id: dep.id, env: envId, commit: head, when: now(), url: dep.url, bundled }, ...d.history.filter((h) => h.env !== envId)],
-    }));
-    addLog('deploy', bundled ? 'bundled' : 'live', bundled ? `${envId} · bundle ready (AWS not configured)` : `${envId} · ${dep.url}`);
-    toast(bundled ? 'Bundle ready — this server has no AWS account configured yet' : `Deployed to ${envId}`);
+    setDeployRequest({ name: envId, requestedAt: Date.now() });
   };
 
   // ─── Terminal ─────────────────────────────────────────────────────
@@ -1312,6 +1273,7 @@ export default function CodePage() {
           onMigrate: migrate,
           deploy,
           onDeploy: runDeploy,
+          deploymentNode: <DeploymentWorkspace embedded workspaceFiles={contents} workspaceName={ws.plan.name} requestedEnvironment={deployRequest} onState={setDeploy} />,
           bottomOpen,
           bottomTab,
           onBottomTab: showBottom,
@@ -1642,7 +1604,7 @@ export default function CodePage() {
             })()}
             {view === 'deploy' && (
               <div className={ide.viewPad}>
-                <DeployView plan={ws.plan} deploy={deploy} onDeploy={runDeploy} ready={phase === 'ready'} />
+                <DeploymentWorkspace embedded workspaceFiles={contents} workspaceName={ws.plan.name} requestedEnvironment={deployRequest} onState={setDeploy} />
               </div>
             )}
           </div>

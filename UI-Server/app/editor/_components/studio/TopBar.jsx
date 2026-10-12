@@ -1,14 +1,13 @@
 'use client';
 
-// Floating pill navigation: Home · File · Resize · Editing ▾ · undo/redo ·
+// Floating pill navigation: AakaarIO logo (home) · File · Resize · Editing ▾ · undo/redo ·
 // saved · title … people · Present · Continue to Code · Share. It floats
 // over the canvas (see .stage in studio.module.css) and takes its colours
 // from the editor theme tokens, so light and dark both work; the brand
-// colour shows up in the Home mark and the Share button.
+// colour shows up in the logo and the Share button.
 
 import React, { useState } from 'react';
 import {
-  Home,
   Undo2,
   Redo2,
   Cloud,
@@ -31,6 +30,7 @@ import {
   Laptop,
   Users,
 } from 'lucide-react';
+import { LogoMark } from '@/components/landing/sections/Footer';
 import { Menu, DropdownLabel, cx } from './ui';
 import styles from './studio.module.css';
 import { useEditorActions } from './actions';
@@ -56,6 +56,8 @@ export function TopBar() {
     { divider: true },
     { label: 'Download code (.zip)', description: 'React + Tailwind, one file per frame', icon: <Download size={16} />, onClick: a.handleExportCode },
     { label: 'Continue to Code', icon: <ArrowRight size={16} />, onClick: a.continueToCode },
+    { label: 'Deploy HTML preview', description: 'Prepare this canvas export for a verified release', icon: <Cloud size={16} />, onClick: a.prepareDeployment },
+    { label: 'Deployment dashboard', icon: <Monitor size={16} />, onClick: () => a.router.push('/deployments') },
     { divider: true },
     { heading: 'View' },
     { label: a.theme === 'dark' ? 'Light theme' : 'Dark theme', icon: a.theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />, onClick: a.toggleTheme },
@@ -98,13 +100,17 @@ export function TopBar() {
       className={cx('absolute z-[60] flex items-center gap-0.5 px-2 rounded-full overflow-x-auto', styles.pill, styles.hscroll)}
       style={{ top: 'var(--chrome-gap)', left: 'var(--chrome-gap)', right: 'var(--chrome-gap)', height: 'var(--chrome-top-h)' }}
     >
+      {/* The AakaarIO "A" mark — its "i" dot hops now and then, and bounces on hover. Goes home. */}
       <button
-        className="flex items-center justify-center w-9 h-9 mr-1 rounded-full shrink-0 text-white transition-opacity hover:opacity-90"
-        style={{ background: 'linear-gradient(135deg, var(--c-light, #ffb26b), var(--c-main, #ff6b00) 55%, var(--c-dark, #9a3412))' }}
-        title="Home"
+        type="button"
+        className={cx('flex items-center justify-center w-9 h-9 mr-1 rounded-full shrink-0 hover:bg-[var(--s-hover)]', styles.brandMark)}
+        title="AakaarIO home"
+        aria-label="AakaarIO home"
         onClick={() => a.router.push('/')}
       >
-        <Home size={18} />
+        <span className="text-[26px] leading-none flex">
+          <LogoMark />
+        </span>
       </button>
       <Menu trigger={({ toggle }) => <button className={barButton} onClick={toggle}>File</button>} items={fileItems} width={280} />
       <Menu trigger={({ toggle }) => <button className={barButton} onClick={toggle}>Resize</button>} items={resizeItems} width={260} />

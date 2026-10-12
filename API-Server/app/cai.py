@@ -7,13 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
+from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.deployer.models  # noqa: F401 - single-host deployer tables (deploy_*)
 import app.models.integration  # noqa: F401 - registers the outbox table
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 from app.core.config import (
-    CORS_ORIGINS, IS_PRODUCTION, TRUSTED_HOSTS, limiter, rate_limit_handler,
+    CORS_ORIGINS, IS_PRODUCTION, SECRET_KEY, TRUSTED_HOSTS, limiter, rate_limit_handler,
 )
 from app.models import engine
 
@@ -40,6 +42,7 @@ from app.api.backend import backendAPI  # noqa: E402
 from app.api.billing import billingAPI  # noqa: E402
 from app.api.blueprint import blueprintAPI  # noqa: E402
 from app.api.deploy import deployAPI  # noqa: E402
+from app.api.deployments import deploymentAPI  # noqa: E402
 from app.api.design import designAPI  # noqa: E402
 from app.api.generate_full import generateFullAPI  # noqa: E402
 from app.api.orion import orionAPI  # noqa: E402
@@ -53,8 +56,17 @@ app: FastAPI = FastAPI(
     openapi_url=None if IS_PRODUCTION else "/openapi.json",
 )
 
-# Security middleware. (The SessionMiddleware that used to sit here signed
-# cookies with SECRET_KEY but nothing ever read request.session; removed.)
+# Security middleware. The signed session cookie carries only the OAuth
+# `state` between /auth/google and its callback (CSRF protection for Google
+# sign-in); sessions themselves are bearer tokens.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SECRET_KEY,
+    session_cookie="aakaario_oauth",
+    max_age=600,
+    same_site="lax",
+    https_only=IS_PRODUCTION,
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,          # explicit list from env, never "*"
@@ -118,5 +130,6 @@ app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
 app.include_router(deployAPI)
+app.include_router(deploymentAPI)
 app.include_router(orionAPI)
 app.include_router(billingAPI)

@@ -1,10 +1,11 @@
 import logging
 from datetime import date, datetime, timedelta, timezone
+from secrets import token_urlsafe
 from typing import Annotated
 from uuid import uuid4
 
 from fastapi import BackgroundTasks, Form, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from passlib.hash import pbkdf2_sha256 as secure_password
 from pyotp import random_base32
 
@@ -14,6 +15,7 @@ from app.core.auth import (
 from app.core.config import limiter
 from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
+from app.core import google_oauth
 from app.core.jwt_utilities import generate_token
 from app.forms.user import (
     OtpRequest, OtpVerify, PasswordChange, PasswordReset, TotpCode,
@@ -171,6 +173,73 @@ def logout_all(current: CurrentUser, session: SessionDep):
     session.add(user)
     session.commit()
     return {"message": "Signed out of all sessions"}
+
+
+# ── Continue with Google (OAuth 2.0) ───────────────────────────────────────
+# See app/core/google_oauth.py for the flow (state check, verified email only).
+# Errors bounce back to the login page as ?error=<code>; success lands on
+# /auth/callback#token=… (a fragment, so the token never reaches server logs).
+@userAPI.get('/auth/google')
+@limiter.limit("10/minute")
+def google_login(request: Request):
+    if not google_oauth.is_configured():
+        return RedirectResponse(google_oauth.frontend('/login?error=google_not_configured'), status_code=302)
+    return RedirectResponse(google_oauth.authorization_url(request.session), status_code=302)
+
+
+@userAPI.get('/auth/google/callback')
+@limiter.limit("10/minute")
+async def google_callback(request: Request, session: SessionDep, code: str | None = None,
+                          state: str | None = None, error: str | None = None):
+    def back(err: str) -> RedirectResponse:
+        return RedirectResponse(google_oauth.frontend(f'/login?error={err}'), status_code=302)
+
+    if error:  # the user cancelled on Google's screen, or Google refused
+        request.session.pop(google_oauth.STATE_KEY, None)
+        return back('google_cancelled')
+    try:
+        google_oauth.check_state(request.session, state)
+        if not code:
+            return back('google_exchange')
+        profile = await google_oauth.fetch_profile(code)
+    except google_oauth.OAuthError as err:
+        return back(err.code)
+
+    # Find the account by its (verified) Google email, or create one. New
+    # accounts get a random, unusable password: they sign in with Google.
+    email = normalise_email(profile['email'])
+    user: User | None = get_user(email, session)
+    created = False
+    if user is None:
+        user = User(
+            uid=uuid4(),
+            fullname=profile['name'],
+            email=email,
+            twoFA_secret=random_base32(),
+            password=secure_password.hash(token_urlsafe(32)),
+            email_verified=True,  # Google verified it
+        )
+        session.add(user)
+        # Same as password signup: the account reaches the CRM as a lead.
+        emit(session, "user.registered", tenant_key=str(user.uid), subject=("user", str(user.uid)),
+             payload={"email": user.email, "fullname": user.fullname, "plan": user.plan,
+                      "credits": user.credits, "provider": "google"})
+        stats, _msg = register_user(user, session)
+        if stats != 200:
+            return back('google_account')
+        created = True
+    else:
+        locked = _aware(user.locked_until)
+        if locked and locked > _now():
+            return back('account_locked')
+        if user.is_2FA_enabled:
+            # Google proves the email, not the second factor the owner turned on.
+            return back('google_2fa_required')
+
+    return RedirectResponse(
+        google_oauth.frontend(f"/auth/callback#token={_issue_token(user)}&uid={user.uid}&new={'1' if created else '0'}"),
+        status_code=302,
+    )
 
 
 # ── two-factor ─────────────────────────────────────────────────────────────

@@ -38,6 +38,7 @@ import TargetCursor from './_components/TargetCursor';
 import RequestHandoff, { requestChips } from './_components/RequestHandoff';
 import HeroWordmark from './_components/HeroWordmark';
 import ShellGlyphs from './_components/ShellGlyphs';
+import BoltGuide from './_components/BoltGuide';
 import RotatingLede from './_components/RotatingLede';
 import { IDEAS, LEDES, MODES, NICHES, TEMPLATES, detectSections } from './_components/data';
 import {
@@ -489,6 +490,17 @@ export default function PromptEntry() {
                 data-invalid={error ? 'true' : 'false'}
                 data-handoff={handoffChips ? 'true' : undefined}
               >
+                {/* Bolt, the robot guide, sitting on the box's top-right corner. */}
+                <BoltGuide
+                  prompt={prompt}
+                  level={level}
+                  mode={mode}
+                  template={template}
+                  isLoading={isLoading}
+                  error={error}
+                  shortcut={shortcut}
+                  hidden={!!handoffChips}
+                />
                 <label htmlFor="describe" className={styles.composerLabel}>
                   Describe More
                 </label>

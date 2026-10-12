@@ -78,6 +78,20 @@ ACCESS_TOKEN_TTL_MINUTES: int = _env_int("ACCESS_TOKEN_TTL_MINUTES", 60 * 12)
 
 GEMINI_API_KEY: str = _env("GEMINI_API_KEY")
 
+# Arix, the editor's frontend agent, runs on OpenRouter. The key stays on the
+# server (never in the browser bundle — the UI is a static export, so any
+# NEXT_PUBLIC_* value would ship to every visitor).
+OPENROUTER_API_KEY: str = _env('OPENROUTER_API_KEY')
+ARIX_MODEL: str = _env('ARIX_MODEL', 'cohere/north-mini-code:free')
+
+# "Continue with Google" (OAuth 2.0 authorization-code flow). Create a Web
+# OAuth client in Google Cloud Console and add GOOGLE_REDIRECT_URI to its
+# "Authorized redirect URIs". FRONTEND_URL is where users land afterwards.
+GOOGLE_CLIENT_ID: str = _env('GOOGLE_CLIENT_ID')
+GOOGLE_CLIENT_SECRET: str = _env('GOOGLE_CLIENT_SECRET')
+GOOGLE_REDIRECT_URI: str = _env('GOOGLE_REDIRECT_URI', 'http://localhost:8080/api/v1/app/user/auth/google/callback')
+FRONTEND_URL: str = _env('FRONTEND_URL', 'http://localhost:8080').rstrip('/')
+
 
 # ── database ───────────────────────────────────────────────────────────────
 def _resolve_database_uri() -> str:

@@ -117,8 +117,17 @@ def job_detail(job_id: str, current: CurrentUser):
 def agent_status():
     """Which agents are wired and reachable."""
     from app.agents.boss.agent_dispatcher import _runners
-    from app.agents.deploy.engine import deploy_configured
+    from datetime import timedelta
 
+    from app.agents.deploy.engine import deploy_configured
+    from app.deployer.models import WorkerHeartbeat, now
+    from app.deployer.settings import Settings
+
+    docker_settings = Settings.load()
+    with Session(engine) as session:
+        worker = session.get(WorkerHeartbeat, "docker")
+        docker_ready = bool(docker_settings.enabled and docker_settings.domain
+                            and worker and worker.checked_at > now() - timedelta(seconds=90))
     return JSONResponse(status_code=200, content={
         "status": "ok",
         "agents": {
@@ -127,9 +136,15 @@ def agent_status():
             "2_backend": {"ready": 2 in _runners, "role": "API + data layer"},
             "3_frontend": {"ready": 3 in _runners, "role": "UI layer"},
             "4_connect": {"ready": True, "role": "assembles FE + BE into one deployable bundle"},
-            "5_deploy": {"ready": deploy_configured(), "role": "AWS: ECR + ECS Fargate + ALB + Route 53 + ACM",
+            "5_deploy": {"ready": deploy_configured() or docker_ready,
+                         "providers": {
+                             "aws": {"ready": deploy_configured(), "endpoint": "/api/v1/app/deploy",
+                                     "role": "ECR + ECS Fargate + ALB + Route 53 + ACM (scales out)"},
+                             "docker": {"ready": docker_ready, "endpoint": "/api/v1/app/deployer",
+                                        "role": "single sandboxed (gVisor) host; one worker"},
+                         },
                          "in_pipeline": INCLUDE_DEPLOY},
-            "6_maintenance": {"ready": True, "role": "health monitoring + Orion CRM (premium)"},
+            "6_maintenance": {"ready": True, "role": "health monitoring + Orion CRM (ORION plans)"},
         },
         "quality_gate": {
             "blueprint_checks": ["Completeness", "Consistency", "Feasibility", "FormatValidity"],

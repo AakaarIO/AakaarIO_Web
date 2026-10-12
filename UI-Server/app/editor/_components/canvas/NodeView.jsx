@@ -11,6 +11,7 @@ import { Lock } from 'lucide-react';
 import { playPresetAnimation } from '../../_lib/effects';
 import { elementInlineStyle, textAlignOf } from '../../_lib/elementStyle';
 import { useEditorStoreApi } from '../../_store/editorStore';
+import { prefersReducedMotion } from '@/lib/userSettings';
 
 export const EDITABLE_TYPES = new Set(['text', 'button', 'logo', 'input']);
 
@@ -108,7 +109,8 @@ export const NodeView = React.memo(function NodeView({ element, index, isSelecte
   // "On load" trigger: play once when this element enters the canvas
   // (first mount — including switching back to the page it lives on).
   useEffect(() => {
-    if (animation?.trigger === 'load' && animation.preset && animation.preset !== 'none') {
+    const reduced = prefersReducedMotion(); // system setting or /settings
+    if (!reduced && animation?.trigger === 'load' && animation.preset && animation.preset !== 'none') {
       playPresetAnimation(contentRef.current, animation.preset, animation);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
