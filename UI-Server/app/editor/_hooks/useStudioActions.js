@@ -48,7 +48,7 @@ export function useStudioActions(ctx) {
     pages, activePageId, switchPage, addPage, renamePage, deletePage,
     messages, input, setInput, handleSendMessage, isTyping, scrollRef,
     presence, setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal,
-    handleExportCode, continueToCode,
+    handleExportCode, prepareDeployment, continueToCode,
   } = ctx;
 
   const ui = useStore(store, (s) => s.ui);
@@ -498,7 +498,7 @@ export function useStudioActions(ctx) {
       setUI, flyoutView: ui.flyoutView, pagesOpen: ui.pagesOpen,
       openView: (view) => setUI({ flyoutOpen: true, flyoutView: ui.flyoutView === view ? null : view }),
       undo, redo, canUndo: history.length > 0, canRedo,
-      setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal, handleExportCode, continueToCode,
+      setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal, handleExportCode, prepareDeployment, continueToCode,
       // Publish this page's design: the same standalone index.html as
       // "Download code", handed to Deployer.io to review and deploy.
       deployCanvas: () => {

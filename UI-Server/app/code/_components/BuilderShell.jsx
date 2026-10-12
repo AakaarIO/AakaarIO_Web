@@ -79,8 +79,8 @@ export default function BuilderShell({ c, children }) {
               {crumb}
             </p>
             <span className={styles.activeBadge}>
-              <span className={phase === 'ready' ? styles.dotOk : styles.pulse} />
-              {phase === 'ready' ? 'BUILD READY' : 'AGENTS ACTIVE'}
+              <span className={(view === 'deploy' ? c.deploy.status === 'live' : phase === 'ready') ? styles.dotOk : styles.pulse} />
+              {view === 'deploy' ? (c.deploy.status === 'idle' ? 'NO RELEASE YET' : c.deploy.status.toUpperCase()) : phase === 'ready' ? 'BUILD READY' : 'AGENTS ACTIVE'}
             </span>
           </div>
 

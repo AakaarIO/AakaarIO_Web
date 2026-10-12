@@ -326,7 +326,7 @@ const {
 
 
 
-  const { handleExportCode } = useExportCode({ store, setIsSubmitting, elements, setCopied });
+  const { handleExportCode, prepareDeployment } = useExportCode({ store, setIsSubmitting, elements, setCopied });
 
   // The Canva-style chrome's state and actions (studio/actions.js).
   const studio = useStudioActions({
@@ -338,7 +338,11 @@ const {
     pages, activePageId, switchPage, addPage, renamePage, deletePage,
     messages, input, setInput, handleSendMessage, isTyping, scrollRef,
     presence, setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal,
-    handleExportCode, continueToCode,
+    handleExportCode, prepareDeployment, continueToCode,
+  });
+  // Keep Arix's handle on the editor current (see actionsRef above).
+  useEffect(() => {
+    actionsRef.current = { ...studio.actions, historyLength: history.length };
   });
   // Keep Arix's handle on the editor current (see actionsRef above).
   useEffect(() => {

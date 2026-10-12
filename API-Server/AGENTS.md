@@ -1,5 +1,15 @@
 # Aakaario Agent Pipeline
 
+## Deployment engine update
+
+The explicit deployment API and separate worker are now implemented in
+`app/deployer/` and `app/api/deployments.py`; see `../docs/deployer.md` for the
+architecture, security model, provider setup and remaining limitations.
+The older phase notes below describe the generation pipeline. Its automatic
+Agent 4 stage remains disabled: generation uses a placeholder owner and must not
+publish applications without the authenticated ownership contract. Authorized
+clients use `/api/v1/app/deployer`; readiness comes from the provider heartbeat.
+
 Four agents are wired and working. The Deploy Agent (Agent 4) is deliberately
 out of scope for this phase.
 

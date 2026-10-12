@@ -238,6 +238,16 @@ export default function CodePage() {
   const [edCmd, setEdCmd] = useState(null); // a command for the focused editor pane
   const [savePending, setSavePending] = useState(false);
 
+  // ?view=deploy (the Deployer entry route) opens this Builder straight on the
+  // Deploy tab. Read on the client so the static export stays deployable.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') !== 'deploy') return;
+    setMode('builder');
+    setView('deploy');
+    setRail('deploy');
+    setBottomTab('log');
+  }, []);
+
   const full = editorFull && view === 'code' && phase !== 'architecture';
 
   // `alive` stops the generation on leaving; `started` keeps React's dev
