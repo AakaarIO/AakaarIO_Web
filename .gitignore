@@ -73,3 +73,6 @@ API-Server/artifacts/
 # Next.js build cache
 .next/
 .gstack/
+
+# Site Host runtime data: uploaded sources, built releases, logs (SITEHOST_DATA_DIR)
+API-Server/Database/deployments/
