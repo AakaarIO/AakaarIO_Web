@@ -4,6 +4,7 @@
 .page {
   --side-w: 280px;
   --rail-w: 320px;
+  --miso-room: 130px; /* above the side panels: room for Bolt and Miso to stand, jump and skate */
   --ok: var(--c-signal, #3ddc97);
   --warn: #f5c451;
   --bad: #ff6369;
@@ -2170,6 +2171,72 @@ button.metric:hover {
   .rail {
     height: calc(100vh / 0.75 - var(--header-h) - 24px);
   }
+  /* Bolt and Miso sit on the panels' top edges: room above, nothing clipped */
+  .side {
+    z-index: 2; /* Bolt's speech bubble opens over the content */
+    top: calc(var(--header-h) + var(--miso-room));
+    margin-top: var(--miso-room);
+    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    overflow: visible;
+  }
+  .rail {
+    top: calc(var(--header-h) + var(--miso-room));
+    margin-top: var(--miso-room);
+    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    overflow: visible;
+  }
+}
+
+/* Bolt (robot, Projects panel) and Miso (cat, Monitoring panel) —
+   MisoGuide.jsx, Bolt's styles. On the left panel the bubble opens to the
+   right, over the content, instead of off the screen's left edge. Desktop only. */
+.askRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.askMain,
+.askAlt {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.askMain {
+  border-color: transparent;
+  background: rgb(var(--accent-rgb));
+  color: #000;
+}
+.askAlt {
+  background: transparent;
+  color: var(--c-muted);
+}
+.askAlt:hover {
+  color: var(--c-ink-strong);
+}
+.panelMascot .bubbleRight {
+  right: auto;
+  left: calc(100% - 16px);
+  bottom: 40px;
+  border-radius: 14px 14px 14px 4px;
+}
+.panelMascot .bubbleRight::after {
+  right: auto;
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--c-line-strong);
+  border-left: 1px solid var(--c-line-strong);
+}
+@media (max-width: 1023px) {
+  .panelMascot {
+    display: none;
+  }
 }
 
 /* below 1024px there's no zoom: the component panel goes under the content */
@@ -2574,6 +2641,237 @@ button.metric:hover {
 }
 @media (max-width: 980px) {
   .widgetGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Bolt & Miso tasks (Crew.jsx) ── */
+.taskStatus {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: rgb(var(--accent-rgb));
+}
+.taskStatus[data-tone='ok'] {
+  border-color: rgba(70, 200, 140, 0.45);
+  color: var(--ok);
+}
+.taskStatus[data-tone='warn'] {
+  border-color: rgba(245, 196, 81, 0.45);
+  color: var(--warn);
+}
+.taskStatus[data-tone='bad'] {
+  border-color: rgba(255, 99, 105, 0.45);
+  color: var(--bad-ink);
+}
+.crewRoles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.crewRole {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.crewRole b {
+  font-size: 13px;
+  color: var(--c-ink-strong);
+}
+.crewRole small {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-muted);
+}
+.crewRole[data-agent='bolt'] {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.taskList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.taskList li {
+  border-bottom: 1px solid var(--c-line);
+}
+.taskList li:last-child {
+  border-bottom: 0;
+}
+.taskList button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.taskList button span.grow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.taskList b {
+  font-size: 13px;
+  color: var(--c-ink-strong);
+}
+.taskList small {
+  font-size: 12px;
+  color: var(--c-muted);
+}
+.checkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.checkList li {
+  display: grid;
+  grid-template-columns: 16px auto auto 1fr;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.checkList li > svg {
+  align-self: center;
+}
+.checkList b {
+  font-weight: 600;
+  color: var(--c-ink-strong);
+}
+.checkList small {
+  min-width: 0;
+  color: var(--c-muted);
+  overflow-wrap: anywhere;
+}
+.gateLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+.gateLine[data-status='passed'],
+.gateLine[data-status='recovered'] {
+  color: var(--ok);
+}
+.gateLine[data-status='failed'],
+.gateLine[data-status='still_failing'] {
+  color: var(--bad-ink);
+}
+.gateLine[data-status='pending'] {
+  color: var(--warn);
+}
+.thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.thread li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 88%;
+  padding: 10px 13px;
+  border: 1px solid var(--c-line);
+  border-radius: 14px 14px 14px 4px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.thread li[data-agent='bolt'] {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}
+.thread li[data-agent='miso'] {
+  border-color: rgba(242, 178, 122, 0.4);
+}
+.thread li[data-agent='user'] {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+}
+.thread p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--c-ink);
+}
+.threadWho {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--accent-rgb));
+}
+.thread li[data-agent='miso'] .threadWho {
+  color: #f2b27a;
+}
+.thread li[data-agent='user'] .threadWho {
+  color: var(--c-muted);
+}
+.stepList {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--c-ink);
+}
+.attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+}
+.attempt[data-gate='passed'] {
+  border-color: rgba(70, 200, 140, 0.4);
+}
+.attempt[data-gate='failed'] {
+  border-color: rgba(255, 99, 105, 0.35);
+}
+.attemptHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--c-ink-strong);
+}
+.reasonInput {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 13px;
+}
+@media (max-width: 980px) {
+  .crewRoles {
     grid-template-columns: 1fr;
   }
 }

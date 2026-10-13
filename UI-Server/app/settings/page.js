@@ -25,7 +25,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bird, Bot, Cat, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
@@ -269,6 +269,8 @@ export default function SettingsPage() {
   const summary = [
     { label: 'Bolt', value: on(settings.bolt), ok: settings.bolt },
     { label: 'Pip', value: on(settings.pip), ok: settings.pip },
+    { label: 'Bolt (Maintenance)', value: on(settings.boltMaint), ok: settings.boltMaint },
+    { label: 'Miso', value: on(settings.miso), ok: settings.miso },
     { label: 'Arix', value: on(settings.arix), ok: settings.arix },
     { label: 'Sign-in mascots', value: on(settings.authMascots), ok: settings.authMascots },
     { label: 'Editor theme', value: `${themes.simple === 'dark' ? 'Dark' : 'Light'} · ${themes.pro === 'dark' ? 'Dark' : 'Light'}`, hint: 'Simple · Pro' },
@@ -366,6 +368,26 @@ export default function SettingsPage() {
                 </Row>
                 <Row sub disabled={!settings.pip} title="Idle activities" desc="Waddles along the box, works on the laptop, listens to music while you decide.">
                   <Switch label="Pip's idle activities" checked={settings.pipRoutine} disabled={!settings.pip} onChange={(v) => set({ pipRoutine: v })} />
+                </Row>
+
+                <Row icon={Bot} title="Bolt on Maintenance.io" desc="Bolt on the Projects panel, keeping watch over all your projects — he speaks up when one goes critical.">
+                  <Switch label="Bolt on Maintenance.io" checked={settings.boltMaint} onChange={(v) => set({ boltMaint: v })} />
+                </Row>
+                <Row sub disabled={!settings.boltMaint} title="Explains what you hover" desc="Projects, the Fix Center and Bolt & Miso tasks — and he talks with Miso about what's happening.">
+                  <Switch label="Bolt explains what you hover on Maintenance.io" checked={settings.boltMaintExplain} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintExplain: v })} />
+                </Row>
+                <Row sub disabled={!settings.boltMaint} title="Idle activities" desc="Strolls along the panel, works on his laptop, skates, does jumping jacks and listens to music while all is well.">
+                  <Switch label="Bolt's idle activities on Maintenance.io" checked={settings.boltMaintRoutine} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintRoutine: v })} />
+                </Row>
+
+                <Row icon={PawPrint} title="Miso on Maintenance.io" desc="The cat on the monitoring panel who tells you what needs attention and cheers when incidents are resolved.">
+                  <Switch label="Miso on Maintenance.io" checked={settings.miso} onChange={(v) => set({ miso: v })} />
+                </Row>
+                <Row sub disabled={!settings.miso} title="Explains what you hover" desc="Monitoring components, health metrics, incidents and costs — with their real status.">
+                  <Switch label="Miso explains what you hover" checked={settings.misoExplain} disabled={!settings.miso} onChange={(v) => set({ misoExplain: v })} />
+                </Row>
+                <Row sub disabled={!settings.miso} title="Idle activities" desc="Strolls along the panel, works on the laptop, does jumping jacks, skates and listens to music while all is quiet.">
+                  <Switch label="Miso's idle activities" checked={settings.misoRoutine} disabled={!settings.miso} onChange={(v) => set({ misoRoutine: v })} />
                 </Row>
 
                 <Row icon={Cat} title="Arix in the Canvas editor" desc="The fox agent in the editor's corner. Off hides him; his chat still opens from “Ask Arix”.">

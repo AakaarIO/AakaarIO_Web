@@ -13,6 +13,7 @@ import { can, INCIDENT_STATUS, mio, needs } from '@/lib/maintenance';
 import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { RepairCard } from './FixCenter';
+import { explain } from './crewExplain';
 import { ActionButton, Empty, ErrorBox, Section, SevPill, Skeleton, StatusPill, useLoad } from './ui';
 
 export function IncidentList({ projectId, onOpen }) {
@@ -59,7 +60,7 @@ export function IncidentList({ projectId, onOpen }) {
             </thead>
             <tbody>
               {rows.map((i) => (
-                <tr key={i.id} onClick={() => onOpen(i.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen(i.id)}>
+                <tr key={i.id} onClick={() => onOpen(i.id)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen(i.id)} {...explain('miso', `inc-${i.id}`, `${i.title} — ${i.severity}, ${INCIDENT_STATUS[i.status] || i.status}.${i.diagnosis?.summary ? ` My best explanation: ${i.diagnosis.summary}` : ''} Click for the evidence.`)}>
                   <td><SevPill severity={i.severity} /></td>
                   <td>
                     <b>{i.title}</b>
@@ -148,7 +149,7 @@ export function DiagnosisPanel({ incident, projectId, role, onUpdated, onOpen })
   );
 }
 
-export function IncidentDetails({ projectId, incidentId, role, members, onBack, onOpen }) {
+export function IncidentDetails({ projectId, incidentId, role, members, onBack, onOpen, onOpenTask }) {
   const { data: inc, error, loading, reload, setData } = useLoad(() => mio.incident(projectId, incidentId), [projectId, incidentId], { poll: 15000 });
   const [err, setErr] = useState(null);
   if (loading && !inc) return <Skeleton lines={8} />;
@@ -176,6 +177,11 @@ export function IncidentDetails({ projectId, incidentId, role, members, onBack, 
           </label>
           {['open', 'reopened'].includes(inc.status) && can(role, 'propose_repair') && (
             <ActionButton className={s.btnGhost} onError={setErr} onClick={async () => setData(await mio.updateIncident(projectId, inc.id, { status: 'investigating' }))}>I’m investigating</ActionButton>
+          )}
+          {inc.status !== 'resolved' && can(role, 'propose_repair') && (
+            <ActionButton className={s.btnPrimary} title="Miso sends her findings to Bolt, who reviews them and proposes a fix" onError={setErr} onClick={async () => { const t = await mio.handoff(projectId, inc.id); onOpenTask?.(t.id); }}>
+              Send to Bolt
+            </ActionButton>
           )}
         </div>
       </header>

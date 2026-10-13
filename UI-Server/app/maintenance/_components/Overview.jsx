@@ -13,6 +13,7 @@ import { can, mio, needs } from '@/lib/maintenance';
 import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { Blueprint, Source, UsageBars, usd } from './Insights';
+import { METRIC_TEXT, WIDGET_TEXT, explain } from './crewExplain';
 import { ErrorBox, HealthBadge, Section, SevPill, Skeleton, StatusPill, fmtMs, fmtPct, useLoad } from './ui';
 
 const RANGES = ['1h', '24h', '7d', '30d'];
@@ -57,7 +58,7 @@ function ComponentLines({ comps, kinds, empty }) {
 
 function Widget({ w, children, actions }) {
   return (
-    <div className={s.widget} data-size={w.size}>
+    <div className={s.widget} data-size={w.size} {...explain('miso', `widget-${w.key}`, WIDGET_TEXT[w.key])}>
       <Section title={w.title} actions={actions}>{children}</Section>
     </div>
   );
@@ -115,16 +116,16 @@ export default function MaintenanceOverview({ projectId, role, hasUrl, range, on
         return (
           <div key={w.key} className={s.widget} data-size="wide">
             <div className={s.metrics}>
-              <div className={s.metric}><span>Uptime ({range})</span><b>{fmtPct(o.uptime_pct)}</b><small>{o.checks_in_range ? `${o.checks_in_range} checks` : 'no checks yet'}</small></div>
-              <div className={s.metric}><span>Response time</span><b>{fmtMs(o.avg_ms)}</b><small>p95 {fmtMs(o.p95_ms)}</small></div>
-              <div className={s.metric}><span>Error rate</span><b>{fmtPct(o.error_rate_pct)}</b><small>failed website & API checks</small></div>
-              <button type="button" className={s.metric} data-alert={o.incidents.critical ? 'bad' : o.incidents.open ? 'warn' : undefined} onClick={() => go('incidents')}>
+              <div className={s.metric} {...explain('miso', 'm-uptime', METRIC_TEXT.uptime(o, range))}><span>Uptime ({range})</span><b>{fmtPct(o.uptime_pct)}</b><small>{o.checks_in_range ? `${o.checks_in_range} checks` : 'no checks yet'}</small></div>
+              <div className={s.metric} {...explain('miso', 'm-response', METRIC_TEXT.response(o))}><span>Response time</span><b>{fmtMs(o.avg_ms)}</b><small>p95 {fmtMs(o.p95_ms)}</small></div>
+              <div className={s.metric} {...explain('miso', 'm-errors', METRIC_TEXT.errors(o))}><span>Error rate</span><b>{fmtPct(o.error_rate_pct)}</b><small>failed website & API checks</small></div>
+              <button type="button" className={s.metric} data-alert={o.incidents.critical ? 'bad' : o.incidents.open ? 'warn' : undefined} onClick={() => go('incidents')} {...explain('miso', 'm-incidents', METRIC_TEXT.incidents(o))}>
                 <span>Open incidents</span><b>{o.incidents.open}</b><small>{o.incidents.critical} critical · {o.incidents.warning} warning</small>
               </button>
-              <button type="button" className={s.metric} data-alert={o.approvals_pending ? 'warn' : undefined} onClick={() => go('fix')}>
+              <button type="button" className={s.metric} data-alert={o.approvals_pending ? 'warn' : undefined} onClick={() => go('fix')} {...explain('bolt', 'm-approvals', METRIC_TEXT.approvals(o))}>
                 <span>Awaiting approval</span><b>{o.approvals_pending}</b><small>{o.repairs_pending} repairs in progress / proposed</small>
               </button>
-              <button type="button" className={s.metric} onClick={() => go('components')}>
+              <button type="button" className={s.metric} onClick={() => go('components')} {...explain('miso', 'm-components', METRIC_TEXT.components(o))}>
                 <span>Components</span><b>{o.components.passing}/{o.components.total}</b>
                 <small>passing{o.components.failing ? ` · ${o.components.failing} failing` : ''}{o.components.pending ? ` · ${o.components.pending} waiting` : ''}</small>
               </button>

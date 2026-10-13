@@ -4,12 +4,14 @@
  * Maintenance.io — the layer after Deployer.io: monitor live applications,
  * understand problems, alert the right people, and repair safely.
  *
- *   left    monitored projects with their health (create / connect)
+ *   left    monitored projects with their health (create / connect), with
+ *           Bolt the robot on the panel's top edge
  *   main    the selected project: Overview (customisable widgets + website
  *           blueprint) · API Usage · Infrastructure · Incidents · Fix Center ·
  *           E-commerce (stores) · Monitoring · Reports · Alerts · Integrations ·
  *           Activity · Settings
- *   right   monitoring components (add / configure / pause)
+ *   right   monitoring components (add / configure / pause), with Miso the
+ *           cat sitting on the panel's top edge
  *
  * Every number comes from the Maintenance IO API (API-Server/app/maintenance);
  * a project that hasn't been checked yet says "Not connected", never "Healthy".
@@ -18,7 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, Bell, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, RotateCcw, Server, Settings, ShieldAlert, ShoppingCart, Wrench } from 'lucide-react';
+import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, RotateCcw, Server, Settings, ShieldAlert, ShoppingCart, Wrench } from 'lucide-react';
 import { mio } from '@/lib/maintenance';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
@@ -29,12 +31,16 @@ import ECommerceAlerts from './_components/Commerce';
 import ComponentRail from './_components/ComponentRail';
 import MonitoringComponentRegistry from './_components/Components';
 import FixCenter from './_components/FixCenter';
+import { TaskDetail, TaskList } from './_components/Crew';
+import MisoGuide, { BoltWatch, useCrewTalk } from './_components/MisoGuide';
+import { useCrewQuestions } from './_components/crewQuestions';
 import { ApiUsage, Infrastructure, Integrations, Reports } from './_components/Insights';
 import { IncidentDetails, IncidentList } from './_components/Incidents';
 import NotificationSettings from './_components/Notifications';
 import MaintenanceOverview from './_components/Overview';
 import { Inbox, ProjectSelector, ProjectSetup } from './_components/Projects';
 import MaintenanceProjectSettings, { ActivityTimeline } from './_components/Settings';
+import { TAB_TEXT, explain } from './_components/crewExplain';
 import { HealthBadge, Skeleton } from './_components/ui';
 
 const SECTIONS = [
@@ -43,6 +49,7 @@ const SECTIONS = [
   { id: 'infra', label: 'Infrastructure', Icon: HardDrive },
   { id: 'incidents', label: 'Incidents', Icon: ShieldAlert },
   { id: 'fix', label: 'Fix Center', Icon: Wrench },
+  { id: 'tasks', label: 'Bolt & Miso', Icon: Bot },
   { id: 'commerce', label: 'E-commerce', Icon: ShoppingCart, only: (p) => p.project_type === 'ecommerce' },
   { id: 'components', label: 'Monitoring', Icon: Activity },
   { id: 'reports', label: 'Reports', Icon: FileText },
@@ -77,6 +84,8 @@ export default function MaintenancePage() {
   const [project, setProject] = useState(null);
   const [section, setSection] = useState('overview');
   const [incident, setIncident] = useState(null);
+  const [taskId, setTaskId] = useState(null);
+  const [crew, setCrew] = useState(null); // the selected project's Bolt & Miso tasks (for the mascots)
   const [range, setRange] = useState('24h');
   const [filter, setFilter] = useState('');
   const [setup, setSetup] = useState(false);
@@ -138,6 +147,31 @@ export default function MaintenancePage() {
     };
   }, [selected]);
 
+  // Bolt & Miso tasks of the selected project: the mascots announce updates
+  useEffect(() => {
+    if (!selected || fatal) return undefined;
+    let off = false;
+    const load = async () => {
+      try {
+        const r = await mio.tasks(selected);
+        if (!off) setCrew(r.tasks);
+      } catch {
+        /* older API server, or offline — the mascots just stay quiet */
+      }
+    };
+    const t = setTimeout(load, 0);
+    const poll = setInterval(load, 15000);
+    return () => {
+      off = true;
+      clearTimeout(t);
+      clearInterval(poll);
+    };
+  }, [selected, fatal, version]);
+  const latestFrom = (agent) => {
+    const msgs = (crew || []).filter((t) => t.last_message?.agent === agent).map((t) => ({ key: `${t.id}:${t.last_message.at}`, text: t.last_message.text, kind: t.last_message.kind, status: t.status }));
+    return msgs.sort((a, b) => (a.key.split(':').slice(1).join(':') < b.key.split(':').slice(1).join(':') ? 1 : -1))[0] || null;
+  };
+
   // keep the place in the URL
   useEffect(() => {
     if (!selected) return;
@@ -148,6 +182,7 @@ export default function MaintenancePage() {
   const go = (sec, incidentId = null, flt = null) => {
     setSection(sec);
     setIncident(incidentId);
+    setTaskId(null);
     if (flt !== null) setFilter(flt);
   };
   const pickProject = (id) => {
@@ -177,6 +212,8 @@ export default function MaintenancePage() {
 
   const sections = project ? SECTIONS.filter((x) => !x.only || x.only(project)) : SECTIONS;
   const current = projects?.find((p) => p.id === selected);
+  useCrewTalk({ latestBolt: latestFrom('bolt'), latestMiso: latestFrom('miso'), current }); // Bolt and Miso reply to each other
+  useCrewQuestions({ projectId: fatal ? null : selected, project, current, crew, go: (sec) => go(sec), addKind: (k) => addKind(k), openTask: (id) => { go('tasks'); setTaskId(id); }, onError: setActionError }); // …and ask you things
 
   return (
     <div className={`${pe.root} ${s.page}`}>
@@ -187,6 +224,7 @@ export default function MaintenancePage() {
         <ShellGlyphs rootRef={shellRef} />
 
         <aside className={`${s.side} ${pe.glass} ${pe.glassDeep}`} onPointerMove={trackGlass} aria-label="Monitored projects">
+          <BoltWatch projects={fatal ? null : projects} selected={selected} fatal={fatal} hidden={!!setup} latest={latestFrom('bolt')} />
           <ProjectSelector
             projects={fatal ? [] : projects}
             loading={!projects && !fatal}
@@ -230,7 +268,6 @@ export default function MaintenancePage() {
                   </span>
                 </h1>
               </div>
-              <p className={pe.lede}>Keep live apps healthy: checks that run on a schedule, incidents with evidence, a clear diagnosis, alerts to the right people — and repairs that only count once they’re verified.</p>
             </header>
 
             {actionError && (
@@ -280,7 +317,7 @@ export default function MaintenancePage() {
                 </div>
                 <nav className={s.tabs} aria-label="Project sections">
                   {sections.map(({ id, label, Icon }) => (
-                    <button key={id} type="button" className={s.tab} aria-current={section === id ? 'page' : undefined} onClick={() => go(id)}>
+                    <button key={id} type="button" className={s.tab} aria-current={section === id ? 'page' : undefined} onClick={() => go(id)} {...explain(TAB_TEXT[id]?.[0], `tab-${id}`, TAB_TEXT[id]?.[1])}>
                       <Icon size={14} aria-hidden="true" /> {label}
                       {id === 'incidents' && current.open_incidents > 0 && <span className={s.count}>{current.open_incidents}</span>}
                       {id === 'fix' && current.approvals_pending > 0 && <span className={s.count} data-tone="warn">{current.approvals_pending}</span>}
@@ -302,8 +339,11 @@ export default function MaintenancePage() {
                   </>
                 )}
                 {section === 'incidents' && (incident
-                  ? <IncidentDetails projectId={selected} incidentId={incident} role={project.role} members={members} onBack={() => setIncident(null)} onOpen={(id) => setIncident(id)} />
+                  ? <IncidentDetails projectId={selected} incidentId={incident} role={project.role} members={members} onBack={() => setIncident(null)} onOpen={(id) => setIncident(id)} onOpenTask={(id) => { go('tasks'); setTaskId(id); }} />
                   : <IncidentList projectId={selected} onOpen={(id) => setIncident(id)} />)}
+                {section === 'tasks' && (taskId
+                  ? <TaskDetail projectId={selected} taskId={taskId} role={project.role} onBack={() => setTaskId(null)} onOpenIncident={(id) => go('incidents', id)} onOpenTask={(id) => setTaskId(id)} />
+                  : <TaskList projectId={selected} version={version} onOpen={(id) => setTaskId(id)} />)}
                 {section === 'fix' && <FixCenter projectId={selected} role={project.role} onOpenIncident={(id) => go('incidents', id)} />}
                 {section === 'commerce' && <ECommerceAlerts projectId={selected} onOpenIncident={(id) => go('incidents', id)} go={go} />}
                 {section === 'notifications' && <NotificationSettings projectId={selected} role={project.role} project={project} onProjectChange={setProject} />}
@@ -324,6 +364,7 @@ export default function MaintenancePage() {
 
         {!fatal && project && selected && (
           <aside className={`${s.rail} ${pe.glass} ${pe.glassDeep}`} onPointerMove={trackGlass} aria-label="Monitoring components">
+            <MisoGuide projectId={selected} current={current} fatal={fatal} hidden={!!setup} latest={latestFrom('miso')} />
             <ComponentRail
               projectId={selected}
               role={project.role}

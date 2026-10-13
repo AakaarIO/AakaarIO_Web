@@ -13,6 +13,7 @@ import { can, mio, needs } from '@/lib/maintenance';
 import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { CATEGORY } from './ComponentRail';
+import { componentText, definitionText, explain } from './crewExplain';
 import { ActionButton, Empty, ErrorBox, Section, Skeleton, fmtInterval, fmtMs, useLoad } from './ui';
 
 
@@ -153,7 +154,7 @@ export function MonitoringComponentCard({ c, projectId, role, def, onChange, onE
   const [showHistory, setShowHistory] = useState(false);
   const manage = can(role, 'manage_components');
   return (
-    <article className={s.compCard} data-status={c.status}>
+    <article className={s.compCard} data-status={c.status} {...explain('miso', `card-${c.id}`, componentText(c, def))}>
       <header>
         <span className={s.compDot} data-status={c.status} aria-hidden="true" />
         <div>
@@ -298,7 +299,7 @@ export default function MonitoringComponentRegistry({ projectId, role, filter, i
           {data.registry.filter((d) => !filter || d.category === filter).map((d) => {
             const count = data.components.filter((c) => c.kind === d.key).length;
             return (
-              <div key={d.key} className={s.regCard} data-available={d.available ? 'true' : 'false'}>
+              <div key={d.key} className={s.regCard} data-available={d.available ? 'true' : 'false'} {...explain('miso', `reg-${d.key}`, definitionText(d, count))}>
                 <b>{d.name}</b>
                 <small className={s.dim}>{CATEGORY[d.category]}</small>
                 <p>{d.purpose}</p>

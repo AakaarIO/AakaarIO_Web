@@ -10,6 +10,7 @@ import { Check, Copy, Plus, RefreshCw, Search, Settings2, ThumbsUp } from 'lucid
 import { can, mio, needs } from '@/lib/maintenance';
 import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
+import { componentText, definitionText, explain } from './crewExplain';
 import { ErrorBox, Skeleton, useLoad } from './ui';
 
 export const CATEGORY = {
@@ -56,6 +57,7 @@ export default function ComponentRail({ projectId, role, version, onChanged, onA
   };
   if (loading && !data) return <div className={s.sideInner}><Skeleton lines={6} /></div>;
   const comps = data?.components || [];
+  const defsByKey = Object.fromEntries((data?.registry || []).map((d) => [d.key, d]));
   return (
     <div className={s.sideInner}>
       <div className={s.sideHead}>
@@ -68,7 +70,7 @@ export default function ComponentRail({ projectId, role, version, onChanged, onA
       ) : (
         <ul className={s.railList}>
           {comps.map((c) => (
-            <li key={c.id} className={s.railComp} data-status={c.status}>
+            <li key={c.id} className={s.railComp} data-status={c.status} {...explain('miso', `comp-${c.id}`, componentText(c, defsByKey[c.kind]))}>
               <div className={s.railTop}>
                 <span className={s.compDot} data-status={c.status} aria-hidden="true" />
                 <b title={c.name}>{c.name}</b>
@@ -118,7 +120,7 @@ export default function ComponentRail({ projectId, role, version, onChanged, onA
           {defs.map((d) => {
             const count = comps.filter((c) => c.kind === d.key).length;
             return (
-              <div key={d.key} className={s.railDef} data-available={d.available ? 'true' : 'false'}>
+              <div key={d.key} className={s.railDef} data-available={d.available ? 'true' : 'false'} {...explain('miso', `def-${d.key}`, definitionText(d, count))}>
                 <div>
                   <b>{d.name}{count > 0 && <small className={s.okText}> · {count} on</small>}</b>
                   <small>{d.available ? d.purpose : d.reason}</small>

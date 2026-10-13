@@ -10,6 +10,7 @@ import { mio } from '@/lib/maintenance';
 import { loadProject } from '@/lib/project';
 import { api as siteApi, timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
+import { explain, projectText } from './crewExplain';
 import { ActionButton, ErrorBox, HealthBadge, Skeleton } from './ui';
 
 // Every project you have, in one list:
@@ -96,7 +97,7 @@ export function ProjectSelector({ projects, loading, selected, onSelect, onCreat
       ) : (
         <ul className={s.projectList}>
           {mine.map((p) => (
-            <li key={p.id} className={s.projectRow}>
+            <li key={p.id} className={s.projectRow} {...explain('bolt', `proj-${p.id}`, projectText(p))}>
               <button type="button" className={s.projectItem} aria-current={p.id === selected ? 'true' : undefined} onClick={() => onSelect(p.id)}>
                 <span className={s.projectTop}>
                   <span className={s.projectName}>{p.name}</span>
@@ -138,7 +139,7 @@ export function ProjectSelector({ projects, loading, selected, onSelect, onCreat
       ) : (
         <ul className={s.projectList}>
           {others.map((o) => (
-            <li key={o.key} className={s.otherItem}>
+            <li key={o.key} className={s.otherItem} {...explain('bolt', `other-${o.key}`, o.kind === 'deployed' ? `${o.name} is live but not monitored. Press Activate and Miso starts uptime, performance, release and SSL checks right away.` : `${o.name} isn’t in production yet — deploy it with Deployer.io, and it can be monitored.`)}>
               <div>
                 <span className={s.projectName}>{o.name}</span>
                 <small className={s.projectUrl}>{o.kind === 'deployed' ? o.url.replace(/^https?:\/\//, '') : o.kind === 'staged' ? 'deployed, not in production yet' : 'not deployed yet'}</small>
