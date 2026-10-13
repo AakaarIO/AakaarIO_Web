@@ -2044,10 +2044,7 @@ button {
 @property --c-soft { syntax: '<color>'; inherits: true; initial-value: #FF8F36; }
 @property --c-deep { syntax: '<color>'; inherits: true; initial-value: #E35100; }
 :root {
-  --c-main-rgb: 255, 107, 0;
-  --c-dark-rgb: 255, 85, 0;
-  --c-light-rgb: 255, 179, 71;
-  --c-soft-rgb: 255, 143, 54;
+  /* Values live in public/brand/theme.css (shared with the CRM). */
   transition: --c-main 0.7s ease, --c-dark 0.7s ease, --c-light 0.7s ease, --c-soft 0.7s ease, --c-deep 0.7s ease;
 }
 

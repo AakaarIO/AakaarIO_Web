@@ -1,0 +1,34 @@
+"""All ORM models, imported here so Alembic autogenerate sees a populated
+`Base.metadata` from a single import.
+"""
+
+from shared.db.base import Base
+from shared.db.models.api_key import ApiKey, ApiKeyScope
+from shared.db.models.audit import AuditLog
+from shared.db.models.ingested_event import IngestedEvent
+from shared.db.models.log_entry import LogEntry, LogLevel
+from shared.db.models.rbac import Permission, Role, RolePermission, UserRole
+from shared.db.models.run import Run
+from shared.db.models.user import User
+from shared.db.models.webhook import WebhookSubscription
+from shared.db.models.workspace import Workspace
+from shared.db.models.workspace_setting import WorkspaceSetting
+
+__all__ = [
+    "ApiKey",
+    "ApiKeyScope",
+    "AuditLog",
+    "Base",
+    "IngestedEvent",
+    "LogEntry",
+    "LogLevel",
+    "Permission",
+    "Role",
+    "RolePermission",
+    "Run",
+    "User",
+    "UserRole",
+    "WebhookSubscription",
+    "Workspace",
+    "WorkspaceSetting",
+]

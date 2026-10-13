@@ -24,3 +24,8 @@ canvasAPI: APIRouter = APIRouter(
     prefix="/api/v1/app/canvas",
     tags=["Canvas.io Collaboration API"]
 )
+
+sitehostAPI: APIRouter = APIRouter(
+    prefix="/api/v1/app/sitehost",
+    tags=["Site Host Engine API"]
+)

@@ -27,6 +27,12 @@ export default function RootLayout({ children }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Shared brand (public/brand): the one place that themes AakaarIO and
+            its CRM; brand-sync applies a person's chosen accent colour. */}
+        {/* eslint-disable-next-line @next/next/no-css-tags -- runtime stylesheet shared with the CRM, not a build asset */}
+        <link rel="stylesheet" href="/brand/theme.css" />
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- must run before paint so there is no colour flash */}
+        <script src="/brand/brand-sync.js" />
       </head>
       <body suppressHydrationWarning>{children}</body>
     </html>

@@ -25,8 +25,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bot, Cat, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
+import { ACCENTS, DEFAULT_ACCENT, setAccent, useAccent } from '@/lib/brand';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
@@ -93,6 +94,29 @@ function Switch({ checked, onChange, label, disabled }) {
     >
       <span className={s.knob} />
     </button>
+  );
+}
+
+// Brand accent: recolours AakaarIO and the CRM together (lib/brand.js).
+function AccentPicker({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Accent colour" className={s.swatches}>
+      {ACCENTS.map(({ hex, name }) => (
+        <button
+          key={hex}
+          type="button"
+          role="radio"
+          aria-checked={value.toLowerCase() === hex}
+          aria-label={name}
+          title={name}
+          className={s.swatch}
+          style={{ '--swatch': hex }}
+          onClick={() => onChange(hex)}
+        >
+          {value.toLowerCase() === hex && <Check size={13} strokeWidth={3} aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -254,12 +278,14 @@ export default function SettingsPage() {
     setArixTips(true);
     setBuilder(BUILDER_DEFAULTS);
     setThemes(THEME_DEFAULTS);
+    setAccent(null);
     setConfirmReset(false);
     saved('Settings reset');
   };
 
+  const accent = useAccent();
   const changed = useMemo(() => Object.keys(DEFAULT_SETTINGS).some((k) => settings[k] !== DEFAULT_SETTINGS[k]), [settings]);
-  const isDefault = !changed && arixTips && builder.cursor && builder.glyphs && themes.simple === 'light' && themes.pro === 'dark';
+  const isDefault = !changed && accent === DEFAULT_ACCENT && arixTips && builder.cursor && builder.glyphs && themes.simple === 'light' && themes.pro === 'dark';
   const themeOptions = [
     { value: 'light', label: 'Light', Icon: Sun },
     { value: 'dark', label: 'Dark', Icon: Moon },
@@ -268,6 +294,7 @@ export default function SettingsPage() {
   const on = (v) => (v ? 'On' : 'Off');
   const summary = [
     { label: 'Bolt', value: on(settings.bolt), ok: settings.bolt },
+    { label: 'Pip', value: on(settings.pip), ok: settings.pip },
     { label: 'Arix', value: on(settings.arix), ok: settings.arix },
     { label: 'Sign-in mascots', value: on(settings.authMascots), ok: settings.authMascots },
     { label: 'Editor theme', value: `${themes.simple === 'dark' ? 'Dark' : 'Light'} · ${themes.pro === 'dark' ? 'Dark' : 'Light'}`, hint: 'Simple · Pro' },
@@ -357,6 +384,16 @@ export default function SettingsPage() {
                   <Switch label="Bolt's idle activities" checked={settings.boltRoutine} disabled={!settings.bolt} onChange={(v) => set({ boltRoutine: v })} />
                 </Row>
 
+                <Row icon={Bird} title="Pip on Deployer.io" desc="The penguin on the deploy box who explains each step and cheers when your site goes live.">
+                  <Switch label="Pip on Deployer.io" checked={settings.pip} onChange={(v) => set({ pip: v })} />
+                </Row>
+                <Row sub disabled={!settings.pip} title="Explains what you hover" desc="A one-line explanation of sources, environments, domains and more — once each.">
+                  <Switch label="Pip explains what you hover" checked={settings.pipExplain} disabled={!settings.pip} onChange={(v) => set({ pipExplain: v })} />
+                </Row>
+                <Row sub disabled={!settings.pip} title="Idle activities" desc="Waddles along the box, works on the laptop, listens to music while you decide.">
+                  <Switch label="Pip's idle activities" checked={settings.pipRoutine} disabled={!settings.pip} onChange={(v) => set({ pipRoutine: v })} />
+                </Row>
+
                 <Row icon={Cat} title="Arix in the Canvas editor" desc="The fox agent in the editor's corner. Off hides him; his chat still opens from “Ask Arix”.">
                   <Switch label="Arix in the Canvas editor" checked={settings.arix} onChange={(v) => set({ arix: v })} />
                 </Row>
@@ -372,7 +409,10 @@ export default function SettingsPage() {
                 </Row>
               </Card>
 
-              <Card id="appearance" eyebrow="02 · Appearance" title="Appearance" desc="How the editor and the builder look.">
+              <Card id="appearance" eyebrow="02 · Appearance" title="Appearance" desc="How AakaarIO, the CRM, the editor and the builder look.">
+                <Row icon={Palette} title="Accent colour" desc="Buttons, highlights and glows — in AakaarIO and in your CRM.">
+                  <AccentPicker value={accent} onChange={(hex) => { setAccent(hex); saved('Accent colour updated'); }} />
+                </Row>
                 <Row icon={Sun} title="Editor — Simple mode" desc="Theme in Simple mode.">
                   <Segmented label="Simple mode theme" value={themes.simple} options={themeOptions} onChange={(v) => setTheme('simple', v)} />
                 </Row>

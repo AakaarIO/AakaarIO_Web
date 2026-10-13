@@ -1,0 +1,22 @@
+# Runs `alembic upgrade head` once, before the API Deployments' rollout —
+# apply this after postgres.yaml and wait for it to complete
+# (`kubectl wait --for=condition=complete job/orion-migrate -n orion`)
+# before applying crm-api.yaml/databelt-api.yaml. Re-running is safe:
+# Alembic no-ops once the DB is already at head.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: orion-migrate
+  namespace: orion
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: orion/databelt-api:latest
+          command: ["alembic", "upgrade", "head"]
+          envFrom:
+            - configMapRef: { name: orion-config }
+            - secretRef: { name: orion-secrets }

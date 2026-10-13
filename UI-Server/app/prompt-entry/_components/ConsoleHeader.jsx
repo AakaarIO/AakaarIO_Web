@@ -28,6 +28,7 @@ const PAGES = [
   { href: '/prompt-entry', label: 'Build', match: (p) => p === '/prompt-entry' },
   { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
   { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
+  { href: '/deployer', label: 'Deploy', match: (p) => p === '/deployer' || p.startsWith('/deployer/') },
   // ORION — the CRM & Maintenance side of AakaarIO (paid plans, 14-day trial).
   { href: '/workspace/crm', label: 'CRM', match: (p) => p.startsWith('/workspace/crm') },
   { href: '/pricing', label: 'Pricing', match: (p) => p === '/pricing' },

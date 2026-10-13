@@ -1,0 +1,31 @@
+node_modules
+.next
+.env
+.env.local
+.env.production
+dist
+build
+*.log
+.DS_Store
+.turbo
+coverage
+.gstack/
+
+# Python backend
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+data/
+
+# Terraform (infra/terraform)
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
+crash.log

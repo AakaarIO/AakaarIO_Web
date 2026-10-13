@@ -1,14 +1,18 @@
 'use client';
 
 /**
- * Database view and deployment sidebar stage labels.
+ * Centre views for the Database and Deploy tabs of the Code section.
  *  - DatabaseView: the schema as cards (foreign keys marked), the rows of
  *    the selected table, and the migration status with a Run button.
  *  - DeployView: environments, the build → deploy pipeline with live step
  *    status, the live URL and the deployment history.
  */
 
-import { Database, Play } from 'lucide-react';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { Database, ExternalLink, Play, Rocket, RotateCcw } from 'lucide-react';
+import { api } from '@/lib/sitehost';
+import { ENVS, Preflight, RunCard, StatusPill } from '../../deployer/_shared/DeployUi';
 import { fake } from './Preview';
 import styles from '../code.module.css';
 
@@ -84,10 +88,131 @@ export function DatabaseView({ plan, selected, onSelect, migrated, migrating, on
   );
 }
 
-export const PIPELINE = ['Queued', 'Validate', 'Build & scan', 'Provision', 'Health check', 'Activate', 'Live'];
-
 export const DEPLOY_ENVS = [
-  { id: 'preview', name: 'Preview', detail: 'Every change gets its own link' },
-  { id: 'staging', name: 'Staging', detail: 'Tested before production' },
-  { id: 'production', name: 'Production', detail: 'What your users see' },
+  { id: 'preview', name: 'Preview', detail: 'A private link to check a change' },
+  { id: 'staging', name: 'Staging', detail: 'Tested before it goes public' },
+  { id: 'production', name: 'Production', detail: 'What your visitors see' },
 ];
+
+// The Deploy tab: this workspace's real deployments, deployed straight from
+// here through the Site Host engine (the same pieces as Deployer.io):
+// a pre-flight check of the workspace, one button per environment, the live
+// pipeline + build log, and history with open / roll back.
+export function DeployView({ deploy, run, files, ready, onDeploy, onRollback, onCancel }) {
+  const [analysis, setAnalysis] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  // What deploying this workspace would do — re-checked when the files change.
+  useEffect(() => {
+    if (!ready || !files || !Object.keys(files).length) return undefined;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      setAnalyzing(true);
+      try {
+        setAnalysis(await api.analyze(files, ctrl.signal));
+      } catch (err) {
+        if (err?.name !== 'AbortError') setAnalysis({ ok: false, error: { code: err.code, message: err.message } });
+      } finally {
+        setAnalyzing(false);
+      }
+    }, 600);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [files, ready]);
+
+  const engineDown = deploy.error && ['NOT_INSTALLED', 'OFFLINE', 'SIGNED_OUT'].includes(deploy.error.code);
+  const blocked = !ready || analyzing || !analysis?.ok || run.running || run.busy || engineDown;
+
+  return (
+    <div className={styles.deployView}>
+      <div className={styles.viewHead}>
+        <div>
+          <h2>
+            <Rocket size={16} /> Build & deploy
+          </h2>
+          <p>Every release is checked before it goes live; the previous one stays one click away.</p>
+        </div>
+        <Link href="/deployer" className={styles.smallBtn}>
+          Open Deployer.io <ExternalLink size={11} />
+        </Link>
+      </div>
+
+      {engineDown ? (
+        <div className={styles.deployNotice} role="status">
+          <b>{deploy.error.code === 'SIGNED_OUT' ? 'Sign in to deploy' : 'The deployment engine isn’t running'}</b>
+          <span>
+            {deploy.error.code === 'SIGNED_OUT' ? (
+              <>
+                Deployments belong to your account. <Link href="/login?next=/code">Sign in</Link>
+              </>
+            ) : (
+              deploy.error.message
+            )}
+          </span>
+        </div>
+      ) : (
+        ready && (
+          <div className={styles.deployPreflight}>
+            <Preflight analysis={analysis} analyzing={analyzing} />
+          </div>
+        )
+      )}
+
+      <div className={styles.envCards}>
+        {ENVS.map((e) => {
+          const live = deploy.targets[e.id];
+          return (
+            <div key={e.id} className={styles.envCard} data-live={live ? 'true' : 'false'}>
+              <b>{e.label}</b>
+              <small>{e.hint}</small>
+              {live ? (
+                <a href={live.url} target="_blank" rel="noopener noreferrer" className={styles.liveUrl}>
+                  {live.url.replace(/^https?:\/\//, '')} <ExternalLink size={11} />
+                </a>
+              ) : (
+                <small className={styles.dim}>Not deployed</small>
+              )}
+              <button type="button" className={e.id === 'production' ? styles.smallBtnAccent : styles.smallBtn} onClick={() => onDeploy(e.id)} disabled={blocked}>
+                <Rocket size={12} /> Deploy to {e.label.toLowerCase()}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {!ready && <p className={styles.sideEmpty}>Deploys unlock when the agents have finished the build.</p>}
+
+      <RunCard run={run} onCancel={onCancel} className={styles.deployRunCard} />
+
+      <p className={styles.sectionLabel}>HISTORY</p>
+      {deploy.history.length > 0 ? (
+        <ul className={styles.deployHistory}>
+          {deploy.history.map((h) => (
+            <li key={h.id} title={h.error?.message || ''}>
+              <button type="button" className={styles.deployHistoryMain} onClick={() => run.follow(h.raw)} title="Show this deployment and its log">
+                <span className={styles.svcDot} data-on={h.status === 'LIVE' ? 'true' : 'false'} />
+                <b>{h.env}</b>
+                <StatusPill status={h.status} />
+                <small>{h.when}</small>
+              </button>
+              {h.url && (
+                <a href={h.url} target="_blank" rel="noopener noreferrer" aria-label="Open this exact release" title="Open this exact release">
+                  <ExternalLink size={12} />
+                </a>
+              )}
+              {h.raw.rollback_available && (
+                <button type="button" className={styles.deployHistoryAction} onClick={() => onRollback(h.raw)} title="Roll back to this release" aria-label="Roll back to this release">
+                  <RotateCcw size={12} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.sideEmpty}>{deploy.loading ? 'Loading…' : 'Nothing deployed yet.'}</p>
+      )}
+    </div>
+  );
+}

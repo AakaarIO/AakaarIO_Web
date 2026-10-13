@@ -7,7 +7,8 @@
  * 700, tight tracking, ".io" in the brand colour) with the same hover
  * behaviour, adapted from components/landing/sections/Footer.js: the first
  * letter tilts with a brand-coloured glow (as the logo mark does) and the
- * dot of the "i" bounces. The glyph spotlight behind it is the page-wide
+ * dot of the "i" bounces (and the dot of ".io"'s i hops on its own every
+ * few seconds). The glyph spotlight behind it is the page-wide
  * field in ShellGlyphs.
  *
  * Each letter is its own span so the page intro can reveal them in turn
@@ -31,7 +32,13 @@ export default function HeroWordmark() {
           </span>
           <span className={styles.letter} data-anim="letter">l</span>
           <span className={styles.letter} data-anim="letter">d</span>
-          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">.io</span>
+          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">.</span>
+          {/* dotless ı + its own dot, which hops every few seconds */}
+          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">
+            {'ı'}
+            <span className={`${styles.iDot} ${styles.ioDot}`} />
+          </span>
+          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">o</span>
         </span>
       </h1>
     </div>

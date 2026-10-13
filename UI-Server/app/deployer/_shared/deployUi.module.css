@@ -1,0 +1,399 @@
+/* Deployment widgets shared by Deployer.io and the Code section's Deploy tab
+   (DeployUi.jsx): status pill, steps, build log, pre-flight check, run card,
+   confirm dialog. Built on the design tokens both pages define (--c-ink,
+   --c-line, --c-accent, --accent-rgb, --font-mono …), with fallbacks where the
+   two pages name a token differently (Code: --c-ok / --c-err). */
+
+.card {
+  --ok: var(--c-signal, var(--c-ok, #3ddc97));
+  --err: var(--c-danger, var(--c-err, #ff6369));
+  --err-ink: var(--c-danger-ink, #ffb3b6);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--c-line);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgba(13, 14, 18, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: 0 20px 60px 0 rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.06);
+}
+.runHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.runHead h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--c-ink-strong);
+}
+.eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-subtle);
+}
+
+/* status pill */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--c-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill[data-status='LIVE'] {
+  color: var(--c-signal, var(--c-ok, #3ddc97));
+  border-color: rgba(61, 220, 151, 0.3);
+  background: rgba(61, 220, 151, 0.08);
+}
+.pill[data-status='FAILED'] {
+  color: var(--c-danger-ink, #ffb3b6);
+  border-color: rgba(255, 99, 105, 0.3);
+  background: rgba(255, 99, 105, 0.08);
+}
+.pill[data-status='QUEUED'],
+.pill[data-status='BUILDING'],
+.pill[data-status='VERIFYING'],
+.pill[data-status='ROLLING_BACK'] {
+  color: rgb(var(--accent-rgb));
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+/* pipeline steps */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--c-subtle);
+}
+.stepIcon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.steps li[data-state='done'] {
+  color: var(--c-ink);
+}
+.steps li[data-state='done'] .stepIcon {
+  background: var(--c-signal, var(--c-ok, #3ddc97));
+  color: #000;
+}
+.steps li[data-state='active'] {
+  color: var(--c-ink-strong);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+.steps li[data-state='active'] .stepIcon {
+  color: rgb(var(--accent-rgb));
+  background: rgba(var(--accent-rgb), 0.14);
+}
+.steps li[data-state='failed'] {
+  color: var(--c-danger-ink, #ffb3b6);
+  border-color: rgba(255, 99, 105, 0.45);
+}
+.steps li[data-state='failed'] .stepIcon {
+  background: var(--c-danger, var(--c-err, #ff6369));
+  color: #000;
+}
+
+.liveLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(61, 220, 151, 0.35);
+  border-radius: 10px;
+  background: rgba(61, 220, 151, 0.07);
+  color: var(--c-signal, var(--c-ok, #3ddc97));
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.liveLink:hover {
+  background: rgba(61, 220, 151, 0.12);
+}
+
+/* pre-flight */
+.analyzing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--c-muted);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--c-ink);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.ready,
+.blocker {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.ready {
+  color: var(--c-signal, var(--c-ok, #3ddc97));
+}
+.blocker {
+  color: var(--c-danger-ink, #ffb3b6);
+}
+.ready svg,
+.blocker svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.blocker b {
+  display: block;
+  font-weight: 500;
+}
+.code {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--c-subtle);
+}
+
+/* build log */
+.terminal {
+  overflow: hidden;
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  background: #07080a;
+}
+.terminalHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-subtle);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.liveTag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(var(--accent-rgb), 0.15);
+  color: rgb(var(--accent-rgb));
+  font-size: 10px;
+}
+.linkBtn {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--c-danger-ink, #ffb3b6);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.linkBtn:hover {
+  text-decoration: underline;
+}
+.log {
+  overflow: auto;
+  padding: 10px 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+.log:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+.logLine {
+  display: flex;
+  gap: 12px;
+  padding: 0 14px;
+  color: var(--c-ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.logLine[data-stream='build'] {
+  color: var(--c-muted);
+}
+.logLine[data-stream='verify'] {
+  color: #9ecbff;
+}
+.logTime {
+  flex-shrink: 0;
+  color: var(--c-subtle);
+  opacity: 0.6;
+}
+.logEmpty {
+  padding: 0 14px;
+  color: var(--c-subtle);
+}
+
+/* confirm dialog */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.6);
+  animation: fadeIn 160ms ease both;
+}
+.modal {
+  width: min(440px, 100%);
+  padding: 22px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)), rgba(14, 15, 19, 0.97);
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  color: var(--c-ink);
+  font-family: var(--font-body);
+  animation: popIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--c-ink-strong);
+}
+.modal p {
+  margin: 0 0 18px;
+  color: var(--c-muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btnPrimary,
+.btnGhost,
+.btnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 150ms ease, border-color 150ms ease, transform 100ms ease;
+}
+.btnPrimary {
+  border-color: transparent;
+  background: var(--c-ink-strong);
+  color: #000;
+}
+.btnGhost {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--c-ink);
+}
+.btnDanger {
+  border-color: rgba(255, 99, 105, 0.45);
+  background: rgba(255, 99, 105, 0.12);
+  color: var(--c-danger-ink, #ffb3b6);
+}
+.btnPrimary:hover,
+.btnDanger:hover {
+  filter: brightness(1.08);
+}
+.btnGhost:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--c-ink-strong);
+}
+.btnPrimary:active,
+.btnGhost:active,
+.btnDanger:active {
+  transform: scale(0.97);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .modalBackdrop,
+  .modal {
+    animation: none;
+  }
+}

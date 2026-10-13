@@ -14,6 +14,7 @@ import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
 import app.deployer.models  # noqa: F401 - single-host deployer tables (deploy_*)
 import app.models.integration  # noqa: F401 - registers the outbox table
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
+import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 from app.core.config import (
     CORS_ORIGINS, IS_PRODUCTION, SECRET_KEY, TRUSTED_HOSTS, limiter, rate_limit_handler,
 )
@@ -133,3 +134,8 @@ app.include_router(deployAPI)
 app.include_router(deploymentAPI)
 app.include_router(orionAPI)
 app.include_router(billingAPI)
+
+# Site Host engine: hosted sites, deployment API and worker. Must come last —
+# it adds the outermost middleware (see app/sitehost/api.py).
+from app.sitehost.api import install as install_sitehost
+install_sitehost(app)

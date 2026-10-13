@@ -1,0 +1,18 @@
+# Non-secret runtime configuration, shared by every ORION pod. Secrets
+# (DB password, JWT secret, vault master key) live in secret.yaml instead —
+# never in this file, so it's safe to commit and diff in plain text.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orion-config
+  namespace: orion
+data:
+  ORION_ENVIRONMENT: "staging"
+  ORION_REDIS_URL: "redis://redis:6379/0"
+  ORION_CELERY_TASK_ALWAYS_EAGER: "false"
+  ORION_S3_ENDPOINT_URL: "http://minio:9000"
+  ORION_S3_BUCKET: "orion-lakehouse"
+  ORION_S3_REGION: "us-east-1"
+  ORION_S3_USE_SSL: "false"
+  ORION_LAKEHOUSE_BASE_URI: "/app/data/lakehouse"
+  ORION_STREAMING_BASE_URI: "/app/data/streaming"

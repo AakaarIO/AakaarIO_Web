@@ -22,6 +22,9 @@ export const DEFAULT_SETTINGS = {
   bolt: true, // Bolt, the robot guide on the builder page
   boltExplain: true, // …explains things you hover
   boltRoutine: true, // …walks, works on his laptop, listens to music when idle
+  pip: true, // Pip, the penguin guide on Deployer.io
+  pipExplain: true, // …explains things you hover
+  pipRoutine: true, // …strolls, works on the laptop, listens to music when idle
   arix: true, // Arix, the fox agent in the Canvas editor
   arixRoutine: true, // …walks around and does activities when idle
   authMascots: true, // the 3D mascots on the sign-in / sign-up pages

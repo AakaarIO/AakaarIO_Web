@@ -1,0 +1,10 @@
+# AakaarIO + Orion — run the whole platform from this folder:
+#   docker compose up -d      start   (open http://localhost:8080)
+#   docker compose down       stop    (data is kept)
+# The real definition lives in Orion/infra/aakaario-platform; this file just
+# includes it, so both folders keep working on their own. ./start.sh does the
+# first-time setup automatically and waits until the site answers.
+name: aakaario-platform
+
+include:
+  - Orion/infra/aakaario-platform/docker-compose.yml

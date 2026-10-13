@@ -32,7 +32,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bot, ChevronDown, Columns2, Database, Download, Ellipsis, FileText, Files, GitBranch, KeyRound, Maximize2, Minimize2, Moon, PanelLeftOpen, PanelRightClose, PanelRightOpen, Rocket, Plug, Search as SearchIcon, Server, Settings, Sun, X } from 'lucide-react';
 import PlanSheet from '@/components/blueprint/PlanSheet';
-import { loadProject, saveProject } from '@/lib/project';
+import { loadProject, saveProject, ensureProjectId } from '@/lib/project';
+import { useProjectDeploys } from './_components/useProjectDeploys';
+import { useDeployRun } from '../deployer/_shared/useDeployRun';
+import { Confirm } from '../deployer/_shared/DeployUi';
 import { kebab } from '@/app/prompt-entry/_components/plan';
 import { buildWorkspace } from './_lib/workspace';
 import { applyFix, baseName, diagnose, dirName, fixAll, formatText, symbolsOf, template } from './_lib/editor';
@@ -59,8 +62,7 @@ import StatusBar from './_components/StatusBar';
 import Terminal from './_components/Terminal';
 import Toasts from './_components/Toasts';
 import TopBar from './_components/TopBar';
-import { DatabaseView } from './_components/Views';
-import DeploymentWorkspace from '../deployments/DeploymentWorkspace';
+import { DatabaseView, DeployView } from './_components/Views';
 import { FileIcon } from './_components/icons';
 import styles from './code.module.css';
 import ide from './ide.module.css';
@@ -204,8 +206,9 @@ export default function CodePage() {
   const [services, setServices] = useState([]);
   const [migrated, setMigrated] = useState(false);
   const [migrating, setMigrating] = useState(false);
-  const [deployRequest, setDeployRequest] = useState(null);
-  const [deploy, setDeploy] = useState({ status: 'idle', step: 0, env: null, history: [] });
+  // Real deployments of this project (Site Host engine); deploying itself runs in Deployer.io.
+  const deploy = useProjectDeploys();
+  const [confirmDeploy, setConfirmDeploy] = useState(null);
   const [messages, setMessages] = useState([]);
   const [asking, setAsking] = useState(false);
 
@@ -235,8 +238,8 @@ export default function CodePage() {
   const [edCmd, setEdCmd] = useState(null); // a command for the focused editor pane
   const [savePending, setSavePending] = useState(false);
 
-  // The dedicated Deployer.IO entry route opens this exact Builder workspace.
-  // Read the query on the client so the static export remains deployable.
+  // ?view=deploy (the Deployer entry route) opens this Builder straight on the
+  // Deploy tab. Read on the client so the static export stays deployable.
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('view') !== 'deploy') return;
     setMode('builder');
@@ -270,6 +273,14 @@ export default function CodePage() {
     setUnread((u) => u + 1);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   }, []);
+  const deployRun = useDeployRun({
+    onSettled: (dep) => {
+      addLog('deploy', dep.status.toLowerCase(), dep.url || dep.env);
+      toast(dep.status === 'LIVE' ? `Live on ${dep.env}` : dep.status === 'FAILED' ? 'Deployment didn’t go live — see the log' : `Deployment ${dep.status.toLowerCase()}`, dep.status === 'FAILED' ? 'error' : 'ok');
+      deploy.refresh();
+    },
+    onError: (err) => toast(err.message, 'error'),
+  });
 
   // ─── Files ────────────────────────────────────────────────────────
   const openFile = useCallback((path, opts = {}) => {
@@ -546,7 +557,6 @@ export default function CodePage() {
       setCommits(saved0.commits || []);
       setEnv(saved0.env || w.env);
       setMigrated(!!saved0.migrated);
-      // Deployment state is loaded from the authenticated API, never local history.
       setAgentState(Object.fromEntries(w.agents.map((a) => [a.id, 'done'])));
       setPhase('ready');
       // Pick the first tab from the SAVED session: the fresh workspace may
@@ -585,11 +595,11 @@ export default function CodePage() {
     const t = setTimeout(() => {
       saveProject({
         stage: 'code',
-        code: { generated: true, generatedAt: generatedAt.current, contents: saved, committed, commits, env, migrated, deploys: deploy.history, updatedAt: Date.now() },
+        code: { generated: true, generatedAt: generatedAt.current, contents: saved, committed, commits, env, migrated, updatedAt: Date.now() },
       });
     }, 500);
     return () => clearTimeout(t);
-  }, [ws, phase, saved, committed, commits, env, migrated, deploy.history]);
+  }, [ws, phase, saved, committed, commits, env, migrated]);
 
   // Local history: a snapshot each time a file is saved (edits within 45 s
   // of each other share one entry, so the timeline stays readable).
@@ -757,10 +767,53 @@ export default function CodePage() {
     addLog('database', 'migrated', `${ws.plan.dev.entities.length} tables`);
   };
 
+  // Deploy this workspace straight from the Deploy tab (Site Host engine).
+  // Production asks first; progress, log and result show in the Deploy view.
+  const startDeploy = async (envId) => {
+    setConfirmDeploy(null);
+    addLog('deploy', envId, 'started');
+    await deployRun.deploy({
+      project_id: ensureProjectId(),
+      project_name: ws.plan.name,
+      env: envId,
+      files: contents,
+      commit: (commits[0]?.id || 'workspace').slice(0, 64),
+    });
+    deploy.refresh();
+  };
   const runDeploy = (envId) => {
     setView('deploy');
-    setDeployRequest({ name: envId, requestedAt: Date.now() });
+    if (envId === 'production') {
+      setConfirmDeploy({
+        title: 'Deploy to production?',
+        body: `“${ws.plan.name}” will be published to your public address. The current live version stays available to roll back to.`,
+        action: 'Deploy to production',
+        onConfirm: () => startDeploy('production'),
+      });
+    } else startDeploy(envId);
   };
+  const rollbackDeploy = (dep) =>
+    setConfirmDeploy({
+      title: `Roll back ${dep.env}?`,
+      body: 'This release is checked again, then becomes live. The current one stays available to switch back to.',
+      action: 'Roll back',
+      onConfirm: async () => {
+        setConfirmDeploy(null);
+        await deployRun.rollback(dep);
+      },
+    });
+  const cancelDeploy = (dep) =>
+    setConfirmDeploy({
+      title: 'Cancel this deployment?',
+      body: 'It stops before going live. Your current live site stays as it is.',
+      action: 'Cancel deployment',
+      danger: true,
+      onConfirm: async () => {
+        setConfirmDeploy(null);
+        await deployRun.cancel(dep);
+        deploy.refresh();
+      },
+    });
 
   // ─── Terminal ─────────────────────────────────────────────────────
   const runCommand = async (raw) => {
@@ -1272,8 +1325,11 @@ export default function CodePage() {
           migrating,
           onMigrate: migrate,
           deploy,
+          deployRun,
+          deployFiles: contents,
           onDeploy: runDeploy,
-          deploymentNode: <DeploymentWorkspace embedded workspaceFiles={contents} workspaceName={ws.plan.name} requestedEnvironment={deployRequest} onState={setDeploy} />,
+          onRollback: rollbackDeploy,
+          onCancelDeploy: cancelDeploy,
           bottomOpen,
           bottomTab,
           onBottomTab: showBottom,
@@ -1294,6 +1350,7 @@ export default function CodePage() {
         }}
       >
         {overlays}
+        {confirmDeploy && <Confirm {...confirmDeploy} onCancel={() => setConfirmDeploy(null)} />}
       </BuilderShell>
     );
   }
@@ -1604,7 +1661,8 @@ export default function CodePage() {
             })()}
             {view === 'deploy' && (
               <div className={ide.viewPad}>
-                <DeploymentWorkspace embedded workspaceFiles={contents} workspaceName={ws.plan.name} requestedEnvironment={deployRequest} onState={setDeploy} />
+                <DeployView deploy={deploy} run={deployRun} files={contents} ready={phase === 'ready'} onDeploy={runDeploy} onRollback={rollbackDeploy} onCancel={cancelDeploy} />
+                {confirmDeploy && <Confirm {...confirmDeploy} onCancel={() => setConfirmDeploy(null)} />}
               </div>
             )}
           </div>

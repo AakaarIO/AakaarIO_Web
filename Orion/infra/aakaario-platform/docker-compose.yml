@@ -1,0 +1,216 @@
+# AakaarIO + Orion as one product on one domain: http://localhost:8080
+#
+#   ./setup.sh        first run: secrets, SSO keys, migrations, Orion wiring
+#   docker compose up -d
+#
+# Expects AakaarIO checked out next to Orion:  <dir>/AakaarIO  <dir>/Orion
+# Production runs the same images on EKS/ECS (see README.md); this file is
+# for local integration and staging smoke tests.
+
+name: aakaario-platform
+
+x-orion-env: &orion-env
+  ORION_ENVIRONMENT: ${ORION_ENVIRONMENT:-local}
+  ORION_DATABASE_URL: postgresql+asyncpg://platform:${POSTGRES_PASSWORD}@postgres:5432/orion
+  ORION_REDIS_URL: redis://redis:6379/0
+  ORION_JWT_SECRET: ${ORION_JWT_SECRET}
+  ORION_VAULT_MASTER_KEY: ${ORION_VAULT_MASTER_KEY}
+  ORION_LAKEHOUSE_BASE_URI: /app/data/lakehouse
+  ORION_STREAMING_BASE_URI: /app/data/streaming
+  ORION_AAKAARIO_SSO_PUBLIC_KEY: ${ORION_AAKAARIO_SSO_PUBLIC_KEY}
+  ORION_AAKAARIO_WORKSPACE_ID: ${ORION_AAKAARIO_WORKSPACE_ID:-}
+  ORION_AAKAARIO_APP_URL: ${PUBLIC_URL:-http://localhost:8080}
+  ORION_ALLOW_OPEN_REGISTRATION: "false"
+  ORION_CORS_ORIGINS: '["${PUBLIC_URL:-http://localhost:8080}"]'
+  ORION_METRICS_TOKEN: ${METRICS_TOKEN}
+
+x-aakaario-env: &aakaario-env
+  # "local" allows the demo checkout below; deployed stacks use staging/production.
+  ENVIRONMENT: ${AAKAARIO_ENVIRONMENT:-local}
+  SECRET_KEY: ${AAKAARIO_SECRET_KEY}
+  DATABASE_URI: postgresql://platform:${POSTGRES_PASSWORD}@postgres:5432/aakaario
+  REDIS_URL: redis://redis:6379/2
+  CELERY_BROKER_URL: redis://redis:6379/3
+  CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+  TRUSTED_HOSTS: localhost,127.0.0.1,aakaario-api,${DOMAIN_HOST:-localhost}
+  TRUSTED_PROXY_HOPS: "1"
+  PUBLIC_APP_URL: ${PUBLIC_URL:-http://localhost:8080}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  ORION_INGEST_URL: http://databelt-api:8001/api/v1/ingest/events
+  ORION_INGEST_API_KEY: ${ORION_INGEST_API_KEY:-}
+  ORION_WEBHOOK_SECRET: ${ORION_WEBHOOK_SECRET:-}
+  ORION_WEB_URL: ${PUBLIC_URL:-http://localhost:8080}/crm
+  ORION_SSO_PRIVATE_KEY: ${AAKAARIO_SSO_PRIVATE_KEY}
+  # ORION plans (Razorpay). Without keys, BILLING_DEMO_MODE=true gives a
+  # clearly-labelled demo checkout (never available in production).
+  BILLING_DEMO_MODE: ${BILLING_DEMO_MODE:-false}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  RAZORPAY_PLAN_ORION_BASIC_MONTHLY_INR: ${RAZORPAY_PLAN_ORION_BASIC_MONTHLY_INR:-}
+  RAZORPAY_PLAN_ORION_BASIC_ANNUAL_INR: ${RAZORPAY_PLAN_ORION_BASIC_ANNUAL_INR:-}
+  RAZORPAY_PLAN_ORION_BASIC_MONTHLY_USD: ${RAZORPAY_PLAN_ORION_BASIC_MONTHLY_USD:-}
+  RAZORPAY_PLAN_ORION_BASIC_ANNUAL_USD: ${RAZORPAY_PLAN_ORION_BASIC_ANNUAL_USD:-}
+  RAZORPAY_PLAN_ORION_PRO_MONTHLY_INR: ${RAZORPAY_PLAN_ORION_PRO_MONTHLY_INR:-}
+  RAZORPAY_PLAN_ORION_PRO_ANNUAL_INR: ${RAZORPAY_PLAN_ORION_PRO_ANNUAL_INR:-}
+  RAZORPAY_PLAN_ORION_PRO_MONTHLY_USD: ${RAZORPAY_PLAN_ORION_PRO_MONTHLY_USD:-}
+  RAZORPAY_PLAN_ORION_PRO_ANNUAL_USD: ${RAZORPAY_PLAN_ORION_PRO_ANNUAL_USD:-}
+  # Agent 5 on AWS: values from infra/terraform outputs (unset -> bundle only).
+  DEPLOY_AWS_REGION: ${DEPLOY_AWS_REGION:-}
+  DEPLOY_SOURCE_BUCKET: ${DEPLOY_SOURCE_BUCKET:-}
+  DEPLOY_CODEBUILD_PROJECT: ${DEPLOY_CODEBUILD_PROJECT:-}
+  DEPLOY_ECS_CLUSTER: ${DEPLOY_ECS_CLUSTER:-}
+  DEPLOY_SUBNETS: ${DEPLOY_SUBNETS:-}
+  DEPLOY_SECURITY_GROUPS: ${DEPLOY_SECURITY_GROUPS:-}
+  DEPLOY_VPC_ID: ${DEPLOY_VPC_ID:-}
+  DEPLOY_ALB_LISTENER_ARNS: ${DEPLOY_ALB_LISTENER_ARNS:-}
+  DEPLOY_APPS_DOMAIN: ${DEPLOY_APPS_DOMAIN:-}
+  DEPLOY_EXECUTION_ROLE_ARN: ${DEPLOY_EXECUTION_ROLE_ARN:-}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: orion
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d orion"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  # ── Orion (CRM + data platform, Agent 6) ─────────────────────────────────
+  orion-migrate:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.databelt-api }
+    environment: *orion-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  crm-api:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.crm-api }
+    environment: *orion-env
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  databelt-api:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.databelt-api }
+    environment: *orion-env
+    volumes: [lakehouse:/app/data]
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  orion-worker:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.worker }
+    environment: *orion-env
+    volumes: [lakehouse:/app/data]
+    command: ["celery", "-A", "shared.queue.celery_app:celery_app", "worker", "-Q", "celery,ingest.crm,webhooks", "--loglevel=info", "--concurrency=4"]
+    depends_on: { orion-migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  orion-beat:
+    build: { context: ../.., dockerfile: infra/docker/Dockerfile.worker }
+    environment: *orion-env
+    command: ["celery", "-A", "shared.queue.celery_app:celery_app", "beat", "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on: { orion-migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  orion-web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.web
+    environment:
+      ORION_CRM_API_INTERNAL_URL: http://crm-api:8000
+    restart: unless-stopped
+
+  # ── AakaarIO (builder, agents 0-5) ───────────────────────────────────────
+  aakaario-migrate:
+    build: { context: ../../../API-Server }
+    environment: *aakaario-env
+    command: ["python", "-m", "app.core.migrate"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  aakaario-api:
+    build: { context: ../../../API-Server }
+    environment: *aakaario-env
+    # sitehost: the Site Host engine's releases (Database/deployments) survive rebuilds.
+    volumes: [artifacts:/app/artifacts, sitehost:/app/Database]
+    depends_on: { aakaario-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  aakaario-worker:
+    build: { context: ../../../API-Server }
+    environment:
+      <<: *aakaario-env
+      DB_POOL_SIZE: "20"
+    volumes: [artifacts:/app/artifacts]
+    # Pipeline/deploy jobs are almost entirely waiting on the LLM or AWS, so a
+    # thread pool runs ~50 per container instead of 4 (prefork) — ~12x fewer
+    # containers at the same throughput. Each job has its own event loop.
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "aakaario.pipeline,aakaario.deploy", "--loglevel=info", "--pool=threads", "--concurrency=50"]
+    healthcheck:  # the image's HEALTHCHECK probes the API port, which workers don't serve
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 >/dev/null"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on: { aakaario-migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  aakaario-beat:
+    build: { context: ../../../API-Server }
+    environment: *aakaario-env
+    command: ["celery", "-A", "app.workers.celery_app", "beat", "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:  # beat has no port or ping; the API image's check does not apply
+      disable: true
+    depends_on: { aakaario-migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  # Beat schedules the outbox relay, app health checks and pruning on the
+  # aakaario.ops queue; this worker runs them (Agent 6 monitoring included).
+  aakaario-relay:
+    build: { context: ../../../API-Server }
+    environment: *aakaario-env
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "aakaario.ops", "--loglevel=info", "--concurrency=2"]
+    healthcheck:  # the image's HEALTHCHECK probes the API port, which workers don't serve
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5 >/dev/null"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on: { aakaario-migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  # ── the one public door ──────────────────────────────────────────────────
+  gateway:
+    build:
+      context: ../../../UI-Server
+      args: { PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}" }
+    environment:
+      DOMAIN: ${DOMAIN:-:8088}
+    ports: ["8080:8088"]
+    depends_on: [aakaario-api, crm-api, databelt-api, orion-web]
+    restart: unless-stopped
+
+volumes:
+  pg:
+  redis:
+  lakehouse:
+  artifacts:
+  sitehost:

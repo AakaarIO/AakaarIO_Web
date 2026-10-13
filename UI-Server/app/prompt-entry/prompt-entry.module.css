@@ -3,8 +3,8 @@
    this page so the rest of the app keeps its own theme. */
 
 .root {
-  --c-bg: #000000;
-  --c-surface: #131418;
+  --c-bg: var(--brand-bg, #000000);
+  --c-surface: var(--brand-surface-raised, #131418);
   --c-surface-2: #0B0C0E;
   --c-surface-muted: rgba(255, 255, 255, 0.03);
   --c-fill-hover: rgba(255, 255, 255, 0.05);
@@ -2052,6 +2052,25 @@
   65% { transform: translateY(0.04em) scale(0.96, 1.04); }
   100% { transform: translateY(0); }
 }
+/* The dot of ".io"'s i hops on its own every few seconds (Build.io,
+   Deployer.io): a quick jump with squash on landing, then a rest. Hovering
+   the wordmark still plays dotBounce (.heroMark:hover .iDot is more
+   specific). The jump stays within .wordLine's 0.35em headroom. */
+.ioDot {
+  animation: ioDotHop 3.4s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes ioDotHop {
+  0%, 100% { transform: translateY(0); }
+  4% { transform: translateY(0.02em) scale(1.12, 0.86); }
+  14% { transform: translateY(-0.3em) scale(0.94, 1.08); }
+  24% { transform: translateY(0.03em) scale(1.14, 0.84); }
+  30% { transform: translateY(-0.07em) scale(0.98, 1.02); }
+  36%, 99% { transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ioDot { animation: none; }
+}
 
 .lede {
   margin: 14px 0 0;
@@ -3189,6 +3208,12 @@
 .boltCanvas {
   position: absolute;
   inset: 0;
+  /* Nothing below the box's top edge is drawn: the canvas runs 14px past
+     the seat line (Bolt 100px tall / seat 86px; Pip 150 / 136), and his
+     lower legs hanging there covered the box's border. Clipped, the box
+     hides them and he sits on its edge. (1px of slack keeps standing feet
+     whole.) */
+  clip-path: inset(0 0 13px 0);
 }
 .boltHit {
   position: absolute;

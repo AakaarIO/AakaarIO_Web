@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
-import { saveProject } from '@/lib/project';
+import { saveProject, ensureProjectId } from '@/lib/project';
+import { setDraft } from '@/lib/sitehost';
+import { generateExportFiles } from '../_lib/exportFiles';
+import { variablesCss } from '../_lib/variables';
 import { selectPageElements, selectCanRedo, selectActivePage, selectVariables } from '../_store/editorStore';
 import { wrapInAutoLayout, DEFAULT_LAYOUT } from '../_engine/layout';
 import { makeConnector } from '../_engine/connectors';
@@ -496,6 +499,19 @@ export function useStudioActions(ctx) {
       openView: (view) => setUI({ flyoutOpen: true, flyoutView: ui.flyoutView === view ? null : view }),
       undo, redo, canUndo: history.length > 0, canRedo,
       setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal, handleExportCode, prepareDeployment, continueToCode,
+      // Publish this page's design: the same standalone index.html as
+      // "Download code", handed to Deployer.io to review and deploy.
+      deployCanvas: () => {
+        const doc = store.getState().doc;
+        const files = generateExportFiles(elements, variablesCss(doc.variables, doc.modes));
+        setDraft({
+          source: 'canvas',
+          name: project?.title || project?.plan?.name || 'Canvas design',
+          projectId: ensureProjectId(),
+          files: { 'index.html': files['index.html'] },
+        });
+        router.push('/deployer');
+      },
       shortcutsOpen, setShortcutsOpen,
       elements, selection, selectedIds, selectWithGroup, toggleSelect, select, selectedFrame,
       updateElement, updateSelection, applyCss, applyColor, currentColor, computedStyle,

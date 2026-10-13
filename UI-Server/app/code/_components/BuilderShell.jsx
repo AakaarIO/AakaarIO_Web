@@ -26,7 +26,7 @@ import Preview from './Preview';
 import RightPanel from './RightPanel';
 import { StatusDot } from './SidePanels';
 import Terminal from './Terminal';
-import { DatabaseView } from './Views';
+import { DatabaseView, DeployView } from './Views';
 import styles from '../code.module.css';
 
 export default function BuilderShell({ c, children }) {
@@ -80,7 +80,7 @@ export default function BuilderShell({ c, children }) {
             </p>
             <span className={styles.activeBadge}>
               <span className={(view === 'deploy' ? c.deploy.status === 'live' : phase === 'ready') ? styles.dotOk : styles.pulse} />
-              {view === 'deploy' ? (c.deploy.status === 'idle' ? 'NO RELEASE SELECTED' : c.deploy.status.toUpperCase()) : phase === 'ready' ? 'BUILD READY' : 'AGENTS ACTIVE'}
+              {view === 'deploy' ? (c.deploy.status === 'idle' ? 'NO RELEASE YET' : c.deploy.status.toUpperCase()) : phase === 'ready' ? 'BUILD READY' : 'AGENTS ACTIVE'}
             </span>
           </div>
 
@@ -124,7 +124,7 @@ export default function BuilderShell({ c, children }) {
             )}
 
             {view === 'database' && <DatabaseView plan={ws.plan} selected={c.table} onSelect={c.onSelectTable} migrated={c.migrated} migrating={c.migrating} onMigrate={c.onMigrate} />}
-            {view === 'deploy' && c.deploymentNode}
+            {view === 'deploy' && <DeployView deploy={c.deploy} run={c.deployRun} files={c.deployFiles} ready={phase === 'ready'} onDeploy={c.onDeploy} onRollback={c.onRollback} onCancel={c.onCancelDeploy} />}
           </div>
 
           {/* ─── Bottom panel ─── */}
@@ -142,7 +142,7 @@ export default function BuilderShell({ c, children }) {
                   </button>
                 ))}
                 <div className={styles.stagesInline}>
-                  {view === 'deploy' ? <span className={styles.stage}>Release: {c.deploy.status}</span> : c.stages.map((s, i) => (
+                  {c.stages.map((s, i) => (
                     <span key={s} className={`${styles.stage} ${i < c.stagesDone ? styles.stageDone : ''}`}>
                       <StatusDot done={i < c.stagesDone} />
                       {s}
@@ -158,8 +158,7 @@ export default function BuilderShell({ c, children }) {
                   {c.bottomTab === 'terminal' && <Terminal lines={c.term} prompt={`~/${ws.slug} (main) $`} onCommand={c.onCommand} busy={c.termBusy || phase !== 'ready'} />}
                   {c.bottomTab === 'log' && (
                     <div className={styles.logLines}>
-                      {view === 'deploy' && !c.deploy.logs?.length && <p>No deployment log entries yet.</p>}
-                      {(view === 'deploy' ? (c.deploy.logs || []).map((line) => ({who: 'deployer', verb: line.stage, what: line.message})) : c.log).map((l, i) => (
+                      {c.log.map((l, i) => (
                         <p key={i} className={styles.logLine}>
                           <span className={styles.logWho}>{l.who}</span>
                           <span className={styles.logSep}>›</span>

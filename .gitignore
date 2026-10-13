@@ -43,9 +43,6 @@ __pycache__
 .env.production.local
 *.env
 
-# Legacy files
-API.py
-
 # Python-generated files
 __pycache__/
 *.py[cod]
@@ -73,3 +70,6 @@ API-Server/artifacts/
 # Next.js build cache
 .next/
 .gstack/
+
+# Site Host runtime data: uploaded sources, built releases, logs (SITEHOST_DATA_DIR)
+API-Server/Database/deployments/
