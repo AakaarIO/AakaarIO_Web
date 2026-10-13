@@ -509,6 +509,12 @@ function MonitorTab({ projectId }) {
   const pct = (a, b) => (b ? Math.min(100, Math.round((100 * a) / b)) : 0);
   return (
     <div className={w.stack}>
+      <p className={w.warnBox} style={{ borderColor: 'rgba(var(--accent-rgb), 0.35)', background: 'rgba(var(--accent-rgb), 0.05)' }}>
+        <Activity size={14} aria-hidden="true" />
+        <span>
+          Production releases are monitored in <a href="/maintenance" style={{ color: 'inherit', textDecoration: 'underline' }}>Maintenance.io</a> — incidents with diagnosis, alerts by email / Slack, and approved rollbacks.
+        </span>
+      </p>
       <div className={w.row}>
         <b className={w.sectionTitle}>Availability</b>
         <small className={w.dim}>checked every {health ? Math.round(health.interval_s) : 60} s through this server</small>

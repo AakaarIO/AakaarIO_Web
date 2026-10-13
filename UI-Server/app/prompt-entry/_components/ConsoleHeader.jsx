@@ -28,6 +28,7 @@ const PAGES = [
   { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
   { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
   { href: '/deployer', label: 'Deploy', match: (p) => p === '/deployer' || p.startsWith('/deployer/') },
+  { href: '/maintenance', label: 'Maintain', match: (p) => p === '/maintenance' || p.startsWith('/maintenance/') },
 ];
 
 function PillNav({ pathname }) {
