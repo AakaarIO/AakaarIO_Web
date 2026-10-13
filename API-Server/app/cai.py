@@ -99,6 +99,10 @@ app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
 app.include_router(deploymentAPI)
 
+# Boss Agent workflow: plan → specialists → quality gate → release → monitor (app/agents/boss/workflow.py).
+from app.agents.boss.api import install as install_boss
+install_boss(app)
+
 # Maintenance IO: monitoring, incidents, diagnosis, Fix Center (app/maintenance).
 from app.maintenance.api import install as install_maintenance
 install_maintenance(app)
