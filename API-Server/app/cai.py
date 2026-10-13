@@ -12,6 +12,7 @@ from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
 import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
+import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
     SECRET_KEY, limiter,
@@ -97,6 +98,10 @@ app.include_router(agentsAPI)
 app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
 app.include_router(deploymentAPI)
+
+# Maintenance IO: monitoring, incidents, diagnosis, Fix Center (app/maintenance).
+from app.maintenance.api import install as install_maintenance
+install_maintenance(app)
 
 # Site Host engine: hosted sites, deployment API and worker. Must come last —
 # it adds the outermost middleware (see app/sitehost/api.py).

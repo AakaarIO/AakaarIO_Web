@@ -499,6 +499,14 @@ def _activate(dep_id: str, from_status: DeployStatus, rollback: bool, actor: str
             prev_snap = Deployment.model_validate(previous.model_dump())
     resolver.invalidate()
     _audit("SITEHOST_ACTIVATED", snap, actor=actor, rollback=rollback, previous=prev_id)
+    # Maintenance IO: register / re-verify the live app (best-effort, never blocks a release)
+    try:
+        from app.maintenance import integration as _maint
+
+        if _maint.ACTIVE:
+            _maint.on_release(snap)
+    except Exception:  # noqa: BLE001
+        log.exception("maintenance hook failed for %s", dep_id)
     if prev_snap is not None and prev_snap.status == DeployStatus.SUPERSEDED.value:
         _audit("SITEHOST_STATE", prev_snap, from_status=DeployStatus.LIVE.value, to_status=DeployStatus.SUPERSEDED.value, superseded_by=dep_id)
 
