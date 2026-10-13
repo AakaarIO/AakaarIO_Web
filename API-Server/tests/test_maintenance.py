@@ -1020,7 +1020,7 @@ class TestBillingCorrelationAndAutoAnalysis:
         assert w.delete(f"/projects/{ext}/bills/{bill['id']}").json()["bills"]["items"] == []
 
 
-# ── Bolt (Lead Developer) & Miso (Maintenance Specialist) ───────────────────
+# ── Bolt (Lead Developer) & Remy (Maintenance Specialist) ───────────────────
 from app.maintenance import bolt as bolt_agent  # noqa: E402
 from app.maintenance import crew_tools, miso as miso_agent, tasks as crew_tasks  # noqa: E402
 
@@ -1147,7 +1147,7 @@ class TestCrewWorkflow:
         t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach").json()
         declined = w.post(f"/projects/{pid}/tasks/{t['id']}/decline").json()
         assert declined["status"] == "PARTIALLY_COMPLETE"
-        # Miso's health gate on a COMPLETE task whose issue still shows → a follow-up for Bolt
+        # Remy's health gate on a COMPLETE task whose issue still shows → a follow-up for Bolt
         monkeypatch.setenv("MAINT_HEALTH_GATE_MIN", "0")
         key = declined["handoff"]["issue_key"]
         crew_tasks.update(declined["id"], status="COMPLETE")

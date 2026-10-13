@@ -291,7 +291,7 @@ def housekeeping() -> None:
     try:
         from app.maintenance import tasks
 
-        tasks.recover()  # Bolt steps whose worker died; Miso's pending health gates
+        tasks.recover()  # Bolt steps whose worker died; Remy's pending health gates
     except Exception:  # noqa: BLE001
         log.exception("task recovery failed")
     keep = int(os.getenv("MAINT_RETENTION_DAYS") or 30)

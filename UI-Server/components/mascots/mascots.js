@@ -133,7 +133,7 @@ export const SPECIES = [
   { id: 'fox', name: 'Kit', fur: '#f07a26', furDark: '#c9561a', face: '#fff3e6', feet: '#fff3e6', head: [0.6, 0.5, 0.5], ears: 'fox', inner: '#ffb4a8', snout: 'fox', cheeks: 'fluff', tuft: 'fox', brows: '#fff3e6', tail: 'fox', accessory: 'headphones', sneakers: true, cuffs: true, shorts: true, expr: 'happy' },
   { id: 'panda', name: 'Bao', fur: '#f7f5f1', furDark: '#151515', face: '#f7f5f1', feet: '#151515', head: [0.63, 0.54, 0.54], ears: 'round', earColor: '#151515', patches: '#151515', nose: '#151515', blush: true, sclera: true, tuft: 'panda', sneakers: 'black', pants: true, backpack: true, strings: 'orange', expr: 'happy' },
   { id: 'bunny', name: 'Mochi', fur: '#fbf6f3', furDark: '#e9dcd6', face: '#ffffff', feet: '#fbf6f3', head: [0.58, 0.52, 0.52], ears: 'long', inner: '#ff9fb2', nose: '#ff8fa3', cheeks: 'puffy', blush: true, teeth: true, pads: '#ffb3c1', tail: 'cotton', backpack: true, strings: 'orange', expr: 'happy' },
-  { id: 'cat', name: 'Miso', fur: '#f2b27a', furDark: '#d98e52', face: '#fff1e2', feet: '#f2b27a', head: [0.64, 0.47, 0.5], ears: 'cat', inner: '#ffb89a', snout: 'small', nose: '#e8796b', cheeks: 'round', whiskers: true, accessory: 'glasses', expr: 'smile' },
+  { id: 'cat', name: 'Remy', fur: '#f2b27a', furDark: '#d98e52', face: '#fff1e2', feet: '#f2b27a', head: [0.64, 0.47, 0.5], ears: 'cat', inner: '#ffb89a', snout: 'small', nose: '#e8796b', cheeks: 'round', whiskers: true, accessory: 'glasses', expr: 'smile' },
   // Duck follows the AakaarIO duck sheet: pear head with a feather tuft,
   // flat duck bill, cropped hoodie over a plump yellow body, feathered wings
   // from rolled cuffs, a little tail and webbed feet (buildDuckHead etc.).

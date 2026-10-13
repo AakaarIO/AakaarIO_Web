@@ -1,11 +1,11 @@
 'use client';
 
-// crewQuestions — Bolt and Miso ask YOU things, with answer buttons in their
+// crewQuestions — Bolt and Remy ask YOU things, with answer buttons in their
 // speech bubble, and act on the answer. Every question comes from the
 // selected project's real state (components, channels, incidents, analysis,
 // budgets, tasks); "Not now" means it isn't asked again for this project.
 //
-//   Miso  monitoring gaps: no SSL / domain / uptime check, no alert channel,
+//   Remy  monitoring gaps: no SSL / domain / uptime check, no alert channel,
 //         no website analysis, no API budget, paused monitoring
 //   Bolt  fixes: open incidents nobody sent to him, his plans waiting for
 //         your approval
@@ -48,7 +48,7 @@ function questionsFor(p, d) {
   }
   if (openNotSent.length) {
     const i = openNotSent[0];
-    qs.push({ id: `handoff-${i.id}`, from: 'bolt', text: `“${i.title}” is still open. Want Miso to send it to me? I’ll check her evidence and propose a fix first.`, options: [['handoff', 'Send it to Bolt'], ['no', 'Not now']], data: i.id });
+    qs.push({ id: `handoff-${i.id}`, from: 'bolt', text: `“${i.title}” is still open. Want Remy to send it to me? I’ll check her evidence and propose a fix first.`, options: [['handoff', 'Send it to Bolt'], ['no', 'Not now']], data: i.id });
   }
   if (!p.active && d.components?.length) {
     qs.push({ id: `resume-${p.id}`, from: 'miso', text: `Monitoring is paused for ${p.name}. Should I start watching it again?`, options: [['resume', 'Resume monitoring'], ['no', 'Keep paused']] });
@@ -137,7 +137,7 @@ export function useCrewQuestions({ projectId, project, current, crew, go, addKin
     const { projectId: pid, go: goTo, addKind: add, openTask: open, onError: fail } = live.current;
     const reply = (text) => crewSay({ from: q.from, to: 'user', text });
     try {
-      if (value === 'no' || value === 'later') reply(value === 'later' ? 'No rush — it’s in Bolt & Miso whenever you’re ready.' : 'Got it, I won’t ask again.');
+      if (value === 'no' || value === 'later') reply(value === 'later' ? 'No rush — it’s in Bolt & Remy whenever you’re ready.' : 'Got it, I won’t ask again.');
       else if (value.startsWith('add:')) {
         add(value.slice(4));
         reply('Opening its settings — check them and press Add.');
@@ -153,7 +153,7 @@ export function useCrewQuestions({ projectId, project, current, crew, go, addKin
         reply('Monitoring is back on. I’ll run the checks right away.');
       } else if (value === 'handoff') {
         const t = await mio.handoff(pid, q.data);
-        reply('On it! Miso’s findings are with me — I’ll propose an approach before I change anything.');
+        reply('On it! Remy’s findings are with me — I’ll propose an approach before I change anything.');
         open(t.id);
       } else if (value === 'open-task') {
         open(q.data);

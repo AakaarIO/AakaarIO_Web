@@ -7,14 +7,14 @@
 //   Bolt  the robot — Lead Developer — on the Projects panel (left): keeps
 //         watch over all your projects, and announces his task updates
 //         (approach proposed, attempts, quality gate, published).
-//   Miso  the cat, on the Monitoring panel (right) — the selected project:
+//   Remy  the cat, on the Monitoring panel (right) — the selected project:
 //         what's down, what's waiting for approval, what to add next; jumps
 //         up when a new incident opens, cheers when incidents are resolved,
 //         and announces her findings and health-gate results on tasks.
 //
-// Both: explain what you hover in their areas (Miso: monitoring, health,
+// Both: explain what you hover in their areas (Remy: monitoring, health,
 // incidents, costs · Bolt: projects, fixes, tasks — crewExplain.js), looking
-// at it while they talk; talk to each other and to you (crewBus.js: "Miso →
+// at it while they talk; talk to each other and to you (crewBus.js: "Remy →
 // Bolt") about what's actually happening; look worried while something is
 // critical; left alone they rest,
 // stroll along the panel's edge, work on the laptop, do jumping jacks, skate
@@ -45,7 +45,7 @@ const HOME = 56;
 const SHOW_FOR = 9000;
 const AFTER_HOLD = 4000;
 const HOVER_DELAY = 450;
-const WHO = { user: 'You', bolt: 'Bolt', miso: 'Miso' };
+const WHO = { user: 'You', bolt: 'Bolt', miso: 'Remy' };
 const readTime = (text) => Math.min(7000, Math.max(2500, String(text).length * 55));
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
@@ -88,7 +88,7 @@ const MISO_BANTER = {
 };
 const BOLT_BANTER = {
   skate: [
-    [{ from: 'bolt', to: 'miso', text: 'Hey Miso! 👋 Skateboard time 🛹', wave: true }, { from: 'miso', to: 'bolt', text: 'Show-off. Mind the edge, bro.' }, { from: 'bolt', to: 'miso', text: 'Gyroscopes, Miso. I literally can’t fall.' }],
+    [{ from: 'bolt', to: 'miso', text: 'Hey Remy! 👋 Skateboard time 🛹', wave: true }, { from: 'miso', to: 'bolt', text: 'Show-off. Mind the edge, bro.' }, { from: 'bolt', to: 'miso', text: 'Gyroscopes, Remy. I literally can’t fall.' }],
     [{ from: 'bolt', to: 'miso', text: 'Testing my balance algorithm on a skateboard.' }, { from: 'miso', to: 'bolt', text: 'That’s not testing, that’s fun with extra steps 😹' }],
   ],
   jacks: [
@@ -96,7 +96,7 @@ const BOLT_BANTER = {
   ],
   music: [
     [{ from: 'bolt', to: 'miso', text: 'Headphones on. Wake me if something turns red.' }, { from: 'miso', to: 'bolt', text: 'Deal. I’ve got eyes on everything.' }],
-    [{ from: 'bolt', to: 'miso', text: 'Miso, synthwave or lo-fi?' }, { from: 'miso', to: 'bolt', text: 'Lo-fi. Obviously. You have the taste of a toaster.' }, { from: 'bolt', to: 'miso', text: 'Rude. Accurate, but rude.' }],
+    [{ from: 'bolt', to: 'miso', text: 'Remy, synthwave or lo-fi?' }, { from: 'miso', to: 'bolt', text: 'Lo-fi. Obviously. You have the taste of a toaster.' }, { from: 'bolt', to: 'miso', text: 'Rude. Accurate, but rude.' }],
   ],
   laptop: [
     [{ from: 'bolt', to: 'miso', text: 'Reviewing some code while it’s quiet.' }, { from: 'miso', to: 'bolt', text: 'Workaholic. Take a break sometime, bro.' }],
@@ -119,6 +119,10 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
   const [busLine, setBusLine] = useState(null);
   const tipIndex = useRef(0);
   const robotX = useRef(width - HOME);
+  const bubbleRef = useRef(null);
+  const queue = useRef([]); // crew lines waiting for the current one to be read
+  const lineUntil = useRef(0); // the current line may not be replaced before this
+  const queueTimer = useRef(0);
 
   // Boot the 3D stage (lazy chunk; no WebGL → no mascot).
   useEffect(() => {
@@ -136,6 +140,7 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
             onActivity: setActivity,
             onFrame: (px) => {
               robotX.current = px;
+              if (bubbleRef.current) bubbleRef.current.style.translate = `${Math.round(px - (width - HOME))}px 0`;
               if (hitRef.current) hitRef.current.style.left = `${Math.round(px - 26)}px`;
               if (notesRef.current) notesRef.current.style.left = `${Math.round(px + 4)}px`;
             },
@@ -240,9 +245,25 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
     const look = (on) => stageRef.current?.lookAt(on ? { x: peerDir * 1600, y: -40 } : null);
     let t = 0;
     let waveBack = 0;
+    // Browsers delay timers when busy (3D, background tabs) and then fire
+    // several at once — show queued lines one by one, each long enough to read.
+    const pump = () => {
+      clearTimeout(queueTimer.current);
+      const wait = lineUntil.current - Date.now();
+      if (wait > 0) {
+        queueTimer.current = setTimeout(pump, wait);
+        return;
+      }
+      const next = queue.current.shift();
+      if (!next) return;
+      lineUntil.current = Date.now() + Math.max(3500, Math.min(8000, next.text.length * 60));
+      setBusLine(next);
+      if (queue.current.length) queueTimer.current = setTimeout(pump, lineUntil.current - Date.now());
+    };
     const off = onCrew((line) => {
       if (line.from === speaker) {
-        setBusLine({ id: `bus-${line.id}`, text: line.text, to: line.to, ask: line.ask });
+        queue.current.push({ id: `bus-${line.id}`, text: line.text, to: line.to, ask: line.ask });
+        pump();
         const toPeer = line.to !== 'user';
         // a hand wave when calling out (“Hey Bolt! 👋”), now and then mid-chat, or to greet you
         stageRef.current?.react(line.wave || (toPeer && Math.random() < 0.35) ? 'wave' : 'nod');
@@ -261,6 +282,7 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
       off();
       clearTimeout(t);
       clearTimeout(waveBack);
+      clearTimeout(queueTimer.current);
     };
   }, [speaker, peerDir, stageRef]);
   useEffect(() => {
@@ -274,7 +296,7 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
   // mascot), then the current state of things
   const fatal = candidates.filter((c) => c.id.startsWith('fatal-'));
   const events = candidates.filter((c) => c.id.startsWith('event-'));
-  const order = [...fatal, ...(hoverTip ? [hoverTip] : []), ...(busLine ? [busLine] : []), ...events, ...(extra ? [extra] : []), ...candidates.filter((c) => !fatal.includes(c) && !events.includes(c))];
+  const order = [...fatal, ...(hoverTip ? [hoverTip] : []), ...events, ...(extra ? [extra] : []), ...(busLine ? [busLine] : []), ...candidates.filter((c) => !fatal.includes(c) && !events.includes(c))];
   const tip = order.find((c) => !expired.includes(c.id) && !dismissed.includes(c.id));
 
   // Moving the pointer away never hides a bubble — it keeps its reading time
@@ -335,7 +357,7 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
         title={`${name} — click for a tip`}
       />
       {speaking && (
-        <div key={tip.id} className={`${pe.boltBubble} ${bubble === 'right' ? s.bubbleRight : ''}`} onMouseEnter={() => setHeld(true)} onMouseLeave={leave} {...(tip.explain ? { 'data-explain-bubble': 'true' } : { role: 'status', 'aria-live': 'polite' })}>
+        <div key={tip.id} ref={bubbleRef} className={`${pe.boltBubble} ${bubble === 'right' ? s.bubbleRight : ''}`} onMouseEnter={() => setHeld(true)} onMouseLeave={leave} {...(tip.explain ? { 'data-explain-bubble': 'true' } : { role: 'status', 'aria-live': 'polite' })}>
           <span className={pe.boltName}>{name}{tip.to ? ` → ${WHO[tip.to] || tip.to}` : ''}</span>
           <span className={pe.boltText}>{tip.text}</span>
           {tip.ask && (
@@ -364,7 +386,7 @@ function PanelMascot({ stageRef, speaker, peerDir, species, name, role, tips, ro
   );
 }
 
-/** Say a Bolt / Miso task update once, when it's new (not on first load). */
+/** Say a Bolt / Remy task update once, when it's new (not on first load). */
 function useTaskVoice(latest, stageRef, setEvent) {
   const seen = useRef(undefined);
   const latestRef = useRef(latest);
@@ -404,16 +426,16 @@ function fatalTip(fatal) {
   return null;
 }
 
-// ── Miso: the selected project (Monitoring panel) ───────────────────────────
+// ── Remy: the selected project (Monitoring panel) ───────────────────────────
 const MISO_ROUTINE = ['rest', 'stroll', 'laptop', 'rest', 'jacks', 'music', 'rest', 'skate', 'rest'];
 
 export default function MisoGuide(props) {
   const settings = useUserSettings();
   if (!settings.miso) return null;
-  return <Miso {...props} routineOn={settings.misoRoutine} explainOn={settings.misoExplain} calm={settings.reduceMotion} />;
+  return <Remy {...props} routineOn={settings.misoRoutine} explainOn={settings.misoExplain} calm={settings.reduceMotion} />;
 }
 
-function Miso({ projectId, current, fatal, hidden, latest, routineOn, explainOn, calm }) {
+function Remy({ projectId, current, fatal, hidden, latest, routineOn, explainOn, calm }) {
   const stageRef = useRef(null);
   const [event, setEvent] = useAnnouncement();
   useTaskVoice(latest, stageRef, setEvent);
@@ -437,7 +459,7 @@ function Miso({ projectId, current, fatal, hidden, latest, routineOn, explainOn,
           if (inc) {
             crewDialog([
               { from: 'miso', to: 'bolt', text: `Bolt, heads-up: “${inc.title}” just opened on ${current.name}. I'm on the diagnosis.`, delay: 7000 },
-              { from: 'bolt', to: 'miso', text: 'Thanks, Miso. If it needs a code change, send it to me from the incident — I’ll check your evidence and propose a fix.' },
+              { from: 'bolt', to: 'miso', text: 'Thanks, Remy. If it needs a code change, send it to me from the incident — I’ll check your evidence and propose a fix.' },
             ]);
           }
         })
@@ -470,11 +492,11 @@ function Miso({ projectId, current, fatal, hidden, latest, routineOn, explainOn,
     else if (health === 'not_connected') candidates.push({ id: `wait-${current.id}`, text: 'Waiting for the first check results — give me a minute.' });
     else if (health === 'healthy') candidates.push({ id: `ok-${current.id}`, text: `All quiet — ${plural(current.components, 'component')} watching. I’ll tell you if anything changes.` });
   }
-  if (!candidates.length) candidates.push({ id: 'hello', text: 'Hi, I’m Miso! I watch this project and tell you when something needs you.' });
+  if (!candidates.length) candidates.push({ id: 'hello', text: 'Hi, I’m Remy! I watch this project and tell you when something needs you.' });
   const mood = fatal || health === 'critical' ? 'error' : current?.components && health === 'not_connected' ? 'thinking' : 'idle';
 
   return (
-    <PanelMascot stageRef={stageRef} speaker="miso" peerDir={-1} explainOn={explainOn} banter={MISO_BANTER} species="cat" name="Miso" role="your maintenance guide" tips={MISO_TIPS} routine={MISO_ROUTINE} width={300} walkRoom={150}
+    <PanelMascot stageRef={stageRef} speaker="miso" peerDir={-1} explainOn={explainOn} banter={MISO_BANTER} species="cat" name="Remy" role="your maintenance guide" tips={MISO_TIPS} routine={MISO_ROUTINE} width={300} walkRoom={150}
       candidates={candidates} mood={mood} hidden={hidden} routineOn={routineOn} calm={calm} />
   );
 }
@@ -572,7 +594,7 @@ export function useCrewTalk({ latestBolt, latestMiso, current }) {
     }
     seen.current.bolt = key;
     const reply = {
-      APPROACH_PROPOSED: { from: 'miso', to: 'user', text: 'Bolt’s plan is ready. If it looks right, approve it in Bolt & Miso — he builds it on a preview first, so nothing public changes.' },
+      APPROACH_PROPOSED: { from: 'miso', to: 'user', text: 'Bolt’s plan is ready. If it looks right, approve it in Bolt & Remy — he builds it on a preview first, so nothing public changes.' },
       AWAITING_APPROVAL: { from: 'miso', to: 'user', text: 'Bolt’s fix passed his quality gate. An admin can publish it now — afterwards I’ll check the live site really recovered.' },
       COMPLETE: { from: 'miso', to: 'bolt', text: 'Nice work, Bolt. I’m re-running the checks on the live site to confirm it recovered.' },
       BLOCKED: { from: 'miso', to: 'user', text: 'Bolt had to stop — his reasons are in the task. I’ll keep monitoring the incident in the meantime.' },
@@ -589,7 +611,7 @@ export function useCrewTalk({ latestBolt, latestMiso, current }) {
     }
     seen.current.miso = key;
     let reply = null;
-    if (latestMiso.kind === 'finding') reply = { from: 'bolt', to: 'miso', text: 'Got it, Miso. I’ll verify your evidence myself before I propose anything.' };
+    if (latestMiso.kind === 'finding') reply = { from: 'bolt', to: 'miso', text: 'Got it, Remy. I’ll verify your evidence myself before I propose anything.' };
     else if (latestMiso.kind === 'health' && /no longer|good news/i.test(latestMiso.text)) reply = { from: 'bolt', to: 'miso', text: 'Great — that’s the confirmation I wanted. Closing it out.' };
     else if (latestMiso.kind === 'health' && /still/i.test(latestMiso.text)) reply = { from: 'bolt', to: 'miso', text: 'Understood. I’ll look at the new evidence and try a different approach.' };
     return reply ? crewDialog([{ ...reply, delay: 5500 }]) : undefined;
@@ -607,7 +629,7 @@ export function useCrewTalk({ latestBolt, latestMiso, current }) {
       if (!p || document.hidden || crewBusy()) return;
       crewDialog([
         { from: 'miso', to: 'bolt', text: 'Hey Bolt! 👋', wave: true },
-        { from: 'bolt', to: 'miso', text: 'Hey Miso! 👋 Ready for another shift?', wave: true },
+        { from: 'bolt', to: 'miso', text: 'Hey Remy! 👋 Ready for another shift?', wave: true },
         { from: 'miso', to: 'bolt', text: p.critical ? `Ready — but ${p.name} needs us right now.` : `Always. Let’s keep ${p.name} purring.` },
         { from: 'bolt', to: 'user', text: 'Hi! 👋 We’re watching your apps — hover anything and we’ll explain it.', wave: true },
       ]);
@@ -632,13 +654,13 @@ export function useCrewTalk({ latestBolt, latestMiso, current }) {
       } else if (p.health === 'healthy' && p.components) {
         const chats = [
           [{ from: 'miso', to: 'bolt', text: `Yo Bolt, all ${p.components} checks on ${p.name} are green.` }, { from: 'bolt', to: 'miso', text: 'Nice! Quiet days are the best days.' }, { from: 'miso', to: 'bolt', text: 'Don’t jinx it, bro 😹' }],
-          [{ from: 'bolt', to: 'miso', text: `How’s ${p.name} doing, Miso?` }, { from: 'miso', to: 'bolt', text: `Purring. ${plural(p.components, 'component')} watching, nothing to report.` }, { from: 'bolt', to: 'miso', text: 'Perfect. Wake me if that changes.' }],
+          [{ from: 'bolt', to: 'miso', text: `How’s ${p.name} doing, Remy?` }, { from: 'miso', to: 'bolt', text: `Purring. ${plural(p.components, 'component')} watching, nothing to report.` }, { from: 'bolt', to: 'miso', text: 'Perfect. Wake me if that changes.' }],
           [{ from: 'miso', to: 'bolt', text: 'Bolt, ever think about what we’d do if nothing ever broke?' }, { from: 'bolt', to: 'miso', text: 'Skate. All day. 🛹' }, { from: 'miso', to: 'bolt', text: `Ha. ${p.name} looks healthy, so… go for it.` }],
-          [{ from: 'bolt', to: 'miso', text: 'Miso, you’re doing great work on the monitoring.' }, { from: 'miso', to: 'bolt', text: 'Aw. And you haven’t had to fix anything today — that’s teamwork.' }],
+          [{ from: 'bolt', to: 'miso', text: 'Remy, you’re doing great work on the monitoring.' }, { from: 'miso', to: 'bolt', text: 'Aw. And you haven’t had to fix anything today — that’s teamwork.' }],
         ];
         const opener = turn % 2
-          ? [{ from: 'miso', to: 'bolt', text: pick(['Hey Bolt! 👋', 'Psst… Bolt! 👋', 'Bolt! Over here 👋']), wave: true }, { from: 'bolt', to: 'miso', text: pick(['Hey Miso! 👋 What’s up?', 'Yo Miso 👋', 'Hey hey! 👋']), wave: true }]
-          : [{ from: 'bolt', to: 'miso', text: pick(['Hey Miso! 👋', 'Miso! 👋 Got a sec?', 'Yo Miso! 👋']), wave: true }, { from: 'miso', to: 'bolt', text: pick(['Hey Bolt! 👋', 'Sup, Bolt 👋', 'Always, bro 👋']), wave: true }];
+          ? [{ from: 'miso', to: 'bolt', text: pick(['Hey Bolt! 👋', 'Psst… Bolt! 👋', 'Bolt! Over here 👋']), wave: true }, { from: 'bolt', to: 'miso', text: pick(['Hey Remy! 👋 What’s up?', 'Yo Remy 👋', 'Hey hey! 👋']), wave: true }]
+          : [{ from: 'bolt', to: 'miso', text: pick(['Hey Remy! 👋', 'Remy! 👋 Got a sec?', 'Yo Remy! 👋']), wave: true }, { from: 'miso', to: 'bolt', text: pick(['Hey Bolt! 👋', 'Sup, Bolt 👋', 'Always, bro 👋']), wave: true }];
         crewDialog([...opener, ...chats[turn % chats.length]]);
       } else if (p.health === 'warning') {
         crewDialog([

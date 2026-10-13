@@ -19,7 +19,7 @@
 # is "failed", the incident goes back to open, and admins are notified.
 # Approver, executor identity and results go to the activity log and the
 # platform's audit trail. Production actions run through Bolt's tool gate
-# (crew_tools) — Miso never executes them. Code changes are Bolt's tasks
+# (crew_tools) — Remy never executes them. Code changes are Bolt's tasks
 # (bolt.py): built on a preview, quality-gated, published only with approval.
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 .page {
   --side-w: 280px;
   --rail-w: 320px;
-  --miso-room: 130px; /* above the side panels: room for Bolt and Miso to stand, jump and skate */
+  --miso-room: 130px; /* above the side panels: room for Bolt and Remy to stand, jump and skate */
   --ok: var(--c-signal, #3ddc97);
   --warn: #f5c451;
   --bad: #ff6369;
@@ -2171,7 +2171,7 @@ button.metric:hover {
   .rail {
     height: calc(100vh / 0.75 - var(--header-h) - 24px);
   }
-  /* Bolt and Miso sit on the panels' top edges: room above, nothing clipped */
+  /* Bolt and Remy sit on the panels' top edges: room above, nothing clipped */
   .side {
     z-index: 2; /* Bolt's speech bubble opens over the content */
     top: calc(var(--header-h) + var(--miso-room));
@@ -2187,7 +2187,7 @@ button.metric:hover {
   }
 }
 
-/* Bolt (robot, Projects panel) and Miso (cat, Monitoring panel) —
+/* Bolt (robot, Projects panel) and Remy (cat, Monitoring panel) —
    MisoGuide.jsx, Bolt's styles. On the left panel the bubble opens to the
    right, over the content, instead of off the screen's left edge. Desktop only. */
 .askRow {
@@ -2645,7 +2645,7 @@ button.metric:hover {
   }
 }
 
-/* ── Bolt & Miso tasks (Crew.jsx) ── */
+/* ── Bolt & Remy tasks (Crew.jsx) ── */
 .taskStatus {
   display: inline-flex;
   align-items: center;

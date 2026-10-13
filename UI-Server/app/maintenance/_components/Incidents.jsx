@@ -179,7 +179,7 @@ export function IncidentDetails({ projectId, incidentId, role, members, onBack, 
             <ActionButton className={s.btnGhost} onError={setErr} onClick={async () => setData(await mio.updateIncident(projectId, inc.id, { status: 'investigating' }))}>I’m investigating</ActionButton>
           )}
           {inc.status !== 'resolved' && can(role, 'propose_repair') && (
-            <ActionButton className={s.btnPrimary} title="Miso sends her findings to Bolt, who reviews them and proposes a fix" onError={setErr} onClick={async () => { const t = await mio.handoff(projectId, inc.id); onOpenTask?.(t.id); }}>
+            <ActionButton className={s.btnPrimary} title="Remy sends her findings to Bolt, who reviews them and proposes a fix" onError={setErr} onClick={async () => { const t = await mio.handoff(projectId, inc.id); onOpenTask?.(t.id); }}>
               Send to Bolt
             </ActionButton>
           )}

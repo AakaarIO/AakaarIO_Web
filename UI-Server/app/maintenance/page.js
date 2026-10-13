@@ -10,7 +10,7 @@
  *           blueprint) · API Usage · Infrastructure · Incidents · Fix Center ·
  *           E-commerce (stores) · Monitoring · Reports · Alerts · Integrations ·
  *           Activity · Settings
- *   right   monitoring components (add / configure / pause), with Miso the
+ *   right   monitoring components (add / configure / pause), with Remy the
  *           cat sitting on the panel's top edge
  *
  * Every number comes from the Maintenance IO API (API-Server/app/maintenance);
@@ -49,7 +49,7 @@ const SECTIONS = [
   { id: 'infra', label: 'Infrastructure', Icon: HardDrive },
   { id: 'incidents', label: 'Incidents', Icon: ShieldAlert },
   { id: 'fix', label: 'Fix Center', Icon: Wrench },
-  { id: 'tasks', label: 'Bolt & Miso', Icon: Bot },
+  { id: 'tasks', label: 'Bolt & Remy', Icon: Bot },
   { id: 'commerce', label: 'E-commerce', Icon: ShoppingCart, only: (p) => p.project_type === 'ecommerce' },
   { id: 'components', label: 'Monitoring', Icon: Activity },
   { id: 'reports', label: 'Reports', Icon: FileText },
@@ -85,7 +85,7 @@ export default function MaintenancePage() {
   const [section, setSection] = useState('overview');
   const [incident, setIncident] = useState(null);
   const [taskId, setTaskId] = useState(null);
-  const [crew, setCrew] = useState(null); // the selected project's Bolt & Miso tasks (for the mascots)
+  const [crew, setCrew] = useState(null); // the selected project's Bolt & Remy tasks (for the mascots)
   const [range, setRange] = useState('24h');
   const [filter, setFilter] = useState('');
   const [setup, setSetup] = useState(false);
@@ -147,7 +147,7 @@ export default function MaintenancePage() {
     };
   }, [selected]);
 
-  // Bolt & Miso tasks of the selected project: the mascots announce updates
+  // Bolt & Remy tasks of the selected project: the mascots announce updates
   useEffect(() => {
     if (!selected || fatal) return undefined;
     let off = false;
@@ -212,7 +212,7 @@ export default function MaintenancePage() {
 
   const sections = project ? SECTIONS.filter((x) => !x.only || x.only(project)) : SECTIONS;
   const current = projects?.find((p) => p.id === selected);
-  useCrewTalk({ latestBolt: latestFrom('bolt'), latestMiso: latestFrom('miso'), current }); // Bolt and Miso reply to each other
+  useCrewTalk({ latestBolt: latestFrom('bolt'), latestMiso: latestFrom('miso'), current }); // Bolt and Remy reply to each other
   useCrewQuestions({ projectId: fatal ? null : selected, project, current, crew, go: (sec) => go(sec), addKind: (k) => addKind(k), openTask: (id) => { go('tasks'); setTaskId(id); }, onError: setActionError }); // …and ask you things
 
   return (

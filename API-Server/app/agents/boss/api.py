@@ -49,7 +49,7 @@ def describe():
             "backend": "APIs, Prisma schema, auth — writes within the backend scope.",
             "frontend": "UI component — writes within the frontend scope.",
             "deployer": "Builds, validates and health-checks releases; the only path to production; rolls back.",
-            "maintenance": "Miso monitors and diagnoses the live app; fixes come back to Bolt.",
+            "maintenance": "Remy monitors and diagnoses the live app; fixes come back to Bolt.",
         },
         "retry_limit": workflow._retry_limit(),
     }

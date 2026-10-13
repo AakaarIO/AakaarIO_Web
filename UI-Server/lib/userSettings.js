@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS = {
   boltMaint: true, // Bolt on Maintenance.io's Projects panel, watching all projects
   boltMaintExplain: true, // …explains projects, fixes and tasks you hover
   boltMaintRoutine: true, // …strolls, works on the laptop, listens to music when idle
-  miso: true, // Miso, the cat guide on Maintenance.io
+  miso: true, // Remy, the cat guide on Maintenance.io
   misoExplain: true, // …explains monitoring, health and costs you hover
   misoRoutine: true, // …strolls, works on the laptop, listens to music when idle
   arix: true, // Arix, the fox agent in the Canvas editor

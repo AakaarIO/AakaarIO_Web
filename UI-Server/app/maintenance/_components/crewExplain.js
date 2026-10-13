@@ -1,6 +1,6 @@
 'use client';
 
-// crewExplain — what Miso (monitoring, health, incidents, costs) and Bolt
+// crewExplain — what Remy (monitoring, health, incidents, costs) and Bolt
 // (projects, fixes, tasks) say when you hover something. The text is built
 // where the data is, from the real component / project / metric, and put on
 // the element as data attributes:
@@ -51,7 +51,7 @@ export const TAB_TEXT = {
   infra: ['miso', 'Infrastructure: hosting usage, our measured response times, and the bills you record — estimates are always labelled.'],
   incidents: ['miso', 'Incidents: every problem I’ve detected, with the evidence and my diagnosis — facts first, then likely causes.'],
   fix: ['bolt', 'Fix Center: safe, allow-listed actions like rechecks and rollbacks. Risky ones wait for an admin’s approval, and I run them.'],
-  tasks: ['bolt', 'Bolt & Miso: Miso hands me findings, I propose an approach, build it on a preview, run my quality gate, and publish only with approval.'],
+  tasks: ['bolt', 'Bolt & Remy: Remy hands me findings, I propose an approach, build it on a preview, run my quality gate, and publish only with approval.'],
   commerce: ['miso', 'E-commerce: low stock, missing prices and checkout failures — I only read your store, never change it.'],
   components: ['miso', 'Monitoring: the components that watch this project. Each one has its own settings and schedule.'],
   reports: ['miso', 'Reports: a daily or weekly summary of availability, incidents, repairs and API spend — sent to your channels if you like.'],

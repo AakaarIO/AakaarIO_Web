@@ -3,7 +3,7 @@
 # The tool gate for Maintenance IO's two agents. Role boundaries are enforced
 # HERE, in code — not in a prompt:
 #
-#   Miso  (Maintenance Specialist)  read-only monitoring and diagnosis tools,
+#   Remy  (Maintenance Specialist)  read-only monitoring and diagnosis tools,
 #         plus sending a handoff to Bolt and messaging the user. Never code,
 #         deployments, rollbacks or any production change.
 #   Bolt  (Lead Developer)          reads the release's source, writes a
@@ -14,7 +14,7 @@
 # Every call goes through call(agent, tool, …): unknown tools and tools the
 # agent isn't granted raise ToolForbidden and are written to the audit trail.
 # toolbox(agent) returns an object exposing ONLY that agent's tools, so the
-# Miso code paths can't even reference a mutating function.
+# Remy code paths can't even reference a mutating function.
 
 from __future__ import annotations
 
@@ -144,7 +144,7 @@ ROLES = {
         "summary": "The Boss: understands the app, explains the approach, implements fixes, and is the mandatory quality gate. Publishes to production only with an admin's approval.",
     },
     "miso": {
-        "name": "Miso", "title": "Maintenance Specialist",
+        "name": "Remy", "title": "Maintenance Specialist",
         "summary": "Monitors, diagnoses and guides. Sends findings to Bolt and verifies the live app recovered. Never changes code, deployments or production.",
     },
 }

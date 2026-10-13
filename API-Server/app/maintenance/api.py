@@ -684,7 +684,7 @@ def get_integrations(project_id: str, user: CurrentUser):
     return {"integrations": insights.integrations(a.project)}
 
 
-# ── Bolt (Lead Developer) & Miso (Maintenance Specialist) ───────────────────
+# ── Bolt (Lead Developer) & Remy (Maintenance Specialist) ───────────────────
 @maintenanceAPI.get("/agents")
 def agents(user: CurrentUser):
     """The two agents' roles and exactly which tools each may use."""
@@ -696,7 +696,7 @@ def agents(user: CurrentUser):
 @maintenanceAPI.post("/projects/{project_id}/incidents/{incident_id}/handoff")
 @limiter.limit("10/minute")
 def handoff(request: Request, project_id: str, incident_id: str, user: CurrentUser):
-    """Miso sends its findings on this incident to Bolt (opens a task, or returns the open one)."""
+    """Remy sends its findings on this incident to Bolt (opens a task, or returns the open one)."""
     from app.maintenance import miso
 
     return miso.send_to_bolt(service.access(_uid(user), project_id), incident_id)

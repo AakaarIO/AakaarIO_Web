@@ -1,13 +1,13 @@
 'use client';
 
-// Bolt & Miso — the engineering tasks behind maintenance fixes.
+// Bolt & Remy — the engineering tasks behind maintenance fixes.
 //
-//   Miso (Maintenance Specialist) diagnoses and hands findings to Bolt; she
+//   Remy (Maintenance Specialist) diagnoses and hands findings to Bolt; she
 //   never changes code or production. Bolt (Lead Developer) reviews them
 //   himself, proposes an approach, builds it on a preview, runs his quality
 //   gate (retrying within limits), and publishes only with an admin's
-//   approval. Then Miso checks the live app recovered. Two separate gates:
-//   Bolt's on the change, Miso's on the live app.
+//   approval. Then Remy checks the live app recovered. Two separate gates:
+//   Bolt's on the change, Remy's on the live app.
 //
 // Every check shows passed / failed / not run — never a pass that didn't run.
 
@@ -24,7 +24,7 @@ export const TASK_STATUS = {
   IMPLEMENTING: 'Implementing', VALIDATING: 'Quality gate', RETRYING: 'Retrying', COMPLETE: 'Complete', BLOCKED: 'Blocked', PARTIALLY_COMPLETE: 'Partially complete',
 };
 const TONE = { COMPLETE: 'ok', BLOCKED: 'bad', PARTIALLY_COMPLETE: 'warn', AWAITING_APPROVAL: 'warn', APPROACH_PROPOSED: 'warn' };
-const AGENT = { bolt: 'Bolt · Boss · Lead Developer', miso: 'Miso · Maintenance Specialist', user: 'You', system: 'System' };
+const AGENT = { bolt: 'Bolt · Boss · Lead Developer', miso: 'Remy · Maintenance Specialist', user: 'You', system: 'System' };
 const HEALTH = { pending: 'Watching the live app…', recovered: 'Recovered', still_failing: 'Still failing — follow-up sent to Bolt', unknown: 'Can’t confirm from telemetry' };
 
 function StatusChip({ status }) {
@@ -72,7 +72,7 @@ export function TaskList({ projectId, onOpen, version }) {
           );
         })}
       </div>
-      <Section title="Tasks" sub="Miso hands findings to Bolt from an incident (“Send to Bolt”). Bolt proposes, builds on a preview, checks, and publishes only with approval.">
+      <Section title="Tasks" sub="Remy hands findings to Bolt from an incident (“Send to Bolt”). Bolt proposes, builds on a preview, checks, and publishes only with approval.">
         {!data.tasks.length ? (
           <Empty icon={Bot} title="No tasks yet" text="Open an incident and choose “Send to Bolt” when it needs a change to the app." />
         ) : (
@@ -112,7 +112,7 @@ export function TaskDetail({ projectId, taskId, role, onBack, onOpenIncident, on
       <button type="button" className={s.backLink} onClick={onBack}><ArrowLeft size={13} /> All tasks</button>
       <header className={s.incHead}>
         <div>
-          <div className={s.pills}><StatusChip status={t.status} /><span className={s.dim}>next: {t.owner === 'user' ? 'you' : t.owner === 'bolt' ? 'Bolt' : 'Miso'} · {t.attempts.length} attempt{t.attempts.length === 1 ? '' : 's'} · retries {t.retry_count}/{t.max_retries}</span></div>
+          <div className={s.pills}><StatusChip status={t.status} /><span className={s.dim}>next: {t.owner === 'user' ? 'you' : t.owner === 'bolt' ? 'Bolt' : 'Remy'} · {t.attempts.length} attempt{t.attempts.length === 1 ? '' : 's'} · retries {t.retry_count}/{t.max_retries}</span></div>
           <h2>{t.title}</h2>
           <p className={s.dim}>
             Opened {timeAgo(t.created_at)} by {t.created_by}
@@ -153,7 +153,7 @@ export function TaskDetail({ projectId, taskId, role, onBack, onOpenIncident, on
           </p>
           <Checks checks={t.quality_gate?.checks || last?.checks} />
         </Section>
-        <Section title="Miso’s health gate" sub="Does the live app recover? (read-only monitoring)">
+        <Section title="Remy’s health gate" sub="Does the live app recover? (read-only monitoring)">
           <p className={s.gateLine} data-status={t.health_gate?.status || 'none'}>{t.health_gate?.status ? HEALTH[t.health_gate.status] : 'Starts after Bolt’s change is published.'}</p>
           {t.health_gate?.runs?.length > 0 && (
             <ul className={s.miniList}>{t.health_gate.runs.map((r, i) => <li key={i}>{r.ok ? <CheckCircle2 size={13} className={s.okText} /> : <XCircle size={13} className={s.badText} />} <span className={s.dim}>{timeAgo(r.at)}</span> <span>{r.summaries.filter(Boolean).join(' · ')}</span></li>)}</ul>
@@ -161,7 +161,7 @@ export function TaskDetail({ projectId, taskId, role, onBack, onOpenIncident, on
         </Section>
       </div>
 
-      <Section title="Conversation" sub="Who said what — Bolt, Miso and you">
+      <Section title="Conversation" sub="Who said what — Bolt, Remy and you">
         <ol className={s.thread}>
           {(t.messages || []).map((m, i) => (
             <li key={i} data-agent={m.agent}>
@@ -173,7 +173,7 @@ export function TaskDetail({ projectId, taskId, role, onBack, onOpenIncident, on
         </ol>
       </Section>
 
-      <Section title="Miso’s handoff" sub={`${h.severity || ''} · ${h.environment || ''} · correlation ${h.correlation_id || '—'}`}>
+      <Section title="Remy’s handoff" sub={`${h.severity || ''} · ${h.environment || ''} · correlation ${h.correlation_id || '—'}`}>
         <div className={s.factCols}>
           <div className={s.factCol} data-kind="confirmed"><h3>Confirmed facts</h3><ul>{(h.facts || []).map((f, i) => <li key={i}>{f}</li>)}</ul></div>
           <div className={s.factCol} data-kind="inferred"><h3>Likely causes</h3><ul>{(h.likely_causes || []).map((c, i) => <li key={i}>{c.cause} <small className={s.dim}>({c.confidence})</small></li>)}</ul></div>

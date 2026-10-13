@@ -1,6 +1,6 @@
 # app/maintenance/miso.py
 #
-# Miso — the Maintenance Specialist. Diagnoses, recommends and guides; never
+# Remy — the Maintenance Specialist. Diagnoses, recommends and guides; never
 # changes code, deployments or production. Everything here runs through
 # crew_tools.toolbox("miso"), which only holds read-only monitoring tools.
 #
@@ -44,7 +44,7 @@ class SuggestedTest(BaseModel):
 
 
 class Handoff(BaseModel):
-    """What Miso sends Bolt. Facts, likely causes and unknowns are kept apart."""
+    """What Remy sends Bolt. Facts, likely causes and unknowns are kept apart."""
 
     project_id: str
     environment: str
@@ -117,7 +117,7 @@ def build_handoff(project: MaintProject, incident_id: str) -> dict:
         evidence.append({"type": "event", "ref": e["at"], "summary": e["text"][:200]})
     tests = _tests_from(inc, comp, checks)
     criteria = [f"{t['method']} {t['path']} answers with {t['expect']}" + (f" and contains “{t['expect_text']}”" if t.get("expect_text") else "") for t in tests]
-    criteria.append(f"Miso's “{comp.name if comp else 'monitoring'}” check no longer reports: {inc['title']}")
+    criteria.append(f"Remy's “{comp.name if comp else 'monitoring'}” check no longer reports: {inc['title']}")
     causes = d.get("hypotheses") or []
     h = Handoff(
         project_id=project.id, environment=project.environment, incident_id=incident_id, correlation_id=f"inc:{incident_id}",
@@ -131,7 +131,7 @@ def build_handoff(project: MaintProject, incident_id: str) -> dict:
 
 
 def send_to_bolt(a, incident_id: str) -> dict:
-    """The user asks Miso to hand an incident to Bolt (developer or higher)."""
+    """The user asks Remy to hand an incident to Bolt (developer or higher)."""
     a.need("propose_repair")
     existing = tasks.open_for_incident(incident_id)
     if existing:

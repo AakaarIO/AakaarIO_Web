@@ -286,7 +286,7 @@ async def _understand(run: BossRun) -> None:
         say(run, "clarify", "Before I plan anything: what should the app do, and for whom? For example “A booking app where clients reserve 30-minute slots and I approve them.” Reply with a fuller description and I'll start.", "clarify")
         return
     if kind != "new_app":
-        note = ("For bugs in an app that's already live, open it in Maintenance.io — Miso diagnoses it and Bolt fixes it on a preview." if kind == "bug_fix"
+        note = ("For bugs in an app that's already live, open it in Maintenance.io — Remy diagnoses it and Bolt fixes it on a preview." if kind == "bug_fix"
                 else "To deploy an existing project, use Deployer.io.")
         say(run, "understand", f"This sounds like a {kind.replace('_', ' ')}. {note} I'll treat it as a request to build the app described.", "kind")
     transition(run.id, "PLANNING", why="Request understood", request_type=kind)
@@ -558,7 +558,7 @@ async def _monitor(run: BossRun) -> None:
     run = transition(run.id, "COMPLETED", why="Live and monitored", monitoring=mon, report=report)
     say(run, "completed", ("Done. The app is live" + (f" at {report['url']}" if report["url"] else "") + ". " +
                            (f"Maintenance IO's first check: {mon['first_check']['summary']}." if mon.get("first_check") else "Maintenance IO is set up to watch it." if mon.get("available") else "Turn on Maintenance IO to monitor it.")
-                           + " If an incident comes up, Miso diagnoses it and Bolt proposes a fix."), "completed")
+                           + " If an incident comes up, Remy diagnoses it and Bolt proposes a fix."), "completed")
 
 
 STEPS = {"RECEIVED": _understand, "PLANNING": _plan, "EXECUTING": _execute, "VALIDATING": _validate, "RETRYING": _retry, "APPROVED": None,

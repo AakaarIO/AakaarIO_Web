@@ -1,6 +1,6 @@
 # app/maintenance/tasks.py
 #
-# The shared task record for Bolt (Lead Developer) and Miso (Maintenance
+# The shared task record for Bolt (Lead Developer) and Remy (Maintenance
 # Specialist): one row per engineering task, with explicit, audited state
 # transitions, a deduplicated message thread both agents (and the user) write
 # to, and a lease so a step never runs twice when events repeat.
@@ -13,7 +13,7 @@
 #   ANALYZING → BLOCKED (not a code change / no source / can't reproduce)
 #   any open state → BLOCKED (cancelled by the user)
 #
-# Bolt's quality gate (task.quality_gate) and Miso's health gate
+# Bolt's quality gate (task.quality_gate) and Remy's health gate
 # (task.health_gate) are tracked separately: passing checks on a preview
 # doesn't prove the live site recovered, and a recovered site doesn't prove
 # the change was right.

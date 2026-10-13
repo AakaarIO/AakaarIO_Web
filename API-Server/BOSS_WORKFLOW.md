@@ -1,6 +1,6 @@
 # Boss Agent (Bolt) — workflow
 
-The Boss is **Bolt** — the same agent who, in Maintenance.io, takes Miso's findings, fixes live apps and is the quality gate.
+The Boss is **Bolt** — the same agent who, in Maintenance.io, takes Remy's findings, fixes live apps and is the quality gate.
 
 The Boss (Agent 0) takes one request end to end. It plans, delegates, checks and releases, but generates no code itself. It is a durable state machine (`boss_runs`), not one long LLM conversation.
 

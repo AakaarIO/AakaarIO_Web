@@ -4,7 +4,7 @@
 #
 #   Understand → Review (independently) → Explain approach → (user approves)
 #   → Implement on PREVIEW → Quality gate → retry within limits / BLOCKED
-#   → (admin approves) → Publish to production → Miso's health gate.
+#   → (admin approves) → Publish to production → Remy's health gate.
 #
 # Bolt works on apps deployed with Deployer.io as static sites: he reads the
 # live release's files, writes a candidate change, and deploys it to the
@@ -18,7 +18,7 @@
 #   security         no secrets, no new third-party script hosts
 #   build            the preview release went LIVE (Deployer.io verifies it,
 #                    incl. broken internal references)
-#   requirements     Miso's suggested tests pass against the preview
+#   requirements     Remy's suggested tests pass against the preview
 #   regression       pages that work on the live release still work on preview
 #   runtime          the preview home page answers
 #
@@ -220,14 +220,14 @@ def _block(t: MaintTask, why: str, partial: bool = False) -> None:
 
 def _analyze(t: MaintTask) -> None:
     if t.status == "NEW":
-        t = tasks.transition(t.id, "ANALYZING", "bolt", "Reviewing Miso's handoff")
+        t = tasks.transition(t.id, "ANALYZING", "bolt", "Reviewing Remy's handoff")
     review = review_handoff(t)
     t = tasks.update(t.id, review=review)
     if review["decision"] == "reject":
-        tasks.say(t, "bolt", "update", f"I reviewed Miso's findings myself. {review['summary']}", "review", {"review": review})
+        tasks.say(t, "bolt", "update", f"I reviewed Remy's findings myself. {review['summary']}", "review", {"review": review})
         _block(t, review["summary"])
         return
-    tasks.say(t, "bolt", "update", f"I reviewed Miso's findings myself. {review['summary']}", "review", {"review": review})
+    tasks.say(t, "bolt", "update", f"I reviewed Remy's findings myself. {review['summary']}", "review", {"review": review})
     try:
         approach = propose(t, review)
     except ModelUnavailable as e:
@@ -247,7 +247,7 @@ def review_handoff(t: MaintTask) -> dict:
     key = t.handoff.get("issue_key", "")
     for prefix, what in NOT_CODE.items():
         if key.startswith(prefix):
-            return {"decision": "reject", "summary": f"This isn't a code change: the problem is {what}. Miso's recommendation stands — “{t.handoff.get('recommended_action')}” — but it needs a person with access to that system.", "issue_key": key}
+            return {"decision": "reject", "summary": f"This isn't a code change: the problem is {what}. Remy's recommendation stands — “{t.handoff.get('recommended_action')}” — but it needs a person with access to that system.", "issue_key": key}
     release = _live_release(project)
     if not release:
         why = "the app isn't deployed with Deployer.io, so I don't have its source" if project.source != "deployer" else "there's no live production release to work from"
@@ -339,7 +339,7 @@ def _implement_loop(t: MaintTask) -> None:
                                  quality_gate={"status": "passed", "attempt": len(attempts), "checks": checks, "at": iso(utcnow())})
             n = sum(c["status"] == "passed" for c in checks)
             tasks.say(t, "bolt", "result", f"Quality gate passed on attempt {len(attempts)}: {n}/{len(checks)} checks passed on the preview ({attempts[-1].get('preview_url') or 'preview'}). "
-                      "Publishing to production needs an admin's approval — after that, Miso will confirm the live issue has recovered.",
+                      "Publishing to production needs an admin's approval — after that, Remy will confirm the live issue has recovered.",
                       "gate-passed", {"checks": checks}, notify_event="task", severity="warning", admins_only=True)
             return
         failed = [c for c in checks if c["status"] != "passed"]
@@ -456,7 +456,7 @@ def quality_gate(t: MaintTask) -> tuple[bool, list]:
     base = (a.get("preview_url") or "").rstrip("/")
     tests = t.handoff.get("suggested_tests") or []
     if not tests:
-        add("requirements", "Requirements", "not_run", "Miso's handoff had no measurable test, so I can't confirm the requirement.")
+        add("requirements", "Requirements", "not_run", "Remy's handoff had no measurable test, so I can't confirm the requirement.")
     else:
         fails = []
         for test in tests:
@@ -510,11 +510,11 @@ def publish(a, task_id: str) -> dict:
         report = {
             "outcome": "COMPLETE", "summary": attempt.get("summary"), "changed_files": attempt.get("changed_files"), "checks": (t.quality_gate or {}).get("checks"),
             "attempts": len(t.attempts), "production_deployment_id": dep["id"], "published_by": a.actor, "at": iso(utcnow()),
-            "limitations": ["Bolt's checks cover the success tests, existing pages and the preview build — not real visitors' behaviour; Miso's health gate watches that."],
+            "limitations": ["Bolt's checks cover the success tests, existing pages and the preview build — not real visitors' behaviour; Remy's health gate watches that."],
         }
         t = tasks.transition(t.id, "COMPLETE", "bolt", f"Published by {a.actor}", approvals=approvals, final_report=report)
         tasks.say(t, "bolt", "result", f"Published to production (release {dep['id'][:8]}). Changed: {', '.join(c['path'] for c in attempt.get('changed_files') or [])}. "
-                  "My quality gate passed; Miso is now checking whether the live issue has actually recovered.", "complete", {"report": report}, notify_event="task")
+                  "My quality gate passed; Remy is now checking whether the live issue has actually recovered.", "complete", {"report": report}, notify_event="task")
         log_activity(t.project_id, "task", f"Bolt published a fix: {t.title}", a.actor, task_id=t.id, deployment_id=dep["id"])
     finally:
         tasks.release(task_id)
