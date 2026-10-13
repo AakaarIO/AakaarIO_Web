@@ -37,7 +37,7 @@ from sqlmodel import select
 from app.maintenance import netguard
 from app.maintenance.components import F, Outcome, finding
 from app.maintenance.models import MaintPrefs, MaintProject, MaintUsage, iso, utcnow
-from app.maintenance.service import MaintError, session
+from app.maintenance import service as _svc  # module, not names: usage is imported while service may still be loading
 
 log = logging.getLogger("aakaario.maintenance.usage")
 
@@ -114,14 +114,14 @@ def ingest(key: str, payload: dict) -> dict:
     """Aggregate a batch of usage events into minute buckets."""
     events = payload.get("events") if isinstance(payload, dict) else None
     if not isinstance(events, list) or not events:
-        raise MaintError("INVALID", "Expected {events: [{provider, model, status, latency_ms, input_tokens, output_tokens, …}]}.")
+        raise _svc.MaintError("INVALID", "Expected {events: [{provider, model, status, latency_ms, input_tokens, output_tokens, …}]}.")
     events = events[:MAX_EVENTS]
-    with session() as s:
+    with _svc.session() as s:
         proj = s.exec(select(MaintProject).where(MaintProject.ingest_key == key)).first()
         if not proj:
-            raise MaintError("NOT_FOUND", "Unknown key.", 404)
+            raise _svc.MaintError("NOT_FOUND", "Unknown key.", 404)
         if not _allowed(key, len(events)):
-            raise MaintError("RATE_LIMITED", "Too many usage events this hour.", 429)
+            raise _svc.MaintError("RATE_LIMITED", "Too many usage events this hour.", 429)
         prices = _prices_for_project(s, proj.id)
         now = utcnow()
         rows: dict[tuple, MaintUsage] = {}
@@ -208,13 +208,13 @@ def _sum(rows) -> dict:
 
 
 def get_prefs(project_id: str) -> MaintPrefs:
-    with session() as s:
+    with _svc.session() as s:
         p = s.get(MaintPrefs, project_id)
         return MaintPrefs.model_validate(p.model_dump()) if p else MaintPrefs(project_id=project_id)
 
 
 def save_prefs(project_id: str, **fields) -> MaintPrefs:
-    with session() as s:
+    with _svc.session() as s:
         p = s.get(MaintPrefs, project_id) or MaintPrefs(project_id=project_id)
         for k, v in fields.items():
             setattr(p, k, v)
@@ -328,7 +328,7 @@ def summary(project_id: str, rng: str = "24h") -> dict:
     span, bucket = RANGES.get(rng, RANGES["24h"])
     now = utcnow()
     since = now - span
-    with session() as s:
+    with _svc.session() as s:
         rows = s.exec(select(MaintUsage).where(MaintUsage.project_id == project_id, MaintUsage.minute >= since)).all()
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -381,7 +381,7 @@ def evaluate(project, comp, cfg, secrets) -> Outcome:
     """The api_usage component: budgets, forecast, spikes, errors, 429s, runaway agents, provider quota."""
     window = timedelta(seconds=max(comp.interval_s, 60))
     now = utcnow()
-    with session() as s:
+    with _svc.session() as s:
         recent = s.exec(select(MaintUsage).where(MaintUsage.project_id == project.id, MaintUsage.minute >= now - window)).all()
         day = s.exec(select(MaintUsage).where(MaintUsage.project_id == project.id, MaintUsage.minute >= now - timedelta(hours=24))).all()
         any_row = s.exec(select(MaintUsage.id).where(MaintUsage.project_id == project.id)).first()
@@ -392,7 +392,7 @@ def evaluate(project, comp, cfg, secrets) -> Outcome:
         quota = {"provider": "openrouter", "ok": False, "error": type(e).__name__}
     billed = provider_billed(secrets, (comp.config or {}).get("_billed"))
     if quota is not None or billed:
-        with session() as s:
+        with _svc.session() as s:
             from app.maintenance.models import MaintComponent
 
             row = s.get(MaintComponent, comp.id)

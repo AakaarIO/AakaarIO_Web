@@ -288,6 +288,12 @@ def housekeeping() -> None:
         insights.send_weekly_digests()
     except Exception:  # noqa: BLE001
         log.exception("weekly digest failed")
+    try:
+        from app.maintenance import tasks
+
+        tasks.recover()  # Bolt steps whose worker died; Miso's pending health gates
+    except Exception:  # noqa: BLE001
+        log.exception("task recovery failed")
     keep = int(os.getenv("MAINT_RETENTION_DAYS") or 30)
     with session() as s:
         for r in s.exec(select(MaintCheck).where(MaintCheck.checked_at < utcnow() - timedelta(days=keep)).limit(5000)).all():

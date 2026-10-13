@@ -18,8 +18,9 @@
 # A repair is "succeeded" ONLY when its verification checks pass. Otherwise it
 # is "failed", the incident goes back to open, and admins are notified.
 # Approver, executor identity and results go to the activity log and the
-# platform's audit trail. Code changes are NOT executed here — Maintenance IO
-# doesn't run generated code (no isolated sandbox on this server yet).
+# platform's audit trail. Production actions run through Bolt's tool gate
+# (crew_tools) — Miso never executes them. Code changes are Bolt's tasks
+# (bolt.py): built on a preview, quality-gated, published only with approval.
 
 from __future__ import annotations
 
@@ -260,7 +261,7 @@ def execute(a, repair_id: str, approved: bool = False) -> dict:
         raise MaintError("CONFLICT", f"This repair is already {r.status}.", 409)
     if r.action == "manual":
         raise MaintError("MANUAL", "Make the change yourself, then use “Mark done & verify”.", 409)
-    executor = f"maintenance-orchestrator on behalf of {r.approved_by or a.actor}"
+    executor = f"Bolt on behalf of {r.approved_by or a.actor}"  # actions run through Bolt's tool gate
     r = _set(repair_id, status="executing", executed_by=executor)
     log_activity(a.project.id, "repair", f"Executing: {r.title}", executor, repair_id=r.id)
     audit("MAINT_REPAIR_EXECUTE", a.project.id, a.actor, repair_id=r.id, action=r.action, params=r.params, executor=executor)
@@ -376,8 +377,10 @@ def _rollback(r: MaintRepair) -> None:
     with session() as s:
         project = MaintProject.model_validate(s.get(MaintProject, r.project_id).model_dump())
     target = r.params.get("deployment_id")
+    from app.maintenance import crew_tools
+
     try:
-        site.rollback(project.owner_uid, target)
+        crew_tools.call("bolt", "rollback_release", project.owner_uid, target, project_id=project.id)
     except DeployError as e:
         raise RuntimeError(f"Deployer.io refused the rollback: {e.message}") from None
     deadline = time.monotonic() + float(os.getenv("MAINT_ROLLBACK_TIMEOUT_S") or 300)

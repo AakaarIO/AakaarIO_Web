@@ -297,3 +297,56 @@ class MaintPrefs(SQLModel, table=True):
     cost_rates: dict = Field(default_factory=dict, sa_column=Column(JSON))  # hosting unit prices (estimates)
     reports: dict = Field(default_factory=dict, sa_column=Column(JSON))  # weekly digest on/off, last sent
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class MaintTask(SQLModel, table=True):
+    """A Bolt / Miso engineering task: handoff → review → approach → attempts → gates.
+
+    Two separate gates: Bolt's quality gate (the change itself: checks on a
+    preview release) and Miso's health gate (did the live issue recover).
+    """
+
+    __tablename__ = "maint_tasks"
+    __table_args__ = (UniqueConstraint("project_id", "idempotency_key", name="uq_maint_task_idem"),)
+
+    id: str = Field(default_factory=new_id, primary_key=True)
+    project_id: str = Field(index=True)
+    incident_id: Optional[str] = Field(default=None, index=True)
+    parent_task_id: Optional[str] = None  # a follow-up after Miso saw the issue persist
+    idempotency_key: str
+    title: str = ""
+    status: str = Field(default="NEW", index=True)
+    owner: str = "bolt"  # bolt | miso | user — who has to act next
+    handoff: dict = Field(default_factory=dict, sa_column=Column(JSON))  # Miso's structured findings
+    review: dict = Field(default_factory=dict, sa_column=Column(JSON))  # Bolt's independent review
+    approach: dict = Field(default_factory=dict, sa_column=Column(JSON))  # Bolt's plan, as shown to the user
+    attempts: list = Field(default_factory=list, sa_column=Column(JSON))  # implementation attempts + their checks
+    retry_count: int = 0
+    max_retries: int = 2
+    failure_reason: str = ""
+    approvals: list = Field(default_factory=list, sa_column=Column(JSON))  # {kind, by, at, decision}
+    quality_gate: dict = Field(default_factory=dict, sa_column=Column(JSON))  # Bolt: passed / failed + checks
+    health_gate: dict = Field(default_factory=dict, sa_column=Column(JSON))  # Miso: pending / recovered / still_failing
+    final_report: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    transitions: list = Field(default_factory=list, sa_column=Column(JSON))  # audit: {from, to, by, at, why}
+    lease_until: Optional[datetime] = None  # a worker is running a step (no duplicate runs)
+    created_by: str = ""
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class MaintTaskMessage(SQLModel, table=True):
+    """What Bolt, Miso (and the user) said on a task — one thread, deduplicated."""
+
+    __tablename__ = "maint_task_messages"
+    __table_args__ = (UniqueConstraint("task_id", "dedupe_key", name="uq_maint_task_msg"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    task_id: str = Field(index=True)
+    project_id: str = Field(index=True)
+    agent: str  # bolt | miso | user | system
+    kind: str = "update"  # finding | plan | question | update | result | health
+    text: str
+    data: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    dedupe_key: str
+    at: datetime = Field(default_factory=utcnow, index=True)

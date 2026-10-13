@@ -46,12 +46,39 @@ Website analysis comes first for a new project: **analyse → blueprint → reco
 | `integration.py` | Deployer.io: a production release auto-registers and re-verifies the app; connect existing deployments |
 | `overview.py` | Dashboard numbers computed only from stored checks and incidents |
 | `extra_components.py` | Job heartbeats, content change, DNS records, TCP ports, domain expiry (RDAP) |
+| `crew_tools.py`, `tasks.py`, `miso.py`, `bolt.py` | Bolt & Miso: the role-scoped tool gate, the shared task record and state machine, Miso's handoff and health gate, Bolt's review → approach → preview → quality gate → approval → publish |
 | `ops_components.py` | Database health and server metrics (your app or a cron line pushes JSON to a write-only report URL, or we pull your JSON health endpoint; a report that stops arriving alerts), dependency vulnerabilities from OSV.dev (lockfile / manifest URL or a package list) |
 | `usage.py` | API usage & cost: usage-event ingest (`POST /usage/{ingest_key}`, minute buckets), per provider / model / agent / environment, p50/p95/p99, reported vs estimated cost (price table), budgets, forecast, spike / 429 / error / runaway-agent alerts, OpenRouter confirmed quota, OpenAI (Costs API) and Anthropic (Admin API cost report) billed spend with admin keys, cached for an hour |
 | `analysis.py` | Website analysis → maintenance blueprint (technologies, store / app signals, pages checked) and recommended components |
 | `insights.py` | Dashboard widgets (views only — a widget never installs a component), hosting: Deployer.io usage with estimates from your unit prices, our own measured uptime / latency for any host, and a ledger of hosting bills you record (billed, kept apart from estimates), daily / weekly reports and the weekly digest, integrations status |
 
 **Labelling rules:** costs are *reported* (sent by your service, or a bill you entered), *estimated* (tokens × your price table, or hosting usage × your unit prices) or *confirmed by provider* (OpenRouter key, OpenAI / Anthropic billing APIs). User budgets are shown as budgets, never as provider quotas. A missing number is shown as "—".
+
+## Bolt & Miso
+
+Two agents, with the boundary enforced in code (`crew_tools.py`), not in a prompt:
+
+| | Miso — Maintenance Specialist | Bolt — Lead Developer |
+|---|---|---|
+| Does | Monitors, diagnoses, explains impact and likely cause, recommends, hands findings to Bolt, checks the live app recovered | Reviews Miso's evidence independently, explains the approach, implements, runs the quality gate, retries, reports |
+| Tools | read-only: incidents, checks, probes, re-running monitoring checks, deployment status | + release files, preview deploys, production deploys and rollbacks (production only with an admin's approval) |
+| Never | writes code, deploys, rolls back, changes production or data | publishes a change that failed its checks, or without approval |
+
+```
+Incident ─ Miso: build_handoff (facts · likely causes · unknowns · evidence refs · suggested tests · success criteria)
+   → task NEW → Bolt ANALYZING: is it code? can I reach the source? does it reproduce? (else BLOCKED, with why)
+   → APPROACH_PROPOSED ─(developer approves)→ IMPLEMENTING: candidate change → Deployer.io PREVIEW
+   → VALIDATING: quality gate — change scope · static analysis · security · preview build · requirements
+                 (Miso's tests on the preview) · regression (existing pages) · runtime
+        fail → RETRYING with the failing checks fed back (revised approach) … MAINT_BOLT_MAX_RETRIES → BLOCKED
+        pass → AWAITING_APPROVAL ─(admin publishes)→ production → COMPLETE ─(declined)→ PARTIALLY_COMPLETE
+   → Miso's health gate (separate): re-runs the monitoring checks → recovered / still failing → follow-up task
+```
+
+- **Scope:** Bolt changes apps deployed with Deployer.io as static sites (he works from the live release's files). Build-step apps and external sites are BLOCKED with the reason (he'd need the source repository).
+- **Model:** code is written by the configured model (`OPENROUTER_API_KEY`, `ARIX_MODEL`); without one, tasks are BLOCKED and say so.
+- **State:** `maint_tasks` (status, owner, handoff, review, approach, attempts with their checks, approvals, both gates, final report, audited transitions, lease) and `maint_task_messages` (one thread; each message once per task, so repeated events never notify twice).
+- **Checks are never faked:** a check that couldn't run is "not run", and the gate only passes when every check passed.
 
 ## Running it
 
@@ -69,6 +96,8 @@ Settings (`.env`):
 - **Other settings:**
   - `MAINT_AUTO_REGISTER` (default `true`): Deployer.io production releases are monitored automatically.
   - `MAINT_RETENTION_DAYS` (default `30`): how long check results are kept.
+  - `MAINT_BOLT_MAX_RETRIES` (default `2`): Bolt's revised attempts after a failed quality gate before the task is BLOCKED.
+  - `MAINT_HEALTH_GATE_MIN` (default `15`): how long Miso watches the live app after a fix before calling it still failing.
   - `MAINT_AUTO_ANALYZE` (default `true`): re-analyse the website after Deployer.io production releases (`false` to turn off).
 
 ## Audit
@@ -138,4 +167,4 @@ Covered by `tests/test_maintenance.py::TestDefinitionOfDone` (offline) and by an
 
 ## Tests
 
-`pytest tests/test_maintenance.py`: 48 tests, offline.
+`pytest tests/test_maintenance.py`: 54 tests, offline (the AI model is replaced by a scripted stand-in; deployments, probes, gates and approvals run for real).

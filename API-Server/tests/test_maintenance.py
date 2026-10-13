@@ -1018,3 +1018,145 @@ class TestBillingCorrelationAndAutoAnalysis:
         bill = w.get(f"/projects/{ext}/infrastructure").json()["bills"]["items"][0]
         assert bill["provider"] == "AWS"  # rates don't wipe bills
         assert w.delete(f"/projects/{ext}/bills/{bill['id']}").json()["bills"]["items"] == []
+
+
+# ── Bolt (Lead Developer) & Miso (Maintenance Specialist) ───────────────────
+from app.maintenance import bolt as bolt_agent  # noqa: E402
+from app.maintenance import crew_tools, miso as miso_agent, tasks as crew_tasks  # noqa: E402
+
+HOME = '<!doctype html><html><head><title>Shop</title></head><body><h1>Welcome</h1><a href="/about">About</a></body></html>'
+PRICING_OK = '<!doctype html><html><head><title>Pricing</title></head><body><h1>Pricing</h1><p>Plans start at 9 dollars.</p></body></html>'
+
+
+class FakeModel:
+    """Scripted stand-in for the AI model: the plan, then one reply per attempt."""
+
+    def __init__(self, attempts):
+        self.attempts = list(attempts)
+        self.prompts = []
+
+    def __call__(self, messages, max_tokens=0):
+        prompt = messages[-1]["content"]
+        self.prompts.append(prompt)
+        if "Propose how to fix it" in prompt:
+            return json.dumps({"summary": "Add the missing /pricing page", "steps": ["Create pricing.html", "Link it from the home page"], "files": ["pricing.html"], "risks": []})
+        return json.dumps(self.attempts.pop(0) if len(self.attempts) > 1 else self.attempts[0])
+
+
+GOOD = {"summary": "Added the pricing page", "files": [{"path": "pricing/index.html", "content": PRICING_OK}]}
+BAD = {"summary": "Tweaked the title", "files": [{"path": "index.html", "content": HOME.replace("Welcome", "Welcome!")}]}
+
+
+def broken_pricing(w):
+    """A Deployer.io shop whose /pricing link 404s, with an open incident for it."""
+    w.deploy({"index.html": HOME, "about.html": "<!doctype html><h1>About us</h1>"})
+    pid = w.get("/portfolio").json()["projects"][0]["id"]
+    comp = w.post(f"/projects/{pid}/components", {"kind": "uptime", "name": "Shop pages", "config": {"routes": ["/", "/pricing"]}}).json()
+    for _ in range(3):
+        scheduler.run_component(comp["id"])
+    inc = next(i for i in w.get(f"/projects/{pid}/incidents?status=open").json()["incidents"] if "/pricing" in i["title"])
+    w.post(f"/projects/{pid}/members", {"email": "bob@example.com", "role": "developer"})
+    w.post(f"/projects/{pid}/members", {"email": "carol@example.com", "role": "viewer"})
+    return pid, comp["id"], inc
+
+
+class TestCrewBoundaries:
+    def test_miso_has_no_code_or_production_tools(self):
+        tb = crew_tools.toolbox("miso")
+        for tool in ("deploy_preview", "deploy_production", "rollback_release", "read_release_files", "analyze_files"):
+            assert not hasattr(tb, tool)
+            with pytest.raises(crew_tools.ToolForbidden):
+                crew_tools.call("miso", tool)
+        with pytest.raises(crew_tools.ToolForbidden):
+            crew_tools.call("bolt", "no_such_tool")
+        perms = crew_tools.permissions()
+        assert all(not t["mutates"] for t in perms["miso"]["tools"])
+        assert {"deploy_production", "rollback_release"} <= {t["name"] for t in perms["bolt"]["tools"] if t["mutates"]}
+        assert not hasattr(miso_agent, "publish") and not hasattr(miso_agent, "deploy")
+
+
+class TestCrewWorkflow:
+    def test_handoff_review_gate_approval_publish_and_health(self, w, monkeypatch):
+        pid, comp_id, inc = broken_pricing(w)
+        model = FakeModel([GOOD])
+        monkeypatch.setattr(bolt_agent, "_llm", model)
+        assert w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff", who="carol").status_code == 403  # viewers can't
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff", who="bob").json()
+        h = t["handoff"]
+        assert h["incident_id"] == inc["id"] and h["suggested_tests"][0]["path"] == "/pricing" and h["success_criteria"] and h["evidence"]
+        assert t["status"] == "APPROACH_PROPOSED" and t["review"]["decision"] == "accept" and t["review"]["reproduced"][0]["reproduced"]
+        assert [m["agent"] for m in t["messages"]][:3] == ["miso", "bolt", "bolt"] and "Bolt" in t["messages"][0]["text"]
+        again = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff", who="bob").json()
+        assert again["id"] == t["id"] and len(again["messages"]) == len(t["messages"])  # no duplicate task or messages
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/publish").status_code == 409  # can't skip the gate
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach", who="carol").status_code == 403
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach", who="bob").json()
+        assert t["status"] == "AWAITING_APPROVAL" and t["quality_gate"]["status"] == "passed", json.dumps({k: t[k] for k in ("failure_reason", "attempts", "quality_gate")})[:3000]
+        assert {c["key"]: c["status"] for c in t["quality_gate"]["checks"]} == {k: "passed" for k in ("change_scope", "static_analysis", "security", "build", "requirements", "regression", "runtime")}
+        assert netguard.fetch(t["review"]["live_url"] + "/pricing").status == 404  # production untouched until approved
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/publish", who="bob").status_code == 403  # developers can't publish
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/publish").json()
+        assert t["status"] == "COMPLETE" and t["final_report"]["published_by"] == "alice@example.com"
+        assert netguard.fetch(t["review"]["live_url"] + "/pricing").status == 200
+        assert t["health_gate"]["status"] == "recovered"
+        kinds = [(m["agent"], m["kind"]) for m in t["messages"]]
+        assert ("miso", "health") in kinds and ("bolt", "result") in kinds
+        assert [x["to"] for x in t["transitions"]] == ["NEW", "ANALYZING", "APPROACH_PROPOSED", "IMPLEMENTING", "VALIDATING", "AWAITING_APPROVAL", "COMPLETE"]
+        assert [a["kind"] for a in t["approvals"]] == ["approach", "production"]
+
+    def test_failed_gate_revises_then_passes(self, w, monkeypatch):
+        pid, _, inc = broken_pricing(w)
+        model = FakeModel([BAD, GOOD])
+        monkeypatch.setattr(bolt_agent, "_llm", model)
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach").json()
+        assert t["status"] == "AWAITING_APPROVAL" and len(t["attempts"]) == 2 and t["retry_count"] == 1
+        assert t["attempts"][0]["gate"] == "failed" and any(c["key"] == "requirements" and c["status"] == "failed" for c in t["attempts"][0]["checks"])
+        assert "Previous attempts FAILED" in model.prompts[-1] and "requirements" in model.prompts[-1]
+        assert any("didn't pass my checks" in m["text"] for m in t["messages"])
+
+    def test_retry_limit_blocks_and_never_claims_success(self, w, monkeypatch):
+        pid, _, inc = broken_pricing(w)
+        monkeypatch.setenv("MAINT_BOLT_MAX_RETRIES", "1")
+        monkeypatch.setattr(bolt_agent, "_llm", FakeModel([BAD]))
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach").json()
+        assert t["status"] == "BLOCKED" and len(t["attempts"]) == 2 and t["quality_gate"]["status"] == "failed"
+        assert "quality gate still fails" in t["failure_reason"] and t["final_report"]["outcome"] == "BLOCKED"
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/publish").status_code == 409
+        assert netguard.fetch(t["review"]["live_url"] + "/pricing").status == 404
+
+    def test_bolt_rejects_what_isnt_code_and_blocks_without_a_model(self, w, monkeypatch):
+        from app.sitehost import domains as dns
+
+        pid, _, inc = broken_pricing(w)
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()  # no model configured
+        assert t["status"] == "BLOCKED" and "No AI model" in t["failure_reason"]
+        monkeypatch.setattr(dns, "lookup", lambda name, typ: [])
+        d = w.post(f"/projects/{pid}/components", {"kind": "dns", "config": {"records": ["A shop.example.com"]}}).json()
+        scheduler.run_component(d["id"])
+        scheduler.run_component(d["id"])
+        dinc = next(i for i in w.get(f"/projects/{pid}/incidents?status=open").json()["incidents"] if i["component_id"] == d["id"])
+        t = w.post(f"/projects/{pid}/incidents/{dinc['id']}/handoff").json()
+        assert t["status"] == "BLOCKED" and t["review"]["decision"] == "reject" and "isn't a code change" in t["review"]["summary"]
+
+    def test_decline_and_follow_up_when_live_issue_persists(self, w, monkeypatch):
+        pid, comp_id, inc = broken_pricing(w)
+        monkeypatch.setattr(bolt_agent, "_llm", FakeModel([GOOD]))
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach").json()
+        declined = w.post(f"/projects/{pid}/tasks/{t['id']}/decline").json()
+        assert declined["status"] == "PARTIALLY_COMPLETE"
+        # Miso's health gate on a COMPLETE task whose issue still shows → a follow-up for Bolt
+        monkeypatch.setenv("MAINT_HEALTH_GATE_MIN", "0")
+        key = declined["handoff"]["issue_key"]
+        crew_tasks.update(declined["id"], status="COMPLETE")
+        real = crew_tools.TOOLS["run_health_checks"]
+        monkeypatch.setitem(crew_tools.TOOLS, "run_health_checks", (lambda ids: {i: {"ok": False, "findings": [{"key": key}], "summary": "still 404"} for i in ids}, real[1], real[2]))
+        miso_agent.start_health_gate(declined["id"])
+        done = w.get(f"/projects/{pid}/tasks/{declined['id']}").json()
+        assert done["health_gate"]["status"] == "still_failing"
+        follow = [x for x in w.get(f"/projects/{pid}/tasks").json()["tasks"] if x["parent_task_id"] == declined["id"]]
+        assert len(follow) == 1 and follow[0]["title"].startswith("Follow-up")
+        miso_agent._follow_up(crew_tasks.get(declined["id"]))  # repeated event → still one follow-up
+        assert len([x for x in w.get(f"/projects/{pid}/tasks").json()["tasks"] if x["parent_task_id"] == declined["id"]]) == 1

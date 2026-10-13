@@ -684,6 +684,81 @@ def get_integrations(project_id: str, user: CurrentUser):
     return {"integrations": insights.integrations(a.project)}
 
 
+# ── Bolt (Lead Developer) & Miso (Maintenance Specialist) ───────────────────
+@maintenanceAPI.get("/agents")
+def agents(user: CurrentUser):
+    """The two agents' roles and exactly which tools each may use."""
+    from app.maintenance import crew_tools
+
+    return crew_tools.permissions()
+
+
+@maintenanceAPI.post("/projects/{project_id}/incidents/{incident_id}/handoff")
+@limiter.limit("10/minute")
+def handoff(request: Request, project_id: str, incident_id: str, user: CurrentUser):
+    """Miso sends its findings on this incident to Bolt (opens a task, or returns the open one)."""
+    from app.maintenance import miso
+
+    return miso.send_to_bolt(service.access(_uid(user), project_id), incident_id)
+
+
+@maintenanceAPI.get("/projects/{project_id}/tasks")
+def list_tasks(project_id: str, user: CurrentUser):
+    from app.maintenance import tasks
+
+    service.access(_uid(user), project_id)
+    return {"tasks": tasks.list_tasks(project_id)}
+
+
+@maintenanceAPI.get("/projects/{project_id}/tasks/{task_id}")
+def task_detail(project_id: str, task_id: str, user: CurrentUser):
+    from app.maintenance import tasks
+
+    service.access(_uid(user), project_id)
+    return tasks.detail(project_id, task_id)
+
+
+class TaskDecisionIn(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
+@maintenanceAPI.post("/projects/{project_id}/tasks/{task_id}/approve-approach")
+def task_approve_approach(project_id: str, task_id: str, user: CurrentUser):
+    from app.maintenance import bolt
+
+    return bolt.approve_approach(service.access(_uid(user), project_id), task_id)
+
+
+@maintenanceAPI.post("/projects/{project_id}/tasks/{task_id}/reject-approach")
+def task_reject_approach(project_id: str, task_id: str, body: TaskDecisionIn, user: CurrentUser):
+    from app.maintenance import bolt
+
+    return bolt.reject_approach(service.access(_uid(user), project_id), task_id, body.reason)
+
+
+@maintenanceAPI.post("/projects/{project_id}/tasks/{task_id}/publish")
+@limiter.limit("6/minute")
+def task_publish(request: Request, project_id: str, task_id: str, user: CurrentUser):
+    """Admin approval: publish the quality-gated change to production."""
+    from app.maintenance import bolt
+
+    return bolt.publish(service.access(_uid(user), project_id), task_id)
+
+
+@maintenanceAPI.post("/projects/{project_id}/tasks/{task_id}/decline")
+def task_decline(project_id: str, task_id: str, user: CurrentUser):
+    from app.maintenance import bolt
+
+    return bolt.decline_publish(service.access(_uid(user), project_id), task_id)
+
+
+@maintenanceAPI.post("/projects/{project_id}/tasks/{task_id}/cancel")
+def task_cancel(project_id: str, task_id: str, user: CurrentUser):
+    from app.maintenance import bolt
+
+    return bolt.cancel(service.access(_uid(user), project_id), task_id)
+
+
 @maintenanceAPI.post("/ingest/{key}")
 @limiter.limit("240/minute")
 async def ingest(request: Request, key: str):
