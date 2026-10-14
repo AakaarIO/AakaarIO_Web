@@ -18,17 +18,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import gsap from 'gsap';
-import { LogIn, LogOut, Settings, Sparkles, User } from 'lucide-react';
+import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
+import { useOrion } from '@/lib/orion';
 import styles from '../prompt-entry.module.css';
 import { EASE, prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motion';
 
 const PAGES = [
-  { href: '/prompt-entry', label: 'Build', match: (p) => p === '/prompt-entry' },
-  { href: '/templates', label: 'Templates', match: (p) => p === '/templates' || p.startsWith('/templates/') },
-  { href: '/gallery', label: 'Gallery', match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
-  { href: '/deployer', label: 'Deploy', match: (p) => p === '/deployer' || p.startsWith('/deployer/') },
-  { href: '/maintenance', label: 'Maintain', match: (p) => p === '/maintenance' || p.startsWith('/maintenance/') },
+  { href: '/prompt-entry', label: 'Build', Icon: Code2, match: (p) => p === '/prompt-entry' },
+  { href: '/templates', label: 'Templates', Icon: FileText, match: (p) => p === '/templates' || p.startsWith('/templates/') },
+  { href: '/gallery', label: 'Gallery', Icon: ImageIcon, match: (p) => p === '/gallery' || p.startsWith('/gallery/') },
+  { href: '/deployer', label: 'Deploy', Icon: Cloud, match: (p) => p === '/deployer' || p.startsWith('/deployer/') },
+  { href: '/maintenance', label: 'Maintain', Icon: Wrench, match: (p) => p === '/maintenance' || p.startsWith('/maintenance/') },
 ];
 
 function PillNav({ pathname }) {
@@ -94,7 +95,8 @@ function PillNav({ pathname }) {
             onFocus={() => moveTo(i)}
             onBlur={rest}
           >
-            {page.label}
+            <page.Icon className={styles.pillIcon} size={18} strokeWidth={1.8} aria-hidden="true" />
+            <span className={styles.pillLabel}>{page.label}</span>
           </Link>
         );
       })}
@@ -167,7 +169,12 @@ export default function ConsoleHeader({ showNav = true }) {
       </Link>
 
       <div data-capsule className={styles.pillSlot}>
-        {showNav && <PillNav pathname={pathname} />}
+        {showNav && (
+          <div className={styles.navCluster}>
+            <PillNav pathname={pathname} />
+            <OrionButton />
+          </div>
+        )}
       </div>
 
       <div className={styles.actions} data-capsule>
@@ -228,5 +235,42 @@ function UserMenu({ onOpenCanvas, onSettings, onLogout, onClose }) {
         <LogOut size={16} aria-hidden="true" /> Sign Out
       </button>
     </div>
+  );
+}
+
+// Orion — the planet orb next to the page switcher activates (and deactivates)
+// Orion. The on/off state is shared through lib/orion.js, so any page can
+// react to it (useOrion) once Orion's features are wired in.
+function OrionButton() {
+  const [active, toggle] = useOrion();
+  return (
+    <button
+      type="button"
+      className={styles.navOrb}
+      data-active={active ? 'true' : undefined}
+      aria-pressed={active}
+      aria-label={active ? 'Deactivate Orion' : 'Activate Orion'}
+      title={active ? 'Orion is on — click to turn it off' : 'Activate Orion'}
+      onClick={toggle}
+    >
+      <PlanetMark />
+    </button>
+  );
+}
+
+// The Orion logo: an orange planet with a white ring.
+function PlanetMark() {
+  return (
+    <svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
+      <defs>
+        <linearGradient id="orbPlanet" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffb347" />
+          <stop offset="1" stopColor="#ff6b00" />
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="12.5" fill="none" stroke="url(#orbPlanet)" strokeWidth="3.4" />
+      <path d="M6.5 33.5c-2.6-3.4 6.4-10.9 17.6-15.7 10.6-4.6 19-5.6 17.6-1.9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M41.7 15.9c1.5 3.6-7.4 10.9-18.2 15.3C13 35.4 6 35.7 6.5 33.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
+    </svg>
   );
 }
