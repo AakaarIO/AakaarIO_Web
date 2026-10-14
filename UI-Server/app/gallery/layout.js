@@ -6,7 +6,7 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 
 export const metadata = {
   title: 'Gallery — Aakaar.io',
-  description: 'Discover what you can build with AakaarIO: featured projects, UI inspiration, AI creations and community work — preview them and build your own.',
+  description: 'UI components, iOS-inspired screens, experimental designs and visual assets — preview them live, copy the code, add them to your project or open them in Canvas.',
 };
 
 export default function GalleryLayout({ children }) {

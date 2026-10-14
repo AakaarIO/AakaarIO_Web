@@ -47,7 +47,7 @@ export function normalise(raw, origin = 'mine') {
     id: s(raw.id, 60) || `mine-${Date.now().toString(36)}`,
     name, prompt, origin,
     desc: s(raw.desc, 160) || prompt.slice(0, 120),
-    category: s(raw.category, 30) || 'SaaS',
+    category: s(raw.category, 40) || 'SaaS Applications',
     stack: list(raw.stack, 8),
     pages: list(raw.pages, 12),
     features: list(raw.features, 10),

@@ -3430,3 +3430,17 @@
     gap: 7px;
   }
 }
+
+/* phones: icon-only switcher so brand · pills · account fit in 360–430px */
+@media (max-width: 480px) {
+  .header {
+    gap: 8px;
+    padding: 10px 12px 0;
+  }
+  .pillNav .pillLink .pillLabel {
+    display: none;
+  }
+  .pillLink {
+    padding: 0 10px;
+  }
+}

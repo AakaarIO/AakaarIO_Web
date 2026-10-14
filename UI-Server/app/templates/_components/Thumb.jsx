@@ -132,6 +132,62 @@ const VIEWS = {
       <div className={t.col}>{['09:00', '09:30', '10:30', '11:00'].map((x, i) => <span key={x} className={t.slot} data-on={i === 1 ? 'true' : undefined}>{x}</span>)}</div>
     </div>
   ),
+  mobile: () => (
+    <div className={t.phoneWrap}>
+      <div className={t.phoneBody}>
+        <i className={t.phoneNotch} />
+        <L w={55} h={9} />
+        <div className={t.ringRow}><span className={t.mRing} /><span className={t.mRing} data-c="b" /><span className={t.mRing} data-c="c" /></div>
+        {[0, 1, 2].map((i) => <div key={i} className={t.listRow}><span className={t.dot} /><L w={60} h={4} /></div>)}
+        <div className={t.tabbar}>{[0, 1, 2, 3].map((i) => <i key={i} data-on={i === 0 ? 'true' : undefined} />)}</div>
+      </div>
+    </div>
+  ),
+  landing: () => (
+    <div className={t.col}>
+      <div className={t.nav}><b /><L w={30} h={4} /></div>
+      <div className={t.col} style={{ alignItems: 'center', padding: '4% 0' }}><L w={70} h={10} /><L w={50} h={10} /><L w={40} h={4} /><span className={t.cta} style={{ width: '24%' }} /></div>
+      <div className={t.grid3}>{[0, 1, 2].map((i) => <Box key={i}><span className={t.dot} /><L w={70} h={4} /><L w={50} h={4} /></Box>)}</div>
+    </div>
+  ),
+  blog: () => (
+    <div className={t.col}>
+      <div className={t.nav}><b /><L w={25} h={4} /></div>
+      <div className={t.row}><div className={t.feature} /><div className={t.col}><L w={40} h={4} /><L w={90} h={8} /><L w={80} h={8} /><L w={60} h={4} /></div></div>
+      <div className={t.grid3}>{[0, 1, 2].map((i) => <Box key={i}><i className={t.feature} style={{ height: 18 }} /><L w={80} h={4} /></Box>)}</div>
+    </div>
+  ),
+  devtools: () => (
+    <div className={t.row}>
+      <Side />
+      <div className={t.col}>
+        <div className={t.row}><L w={30} h={7} /><span className={t.pill} /></div>
+        <div className={t.code}>
+          {['GET /v1/orders 200 41ms', 'POST /v1/keys 201 88ms', 'GET /v1/usage 200 12ms', 'POST /v1/hooks 500 902ms'].map((x, i) => <code key={x} data-bad={i === 3 ? 'true' : undefined}>{x}</code>)}
+        </div>
+      </div>
+    </div>
+  ),
+  game: () => (
+    <div className={t.game}>
+      <div className={t.nav}><b /><L w={30} h={4} c="rgba(255,255,255,.5)" /></div>
+      <div className={t.col}>
+        {['#1  NovaFox   9,820', '#2  Glitch    9,410', '#3  Kairo     8,995'].map((x, i) => <div key={x} className={t.gameRow} data-top={i === 0 ? 'true' : undefined}>{x}</div>)}
+      </div>
+    </div>
+  ),
+  three: () => (
+    <div className={t.three}>
+      <div className={t.threeStack}>{[0, 1, 2].map((i) => <i key={i} data-l={i} />)}</div>
+      <div className={t.col} style={{ maxWidth: '45%' }}><L w={90} h={9} c="#fff" /><L w={70} h={9} c="#fff" /><span className={t.cta} data-accent="warm" /></div>
+    </div>
+  ),
+  funky: () => (
+    <div className={t.funky}>
+      <b>BUILD<br /><em>LOUD.</em></b>
+      <div className={t.row}>{['#fde047', '#f9a8d4', '#86efac'].map((c) => <span key={c} className={t.sticker} style={{ background: c }} />)}</div>
+    </div>
+  ),
   restaurant: () => (
     <div className={t.photo} data-scene="food">
       <div className={t.nav}><b /><L w={30} h={4} c="rgba(255,255,255,.6)" /></div>

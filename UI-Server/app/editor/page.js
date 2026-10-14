@@ -55,6 +55,7 @@ import { PrototypePlayer } from './_components/studio/PrototypePlayer';
 import { PrototypeLinks } from './_components/canvas/PrototypeLinks';
 import { variableStyle } from './_lib/variables';
 import { useStudioActions } from './_hooks/useStudioActions';
+import { useCanvasInsert } from './_hooks/useCanvasInsert';
 import { DRAG_MIME } from './_lib/insert';
 
 export default function Editor() {
@@ -344,10 +345,8 @@ const {
   useEffect(() => {
     actionsRef.current = { ...studio.actions, historyLength: history.length };
   });
-  // Keep Arix's handle on the editor current (see actionsRef above).
-  useEffect(() => {
-    actionsRef.current = { ...studio.actions, historyLength: history.length };
-  });
+  // "Open in canvas" from the Gallery.
+  useCanvasInsert({ projectChecked, actionsRef, setMessages });
 
   useEditorShortcuts({
     setIsSpacePressed,

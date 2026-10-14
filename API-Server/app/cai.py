@@ -99,6 +99,10 @@ app.include_router(blueprintAPI)
 app.include_router(canvasAPI)
 app.include_router(deploymentAPI)
 
+# Templates & Gallery catalog: templates, gallery assets, favorites, usage (app/catalog).
+from app.catalog.api import install as install_catalog
+install_catalog(app)
+
 # Boss Agent workflow: plan → specialists → quality gate → release → monitor (app/agents/boss/workflow.py).
 from app.agents.boss.api import install as install_boss
 install_boss(app)
