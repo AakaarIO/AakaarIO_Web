@@ -1,4 +1,10 @@
 import './globals.css';
+import BootSkeleton from '@/components/common/BootSkeleton';
+import NavSkeleton from '@/components/common/NavSkeleton';
+
+const FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800' +
+  '&family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap';
 
 export const metadata = {
   title: 'Aakaar.io — Your entire startup, built in minutes',
@@ -27,8 +33,17 @@ export default function RootLayout({ children }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* One request for every family, found as soon as the HTML arrives (not
+            chained behind globals.css). display=swap: text shows immediately. */}
+        <link rel="stylesheet" href={FONTS_URL} />
       </head>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        {/* the dotted-grid skeleton on every full load / reload, gone once the page is ready */}
+        <BootSkeleton />
+        {/* ...and while switching pages (not app/loading.js — see NavSkeleton) */}
+        <NavSkeleton />
+        {children}
+      </body>
     </html>
   );
 }

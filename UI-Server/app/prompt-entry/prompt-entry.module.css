@@ -3444,3 +3444,51 @@
     padding: 0 10px;
   }
 }
+
+/* ─── Header motion without GSAP (ConsoleHeader is on every page) ─── */
+.pillInd {
+  transition:
+    transform 0.45s cubic-bezier(0.165, 0.84, 0.44, 1),
+    width 0.45s cubic-bezier(0.165, 0.84, 0.44, 1),
+    opacity 0.2s ease;
+  will-change: transform, width;
+}
+.header > [data-capsule] {
+  animation: capsuleIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.header > [data-capsule]:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.header > [data-capsule]:nth-child(3) {
+  animation-delay: 0.14s;
+}
+@keyframes capsuleIn {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+.menuPop {
+  transform-origin: top right;
+  animation: menuPop 0.16s cubic-bezier(0.165, 0.84, 0.44, 1) both;
+}
+@keyframes menuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+.header[data-calm] *,
+.header[data-calm] > * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .header > [data-capsule],
+  .menuPop {
+    animation: none;
+  }
+  .pillInd {
+    transition: none;
+  }
+}

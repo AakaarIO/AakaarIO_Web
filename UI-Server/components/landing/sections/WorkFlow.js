@@ -174,21 +174,21 @@ export default function GenerationWorkflow() {
       style={{
         position: "relative",
         background: BG,
-        padding: "clamp(56px, 7vw, 88px) clamp(16px, 3vw, 32px)",
+        padding: "clamp(56px, calc(7 * var(--zvw)), 88px) clamp(16px, calc(3 * var(--zvw)), 32px)",
         overflow: "hidden",
       }}
     >
       <div ref={wrapRef} style={{ maxWidth: 1400, margin: "0 auto" }}>
         {/* ── Header ─────────────────────────────────────────────────── */}
-        <div style={{ textAlign: "center", marginBottom: "clamp(36px, 4.5vw, 56px)" }}>
+        <div style={{ textAlign: "center", marginBottom: "clamp(36px, calc(4.5 * var(--zvw)), 56px)" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "9px 20px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
             <span className="wf-pulse-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />
             <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
           </div>
-          <h2 style={{ fontSize: "clamp(32px, 4.2vw, 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
+          <h2 style={{ fontSize: "clamp(32px, calc(4.2 * var(--zvw)), 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
             Generation <span style={{ color: ORANGE }}>Workflow.</span>
           </h2>
-          <p style={{ color: "rgba(255,255,255,0.62)", fontSize: "clamp(14px, 1.35vw, 18px)", margin: 0, fontFamily: UI }}>
+          <p style={{ color: "rgba(255,255,255,0.62)", fontSize: "clamp(14px, calc(1.35 * var(--zvw)), 18px)", margin: 0, fontFamily: UI }}>
             From idea to a live, scalable product — powered by AI agents.
           </p>
         </div>
@@ -239,7 +239,7 @@ export default function GenerationWorkflow() {
                 {looping && <span key={`comet-${active}`} className="wf-comet" style={{ animationDuration: `${STEP_MS}ms` }} />}
               </div>
             </div>
-            <div style={{ textAlign: "center", marginTop: -21, marginBottom: "clamp(36px, 4vw, 48px)" }}>
+            <div style={{ textAlign: "center", marginTop: -21, marginBottom: "clamp(36px, calc(4 * var(--zvw)), 48px)" }}>
               <MaintainPill glowing={looping} />
               <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "10px 0 0", fontFamily: UI }}>
                 AI agents monitor, fix issues and optimize performance.
@@ -279,7 +279,7 @@ export default function GenerationWorkflow() {
                   className="wf-feature"
                   style={{
                     display: "flex", alignItems: "center", gap: 14, minWidth: 0,
-                    padding: featureRow ? "0 clamp(14px, 1.6vw, 24px)" : 0,
+                    padding: featureRow ? "0 clamp(14px, calc(1.6 * var(--zvw)), 24px)" : 0,
                     borderLeft: featureRow && i > 0 ? `1px solid ${DIVIDER}` : "none",
                   }}
                 >
@@ -401,7 +401,7 @@ function StepCard({ step, state }) {
       className="wf-step"
       style={{
         position: "relative", height: "100%", boxSizing: "border-box",
-        padding: "22px clamp(12px, 1.2vw, 18px) 20px", borderRadius: 14,
+        padding: "22px clamp(12px, calc(1.2 * var(--zvw)), 18px) 20px", borderRadius: 14,
         border: `1px solid ${isActive ? ORANGE : live ? "rgba(var(--c-main-rgb), 0.7)" : "rgba(255,255,255,0.09)"}`,
         background: lit
           ? "linear-gradient(170deg, rgba(var(--c-main-rgb), 0.2), rgba(120,40,0,0.1) 70%)"
@@ -430,8 +430,8 @@ function StepCard({ step, state }) {
       >
         <Icon size={22} sw={1.7} />
       </span>
-      <div style={{ fontSize: "clamp(13.5px, 1.05vw, 15px)", fontWeight: 600, color: "#fff", marginBottom: 6, fontFamily: UI }}>{step.title}</div>
-      <div style={{ fontSize: "clamp(12px, 0.9vw, 13px)", color: lit ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{step.desc}</div>
+      <div style={{ fontSize: "clamp(13.5px, calc(1.05 * var(--zvw)), 15px)", fontWeight: 600, color: "#fff", marginBottom: 6, fontFamily: UI }}>{step.title}</div>
+      <div style={{ fontSize: "clamp(12px, calc(0.9 * var(--zvw)), 13px)", color: lit ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{step.desc}</div>
 
       {/* Progress bar showing how long this stage stays active */}
       {isActive && (

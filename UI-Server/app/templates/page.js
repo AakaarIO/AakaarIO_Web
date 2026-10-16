@@ -30,6 +30,7 @@ import pe from '../prompt-entry/prompt-entry.module.css';
 import { CATEGORY_HINT, TEMPLATE_CATEGORIES } from './_categories';
 import { store } from './_store';
 import { Customise, Empty, ImportTemplates, MyTemplates, Panel, Requests, timeAgo } from './_components/Sections';
+import { DotGridCards } from '@/components/common/DotGridSkeleton';
 import Thumb from './_components/Thumb';
 import t from './templates.module.css';
 
@@ -341,7 +342,7 @@ export default function TemplatesPage() {
                 </div>
 
                 {loading && !list.items.length ? (
-                  <div className={t.grid} aria-busy="true">{Array.from({ length: 8 }, (_, i) => <div key={i} className={t.skeletonCard} />)}</div>
+                  <div aria-busy="true" aria-label="Loading templates"><DotGridCards count={8} /></div>
                 ) : !list.items.length ? (
                   error ? <Empty icon={Sparkles} title="Templates couldn’t load" text="The API server didn’t answer. Start it and reload this page." />
                     : <Empty icon={Sparkles} title={tier === 'premium' ? 'No premium templates yet' : 'No template matches'} text={tier === 'premium' ? 'Every AakaarIO template is free for now.' : 'Try another search or category — or ask for the template you need.'} action={['Request a template', () => go('requests')]} />

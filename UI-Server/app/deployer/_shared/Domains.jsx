@@ -18,6 +18,7 @@ import { AlertTriangle, Check, CheckCircle2, Copy, ExternalLink, Globe, Loader2,
 import { api, timeAgo } from '@/lib/sitehost';
 import { ConnectAccount, useAccounts } from './Accounts';
 import u from './domains.module.css';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 
 const FEATURES = [
   ['whois_privacy', 'WHOIS privacy'],
@@ -537,9 +538,7 @@ https:// {
             </p>
           )}
           {loading ? (
-            <p className={u.hint}>
-              <Loader2 size={13} className={u.spin} /> Loading domains…
-            </p>
+            <DotGridLines lines={2} label="Loading domains…" />
           ) : domains.length ? (
             <ul className={u.domainList}>
               {domains.map((d) => (

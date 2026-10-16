@@ -15,10 +15,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SANDBOX, sandboxDoc } from '@/lib/sandbox';
-import { TEMPLATE_CATEGORIES } from '../../editor/_lib/templates';
 import g from '../gallery.module.css';
 
-const SECTIONS = new Map(TEMPLATE_CATEGORIES.flatMap((c) => c.items.map((t) => [t.key, t])));
+// The editor's section templates load only when a canvas section is shown,
+// so the Gallery's first load doesn't carry them.
+let sectionsPromise = null;
+const loadSections = () => {
+  sectionsPromise ||= import('../../editor/_lib/templates').then(({ TEMPLATE_CATEGORIES }) => new Map(TEMPLATE_CATEGORIES.flatMap((c) => c.items.map((t) => [t.key, t]))));
+  return sectionsPromise;
+};
 export const VIEWPORT = { desktop: 1280, tablet: 820, mobile: 390 };
 
 // ── a tiny mount queue: at most 3 frames compiling at once ──
@@ -145,9 +150,18 @@ function cssToStyle(css = {}) {
 }
 
 function SectionView({ canvasKey, title }) {
-  const tpl = SECTIONS.get(canvasKey);
+  const [sections, setSections] = useState(null);
+  useEffect(() => {
+    let live = true;
+    loadSections().then((m) => live && setSections(m));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const tpl = sections?.get(canvasKey);
   const width = tpl?.width || 1200;
   const { ref, scale, box } = useFit(width);
+  if (!sections) return <div ref={ref} className={g.assetLive}><div className={g.liveSkeleton} aria-hidden="true" /></div>;
   if (!tpl) return <div className={g.assetLive}><p className={g.liveMissing}>This section isn’t in this version of the canvas.</p></div>;
   const h = tpl.height || 400;
   const s = scale ? Math.min(scale, box.h / h || scale) : 0;

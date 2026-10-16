@@ -123,7 +123,7 @@ export default function FAQ({ isMobile, onContact }) {
     <div ref={wrapRef} style={{ maxWidth: 1180, margin: "0 auto", padding: isMobile ? "72px 16px 40px" : "120px 24px 40px", fontFamily: UI }}>
       {/* ── Header ─────────────────────────────────────────────────── */}
       <Reveal style={{ textAlign: "center", marginBottom: 26 }}>
-        <h2 style={{ fontSize: isMobile ? "clamp(30px, 8.5vw, 40px)" : "clamp(38px, 4.2vw, 54px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#fff", margin: "0 0 14px" }}>
+        <h2 style={{ fontSize: isMobile ? "clamp(30px, calc(8.5 * var(--zvw)), 40px)" : "clamp(38px, calc(4.2 * var(--zvw)), 54px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#fff", margin: "0 0 14px" }}>
           Frequently Asked <span style={{ color: ACCENT, transition: "color 0.6s ease" }}>Questions</span>
         </h2>
         <p style={{ color: "rgba(255,255,255,0.58)", fontSize: isMobile ? 14 : 15.5, lineHeight: 1.6, margin: 0 }}>

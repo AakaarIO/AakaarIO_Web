@@ -274,7 +274,7 @@ export default function BrandGenerator({ isMobile }) {
           <SplitReveal
             text="Bring your brand to life"
             highlight={["life"]}
-            style={{ fontSize: isMobile ? "clamp(32px,8.5vw,44px)" : "clamp(40px,4.6vw,58px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#0B0B0D", justifyContent: "center", margin: "0 0 14px", fontFamily: UI }}
+            style={{ fontSize: isMobile ? "clamp(32px,calc(8.5 * var(--zvw)),44px)" : "clamp(40px,calc(4.6 * var(--zvw)),58px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#0B0B0D", justifyContent: "center", margin: "0 0 14px", fontFamily: UI }}
             delay={0.05}
           />
           <p style={{ fontSize: isMobile ? 14.5 : 16, color: "rgba(0,0,0,0.55)", lineHeight: 1.55, margin: "0 auto", maxWidth: 440 }}>
@@ -439,7 +439,7 @@ function SwatchRow({ colors, selected, onSelect, onAdd, animKey, loading, offset
             title={c}
           >
             <span style={{ display: "block", height: 44, borderRadius: 8, background: c, border: luminance(c) > 0.93 ? "1px solid rgba(0,0,0,0.06)" : "none" }} />
-            <span style={{ display: "block", fontSize: "clamp(8.5px, 2.3vw, 10px)", fontWeight: 500, color: "rgba(0,0,0,0.6)", padding: "6px 0 2px", textAlign: "center", letterSpacing: "0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c}</span>
+            <span style={{ display: "block", fontSize: "clamp(8.5px, calc(2.3 * var(--zvw)), 10px)", fontWeight: 500, color: "rgba(0,0,0,0.6)", padding: "6px 0 2px", textAlign: "center", letterSpacing: "0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c}</span>
             {on && (
               <span className="bi-check" style={{ position: "absolute", top: -7, right: -7, width: 20, height: 20, borderRadius: "50%", background: ORANGE, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", border: "2px solid #fff" }}>
                 <ICheck size={10} />

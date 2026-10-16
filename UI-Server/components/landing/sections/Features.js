@@ -93,7 +93,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
         <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 20 : 28 }}>
             <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
-            <h3 style={{ fontSize: isMobile ? 'clamp(26px,8vw,36px)' : 'clamp(36px,5vw,48px)', fontWeight: 200, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
+            <h3 style={{ fontSize: isMobile ? 'clamp(26px,calc(8 * var(--zvw)),36px)' : 'clamp(36px,calc(5 * var(--zvw)),48px)', fontWeight: 200, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
           </Reveal>
           <Reveal delay={0.1} style={{ display: 'flex', justifyContent: 'center', marginBottom: isMobile ? 28 : 36 }}>
             <div ref={tabsWrapRef} className="tab-switcher-glass" style={{ position: 'relative', display: 'inline-flex', borderRadius: 999, padding: 6, gap: 4 }}>
@@ -175,7 +175,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: 14, fontWeight: 400, marginBottom: 12, letterSpacing: '0em', textTransform: 'uppercase' }}>
                 <span>✦</span><span>{FEATURES[activeFeature].tag}</span>
               </div>
-              <h3 style={{ fontSize: isMobile ? 'clamp(36px,8vw,46px)' : 'clamp(44px,4vw,54px)', fontWeight: 400, color: '#fff', lineHeight: 1.02, marginBottom: 14, letterSpacing: '-0.01em' }}>{FEATURES[activeFeature].title} your business</h3>
+              <h3 style={{ fontSize: isMobile ? 'clamp(36px,calc(8 * var(--zvw)),46px)' : 'clamp(44px,calc(4 * var(--zvw)),54px)', fontWeight: 400, color: '#fff', lineHeight: 1.02, marginBottom: 14, letterSpacing: '-0.01em' }}>{FEATURES[activeFeature].title} your business</h3>
               <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: 15, lineHeight: 1.5, marginBottom: 24, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
               <RippleBtn className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: 14, fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
 

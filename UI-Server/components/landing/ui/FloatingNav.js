@@ -132,6 +132,7 @@ export default function FloatingNav({
   return (
     <div
       ref={wrapRef}
+      className="landing-zoom"
       style={{
         position: 'fixed',
         top: isMobile ? 10 : 10,

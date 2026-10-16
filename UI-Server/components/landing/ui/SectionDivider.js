@@ -8,7 +8,7 @@ export function SectionDivider({ type = 'valley', glow = false }) {
     const isValley = type === 'valley';
 
     return (
-        <div style={{ width: '100%', height: 'clamp(80px, 12vw, 180px)', position: 'relative', marginTop: '-1px', marginBottom: '-1px', zIndex: 10, overflow: 'hidden' }}>
+        <div style={{ width: '100%', height: 'clamp(80px, calc(12 * var(--zvw)), 180px)', position: 'relative', marginTop: '-1px', marginBottom: '-1px', zIndex: 10, overflow: 'hidden' }}>
             {glow && (
                 <div style={{
                     position: 'absolute',

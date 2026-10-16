@@ -3,8 +3,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Sparkles, Code, Copy, Check, AlertCircle, Download } from 'lucide-react';
 import BackendNicheSelector from '@/components/common/BackendNicheSelector';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 
 import { useRouter } from 'next/navigation';
 const MAX_CHARS = 500;
@@ -143,6 +141,7 @@ const handleCopy = () => {
 };
   const handleDownloadZip = async () => {
   if (files.length === 0) return;
+  const [{ default: JSZip }, { saveAs }] = await Promise.all([import('jszip'), import('file-saver')]);
   const zip = new JSZip();
   files.forEach((file) => {
     zip.file(file.filename, file.code);

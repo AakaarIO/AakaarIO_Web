@@ -77,7 +77,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
       style={{
         position: 'relative',
         width: '100%',
-        minHeight: '100vh',
+        minHeight: 'calc(100 * var(--zvh))',
         overflow: 'hidden',
         background: 'var(--hero-bg)',
         paddingBottom: 0,
@@ -100,12 +100,12 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           // percentage would let the horizon sink below the logo row on wide
           // screens. At 20vw the horizon clears the logo row by 10-150px
           // across 1280-2560, including after the content was raised.
-          top: isMobile ? 0 : 'calc(120px - 20vw)',
+          top: isMobile ? 0 : 'calc(120px - calc(20 * var(--zvw)))',
           left: 0,
           right: 0,
           // Box matches the plate's own aspect, so the mask below fades
           // exactly at the image's lower edge rather than mid-artwork.
-          height: isMobile ? '100%' : 'calc(100vw / 1.5)',
+          height: isMobile ? '100%' : 'calc(calc(100 * var(--zvw)) / 1.5)',
           backgroundImage: `url(${BG})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center top',
@@ -142,7 +142,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           textAlign: 'center',
           paddingLeft: isMobile ? 20 : 32,
           paddingRight: isMobile ? 20 : 32,
-          paddingTop: isMobile ? 74 : 'clamp(88px, min(6.4vw, 10.2vh), 130px)',
+          paddingTop: isMobile ? 74 : 'clamp(88px, min(calc(6.4 * var(--zvw)), calc(10.2 * var(--zvh))), 130px)',
           boxSizing: 'border-box',
         }}
       >
@@ -151,7 +151,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           <h1
             style={{
               fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-              fontSize: isMobile ? 'clamp(30px, 8.8vw, 40px)' : 'clamp(26px, min(3.6vw, 6.2vh), 60px)',
+              fontSize: isMobile ? 'clamp(30px, calc(8.8 * var(--zvw)), 40px)' : 'clamp(26px, min(calc(3.6 * var(--zvw)), calc(6.2 * var(--zvh))), 60px)',
               fontWeight: 700,
               lineHeight: 1.04,
               letterSpacing: '-0.035em',
@@ -170,8 +170,8 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           delay={0.13}
           style={{
             width: '100%',
-            maxWidth: 'min(660px, 50vw, 96vh)',
-            marginTop: isMobile ? 26 : 'clamp(18px, min(2.2vw, 3.6vh), 44px)',
+            maxWidth: 'min(660px, calc(50 * var(--zvw)), calc(96 * var(--zvh)))',
+            marginTop: isMobile ? 26 : 'clamp(18px, min(calc(2.2 * var(--zvw)), calc(3.6 * var(--zvh))), 44px)',
           }}
         >
           <div
@@ -181,7 +181,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
             style={{
               position: 'relative',
               borderRadius: isMobile ? 15 : 16,
-              padding: isMobile ? '14px 13px 11px' : 'min(15px, 2.2vh) min(18px, 1.4vw) min(12px, 1.8vh)',
+              padding: isMobile ? '14px 13px 11px' : 'min(15px, calc(2.2 * var(--zvh))) min(18px, calc(1.4 * var(--zvw))) min(12px, calc(1.8 * var(--zvh)))',
               textAlign: 'left',
             }}
           >
@@ -192,7 +192,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               placeholder="Describe what you want to build..."
               readOnly={!!chips}
               aria-label="Describe what you want to build"
-              style={{ fontSize: isMobile ? 13.5 : 'clamp(12.5px, min(0.95vw, 1.7vh), 15px)', height: isMobile ? 38 : 'min(26px, 3.9vh)' }}
+              style={{ fontSize: isMobile ? 13.5 : 'clamp(12.5px, min(calc(0.95 * var(--zvw)), calc(1.7 * var(--zvh))), 15px)', height: isMobile ? 38 : 'min(26px, calc(3.9 * var(--zvh)))' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -201,7 +201,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               }}
             />
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: isMobile ? 9 : 'min(12px, 2vh)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: isMobile ? 9 : 'min(12px, calc(2 * var(--zvh)))' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 7 : 9 }}>
                 {iconBtn('Add attachment', (
                   <path d="M21.4 11.1l-8.9 8.9a5.5 5.5 0 01-7.8-7.8l8.9-8.9a3.7 3.7 0 015.2 5.2l-8.9 8.9a1.8 1.8 0 01-2.6-2.6l8.2-8.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -225,7 +225,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
                 type="button"
                 className="prompt-v2-cta"
                 onClick={submit}
-                style={{ padding: isMobile ? '10px 15px' : 'min(10px, 1.6vh) min(18px, 1.4vw)', fontSize: isMobile ? 12.5 : 'clamp(11.5px, min(0.85vw, 1.5vh), 13.5px)' }}
+                style={{ padding: isMobile ? '10px 15px' : 'min(10px, calc(1.6 * var(--zvh))) min(18px, calc(1.4 * var(--zvw)))', fontSize: isMobile ? 12.5 : 'clamp(11.5px, min(calc(0.85 * var(--zvw)), calc(1.5 * var(--zvh))), 13.5px)' }}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                   <path d="M10 3l1.8 5.4L17 10l-5.2 1.6L10 17l-1.8-5.4L3 10l5.2-1.6L10 3z" />
@@ -243,7 +243,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
         </Reveal>
 
         {/* Trusted by */}
-        <Reveal delay={0.2} style={{ width: '100%', marginTop: isMobile ? 26 : 'clamp(14px, min(1.8vw, 3vh), 42px)' }}>
+        <Reveal delay={0.2} style={{ width: '100%', marginTop: isMobile ? 26 : 'clamp(14px, min(calc(1.8 * var(--zvw)), calc(3 * var(--zvh))), 42px)' }}>
           <TrustedLogos isMobile={isMobile} />
         </Reveal>
 
@@ -275,7 +275,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           alt="The Aakaar.io workspace: describe your app, AI designs and builds it, review and customise, then deploy."
           style={{
             display: 'block',
-            width: isMobile ? '100%' : 'min(1974px, 98vw, 235vh)',
+            width: isMobile ? '100%' : 'min(1974px, calc(98 * var(--zvw)), calc(235 * var(--zvh)))',
             maxWidth: isMobile ? '100%' : 'none',
             height: 'auto',
             margin: '0 auto',

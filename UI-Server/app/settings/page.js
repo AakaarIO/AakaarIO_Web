@@ -23,6 +23,7 @@
  * feedback level (≤ 200ms).
  */
 
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
@@ -30,10 +31,12 @@ import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
-import TargetCursor from '../prompt-entry/_components/TargetCursor';
-import { trackGlass } from '../prompt-entry/_components/motion';
+import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import s from './settings.module.css';
+
+// The custom cursor (GSAP) is decoration: it loads after the page, not with it.
+const TargetCursor = dynamic(() => import('../prompt-entry/_components/TargetCursor'), { ssr: false });
 
 // Older per-feature keys, kept where those features read them.
 const ARIX_TIPS_KEY = 'aakaario:arix:tips';

@@ -24,7 +24,7 @@ import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, P
 import { mio } from '@/lib/maintenance';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
-import { trackGlass } from '../prompt-entry/_components/motion';
+import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import s from './maintenance.module.css';
 import ECommerceAlerts from './_components/Commerce';

@@ -1,10 +1,7 @@
 /* Aakaario — unified stylesheet.
-   Font imports must precede every other rule, so they are hoisted here. */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
-/* Monospace for the IDE canvas's code pane. Without it the chain falls
-   back to Consolas/SF Mono, which are fine but differ per platform. */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+   The Google Fonts (Plus Jakarta Sans, Syne, Sora, Inter, JetBrains Mono) are
+   one <link> in app/layout.js, not @import here: an @import is only found
+   after this file downloads, which delays the fonts and the first paint. */
 
 /* Tailwind v4 — the product pages are Tailwind-based throughout. */
 @import "tailwindcss";
@@ -2156,4 +2153,23 @@ button {
 .sb-ghost:hover { transform: translateY(-2px); border-color: rgba(var(--c-main-rgb), 0.6) !important; background: rgba(var(--c-main-rgb), 0.08) !important; }
 @media (prefers-reduced-motion: reduce) {
   .sb-breathe, .sb-ping, .sb-primary::after { animation: none; }
+}
+
+/* ==========================================================================
+   Landing page at desktop sizes: drawn as it looks at 75% browser zoom, the
+   same scale as the console pages (prompt-entry.module.css). The content and
+   the floating nav carry .landing-zoom. Browser zoom also rescales vw/vh;
+   CSS zoom doesn't, so the landing styles size with --zvw / --zvh, which
+   compensate inside the zoomed area (and are plain 1vw / 1vh elsewhere).
+   ========================================================================== */
+:root {
+  --zvw: 1vw;
+  --zvh: 1vh;
+}
+@media (min-width: 1024px) {
+  .landing-zoom {
+    zoom: 0.75;
+    --zvw: calc(1vw / 0.75);
+    --zvh: calc(1vh / 0.75);
+  }
 }

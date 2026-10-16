@@ -7,7 +7,7 @@
  *  - Left:   the Aakaar.io logo.
  *  - Centre: a pill switcher between the main pages — Build (this page),
  *            Templates and Gallery. The highlight sits on the current page,
- *            glides to whichever item is hovered or focused (GSAP), and
+ *            glides to whichever item is hovered or focused (CSS transition), and
  *            returns on leave.
  *  - Right:  Sign In, or the account menu (Open Canvas, Settings, Sign Out) when
  *            signed in. (Get Started lives on the landing page.)
@@ -17,12 +17,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import gsap from 'gsap';
 import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
 import { useOrion } from '@/lib/orion';
 import styles from '../prompt-entry.module.css';
-import { EASE, prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motion';
+// motionBase, not motion: this header is on every page, so it stays GSAP-free
+// and the indicator / entrance / menu animate with CSS.
+import { prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motionBase';
 
 const PAGES = [
   { href: '/prompt-entry', label: 'Build', Icon: Code2, match: (p) => p === '/prompt-entry' },
@@ -43,24 +44,23 @@ function PillNav({ pathname }) {
     const el = itemRefs.current[i];
     const ind = indRef.current;
     if (!el || !ind) return;
-    const vars = { x: el.offsetLeft, width: el.offsetWidth, opacity: 1 };
-    if (animate && placed.current && !prefersReducedMotion()) {
-      gsap.to(ind, { ...vars, duration: 0.45, ease: EASE.outQuart, overwrite: 'auto' });
-    } else {
-      gsap.set(ind, vars);
-    }
+    const glide = animate && placed.current && !prefersReducedMotion();
+    ind.style.transition = glide ? '' : 'none';
+    ind.style.transform = `translateX(${el.offsetLeft}px)`;
+    ind.style.width = `${el.offsetWidth}px`;
+    ind.style.opacity = '1';
     placed.current = true;
   }, []);
 
   const rest = useCallback(() => {
     if (activeIndex >= 0) moveTo(activeIndex);
-    else if (indRef.current) gsap.to(indRef.current, { opacity: 0, duration: 0.2 });
+    else if (indRef.current) indRef.current.style.opacity = '0';
   }, [activeIndex, moveTo]);
 
   // Sit on the current page; re-measure when fonts load or the size changes.
   useIsoLayoutEffect(() => {
     if (activeIndex >= 0) moveTo(activeIndex, false);
-    else if (indRef.current) gsap.set(indRef.current, { opacity: 0 });
+    else if (indRef.current) indRef.current.style.opacity = '0';
   }, [activeIndex, moveTo]);
 
   useEffect(() => {
@@ -90,6 +90,7 @@ function PillNav({ pathname }) {
             ref={(el) => (itemRefs.current[i] = el)}
             href={page.href}
             className={styles.pillLink}
+            aria-label={page.label}
             aria-current={current ? 'page' : undefined}
             onMouseEnter={() => moveTo(i)}
             onFocus={() => moveTo(i)}
@@ -135,13 +136,11 @@ export default function ConsoleHeader({ showNav = true }) {
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
-  // Entrance: the three capsules drop in one after another.
+  // Entrance: the three capsules drop in one after another (CSS, see
+  // .header [data-capsule]). data-calm turns the header's motion off when the
+  // system or the app's own "Reduce motion" setting asks for it.
   useIsoLayoutEffect(() => {
-    if (prefersReducedMotion()) return undefined;
-    const ctx = gsap.context(() => {
-      gsap.from('[data-capsule]', { y: -18, opacity: 0, duration: 0.6, stagger: 0.07, ease: EASE.outExpo });
-    }, headerRef);
-    return () => ctx.revert();
+    if (headerRef.current && prefersReducedMotion()) headerRef.current.dataset.calm = 'true';
   }, []);
 
   const closeUserMenu = useCallback(() => setUserMenuOpen(false), []);
@@ -213,17 +212,13 @@ export default function ConsoleHeader({ showNav = true }) {
 
 function UserMenu({ onOpenCanvas, onSettings, onLogout, onClose }) {
   const ref = useRef(null);
-  useIsoLayoutEffect(() => {
-    if (!ref.current || prefersReducedMotion()) return;
-    gsap.fromTo(ref.current, { opacity: 0, scale: 0.96, y: -4 }, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: EASE.outQuart });
-  }, []);
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
   return (
-    <div ref={ref} id="menu-user" className={`${styles.menu} ${styles.menuRight} ${styles.glass}`}>
+    <div ref={ref} id="menu-user" className={`${styles.menu} ${styles.menuRight} ${styles.glass} ${styles.menuPop}`}>
       <button type="button" className={styles.menuItem} onClick={onOpenCanvas}>
         <Sparkles size={16} aria-hidden="true" /> Open Canvas
       </button>

@@ -28,6 +28,7 @@ import { setNavState } from '@/lib/navState';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
 import pe from '../prompt-entry/prompt-entry.module.css';
+import { DotGridCards } from '@/components/common/DotGridSkeleton';
 import AssetPreview from './_components/AssetPreview';
 import Showcase from './_components/Showcase';
 import g from './gallery.module.css';
@@ -303,7 +304,7 @@ export default function GalleryPage() {
                   {filtering && <button type="button" className={g.linkBtn} onClick={clear}>Clear all</button>}
                 </header>
                 {loading && !list.items.length ? (
-                  <div className={g.grid} aria-busy="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className={g.skeletonCard} />)}</div>
+                  <div aria-busy="true" aria-label="Loading assets"><DotGridCards count={6} /></div>
                 ) : !list.items.length ? (
                   <div className={g.empty}>
                     <b>{error ? 'The gallery couldn’t load' : savedOnly ? 'No favorites yet' : tier === 'premium' ? 'No premium assets yet' : 'Nothing matches'}</b>

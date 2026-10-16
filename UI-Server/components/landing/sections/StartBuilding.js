@@ -83,7 +83,7 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
           </div>
         </Reveal>
         <Reveal delay={0.1}>
-          <h2 style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(38px, 11vw, 52px)" : "clamp(48px, 5.6vw, 76px)", lineHeight: 1.08, letterSpacing: "-0.04em", color: "#fff", margin: "0 0 22px" }}>
+          <h2 style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(38px, calc(11 * var(--zvw)), 52px)" : "clamp(48px, calc(5.6 * var(--zvw)), 76px)", lineHeight: 1.08, letterSpacing: "-0.04em", color: "#fff", margin: "0 0 22px" }}>
             Start building<br />
             <span className="sb-accent" style={{ color: ACCENT }}>for free</span> today
           </h2>

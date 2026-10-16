@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Lock, RefreshCw } from 'lucide-react';
 import { HEALTH, INCIDENT_STATUS } from '@/lib/maintenance';
 import s from '../maintenance.module.css';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 
 export function HealthBadge({ health, size = 'md' }) {
   const h = HEALTH[health] || HEALTH.not_connected;
@@ -34,14 +35,9 @@ export function StatusPill({ status }) {
   );
 }
 
-export function Skeleton({ lines = 3 }) {
-  return (
-    <div className={s.skeleton} aria-busy="true" aria-label="Loading">
-      {Array.from({ length: lines }, (_, i) => (
-        <i key={i} style={{ width: `${90 - i * 12}%` }} />
-      ))}
-    </div>
-  );
+// The app-wide dotted-grid loading rows (components/common/DotGridSkeleton).
+export function Skeleton({ lines = 3, label = 'Loading…' }) {
+  return <DotGridLines lines={lines} label={label} />;
 }
 
 export function Empty({ icon: Icon, title, text, children }) {

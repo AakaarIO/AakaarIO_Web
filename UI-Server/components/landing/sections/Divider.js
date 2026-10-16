@@ -86,7 +86,7 @@ export function SectionDivider({
                 padding: 0,
                 overflow: 'hidden',
                 width: '100%',
-                minHeight: '100vh'
+                minHeight: 'calc(100 * var(--zvh))'
             }}>
                 <div style={{
                     position: 'absolute',

@@ -1,5 +1,3 @@
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 import { selectActivePage } from '../_store/editorStore';
 import { pageToComponents } from '../_engine/toTailwind';
 import { variablesCss } from '../_lib/variables';
@@ -9,6 +7,8 @@ export function useExportCode({ store, setIsSubmitting, elements, setCopied }) {
   const handleExportCode = async () => {
     setIsSubmitting(true);
     try {
+      // loaded on demand — the zip libraries stay out of the editor's first load
+      const [{ default: JSZip }, { saveAs }] = await Promise.all([import('jszip'), import('file-saver')]);
       const zip = new JSZip();
       const files = generateExportFiles(elements, variablesCss(store.getState().doc.variables, store.getState().doc.modes));
       

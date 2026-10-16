@@ -1384,3 +1384,33 @@ label.addChoice {
     transition: none;
   }
 }
+
+/* preview placeholder: the dotted grid, lit by a passing sweep (matches DotGridSkeleton) */
+.liveSkeleton {
+  overflow: hidden;
+  background: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.09) 1px, transparent 1.4px) 0 0 / 12px 12px, #0d0d10;
+  animation: none;
+}
+.liveSkeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 140, 50, 0.75) 50%, transparent 60%);
+  -webkit-mask: radial-gradient(circle at 1px 1px, #000 1.2px, transparent 1.7px) 0 0 / 12px 12px;
+  mask: radial-gradient(circle at 1px 1px, #000 1.2px, transparent 1.7px) 0 0 / 12px 12px;
+  animation: liveSweep 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes liveSweep {
+  from {
+    transform: translateX(-45%);
+  }
+  to {
+    transform: translateX(45%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liveSkeleton::after {
+    animation: none;
+    display: none;
+  }
+}
