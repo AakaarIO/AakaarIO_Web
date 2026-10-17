@@ -1,11 +1,8 @@
 'use client';
 
-import { apiFetch } from '@/lib/auth';
 import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Sparkles, Code, Copy, Check, AlertCircle, Download } from 'lucide-react';
 import BackendNicheSelector from '@/components/common/BackendNicheSelector';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 
 import { useRouter } from 'next/navigation';
 const MAX_CHARS = 500;
@@ -101,6 +98,7 @@ export default function BackendGenerate() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
   const endpoint = process.env.NEXT_PUBLIC_API_BACKEND_GENERATE || '/api/v1/app/backend/generate';
 
   const handleGenerate = async () => {
@@ -111,9 +109,18 @@ export default function BackendGenerate() {
     setSelectedFile(null);
 
     try {
-      // apiFetch adds the session token, sends you to sign in on 401 and
-      // raises a readable error on 402 (out of credits).
-      const data = await apiFetch(endpoint, { method: 'POST', body: { description: description.trim(), niche } });
+      const response = await fetch(`${baseUrl}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: description.trim(), niche }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Generation failed');
+      }
+
+      const data = await response.json();
       const generatedFiles = data.files || [];
       setFiles(generatedFiles);
       if (generatedFiles.length > 0) setSelectedFile(generatedFiles[0]);
@@ -134,6 +141,7 @@ const handleCopy = () => {
 };
   const handleDownloadZip = async () => {
   if (files.length === 0) return;
+  const [{ default: JSZip }, { saveAs }] = await Promise.all([import('jszip'), import('file-saver')]);
   const zip = new JSZip();
   files.forEach((file) => {
     zip.file(file.filename, file.code);
@@ -143,7 +151,7 @@ const handleCopy = () => {
 };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="ui-zoom min-h-screen bg-gray-950 text-white flex flex-col">
 
       {/* Header */}
       <div className="border-b border-gray-800 px-6 py-4 flex items-center gap-4">

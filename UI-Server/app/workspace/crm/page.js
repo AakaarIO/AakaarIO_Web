@@ -29,18 +29,10 @@ export default function CrmLauncher() {
       .then(({ redirect }) => window.location.assign(redirect))
       .catch((e) => setState(e instanceof PaymentRequiredError ? { kind: 'upgrade' } : { kind: 'error', message: e.message }));
 
-  const startTrial = async () => {
+  // AakaarIO's plans are chosen on the pricing page (no separate ORION trial endpoint).
+  const startTrial = () => {
     setTrialBusy(true);
-    try {
-      await apiFetch('/api/v1/app/billing/trial', { method: 'POST' });
-      setState({ kind: 'working' });
-      await openCrm();
-    } catch (e) {
-      // Trial already used: the pricing page has the paid plans.
-      window.location.assign(e.status === 409 ? '/pricing' : '/workspace/crm');
-    } finally {
-      setTrialBusy(false);
-    }
+    window.location.assign('/pricing');
   };
 
   useEffect(() => {
@@ -81,7 +73,7 @@ export default function CrmLauncher() {
               ))}
             </ul>
             <button type="button" className={styles.primary} onClick={startTrial} disabled={trialBusy}>
-              {trialBusy ? 'Starting your trial…' : 'Start 14-day free trial — no card'} <ArrowRight size={16} aria-hidden="true" />
+              {trialBusy ? 'Starting your trial…' : 'See ORION plans'} <ArrowRight size={16} aria-hidden="true" />
             </button>
             <Link href="/pricing" className={styles.back}>See ORION Basic &amp; Pro pricing →</Link>
           </>

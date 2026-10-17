@@ -20,15 +20,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
-import { ENDPOINTS, apiUrl } from '@/lib/api';
-import { describeError, setSession } from '@/lib/auth';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
+import { setSession } from '@/lib/auth';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
-import { rememberNext, takeNext } from '@/lib/authReturn';
 
 // Why a Google sign-in bounced back here (the API sets ?error=<code>).
 const OAUTH_ERRORS = {
@@ -40,8 +38,6 @@ const OAUTH_ERRORS = {
   google_unverified: 'That Google account’s email isn’t verified, so we can’t use it to sign in.',
   google_unreachable: 'We couldn’t reach Google. Check your connection and try again.',
   google_account: 'We couldn’t create your account. Please try again.',
-  google_2fa_required: 'This account has two-factor authentication on. Sign in with your email, password and authenticator code.',
-  account_locked: 'Too many failed sign-in attempts. Try again in a few minutes.',
 };
 
 function GithubMark() {
@@ -70,8 +66,6 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [totp, setTotp] = useState('');
-  const [needsTotp, setNeedsTotp] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -122,7 +116,7 @@ export default function LoginPage() {
     const fit = () => {
       el.style.setProperty('--fit', '1');
       const room = window.innerHeight * 0.73 - 32;
-      const need = el.offsetHeight;
+      const need = el.offsetHeight * (el.currentCSSZoom || 1); // on-screen height (the block is zoomed on desktop)
       el.style.setProperty('--fit', String(Math.min(1, room / need)));
       syncTargets();
     };
@@ -136,10 +130,8 @@ export default function LoginPage() {
     };
   }, [syncTargets]);
 
-  // Remember ?next=… (e.g. back to the editor), and explain a bounced Google
-  // sign-in. Done after mount, so the static page renders the same everywhere.
+  // Explain a bounced Google sign-in. Done after mount, so the static page renders the same everywhere.
   useEffect(() => {
-    rememberNext();
     const code = new URLSearchParams(window.location.search).get('error');
     if (!code) return undefined;
     const t = setTimeout(() => setError(OAUTH_ERRORS[code] || 'Sign-in didn’t complete. Please try again.'), 0);
@@ -190,27 +182,24 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
-      formData.append('remember_me', 'false');
-      if (needsTotp && totp) formData.append('totp_code', totp.trim());
-      // apiUrl/ENDPOINTS carry defaults: the raw env vars were undefined
-      // without a .env.local and the request went to "undefinedundefined".
-      const response = await fetch(apiUrl(ENDPOINTS.login), { method: 'POST', body: formData });
-      const data = await response.json().catch(() => ({}));
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'}${process.env.NEXT_PUBLIC_API_USER_LOGIN || '/api/v1/app/user/auth/login'}`, {
+        method: 'POST',
+        body: formData,
+      });
       if (!response.ok) {
-        if (response.status === 401 && data.requires_2fa) {
-          setNeedsTotp(true);
-          throw new Error(totp ? 'That code didn’t work. Try the latest one from your app.' : 'Enter the 6-digit code from your authenticator app.');
-        }
-        if (response.status === 401) throw new Error('That email and password don’t match.');
-        if (response.status === 429) throw new Error(describeError(429, data) || 'Too many attempts. Please wait a few minutes.');
-        throw new Error(describeError(response.status, data));
+        // 404 = no account with that email; say the same as a wrong password
+        if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
+        throw new Error(`Sign-in failed (${response.status}). Please try again.`);
       }
-      setSession(data);
+      const data = await response.json();
+      // keep the signed-in user's details in localStorage (token + profile)
+      if (data.token) setSession({ token: data.token, uid: data.uid, email });
       // a short celebration from the mascots before moving on
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : takeNext('/prompt-entry'));
+      // signing in always lands on Build (admins go to their dashboard)
+      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : '/prompt-entry');
     } catch (err) {
       setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
       stage.current?.react('error');
@@ -346,27 +335,6 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
-              {needsTotp && (
-                <>
-                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-totp">
-                    Authentication code
-                  </label>
-                  <div className={styles.field}>
-                    <KeyRound size={15} aria-hidden="true" />
-                    <input
-                      id="login-totp"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]*"
-                      maxLength={8}
-                      placeholder="123456"
-                      value={totp}
-                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
-                      autoFocus
-                    />
-                  </div>
-                </>
-              )}
               <Link href="/forgot-password" className={styles.forgot}>
                 Forgot password?
               </Link>

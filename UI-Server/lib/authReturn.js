@@ -22,7 +22,9 @@ export function safeNext(value) {
 export function rememberNext() {
   try {
     const next = safeNext(new URLSearchParams(window.location.search).get('next'));
+    // a visit without ?next=… must not inherit an old destination (e.g. a plan picked on Pricing earlier)
     if (next) sessionStorage.setItem(KEY, next);
+    else sessionStorage.removeItem(KEY);
   } catch {
     /* storage blocked — the default destination is used */
   }

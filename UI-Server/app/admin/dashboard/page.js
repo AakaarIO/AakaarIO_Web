@@ -962,7 +962,7 @@ export default function AdminDashboard() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   
   return (
-    <div className="min-h-screen bg-[#0d0b14] text-gray-300 font-sans selection:bg-blue-500/30">
+    <div className="ui-zoom min-h-screen bg-[#0d0b14] text-gray-300 font-sans selection:bg-blue-500/30">
       {/* Sidebar */}
       <aside className="fixed left-0 top-0 h-full w-60 bg-[#0d0b14] border-r border-white/5 z-50 flex flex-col p-6">
         <div className="flex items-center px-1 mb-12 space-x-3">

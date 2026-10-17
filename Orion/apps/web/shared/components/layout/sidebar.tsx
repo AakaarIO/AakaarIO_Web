@@ -131,7 +131,15 @@ export function Sidebar() {
             sidebarCollapsed && "justify-center px-0"
           )}
         >
-          <OrionLogo showWordmark={!sidebarCollapsed} />
+          {/* The logo is a way home: back to the AakaarIO builder (plain link, it lives outside the CRM's base path). */}
+          <a
+            href={aakaarioUrl("/prompt-entry")}
+            title="Back to the AakaarIO builder"
+            aria-label="Back to the AakaarIO builder"
+            className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <OrionLogo showWordmark={!sidebarCollapsed} />
+          </a>
         </div>
 
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">

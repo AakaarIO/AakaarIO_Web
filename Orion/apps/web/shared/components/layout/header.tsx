@@ -5,7 +5,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { planName, usePlan } from "@/features/crm/api";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { Bell, CalendarDays, ChevronDown, Menu, Search } from "lucide-react";
+import { aakaarioUrl } from "@/shared/lib/aakaario";
+import { ArrowLeft, Bell, CalendarDays, ChevronDown, Menu, Search } from "lucide-react";
 
 export function Header() {
   const email = useAuthStore((state) => state.user?.email ?? "");
@@ -29,6 +30,15 @@ export function Header() {
       >
         <Menu className="h-4 w-4" />
       </button>
+
+      {/* Always-visible way back to the AakaarIO builder (outside the CRM's base path, so a plain link). */}
+      <a
+        href={aakaarioUrl("/prompt-entry")}
+        className="orion-glass-control pointer-events-auto hidden h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-[12px] font-medium text-foreground transition hover:border-primary/35 sm:flex"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Builder
+      </a>
 
       <button
         type="button"

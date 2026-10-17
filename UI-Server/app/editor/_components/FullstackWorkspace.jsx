@@ -54,7 +54,20 @@ export function FullstackWorkspace({
         </motion.div>
       </div>
     </div>
-    <div className="border-t border-gray-700 overflow-hidden" style={{height: '50%'}}>
+    <div className="border-t border-gray-700 overflow-hidden" style={{height: '50%'}} ref={(el) => {
+      if (el) {
+        const handleMessage = (e) => {
+          if (e.data?.type === 'DOWNLOAD_ZIP') {
+            const link = document.createElement('a');
+            link.href = 'data:application/zip;base64,' + e.data.data;
+            link.download = e.data.filename;
+            link.click();
+          }
+        };
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
+      }
+    }}>
       <FileExplorer files={backendFiles} />
     </div>
   </div>

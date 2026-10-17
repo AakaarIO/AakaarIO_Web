@@ -105,7 +105,7 @@ const Capabilities = ({ isMobile }) => {
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
             <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(0,0,0,0.5)' }}>Under the hood</span>
           </div>
-          <h2 style={{ fontSize: isMobile ? 'clamp(30px,8vw,38px)' : 'clamp(42px,4.6vw,56px)', fontWeight: 800, letterSpacing: '-0.035em', color: '#121212', margin: '0 0 16px' }}>
+          <h2 style={{ fontSize: isMobile ? 'clamp(30px,calc(8 * var(--zvw)),38px)' : 'clamp(42px,calc(4.6 * var(--zvw)),56px)', fontWeight: 800, letterSpacing: '-0.035em', color: '#121212', margin: '0 0 16px' }}>
             One platform. <span style={{ color: 'var(--c-main)' }}>Zero headaches.</span>
           </h2>
           <p style={{ color: 'rgba(0,0,0,0.55)', fontSize: isMobile ? 14 : 16, lineHeight: 1.55, maxWidth: 620, margin: '0 auto' }}>

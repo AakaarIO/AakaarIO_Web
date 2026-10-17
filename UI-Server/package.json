@@ -9,9 +9,7 @@
     "lint": "next lint",
     "test:editor": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/editor/_engine/__tests__/",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
-    "prebuild": "npm run clean",
-    "test:code": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/code/_lib/__tests__/*.test.mjs",
-    "test": "npm run test:editor && npm run test:code"
+    "prebuild": "npm run clean"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.2",

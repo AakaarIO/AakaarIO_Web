@@ -13,7 +13,6 @@ install()
 from sqlmodel import SQLModel, Session, select
 from app.models import engine
 import app.models.pipeline  # noqa: F401
-import app.models.integration  # noqa: F401 - outbox table the agents emit into
 from app.models.pipeline import GenerationTask, TaskStatus, MAX_RETRIES, AuditEvent
 SQLModel.metadata.create_all(engine)
 

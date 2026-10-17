@@ -4,6 +4,7 @@
 #   GET  /api/v1/app/billing/plans       public: catalog for the pricing page
 #   GET  /api/v1/app/billing/me          the caller's plan, status, entitlements
 #   POST /api/v1/app/billing/trial       14-day ORION trial, once per account, no card
+#   POST /api/v1/app/billing/select-plan {plan, cycle, currency} choose a plan now; payment can follow
 #   POST /api/v1/app/billing/checkout    {plan, cycle, currency} -> Razorpay subscription
 #   POST /api/v1/app/billing/verify      Checkout success callback (signature-checked)
 #   POST /api/v1/app/billing/webhook     Razorpay events (signature-checked, idempotent)
@@ -39,6 +40,12 @@ class CheckoutRequest(BaseModel):
     currency: Literal["INR", "USD"] = "INR"
 
 
+class SelectPlanRequest(BaseModel):
+    plan: Literal["orion_basic", "orion_pro"]
+    cycle: Literal["monthly", "annual"] = "monthly"
+    currency: Literal["INR", "USD"] = "INR"
+
+
 class VerifyRequest(BaseModel):
     razorpay_payment_id: str = Field(min_length=4, max_length=64)
     razorpay_subscription_id: str = Field(min_length=4, max_length=64)
@@ -67,6 +74,8 @@ def _status(user: User) -> dict:
         "currency": user.billing_currency,
         "trial_available": not user.orion_trial_used and user.plan not in billing.CRM_PLANS,
         "subscribed": bool(user.billing_subscription_id),
+        # A plan chosen without payment: usable until plan_expires_at, then needs payment.
+        "payment_pending": user.plan in billing.PLANS and not user.billing_subscription_id,
         "entitlements": billing.entitlements_for(user.plan),
         "provider": billing.provider_name(),
     }
@@ -115,6 +124,26 @@ def start_trial(request: Request, current: CurrentUser, session: SessionDep):
     user.orion_trial_used = True
     _apply_plan(session, user, plan=Plan.ORION_TRIAL.value, until=_now() + timedelta(days=billing.TRIAL_DAYS),
                 status="trialing")
+    session.commit()
+    session.refresh(user)
+    return _status(user)
+
+
+@billingAPI.post("/select-plan")
+@limiter.limit("10/minute", key_func=user_or_ip)
+def select_plan(request: Request, body: SelectPlanRequest, current: CurrentUser, session: SessionDep):
+    """
+    Choose an ORION plan without paying yet. The plan is stored on the account
+    and its entitlements apply straight away, for one trial period; payment
+    (checkout / webhook) later makes it a subscription and clears the expiry.
+    """
+    user = get_user_by_id(current["uid"], session)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    if user.billing_subscription_id:
+        raise HTTPException(status_code=409, detail="This account already has a paid subscription")
+    _apply_plan(session, user, plan=body.plan, until=_now() + timedelta(days=billing.TRIAL_DAYS),
+                cycle=body.cycle, currency=body.currency, status="selected")
     session.commit()
     session.refresh(user)
     return _status(user)

@@ -12,9 +12,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CaseSensitive, ChevronDown, ChevronRight, Regex, Replace, WholeWord, X } from 'lucide-react';
 import { baseName, dirName, findInFiles, replaceInText } from '../_lib/editor';
-import { includeFilter } from '../_lib/glob';
 import { FileIcon } from './icons';
 import styles from '../ide.module.css';
+
+const globToRe = (g) => {
+  try {
+    return new RegExp(g.trim().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '§').replace(/\*/g, '[^/]*').replace(/§/g, '.*').replace(/\?/g, '.'), 'i');
+  } catch {
+    return null;
+  }
+};
 
 export default function SearchPanel({ contents, onOpen, onReplace, onNotify, seed }) {
   const [q, setQ] = useState('');
@@ -35,27 +42,27 @@ export default function SearchPanel({ contents, onOpen, onReplace, onNotify, see
 
   const results = useMemo(() => {
     if (!q) return [];
-    const keep = includeFilter(include);
-    const pool = Object.fromEntries(Object.entries(contents).filter(([p]) => keep(p)));
+    const inc = include.trim() ? (include.includes('*') ? globToRe(include) : null) : null;
+    const pool = Object.fromEntries(
+      Object.entries(contents).filter(([p]) => {
+        if (!include.trim()) return true;
+        return inc ? inc.test(p) || inc.test(baseName(p)) : p.toLowerCase().includes(include.trim().toLowerCase());
+      }),
+    );
     return findInFiles(pool, q, opts);
   }, [q, opts, include, contents]);
 
   const total = results.reduce((n, r) => n + r.matches.length, 0);
   const toggle = (k) => setOpts((o) => ({ ...o, [k]: !o[k] }));
 
-  // Replace across EVERY file the filter selects, not just the (capped at 800
-  // matches) result list — otherwise files past the cap were silently skipped
-  // while the toast reported success (review bug #4).
   const replaceAll = () => {
     if (!total) return;
     let count = 0;
     const changes = {};
-    const keep = includeFilter(include);
-    for (const [path, body] of Object.entries(contents)) {
-      if (!keep(path)) continue;
-      const { text, count: c } = replaceInText(body, q, repl, opts);
+    for (const r of results) {
+      const { text, count: c } = replaceInText(contents[r.path], q, repl, opts);
       if (c) {
-        changes[path] = text;
+        changes[r.path] = text;
         count += c;
       }
     }

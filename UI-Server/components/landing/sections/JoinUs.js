@@ -77,8 +77,8 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
       </Reveal>
       <div style={{ display: "flex", flexDirection: stacked ? "column" : "row", alignItems: stacked ? "flex-start" : "flex-end", justifyContent: "space-between", gap: 24 }}>
         <div>
-          <SplitReveal text="Let’s build the future." highlight={["future."]} tag="h2" style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(32px, 9vw, 44px)" : "clamp(40px, 4.6vw, 60px)", letterSpacing: "-0.035em", lineHeight: 1.1, color: "#fff", margin: 0 }} delay={0.05} />
-          <SplitReveal text="Join us now !" tag="div" style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(32px, 9vw, 44px)" : "clamp(40px, 4.6vw, 60px)", letterSpacing: "-0.035em", lineHeight: 1.1, color: "#fff", margin: 0 }} delay={0.2} />
+          <SplitReveal text="Let’s build the future." highlight={["future."]} tag="h2" style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(32px, calc(9 * var(--zvw)), 44px)" : "clamp(40px, calc(4.6 * var(--zvw)), 60px)", letterSpacing: "-0.035em", lineHeight: 1.1, color: "#fff", margin: 0 }} delay={0.05} />
+          <SplitReveal text="Join us now !" tag="div" style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(32px, calc(9 * var(--zvw)), 44px)" : "clamp(40px, calc(4.6 * var(--zvw)), 60px)", letterSpacing: "-0.035em", lineHeight: 1.1, color: "#fff", margin: 0 }} delay={0.2} />
         </div>
         <Reveal delay={0.3}>
           <div aria-label="Ideas, build, deploy, scale" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 11.5, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", paddingBottom: stacked ? 0 : 14, flexWrap: "wrap" }}>

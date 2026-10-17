@@ -18,6 +18,7 @@ import { Search, Loader2, Link2, AlertCircle } from 'lucide-react';
 import { DRAG_MIME } from '../../../_lib/insert';
 import { useEditorActions } from '../actions';
 import { cx } from '../ui';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 
 const ICONIFY = 'https://api.iconify.design';
 const OPENVERSE = 'https://api.openverse.org/v1/images/';
@@ -90,7 +91,7 @@ function ResultTile({ item, thumb, title, contain }) {
 }
 
 function Status({ loading, error, empty, query }) {
-  if (loading) return <p className="flex items-center justify-center gap-2 py-6 text-[12.5px] text-[var(--s-muted)]"><Loader2 size={14} className="animate-spin" /> Searching…</p>;
+  if (loading) return <div className="py-3"><DotGridLines lines={3} tone="light" label="Searching…" /></div>;
   if (error) return <p className="flex items-start gap-2 py-4 text-[12.5px] text-[#ef4444]"><AlertCircle size={14} className="mt-0.5 shrink-0" /> {error}</p>;
   if (empty) return <p className="py-6 text-[12.5px] text-center text-[var(--s-muted)]">No results for “{query}”.</p>;
   return null;

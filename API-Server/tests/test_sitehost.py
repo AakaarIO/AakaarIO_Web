@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from slowapi.errors import RateLimitExceeded
 from sqlmodel import Session, SQLModel, create_engine, select
@@ -33,8 +33,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 import app.sitehost.models  # noqa: F401
 import app.models.pipeline  # noqa: F401
 from app.core.config import limiter, rate_limit_handler
-from app.core.deps import UNAUTHORIZED, bearer_token, require_user
-from app.core.jwt_utilities import generate_token, verify_token
+from app.core.jwt_utilities import generate_token
 from app.sitehost import build as build_mod
 from app.sitehost import detect as detect_mod
 from app.sitehost import engine as eng
@@ -57,13 +56,6 @@ def site(index: str = INDEX, **extra) -> dict:
     return files
 
 
-def _token_only(request: Request):
-    payload = verify_token(bearer_token(request))
-    if not payload or not payload.get("uid"):
-        raise UNAUTHORIZED
-    return payload
-
-
 class Harness:
     def __init__(self, tmp: Path):
         self.tmp = tmp
@@ -71,9 +63,6 @@ class Harness:
         self.app.state.limiter = limiter
         self.app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
         install(self.app, start_worker=False)
-        # This tree's require_user also checks the user row (token_version, plan);
-        # these tests are about the engine, so accept any validly signed token.
-        self.app.dependency_overrides[require_user] = _token_only
         self.c = TestClient(self.app)
         self.alice = {"uid": str(uuid4())}
         self.bob = {"uid": str(uuid4())}

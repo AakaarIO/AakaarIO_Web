@@ -4,6 +4,7 @@ import React, { useRef, useLayoutEffect, useCallback, useId } from 'react';
 import gsap from 'gsap';
 import { RippleBtn } from './Button.js';
 import { LogoMark } from '../sections/Footer';
+import { zoomOf } from './zoom';
 
 // ─── Liquid glass floating nav ───────────────────────────────────────────
 //
@@ -89,9 +90,10 @@ export default function FloatingNav({
     if (reduceMotion() || !linksRef.current || !pillRef.current) return;
     const linkRect = e.currentTarget.getBoundingClientRect();
     const hostRect = linksRef.current.getBoundingClientRect();
-    const x = linkRect.left - hostRect.left;
+    const z = zoomOf(linksRef.current);
+    const x = (linkRect.left - hostRect.left) / z;
     pillMove.current?.(x);
-    pillWidth.current?.(linkRect.width);
+    pillWidth.current?.(linkRect.width / z);
     gsap.to(pillRef.current, { opacity: 1, duration: 0.25 });
   };
 
@@ -103,8 +105,9 @@ export default function FloatingNav({
   const handleNavMouseMove = (e) => {
     if (reduceMotion() || !navRef.current || !sheenRef.current) return;
     const rect = navRef.current.getBoundingClientRect();
-    sheenMove.current?.(e.clientX - rect.left);
-    gsap.to(sheenRef.current, { y: e.clientY - rect.top, opacity: 0.55, duration: 0.3, overwrite: 'auto' });
+    const z = zoomOf(navRef.current);
+    sheenMove.current?.((e.clientX - rect.left) / z);
+    gsap.to(sheenRef.current, { y: (e.clientY - rect.top) / z, opacity: 0.55, duration: 0.3, overwrite: 'auto' });
   };
 
   const handleNavMouseLeave = () => {
@@ -132,6 +135,7 @@ export default function FloatingNav({
   return (
     <div
       ref={wrapRef}
+      className="landing-zoom"
       style={{
         position: 'fixed',
         top: isMobile ? 10 : 10,

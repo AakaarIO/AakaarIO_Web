@@ -8,6 +8,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import BrandGenerator from '../sections/BrandGenerator.js';
+import { zoomOf } from './zoom';
 
 
 export function SpotlightCard({ children, style, className, theme = 'dark' }) {
@@ -19,7 +20,8 @@ export function SpotlightCard({ children, style, className, theme = 'dark' }) {
     const handleMouseMove = useCallback((e) => {
         if (!cardRef.current) return;
         const rect = cardRef.current.getBoundingClientRect();
-        setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+        const z = zoomOf(cardRef.current);
+        setMousePos({ x: (e.clientX - rect.left) / z, y: (e.clientY - rect.top) / z });
     }, []);
 
     return (
@@ -43,8 +45,9 @@ export function RippleBtn({ children, className, style, onClick }) {
     const [ripples, setRipples] = useState([]);
     const handleClick = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
+        const z = zoomOf(e.currentTarget);
         const id = Date.now();
-        setRipples((r) => r.concat([{ id, x: e.clientX - rect.left, y: e.clientY - rect.top }]));
+        setRipples((r) => r.concat([{ id, x: (e.clientX - rect.left) / z, y: (e.clientY - rect.top) / z }]));
         setTimeout(() => setRipples((r) => r.filter((rp) => rp.id !== id)), 800);
         if (onClick) onClick(e);
     };

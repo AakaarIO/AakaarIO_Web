@@ -19,6 +19,7 @@
  * simulated, and limitations the server reports are shown as they are.
  */
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -32,14 +33,16 @@ import { variablesCss } from '../editor/_lib/variables';
 import { buildWorkspace } from '../code/_lib/workspace';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
-import TargetCursor from '../prompt-entry/_components/TargetCursor';
-import { trackGlass } from '../prompt-entry/_components/motion';
+import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import s from './deployer.module.css';
 import { Confirm, ENVS, Preflight, RunCard, StatusPill } from './_shared/DeployUi';
 import { useDeployRun } from './_shared/useDeployRun';
 import ProjectWorkspace from './_shared/ProjectWorkspace';
 import PipGuide from './_shared/PipGuide';
+
+// The custom cursor (GSAP) is decoration: it loads after the page, not with it.
+const TargetCursor = dynamic(() => import('../prompt-entry/_components/TargetCursor'), { ssr: false });
 
 const SOURCES = [
   { id: 'canvas', label: 'Canvas design', Icon: Palette },

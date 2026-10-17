@@ -19,6 +19,7 @@ import { api, apiUrl, formatBytes, timeAgo } from '@/lib/sitehost';
 import { ConnectAccount, useAccounts } from './Accounts';
 import DomainsPanel from './Domains';
 import d from './domains.module.css';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 import w from './workspace.module.css';
 
 const TABS = [
@@ -146,7 +147,7 @@ function GitTab({ projectId, projectName, onDeployed }) {
     }
   };
 
-  if (loading) return <p className={d.hint}><Loader2 size={13} className={d.spin} /> Loading…</p>;
+  if (loading) return <DotGridLines lines={3} label="Loading the repository link…" />;
   const hook = link ? apiUrl(link.webhook_path) : '';
 
   return (
@@ -358,7 +359,7 @@ function EnvTab({ projectId }) {
         <Err text={err} />
       </form>
       {loading ? (
-        <p className={d.hint}><Loader2 size={13} className={d.spin} /> Loading…</p>
+        <DotGridLines lines={3} label="Loading environment variables…" />
       ) : vars.length ? (
         <div className={d.tableWrap}>
           <table className={d.records}>
@@ -509,6 +510,12 @@ function MonitorTab({ projectId }) {
   const pct = (a, b) => (b ? Math.min(100, Math.round((100 * a) / b)) : 0);
   return (
     <div className={w.stack}>
+      <p className={w.warnBox} style={{ borderColor: 'rgba(var(--accent-rgb), 0.35)', background: 'rgba(var(--accent-rgb), 0.05)' }}>
+        <Activity size={14} aria-hidden="true" />
+        <span>
+          Production releases are monitored in <a href="/maintenance" style={{ color: 'inherit', textDecoration: 'underline' }}>Maintenance.io</a> — incidents with diagnosis, alerts by email / Slack, and approved rollbacks.
+        </span>
+      </p>
       <div className={w.row}>
         <b className={w.sectionTitle}>Availability</b>
         <small className={w.dim}>checked every {health ? Math.round(health.interval_s) : 60} s through this server</small>
@@ -628,7 +635,7 @@ function ActivityTab({ projectId }) {
       clearInterval(timer);
     };
   }, [projectId]);
-  if (!events) return err ? <Err text={err} /> : <p className={d.hint}><Loader2 size={13} className={d.spin} /> Loading…</p>;
+  if (!events) return err ? <Err text={err} /> : <DotGridLines lines={4} label="Loading activity…" />;
   if (!events.length) return <p className={d.hint}>No activity yet.</p>;
   const tone = (t) => (t.includes('DOWN') || t === 'SITEHOST_STATE' ? 'bad' : t.includes('ACTIVATED') || t.includes('UP') ? 'good' : 'neutral');
   return (

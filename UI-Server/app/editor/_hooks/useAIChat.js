@@ -22,7 +22,6 @@
 // Signed out (no token, or the server rejects it): Arix says so in the chat
 // with a Sign-in button instead of pulling the user off the canvas.
 
-import { apiUrl } from '@/lib/api';
 import { forAIContext } from '../_lib/elementStyle';
 import { newId, materialize } from '../_lib/insert';
 import { templateCatalog, buildPage, usableAccent, accessibleAccent } from '../_lib/templates';
@@ -160,7 +159,8 @@ export function useAIChat({ input, messages = [], setMessages, setInput, setIsTy
       : {};
 
     try {
-      const response = await fetch(apiUrl(ARIX_PATH), {
+      const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
+      const response = await fetch(`${baseUrl}${ARIX_PATH}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ prompt, context: forAIContext(elements), history, state, catalog: templateCatalog(), kit: kitCatalog(), project: projectContext(a) }),
@@ -170,8 +170,6 @@ export function useAIChat({ input, messages = [], setMessages, setInput, setIsTy
         signedOut('Your sign-in isn’t valid on this server (it may have expired, or come from another server). Sign in again and I’ll pick up where we left off.');
         return;
       }
-      if (response.status === 402) throw new Error('You are out of credits for AI edits. Upgrade or top up to keep going.');
-      if (response.status === 429) throw new Error('That was a lot of requests in a minute — give me a moment and try again.');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data = await response.json();
@@ -228,7 +226,7 @@ export function useAIChat({ input, messages = [], setMessages, setInput, setIsTy
     } catch (error) {
       console.error('Arix request failed:', error);
       setIsTyping(false);
-      reply(/credits|requests in a minute/.test(error?.message || '') ? error.message : 'I couldn’t reach the server — make sure the API server is running, then try again.');
+      reply('I couldn’t reach the server — make sure the API server is running, then try again.');
     }
   };
 

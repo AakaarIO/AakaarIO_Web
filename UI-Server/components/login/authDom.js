@@ -10,7 +10,9 @@ export function caretRect(input) {
   ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   const text = input.type === 'password' ? '•'.repeat(input.value.length) : input.value.slice(0, input.selectionStart ?? input.value.length);
   const pad = parseFloat(cs.paddingLeft) || 0;
-  const x = r.left + Math.min(pad + ctx.measureText(text).width, r.width - 12);
+  // padding and text width are in the input's own px; the rect is on screen (the card may be CSS-zoomed)
+  const z = input.currentCSSZoom || 1;
+  const x = r.left + Math.min((pad + ctx.measureText(text).width) * z, r.width - 12);
   return { x, y: r.top + r.height / 2, w: 0, h: 0 };
 }
 

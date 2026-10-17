@@ -89,14 +89,6 @@ def decompose(
     with Session(db_engine) as session:
         for row in rows:
             session.add(row)
-        # IP-11: first project opens/advances the Deal to "Building".
-        from app.services.outbox import emit, sanitise_prompt
-
-        emit(session, "project.generation_started", tenant_key=str(user_id),
-             subject=("project", str(project_id)),
-             payload={"project_id": project_id, "task_count": len(rows),
-                      "deploy_included": include_deploy,
-                      "requirement": sanitise_prompt(requirement or "")})
         session.commit()
 
     audit.log(

@@ -28,6 +28,7 @@ import { ExternalLink, FileText, Rocket, Undo2 } from 'lucide-react';
 import { DEPLOY_ENVS } from './Views';
 import styles from '../code.module.css';
 import ide from '../ide.module.css';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 
 export const StatusDot = ({ done, busy }) => (
   <span className={`${styles.status} ${done ? styles.statusDone : ''} ${busy ? styles.statusBusy : ''}`} aria-hidden="true">
@@ -241,7 +242,7 @@ export function DeployPanel({ deploy, ready, onDeploy }) {
           ))}
         </ul>
       ) : (
-        <p className={styles.sideEmpty}>{deploy.loading ? 'Loading…' : 'Nothing deployed yet.'}</p>
+        deploy.loading ? <DotGridLines lines={2} label="Loading deployments…" /> : <p className={styles.sideEmpty}>Nothing deployed yet.</p>
       )}
     </>
   );

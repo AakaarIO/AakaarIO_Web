@@ -23,18 +23,21 @@
  * feedback level (≤ 200ms).
  */
 
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bird, Bot, Cat, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
-import { ACCENTS, DEFAULT_ACCENT, setAccent, useAccent } from '@/lib/brand';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
-import TargetCursor from '../prompt-entry/_components/TargetCursor';
-import { trackGlass } from '../prompt-entry/_components/motion';
+import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
+import BillingCard from './BillingCard';
 import s from './settings.module.css';
+
+// The custom cursor (GSAP) is decoration: it loads after the page, not with it.
+const TargetCursor = dynamic(() => import('../prompt-entry/_components/TargetCursor'), { ssr: false });
 
 // Older per-feature keys, kept where those features read them.
 const ARIX_TIPS_KEY = 'aakaario:arix:tips';
@@ -49,6 +52,7 @@ const SECTIONS = [
   { id: 'appearance', label: 'Appearance', Icon: Palette },
   { id: 'motion', label: 'Motion', Icon: Wind },
   { id: 'account', label: 'Account', Icon: UserRound },
+  { id: 'billing', label: 'Billing', Icon: CreditCard },
   { id: 'data', label: 'Data', Icon: Database },
 ];
 
@@ -94,29 +98,6 @@ function Switch({ checked, onChange, label, disabled }) {
     >
       <span className={s.knob} />
     </button>
-  );
-}
-
-// Brand accent: recolours AakaarIO and the CRM together (lib/brand.js).
-function AccentPicker({ value, onChange }) {
-  return (
-    <div role="radiogroup" aria-label="Accent colour" className={s.swatches}>
-      {ACCENTS.map(({ hex, name }) => (
-        <button
-          key={hex}
-          type="button"
-          role="radio"
-          aria-checked={value.toLowerCase() === hex}
-          aria-label={name}
-          title={name}
-          className={s.swatch}
-          style={{ '--swatch': hex }}
-          onClick={() => onChange(hex)}
-        >
-          {value.toLowerCase() === hex && <Check size={13} strokeWidth={3} aria-hidden="true" />}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -278,14 +259,12 @@ export default function SettingsPage() {
     setArixTips(true);
     setBuilder(BUILDER_DEFAULTS);
     setThemes(THEME_DEFAULTS);
-    setAccent(null);
     setConfirmReset(false);
     saved('Settings reset');
   };
 
-  const accent = useAccent();
   const changed = useMemo(() => Object.keys(DEFAULT_SETTINGS).some((k) => settings[k] !== DEFAULT_SETTINGS[k]), [settings]);
-  const isDefault = !changed && accent === DEFAULT_ACCENT && arixTips && builder.cursor && builder.glyphs && themes.simple === 'light' && themes.pro === 'dark';
+  const isDefault = !changed && arixTips && builder.cursor && builder.glyphs && themes.simple === 'light' && themes.pro === 'dark';
   const themeOptions = [
     { value: 'light', label: 'Light', Icon: Sun },
     { value: 'dark', label: 'Dark', Icon: Moon },
@@ -295,6 +274,8 @@ export default function SettingsPage() {
   const summary = [
     { label: 'Bolt', value: on(settings.bolt), ok: settings.bolt },
     { label: 'Pip', value: on(settings.pip), ok: settings.pip },
+    { label: 'Bolt (Maintenance)', value: on(settings.boltMaint), ok: settings.boltMaint },
+    { label: 'Remy', value: on(settings.miso), ok: settings.miso },
     { label: 'Arix', value: on(settings.arix), ok: settings.arix },
     { label: 'Sign-in mascots', value: on(settings.authMascots), ok: settings.authMascots },
     { label: 'Editor theme', value: `${themes.simple === 'dark' ? 'Dark' : 'Light'} · ${themes.pro === 'dark' ? 'Dark' : 'Light'}`, hint: 'Simple · Pro' },
@@ -394,6 +375,26 @@ export default function SettingsPage() {
                   <Switch label="Pip's idle activities" checked={settings.pipRoutine} disabled={!settings.pip} onChange={(v) => set({ pipRoutine: v })} />
                 </Row>
 
+                <Row icon={Bot} title="Bolt on Maintenance.io" desc="Bolt on the Projects panel, keeping watch over all your projects — he speaks up when one goes critical.">
+                  <Switch label="Bolt on Maintenance.io" checked={settings.boltMaint} onChange={(v) => set({ boltMaint: v })} />
+                </Row>
+                <Row sub disabled={!settings.boltMaint} title="Explains what you hover" desc="Projects, the Fix Center and Bolt & Remy tasks — and he talks with Remy about what's happening.">
+                  <Switch label="Bolt explains what you hover on Maintenance.io" checked={settings.boltMaintExplain} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintExplain: v })} />
+                </Row>
+                <Row sub disabled={!settings.boltMaint} title="Idle activities" desc="Strolls along the panel, works on his laptop, skates, does jumping jacks and listens to music while all is well.">
+                  <Switch label="Bolt's idle activities on Maintenance.io" checked={settings.boltMaintRoutine} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintRoutine: v })} />
+                </Row>
+
+                <Row icon={PawPrint} title="Remy on Maintenance.io" desc="The cat on the monitoring panel who tells you what needs attention and cheers when incidents are resolved.">
+                  <Switch label="Remy on Maintenance.io" checked={settings.miso} onChange={(v) => set({ miso: v })} />
+                </Row>
+                <Row sub disabled={!settings.miso} title="Explains what you hover" desc="Monitoring components, health metrics, incidents and costs — with their real status.">
+                  <Switch label="Remy explains what you hover" checked={settings.misoExplain} disabled={!settings.miso} onChange={(v) => set({ misoExplain: v })} />
+                </Row>
+                <Row sub disabled={!settings.miso} title="Idle activities" desc="Strolls along the panel, works on the laptop, does jumping jacks, skates and listens to music while all is quiet.">
+                  <Switch label="Remy's idle activities" checked={settings.misoRoutine} disabled={!settings.miso} onChange={(v) => set({ misoRoutine: v })} />
+                </Row>
+
                 <Row icon={Cat} title="Arix in the Canvas editor" desc="The fox agent in the editor's corner. Off hides him; his chat still opens from “Ask Arix”.">
                   <Switch label="Arix in the Canvas editor" checked={settings.arix} onChange={(v) => set({ arix: v })} />
                 </Row>
@@ -409,10 +410,7 @@ export default function SettingsPage() {
                 </Row>
               </Card>
 
-              <Card id="appearance" eyebrow="02 · Appearance" title="Appearance" desc="How AakaarIO, the CRM, the editor and the builder look.">
-                <Row icon={Palette} title="Accent colour" desc="Buttons, highlights and glows — in AakaarIO and in your CRM.">
-                  <AccentPicker value={accent} onChange={(hex) => { setAccent(hex); saved('Accent colour updated'); }} />
-                </Row>
+              <Card id="appearance" eyebrow="02 · Appearance" title="Appearance" desc="How the editor and the builder look.">
                 <Row icon={Sun} title="Editor — Simple mode" desc="Theme in Simple mode.">
                   <Segmented label="Simple mode theme" value={themes.simple} options={themeOptions} onChange={(v) => setTheme('simple', v)} />
                 </Row>
@@ -455,7 +453,11 @@ export default function SettingsPage() {
                 )}
               </Card>
 
-              <Card id="data" eyebrow="05 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
+              <Card id="billing" eyebrow="05 · Billing" title="Plan & billing" desc="Your plan, add-ons, usage and orders. Prices exclude GST.">
+                {account === undefined ? <Row icon={CreditCard} title="Checking…" /> : <BillingCard signedIn={!!account} />}
+              </Card>
+
+              <Card id="data" eyebrow="06 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
                 <Row icon={History} title="Prompt history" desc={historyCount ? `${historyCount} saved description${historyCount === 1 ? '' : 's'}.` : 'No saved descriptions.'}>
                   <button type="button" className={s.btn} onClick={clearPrompts} disabled={!historyCount}>
                     Clear

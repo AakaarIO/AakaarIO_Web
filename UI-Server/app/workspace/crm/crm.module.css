@@ -29,14 +29,14 @@
 }
 .card h1 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .card p {
   margin: 0 0 20px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
   color: #a1a1aa;
 }
@@ -50,7 +50,7 @@
 .features li {
   display: flex;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   color: #a1a1aa;
 }
@@ -65,7 +65,7 @@
   height: 44px;
   border: 0;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: #160800;
   background: linear-gradient(135deg, #ffb347, #ff6b00);
@@ -76,7 +76,7 @@
 .back {
   display: block;
   margin-top: 16px;
-  font-size: 13px;
+  font-size: 14px;
   color: #ffb347;
   text-align: center;
   text-decoration: none;

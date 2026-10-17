@@ -19,7 +19,6 @@ import { Eye, EyeOff, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { apiFetch, getToken, setSession } from '@/lib/auth';
 export default function PasswordManagement() {
   const darkMode = true;
   const router = useRouter();
@@ -32,17 +31,13 @@ export default function PasswordManagement() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  // Forgot: email -> emailed 6-digit code -> new password. Change: current -> new.
-  const [step, setStep] = useState('request');
-  const [userId, setUserId] = useState('');          // email (forgot) / current password (change)
-  const [code, setCode] = useState('');
+  const [userId, setUserId] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [invalidFields, setInvalidFields] = useState([]);
-  const askingForCode = isForgotPassword && step === 'request';
 
   /* ------------------------------------------------------------------
      Handlers
@@ -50,10 +45,9 @@ export default function PasswordManagement() {
 
   const handleInputChange = (field, value) => {
     if (field === 'userId') setUserId(value);
-    if (field === 'code') setCode(value.replace(/\D/g, '').slice(0, 6));
     if (field === 'newPassword') setNewPassword(value);
     if (field === 'confirmPassword') setConfirmPassword(value);
-
+    
     // Remove field from invalidFields when user starts typing
     if (invalidFields.includes(field)) {
       setInvalidFields(invalidFields.filter(f => f !== field));
@@ -64,53 +58,51 @@ export default function PasswordManagement() {
     e.preventDefault();
     setError('');
     setSuccess('');
+    
+    const newInvalidFields = [];
+    if (!userId) newInvalidFields.push('userId');
+    if (!newPassword) newInvalidFields.push('newPassword');
+    if (!confirmPassword) newInvalidFields.push('confirmPassword');
 
-    const missing = [];
-    if (!userId) missing.push('userId');
-    if (!askingForCode) {
-      if (isForgotPassword && code.length !== 6) missing.push('code');
-      if (!newPassword) missing.push('newPassword');
-      if (!confirmPassword) missing.push('confirmPassword');
-    }
-    if (missing.length > 0) {
-      setInvalidFields(missing);
+    if (newInvalidFields.length > 0) {
+      setInvalidFields(newInvalidFields);
       setError('Please fill in all fields');
       return;
     }
-    if (!askingForCode && newPassword !== confirmPassword) {
+
+    if (newPassword !== confirmPassword) {
       setInvalidFields(['newPassword', 'confirmPassword']);
       setError('Passwords do not match');
       return;
     }
-    if (!isForgotPassword && !getToken()) {
-      router.push('/login?next=/change-password');
-      return;
-    }
 
     setIsLoading(true);
+
     try {
-      if (askingForCode) {
-        await apiFetch('/api/v1/app/user/auth/send-otp', {
-          method: 'POST', body: { email: userId.trim(), purpose: 'reset_password' },
-        });
-        setStep('reset');
-        setSuccess('If that email has an account, a 6-digit code is on its way');
-        return;
+      const endpoint = isForgotPassword 
+        ? process.env.NEXT_PUBLIC_API_USER_PSWD_CHANGE 
+        : process.env.NEXT_PUBLIC_API_USER_PSWD_CHANGE;
+
+      const formData = new FormData();
+      formData.append('userId', userId);
+      formData.append('newPassword', newPassword);
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${endpoint}`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Operation failed. Please check your details.');
       }
-      if (isForgotPassword) {
-        await apiFetch('/api/v1/app/user/auth/reset-password', {
-          method: 'POST', body: { email: userId.trim(), code, new_password: newPassword },
-        });
-        setSuccess('Password reset successfully!');
-        setTimeout(() => router.push('/login'), 1500);
-      } else {
-        const data = await apiFetch('/api/v1/app/user/auth/change-password', {
-          method: 'POST', body: { current_password: userId, new_password: newPassword },
-        });
-        setSession(data); // the old token was revoked by the change
-        setSuccess('Password changed successfully!');
-        setTimeout(() => router.push('/prompt-entry'), 1500);
-      }
+
+      setSuccess(`Password ${isForgotPassword ? 'reset' : 'changed'} successfully!`);
+      
+      // Redirect after success
+      setTimeout(() => {
+        router.push('/login');
+      }, 2000);
     } catch (error) {
       setError(error.message);
     } finally {
@@ -152,7 +144,7 @@ export default function PasswordManagement() {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.3 }}
-      className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+      className={`ui-zoom h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
     >
       <main className="flex items-center justify-center flex-grow p-6">
         <div className="grid items-center w-full max-w-6xl gap-12 md:grid-cols-2">
@@ -349,47 +341,24 @@ export default function PasswordManagement() {
               {/* Form */}
               <form onSubmit={handleSubmit} className="space-y-5">
                 
-                {/* Email (forgot) or current password (change) */}
+                {/* User ID / Email */}
                 <div>
                   <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
-                    {isForgotPassword ? 'Email' : 'Current Password'}
+                    User ID / Email
                   </label>
                   <input
-                    type={isForgotPassword ? 'email' : 'password'}
-                    autoComplete={isForgotPassword ? 'email' : 'current-password'}
+                    type="text"
                     value={userId}
-                    disabled={isForgotPassword && step === 'reset'}
                     onChange={(e) => handleInputChange('userId', e.target.value)}
-                    placeholder={isForgotPassword ? 'creator@aakaar.io' : '••••••••'}
-                    className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 disabled:opacity-60 ${
-                      invalidFields.includes('userId')
-                        ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]'
+                    placeholder="creator@aakaar.io"
+                    className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 focus:outline-none transition-all duration-300 ${
+                      invalidFields.includes('userId') 
+                        ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]' 
                         : 'border-gray-700 focus:border-blue-500'
                     }`}
                   />
                 </div>
 
-                {isForgotPassword && step === 'reset' && (
-                  <div>
-                    <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
-                      6-digit code
-                    </label>
-                    <input
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      value={code}
-                      onChange={(e) => handleInputChange('code', e.target.value)}
-                      placeholder="123456"
-                      className={`w-full bg-[#0d0d0d] border rounded-xl px-4 py-3.5 text-gray-300 tracking-[0.4em] focus:outline-none transition-all duration-300 ${
-                        invalidFields.includes('code')
-                          ? 'border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.2)]'
-                          : 'border-gray-700 focus:border-blue-500'
-                      }`}
-                    />
-                  </div>
-                )}
-
-                {!askingForCode && (<>
                 {/* New Password */}
                 <div>
                   <label className="block mb-2 text-sm font-medium tracking-wide text-gray-400 uppercase">
@@ -444,8 +413,6 @@ export default function PasswordManagement() {
                   </div>
                 </div>
 
-                </>)}
-
                 {/* Submit */}
                 <button
                   type="submit"
@@ -456,7 +423,7 @@ export default function PasswordManagement() {
                     <div className="w-6 h-6 border-2 rounded-full animate-spin border-white/30 border-t-white" />
                   ) : (
                     <>
-                      {askingForCode ? 'Send Code' : isForgotPassword ? 'Reset Password' : 'Update Password'}
+                      {isForgotPassword ? 'Reset Password' : 'Update Password'}
                       <ArrowRight size={20} />
                     </>
                   )}

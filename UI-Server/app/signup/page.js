@@ -23,9 +23,7 @@ import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
-import { ENDPOINTS, apiUrl } from '@/lib/api';
-import { describeError, setSession } from '@/lib/auth';
-import { rememberNext, takeNext } from '@/lib/authReturn';
+import { setSession } from '@/lib/auth';
 
 // Same Google mark as the login page.
 function GoogleG() {
@@ -68,16 +66,14 @@ export default function SignUpPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [invalidFields, setInvalidFields] = useState([]);
+  // the plan chosen while creating the account (Start is free); the list comes from the price book
+  const [plans, setPlans] = useState([]);
+  const [planId, setPlanId] = useState('start');
   const [formData, setFormData] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
 
   const stage = useRef(null);
   const settings = useUserSettings(); // /settings: sign-in mascots on/off
   const [googleTouched, setGoogleTouched] = useState(0);
-
-  // Remember ?next=… so signing up (email or Google) returns there.
-  useEffect(() => {
-    rememberNext();
-  }, []);
 
   // "Continue with Google" — the same OAuth route as the login page; it
   // signs in an existing account or creates a new one.
@@ -133,7 +129,7 @@ export default function SignUpPage() {
     const fit = () => {
       el.style.setProperty('--fit', '1');
       const room = window.innerHeight * 0.73 - 32;
-      el.style.setProperty('--fit', String(Math.min(1, room / el.offsetHeight)));
+      el.style.setProperty('--fit', String(Math.min(1, room / (el.offsetHeight * (el.currentCSSZoom || 1))))); // on-screen height (zoomed on desktop)
       syncTargets();
     };
     fit();
@@ -180,6 +176,23 @@ export default function SignUpPage() {
     });
   };
 
+  useEffect(() => {
+    const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+    // arriving from a Pricing button: that plan is already picked (?next=/pricing?select=<plan>)
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const fromNext = new URL(q.get('next') || '/', window.location.origin).searchParams.get('select');
+      const wanted = q.get('plan') || fromNext;
+      if (wanted) setPlanId(wanted);
+    } catch {
+      /* keep Start */
+    }
+    fetch(`${apiBase}/api/v1/app/pricing/book?currency=INR&interval=month`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((b) => setPlans(b.plans || []))
+      .catch(() => setPlans([]));
+  }, []);
+
   const handleCreateAccount = async (e) => {
     e.preventDefault();
     setError('');
@@ -188,8 +201,8 @@ export default function SignUpPage() {
 
     // RegEx Patterns
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // Same rule the API enforces (any characters allowed; 8-128 long, a letter and a number).
-    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/s;
+    // any symbol counts (@ # $ ! % * ? & - _ . …), not just a fixed few
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s]).{8,}$/;
 
     // Validate form inputs
     if (!formData.fullName) newInvalidFields.push('fullName');
@@ -200,6 +213,12 @@ export default function SignUpPage() {
 
     if (newInvalidFields.length > 0) {
       setInvalidFields(newInvalidFields);
+      // say what is wrong instead of only outlining the field
+      if (newInvalidFields.includes('fullName')) setError('Please enter your name.');
+      else if (newInvalidFields.includes('email')) setError('Please enter a valid email address.');
+      else if (newInvalidFields.includes('password')) setError('Password needs 8+ characters with upper and lower case, a number and a symbol.');
+      else if (newInvalidFields.includes('confirmPassword')) setError('The two passwords don’t match.');
+      else if (newInvalidFields.includes('agreeToTerms')) setError('Please accept the Terms of Service and Privacy Policy.');
       const first = FIELDS.find((f) => newInvalidFields.includes(f));
       if (first) inputs[first].current?.focus();
       return;
@@ -212,19 +231,50 @@ export default function SignUpPage() {
       const form = new FormData();
       form.append('fullname', formData.fullName);
       form.append('email', formData.email);
-      form.append('password', formData.password);
+      if (formData.password && formData.confirmPassword && formData.password === formData.confirmPassword) {
+        form.append('password', formData.password);
+      }
 
       // Don't set Content-Type: the browser adds it with the boundary
-      const response = await fetch(apiUrl(ENDPOINTS.signup), { method: 'POST', body: form });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(describeError(response.status, data));
-      setSession(data);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000'}${process.env.NEXT_PUBLIC_API_USER_SIGNUP || '/api/v1/app/user/auth/signup'}`, {
+        method: 'POST',
+        body: form,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Signup failed: ${response.statusText}`);
+      }
+
+      const data = await response.json();
+
+      // Store the session (token + profile) so the account is remembered in this browser
+      if (data.token) setSession({ token: data.token, uid: data.uid, email: formData.email, fullname: formData.fullName });
+
+      // Apply the chosen plan now. Without a payment gateway it is active straight away; with one,
+      // a paid plan goes to Pricing to be paid for (it only becomes active once the payment is verified).
+      let dest = '/prompt-entry'; // a new account lands on Build, like signing in
+      if (planId !== 'start' && data.token) {
+        try {
+          const apiBase = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+          const pr = await fetch(`${apiBase}/api/v1/app/pricing/plan`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${data.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan_id: planId, interval: 'month' }),
+          });
+          const pj = await pr.json().catch(() => ({}));
+          if (pj.mode === 'payment' || pj?.error?.code === 'SALES_ONLY') dest = `/pricing?select=${encodeURIComponent(planId)}`;
+          else if (pj.mode === 'activated') setSession({ token: data.token, uid: data.uid, email: formData.email, fullname: formData.fullName, plan: planId });
+        } catch {
+          /* the account exists on Start; the plan can be chosen later on Pricing */
+        }
+      }
 
       // a short celebration from the mascots, then on to the editor
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(takeNext('/editor'));
+      router.push(dest);
     } catch (error) {
       setError(/fetch/i.test(error.message) ? 'We couldn’t reach the server. Check your connection and try again.' : error.message || 'An unexpected error occurred. Please try again.');
       stage.current?.react('error');
@@ -346,7 +396,7 @@ export default function SignUpPage() {
                 </div>
               )}
               <p id="signup-password-hint" className={styles.hint}>
-                At least 8 characters, including a letter and a number. Any symbols are welcome.
+                At least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _).
               </p>
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-confirm">
@@ -370,6 +420,26 @@ export default function SignUpPage() {
                   {showConfirmPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+
+              <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-plan">
+                Plan
+              </label>
+              <div className={styles.field}>
+                <select
+                  id="signup-plan"
+                  value={planId}
+                  onChange={(e) => setPlanId(e.target.value)}
+                  style={{ flex: 1, minWidth: 0, background: 'transparent', color: 'inherit', border: 0, outline: 0, font: 'inherit', colorScheme: 'dark' }}
+                >
+                  {!plans.some((p) => p.id === 'start') && <option value="start">Start — Free</option>}
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} — {p.quote?.free ? 'Free' : `₹${Math.round(p.quote?.per_month || 0).toLocaleString('en-IN')}/month${p.quote?.from ? '+' : ''}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className={styles.hint}>You can change your plan any time on the Pricing page.</p>
 
               <label className={styles.terms} data-invalid={bad('agreeToTerms')}>
                 <input

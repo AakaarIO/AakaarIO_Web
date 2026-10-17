@@ -7,8 +7,11 @@ FROM python:3.13-slim AS builder
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 UV_COMPILE_BYTECODE=1
 RUN pip install --no-cache-dir uv==0.8.17
 WORKDIR /build
-COPY pyproject.toml ./
-RUN uv venv /opt/venv && VIRTUAL_ENV=/opt/venv uv pip install --no-cache -r pyproject.toml
+# Install the versions pinned in uv.lock (what the project is developed and tested on),
+# not whatever is newest today: newer SQLModel is stricter about datetimes and broke billing.
+COPY pyproject.toml uv.lock ./
+RUN uv export --frozen --no-hashes --no-dev --no-emit-project -o /tmp/requirements.lock \
+ && uv venv /opt/venv && VIRTUAL_ENV=/opt/venv uv pip install --no-cache -r /tmp/requirements.lock
 
 FROM python:3.13-slim
 RUN groupadd --system aakaario && useradd --system --gid aakaario --home-dir /app aakaario

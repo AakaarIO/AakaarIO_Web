@@ -61,6 +61,10 @@
 
 	handle {
 		root * /srv/aakaario
+		# Pages are re-checked on every load, so a rebuild shows up immediately and a
+		# browser never keeps serving an old page; hashed /_next/static files stay cached.
+		@pages not path /_next/static/*
+		header @pages Cache-Control "no-cache"
 		try_files {path} {path}.html {path}/index.html /index.html
 		file_server
 	}

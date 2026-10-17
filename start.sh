@@ -24,7 +24,7 @@ docker compose up -d
 
 printf "Waiting for http://localhost:8080 "
 for _ in $(seq 1 90); do
-  if curl -sf -o /dev/null http://localhost:8080/ && curl -sf -o /dev/null http://localhost:8080/api/ready; then
+  if curl -sf -o /dev/null http://localhost:8080/ && curl -sf -o /dev/null http://localhost:8080/api/status; then
     echo
     echo "Ready:  http://localhost:8080        (AakaarIO — sign in here)"
     echo "        http://localhost:8080/crm    (CRM, ORION plans)"

@@ -15,6 +15,7 @@ import { api } from '@/lib/sitehost';
 import { ENVS, Preflight, RunCard, StatusPill } from '../../deployer/_shared/DeployUi';
 import { fake } from './Preview';
 import styles from '../code.module.css';
+import { DotGridLines } from '@/components/common/DotGridSkeleton';
 
 const TYPE = (f) => (/At$|date/i.test(f) ? 'datetime' : /price|amount|total|value|rating|stock|duration|size/i.test(f) ? 'float' : /Id$/.test(f) || f === 'id' ? 'uuid' : 'text');
 
@@ -211,7 +212,7 @@ export function DeployView({ deploy, run, files, ready, onDeploy, onRollback, on
           ))}
         </ul>
       ) : (
-        <p className={styles.sideEmpty}>{deploy.loading ? 'Loading…' : 'Nothing deployed yet.'}</p>
+        deploy.loading ? <DotGridLines lines={2} label="Loading deployments…" /> : <p className={styles.sideEmpty}>Nothing deployed yet.</p>
       )}
     </div>
   );

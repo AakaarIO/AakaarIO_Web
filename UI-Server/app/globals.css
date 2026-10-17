@@ -1,10 +1,7 @@
 /* Aakaario — unified stylesheet.
-   Font imports must precede every other rule, so they are hoisted here. */
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
-/* Monospace for the IDE canvas's code pane. Without it the chain falls
-   back to Consolas/SF Mono, which are fine but differ per platform. */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+   The Google Fonts (Plus Jakarta Sans, Syne, Sora, Inter, JetBrains Mono) are
+   one <link> in app/layout.js, not @import here: an @import is only found
+   after this file downloads, which delays the fonts and the first paint. */
 
 /* Tailwind v4 — the product pages are Tailwind-based throughout. */
 @import "tailwindcss";
@@ -2044,7 +2041,10 @@ button {
 @property --c-soft { syntax: '<color>'; inherits: true; initial-value: #FF8F36; }
 @property --c-deep { syntax: '<color>'; inherits: true; initial-value: #E35100; }
 :root {
-  /* Values live in public/brand/theme.css (shared with the CRM). */
+  --c-main-rgb: 255, 107, 0;
+  --c-dark-rgb: 255, 85, 0;
+  --c-light-rgb: 255, 179, 71;
+  --c-soft-rgb: 255, 143, 54;
   transition: --c-main 0.7s ease, --c-dark 0.7s ease, --c-light 0.7s ease, --c-soft 0.7s ease, --c-deep 0.7s ease;
 }
 
@@ -2153,4 +2153,43 @@ button {
 .sb-ghost:hover { transform: translateY(-2px); border-color: rgba(var(--c-main-rgb), 0.6) !important; background: rgba(var(--c-main-rgb), 0.08) !important; }
 @media (prefers-reduced-motion: reduce) {
   .sb-breathe, .sb-ping, .sb-primary::after { animation: none; }
+}
+
+/* ==========================================================================
+   Landing page at desktop sizes: drawn as it looks at 75% browser zoom.
+   The content and the floating nav carry .landing-zoom. Browser zoom also
+   rescales vw/vh; CSS zoom doesn't, so the landing styles size with --zvw /
+   --zvh, which compensate inside the zoomed area (plain 1vw / 1vh elsewhere).
+   Change --landing-zoom to rescale the whole page.
+   ========================================================================== */
+:root {
+  --zvw: 1vw;
+  --zvh: 1vh;
+}
+/* App pages without a scale of their own (the console pages zoom .root in
+   prompt-entry.module.css, pricing zooms .page): on desktop they're drawn as
+   at 75% browser zoom too. Full-height pieces are corrected, since 100vh
+   inside a zoomed box is scaled with it. */
+@media (min-width: 1024px) {
+  .ui-zoom {
+    zoom: 0.75;
+  }
+  .ui-zoom.min-h-screen,
+  .ui-zoom .min-h-screen {
+    min-height: calc(100vh / 0.75);
+  }
+  .ui-zoom.h-screen,
+  .ui-zoom .h-screen,
+  .ui-zoom .fixed.h-full {
+    height: calc(100vh / 0.75);
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing-zoom {
+    --landing-zoom: 0.75;
+    zoom: var(--landing-zoom);
+    --zvw: calc(1vw / var(--landing-zoom));
+    --zvh: calc(1vh / var(--landing-zoom));
+  }
 }

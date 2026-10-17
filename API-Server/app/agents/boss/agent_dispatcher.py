@@ -2,14 +2,8 @@
 # BA-T02 — Agent Dispatcher.
 # Puts an AgentTaskMessage on the right queue and starts a timeout watchdog.
 #
-# Agents run in-process, inside whichever process runs the pipeline. The unit
-# of distribution is the whole pipeline *job* (app/workers/jobs.py), which runs
-# on a Celery worker in production: one queue, horizontally scaled, and the
-# web process never holds a minutes-long LLM run open.
-#
-# (Previously this probed a hard-coded localhost:6379 and, if anything answered
-# — e.g. Orion's Redis — switched to a Celery path whose worker module did not
-# exist, breaking every run. P7.)
+# Celery is used when a broker is reachable; otherwise the dispatcher runs the
+# agent in-process. That keeps the whole pipeline testable without Redis.
 
 import asyncio
 import logging
@@ -48,8 +42,20 @@ def register_runner(agent_id: int, runner: AgentRunner) -> None:
 
 
 class AgentDispatcher:
-    def __init__(self, sm: StateMachine | None = None):
+    def __init__(self, sm: StateMachine | None = None, use_celery: bool | None = None):
         self._sm = sm or state_machine
+        self._use_celery = self._celery_available() if use_celery is None else use_celery
+
+    @staticmethod
+    def _celery_available() -> bool:
+        try:
+            import redis
+            client = redis.Redis(host="localhost", port=6379, socket_connect_timeout=0.25)
+            client.ping()
+            return True
+        except Exception:
+            log.info("no broker reachable — dispatcher will run agents in-process")
+            return False
 
     def queue_for(self, agent_id: int) -> str:
         try:
@@ -86,7 +92,20 @@ class AgentDispatcher:
             },
         )
 
+        if self._use_celery:
+            return self._dispatch_celery(message, queue)
         return await self._dispatch_inprocess(message)
+
+    def _dispatch_celery(self, message: AgentTaskMessage, queue: str) -> str:
+        from app.workers.celery_app import run_agent_task  # local import; optional dep
+        result = run_agent_task.apply_async(
+            args=[message.model_dump_json()],
+            queue=queue,
+            task_id=message.task_id,
+            expires=HARD_EXPIRY_SECONDS,
+        )
+        log.info("dispatched task %s to %s (celery)", message.task_id, queue)
+        return str(result.id)
 
     async def _dispatch_inprocess(self, message: AgentTaskMessage) -> str:
         runner = _runners.get(message.agent_id)

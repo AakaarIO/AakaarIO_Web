@@ -181,10 +181,6 @@ if (editorMode === 'fullstack' && fullstackElements && Array.isArray(fullstackEl
   }, [elements, zoom, pages, activePageId, projectId, variables]);
 
   const continueToCode = () => {
-    // A 600 ms autosave may still be pending; mark this design as already
-    // saved so it hits its "unchanged" early return instead of overwriting
-    // stage: 'code' with 'canvas' (review bug #7).
-    savedCanvas.current = JSON.stringify({ elements, variables });
     const unchanged = project?.canvas?.elements && JSON.stringify(project.canvas.elements) === JSON.stringify(elements);
     saveProject({
       canvas: unchanged

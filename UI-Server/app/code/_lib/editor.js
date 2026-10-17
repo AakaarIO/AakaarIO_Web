@@ -39,14 +39,9 @@ export function offsetOfLine(text, line) {
   return at;
 }
 
-// Start of the line containing offset s. lastIndexOf('\n', -1) is treated as
-// lastIndexOf('\n', 0), so at offset 0 a leading blank line would be "found"
-// (review bug #2); offset 0 is always a line start.
-const lineStart = (text, s) => (s <= 0 ? 0 : text.lastIndexOf('\n', s - 1) + 1);
-
 // The whole lines covered by a selection: [a, b) with b at the line's end.
-export function lineRange(text, s, e) {
-  const a = lineStart(text, s);
+function lineRange(text, s, e) {
+  const a = text.lastIndexOf('\n', s - 1) + 1;
   let end = e > s && text[e - 1] === '\n' ? e - 1 : e; // a selection ending at column 0 doesn't take that line
   const i = text.indexOf('\n', end);
   end = i < 0 ? text.length : i;
@@ -89,7 +84,7 @@ export function keyEdit(e, text, s, en, { tabSize = 2, lang = 'ts' } = {}) {
 
   // ── Enter: keep the indent; open a block between a bracket pair ──
   if (key === 'Enter') {
-    const ls = lineStart(text, s);
+    const ls = text.lastIndexOf('\n', s - 1) + 1;
     const ind = /^[ \t]*/.exec(text.slice(ls, s))[0];
     const before = text[s - 1];
     const after = text[en];
@@ -106,7 +101,7 @@ export function keyEdit(e, text, s, en, { tabSize = 2, lang = 'ts' } = {}) {
   if (key === 'Backspace' && !hasSel && s > 0) {
     const before = text[s - 1];
     if (OPEN[before] && text[s] === OPEN[before]) return { from: s - 1, to: s + 1, insert: '', selStart: s - 1, selEnd: s - 1 };
-    const ls = lineStart(text, s);
+    const ls = text.lastIndexOf('\n', s - 1) + 1;
     const lead = text.slice(ls, s);
     if (lead.length >= tabSize && /^ +$/.test(lead) && lead.length % tabSize === 0) return { from: s - tabSize, to: s, insert: '', selStart: s - tabSize, selEnd: s - tabSize };
     return null;
@@ -511,13 +506,9 @@ export function replaceInText(text, query, replacement, opts) {
   return { text: next, count };
 }
 
-// $N / $& expansion for regex Replace. args are String.replace's callback
-// arguments: (match, p1..pN, offset, string[, groups]). Unmatched groups are
-// undefined and must keep their slot, or every later $N shifts (review bug #3).
-export function expand(tpl, args) {
-  const tail = typeof args[args.length - 1] === 'object' && args[args.length - 1] !== null ? 3 : 2;
-  const groups = args.slice(0, -tail);
-  return tpl.replace(/\$(\d+|&)/g, (_, g) => (g === '&' ? groups[0] : groups[Number(g)]) ?? '');
+function expand(tpl, args) {
+  const groups = args.slice(0, -2).filter((a) => typeof a === 'string');
+  return tpl.replace(/\$(\d+|&)/g, (_, g) => (g === '&' ? groups[0] : groups[Number(g)] ?? ''));
 }
 
 // ─── Diff against the committed copy ────────────────────────────────

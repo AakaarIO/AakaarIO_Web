@@ -9,9 +9,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiUrl } from '@/lib/api';
-import { setSession } from '@/lib/auth';
-import { takeNext } from '@/lib/authReturn';
 
 export default function AuthCallback() {
   const router = useRouter();
@@ -26,20 +23,13 @@ export default function AuthCallback() {
       const t = setTimeout(() => setFailed(true), 0);
       return () => clearTimeout(t);
     }
-    // Store it like email sign-in does: token plus profile (plan, admin),
-    // which the plan badges and the CRM entry point read.
-    let cancelled = false;
-    fetch(apiUrl('/api/v1/app/user/auth/me'), { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((me) => {
-        if (cancelled) return;
-        setSession({ ...me, token });
-        router.replace(takeNext('/prompt-entry'));
-      })
-      .catch(() => !cancelled && setFailed(true));
-    return () => {
-      cancelled = true;
-    };
+    try {
+      localStorage.setItem('authToken', token);
+    } catch {
+      /* storage blocked: the app can't keep the user signed in */
+    }
+    router.replace('/prompt-entry');
+    return undefined;
   }, [router]);
 
   return (

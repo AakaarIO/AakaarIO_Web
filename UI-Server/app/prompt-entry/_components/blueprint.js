@@ -17,7 +17,6 @@
  * backend's base stack plus whatever those features need.
  */
 
-import { getToken } from '@/lib/auth';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SiAuth0,
@@ -340,12 +339,9 @@ const BLUEPRINT_PATH = process.env.NEXT_PUBLIC_API_BLUEPRINT || '/api/v1/app/blu
 const FOLLOWUPS_PATH = process.env.NEXT_PUBLIC_API_BLUEPRINT_FOLLOWUPS || '/api/v1/app/blueprint/followups';
 
 async function postJSON(path, payload, signal) {
-  // The Blueprint Agent spends LLM quota and credits, so it requires a signed-in
-  // account; without one the panel falls back to its local plan (status 401).
-  const token = getToken();
   const res = await fetch(`${API_BASE()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     signal,
   });

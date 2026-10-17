@@ -549,7 +549,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
             <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)' }}>AI Code &amp; UI Generation</span>
           </div>
-          <h2 style={{ fontSize: isMobile ? 'clamp(28px,6vw,38px)' : 'clamp(34px,3.6vw,46px)', fontWeight: 800, letterSpacing: '-0.03em', color: '#fff', margin: '0 0 10px' }}>
+          <h2 style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),38px)' : 'clamp(34px,calc(3.6 * var(--zvw)),46px)', fontWeight: 800, letterSpacing: '-0.03em', color: '#fff', margin: '0 0 10px' }}>
             Grow without <span style={{ color: 'var(--c-main)' }}>limits</span>
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: isMobile ? 13 : 14.5, margin: 0 }}>Everything you need to build, deploy and scale — faster, smarter, and simpler.</p>
@@ -808,7 +808,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
         <Reveal delay={0.1}>
           <div style={{ textAlign: 'center', marginTop: isMobile ? 20 : 30 }}>
             <p style={{ color: 'var(--c-main)', fontSize: 16, fontWeight: 400, letterSpacing: '0em', textTransform: 'uppercase', marginBottom: 20 }}>AI Code & UI Generation</p>
-            <SplitReveal text="Prompt it. See it built." highlight={['built']} style={{ fontSize: isMobile ? 'clamp(28px,6vw,42px)' : 'clamp(36px,4.5vw,60px)', fontWeight: 400, color: '#fff', justifyContent: 'center' }} delay={0.05} />
+            <SplitReveal text="Prompt it. See it built." highlight={['built']} style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),42px)' : 'clamp(36px,calc(4.5 * var(--zvw)),60px)', fontWeight: 400, color: '#fff', justifyContent: 'center' }} delay={0.05} />
           </div>
           <AICanvasSimulator onOpenModal={() => setModalOpen(true)} />
         </Reveal>

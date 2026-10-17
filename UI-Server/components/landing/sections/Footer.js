@@ -32,8 +32,8 @@ export default function Footer() {
       />
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 1, pointerEvents: "none", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 18%, #000 42%)", maskImage: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 18%, #000 42%)" }} />
 
-      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(56px, 8vw, 110px) clamp(16px, 3vw, 40px) 0" }}>
-        <a href="#top" aria-label="Aakaar.io — back to top" className="ft-word" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.04em", textDecoration: "none", fontFamily: WORD, fontWeight: 700, fontSize: "clamp(64px, 15.5vw, 236px)", lineHeight: 1, letterSpacing: "-0.045em", color: "#fff", userSelect: "none", whiteSpace: "nowrap" }}>
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(56px, calc(8 * var(--zvw)), 110px) clamp(16px, calc(3 * var(--zvw)), 40px) 0" }}>
+        <a href="#top" aria-label="Aakaar.io — back to top" className="ft-word" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.04em", textDecoration: "none", fontFamily: WORD, fontWeight: 700, fontSize: "clamp(64px, calc(15.5 * var(--zvw)), 236px)", lineHeight: 1, letterSpacing: "-0.045em", color: "#fff", userSelect: "none", whiteSpace: "nowrap" }}>
           <LogoMark />
           <span style={{ textShadow: "0 10px 60px rgba(0,0,0,0.55)" }}>
             akaar<span style={{ color: "var(--c-main)" }}>.io</span>
@@ -41,7 +41,7 @@ export default function Footer() {
         </a>
       </div>
 
-      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, 4vw, 48px) clamp(16px, 3vw, 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: 13.5, color: "rgba(255,255,255,0.55)" }}>
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, calc(4 * var(--zvw)), 48px) clamp(16px, calc(3 * var(--zvw)), 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: 13.5, color: "rgba(255,255,255,0.55)" }}>
         <span>Built in India, for builders everywhere.</span>
         <a href="#top" className="ft-top" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", textDecoration: "none" }}>
           Back to top

@@ -176,16 +176,6 @@ class BossAgent:
         plan_config = plan_config or PlanConstraints()
 
         messages = decompose(project_id, user_id, requirement, plan_config)
-        try:
-            return await self._run(messages, project_id)
-        finally:
-            # Attempt history only matters until the run ends (it is copied
-            # into the escalation ticket); without this the dict grew forever.
-            for m in messages:
-                self._attempts.pop(m.task_id, None)
-                _blueprint_slots.pop(m.task_id, None)
-
-    async def _run(self, messages: list[AgentTaskMessage], project_id: str) -> dict[str, Any]:
         by_agent = {m.agent_id: m for m in messages}
 
         blueprint = await self.run_blueprint_stage(by_agent[AgentId.BLUEPRINT.value])

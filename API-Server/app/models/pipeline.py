@@ -115,31 +115,60 @@ class EscalationTicket(SQLModel, table=True):
     resolved: bool = Field(default=False)
 
 
-class JobStatus(str, Enum):
-    QUEUED = "QUEUED"
-    RUNNING = "RUNNING"
-    SUCCEEDED = "SUCCEEDED"
-    FAILED = "FAILED"
+# ── Boss workflow (app/agents/boss/workflow.py) ─────────────────────────────
+class BossRun(SQLModel, table=True):
+    """One user request taken end-to-end by the Boss: plan → agents → gate → release → monitor.
 
-
-class PipelineJob(SQLModel, table=True):
+    Survives restarts: status, plan, every agent task with its attempts and
+    structured results, the quality gate, the release (candidate, production,
+    rollback), approvals and an audited transition log.
     """
-    One asynchronous unit of work (a full Boss pipeline run, or a deployment).
-    The HTTP request only creates this row and enqueues it; a worker runs it.
-    Status moves QUEUED -> RUNNING -> SUCCEEDED | FAILED via conditional
-    updates, so an at-least-once queue can never run a job twice concurrently.
-    """
-    __tablename__ = "pipeline_jobs"
+    __tablename__ = "boss_runs"
 
-    job_id: UUID = Field(default_factory=uuid4, primary_key=True)
-    kind: str = Field(default="pipeline", index=True)          # pipeline | deploy
+    id: str = Field(default_factory=lambda: uuid4().hex, primary_key=True)
     user_id: str = Field(index=True)
-    project_id: str = Field(index=True)
-    status: str = Field(default=JobStatus.QUEUED.value, index=True)
-    request: dict = Field(default_factory=dict, sa_column=Column(JSON))
-    result: Optional[dict] = Field(default=None, sa_column=Column(JSON))
-    error: Optional[str] = Field(default=None)
-    attempts: int = Field(default=0)
+    user_email: str = ""
+    project_id: str = Field(index=True)         # also the Deployer project id
+    project_name: str = ""
+    requirement: str = ""
+    request_type: str = "new_app"
+    status: str = Field(default="RECEIVED", index=True)
+    plan: dict = Field(default_factory=dict, sa_column=Column(JSON))       # task graph + acceptance criteria
+    tasks: dict = Field(default_factory=dict, sa_column=Column(JSON))      # agent -> {status, attempts, result, feedback}
+    gate: dict = Field(default_factory=dict, sa_column=Column(JSON))       # latest Boss quality gate
+    release: dict = Field(default_factory=dict, sa_column=Column(JSON))    # candidate / production / rollback / health
+    monitoring: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    approvals: list = Field(default_factory=list, sa_column=Column(JSON))
+    transitions: list = Field(default_factory=list, sa_column=Column(JSON))
+    retry_limit: int = Field(default=MAX_RETRIES)
+    report: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    error: str = ""
+    lease_until: Optional[datetime] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow, index=True)
-    started_at: Optional[datetime] = Field(default=None)
-    finished_at: Optional[datetime] = Field(default=None)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class BossArtifact(SQLModel, table=True):
+    """What one agent produced on one attempt (files + its structured result)."""
+    __tablename__ = "boss_artifacts"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    run_id: str = Field(index=True)
+    agent: str
+    attempt: int
+    files: dict = Field(default_factory=dict, sa_column=Column(JSON))      # path -> text
+    result: dict = Field(default_factory=dict, sa_column=Column(JSON))     # AgentResult
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class BossMessage(SQLModel, table=True):
+    """Progress the Boss (and specialists, summarised) report to the user — once each."""
+    __tablename__ = "boss_messages"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    run_id: str = Field(index=True)
+    agent: str = "bolt"  # Bolt is the Boss
+    phase: str = ""
+    text: str
+    dedupe_key: str = Field(index=True)
+    at: datetime = Field(default_factory=utcnow, index=True)

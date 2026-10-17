@@ -14,6 +14,7 @@ import Hero from '@/components/landing/sections/Hero';
 import Features from '@/components/landing/sections/Features';
 import Capabilities from '@/components/landing/sections/Capabilities';
 import Stats from '@/components/landing/sections/Stats';
+import AgentOpsRoom from '@/components/landing/sections/AgentOpsRoom';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { useScrollProgress } from '@/hooks/useScrollProgress';
 import { useInView } from '@/hooks/useInView';
@@ -255,21 +256,19 @@ export default function HomePage() {
   // instead of the browser snapping to the anchor.
   // Product → the existing Features section (id="features"). Resources →
   // the existing FAQ section (id="faqs", inside Divider.js). Templates and
-  // Pricing don't have dedicated sections in this build yet, so those two
-  // are inert placeholders rather than faking a jump to the wrong place.
+  // Pricing is its own page (/pricing): an id starting with "/" is a route.
+  // Templates is its own page (/templates), like Pricing.
   const NAV_LINKS = [
     { label: 'Product', id: 'features' },
-    { label: 'Templates', id: null },
-    { label: 'Pricing', id: 'route:/pricing' },
-    { label: 'CRM', id: 'route:/workspace/crm' },
+    { label: 'Templates', id: '/templates' },
+    { label: 'Pricing', id: '/pricing' },
     { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];
   const targetYRef = targetY;
   const scrollToId = (id) => {
     if (!id) return;
-    // Links to other pages (Pricing, CRM) rather than sections of this one.
-    if (id.startsWith('route:')) {
-      window.location.assign(id.slice(6));
+    if (id.startsWith('/')) {
+      router.push(id);
       return;
     }
     const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
@@ -306,7 +305,7 @@ export default function HomePage() {
       />
       <div ref={wrapperRef} id="smooth-wrapper">
       <div ref={wrapRef} id="smooth-content" style={{ width: '100%' }}>
-        <div style={{ minHeight: '100vh', overflowX: 'hidden', background: 'var(--hero-bg)', color: '#fff', width: '100%' }}>
+        <div className="landing-zoom" style={{ minHeight: 'calc(100 * var(--zvh))', overflowX: 'hidden', background: 'var(--hero-bg)', color: '#fff', width: '100%' }}>
           {/* Hero + product-preview dashboard: components/landing/sections/
               Hero.js and ProductPreview.js. Everything below "features" is
               the pre-existing funnel (Features/Capabilities/Stats/Divider),
@@ -321,6 +320,8 @@ export default function HomePage() {
           </div>
           <Capabilities isMobile={isMobile} />
           <Stats isMobile={isMobile} setModalOpen={setModalOpen} />
+          {/* The AI operations room: the whole team at work in one shared space */}
+          <AgentOpsRoom />
           <SectionDivider type="valley" glow={false} height={60} isMobile={isMobile} isTablet={isTablet} setModalOpen={setModalOpen} />
 
         </div>

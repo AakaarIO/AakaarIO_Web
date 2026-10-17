@@ -1,4 +1,7 @@
-import gsap from 'gsap';
+// GSAP loads on the first animation played, so pages that only need
+// effectsToStyle (export, Deployer.io) don't carry it.
+let gsapPromise = null;
+const loadGsap = () => (gsapPromise ||= import('gsap').then((m) => m.default || m.gsap));
 // --- Effects & textures ---------------------------------------------
 // Element-level visual effects (shadow, blur, opacity, blend mode) and
 // flat texture overlays, rendered as an inline style merged onto the
@@ -65,13 +68,15 @@ export function playPresetAnimation(node, presetKey, opts = {}) {
   if (!node || !presetKey || presetKey === 'none') return;
   const preset = ANIM_PRESETS[presetKey];
   if (!preset) return;
-  gsap.killTweensOf(node);
-  gsap.fromTo(node, preset.from, {
-    ...preset.to,
-    duration: opts.duration ?? 0.6,
-    delay: opts.delay ?? 0,
-    ease: preset.ease || opts.ease || 'power3.out',
-    repeat: preset.repeat ?? (opts.loop ? -1 : 0),
-    yoyo: preset.yoyo ?? !!opts.loop,
+  loadGsap().then((gsap) => {
+    gsap.killTweensOf(node);
+    gsap.fromTo(node, preset.from, {
+      ...preset.to,
+      duration: opts.duration ?? 0.6,
+      delay: opts.delay ?? 0,
+      ease: preset.ease || opts.ease || 'power3.out',
+      repeat: preset.repeat ?? (opts.loop ? -1 : 0),
+      yoyo: preset.yoyo ?? !!opts.loop,
+    });
   });
 }

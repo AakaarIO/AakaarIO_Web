@@ -107,15 +107,6 @@ class StateMachine:
                     task.last_feedback = metadata["feedback"]
 
                 session.add(task)
-                # IP-12: per-agent latency/retry/failure analytics in Orion,
-                # committed atomically with the status change.
-                from app.services.outbox import emit
-
-                emit(session, "task.state_changed", tenant_key=str(task.user_id),
-                     subject=("task", str(task_id)), agent=task.agent_id,
-                     payload={"project_id": task.project_id, "from": from_status.value,
-                              "to": to_status.value, "retry_count": task.retry_count,
-                              "agent_id": task.agent_id, "task_type": task.task_type})
                 session.commit()
                 session.refresh(task)
                 retry_count = task.retry_count

@@ -71,6 +71,8 @@ export function clearSession() {
 // Any ORION plan (trial, Basic, Pro) opens the CRM; "premium" is the retired name for Pro.
 const CRM_PLANS = new Set(['orion_trial', 'orion_basic', 'orion_pro', 'premium']);
 export const isPremium = (session = getSession()) => CRM_PLANS.has(session?.plan) || !!session?.isAdmin;
+/** A user who has picked an ORION plan (paid, or selected and awaiting payment). */
+export const hasChosenPlan = (plan) => CRM_PLANS.has(plan);
 
 /** FastAPI errors: {detail: "..."} | {detail: [{msg}]} | {error} | {message} | {statusText}. */
 export function describeError(status, body) {

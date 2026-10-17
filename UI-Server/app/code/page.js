@@ -38,7 +38,7 @@ import { useDeployRun } from '../deployer/_shared/useDeployRun';
 import { Confirm } from '../deployer/_shared/DeployUi';
 import { kebab } from '@/app/prompt-entry/_components/plan';
 import { buildWorkspace } from './_lib/workspace';
-import { applyFix, baseName, diagnose, dirName, fixAll, formatText, symbolsOf, template } from './_lib/editor';
+import { applyFix, baseName, diagnose, dirName, fixAll, symbolsOf, template } from './_lib/editor';
 import { identifiersOf } from './_lib/complete';
 import { usePrefs } from './_lib/prefs';
 import { languageLabel, languageOf, LANGUAGES } from './_components/highlight';
@@ -559,10 +559,7 @@ export default function CodePage() {
       setMigrated(!!saved0.migrated);
       setAgentState(Object.fromEntries(w.agents.map((a) => [a.id, 'done'])));
       setPhase('ready');
-      // Pick the first tab from the SAVED session: the fresh workspace may
-      // list files that were since renamed or deleted (review bug #6).
-      const savedPaths = saved0.openTabs?.filter((p) => p in saved0.contents) || Object.keys(saved0.contents);
-      const first = savedPaths.find((p) => p.startsWith('app/')) || savedPaths[0];
+      const first = w.files.find((f) => f.path.startsWith('app/'))?.path || w.files[0].path;
       setTabs([first]);
       setActive(first);
       setRecent([first]);
