@@ -102,7 +102,8 @@
   gap: 20px;
   align-items: start;
 }
-@media (min-width: 1100px) {
+/* breakpoints are layout widths × 0.75 — the pricing page is zoomed to 75% from 600px up */
+@media (min-width: 825px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 340px;
   }
@@ -402,7 +403,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
-@media (min-width: 900px) {
+@media (min-width: 675px) {
   .topup {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

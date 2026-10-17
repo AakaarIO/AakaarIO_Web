@@ -1226,10 +1226,12 @@
   color: var(--good);
 }
 
-/* ── desktop scale: drawn as at 75% browser zoom, like the console pages.
-   Browser zoom also rescales vw/vh, CSS zoom doesn't — --pzvw / --pzvh
-   compensate inside the page (plain 1vw / 1vh below 1024px). ── */
-@media (min-width: 1024px) {
+/* ── scale: at 100% browser zoom the page is drawn as it looks at 75% — on
+   every screen from 600px up (laptops with display scaling, small windows,
+   tablets); phones stay at 100%. Browser zoom also rescales vw/vh and media
+   queries, CSS zoom doesn't — so --pzvw / --pzvh compensate inside the page,
+   and the breakpoints below are layout widths × 0.75 (1100 → 825, 860 → 645). ── */
+@media (min-width: 600px) {
   .page {
     --pricing-zoom: 0.75;
     zoom: var(--pricing-zoom);
@@ -1239,7 +1241,7 @@
 }
 
 /* ── responsive ── */
-@media (max-width: 1100px) {
+@media (max-width: 825px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1247,7 +1249,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 645px) {
   .wide {
     grid-template-columns: 1fr;
   }
@@ -1276,7 +1278,7 @@
     text-align: left;
   }
 }
-@media (max-width: 640px) {
+@media (max-width: 599px) {
   .top {
     gap: 12px;
     padding: 12px 16px;

@@ -116,7 +116,7 @@ export default function LoginPage() {
     const fit = () => {
       el.style.setProperty('--fit', '1');
       const room = window.innerHeight * 0.73 - 32;
-      const need = el.offsetHeight;
+      const need = el.offsetHeight * (el.currentCSSZoom || 1); // on-screen height (the block is zoomed on desktop)
       el.style.setProperty('--fit', String(Math.min(1, room / need)));
       syncTargets();
     };

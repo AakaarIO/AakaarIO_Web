@@ -2156,7 +2156,7 @@ button {
 }
 
 /* ==========================================================================
-   Landing page at desktop sizes: drawn as it looks at 125% browser zoom.
+   Landing page at desktop sizes: drawn as it looks at 75% browser zoom.
    The content and the floating nav carry .landing-zoom. Browser zoom also
    rescales vw/vh; CSS zoom doesn't, so the landing styles size with --zvw /
    --zvh, which compensate inside the zoomed area (plain 1vw / 1vh elsewhere).
@@ -2166,9 +2166,28 @@ button {
   --zvw: 1vw;
   --zvh: 1vh;
 }
+/* App pages without a scale of their own (the console pages zoom .root in
+   prompt-entry.module.css, pricing zooms .page): on desktop they're drawn as
+   at 75% browser zoom too. Full-height pieces are corrected, since 100vh
+   inside a zoomed box is scaled with it. */
+@media (min-width: 1024px) {
+  .ui-zoom {
+    zoom: 0.75;
+  }
+  .ui-zoom.min-h-screen,
+  .ui-zoom .min-h-screen {
+    min-height: calc(100vh / 0.75);
+  }
+  .ui-zoom.h-screen,
+  .ui-zoom .h-screen,
+  .ui-zoom .fixed.h-full {
+    height: calc(100vh / 0.75);
+  }
+}
+
 @media (min-width: 1024px) {
   .landing-zoom {
-    --landing-zoom: 1.25;
+    --landing-zoom: 0.75;
     zoom: var(--landing-zoom);
     --zvw: calc(1vw / var(--landing-zoom));
     --zvh: calc(1vh / var(--landing-zoom));

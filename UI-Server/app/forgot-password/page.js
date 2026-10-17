@@ -144,7 +144,7 @@ export default function PasswordManagement() {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: -20 }}
       transition={{ duration: 0.3 }}
-      className={`h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
+      className={`ui-zoom h-screen flex flex-col overflow-hidden ${darkMode ? 'bg-gray-900 dark' : 'bg-gray-50'}`}
     >
       <main className="flex items-center justify-center flex-grow p-6">
         <div className="grid items-center w-full max-w-6xl gap-12 md:grid-cols-2">

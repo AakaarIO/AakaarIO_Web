@@ -59,7 +59,12 @@
 @media (min-width: 1024px) {
   .main {
     justify-content: flex-start;
-    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 186px));
+    /* half the card as drawn: 372px × 0.75 / 2 */
+    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 139.5px));
+  }
+  /* desktop: the logo and card are drawn as at 75% browser zoom, like the rest of the site */
+  .center {
+    zoom: 0.75;
   }
 }
 /* The card sits in the exact centre; the logo hangs just above it. */

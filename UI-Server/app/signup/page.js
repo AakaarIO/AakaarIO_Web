@@ -131,7 +131,7 @@ export default function SignUpPage() {
     const fit = () => {
       el.style.setProperty('--fit', '1');
       const room = window.innerHeight * 0.73 - 32;
-      el.style.setProperty('--fit', String(Math.min(1, room / el.offsetHeight)));
+      el.style.setProperty('--fit', String(Math.min(1, room / (el.offsetHeight * (el.currentCSSZoom || 1))))); // on-screen height (zoomed on desktop)
       syncTargets();
     };
     fit();

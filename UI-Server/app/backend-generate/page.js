@@ -151,7 +151,7 @@ const handleCopy = () => {
 };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="ui-zoom min-h-screen bg-gray-950 text-white flex flex-col">
 
       {/* Header */}
       <div className="border-b border-gray-800 px-6 py-4 flex items-center gap-4">
