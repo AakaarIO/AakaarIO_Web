@@ -11,6 +11,8 @@
 #   backoff   OUR errors (a bug, a crash) aren't the site's fault: the
 #             component retries after 1, 2, 4 … min; after 5 in a row it's
 #             parked ("error" — dead-lettered) and the activity log says so
+#   seo       every 15 s: due SEO schedules, deploy triggers and queued
+#             audits (seo.tick) — audits never run unless one of those is due
 #   housekeep reminders for unresolved critical incidents; retention
 #             (MAINT_RETENTION_DAYS checks, 14 days of telemetry)
 #
@@ -295,6 +297,16 @@ def housekeeping() -> None:
     except Exception:  # noqa: BLE001
         log.exception("task recovery failed")
     keep = int(os.getenv("MAINT_RETENTION_DAYS") or 30)
+    try:  # crawled-page evidence of old SEO audits (audits and findings are kept)
+        from app.maintenance.models import MaintSeoAudit, MaintSeoPage
+
+        with session() as s:
+            old = [a.id for a in s.exec(select(MaintSeoAudit).where(MaintSeoAudit.created_at < utcnow() - timedelta(days=max(keep, 90)))).all()]
+            for r in s.exec(select(MaintSeoPage).where(MaintSeoPage.audit_id.in_(old)).limit(20000)).all() if old else []:  # type: ignore[attr-defined]
+                s.delete(r)
+            s.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("SEO retention failed")
     with session() as s:
         for r in s.exec(select(MaintCheck).where(MaintCheck.checked_at < utcnow() - timedelta(days=keep)).limit(5000)).all():
             s.delete(r)
@@ -305,13 +317,21 @@ def housekeeping() -> None:
 
 def loop(stop: threading.Event, worker_id: Optional[str] = None, concurrency: int = 4) -> None:
     wid = worker_id or f"{socket.gethostname()}:{os.getpid()}:maint"
-    last_house = 0.0
+    last_house = last_seo = 0.0
     while not stop.is_set():
         try:
             busy = tick(wid, concurrency)
         except Exception:  # noqa: BLE001
             log.exception("scheduling round failed")
             busy = 0
+        if time.monotonic() - last_seo > 15:  # SEO schedules, deploy triggers, queued audits
+            last_seo = time.monotonic()
+            try:
+                from app.maintenance import seo
+
+                busy += seo.tick(wid)
+            except Exception:  # noqa: BLE001
+                log.exception("SEO round failed")
         if time.monotonic() - last_house > 60:
             last_house = time.monotonic()
             housekeeping()

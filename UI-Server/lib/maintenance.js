@@ -127,6 +127,18 @@ export const mio = {
   publishTask: (id, tid) => call(`${P(id)}/tasks/${tid}/publish`, { method: 'POST' }),
   declineTask: (id, tid) => call(`${P(id)}/tasks/${tid}/decline`, { method: 'POST' }),
   cancelTask: (id, tid) => call(`${P(id)}/tasks/${tid}/cancel`, { method: 'POST' }),
+  // SEO (API-Server/app/maintenance/seo.py)
+  seo: (id) => call(`${P(id)}/seo`),
+  seoConfig: (id, body) => call(`${P(id)}/seo/config`, { method: 'PUT', body }),
+  seoRun: (id) => call(`${P(id)}/seo/audits`, { method: 'POST' }),
+  seoAudits: (id, limit = 30) => call(`${P(id)}/seo/audits?limit=${limit}`),
+  seoAudit: (id, aid) => call(`${P(id)}/seo/audits/${aid}`),
+  seoFindings: (id, params = {}) => call(`${P(id)}/seo/findings?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
+  seoAct: (id, fid, body) => call(`${P(id)}/seo/findings/${fid}`, { method: 'PATCH', body }),
+  seoAddSchedule: (id, body) => call(`${P(id)}/seo/schedules`, { method: 'POST', body }),
+  seoEditSchedule: (id, sid, body) => call(`${P(id)}/seo/schedules/${sid}`, { method: 'PATCH', body }),
+  seoDeleteSchedule: (id, sid) => call(`${P(id)}/seo/schedules/${sid}`, { method: 'DELETE' }),
+  seoTimezones: () => call('/seo/timezones'),
   inbox: () => call('/notifications'),
   markRead: (ids = []) => call('/notifications/read', { method: 'POST', body: { ids } }),
 };

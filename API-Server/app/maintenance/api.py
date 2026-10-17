@@ -23,6 +23,9 @@
 #   GET|POST /projects/{p}/channels · PATCH|DELETE …/{c} · POST …/{c}/test · GET /projects/{p}/deliveries
 #   GET    /projects/{p}/activity · GET /projects/{p}/snippet
 #   GET    /notifications · POST /notifications/read
+#   GET    /projects/{p}/seo · PUT …/seo/config · POST|GET …/seo/audits · GET …/seo/audits/{a}
+#   GET    /projects/{p}/seo/findings · PATCH …/seo/findings/{f} (dismiss / defer / reopen)
+#   GET|POST /projects/{p}/seo/schedules · PATCH|DELETE …/seo/schedules/{s} · GET /seo/timezones
 #   GET    /sdk.js?key=                          browser snippet (public)
 #   POST   /ingest/{key}                         SDK / commerce events (public, write-only)
 
@@ -32,6 +35,7 @@ import asyncio
 import json
 import os
 import threading
+from datetime import datetime
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, FastAPI, Query, Request
@@ -757,6 +761,137 @@ def task_cancel(project_id: str, task_id: str, user: CurrentUser):
     from app.maintenance import bolt
 
     return bolt.cancel(service.access(_uid(user), project_id), task_id)
+
+
+# ── SEO (seo.py / seo_audit.py) ──────────────────────────────────────────────
+class SeoConfigIn(BaseModel):
+    enabled: Optional[bool] = None
+    start_path: Optional[str] = Field(None, max_length=200)
+    include_paths: Optional[list[str]] = Field(None, max_length=20)
+    exclude_paths: Optional[list[str]] = Field(None, max_length=20)
+    max_pages: Optional[int] = None
+    max_depth: Optional[int] = None
+    timeout_s: Optional[int] = None
+    respect_robots: Optional[bool] = None
+    budget: Optional[dict[str, int]] = None
+    rules: Optional[dict[str, Any]] = None
+
+
+class SeoScheduleIn(BaseModel):
+    enabled: Optional[bool] = None
+    frequency: Optional[Literal["daily", "weekly", "monthly", "custom"]] = None
+    time_of_day: Optional[str] = Field(None, max_length=5)
+    weekday: Optional[int] = None
+    day_of_month: Optional[int] = None
+    interval_hours: Optional[int] = None
+    timezone: Optional[str] = Field(None, max_length=64)
+    window_minutes: Optional[int] = None
+    catch_up: Optional[bool] = None
+    max_pages: Optional[int] = None
+    max_retries: Optional[int] = None
+
+
+class SeoFindingIn(BaseModel):
+    action: Literal["dismiss", "defer", "reopen"]
+    until: Optional[datetime] = None
+    note: str = Field("", max_length=500)
+
+
+def _set(body: BaseModel) -> dict:
+    return body.model_dump(exclude_unset=True)
+
+
+@maintenanceAPI.get("/projects/{project_id}/seo")
+def seo_overview(project_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    a = service.access(_uid(user), project_id)
+    return {**seo.overview(project_id), "role": a.role, "can": {k: a.can(k) for k in ("manage_components", "change_policies", "propose_repair")}}
+
+
+@maintenanceAPI.put("/projects/{project_id}/seo/config")
+def seo_config(project_id: str, body: SeoConfigIn, user: CurrentUser):
+    from app.maintenance import seo
+
+    return seo.update_config(service.access(_uid(user), project_id), _set(body))
+
+
+@maintenanceAPI.post("/projects/{project_id}/seo/audits", status_code=202)
+@limiter.limit("6/minute")
+def seo_run(request: Request, project_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    key = request.headers.get("idempotency-key")
+    return seo.start_manual(service.access(_uid(user), project_id), f"manual:{key[:80]}" if key else None)
+
+
+@maintenanceAPI.get("/projects/{project_id}/seo/audits")
+def seo_audits(project_id: str, user: CurrentUser, limit: int = Query(30, ge=1, le=200)):
+    from app.maintenance import seo
+
+    service.access(_uid(user), project_id)
+    return {"audits": seo.list_audits(project_id, limit)}
+
+
+@maintenanceAPI.get("/projects/{project_id}/seo/audits/{audit_id}")
+def seo_audit_detail(project_id: str, audit_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    service.access(_uid(user), project_id)
+    return seo.audit_detail(project_id, audit_id)
+
+
+@maintenanceAPI.get("/projects/{project_id}/seo/findings")
+def seo_findings(project_id: str, user: CurrentUser, status: Optional[Literal["open", "deferred", "dismissed", "resolved"]] = None,
+                 severity: Optional[Literal["info", "warning", "critical"]] = None, category: Optional[str] = Query(None, max_length=40)):
+    from app.maintenance import seo
+
+    service.access(_uid(user), project_id)
+    return {"findings": seo.list_findings(project_id, status, severity, category)}
+
+
+@maintenanceAPI.patch("/projects/{project_id}/seo/findings/{finding_id}")
+def seo_finding_act(project_id: str, finding_id: str, body: SeoFindingIn, user: CurrentUser):
+    from app.maintenance import seo
+
+    return seo.act_on_finding(service.access(_uid(user), project_id), finding_id, body.action, body.until, body.note)
+
+
+@maintenanceAPI.get("/projects/{project_id}/seo/schedules")
+def seo_schedules(project_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    service.access(_uid(user), project_id)
+    return {"schedules": seo.list_schedules(project_id)}
+
+
+@maintenanceAPI.post("/projects/{project_id}/seo/schedules", status_code=201)
+def seo_schedule_add(project_id: str, body: SeoScheduleIn, user: CurrentUser):
+    from app.maintenance import seo
+
+    return seo.create_schedule(service.access(_uid(user), project_id), _set(body))
+
+
+@maintenanceAPI.patch("/projects/{project_id}/seo/schedules/{schedule_id}")
+def seo_schedule_edit(project_id: str, schedule_id: str, body: SeoScheduleIn, user: CurrentUser):
+    from app.maintenance import seo
+
+    return seo.update_schedule(service.access(_uid(user), project_id), schedule_id, _set(body))
+
+
+@maintenanceAPI.delete("/projects/{project_id}/seo/schedules/{schedule_id}", status_code=204)
+def seo_schedule_delete(project_id: str, schedule_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    seo.delete_schedule(service.access(_uid(user), project_id), schedule_id)
+    return Response(status_code=204)
+
+
+@maintenanceAPI.get("/seo/timezones")
+def seo_timezones(user: CurrentUser):
+    from app.maintenance import seo
+
+    return {"timezones": seo.timezones()}
 
 
 @maintenanceAPI.post("/ingest/{key}")

@@ -8,7 +8,7 @@
  *           Bolt the robot on the panel's top edge
  *   main    the selected project: Overview (customisable widgets + website
  *           blueprint) · API Usage · Infrastructure · Incidents · Fix Center ·
- *           E-commerce (stores) · Monitoring · Reports · Alerts · Integrations ·
+ *           E-commerce (stores) · SEO · Monitoring · Reports · Alerts · Integrations ·
  *           Activity · Settings
  *   right   monitoring components (add / configure / pause), with Remy the
  *           cat sitting on the panel's top edge
@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, RotateCcw, Server, Settings, ShieldAlert, ShoppingCart, Wrench } from 'lucide-react';
+import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, RotateCcw, Search, Server, Settings, ShieldAlert, ShoppingCart, Wrench } from 'lucide-react';
 import { mio } from '@/lib/maintenance';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
@@ -37,6 +37,7 @@ import { useCrewQuestions } from './_components/crewQuestions';
 import { ApiUsage, Infrastructure, Integrations, Reports } from './_components/Insights';
 import { IncidentDetails, IncidentList } from './_components/Incidents';
 import NotificationSettings from './_components/Notifications';
+import SeoModule from './_components/Seo';
 import MaintenanceOverview from './_components/Overview';
 import { Inbox, ProjectSelector, ProjectSetup } from './_components/Projects';
 import MaintenanceProjectSettings, { ActivityTimeline } from './_components/Settings';
@@ -51,6 +52,7 @@ const SECTIONS = [
   { id: 'fix', label: 'Fix Center', Icon: Wrench },
   { id: 'tasks', label: 'Bolt & Remy', Icon: Bot },
   { id: 'commerce', label: 'E-commerce', Icon: ShoppingCart, only: (p) => p.project_type === 'ecommerce' },
+  { id: 'seo', label: 'SEO', Icon: Search },
   { id: 'components', label: 'Monitoring', Icon: Activity },
   { id: 'reports', label: 'Reports', Icon: FileText },
   { id: 'notifications', label: 'Alerts', Icon: Bell },
@@ -329,6 +331,7 @@ export default function MaintenancePage() {
                 {section === 'usage' && <ApiUsage projectId={selected} role={project.role} version={version} onAddKind={addKind} />}
                 {section === 'infra' && <Infrastructure projectId={selected} role={project.role} />}
                 {section === 'reports' && <Reports projectId={selected} role={project.role} />}
+                {section === 'seo' && <SeoModule key={selected} projectId={selected} hasUrl={!!project.url} />}
                 {section === 'integrations' && <Integrations projectId={selected} go={go} />}
                 {section === 'components' && (
                   <>

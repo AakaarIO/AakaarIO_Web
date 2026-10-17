@@ -53,6 +53,7 @@ export const TAB_TEXT = {
   fix: ['bolt', 'Fix Center: safe, allow-listed actions like rechecks and rollbacks. Risky ones wait for an admin’s approval, and I run them.'],
   tasks: ['bolt', 'Bolt & Remy: Remy hands me findings, I propose an approach, build it on a preview, run my quality gate, and publish only with approval.'],
   commerce: ['miso', 'E-commerce: low stock, missing prices and checkout failures — I only read your store, never change it.'],
+  seo: ['miso', 'SEO: scheduled and on-demand audits of your public pages — every issue with its evidence and my diagnosis. I only recommend; fixes go through Bolt with your approval.'],
   components: ['miso', 'Monitoring: the components that watch this project. Each one has its own settings and schedule.'],
   reports: ['miso', 'Reports: a daily or weekly summary of availability, incidents, repairs and API spend — sent to your channels if you like.'],
   notifications: ['miso', 'Alerts: where I send problems — email, Slack, Teams or webhooks — with quiet hours and escalation.'],
