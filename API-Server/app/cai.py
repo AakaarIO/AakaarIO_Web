@@ -103,6 +103,10 @@ app.include_router(deploymentAPI)
 from app.catalog.api import install as install_catalog
 install_catalog(app)
 
+# Pricing & billing: price book, entitlements, credit ledger, plan requests (app/billing).
+from app.billing.api import install as install_billing
+install_billing(app)
+
 # Boss Agent workflow: plan → specialists → quality gate → release → monitor (app/agents/boss/workflow.py).
 from app.agents.boss.api import install as install_boss
 install_boss(app)

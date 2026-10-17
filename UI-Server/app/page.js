@@ -256,17 +256,22 @@ export default function HomePage() {
   // instead of the browser snapping to the anchor.
   // Product → the existing Features section (id="features"). Resources →
   // the existing FAQ section (id="faqs", inside Divider.js). Templates and
-  // Pricing don't have dedicated sections in this build yet, so those two
-  // are inert placeholders rather than faking a jump to the wrong place.
+  // Pricing is its own page (/pricing): an id starting with "/" is a route.
+  // Templates doesn't have a section here yet, so it stays an inert
+  // placeholder rather than faking a jump to the wrong place.
   const NAV_LINKS = [
     { label: 'Product', id: 'features' },
     { label: 'Templates', id: null },
-    { label: 'Pricing', id: null },
+    { label: 'Pricing', id: '/pricing' },
     { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];
   const targetYRef = targetY;
   const scrollToId = (id) => {
     if (!id) return;
+    if (id.startsWith('/')) {
+      router.push(id);
+      return;
+    }
     const el = typeof document !== 'undefined' ? document.getElementById(id) : null;
     if (!el) return;
     const top = el.getBoundingClientRect().top + currentY.current - 110;

@@ -64,10 +64,10 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
     const btn = tabRefs.current[activeFeature];
     const pill = pillRef.current;
     if (!wrap || !btn || !pill) return;
-    const wrapRect = wrap.getBoundingClientRect();
-    const btnRect = btn.getBoundingClientRect();
-    pill.style.transform = `translateX(${btnRect.left - wrapRect.left}px)`;
-    pill.style.width = `${btnRect.width}px`;
+    // Layout pixels (offsetLeft / offsetWidth), not getBoundingClientRect():
+    // the landing page is CSS-zoomed, and screen pixels would be scaled twice.
+    pill.style.transform = `translateX(${btn.offsetLeft}px)`;
+    pill.style.width = `${btn.offsetWidth}px`;
   }, [activeFeature, isMobile]);
 
   const getPreview = (tabLabel) => {

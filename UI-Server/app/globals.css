@@ -2156,11 +2156,11 @@ button {
 }
 
 /* ==========================================================================
-   Landing page at desktop sizes: drawn as it looks at 75% browser zoom, the
-   same scale as the console pages (prompt-entry.module.css). The content and
-   the floating nav carry .landing-zoom. Browser zoom also rescales vw/vh;
-   CSS zoom doesn't, so the landing styles size with --zvw / --zvh, which
-   compensate inside the zoomed area (and are plain 1vw / 1vh elsewhere).
+   Landing page at desktop sizes: drawn as it looks at 125% browser zoom.
+   The content and the floating nav carry .landing-zoom. Browser zoom also
+   rescales vw/vh; CSS zoom doesn't, so the landing styles size with --zvw /
+   --zvh, which compensate inside the zoomed area (plain 1vw / 1vh elsewhere).
+   Change --landing-zoom to rescale the whole page.
    ========================================================================== */
 :root {
   --zvw: 1vw;
@@ -2168,8 +2168,9 @@ button {
 }
 @media (min-width: 1024px) {
   .landing-zoom {
-    zoom: 0.75;
-    --zvw: calc(1vw / 0.75);
-    --zvh: calc(1vh / 0.75);
+    --landing-zoom: 1.25;
+    zoom: var(--landing-zoom);
+    --zvw: calc(1vw / var(--landing-zoom));
+    --zvh: calc(1vh / var(--landing-zoom));
   }
 }
