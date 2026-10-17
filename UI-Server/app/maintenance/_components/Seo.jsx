@@ -202,8 +202,9 @@ function AuditView({ projectId, auditId, ov, reload, onError }) {
       </Empty>
     );
   }
-  if (loading && !a) return <Skeleton lines={6} />;
   if (error) return <ErrorBox error={error} />;
+  // no data yet — including the moment between "no audit" and the first audit's details loading
+  if (!a || a.id !== auditId) return <Skeleton lines={6} label={loading ? 'Loading the audit…' : 'Loading…'} />;
   const site = a.summary || {};
   return (
     <div className={s.stack}>
@@ -290,7 +291,7 @@ function AuditView({ projectId, auditId, ov, reload, onError }) {
 }
 
 // ── recommendations ────────────────────────────────────────────────────────
-function Finding({ f, projectId, canAct, onChanged, onError }) {
+function Finding({ f, projectId, canAct, canAdmin, onChanged, onError, onOpenTask }) {
   const [open, setOpen] = useState(false);
   const [until, setUntil] = useState('');
   const [tomorrow] = useState(() => new Date(Date.now() + 864e5).toISOString().slice(0, 10)); // the earliest date a deferral can end
@@ -347,8 +348,30 @@ function Finding({ f, projectId, canAct, onChanged, onError }) {
               ))}
             </ol>
           )}
+          {f.bolt_task_id && (
+            <p className={x.small}>
+              Sent to Bolt —{' '}
+              <button type="button" className={s.linkBtn} onClick={() => onOpenTask?.(f.bolt_task_id)}>
+                open the task
+              </button>
+            </p>
+          )}
           {canAct && f.status !== 'resolved' && (
             <div className={s.rowActions}>
+              {f.status === 'open' && !f.bolt_task_id && (f.risk !== 'high' || canAdmin) && (
+                <ActionButton
+                  className={s.btnPrimary}
+                  onError={onError}
+                  title={f.risk === 'high' ? 'High-risk change: an admin approves the approach and the release' : 'Bolt reviews it, proposes an approach for your approval, tests it on a preview, and publishes only with an admin’s approval'}
+                  onClick={async () => {
+                    const t = await mio.seoSendToBolt(projectId, f.id);
+                    onChanged({ ...f, bolt_task_id: t.id });
+                    onOpenTask?.(t.id);
+                  }}
+                >
+                  Send to Bolt ({f.risk} risk)
+                </ActionButton>
+              )}
               {f.status === 'open' && (
                 <>
                   <ActionButton className={s.btnGhost} onError={onError} onClick={() => act('dismiss', { note: 'Not an issue for this site' })}>
@@ -376,7 +399,7 @@ function Finding({ f, projectId, canAct, onChanged, onError }) {
   );
 }
 
-function Findings({ projectId, ov, onError }) {
+function Findings({ projectId, ov, onError, onOpenTask }) {
   const [status, setStatus] = useState('open');
   const [severity, setSeverity] = useState('');
   const [category, setCategory] = useState('');
@@ -417,7 +440,7 @@ function Findings({ projectId, ov, onError }) {
       ) : (
         <ul className={x.findings}>
           {list.map((f) => (
-            <Finding key={f.id} f={f} projectId={projectId} canAct={ov.can.propose_repair} onChanged={changed} onError={onError} />
+            <Finding key={f.id} f={f} projectId={projectId} canAct={ov.can.propose_repair} canAdmin={ov.can.change_policies} onChanged={changed} onError={onError} onOpenTask={onOpenTask} />
           ))}
         </ul>
       )}
@@ -672,8 +695,8 @@ function Toggle({ label, note, checked, disabled, onChange }) {
 // ── history & settings ─────────────────────────────────────────────────────
 function HistoryView({ projectId, ov, onOpen }) {
   const { data, error, loading } = useLoad(() => mio.seoAudits(projectId, 50), [projectId, ov.latest?.id, ov.latest?.status]);
-  if (loading && !data) return <Skeleton lines={5} />;
-  if (error) return <ErrorBox error={error} />;
+  if (error && !data) return <ErrorBox error={error} />;
+  if (!data) return <Skeleton lines={5} label={loading ? 'Loading history…' : 'Loading…'} />;
   return (
     <Section title="Audit history" sub="Every run, including skipped and failed ones with the reason.">
       {!data.audits.length ? (
@@ -796,14 +819,14 @@ function SettingsView({ projectId, ov, reload, onError }) {
 }
 
 // ── the module ─────────────────────────────────────────────────────────────
-export default function SeoModule({ projectId, hasUrl }) {
+export default function SeoModule({ projectId, hasUrl, onOpenTask }) {
   const [tab, setTab] = useState('overview');
   const [auditId, setAuditId] = useState(null);
   const [actionError, setActionError] = useState(null);
   const { data: ov, error, loading, reload } = useLoad(() => mio.seo(projectId), [projectId], { poll: 8000 });
   if (!hasUrl) return <Empty icon={Search} title="Add the website address first" text="SEO audits read the site’s public pages. Set the address in Settings." />;
-  if (loading && !ov) return <Skeleton lines={8} label="Loading SEO…" />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  if (error && !ov) return <ErrorBox error={error} onRetry={reload} />;
+  if (!ov) return <Skeleton lines={8} label={loading ? 'Loading SEO…' : 'Loading…'} />;
   const shown = auditId || ov.last_audit?.id || null;
   const after = async () => {
     setActionError(null);
@@ -823,7 +846,7 @@ export default function SeoModule({ projectId, hasUrl }) {
       {tab === 'overview' && <Overview projectId={projectId} ov={ov} reload={after} onError={setActionError} go={setTab} />}
       {tab === 'audit' && <AuditView projectId={projectId} auditId={shown} ov={ov} reload={after} onError={setActionError} />}
       {tab === 'rules' && <Rules projectId={projectId} ov={ov} reload={after} onError={setActionError} />}
-      {tab === 'findings' && <Findings projectId={projectId} ov={ov} onError={setActionError} />}
+      {tab === 'findings' && <Findings projectId={projectId} ov={ov} onError={setActionError} onOpenTask={onOpenTask} />}
       {tab === 'history' && (
         <div className={s.stack}>
           <HistoryView projectId={projectId} ov={ov} onOpen={(id) => { setAuditId(id); setTab('audit'); }} />

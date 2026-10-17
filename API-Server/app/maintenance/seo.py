@@ -253,11 +253,17 @@ def list_schedules(project_id: str) -> list[dict]:
 
 def create_schedule(a, data: dict) -> dict:
     a.need("manage_components")
+    return create_schedule_system(a.project.id, data, a.actor)
+
+
+def create_schedule_system(project_id: str, data: dict, actor: str) -> dict:
+    """Create a schedule for a project — callers check permission first (the API checks the
+    member's role; the Boss pipeline acts on the run owner's explicit request)."""
     with session() as s:
-        n = s.exec(select(func.count()).select_from(MaintSeoSchedule).where(MaintSeoSchedule.project_id == a.project.id)).one()
+        n = s.exec(select(func.count()).select_from(MaintSeoSchedule).where(MaintSeoSchedule.project_id == project_id)).one()
     if n >= MAX_SCHEDULES:
         raise MaintError("LIMIT", f"A project can have up to {MAX_SCHEDULES} SEO schedules.")
-    row = MaintSeoSchedule(project_id=a.project.id, created_by=a.actor)
+    row = MaintSeoSchedule(project_id=project_id, created_by=actor[:200])
     _validate_schedule(row, {"timezone": "UTC", **data})
     row.next_run_at = next_slot(row, utcnow()) if row.enabled else None
     with session() as s:
@@ -265,8 +271,8 @@ def create_schedule(a, data: dict) -> dict:
         s.commit()
         s.refresh(row)
         row = MaintSeoSchedule.model_validate(row.model_dump())
-    log_activity(a.project.id, "seo", f"SEO schedule added: {_describe(row)}", a.actor, schedule_id=row.id)
-    audit("MAINT_SEO_SCHEDULE", a.project.id, a.actor, schedule_id=row.id, action="create")
+    log_activity(project_id, "seo", f"SEO schedule added: {_describe(row)}", actor, schedule_id=row.id)
+    audit("MAINT_SEO_SCHEDULE", project_id, actor, schedule_id=row.id, action="create")
     return public_schedule(row)
 
 
@@ -618,7 +624,8 @@ def list_audits(project_id: str, limit: int = 30) -> list[dict]:
 
 # ── findings ────────────────────────────────────────────────────────────────
 def public_finding(f: MaintSeoFinding) -> dict:
-    return {"id": f.id, "rule": f.rule, "category": f.category, "severity": f.severity, "title": f.title, "url": f.url, "evidence": f.evidence,
+    return {"id": f.id, "rule": f.rule, "category": f.category, "severity": f.severity, "title": f.title, "url": f.url, "evidence": f.evidence, "risk": risk_of(f.rule),
+            "bolt_task_id": (f.diagnosis or {}).get("bolt_task_id"),
             "how": f.how, "diagnosis": f.diagnosis, "status": f.status, "deferred_until": iso(f.deferred_until), "note": f.note, "history": f.history,
             "first_seen": iso(f.first_seen), "last_seen": iso(f.last_seen), "resolved_at": iso(f.resolved_at), "regressions": f.regressions,
             "first_audit_id": f.first_audit_id, "last_audit_id": f.last_audit_id}
@@ -672,6 +679,84 @@ def act_on_finding(a, finding_id: str, action: str, until: Optional[datetime] = 
         out = public_finding(MaintSeoFinding.model_validate(f.model_dump()))
     log_activity(a.project.id, "seo", f"SEO issue {to}: {out['title']}", a.actor, finding_id=finding_id)
     return out
+
+
+# ── fixes: Miso → approval → Bolt → verification ────────────────────────────
+# How much authorisation a fix needs. All fixes need the approach approved and the
+# release published by an admin (Bolt's task flow); "high" also needs an admin to
+# approve the approach. Nothing is applied automatically.
+HIGH_RISK = ("index.", "robots.", "canonical.other_host", "canonical.to_error", "http.error", "http.redirect_chain", "sitemap.")
+LOW_RISK = ("images.alt_missing", "social.og_missing", "lang.missing", "meta.title_length", "meta.description_length", "headings.", "mobile.viewport_missing", "schema.none")
+CROSS_PAGE = ("meta.title_duplicate", "meta.description_duplicate", "links.broken", "canonical.to_error", "index.noindex_in_sitemap", "sitemap.", "schema.none")
+
+
+def risk_of(rule: str) -> str:
+    if rule.startswith(HIGH_RISK):
+        return "high"
+    return "low" if rule.startswith(LOW_RISK) else "medium"
+
+
+def send_to_bolt(a, finding_id: str) -> dict:
+    """Miso hands an SEO finding to Bolt: a validated handoff → a Bolt task (approach approval,
+    preview, quality gate incl. the SEO rule, publish approval, then Miso's live re-check)."""
+    from urllib.parse import urlsplit
+
+    from app.maintenance import bolt, miso, tasks
+
+    a.need("propose_repair")
+    with session() as s:
+        f = s.get(MaintSeoFinding, finding_id)
+        if not f or f.project_id != a.project.id:
+            raise MaintError("NOT_FOUND", "Finding not found.", 404)
+        f = MaintSeoFinding.model_validate(f.model_dump())
+    if f.status != "open":
+        raise MaintError("INVALID_STATE", "Only open issues can be sent to Bolt.", 409)
+    risk = risk_of(f.rule)
+    if risk == "high":
+        a.need("change_policies")  # indexing / robots / canonical / redirect changes: admins only
+    path = urlsplit(f.url).path if f.url else ""
+    d = f.diagnosis or {}
+    handoff = miso.Handoff(
+        project_id=a.project.id, environment=a.project.environment, incident_id="", correlation_id=f"seo:{f.id}", summary=f"SEO: {f.title}", severity=f.severity,
+        impact=d.get("impact", ""), first_seen=iso(f.first_seen), last_seen=iso(f.last_seen), affected_components=[],
+        evidence=[{"type": "check", "ref": f.last_audit_id, "summary": f"{f.rule} on {f.url or 'the site'}: {str(f.evidence)[:300]}"}],
+        facts=[f"{f.title} ({'seen directly' if f.how == 'confirmed' else 'inferred'}) on {f.url or 'the whole site'}", f"Audit {f.last_audit_id[:8]} reported it"],
+        likely_causes=[{"cause": d.get("root_cause", ""), "confidence": d.get("confidence", "medium")}], unknowns=[] if f.how == "confirmed" else ["Inferred from the served HTML, not seen directly"],
+        recommended_action=d.get("fix", "Fix the issue on the page."), suggested_tests=[{"method": "GET", "path": path or "/", "expect": "status < 400"}],
+        success_criteria=[f"The SEO check “{f.rule}” no longer reports {path or 'the site'}", f"GET {path or '/'} still answers with status < 400"],
+        issue_key=f"seo:{f.rule}", created_at=iso(utcnow()),
+    ).model_dump()
+    handoff.update(kind="seo", seo={"finding_id": f.id, "rule": f.rule, "url": f.url, "path": path, "risk": risk, "cross_page": f.rule.startswith(CROSS_PAGE)})
+    task, created = tasks.create(a.project.id, title=f"SEO fix: {f.title}"[:200], handoff=handoff, incident_id=None,
+                                 idempotency_key=f"seo:{f.id}:{iso(f.last_seen)}", created_by=a.actor)
+    if created:
+        with session() as s:
+            row = s.get(MaintSeoFinding, f.id)
+            row.diagnosis = {**(row.diagnosis or {}), "bolt_task_id": task.id}
+            row.history = [*(row.history or []), {"at": iso(utcnow()), "by": a.actor, "from": row.status, "to": row.status, "why": f"Sent to Bolt (task {task.id[:8]}, {risk} risk)"}]
+            s.add(row)
+            s.commit()
+        tasks.say(task, "miso", "finding", f"I found an SEO issue: {f.title} on {f.url or 'the site'}. Cause: {d.get('root_cause')} Fix I recommend: {d.get('fix')} "
+                  f"Risk: {risk}{' — an admin has to approve the approach' if risk == 'high' else ''}. I've sent it to Bolt; I don't change the site myself.", "handoff", {"handoff": True})
+        log_activity(a.project.id, "seo", f"SEO issue sent to Bolt: {f.title}", a.actor, finding_id=f.id, task_id=task.id)
+        tasks.run_step(bolt.resume, task.id)
+    return tasks.detail(a.project.id, task.id)
+
+
+def mark_verified(project_id: str, finding_id: Optional[str], task_id: str) -> None:
+    """Miso re-ran the rule on the live page and it's gone: the finding is resolved, with the reason."""
+    if not finding_id:
+        return
+    with session() as s:
+        f = s.get(MaintSeoFinding, finding_id)
+        if not f or f.project_id != project_id or f.status == "resolved":
+            return
+        now = utcnow()
+        f.history = [*(f.history or []), {"at": iso(now), "by": "miso", "from": f.status, "to": "resolved", "why": f"Verified on the live site after Bolt's fix (task {task_id[:8]})"}]
+        f.status, f.resolved_at = "resolved", now
+        s.add(f)
+        s.commit()
+    log_activity(project_id, "seo", "SEO issue verified fixed on the live site", "Miso", finding_id=finding_id, task_id=task_id)
 
 
 # ── overview ────────────────────────────────────────────────────────────────

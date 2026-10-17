@@ -46,6 +46,10 @@ TOPICS = {
     "scale": "how many people will use it",
     "deployment": "where it is hosted",
     "constraints": "deadlines, budget, privacy or other limits",
+    "offer": "what the business offers and the problem it solves",
+    "existing": "whether it's a new business or an existing one (and any current site)",
+    "brand": "existing brand assets, logo, colours or reference sites",
+    "launch": "what to look after once it's live (monitoring, SEO, analytics)",
 }
 
 MAX_QUESTIONS = 5

@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, RotateCcw, Search, Server, Settings, ShieldAlert, ShoppingCart, Wrench } from 'lucide-react';
+import { Activity, Bell, Bot, Coins, FileText, Gauge, Globe, HardDrive, LogIn, Plug, Radar, RotateCcw, Search, Server, Settings, ShieldAlert, ShoppingCart, SlidersHorizontal, Wallet, Wrench } from 'lucide-react';
 import { mio } from '@/lib/maintenance';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
@@ -44,6 +44,14 @@ import MaintenanceProjectSettings, { ActivityTimeline } from './_components/Sett
 import { TAB_TEXT, explain } from './_components/crewExplain';
 import { HealthBadge, Skeleton } from './_components/ui';
 
+// The project's sections, in four areas: the area switcher picks one, and its
+// sections show as a single row of tabs underneath (it never wraps).
+const GROUPS = [
+  { id: 'monitor', label: 'Monitor', Icon: Radar, sections: ['overview', 'incidents', 'components', 'seo', 'commerce'] },
+  { id: 'fix', label: 'Fix', Icon: Wrench, sections: ['fix', 'tasks'] },
+  { id: 'cost', label: 'Usage & cost', Icon: Wallet, sections: ['usage', 'infra', 'reports'] },
+  { id: 'setup', label: 'Setup', Icon: SlidersHorizontal, sections: ['notifications', 'integrations', 'activity', 'settings'] },
+];
 const SECTIONS = [
   { id: 'overview', label: 'Overview', Icon: Gauge },
   { id: 'usage', label: 'API Usage', Icon: Coins },
@@ -60,6 +68,7 @@ const SECTIONS = [
   { id: 'activity', label: 'Activity', Icon: Activity },
   { id: 'settings', label: 'Settings', Icon: Settings },
 ];
+const groupOf = (sec) => GROUPS.find((g) => g.sections.includes(sec)) || GROUPS[0];
 const FILTERS = [
   ['', 'All'],
   ['availability', 'Website'],
@@ -174,6 +183,11 @@ export default function MaintenancePage() {
     return msgs.sort((a, b) => (a.key.split(':').slice(1).join(':') < b.key.split(':').slice(1).join(':') ? 1 : -1))[0] || null;
   };
 
+  // the active tab stays in view when the tab row scrolls (phones)
+  useEffect(() => {
+    document.querySelector('[data-subtabs] [aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [section, project]);
+
   // keep the place in the URL
   useEffect(() => {
     if (!selected) return;
@@ -181,7 +195,9 @@ export default function MaintenancePage() {
     window.history.replaceState(null, '', `/maintenance?${q}`);
   }, [selected, section, incident]);
 
+  const lastIn = useRef({}); // area → the tab last used in it
   const go = (sec, incidentId = null, flt = null) => {
+    lastIn.current[groupOf(sec).id] = sec;
     setSection(sec);
     setIncident(incidentId);
     setTaskId(null);
@@ -317,21 +333,37 @@ export default function MaintenancePage() {
                   <HealthBadge health={current.health} />
                   <Inbox onOpen={(n) => { if (n.project_id !== selected) pickProject(n.project_id); go(n.incident_id ? 'incidents' : 'overview', n.incident_id); }} />
                 </div>
-                <nav className={s.tabs} aria-label="Project sections">
-                  {sections.map(({ id, label, Icon }) => (
-                    <button key={id} type="button" className={s.tab} aria-current={section === id ? 'page' : undefined} onClick={() => go(id)} {...explain(TAB_TEXT[id]?.[0], `tab-${id}`, TAB_TEXT[id]?.[1])}>
-                      <Icon size={14} aria-hidden="true" /> {label}
-                      {id === 'incidents' && current.open_incidents > 0 && <span className={s.count}>{current.open_incidents}</span>}
-                      {id === 'fix' && current.approvals_pending > 0 && <span className={s.count} data-tone="warn">{current.approvals_pending}</span>}
-                    </button>
-                  ))}
+                <nav className={s.projectNav} aria-label="Project sections">
+                  <div className={s.areas} role="tablist" aria-label="Areas">
+                    {GROUPS.map((g) => {
+                      const items = g.sections.filter((id) => sections.some((x) => x.id === id));
+                      const active = groupOf(section).id === g.id;
+                      const badge = g.id === 'monitor' ? current.open_incidents : g.id === 'fix' ? current.approvals_pending : 0;
+                      return (
+                        <button key={g.id} type="button" role="tab" className={s.area} aria-selected={active} onClick={() => { if (active) return; lastIn.current[groupOf(section).id] = section; go(items.includes(lastIn.current[g.id]) ? lastIn.current[g.id] : items[0]); }}>
+                          <g.Icon size={14} aria-hidden="true" />
+                          <span>{g.label}</span>
+                          {badge > 0 && <span className={s.count} data-tone={g.id === 'fix' ? 'warn' : undefined}>{badge}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className={s.subtabs} data-subtabs>
+                    {groupOf(section).sections.map((id) => sections.find((x) => x.id === id)).filter(Boolean).map(({ id, label, Icon }) => (
+                      <button key={id} type="button" className={s.tab} aria-current={section === id ? 'page' : undefined} onClick={() => go(id)} {...explain(TAB_TEXT[id]?.[0], `tab-${id}`, TAB_TEXT[id]?.[1])}>
+                        <Icon size={14} aria-hidden="true" /> {label}
+                        {id === 'incidents' && current.open_incidents > 0 && <span className={s.count}>{current.open_incidents}</span>}
+                        {id === 'fix' && current.approvals_pending > 0 && <span className={s.count} data-tone="warn">{current.approvals_pending}</span>}
+                      </button>
+                    ))}
+                  </div>
                 </nav>
 
                 {section === 'overview' && <MaintenanceOverview projectId={selected} role={project.role} hasUrl={!!project.url} range={range} onRange={setRange} go={go} version={version} onAddKind={addKind} onChanged={changed} />}
                 {section === 'usage' && <ApiUsage projectId={selected} role={project.role} version={version} onAddKind={addKind} />}
                 {section === 'infra' && <Infrastructure projectId={selected} role={project.role} />}
                 {section === 'reports' && <Reports projectId={selected} role={project.role} />}
-                {section === 'seo' && <SeoModule key={selected} projectId={selected} hasUrl={!!project.url} />}
+                {section === 'seo' && <SeoModule key={selected} projectId={selected} hasUrl={!!project.url} onOpenTask={(id) => { go('tasks'); setTaskId(id); }} />}
                 {section === 'integrations' && <Integrations projectId={selected} go={go} />}
                 {section === 'components' && (
                   <>

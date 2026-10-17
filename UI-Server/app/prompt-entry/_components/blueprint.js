@@ -70,8 +70,21 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { MIN_TOPICS_TO_PLAN, applicableTopics, discoveryContext, nextBuiltinQuestion, nextTopic } from './discovery';
+import { loadProject, saveProject } from '@/lib/project';
+import {
+  MAX_QUESTIONS,
+  applicableTopics,
+  assess,
+  delegatedChoice,
+  discoveryContext,
+  inferFromPrompt,
+  nextTopicByImpact,
+  questionModel,
+  reconcile,
+  validQuestion,
+} from './discovery';
 import { buildPlan } from './plan';
+import { buildSpec, specText } from './spec';
 
 // ─── Product types ──────────────────────────────────────────────────
 // Keys match the Blueprint Agent's SystemType enum, plus CONTENT_SITE for
@@ -326,11 +339,18 @@ export function aiOverview(bp, features) {
 
 // The description sent to the agent and to generation: the person's own
 // words plus their answers, so every later step sees the extra context.
-export function withAnswers(prompt, answers) {
+// Assumptions read from the description and "AI decided" answers are tagged,
+// so the Blueprint Agent never takes them for something the person said.
+export function withAnswers(prompt, answers, inferred = {}) {
   const text = prompt.trim();
   const useful = answers.filter((a) => a.answer);
-  if (!useful.length) return text;
-  return `${text}\n\nMore details:\n${useful.map((a) => `- ${a.question} ${a.answer}`).join('\n')}`;
+  const assumed = Object.values(inferred).filter((x) => !answers.some((a) => a.topic === x.topic));
+  if (!useful.length && !assumed.length) return text;
+  const lines = [
+    ...useful.map((a) => `- ${a.question} ${a.answer}${a.delegated ? ' (chosen by the AI on the person’s behalf)' : ''}`),
+    ...assumed.map((x) => `- ${x.question} ${x.answer} (assumed from the description — not confirmed)`),
+  ];
+  return `${text}\n\nMore details:\n${lines.join('\n')}`;
 }
 
 // ─── Blueprint Agent calls ──────────────────────────────────────────
@@ -428,6 +448,14 @@ function makeAnswer(question, option, customText, picked) {
   };
 }
 
+// What the description settles, minus the topics the person has answered themselves.
+export function activeInferred(prompt, mode, type, answers) {
+  const base = discoveryContext({ prompt, mode, type, answers: [] });
+  const all = inferFromPrompt(base);
+  for (const a of answers) delete all[a.topic];
+  return all;
+}
+
 /**
  * useBlueprintSession(prompt, mode, template)
  * ----------------------------------------
@@ -448,6 +476,10 @@ export function useBlueprintSession(prompt, mode, template = null) {
   const [answers, setAnswers] = useState([]);
   const [skipped, setSkipped] = useState([]);
   const [plan, setPlan] = useState({ status: 'idle', data: null, step: 0 }); // idle | analysing | ready | stale
+  const [editing, setEditing] = useState(null); // topic being edited
+  const [dropped, setDropped] = useState([]); // answers removed because an earlier answer changed
+  const [approval, setApproval] = useState({ status: 'none' }); // none | approved | stale — the reviewed spec
+  const asked = useRef(0); // questions asked this session (bounded by MAX_QUESTIONS)
   const bpCtrl = useRef(null);
   const qCtrl = useRef(null);
   const autoRan = useRef(false);
@@ -469,9 +501,10 @@ export function useBlueprintSession(prompt, mode, template = null) {
   const askNext = useCallback(async (answered, skippedTopics) => {
     const { bp: b, prompt: text, mode: m } = latest.current;
     const type = b.data ? b.data.type : guessProductType(text, m);
-    const ctx = discoveryContext({ prompt: text, mode: m, type, answers: answered });
-    const covered = new Set([...answered.map((a) => a.topic), ...skippedTopics]);
-    const topic = nextTopic(ctx, covered);
+    const inferredNow = activeInferred(text, m, type, answered);
+    const ctx = discoveryContext({ prompt: text, mode: m, type, answers: [...answered, ...Object.values(inferredNow)] });
+    const covered = new Set([...answered.map((a) => a.topic), ...skippedTopics, ...Object.keys(inferredNow)]);
+    const topic = asked.current >= MAX_QUESTIONS ? null : nextTopicByImpact(ctx, covered);
     if (!topic) {
       setCurrent(null);
       setQStatus('done');
@@ -488,7 +521,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
         const body = await postJSON(
           FOLLOWUPS_PATH,
           {
-            description: withAnswers(text, answered),
+            description: withAnswers(text, answered, inferredNow),
             system_type: type,
             entities: b.data ? b.data.entities.map((e) => e.name) : [],
             answered: answered.map((a) => ({ id: a.id, question: a.question, answer: a.answer })),
@@ -498,9 +531,13 @@ export function useBlueprintSession(prompt, mode, template = null) {
           ctrl.signal
         );
         const first = Array.isArray(body?.questions) ? body.questions[0] : null;
-        if (first) {
-          q = { ...first, id: topic, topic, source: 'agent' };
+        if (validQuestion(first)) {
+          // The agent's wording and options; the engine's structure (stage, required, dependencies).
+          const model = questionModel(topic, ctx, 'asked');
+          q = { ...model, ...first, question_id: topic, id: topic, topic, why: first.why || model?.why, purpose: first.why || model?.purpose, source: 'agent' };
           agentAsks.current = true;
+        } else if (first) {
+          console.warn('[blueprint] the agent returned an unusable question; using the built-in one');
         }
       } catch (err) {
         if (err.name === 'AbortError') return;
@@ -508,7 +545,8 @@ export function useBlueprintSession(prompt, mode, template = null) {
         agentAsks.current = false;
       }
     }
-    if (!q) q = nextBuiltinQuestion(ctx, covered);
+    if (!q) q = questionModel(topic, ctx, 'asked');
+    if (q) asked.current += 1;
     setCurrent(q);
     setQStatus(q ? 'ready' : 'done');
   }, []);
@@ -525,7 +563,9 @@ export function useBlueprintSession(prompt, mode, template = null) {
       setBp((s) => ({ ...s, status: 'loading', error: '' }));
       let data = null;
       try {
-        const body = await postJSON(BLUEPRINT_PATH, { description: withAnswers(base, used) }, ctrl.signal);
+        const { mode: m0, bp: b0 } = latest.current;
+        const t0 = b0.data ? b0.data.type : guessProductType(base, m0);
+        const body = await postJSON(BLUEPRINT_PATH, { description: withAnswers(base, used, activeInferred(base, m0, t0, used)) }, ctrl.signal);
         if (!body?.blueprint) throw Object.assign(new Error('agent'), { status: 500, body });
         data = normalise(body);
         const next = { status: 'done', data, error: '', forPrompt: base };
@@ -566,22 +606,90 @@ export function useBlueprintSession(prompt, mode, template = null) {
     setAnswers([]);
     setSkipped([]);
     setPlan({ status: 'idle', data: null, step: 0 });
+    setEditing(null);
+    setDropped([]);
+    setApproval({ status: 'none' });
+    asked.current = 0;
   }, [prompt]);
 
   // Anything that changes the answers makes a finished plan out of date.
-  const markStale = () => setPlan((p) => (p.status === 'ready' ? { ...p, status: 'stale' } : p));
+  const markStale = () => {
+    setPlan((p) => (p.status === 'ready' ? { ...p, status: 'stale' } : p));
+    setApproval((x) => (x.status === 'approved' ? { ...x, status: 'stale' } : x));
+  };
+
+  // Record an answer, then re-check the answers that depend on it.
+  const record = (entry) => {
+    const { prompt: text, mode: m, bp: b } = latest.current;
+    const type = b.data ? b.data.type : guessProductType(text, m);
+    const merged = [...latest.current.answers.filter((a) => a.topic !== entry.topic), entry];
+    const ctx = discoveryContext({ prompt: text, mode: m, type, answers: merged });
+    const r = reconcile(ctx, merged, entry.topic);
+    setAnswers(r.answers);
+    if (r.dropped.length) setDropped((d) => [...d, ...r.dropped]);
+    setEditing(null);
+    markStale();
+    return r.answers;
+  };
 
   // 2. Each answer: record it and move on to the next topic.
   const answer = useCallback(
     (question, option, customText, picked) => {
-      const entry = makeAnswer(question, option, customText, picked);
-      const next = [...latest.current.answers.filter((a) => a.topic !== entry.topic), entry];
-      setAnswers(next);
-      markStale();
+      const entry = { ...makeAnswer(question, option, customText, picked), stage: question.category, ...(question.delegate ? { delegated: true } : {}) };
+      const next = record(entry);
       autoRan.current = true;
-      askNext(next, latest.current.skipped);
+      askNext(next, latest.current.skipped.filter((t) => t !== entry.topic));
     },
     [askNext]
+  );
+
+  // "Not sure — choose for me": the recommended choice, recorded as the AI's decision.
+  const delegate = useCallback(() => {
+    const q = latest.current.current;
+    if (!q || q.delegable === false) return;
+    const { option, picked } = delegatedChoice(q);
+    answer({ ...q, delegate: true }, option, null, picked);
+  }, [answer]);
+
+  // Edit an earlier answer (or an assumption): ask that question again, previous answer pre-selected.
+  const edit = useCallback(
+    (topic) => {
+      const { prompt: text, mode: m, bp: b, answers: answered } = latest.current;
+      const type = b.data ? b.data.type : guessProductType(text, m);
+      const ctx = discoveryContext({ prompt: text, mode: m, type, answers: answered.filter((a) => a.topic !== topic) });
+      const q = questionModel(topic, ctx, 'editing');
+      if (!q) return;
+      const prev = answered.find((a) => a.topic === topic);
+      if (prev && q.multi) q.options = q.options.map((o) => ({ ...o, selected: prev.answer.split(', ').includes(o.label) }));
+      qCtrl.current?.abort();
+      setEditing(topic);
+      setCurrent({ ...q, editing: true, previous: prev?.answer || activeInferred(text, m, type, answered)[topic]?.answer || null });
+      setQStatus('ready');
+    },
+    []
+  );
+
+  // Back: re-open the most recent answer.
+  const back = useCallback(() => {
+    const last = latest.current.answers[latest.current.answers.length - 1];
+    if (last) edit(last.topic);
+  }, [edit]);
+
+  const cancelEdit = useCallback(() => {
+    setEditing(null);
+    askNext(latest.current.answers, latest.current.skipped);
+  }, [askNext]);
+
+  // An assumption read from the description, confirmed as it is.
+  const confirmInferred = useCallback(
+    (topic) => {
+      const { prompt: text, mode: m, bp: b, answers: answered } = latest.current;
+      const type = b.data ? b.data.type : guessProductType(text, m);
+      const x = activeInferred(text, m, type, answered)[topic];
+      if (!x) return;
+      record({ id: topic, topic, question: x.question, answer: x.answer, values: x.values, features_on: x.features_on, features_off: x.features_off, confirmed: true, source: 'description' });
+    },
+    []
   );
 
   const skip = useCallback(() => {
@@ -595,6 +703,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
     (topic) => {
       const next = latest.current.answers.filter((a) => a.topic !== topic);
       setAnswers(next);
+      setEditing((e) => (e === topic ? null : e));
       markStale();
       if (qStatusRef.current === 'done') askNext(next, latest.current.skipped);
     },
@@ -616,13 +725,35 @@ export function useBlueprintSession(prompt, mode, template = null) {
 
   // Coming back to Build.io from Canvas.io or Code: pick the conversation
   // and the plan up where they were.
-  const restore = useCallback((saved) => {
-    if (!saved?.answers?.length && !saved?.plan) return;
-    autoRan.current = true;
-    setAnswers((saved.answers || []).map((x) => ({ features_on: [], features_off: [], values: [], ...x, id: x.topic })));
-    setQStatus('done');
-    if (saved.plan) setPlan({ status: 'ready', data: saved.plan, step: PLAN_STEPS.length });
-  }, []);
+  const restore = useCallback(
+    (saved) => {
+      const d = saved?.discovery;
+      const restored = (d?.answers || saved?.answers || []).map((x) => ({ features_on: [], features_off: [], values: [], ...x, id: x.topic }));
+      if (!restored.length && !saved?.plan && !d) return;
+      autoRan.current = true;
+      setAnswers(restored);
+      setSkipped(d?.skipped || []);
+      setApproval(d?.approval || { status: 'none' });
+      asked.current = d?.asked || restored.length;
+      latest.current = { ...latest.current, answers: restored, skipped: d?.skipped || [] };
+      if (saved.plan) {
+        setPlan({ status: 'ready', data: saved.plan, step: PLAN_STEPS.length });
+        setQStatus('done');
+      } else {
+        // a refresh mid-discovery: carry on with the next question
+        latest.current.prompt = saved.prompt || latest.current.prompt;
+        askNext(restored, d?.skipped || []);
+      }
+    },
+    [askNext]
+  );
+
+  // Every change is kept with the project (sessionStorage): a refresh resumes here.
+  useEffect(() => {
+    const text = prompt.trim();
+    if (!text || loadProject()?.prompt?.trim() !== text) return;
+    saveProject({ discovery: { answers, skipped, approval, asked: asked.current, savedAt: Date.now() } });
+  }, [prompt, answers, skipped, approval]);
 
   // 3. Final analysis → plan.
   const finish = useCallback(async () => {
@@ -641,19 +772,34 @@ export function useBlueprintSession(prompt, mode, template = null) {
     if (wait > 0) await sleep(wait);
     clearInterval(stepper);
     const type = ai ? ai.type : guessProductType(text, m);
-    const features = featuresFor(type, used);
+    const effective = [...used, ...Object.values(activeInferred(text, m, type, used))];
+    const features = featuresFor(type, effective);
     // Sign-in, payments or live updates need a server even when "Website"
     // was picked; the plan then covers the backend too.
     const needsServer = features.some((f) => SERVER_FEATURES.includes(f.id));
     const planMode = m === 'frontend' && needsServer ? 'fullstack' : m;
-    const data = buildPlan({ prompt: text, mode: planMode, type, template: tpl, answers: used, features, stack: stackFor(planMode, features), ai });
+    const data = buildPlan({ prompt: text, mode: planMode, type, template: tpl, answers: effective, features, stack: stackFor(planMode, features), ai });
     setPlan({ status: 'ready', data, step: PLAN_STEPS.length });
   }, [analyse]);
 
+  // Approve the reviewed requirements, then create the plan.
+  const approve = useCallback(async () => {
+    setApproval({ status: 'approved', at: Date.now(), answers: latest.current.answers.length });
+    await finish();
+  }, [finish]);
+
   const type = bp.data ? bp.data.type : guessProductType(prompt, mode);
-  const ctx = useMemo(() => discoveryContext({ prompt, mode, type, answers }), [prompt, mode, type, answers]);
+  const inferred = useMemo(() => activeInferred(prompt, mode, type, answers), [prompt, mode, type, answers]);
+  const effective = useMemo(() => [...answers, ...Object.values(inferred)], [answers, inferred]);
+  const ctx = useMemo(() => discoveryContext({ prompt, mode, type, answers: effective }), [prompt, mode, type, effective]);
   const applicable = useMemo(() => applicableTopics(ctx), [ctx]);
-  const coveredTopics = answers.map((a) => a.topic).filter((t) => applicable.includes(t));
+  const assessment = useMemo(() => assess(ctx, { answers, inferred, skipped, asked: asked.current }), [ctx, answers, inferred, skipped]);
+  const features = useMemo(() => featuresFor(type, effective), [type, effective]);
+  const spec = useMemo(
+    () => buildSpec({ prompt, mode, type, answers, inferred, features, plan: plan.status === 'ready' ? plan.data : null }),
+    [prompt, mode, type, answers, inferred, features, plan]
+  );
+  const coveredTopics = assessment.topics.filter((x) => x.status !== 'pending' && x.status !== 'skipped').map((x) => x.topic);
 
   const stale = bp.data != null && bp.forPrompt !== prompt.trim();
   return {
@@ -675,9 +821,26 @@ export function useBlueprintSession(prompt, mode, template = null) {
     removeAnswer,
     askMore,
     coverage: { covered: coveredTopics.length, total: applicable.length, topics: applicable },
-    canFinish: answers.length >= MIN_TOPICS_TO_PLAN || qStatus === 'done',
+    // Enough when every required topic is known (answered, delegated or read from the description).
+    canFinish: assessment.enough || qStatus === 'done',
     finish,
     plan,
-    fullPrompt: withAnswers(prompt, answers),
+    fullPrompt: withAnswers(prompt, answers, inferred),
+    // adaptive discovery
+    inferred,
+    assessment,
+    spec,
+    specText: specText(spec),
+    approval,
+    approve,
+    editing,
+    edit,
+    back,
+    cancelEdit,
+    delegate,
+    confirmInferred,
+    dropped,
+    dismissDropped: () => setDropped([]),
+    features,
   };
 }

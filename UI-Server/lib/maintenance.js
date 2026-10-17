@@ -135,6 +135,7 @@ export const mio = {
   seoAudit: (id, aid) => call(`${P(id)}/seo/audits/${aid}`),
   seoFindings: (id, params = {}) => call(`${P(id)}/seo/findings?${new URLSearchParams(Object.entries(params).filter(([, v]) => v))}`),
   seoAct: (id, fid, body) => call(`${P(id)}/seo/findings/${fid}`, { method: 'PATCH', body }),
+  seoSendToBolt: (id, fid) => call(`${P(id)}/seo/findings/${fid}/send-to-bolt`, { method: 'POST' }),
   seoAddSchedule: (id, body) => call(`${P(id)}/seo/schedules`, { method: 'POST', body }),
   seoEditSchedule: (id, sid, body) => call(`${P(id)}/seo/schedules/${sid}`, { method: 'PATCH', body }),
   seoDeleteSchedule: (id, sid) => call(`${P(id)}/seo/schedules/${sid}`, { method: 'DELETE' }),

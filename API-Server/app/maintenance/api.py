@@ -857,6 +857,14 @@ def seo_finding_act(project_id: str, finding_id: str, body: SeoFindingIn, user: 
     return seo.act_on_finding(service.access(_uid(user), project_id), finding_id, body.action, body.until, body.note)
 
 
+@maintenanceAPI.post("/projects/{project_id}/seo/findings/{finding_id}/send-to-bolt", status_code=201)
+@limiter.limit("10/minute")
+def seo_send_to_bolt(request: Request, project_id: str, finding_id: str, user: CurrentUser):
+    from app.maintenance import seo
+
+    return seo.send_to_bolt(service.access(_uid(user), project_id), finding_id)
+
+
 @maintenanceAPI.get("/projects/{project_id}/seo/schedules")
 def seo_schedules(project_id: str, user: CurrentUser):
     from app.maintenance import seo

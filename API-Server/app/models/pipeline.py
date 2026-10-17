@@ -172,3 +172,41 @@ class BossMessage(SQLModel, table=True):
     text: str
     dedupe_key: str = Field(index=True)
     at: datetime = Field(default_factory=utcnow, index=True)
+
+
+# ── Stage gates (app/agents/boss/stages.py) ─────────────────────────────────
+class BossStageGate(SQLModel, table=True):
+    """The persistent gate of one lifecycle stage of one run (blueprint, backend, …, delivery)."""
+    __tablename__ = "boss_stage_gates"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    run_id: str = Field(index=True)
+    stage: str = Field(index=True)
+    status: str = Field(default="PENDING", index=True)
+    owner: str = ""                      # who does the work (agent / service)
+    attempts: int = Field(default=0)     # review rounds
+    detail: str = ""                     # why it's in this state (waiting for …, blocked because …)
+    last_decision: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    history: list = Field(default_factory=list, sa_column=Column(JSON))   # {from, to, by, at, why}
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class BossReview(SQLModel, table=True):
+    """Append-only: one submission to Bolt and Bolt's structured decision on it."""
+    __tablename__ = "boss_reviews"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    run_id: str = Field(index=True)
+    stage: str = Field(index=True)
+    submitted_by: str
+    reviewer: str = "bolt"
+    submission: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    decision: str                        # APPROVED | CHANGES_REQUESTED | BLOCKED | FAILED
+    passed_criteria: list = Field(default_factory=list, sa_column=Column(JSON))
+    failed_criteria: list = Field(default_factory=list, sa_column=Column(JSON))
+    evidence: list = Field(default_factory=list, sa_column=Column(JSON))
+    required_fixes: list = Field(default_factory=list, sa_column=Column(JSON))
+    next_owner: str = ""
+    retry_count: int = 0
+    next_action: str = ""
+    at: datetime = Field(default_factory=utcnow, index=True)

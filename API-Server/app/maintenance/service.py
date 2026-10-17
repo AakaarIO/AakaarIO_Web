@@ -369,12 +369,35 @@ def _secrets(c: MaintComponent) -> dict:
         return {}
 
 
+SETUP_STATES = ("not_configured", "awaiting_credentials", "configured_not_tested", "active", "degraded", "failed", "disabled")
+
+
+def setup_state(c: MaintComponent) -> str:
+    """A component's setup state, from what actually happened — a widget existing never makes it "active"."""
+    if not c.enabled or c.status == "paused":
+        return "disabled"
+    if c.status == "unsupported":
+        return "not_configured"
+    if c.status == "pending":
+        detail = (c.status_detail or "").lower()
+        if any(w in detail for w in ("credential", "key", "token", "secret", "snippet", "connect")):
+            return "awaiting_credentials"
+        return "configured_not_tested"
+    if c.status == "passing":
+        return "active"
+    if c.status == "failing":
+        return "degraded" if c.consecutive_failures < 3 else "failed"
+    if c.status == "error":
+        return "failed"
+    return "configured_not_tested"
+
+
 def public_component(c: MaintComponent, last: Optional[MaintCheck] = None) -> dict:
     d = reg.REGISTRY.get(c.kind, {})
     secrets = _secrets(c)
     return {
         "id": c.id, "kind": c.kind, "name": c.name or d.get("name", c.kind), "config": c.config, "enabled": c.enabled, "interval_s": c.interval_s,
-        "status": c.status, "status_detail": c.status_detail, "last_checked_at": iso(c.last_checked_at), "next_run_at": iso(c.next_run_at),
+        "status": c.status, "setup": setup_state(c), "status_detail": c.status_detail, "last_checked_at": iso(c.last_checked_at), "next_run_at": iso(c.next_run_at),
         "consecutive_failures": c.consecutive_failures,
         "secrets_set": {f["name"]: f["name"] in secrets for f in d.get("fields", []) if f["type"] == "secret"},
         "last": {"ok": last.ok, "summary": last.summary, "latency_ms": last.latency_ms, "status_code": last.status_code, "checked_at": iso(last.checked_at)} if last else None,

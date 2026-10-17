@@ -341,3 +341,88 @@ class TestModule:
             audits = s.exec(select(MaintSeoAudit).where(MaintSeoAudit.project_id == pid)).all()
             f = s.exec(select(MaintSeoFinding).where(MaintSeoFinding.project_id == pid, MaintSeoFinding.rule == "headings.h1_missing")).first()
         assert len(audits) == 1 and audits[0].trigger == "deployment" and audits[0].status == "succeeded" and f
+
+
+# ── SEO fixes: Miso → approval → Bolt → verification ──────────────────────────
+import json  # noqa: E402
+
+from app.maintenance import bolt as bolt_agent  # noqa: E402
+from app.maintenance import crew_tools  # noqa: E402
+
+ABOUT_FIXED = GOOD["about.html"]
+
+
+class SeoModel:
+    """Scripted Bolt model: the approach, then the fixed page."""
+
+    def __init__(self, files):
+        self.files, self.prompts = files, []
+
+    def __call__(self, messages, max_tokens=0):
+        prompt = messages[-1]["content"]
+        self.prompts.append(prompt)
+        if "Propose how to fix it" in prompt:
+            return json.dumps({"summary": "Add the missing title to the about page", "steps": ["Add a <title> to about.html"], "files": list(self.files), "risks": []})
+        return json.dumps({"summary": "Added the title", "files": [{"path": p, "content": c} for p, c in self.files.items()]})
+
+
+class TestSeoToBolt:
+    def test_finding_to_verified_fix(self, w, monkeypatch):
+        broken = {**GOOD, "about.html": GOOD["about.html"].replace("<title>About the Acme workshop</title>", "")}
+        pid = connected_shop(w, broken)["id"]
+        w.post(f"/projects/{pid}/members", {"email": "bob@example.com", "role": "developer"})
+        w.post(f"/projects/{pid}/members", {"email": "carol@example.com", "role": "viewer"})
+        run_audit(w, pid)
+        f = next(x for x in findings(w, pid) if x["rule"] == "meta.title_missing")
+        assert f["risk"] == "medium" and not f["bolt_task_id"]
+        monkeypatch.setattr(bolt_agent, "_llm", SeoModel({"about.html": ABOUT_FIXED}))
+        assert w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt", who="carol").status_code == 403  # viewers can't
+        t = w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt", who="bob").json()
+        h = t["handoff"]
+        assert h["kind"] == "seo" and h["seo"]["rule"] == "meta.title_missing" and h["seo"]["path"] == "/about.html" and h["success_criteria"]
+        assert t["status"] == "APPROACH_PROPOSED" and t["review"]["decision"] == "accept" and t["review"]["reproduced"][0]["reproduced"]
+        assert t["messages"][0]["agent"] == "miso" and "don't change the site" in t["messages"][0]["text"]
+        again = w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt", who="bob").json()
+        assert again["id"] == t["id"]  # no duplicate task
+        assert next(x for x in findings(w, pid) if x["id"] == f["id"])["bolt_task_id"] == t["id"]
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach", who="bob").json()
+        assert t["status"] == "AWAITING_APPROVAL", t.get("failure_reason")
+        gate = {c["key"]: c for c in t["quality_gate"]["checks"]}
+        assert gate["seo_rule"]["status"] == "passed" and "no longer reported" in gate["seo_rule"]["detail"]  # the rule re-run on the preview
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/publish", who="bob").status_code == 403  # admins publish
+        t = w.post(f"/projects/{pid}/tasks/{t['id']}/publish").json()
+        assert t["status"] == "COMPLETE" and t["health_gate"]["status"] == "recovered"
+        done = next(x for x in findings(w, pid, status="resolved") if x["id"] == f["id"])
+        assert "Verified on the live site" in done["history"][-1]["why"] and done["history"][-1]["by"] == "miso"
+        assert any(m["agent"] == "miso" and "ranking" in m["text"] for m in w.get(f"/projects/{pid}/tasks/{t['id']}").json()["messages"])
+
+    def test_high_risk_needs_an_admin_and_gone_issues_are_rejected(self, w, monkeypatch):
+        site = {**GOOD, "about.html": GOOD["about.html"].replace("<head>", '<head><meta name="robots" content="noindex">')}
+        pid = connected_shop(w, site)["id"]
+        w.post(f"/projects/{pid}/members", {"email": "bob@example.com", "role": "developer"})
+        run_audit(w, pid)
+        f = next(x for x in findings(w, pid) if x["rule"] == "index.noindex")
+        assert f["risk"] == "high"
+        monkeypatch.setattr(bolt_agent, "_llm", SeoModel({"about.html": GOOD["about.html"]}))
+        assert w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt", who="bob").status_code == 403  # indexing changes: admins only
+        t = w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt").json()
+        assert t["status"] == "APPROACH_PROPOSED" and t["handoff"]["seo"]["risk"] == "high"
+        assert w.post(f"/projects/{pid}/tasks/{t['id']}/approve-approach", who="bob").status_code == 403  # …and its approach too
+        # an issue that's already gone on the live site isn't "fixed" again: the site is fixed by
+        # hand, the finding is still open (no audit since), and it's sent again (a new handoff)
+        w.deploy(GOOD)
+        with w.sess() as s:
+            from app.maintenance.models import MaintSeoFinding as F
+
+            row = s.get(F, f["id"])
+            row.last_seen = utcnow()  # a new sighting → a new handoff, not the open task
+            s.add(row)
+            s.commit()
+        t2 = w.post(f"/projects/{pid}/seo/findings/{f['id']}/send-to-bolt").json()
+        assert t2["id"] != t["id"] and t2["status"] == "BLOCKED" and t2["review"]["decision"] == "reject" and "no longer shows up" in t2["review"]["summary"]
+
+    def test_both_agents_may_check_seo_but_only_read(self):
+        perms = crew_tools.permissions()
+        for agent in ("miso", "bolt"):
+            tool = next(x for x in perms[agent]["tools"] if x["name"] == "seo_check")
+            assert tool["mutates"] is False

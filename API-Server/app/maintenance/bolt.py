@@ -58,6 +58,8 @@ NOT_CODE = {
     "deps:": "package versions — they're fixed in your source repository, not the deployed files",
     "security:": "response headers set by the hosting, not by the site's files",
     "commerce:": "store data (stock, prices) — that's changed in your store, not in code",
+    "seo:https.": "the hosting's HTTPS / redirect setup — it's configured in Deployer.io (domains), not in the site's files",
+    "seo:perf.slow": "server response time — hosting / back-end performance, not a page change",
 }
 TEXT_EXT = (".html", ".htm", ".css", ".js", ".mjs", ".json", ".txt", ".xml", ".svg", ".md", ".webmanifest")
 MAX_FILES_CHANGED = 10
@@ -255,6 +257,8 @@ def review_handoff(t: MaintTask) -> dict:
     if release.get("mode") != "static":
         return {"decision": "reject", "summary": "This app is built from source (a build step), and the live release only has the built output. I need the source repository to change it safely — connect it in Deployer.io."}
     base = (release.get("url") or project.url or "").rstrip("/")
+    if t.handoff.get("kind") == "seo":
+        return _review_seo(t, tools, project, release, base)
     reproduced = []
     for test in t.handoff.get("suggested_tests") or []:
         r = tools.probe(base + test["path"])
@@ -269,6 +273,30 @@ def review_handoff(t: MaintTask) -> dict:
     note = "I reproduced it: " + ", ".join(f"{r['path']} → {r['status'] or 'no answer'}" for r in reproduced if r["reproduced"]) + "." if any(r["reproduced"] for r in reproduced) else "I couldn't reproduce it right now (it may be intermittent), but the incident is still open."
     return {"decision": "accept", "summary": f"{note} It's a change to the site's files, which I can make. Release {(release.get('commit') or release['id'])[:12]} has {len(files)} files.",
             "release_id": release["id"], "live_url": base, "reproduced": reproduced, "files": len(files), "issue_key": key}
+
+
+def seo_present(found: list, rule: str, path: str) -> bool:
+    """Is this SEO rule still reported for this page (or site-wide)?"""
+    for f in found:
+        if f["rule"] != rule:
+            continue
+        p = urlsplit(f["url"]).path if f["url"] else ""
+        if not path or not p or p == path or (p in ("", "/") and path in ("", "/")):
+            return True
+    return False
+
+
+def _review_seo(t: MaintTask, tools, project: MaintProject, release: dict, base: str) -> dict:
+    """SEO handoff: reproduce it by re-running the rule on the live page."""
+    seo = t.handoff.get("seo") or {}
+    found = tools.seo_check(base, seo.get("path") or "/", bool(seo.get("cross_page")))
+    if not seo_present(found, seo.get("rule", ""), seo.get("path") or ""):
+        return {"decision": "reject", "summary": f"I re-ran “{seo.get('rule')}” on the live page and it no longer shows up — nothing to change. The next SEO audit will mark it resolved."}
+    files = tools.read_release_files(project.owner_uid, release["id"])
+    return {"decision": "accept", "summary": f"I reproduced it: the live page still fails “{seo.get('rule')}” ({seo.get('path') or 'site-wide'}). It's a change to the site's files, which I can make. "
+            f"Release {(release.get('commit') or release['id'])[:12]} has {len(files)} files. Risk: {seo.get('risk', 'medium')}.",
+            "release_id": release["id"], "live_url": base, "reproduced": [{"path": seo.get("path") or "/", "rule": seo.get("rule"), "reproduced": True}], "files": len(files),
+            "issue_key": t.handoff.get("issue_key")}
 
 
 def propose(t: MaintTask, review: dict) -> dict:
@@ -298,6 +326,8 @@ def propose(t: MaintTask, review: dict) -> dict:
 def approve_approach(a, task_id: str) -> dict:
     a.need("propose_repair")
     t = tasks.get(task_id, a.project.id)
+    if (t.handoff.get("seo") or {}).get("risk") == "high":  # indexing / robots / canonical / redirects: stronger authorisation
+        a.need("approve_repair")
     if t.status != "APPROACH_PROPOSED":
         raise MaintError("INVALID_STATE", "There's no approach waiting for approval.", 409)
     t = tasks.transition(t.id, "IMPLEMENTING", a.actor, "Approach approved", approvals=[*(t.approvals or []), {"kind": "approach", "by": a.actor, "at": iso(utcnow()), "decision": "approved"}])
@@ -467,6 +497,11 @@ def quality_gate(t: MaintTask) -> tuple[bool, list]:
             elif test.get("expect_text") and test["expect_text"] not in body:
                 fails.append(f"{test['path']} lacks “{test['expect_text']}”")
         add("requirements", "Requirements", "failed" if fails else "passed", "; ".join(fails) if fails else f"{len(tests)} success test(s) pass on the preview")
+    seo = t.handoff.get("seo") if t.handoff.get("kind") == "seo" else None
+    if seo:  # the actual SEO rule, re-run on the preview
+        found = tools.seo_check(base, seo.get("path") or "/", bool(seo.get("cross_page")))
+        still = seo_present(found, seo.get("rule", ""), seo.get("path") or "")
+        add("seo_rule", "SEO rule", "failed" if still else "passed", f"“{seo.get('rule')}” still reported on the preview" if still else f"“{seo.get('rule')}” no longer reported on the preview")
     pages = sorted(p for p in live if p.lower().endswith((".html", ".htm")))[:15]
     broken = []
     for p in pages:

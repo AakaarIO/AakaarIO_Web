@@ -66,6 +66,15 @@ def _probe(url: str) -> dict:
     return {"url": url, "status": f.status, "ms": f.ms, "error": f.error, "body": f.body, "ok": f.ok_transport and bool(f.status) and f.status < 400}
 
 
+def _seo_check(base_url: str, path: str = "/", cross_page: bool = False) -> list:
+    """Read-only: run the SEO checks on one page (or a small crawl for cross-page rules)."""
+    from app.maintenance import netguard, seo_audit
+
+    cfg = {"start_path": path or "/", "max_pages": 25 if cross_page else 1, "max_depth": 2 if cross_page else 0, "timeout_s": 60, "respect_robots": False}
+    r = seo_audit.run(base_url, cfg, netguard.fetch)
+    return [{"rule": f["rule"], "url": f["url"], "severity": f["severity"], "title": f["title"]} for f in r["findings"]]
+
+
 def _read_release_files(owner_uid: str, deployment_id: str) -> dict:
     from app.sitehost import sourcefs
     from app.sitehost.runtime import ctx
@@ -130,6 +139,7 @@ TOOLS: dict[str, tuple[Callable[..., Any], frozenset, bool]] = {
     "read_checks": (_read_checks, frozenset({"miso", "bolt"}), False),
     "run_health_checks": (_run_health_checks, frozenset({"miso"}), False),
     "probe": (_probe, frozenset({"miso", "bolt"}), False),
+    "seo_check": (_seo_check, frozenset({"miso", "bolt"}), False),
     "read_deployment": (_deployment, frozenset({"miso", "bolt"}), False),
     "read_release_files": (_read_release_files, frozenset({"bolt"}), False),
     "analyze_files": (_analyze_files, frozenset({"bolt"}), False),

@@ -21,8 +21,19 @@
 #        the frontend agent as feedback
 #   DEPLOYING (production) ─ health checks → MONITORING, or ROLLING_BACK to
 #        the previous release → FAILED with the diagnosis
-#   MONITORING ─ Maintenance IO watches the live app (auto-registered by the
-#        release hook); the Boss records the first health check → COMPLETED
+#   MONITORING ─ Maintenance IO stage: the release hook registered the app;
+#        its components run their first checks; Bolt reviews the setup
+#   SEO_SETUP ─ SEO stage: the initial audit and a schedule — only when the
+#        user asked for them (dynamic SEO stays off otherwise)
+#   VERIFYING ─ final verification: production re-checked, the delivery
+#        report built from evidence → COMPLETED
+#
+# Bolt supervises every stage through its gate (stages.py): each piece of
+# work is submitted with evidence and gets a structured decision; a stage
+# can't start before the stages it depends on are approved; a later change
+# re-opens what depended on it. Specialists get a validated handoff contract
+# (delivery.AgentHandoff); the canonical project state and the delivery report
+# are assembled from the sources (delivery.py).
 #
 # The user hears about phases (planning, implementation, repairing,
 # deployment, result) — not every internal message — and the Boss only says
@@ -45,13 +56,13 @@ from app.models import engine
 from app.models.pipeline import BossArtifact, BossMessage, BossRun, EscalationTicket
 from app.services.audit_service import Event, audit
 
+from . import delivery, specialists, stages
 from . import gate as boss_gate
-from . import specialists
 
 log = logging.getLogger("aakaario.boss.workflow")
 
 STATES = ("RECEIVED", "PLANNING", "EXECUTING", "VALIDATING", "RETRYING", "APPROVED", "DEPLOYING", "AWAITING_RELEASE",
-          "ROLLING_BACK", "MONITORING", "COMPLETED", "BLOCKED", "FAILED")
+          "ROLLING_BACK", "MONITORING", "SEO_SETUP", "VERIFYING", "COMPLETED", "BLOCKED", "FAILED")
 TERMINAL = ("COMPLETED", "FAILED")
 TRANSITIONS = {
     "RECEIVED": {"PLANNING", "BLOCKED", "FAILED"},
@@ -63,7 +74,9 @@ TRANSITIONS = {
     "DEPLOYING": {"AWAITING_RELEASE", "MONITORING", "RETRYING", "ROLLING_BACK", "BLOCKED", "FAILED"},
     "AWAITING_RELEASE": {"DEPLOYING", "COMPLETED", "BLOCKED"},
     "ROLLING_BACK": {"FAILED"},
-    "MONITORING": {"COMPLETED"},
+    "MONITORING": {"SEO_SETUP", "COMPLETED"},
+    "SEO_SETUP": {"VERIFYING", "COMPLETED"},
+    "VERIFYING": {"COMPLETED"},
     "BLOCKED": {"RETRYING", "PLANNING", "FAILED"},  # the user grants another attempt, clarifies, or gives up
 }
 AGENT_IDS = {"blueprint": 1, "backend": 2, "frontend": 3}
@@ -144,7 +157,7 @@ def say(run: BossRun, phase: str, text: str, key: str, agent: str = "bolt") -> b
 def public(run: BossRun, with_messages: bool = True) -> dict:
     out = {k: getattr(run, k) for k in ("id", "project_id", "project_name", "requirement", "request_type", "status", "plan", "tasks", "gate", "release",
                                          "monitoring", "approvals", "transitions", "retry_limit", "report", "error")}
-    out.update(created_at=_iso(run.created_at), updated_at=_iso(run.updated_at))
+    out.update(created_at=_iso(run.created_at), updated_at=_iso(run.updated_at), stages=stages.snapshot(run.id))
     if with_messages:
         with Session(engine) as s:
             msgs = s.exec(select(BossMessage).where(BossMessage.run_id == run.id).order_by(BossMessage.at, BossMessage.id)).all()  # type: ignore[arg-type]
@@ -179,7 +192,9 @@ def _escalate(run: BossRun, agent: str, reason: str) -> None:
 
 
 # ── starting & driving a run ────────────────────────────────────────────────
-def create(user: dict, requirement: str, project_name: str = "", theme: str = "light") -> dict:
+def create(user: dict, requirement: str, project_name: str = "", theme: str = "light", options: Optional[dict] = None) -> dict:
+    """options: {"maintenance": bool (default on), "seo": {"initial_audit": bool, "schedule": {frequency, time_of_day, timezone, …} | None}}.
+    Dynamic SEO is never switched on unless a schedule is passed here (or set later in Maintenance IO)."""
     requirement = (requirement or "").strip()
     if len(requirement) > 6000:
         raise BossError("INVALID", "Keep the request under 6,000 characters.")
@@ -191,16 +206,41 @@ def create(user: dict, requirement: str, project_name: str = "", theme: str = "l
         name = (project_name or "").strip()[:60] or "Generated app"
         slug = "".join(ch if ch.isalnum() else "-" for ch in name.lower()).strip("-")[:30] or "app"
         run = BossRun(user_id=uid, user_email=str(user.get("email") or ""), project_id=f"boss-{slug}-{os.urandom(3).hex()}", project_name=name,
-                      requirement=requirement, retry_limit=_retry_limit(), plan={"theme": theme},
+                      requirement=requirement, retry_limit=_retry_limit(), plan={"theme": theme, "options": _options(options)},
                       transitions=[{"from": None, "to": "RECEIVED", "by": "user", "at": _iso(_now()), "why": "Request received"}])
         s.add(run)
         s.commit()
         s.refresh(run)
         run = BossRun.model_validate(run.model_dump())
+    stages.init(run.id)
     audit.log(Event.GENERATION_STARTED, task_id=run.id, project_id=run.project_id, payload={"scope": "boss_run"})
     say(run, "received", "Hi, I'm Bolt — I've got your request. I'll analyse it, plan the work with the Blueprint agent, and keep you posted at each step.", "received")
     start(run.id)
     return public(get(run.id))
+
+
+def _options(o: Optional[dict]) -> dict:
+    o = o or {}
+    seo = o.get("seo") or {}
+    out = {"maintenance": bool(o.get("maintenance", True)),
+           "seo": {"initial_audit": bool(seo.get("initial_audit", False)), "schedule": seo.get("schedule") or None}}
+    disc = o.get("discovery")
+    if disc and (disc.get("spec_text") or "").strip():
+        # Blueprint.io's discovery: the requirements the person answered, approved or delegated —
+        # assumptions stay labelled as assumptions. The agents work from these instead of re-asking.
+        out["discovery"] = {"spec_text": disc["spec_text"].strip()[:8000], "assumptions": [str(a)[:200] for a in (disc.get("assumptions") or [])][:40],
+                            "approved": bool(disc.get("approved")), "answered": int(disc.get("answered") or 0)}
+    return out
+
+
+def _agent_requirement(run: BossRun) -> str:
+    """What the specialists are given: the request plus the discovery's requirements, if any."""
+    disc = ((run.plan or {}).get("options") or {}).get("discovery")
+    if not disc:
+        return run.requirement
+    head = "Approved requirements" if disc.get("approved") else "Requirements from discovery (not yet approved)"
+    return (f"{run.requirement}\n\n{head} — use these, don't ask again; items marked as assumptions are not confirmed:\n"
+            f"{disc['spec_text']}")
 
 
 def _retry_limit() -> int:
@@ -281,7 +321,7 @@ async def _understand(run: BossRun) -> None:
     low = run.requirement.lower()
     kind = "bug_fix" if any(w in low for w in ("bug", "broken", "error", "doesn't work", "not working", "fix ")) else \
         "deployment" if any(w in low for w in ("deploy", "release", "hosting")) and len(words) < 12 else "new_app"
-    if len(words) < 4:
+    if not _review_intake(run, kind):
         run = transition(run.id, "BLOCKED", why="Request too vague", request_type=kind, error="NEEDS_CLARIFICATION")
         say(run, "clarify", "Before I plan anything: what should the app do, and for whom? For example “A booking app where clients reserve 30-minute slots and I approve them.” Reply with a fuller description and I'll start.", "clarify")
         return
@@ -290,6 +330,37 @@ async def _understand(run: BossRun) -> None:
                 else "To deploy an existing project, use Deployer.io.")
         say(run, "understand", f"This sounds like a {kind.replace('_', ' ')}. {note} I'll treat it as a request to build the app described.", "kind")
     transition(run.id, "PLANNING", why="Request understood", request_type=kind)
+
+
+def _review_intake(run: BossRun, kind: Optional[str] = None) -> bool:
+    """Intake gate: is the request specific enough to plan safely?"""
+    disc = ((run.plan or {}).get("options") or {}).get("discovery")
+    words = (run.requirement + (" " + disc["spec_text"] if disc else "")).split()
+    sub = stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="intake", submitted_by="boss-intake", requirement=run.requirement,
+                                 summary=f"{(kind or run.request_type).replace('_', ' ')} request, {len(words)} words" + (f", with discovery ({disc['answered']} answers)" if disc else ""),
+                                 acceptance_criteria=["The request says what the app should do"],
+                                 known_limitations=[f"Assumption: {a}" for a in (disc or {}).get("assumptions", [])][:20],
+                                 evidence={"words": len(words), "request_type": kind or run.request_type, "discovery": bool(disc), "discovery_approved": bool(disc and disc.get("approved"))})
+    if len(words) < 4:
+        stages.review(sub, lambda s, g: stages.BoltDecision(decision="BLOCKED", stage="intake", failed_criteria=["Too vague to plan safely (fewer than 4 words)"],
+                                                             evidence=[f"words={len(words)}"], required_fixes=["Describe what the app should do, and for whom."],
+                                                             next_owner="user", next_action="Waiting for the user to clarify the request."))
+        return False
+    stages.review(sub, lambda s, g: stages.BoltDecision(decision="APPROVED", stage="intake",
+                                                         passed_criteria=["The request describes the app to build"] + ([f"Discovery requirements {'approved by the user' if disc.get('approved') else 'provided (not approved)'}, {len(disc.get('assumptions', []))} assumption(s) kept labelled"] if disc else []),
+                                                         evidence=[f"words={len(words)}", f"request_type={kind or run.request_type}", f"discovery={'yes' if disc else 'no'}"], next_owner="blueprint",
+                                                         next_action="Approved — the Blueprint agent may start."))
+    return True
+
+
+def _blueprint_checks(checks) -> list[dict]:
+    """Blueprint CheckResults in the gate's check format (for Bolt's decision)."""
+    out = []
+    for c in checks:
+        st = {"PASS": "passed", "FAIL": "failed"}.get(str(c.status), "not_run")
+        out.append({"key": c.check_id, "label": c.check_name, "status": st, "severity": c.severity,
+                    "detail": c.details or "; ".join(f.detail for f in c.failures[:3]) or st, "fix_instruction": "; ".join(f.fix_instruction for f in c.failures[:3])})
+    return out
 
 
 # ── phase 2: plan (Blueprint agent, its checks, retries) ────────────────────
@@ -302,14 +373,16 @@ async def _plan(run: BossRun) -> None:
     tasks = dict(run.tasks or {})
     bp_task = tasks.get("blueprint") or {"status": "running", "attempts": []}
     feedback = bp_task.get("feedback_text")
+    stages.start(run.id, "blueprint", "Blueprint agent designing")
     for attempt in range(len(bp_task["attempts"]) + 1, run.retry_limit + 1):
         try:
-            result, files, bp = await specialists.run_blueprint(f"{run.id}-bp-{attempt}", run.project_id, run.user_id, run.requirement, feedback)
+            result, files, bp = await specialists.run_blueprint(f"{run.id}-bp-{attempt}", run.project_id, run.user_id, _agent_requirement(run), feedback)
         except Exception as e:  # noqa: BLE001
             bp_task["attempts"].append({"n": attempt, "error": f"{type(e).__name__}: {str(e)[:200]}", "at": _iso(_now())})
             tasks["blueprint"] = bp_task
             _update(run.id, tasks=tasks)
             if attempt >= run.retry_limit:
+                stages.move(run.id, "blueprint", "BLOCKED", "bolt", f"Blueprint agent unavailable: {type(e).__name__}")
                 run = transition(run.id, "BLOCKED", why="Blueprint agent unavailable", tasks=tasks, error=str(e)[:300])
                 _escalate(run, "blueprint", f"Blueprint agent failed {attempt}x: {e}")
                 say(run, "blocked", f"The Blueprint agent couldn't produce a plan ({type(e).__name__}). I've stopped and logged it — check that the AI model is configured, then retry.", "bp-unavailable")
@@ -318,10 +391,19 @@ async def _plan(run: BossRun) -> None:
         checks = run_blueprint_checks(bp, run.requirement, PlanConstraints(), task_id=run.id, project_id=run.project_id)
         _save_artifact(run.id, "blueprint", attempt, files, result.model_dump(mode="json"))
         bp_task["attempts"].append({"n": attempt, "summary": result.summary, "checks": [c.model_dump(mode="json") for c in checks], "at": _iso(_now())})
+        gate_checks = _blueprint_checks(checks)
+        sub = stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="blueprint", submitted_by="blueprint", requirement=run.requirement,
+                                     blueprint_version=attempt, summary=result.summary, changed_files=result.changedFiles, api_changes=result.dependencies[:60],
+                                     schema_changes=[t.name for t in bp.db_tables][:40] if bp else [],
+                                     tests=stages.TestResults(passed=[c["key"] for c in gate_checks if c["status"] == "passed"], failed=[c["key"] for c in gate_checks if c["status"] == "failed"],
+                                                              not_run=[c["key"] for c in gate_checks if c["status"] == "not_run"]),
+                                     acceptance_criteria=["Complete, consistent, feasible and well-formed blueprint"], proposed_next_stage="backend")
+        stages.review(sub, lambda s, g, gc=gate_checks, last=attempt >= run.retry_limit: stages.decide_from_checks("blueprint", gc, owner_on_fail="blueprint", retries_left=not last, next_on_pass="backend"))
         if not has_blocking_failures(checks):
             bp_task.update(status="approved", result=result.model_dump(mode="json"))
             tasks["blueprint"] = bp_task
             plan = _task_graph(bp.model_dump(mode="json"), run)
+            plan["plan"]["blueprint_version"] = attempt
             run = transition(run.id, "EXECUTING", why=f"Plan approved on attempt {attempt}", tasks={**tasks, **plan["agent_tasks"]}, plan={**(run.plan or {}), **plan["plan"]})
             crit = plan["plan"]["acceptance_criteria"]
             say(run, "plan", f"Plan approved: {result.summary}. The Backend and Frontend agents start now, in parallel. Acceptance criteria: {'; '.join(crit[:4])}{' …' if len(crit) > 4 else ''}.", "plan")
@@ -365,14 +447,21 @@ async def _execute(run: BossRun) -> None:
     say(run, "implementation", f"The {' and '.join(a.capitalize() for a in pending)} agent{'s are' if len(pending) > 1 else ' is'} working. I'll check their results against the contract before anything moves forward.",
         f"impl-{'-'.join(pending)}-{len(tasks.get(pending[0], {}).get('attempts', [])) if pending else 0}")
 
+    for agent in pending:
+        if stages.status(run.id, agent) == "APPROVED":  # a fix for integration / deployment re-opens an approved stage
+            stages.invalidate(run.id, agent, f"{agent} is changing again ({(tasks[agent].get('feedback_text') or 'new feedback').splitlines()[0][:120]})")
+        else:
+            stages.start(run.id, agent, "Agent working" if not tasks[agent]["attempts"] else "Correcting after Bolt's review")
+        tasks[agent]["handoff"] = delivery.handoff(run, agent, len(tasks[agent]["attempts"]) + 1, tasks[agent].get("feedback_text"))
+
     async def one(agent: str):
         t = tasks[agent]
         n = len(t["attempts"]) + 1
         try:
             if agent == "backend":
-                result, files = await specialists.run_backend(f"{run.id}-{agent}-{n}", bp, run.requirement, t.get("feedback_text"))
+                result, files = await specialists.run_backend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"))
             else:
-                result, files = await specialists.run_frontend(f"{run.id}-{agent}-{n}", bp, run.requirement, t.get("feedback_text"), (run.plan or {}).get("theme", "light"))
+                result, files = await specialists.run_frontend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"), (run.plan or {}).get("theme", "light"))
             res = result.model_dump(mode="json")
         except Exception as e:  # noqa: BLE001 — an agent failure is a result, not a crash
             files, res = {}, {"taskId": f"{run.id}-{agent}-{n}", "agent": agent, "status": "failed", "summary": f"{type(e).__name__}: {str(e)[:200]}", "changedFiles": [],
@@ -395,6 +484,7 @@ async def _validate(run: BossRun) -> None:
     verdict = boss_gate.run_gate(bp, results, files)
     round_no = len([x for x in run.transitions if x["to"] == "VALIDATING"])
     gate = {"passed": verdict["passed"], "checks": verdict["checks"], "responsible": verdict["responsible"], "round": round_no, "at": _iso(_now())}
+    _review_stages(run, tasks, verdict)
     if verdict["passed"]:
         for a in ("backend", "frontend"):
             tasks[a]["status"] = "approved"
@@ -417,6 +507,40 @@ async def _validate(run: BossRun) -> None:
     run = transition(run.id, "RETRYING", why="Gate failed: " + "; ".join(c["label"] for c in verdict["checks"] if c["severity"] == "BLOCKING" and c["status"] != "passed")[:200], gate=gate, tasks=tasks)
     lines = [f"{c['label']} → {c['responsible']} agent" for c in verdict["checks"] if c["severity"] == "BLOCKING" and c["status"] != "passed"]
     say(run, "repairing", f"Validation found problems: {'; '.join(lines[:4])}. I've sent the failing details to the responsible agent{'s' if len(verdict['responsible']) > 1 else ''} and will rerun the checks after the fix.", f"retry-{round_no}")
+
+
+def _review_stages(run: BossRun, tasks: dict, verdict: dict) -> None:
+    """Bolt reviews each stage that was worked on, from the gate's executed checks."""
+    parts = delivery.split_checks(verdict["checks"])
+    exhausted = {a for a in ("backend", "frontend") if len(tasks.get(a, {}).get("attempts", [])) >= run.retry_limit}
+    crit = (run.plan or {}).get("acceptance_criteria", [])
+
+    def sub(stage, by, checks, summary, res=None):
+        return stages.StageSubmission(
+            project_id=run.project_id, run_id=run.id, stage=stage, submitted_by=by, requirement=run.requirement, blueprint_version=(run.plan or {}).get("blueprint_version"),
+            summary=summary[:2000] or stage, changed_files=(res or {}).get("changedFiles", []), api_changes=(res or {}).get("dependencies", [])[:60],
+            tests=stages.TestResults(passed=[c["key"] for c in checks if c["status"] == "passed"], failed=[c["key"] for c in checks if c["status"] == "failed"],
+                                     not_run=[c["key"] for c in checks if c["status"] == "not_run"]),
+            security=[c["detail"] for c in checks if c["key"] == "security"], known_limitations=(res or {}).get("knownIssues", [])[:10], acceptance_criteria=crit,
+            proposed_next_stage="integration" if stage in ("backend", "frontend") else "testing" if stage == "integration" else "deployment")
+
+    for agent in ("backend", "frontend"):
+        if stages.status(run.id, agent) in ("IN_PROGRESS", "RETESTING"):
+            res = (tasks.get(agent) or {}).get("result") or {}
+            stages.review(sub(agent, agent, parts[agent], res.get("summary", ""), res),
+                          lambda s, g, a=agent: stages.decide_from_checks(a, parts[a], owner_on_fail=a, retries_left=a not in exhausted, next_on_pass="integration"))
+    if all(stages.status(run.id, a) == "APPROVED" for a in ("backend", "frontend")):
+        ic = parts["integration"]
+        owner = next((c["responsible"] for c in ic if c["status"] != "passed" and c.get("responsible")), "backend")
+        stages.review(sub("integration", "integration-tests", ic, "Frontend calls checked against the backend's routes and the contract"),
+                      lambda s, g: stages.decide_from_checks("integration", ic, owner_on_fail=owner, retries_left=owner not in exhausted, next_on_pass="testing"))
+    else:
+        waiting = [a for a in ("backend", "frontend") if stages.status(run.id, a) != "APPROVED"]
+        stages.wait(run.id, "integration", f"Waiting for {' and '.join(waiting)} approval")
+    if stages.status(run.id, "integration") == "APPROVED":
+        owner = verdict["responsible"][0] if verdict["responsible"] else "backend"
+        stages.review(sub("testing", "test-runner", verdict["checks"], f"Full quality gate: {sum(c['status'] == 'passed' for c in verdict['checks'])}/{len(verdict['checks'])} checks passed"),
+                      lambda s, g: stages.decide_from_checks("testing", verdict["checks"], owner_on_fail=owner, retries_left=owner not in exhausted, next_on_pass="deployment"))
 
 
 async def _retry(run: BossRun) -> None:
@@ -465,6 +589,7 @@ async def _deploy_step(run: BossRun) -> None:
     bundle = boss_gate.bundle(comp, (run.plan or {}).get("app_name") or run.project_name)
     if rel.get("stage") != "production":
         n = len(rel.get("candidates", [])) + 1
+        stages.start(run.id, "deployment", f"Building release candidate {n} on preview")
         say(run, "deploying", "The Deployer is building the release candidate on a private preview and running health checks.", f"deploy-rc-{n}")
         dep = await asyncio.to_thread(_deploy, run, "preview", bundle, f"rc{n}")
         health = await asyncio.to_thread(_health, dep.get("deployment_url") or dep.get("url") or "") if dep["status"] == "LIVE" else {"healthy": False, "checks": [], "detail": (dep.get("error") or {}).get("message")}
@@ -472,6 +597,8 @@ async def _deploy_step(run: BossRun) -> None:
         rel["candidates"] = [*rel.get("candidates", []), cand]
         if dep["status"] == "LIVE" and health["healthy"]:
             rel.update(stage="candidate_ready", candidate=cand)
+            stages.move(run.id, "deployment", "SUBMITTED_FOR_REVIEW", "deployer", f"Release candidate {n} healthy on preview",
+                        detail=f"Release candidate healthy on preview ({cand['url']}) — production needs approval, then Bolt verifies it live")
             auto = (os.getenv("BOSS_AUTO_PROMOTE") or "").lower() in ("1", "true", "yes")
             if auto:
                 rel["stage"] = "production"
@@ -483,7 +610,13 @@ async def _deploy_step(run: BossRun) -> None:
         # the candidate didn't build / isn't healthy → back to the frontend agent if budget allows
         tasks = {k: dict(v) for k, v in (run.tasks or {}).items()}
         why = (dep.get("error") or {}).get("message") or "; ".join(f"{c['path']}: {c['status']} {c['detail']}" for c in health.get("checks", []) if not c["ok"]) or dep["status"]
-        if len(tasks["frontend"]["attempts"]) >= run.retry_limit:
+        last = len(tasks["frontend"]["attempts"]) >= run.retry_limit
+        stages.review(_deploy_sub(run, f"Release candidate {n} failed the Deployer's checks", cand),
+                      lambda s, g: stages.BoltDecision(decision="BLOCKED" if last else "CHANGES_REQUESTED", stage="deployment", failed_criteria=[f"Release candidate healthy on preview: {why}"],
+                                                       evidence=[f"deployment={cand.get('deployment_id')}", f"status={cand['status']}"],
+                                                       required_fixes=[f"Make the component render on its own in the browser: {why}"[:300]], next_owner="user" if last else "frontend",
+                                                       next_action="Blocked — retries used up." if last else "Returned to the Frontend agent; the candidate is rebuilt after the fix."))
+        if last:
             run = transition(run.id, "BLOCKED", why="Release candidate unhealthy, retries used", release=rel, error="CANDIDATE_UNHEALTHY")
             _escalate(run, "frontend", f"Release candidate unhealthy: {why}")
             say(run, "blocked", f"The release candidate failed the Deployer's checks ({why}) and the retry budget is used up. Nothing went live.", f"rc-blocked-{n}")
@@ -500,7 +633,13 @@ async def _deploy_step(run: BossRun) -> None:
     dep = await asyncio.to_thread(_deploy, run, "production", bundle, "production")
     health = await asyncio.to_thread(_health, dep.get("url") or dep.get("deployment_url") or "") if dep["status"] == "LIVE" else {"healthy": False, "checks": [], "detail": (dep.get("error") or {}).get("message")}
     rel["production"] = {"deployment_id": dep.get("id"), "status": dep["status"], "url": dep.get("url"), "health": health, "error": dep.get("error"), "previous": before[0]["id"] if before else None}
+    prod = rel["production"]
     if dep["status"] == "LIVE" and health["healthy"]:
+        stages.review(_deploy_sub(run, "Production release live and healthy", prod),
+                      lambda s, g: stages.BoltDecision(decision="APPROVED", stage="deployment",
+                                                       passed_criteria=["Production release is LIVE", f"Health checks pass on {prod['url']}", "Approved for production by " + ", ".join(a["by"] for a in run.approvals if a.get("kind") == "production")],
+                                                       evidence=[f"deployment={prod['deployment_id']}", *[f"{c['path']} → {c['status']} in {c['ms']} ms" for c in health["checks"]], f"rollback_reference={prod.get('previous') or 'none (first release)'}"],
+                                                       next_owner="maintenance-io", next_action="Approved — Maintenance IO setup may proceed."))
         run = transition(run.id, "MONITORING", why="Production healthy", release=rel)
         say(run, "deployed", f"Deployed and healthy: {dep.get('url')}. Maintenance IO is now monitoring it.", "deployed")
         return
@@ -508,8 +647,20 @@ async def _deploy_step(run: BossRun) -> None:
         run = transition(run.id, "ROLLING_BACK", why="Production health checks failed", release=rel)
         await _rollback(run)
         return
+    stages.review(_deploy_sub(run, "Production deploy didn't go live", prod),
+                  lambda s, g: stages.BoltDecision(decision="FAILED", stage="deployment", failed_criteria=[f"Production release went live: {(dep.get('error') or {}).get('message') or dep['status']}"],
+                                                   evidence=[f"status={dep['status']}"], next_owner="user", next_action="The previous production release is unchanged."))
     run = transition(run.id, "FAILED", why=f"Production deploy failed: {(dep.get('error') or {}).get('message') or dep['status']}", release=rel, error="DEPLOY_FAILED")
     say(run, "failed", f"The production deploy didn't go live ({(dep.get('error') or {}).get('message') or dep['status']}). Your previous production release, if any, is unchanged.", "deploy-failed")
+
+
+def _deploy_sub(run: BossRun, summary: str, rec: dict) -> "stages.StageSubmission":
+    health = rec.get("health") or {}
+    return stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="deployment", submitted_by="deployer", summary=summary,
+                                  changed_files=["index.html", "app.jsx"], blueprint_version=(run.plan or {}).get("blueprint_version"),
+                                  tests=stages.TestResults(passed=[c["path"] for c in health.get("checks", []) if c.get("ok")], failed=[c["path"] for c in health.get("checks", []) if not c.get("ok")]),
+                                  evidence={"deployment_id": rec.get("deployment_id"), "status": rec.get("status"), "url": rec.get("url"), "health": health, "previous": rec.get("previous")},
+                                  proposed_next_stage="maintenance")
 
 
 async def _rollback(run: BossRun) -> None:
@@ -526,6 +677,9 @@ async def _rollback(run: BossRun) -> None:
         except Exception as e:  # noqa: BLE001
             outcome = f"rollback failed: {getattr(e, 'message', str(e))[:200]}"
     rel["rollback"] = {"outcome": outcome, "at": _iso(_now())}
+    stages.review(_deploy_sub(run, "Production unhealthy — rolled back", rel.get("production") or {}),
+                  lambda s, g: stages.BoltDecision(decision="FAILED", stage="deployment", failed_criteria=["Production health checks pass"], evidence=[outcome],
+                                                   next_owner="user", next_action="Rolled back; fix and retry."))
     checks = (rel.get("production") or {}).get("health", {}).get("checks", [])
     diagnosis = "; ".join(f"{c['path']} → {c['status']} {c['detail']}" for c in checks if not c["ok"]) or "health checks failed"
     run = transition(run.id, "FAILED", why=f"Unhealthy in production; {outcome}", release=rel, error="PRODUCTION_UNHEALTHY",
@@ -533,9 +687,19 @@ async def _rollback(run: BossRun) -> None:
     say(run, "failed", f"Production health checks failed ({diagnosis}); {outcome}. I've recorded the diagnosis — retry once it's addressed.", "rolled-back")
 
 
-# ── phase 7: monitoring ─────────────────────────────────────────────────────
+# ── phase 7: Maintenance IO ─────────────────────────────────────────────────
+FIRST_CHECKS = ("uptime", "performance", "deployment", "ssl")
+
+
 async def _monitor(run: BossRun) -> None:
+    opts = (run.plan or {}).get("options") or {}
     mon = {"available": False, "at": _iso(_now())}
+    if not opts.get("maintenance", True):
+        stages.skip(run.id, "maintenance", "Not requested for this run")
+        transition(run.id, "SEO_SETUP", why="Maintenance IO not requested", monitoring={**mon, "skipped": True})
+        return
+    stages.start(run.id, "maintenance", "Checking the Maintenance IO registration")
+    first = None
     try:
         from app.maintenance import scheduler
         from app.maintenance.models import MaintComponent, MaintProject
@@ -543,26 +707,122 @@ async def _monitor(run: BossRun) -> None:
 
         with maint_session() as s:
             p = s.exec(select(MaintProject).where(MaintProject.source == "deployer", MaintProject.site_project_id == run.project_id, MaintProject.owner_uid == run.user_id)).first()
-            comp = s.exec(select(MaintComponent).where(MaintComponent.project_id == p.id, MaintComponent.kind == "uptime")).first() if p else None
-            pid, cid = (p.id if p else None), (comp.id if comp else None)
+            comps = s.exec(select(MaintComponent).where(MaintComponent.project_id == p.id, MaintComponent.enabled == True)).all() if p else []  # noqa: E712
+            pid, ids = (p.id if p else None), [(c.id, c.kind) for c in comps if c.kind in FIRST_CHECKS]
+        ran = {}
+        for cid, kind in ids:  # the first real checks — a component is "active" only after one ran
+            ran[kind] = await asyncio.to_thread(scheduler.run_component, cid, "initial")
+        first = ran.get("uptime")
         if pid:
-            first = await asyncio.to_thread(scheduler.run_component, cid) if cid else None
-            mon = {"available": True, "maintenance_project_id": pid, "first_check": {"ok": (first or {}).get("ok"), "summary": (first or {}).get("summary")} if first else None, "at": _iso(_now())}
+            mon = {"available": True, "maintenance_project_id": pid, "first_check": {"ok": first.get("ok"), "summary": first.get("summary")} if first else None,
+                   "checks": {k: {"ok": (v or {}).get("ok"), "summary": (v or {}).get("summary")} for k, v in ran.items()}, "at": _iso(_now())}
     except Exception as e:  # noqa: BLE001
         mon = {"available": False, "error": type(e).__name__, "at": _iso(_now())}
-    rel = run.release or {}
-    report = {"outcome": "COMPLETED", "url": (rel.get("production") or {}).get("url"), "attempts": {a: len((run.tasks.get(a) or {}).get("attempts", [])) for a in ("blueprint", "backend", "frontend")},
-              "gate": {"passed": run.gate.get("passed"), "checks": len(run.gate.get("checks", []))}, "monitoring": mon,
-              "limitations": ["The backend (TypeScript / Prisma) is generated and checked, but this server's Deployer hosts static sites — run the backend on a Node host.",
-                              "TypeScript wasn't compiled here (no toolchain); run `tsc --noEmit` in CI."]}
-    run = transition(run.id, "COMPLETED", why="Live and monitored", monitoring=mon, report=report)
-    say(run, "completed", ("Done. The app is live" + (f" at {report['url']}" if report["url"] else "") + ". " +
-                           (f"Maintenance IO's first check: {mon['first_check']['summary']}." if mon.get("first_check") else "Maintenance IO is set up to watch it." if mon.get("available") else "Turn on Maintenance IO to monitor it.")
-                           + " If an incident comes up, Remy diagnoses it and Bolt proposes a fix."), "completed")
+    run = _update(run.id, monitoring=mon)
+    maint = delivery._maint(run)
+    comps = maint.get("components", [])
+    active = [c for c in comps if c["setup"] in ("active", "degraded")]
+    sub = stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="maintenance", submitted_by="maintenance-io",
+                                 summary=f"Registered: {maint.get('registered')}; {len(active)} of {len(comps)} components active",
+                                 tests=stages.TestResults(passed=[k for k, v in (mon.get("checks") or {}).items() if v.get("ok")], failed=[k for k, v in (mon.get("checks") or {}).items() if v.get("ok") is False]),
+                                 evidence={"registration": maint.get("project_id"), "components": comps}, proposed_next_stage="seo")
+    if maint.get("registered") and active:
+        degraded = [c for c in comps if c["setup"] in ("degraded", "failed")]
+        stages.review(sub, lambda s, g: stages.BoltDecision(
+            decision="APPROVED", stage="maintenance", passed_criteria=[f"Registered in Maintenance IO ({maint['project_id'][:8]})", f"{len(active)} component(s) ran their first check"],
+            evidence=[f"{c['name'] or c['kind']}: {c['setup']}" for c in comps] + ([f"needs attention: {', '.join(c['kind'] for c in degraded)}"] if degraded else []),
+            next_owner="seo-engine", next_action="Approved — monitoring is live." + (" Degraded components are reported, not hidden." if degraded else "")))
+    else:
+        why = "the release wasn't registered in Maintenance IO" if not maint.get("registered") else "no monitoring component could run a check"
+        stages.review(sub, lambda s, g: stages.BoltDecision(decision="FAILED", stage="maintenance", failed_criteria=[f"Maintenance IO setup: {why}"],
+                                                             evidence=[f"registered={maint.get('registered')}", f"error={mon.get('error') or maint.get('error') or '-'}"],
+                                                             next_owner="user", next_action="Connect the app in Maintenance IO; delivery continues and reports this."))
+    transition(run.id, "SEO_SETUP", why="Maintenance IO stage reviewed", monitoring=mon)
+
+
+# ── phase 8: SEO initialization ─────────────────────────────────────────────
+async def _seo_setup(run: BossRun) -> None:
+    from app.maintenance import seo
+
+    want = ((run.plan or {}).get("options") or {}).get("seo") or {}
+    pid = (run.monitoring or {}).get("maintenance_project_id")
+    if not want.get("initial_audit") and not want.get("schedule"):
+        stages.skip(run.id, "seo", "Not requested — SEO stays off until you set it up in Maintenance IO")
+        transition(run.id, "VERIFYING", why="SEO not requested")
+        return
+    stages.start(run.id, "seo", "Setting up SEO")
+    result, schedule, problems = None, None, []
+    if not pid:
+        problems.append("SEO runs inside Maintenance IO, and the app isn't registered there")
+    else:
+        if want.get("initial_audit"):
+            row, _ = seo.enqueue(pid, f"boss:{run.id}", "manual", "Bolt (pipeline)")
+            if row.status == "queued":
+                await asyncio.to_thread(seo.run_audit, row.id, "boss")
+            result = seo.public_audit(seo.get_audit_row(pid, row.id), full=True)
+            if result["status"] not in ("succeeded", "partial"):
+                problems.append(f"Initial audit {result['status']}: {result['detail']}")
+        if want.get("schedule"):
+            try:
+                schedule = seo.create_schedule_system(pid, want["schedule"], f"Bolt for {run.user_email or run.user_id}")
+            except Exception as e:  # noqa: BLE001 — a bad schedule is reported, not fatal
+                problems.append(f"Schedule not created: {getattr(e, 'message', str(e))[:200]}")
+    seo_state = {"audit": {k: result.get(k) for k in ("id", "status", "health", "counts", "pages_crawled", "detail")} if result else None,
+                 "schedule": {k: schedule.get(k) for k in ("id", "frequency", "time_of_day", "timezone", "next_run_at")} if schedule else None,
+                 "automation": "none — SEO fixes go through Miso → your approval → Bolt → verification"}
+    sub = stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="seo", submitted_by="seo-engine",
+                                 summary=(f"Initial audit: health {result['health']}/100 on {result['pages_crawled']} pages" if result and result.get("health") is not None else "SEO configuration")
+                                 + (f"; schedule {schedule['frequency']} next {schedule['next_run_at']}" if schedule else ""),
+                                 evidence=seo_state, known_limitations=(result or {}).get("summary", {}).get("unavailable", []) if result else [], proposed_next_stage="delivery")
+    if problems:
+        stages.review(sub, lambda s, g: stages.BoltDecision(decision="FAILED", stage="seo", failed_criteria=problems, evidence=[f"maintenance_project={pid or 'none'}"],
+                                                             next_owner="user", next_action="Delivery continues and reports this; SEO can be set up later in Maintenance IO."))
+    else:
+        stages.review(sub, lambda s, g: stages.BoltDecision(
+            decision="APPROVED", stage="seo",
+            passed_criteria=[c for c in [f"Initial audit {result['status']}: health {result['health']}/100, {result['counts'].get('critical', 0)} critical" if result else None,
+                                         f"Schedule {schedule['frequency']} in {schedule['timezone']}, next run {schedule['next_run_at']}" if schedule else None] if c],
+            evidence=[f"audit={result['id']}" if result else "audit=not requested", f"schedule={schedule['id']}" if schedule else "schedule=not requested", seo_state["automation"]],
+            next_owner="verifier", next_action="Approved — findings are recommendations, not blockers."))
+    transition(run.id, "VERIFYING", why="SEO stage reviewed", monitoring={**(run.monitoring or {}), "seo": seo_state})
+
+
+# ── phase 9: final verification & delivery report ───────────────────────────
+async def _verify(run: BossRun) -> None:
+    stages.start(run.id, "delivery", "Re-checking the live app")
+    url = ((run.release or {}).get("production") or {}).get("url") or ""
+    health = await asyncio.to_thread(_health, url) if url else None
+    maint = delivery._maint(run)
+    run = get(run.id)
+    report = delivery.build_report(run, health, maint)
+    gates = {g["id"]: g for g in stages.snapshot(run.id)}
+    open_mandatory = [g["label"] for g in gates.values() if g["mandatory"] and g["id"] != "delivery" and g["status"] not in stages.DONE]
+    sub = stages.StageSubmission(project_id=run.project_id, run_id=run.id, stage="delivery", submitted_by="verifier", requirement=run.requirement,
+                                 summary=f"Final verification: {report['outcome']}", evidence={"health": health, "report_outcome": report["outcome"]},
+                                 tests=stages.TestResults(passed=[c["path"] for c in (health or {}).get("checks", []) if c["ok"]], failed=[c["path"] for c in (health or {}).get("checks", []) if not c["ok"]]),
+                                 known_limitations=report["limitations"], acceptance_criteria=(run.plan or {}).get("acceptance_criteria", []))
+    if report["outcome"] == "NOT_VERIFIED":
+        failed = [f"Mandatory stage not approved: {x}" for x in open_mandatory] + ([] if health and health.get("healthy") else ["Production answers and passes its health checks"])
+        stages.review(sub, lambda s, g: stages.BoltDecision(decision="FAILED", stage="delivery", failed_criteria=failed, evidence=[f"url={url or 'none'}"],
+                                                             next_owner="user", next_action="Not declared complete — see the failed criteria."))
+    else:
+        stages.review(sub, lambda s, g: stages.BoltDecision(
+            decision="APPROVED", stage="delivery", passed_criteria=["Every mandatory stage approved", f"Production healthy at {url}"],
+            evidence=[f"{c['path']} → {c['status']}" for c in health["checks"]] + [f"outcome={report['outcome']}"], next_owner="user", next_action="Delivered."))
+    run = transition(run.id, "COMPLETED", why=f"Final verification: {report['outcome']}", report=report)
+    mon = run.monitoring or {}
+    seo_audit_state = (mon.get("seo") or {}).get("audit")
+    text = {"DELIVERED": "Done — verified.", "DELIVERED_WITH_ISSUES": "Delivered, with issues to look at.", "NOT_VERIFIED": "I couldn't verify the delivery, so I'm not calling it complete."}[report["outcome"]]
+    text += f" The app is live at {url}." if url else ""
+    text += (f" Maintenance IO's first check: {mon['first_check']['summary']}." if mon.get("first_check") else " Maintenance IO is watching it." if mon.get("available") else "")
+    if seo_audit_state and seo_audit_state.get("health") is not None:
+        text += f" Initial SEO audit: {seo_audit_state['health']}/100."
+    text += " The delivery report lists every stage, what's verified and what still needs you. If an incident comes up, Remy diagnoses it and Bolt proposes a fix."
+    say(run, "completed", text, "completed")
 
 
 STEPS = {"RECEIVED": _understand, "PLANNING": _plan, "EXECUTING": _execute, "VALIDATING": _validate, "RETRYING": _retry, "APPROVED": None,
-         "DEPLOYING": _deploy_step, "MONITORING": _monitor}
+         "DEPLOYING": _deploy_step, "MONITORING": _monitor, "SEO_SETUP": _seo_setup, "VERIFYING": _verify}
 
 
 async def _approved(run: BossRun) -> None:
@@ -590,8 +850,13 @@ def keep_preview(user: dict, run_id: str) -> dict:
     run = get(run_id, str(user.get("uid")))
     if run.status != "AWAITING_RELEASE":
         raise BossError("INVALID_STATE", "There's no release waiting for approval.", 409)
+    if stages.status(run.id, "deployment") == "SUBMITTED_FOR_REVIEW":
+        stages.move(run.id, "deployment", "SKIPPED", str(user.get("email") or user.get("uid")), "Kept on preview by the user — not published")
+    for sid in ("maintenance", "seo", "delivery"):
+        stages.skip(run.id, sid, "Not in production (kept on preview)")
     run = transition(run.id, "COMPLETED", by=str(user.get("email") or user.get("uid")), why="Kept on preview",
-                     report={"outcome": "PREVIEW_ONLY", "url": ((run.release or {}).get("candidate") or {}).get("url")})
+                     report={"outcome": "PREVIEW_ONLY", "url": ((run.release or {}).get("candidate") or {}).get("url"),
+                             "stages": {g["id"]: {"status": g["status"], "attempts": g["attempts"], "detail": g["detail"]} for g in stages.snapshot(run.id)}})
     say(run, "completed", "OK — it stays on the private preview; nothing was published to production.", "kept-preview")
     return public(get(run.id))
 
@@ -607,6 +872,10 @@ def retry(user: dict, run_id: str, requirement: Optional[str] = None) -> dict:
         if len(req.split()) < 4:
             raise BossError("INVALID", "Describe the app in a sentence or two.")
         run = transition(run.id, "PLANNING", by=by, why="Clarified by the user", requirement=req, error="", tasks={})
+        if stages.status(run.id, "intake") != "APPROVED":
+            _review_intake(run)
+        if stages.status(run.id, "blueprint") in ("BLOCKED", "FAILED"):
+            stages.move(run.id, "blueprint", "PENDING", by, "Clarified request — planning again")
     else:
         tasks = {k: dict(v) for k, v in (run.tasks or {}).items()}
         for a in ("backend", "frontend"):
@@ -635,7 +904,7 @@ def recover() -> int:
     """On startup / housekeeping: resume runs whose worker died mid-step."""
     now = _now()
     with Session(engine) as s:
-        rows = s.exec(select(BossRun).where(BossRun.status.in_(("RECEIVED", "PLANNING", "EXECUTING", "VALIDATING", "RETRYING", "APPROVED", "DEPLOYING", "MONITORING")))).all()  # type: ignore[attr-defined]
+        rows = s.exec(select(BossRun).where(BossRun.status.in_(("RECEIVED", "PLANNING", "EXECUTING", "VALIDATING", "RETRYING", "APPROVED", "DEPLOYING", "MONITORING", "SEO_SETUP", "VERIFYING")))).all()  # type: ignore[attr-defined]
         ids = [r.id for r in rows if not r.lease_until or _aware(r.lease_until) < now]
     for rid in ids:
         start(rid)

@@ -364,6 +364,9 @@ export default function PromptEntry() {
       answers: blueprint.answers.map(({ topic, question, answer, values, features_on, features_off }) => ({ topic, question, answer, values, features_on, features_off })),
       features: plan.requirements.coreFeatures.map((f) => f.id),
       plan,
+      // the reviewed requirements (with what's assumed vs. confirmed) travel with the project
+      spec: blueprint.spec,
+      specText: blueprint.specText,
       // Same plan as before (coming back from Canvas.io or Code): keep the
       // design and the code. A new plan starts them afresh.
       ...(samePlan ? {} : { canvas: null, code: null }),

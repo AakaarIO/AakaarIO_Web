@@ -171,6 +171,8 @@ def health_gate(task_id: str) -> dict:
     if gate.get("status") != "pending":
         return gate
     tools = crew_tools.toolbox("miso", t.project_id)
+    if t.handoff.get("kind") == "seo":
+        return _seo_health_gate(t, gate, tools)
     key = t.handoff.get("issue_key", "")
     comps = gate.get("component_ids") or []
     if not comps:
@@ -195,6 +197,35 @@ def health_gate(task_id: str) -> dict:
         return gate
     gate.update(status="still_failing", finished_at=iso(utcnow()), detail="The original issue still shows in live monitoring after the change.")
     tasks.update(task_id, health_gate=gate)
+    _follow_up(t)
+    return gate
+
+
+def _seo_health_gate(t, gate: dict, tools) -> dict:
+    """After an SEO fix is live: re-run the rule on the live page. Gone → verified (and the finding resolved)."""
+    from app.maintenance import bolt, seo
+
+    info = t.handoff.get("seo") or {}
+    with session() as s:
+        project = MaintProject.model_validate(s.get(MaintProject, t.project_id).model_dump())
+    found = tools.seo_check(project.url, info.get("path") or "/", bool(info.get("cross_page")))
+    still = bolt.seo_present(found, info.get("rule", ""), info.get("path") or "")
+    runs = [*(gate.get("runs") or []), {"at": iso(utcnow()), "ok": not still, "summaries": [f"{info.get('rule')}: {'still reported' if still else 'not reported'}"]}]
+    gate["runs"] = runs[-10:]
+    if not still:
+        gate.update(status="recovered", finished_at=iso(utcnow()), detail=f"“{info.get('rule')}” no longer shows on the live page.")
+        tasks.update(t.id, health_gate=gate)
+        seo.mark_verified(t.project_id, info.get("finding_id"), t.id)
+        tasks.say(t, "miso", "health", f"Verified: after Bolt's change went live, the SEO check “{info.get('rule')}” no longer reports {info.get('path') or 'the site'}. I've marked the issue resolved. "
+                  "This confirms the technical fix — it doesn't promise any ranking change.", "health-recovered", notify_event="task")
+        return gate
+    window = float(os.getenv("MAINT_HEALTH_GATE_MIN") or 15)
+    started = datetime.fromisoformat(gate["started_at"].replace("Z", "+00:00"))
+    if len(runs) < HEALTH_ATTEMPTS and (utcnow() - started).total_seconds() < window * 60:
+        tasks.update(t.id, health_gate=gate)
+        return gate
+    gate.update(status="still_failing", finished_at=iso(utcnow()), detail=f"“{info.get('rule')}” still shows on the live page after the change.")
+    tasks.update(t.id, health_gate=gate)
     _follow_up(t)
     return gate
 

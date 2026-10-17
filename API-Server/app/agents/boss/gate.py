@@ -7,6 +7,8 @@
 # never implemented is the backend's failure, not the frontend's.
 #
 #   agent_results       each specialist reported success
+#   backend_scope /     each agent wrote only inside its own scope (ownership —
+#   frontend_scope      no agent overwrites another's work)
 #   backend_structure   TypeScript / JSON files are structurally sound
 #   backend_schema      a Prisma model for every blueprint table
 #   backend_contract    every blueprint endpoint is implemented
@@ -88,6 +90,14 @@ def run_gate(bp: dict, results: dict, files: dict) -> dict:
                          "; ".join(f"{a}: {(results.get(a) or {}).get('summary', 'no result')}" for a in bad) or "Backend and frontend returned structured results",
                          bad[0] if bad else None, fix="Return complete files in the required format."))
 
+    # ownership: an agent writes only inside its own scope (it can't overwrite another agent's work)
+    be_out = [p for p in be if p.startswith("frontend/")]
+    fe_out = [p for p in fe if not p.startswith("frontend/")]
+    checks.append(_check("backend_scope", "Scope (backend)", "failed" if be_out else "passed", f"Wrote outside its scope: {', '.join(be_out[:5])}" if be_out else "Only backend files",
+                         "backend", fix="Write backend files only — frontend/** belongs to the Frontend agent."))
+    checks.append(_check("frontend_scope", "Scope (frontend)", "failed" if fe_out else "passed", f"Wrote outside frontend/: {', '.join(fe_out[:5])}" if fe_out else "Only frontend/** files",
+                         "frontend", fix="Write only under frontend/ — everything else belongs to the Backend agent."))
+
     # backend
     broken = [(p, balanced(c)) for p, c in be.items() if p.endswith((".ts", ".json"))]
     broken = [(p, w) for p, w in broken if w]
@@ -115,7 +125,7 @@ def run_gate(bp: dict, results: dict, files: dict) -> dict:
     why = balanced(comp) if comp else "no component"
     ok_comp = bool(comp) and "GeneratedComponent" in comp and len(comp) >= 200 and not why
     checks.append(_check("frontend_component", "Frontend component", "passed" if ok_comp else "failed",
-                         "GeneratedComponent is structurally sound" if ok_comp else (why if comp else "No component") + ("" if "GeneratedComponent" in comp else " · not named GeneratedComponent"),
+                         "GeneratedComponent is structurally sound" if ok_comp else ((why or "too short to be a complete component") if comp else "No component") + ("" if "GeneratedComponent" in comp else " · not named GeneratedComponent"),
                          "frontend", fix="Return one complete `function GeneratedComponent()` with balanced brackets, no imports and no export."))
     calls = frontend_calls(comp)
     not_in_contract = [c for c in calls if not any(_same(c, p) for _, p in endpoints)]
