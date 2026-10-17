@@ -5,6 +5,16 @@
 #   POST /inquiries                                   request access · Builder waitlist · sales quote (public, rate-limited)
 #   GET  /me                                          your plan, entitlements and credit balance (signed in)
 #   GET  /me/ledger                                   your recent credit events (signed in)
+#
+# Add-ons & extra credits (signed in; prices and rules are enforced server-side — see checkout.py)
+#   GET  /addons/status                               your plan, held add-ons, apps, payments on/off, top-up rate
+#   POST /checkout/preview                            validate and price a cart (subtotal, GST, total)
+#   POST /checkout/orders                             open a payment order for add-ons
+#   POST /checkout/credits/preview · /checkout/credits  the same for extra AI credits
+#   POST /checkout/verify                             confirm a Checkout.js payment (signature + provider fetch)
+#   POST /webhooks/razorpay                           provider callback (HMAC-verified, public)
+#   GET  /me/addons · /me/orders · /me/usage · /me/billing-events
+#   POST /me/addons/{id}/cancel · /resume · /renew · /quantity
 
 from __future__ import annotations
 
@@ -17,7 +27,7 @@ from pydantic import BaseModel, EmailStr, Field
 from app.core.config import limiter
 from app.core.deps import CurrentUser
 
-from . import pricing, service
+from . import checkout, pricing, service
 
 pricingAPI = APIRouter(prefix="/api/v1/app/pricing", tags=["Pricing & billing"])
 
@@ -41,8 +51,8 @@ def plan_quote(plan_id: str, currency: Literal["INR", "USD"] = "INR", interval: 
 
 
 class InquiryIn(BaseModel):
-    kind: Literal["request_access", "waitlist", "sales"]
-    plan_id: str = Field(max_length=32)
+    kind: Literal["request_access", "waitlist", "sales", "addon_quote", "addon_request"]
+    plan_id: str = Field("", max_length=32)  # add-on kinds name their add-ons in `interests`
     currency: Literal["INR", "USD"] = "INR"
     interval: Literal["month", "year"] = "month"
     name: str = Field(min_length=2, max_length=120)
@@ -77,6 +87,117 @@ def me(user: CurrentUser):
 @pricingAPI.get("/me/ledger")
 def my_ledger(user: CurrentUser, limit: int = 50):
     return {"items": service.ledger(_uid(user), max(1, min(limit, 200)))}
+
+
+# ── add-ons & extra credits ───────────────────────────────────────────────
+class LineIn(BaseModel):
+    addon_id: str = Field(max_length=32)
+    quantity: int = Field(1, ge=1, le=1000)
+    app_ids: list[str] = Field(default_factory=list, max_length=200)
+
+
+class CartIn(BaseModel):
+    items: list[LineIn] = Field(min_length=1, max_length=20)
+
+
+class CreditsIn(BaseModel):
+    credits: int = Field(ge=1, le=10_000_000)
+
+
+class VerifyIn(BaseModel):
+    order_id: int
+    razorpay_order_id: str = Field(max_length=64)
+    razorpay_payment_id: str = Field(max_length=64)
+    razorpay_signature: str = Field(max_length=256)
+
+
+class QuantityIn(BaseModel):
+    quantity: int = Field(ge=1, le=1000)
+
+
+def _items(body: CartIn) -> list[dict]:
+    return [x.model_dump() for x in body.items]
+
+
+@pricingAPI.get("/addons/status")
+def addon_status(user: CurrentUser):
+    return checkout.status(_uid(user))
+
+
+@pricingAPI.post("/checkout/preview")
+@limiter.limit("60/minute")
+def cart_preview(request: Request, body: CartIn, user: CurrentUser):
+    return checkout.preview(_uid(user), _items(body))
+
+
+@pricingAPI.post("/checkout/orders", status_code=201)
+@limiter.limit("10/minute")
+def cart_order(request: Request, body: CartIn, user: CurrentUser):
+    return checkout.create_addon_order(_uid(user), _items(body))
+
+
+@pricingAPI.post("/checkout/credits/preview")
+@limiter.limit("60/minute")
+def credits_preview(request: Request, body: CreditsIn, user: CurrentUser):
+    return checkout.credits_preview(_uid(user), body.credits)
+
+
+@pricingAPI.post("/checkout/credits", status_code=201)
+@limiter.limit("10/minute")
+def credits_order(request: Request, body: CreditsIn, user: CurrentUser):
+    return checkout.create_credit_order(_uid(user), body.credits)
+
+
+@pricingAPI.post("/checkout/verify")
+@limiter.limit("30/minute")
+def verify_payment(request: Request, body: VerifyIn, user: CurrentUser):
+    return checkout.verify(_uid(user), body.order_id, body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature)
+
+
+@pricingAPI.post("/webhooks/razorpay")
+async def razorpay_webhook(request: Request):
+    return checkout.webhook(await request.body(), request.headers.get("x-razorpay-signature", ""))
+
+
+@pricingAPI.get("/me/addons")
+def my_addons(user: CurrentUser):
+    return checkout.my_addons(_uid(user))
+
+
+@pricingAPI.get("/me/orders")
+def my_orders(user: CurrentUser, limit: int = 50):
+    return {"items": checkout.my_orders(_uid(user), max(1, min(limit, 200)))}
+
+
+@pricingAPI.get("/me/usage")
+def my_usage(user: CurrentUser):
+    return {"items": checkout.usage(_uid(user))}
+
+
+@pricingAPI.get("/me/billing-events")
+def my_events(user: CurrentUser, limit: int = 100):
+    return {"items": checkout.my_events(_uid(user), max(1, min(limit, 500)))}
+
+
+@pricingAPI.post("/me/addons/{sub_id}/cancel")
+def cancel_addon(sub_id: int, user: CurrentUser):
+    return checkout.cancel(_uid(user), sub_id)
+
+
+@pricingAPI.post("/me/addons/{sub_id}/resume")
+def resume_addon(sub_id: int, user: CurrentUser):
+    return checkout.resume(_uid(user), sub_id)
+
+
+@pricingAPI.post("/me/addons/{sub_id}/quantity")
+def addon_quantity(sub_id: int, body: QuantityIn, user: CurrentUser):
+    return checkout.change_quantity(_uid(user), sub_id, body.quantity)
+
+
+@pricingAPI.post("/me/addons/{sub_id}/renew", status_code=201)
+@limiter.limit("10/minute")
+def renew_addon(request: Request, sub_id: int, user: CurrentUser):
+    return checkout.create_renewal_order(_uid(user), sub_id)
 
 
 def install(app: FastAPI) -> None:

@@ -26,13 +26,14 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
 import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
 import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
+import BillingCard from './BillingCard';
 import s from './settings.module.css';
 
 // The custom cursor (GSAP) is decoration: it loads after the page, not with it.
@@ -51,6 +52,7 @@ const SECTIONS = [
   { id: 'appearance', label: 'Appearance', Icon: Palette },
   { id: 'motion', label: 'Motion', Icon: Wind },
   { id: 'account', label: 'Account', Icon: UserRound },
+  { id: 'billing', label: 'Billing', Icon: CreditCard },
   { id: 'data', label: 'Data', Icon: Database },
 ];
 
@@ -451,7 +453,11 @@ export default function SettingsPage() {
                 )}
               </Card>
 
-              <Card id="data" eyebrow="05 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
+              <Card id="billing" eyebrow="05 · Billing" title="Plan & billing" desc="Your plan, add-ons, usage and orders. Prices exclude GST.">
+                {account === undefined ? <Row icon={CreditCard} title="Checking…" /> : <BillingCard signedIn={!!account} />}
+              </Card>
+
+              <Card id="data" eyebrow="06 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
                 <Row icon={History} title="Prompt history" desc={historyCount ? `${historyCount} saved description${historyCount === 1 ? '' : 's'}.` : 'No saved descriptions.'}>
                   <button type="button" className={s.btn} onClick={clearPrompts} disabled={!historyCount}>
                     Clear

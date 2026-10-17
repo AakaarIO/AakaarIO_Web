@@ -51,7 +51,76 @@ export const pricingApi = {
   inquiry: (body) => call('/inquiries', { method: 'POST', body }),
   me: () => call('/me'),
   signedIn: () => !!authToken(),
+
+  // add-ons & extra credits — validated and priced by the server (billing/checkout.py)
+  addonStatus: () => call('/addons/status'),
+  preview: (items) => call('/checkout/preview', { method: 'POST', body: { items } }),
+  order: (items) => call('/checkout/orders', { method: 'POST', body: { items } }),
+  creditsPreview: (credits) => call('/checkout/credits/preview', { method: 'POST', body: { credits } }),
+  creditsOrder: (credits) => call('/checkout/credits', { method: 'POST', body: { credits } }),
+  verify: (body) => call('/checkout/verify', { method: 'POST', body }),
+  myAddons: () => call('/me/addons'),
+  myOrders: () => call('/me/orders'),
+  myUsage: () => call('/me/usage'),
+  myEvents: () => call('/me/billing-events?limit=30'),
+  cancelAddon: (id) => call(`/me/addons/${id}/cancel`, { method: 'POST' }),
+  resumeAddon: (id) => call(`/me/addons/${id}/resume`, { method: 'POST' }),
+  setQuantity: (id, quantity) => call(`/me/addons/${id}/quantity`, { method: 'POST', body: { quantity } }),
+  renew: (id) => call(`/me/addons/${id}/renew`, { method: 'POST' }),
 };
+
+// ── Razorpay Checkout ──
+// checkout.js is loaded only when someone pays. Success here means the server
+// verified the payment (signature + provider fetch) — never the widget alone.
+let rzLoading = null;
+function loadRazorpay() {
+  if (typeof window !== 'undefined' && window.Razorpay) return Promise.resolve(window.Razorpay);
+  rzLoading ||= new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    el.async = true;
+    el.onload = () => resolve(window.Razorpay);
+    el.onerror = () => {
+      rzLoading = null;
+      el.remove();
+      reject(new ApiError(0, 'CHECKOUT_UNAVAILABLE', 'Couldn’t load the payment window. Check your connection and try again.'));
+    };
+    document.head.appendChild(el);
+  });
+  return rzLoading;
+}
+
+/** Open Checkout for a server-created order; resolves with the verified order. */
+export async function payOrder(order, prefill = {}) {
+  const Razorpay = await loadRazorpay();
+  return new Promise((resolve, reject) => {
+    let lastError = null;
+    const rz = new Razorpay({
+      key: order.key_id,
+      order_id: order.provider_order_id,
+      amount: order.amount_paise,
+      currency: 'INR',
+      name: 'AakaarIO',
+      description: order.description,
+      prefill,
+      theme: { color: '#ff6b00' },
+      handler: async (resp) => {
+        try {
+          resolve(await pricingApi.verify({ order_id: order.id, ...resp }));
+        } catch (e) {
+          reject(e);
+        }
+      },
+      modal: {
+        ondismiss: () => reject(new ApiError(0, 'DISMISSED', lastError ? `Payment didn’t go through: ${lastError}` : 'Payment window closed — nothing was charged.')),
+      },
+    });
+    rz.on('payment.failed', (r) => {
+      lastError = r?.error?.description || 'the payment failed';
+    });
+    rz.open();
+  });
+}
 
 // ── formatting (one place, so cards, matrix and FAQ agree) ──
 export function money(amount, currency, { cents } = {}) {

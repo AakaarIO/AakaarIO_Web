@@ -5,6 +5,8 @@
  *   request_access   Starter / Pro / Max — we set the plan up for you
  *   waitlist         Builder — in pricing review
  *   sales            Enterprise / Ecosystem — a quote
+ *   addon_quote      a Data Belt configuration — scoped from your workload
+ *   addon_request    add-ons, while online payment isn't switched on
  * Submits a real request (POST /pricing/inquiries); nothing pretends to take a payment.
  */
 
@@ -18,11 +20,23 @@ const COPY = {
   request_access: { title: (p) => `Get ${p.name}`, lead: 'Online checkout isn’t live yet. Tell us where to reach you and we’ll set up your plan and send a GST invoice.', send: 'Request access' },
   waitlist: { title: () => 'Join the Builder waitlist', lead: 'Builder is in pricing review — its price, credits and limits may change before launch. Join the waitlist and we’ll tell you when it opens.', send: 'Join the waitlist' },
   sales: { title: (p) => `Talk to us about ${p.name}`, lead: 'Enterprise and Ecosystem are quoted for your team: users, connectors, AI usage, data volume, infrastructure and SLA.', send: 'Send to sales' },
+  addon_quote: {
+    title: (p) => `Configure ${p.name}`,
+    lead: 'Data Belt is priced from your workload. Tell us about your data and we’ll send a quote — nothing is charged now.',
+    send: 'Request a quote',
+  },
+  addon_request: {
+    title: () => 'Request these add-ons',
+    lead: 'Online payment isn’t switched on yet. We’ll set these add-ons up on your account and send a GST invoice — nothing is charged now.',
+    send: 'Send request',
+  },
 };
 const INTERESTS = ['ORION CRM', 'Nova AI', 'Data Belt', 'Dedicated infrastructure', 'Enterprise SLA', 'Custom architecture'];
 
-export default function InquiryDialog({ plan, currency, interval, onClose }) {
-  const kind = plan.cta.action;
+/** `plan` for plan CTAs; `request` ({ kind, name, interests, summary }) for add-on quotes and requests. */
+export default function InquiryDialog({ plan, request, currency, interval, onClose }) {
+  const kind = request?.kind || plan.cta.action;
+  const target = request || plan;
   const copy = COPY[kind];
   const [form, setForm] = useState({ name: '', email: '', company: '', team_size: '', interests: [], message: '' });
   const [state, setState] = useState({ busy: false, error: null, done: null });
@@ -61,7 +75,8 @@ export default function InquiryDialog({ plan, currency, interval, onClose }) {
     e.preventDefault();
     setState({ busy: true, error: null, done: null });
     try {
-      const r = await pricingApi.inquiry({ kind, plan_id: plan.id, currency, interval, ...form });
+      const body = request ? { ...form, kind, currency: 'INR', interval: 'month', interests: request.interests } : { kind, plan_id: plan.id, currency, interval, ...form };
+      const r = await pricingApi.inquiry(body);
       setState({ busy: false, error: null, done: r });
     } catch (err) {
       setState({ busy: false, error: err.message, done: null });
@@ -82,7 +97,14 @@ export default function InquiryDialog({ plan, currency, interval, onClose }) {
             <h2 id="inquiry-title">{kind === 'waitlist' ? 'You’re on the list' : 'Request received'}</h2>
             <p>
               We’ll reply to <b>{form.email}</b>
-              {kind === 'sales' ? ' to set up a call.' : kind === 'waitlist' ? ' when Builder opens.' : ' to set up your plan.'} Reference #{state.done.id}.
+              {kind === 'sales' || kind === 'addon_quote'
+                ? ' to scope it with you.'
+                : kind === 'waitlist'
+                  ? ' when Builder opens.'
+                  : kind === 'addon_request'
+                    ? ' to set up your add-ons.'
+                    : ' to set up your plan.'}{' '}
+              Reference #{state.done.id}.
             </p>
             <button type="button" className={s.secondary} onClick={onClose}>
               Done
@@ -90,12 +112,16 @@ export default function InquiryDialog({ plan, currency, interval, onClose }) {
           </div>
         ) : (
           <form onSubmit={submit}>
-            <h2 id="inquiry-title">{copy.title(plan)}</h2>
+            <h2 id="inquiry-title">{copy.title(target)}</h2>
             <p className={s.dialogLead}>{copy.lead}</p>
-            <div className={s.dialogPlan}>
-              <b>{plan.name}</b>
-              <PriceLine plan={plan} currency={currency} interval={interval} large={false} />
-            </div>
+            {request ? (
+              request.summary
+            ) : (
+              <div className={s.dialogPlan}>
+                <b>{plan.name}</b>
+                <PriceLine plan={plan} currency={currency} interval={interval} large={false} />
+              </div>
+            )}
             <div className={s.formGrid}>
               <label className={s.field}>
                 <span>Name</span>
@@ -106,8 +132,8 @@ export default function InquiryDialog({ plan, currency, interval, onClose }) {
                 <input required type="email" maxLength={200} value={form.email} onChange={set('email')} autoComplete="email" />
               </label>
               <label className={s.field}>
-                <span>Company{kind === 'sales' ? '' : ' (optional)'}</span>
-                <input required={kind === 'sales'} maxLength={160} value={form.company} onChange={set('company')} autoComplete="organization" />
+                <span>Company{kind === 'sales' || kind === 'addon_quote' ? '' : ' (optional)'}</span>
+                <input required={kind === 'sales' || kind === 'addon_quote'} maxLength={160} value={form.company} onChange={set('company')} autoComplete="organization" />
               </label>
               <label className={s.field}>
                 <span>Team size (optional)</span>

@@ -14,8 +14,11 @@ The documents' figures were checked on 19 Sep 2026.
 | `pricebook.py` | Price book `2026-10-17.1`:<br>• the seven plans (Start → Starter → Builder → Pro → Max → Enterprise → Ecosystem)<br>• the feature matrix<br>• add-ons with eligibility and quotas<br>• the Data Belt configurations<br>• ORION standalone offers and boundaries<br>• credit reference ranges<br>• billing policies |
 | `pricing.py` | The price engine: the 20% annual discount and its rounding, quotes, the public book, and a consistency validator |
 | `economics.py` | The workbook's unit-economics model in code, plus Builder's review against the guardrails |
-| `service.py` | Entitlements, the append-only credit ledger, the margin guardrail, and plan requests |
+| `service.py` | Entitlements, the append-only credit ledger, the margin guardrail, and plan / add-on requests |
+| `checkout.py` | Add-on and credit checkout: server-side validation and pricing, orders, verified fulfilment, renewals, cancellation, quantity changes, usage meters, audit trail |
+| `payments.py` | Razorpay over its REST API (orders, payment fetch/capture, signature checks). Off unless `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` are set |
 | `api.py` | `/api/v1/app/pricing`:<br>• `GET /book`<br>• `GET /quote/{plan}`<br>• `POST /inquiries`<br>• `GET /me`<br>• `GET /me/ledger` |
+| `tests/test_addons.py` | 39 tests: catalogue, every validation rule, forged/wrong-amount/uncaptured payments, idempotent verify + webhook replay, pending-order reuse, late conflicting payments, credits, cancel/resume/quantity/renew, meters, Data Belt quotes |
 | `tests/test_billing.py` | 18 tests, covering:<br>• the workbook reproduction<br>• all four price variants<br>• Builder's guardrails<br>• entitlements and the ledger<br>• request flows<br>• rate limits |
 
 ## Prices
@@ -103,6 +106,44 @@ The original break-even model doesn't hold unchanged once Builder exists. The re
    - limited preview/test environments
 4. **Register Builder with the payment provider,** with checkout price ids, then set `checkout.available`.
 
+## Universal add-ons & extra credits
+
+18 add-ons in 8 categories, all from `pricebook.ADDONS` (INR, ex-GST): Maintenance L1/L2 (per app), Nova AI Pro/Max, Workforce +10/+25/+50, Intelligence Pro/Max, Storage Optimisation Basic/Pro/Max, Automation (10,000 runs), Standard/Premium connector, and Data Belt Core/Growth/Scale (quoted).
+
+**Rules, enforced in `checkout.py`:**
+- eligibility by plan; "included in your plan" is refused
+- the ORION CRM requirement: included on Enterprise/Ecosystem; on Max it's granted by contract through `checkout.grant_contract(uid, "orion_crm")`, which has no API endpoint
+- one tier per tier group
+- Maintenance is per app, only on the buyer's own apps (`sitehost.list_projects`), with one tier per app
+- quantity bounds, and the ORION seat cap (60 on Max, per the ORION boundary)
+- no duplicate active add-on
+- an identical pending cart reuses its order; an overlapping one is refused
+
+**Payment:**
+1. The server creates the order and amount: subtotal + 18% GST, in paise.
+2. Checkout.js pays.
+3. `/checkout/verify` checks the HMAC signature, fetches the payment from Razorpay, and checks order id, amount and currency, capturing if it's only authorised.
+4. The webhook (`/webhooks/razorpay`, HMAC-verified) is the backup path.
+
+Fulfilment is a guarded status transition, so a second verify or a webhook replay grants nothing. A late payment for an abandoned order that now conflicts is marked `conflict` for a refund; it is never double-granted.
+
+**Policy (`ADDON_POLICY`):**
+- 30-day periods
+- cancel at period end
+- quantity changes at the next renewal
+- manual renewal (no stored-card charging)
+- usage warning at 80%
+
+Nova Pro stops at its allowance. Nova Max records overage at ₹1.50 per query; it's shown, not yet invoiced.
+
+**Extra credits:** one-time, at the plan's own rate (Starter ₹3.50, Pro ₹3.25, Max ₹3.00), 100–100,000 in steps of 50. Builder is refused while its rate is pending approval. Credits are added to the ledger as a `topup` only after verified payment.
+
+**Audit:** `billing_orders`, `billing_addon_subscriptions`, `billing_entitlement_events` (append-only) and `billing_usage_events`.
+
+**Without Razorpay keys,** checkout answers `PAYMENTS_NOT_CONFIGURED` and the page sends a stored `addon_request` instead. Data Belt always goes through an `addon_quote`.
+
+**To go live:** set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the server `.env`, and point a Razorpay webhook (`payment.captured`, `order.paid`, `payment.failed`) at `/api/v1/app/pricing/webhooks/razorpay`.
+
 ## Implemented vs pending
 
 **Implemented and tested:**
@@ -121,7 +162,8 @@ The original break-even model doesn't hold unchanged once Builder exists. The re
 
 | Item | Status |
 |---|---|
-| **Online checkout** | No payment provider is integrated (the docx recommends Razorpay for INR plus a second processor for USD). Every paid CTA opens a real stored request; none pretends to take a payment. |
+| **Plan checkout** | Add-ons and credits check out through Razorpay (INR). Plans still go through stored requests, and nothing assigns a plan except the team, so most add-ons are only purchasable once a plan is set on the account. USD needs a second processor. |
+| **Metered usage wiring** | `checkout.record_meter` exists. Nova and the automation engine don't call it yet. |
 | **Billing-policy enforcement** | Upgrade/downgrade pro-rating, rollover, failed-payment grace and read-only mode, and cancellation all depend on that billing system. They're published as policy, marked "Applies once online billing launches" (`POLICIES[*].enforced = False`). |
 | **Agents → ledger** | The ledger API exists, but agents don't record estimates and usage yet. The legacy `User.credits` field is untouched. |
 | **Margin alerts** | `service.margin_alerts()` is implemented. It isn't scheduled or wired to a dashboard yet. |

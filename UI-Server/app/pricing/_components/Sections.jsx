@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Add-ons (with eligibility and quotas), Data Belt configurations, ORION and
+ * Data Belt configurations, ORION and
  * its boundaries, the developer-cost comparison and the FAQ — all from the
  * price book.
  */
@@ -10,57 +10,6 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { inr, money, num } from '@/lib/pricing';
 import s from '../pricing.module.css';
-
-const planNames = (book, ids) => ids.map((id) => book.plans.find((p) => p.id === id)?.name).filter(Boolean).join(', ');
-
-export function AddOns({ book }) {
-  const groups = [...new Set(book.addons.map((a) => a.group))];
-  return (
-    <div className={s.addons}>
-      {groups.map((g) => (
-        <section key={g} className={s.addonGroup} aria-labelledby={`addon-${g}`}>
-          <h3 id={`addon-${g}`}>{g}</h3>
-          <ul>
-            {book.addons
-              .filter((a) => a.group === g)
-              .map((a) => (
-                <li key={a.id} className={s.addon}>
-                  <div className={s.addonHead}>
-                    <b>{a.name}</b>
-                    <span className={s.addonPrice}>
-                      {a.from ? 'From ' : ''}
-                      {inr(a.price_inr)} <small>{a.unit}</small>
-                    </span>
-                  </div>
-                  <p>{a.detail}</p>
-                  <dl className={s.addonMeta}>
-                    {a.quota && (
-                      <>
-                        <dt>Quota</dt>
-                        <dd>{a.quota}</dd>
-                      </>
-                    )}
-                    <dt>Available on</dt>
-                    <dd>
-                      {planNames(book, a.eligible || []) || '—'}
-                      {a.requires ? ` · needs ${a.requires}` : ''}
-                    </dd>
-                    {a.included_in?.length > 0 && (
-                      <>
-                        <dt>Included in</dt>
-                        <dd>{planNames(book, a.included_in)}</dd>
-                      </>
-                    )}
-                  </dl>
-                </li>
-              ))}
-          </ul>
-        </section>
-      ))}
-      <p className={s.disclaimer}>Add-on prices are listed in INR, excluding GST. Connector, automation and Data Belt usage is metered against the quotas shown — none is unlimited.</p>
-    </div>
-  );
-}
 
 export function DataBelt({ book }) {
   return (

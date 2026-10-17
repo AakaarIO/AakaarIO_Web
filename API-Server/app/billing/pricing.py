@@ -76,7 +76,11 @@ def book(currency: str = "INR", interval: str = "month") -> dict:
         "categories": [{"id": c, "label": label} for c, label in pb.CATEGORIES],
         "features": pb.FEATURES,
         "addons": pb.ADDONS,
+        "addon_categories": [{"id": c, "label": label} for c, label in pb.ADDON_CATEGORIES],
+        "addon_policy": pb.ADDON_POLICY,
+        "credit_topup": {**pb.CREDIT_TOPUP, "rates": [{"plan": pid, "name": p["name"], "rate_inr": p.get("topup_inr"), "status": p["status"]} for pid, p in pb.PLANS.items()]},
         "data_belt": pb.DATA_BELT_CONFIGS,
+        "data_belt_drivers": pb.DATA_BELT_DRIVERS,
         "orion": pb.ORION,
         "credit_tasks": pb.CREDIT_TASKS,
         "policies": pb.POLICIES,
@@ -108,10 +112,28 @@ def validate() -> list[str]:
         for pid, v in f["values"].items():
             if v["state"] == "limited" and not v["note"]:
                 problems.append(f"{f['id']}/{pid}: 'limited' must say what the limit is")
+    cats = {c for c, _ in pb.ADDON_CATEGORIES}
+    ids = [a["id"] for a in pb.ADDONS]
+    if len(ids) != len(set(ids)):
+        problems.append("duplicate add-on id")
     for a in pb.ADDONS:
         for pid in a.get("eligible", []) + a.get("included_in", []):
             if pid not in pb.PLANS:
                 problems.append(f"add-on {a['id']}: unknown plan {pid}")
+        if set(a.get("eligible", [])) & set(a.get("included_in", [])):
+            problems.append(f"add-on {a['id']}: a plan can't both include it and buy it")
+        if a.get("category") not in cats:
+            problems.append(f"add-on {a['id']}: unknown category")
+        if a.get("billing") not in ("recurring", "quote"):
+            problems.append(f"add-on {a['id']}: billing must be recurring or quote")
+        if not (isinstance(a.get("price_inr"), int) and a["price_inr"] > 0):
+            problems.append(f"add-on {a['id']}: needs a whole-rupee price")
+        if a.get("per_app") and not a.get("tier_group"):
+            problems.append(f"add-on {a['id']}: per-app add-ons need a tier group")
+        if a.get("tier_group") and a.get("max_qty", 1) != 1:
+            problems.append(f"add-on {a['id']}: a tier is bought once, not in quantity")
+        if "unlimited" in (a.get("quota") or "").lower() and "fair use" not in a["quota"].lower():
+            problems.append(f"add-on {a['id']}: 'unlimited' must state its fair-use limit")
     # top-ups must not undercut a plan's own per-credit rate
     for pid, p in pb.PLANS.items():
         if p.get("topup_inr") and p["credits"]["amount"]:

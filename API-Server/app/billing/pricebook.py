@@ -179,32 +179,86 @@ FEATURES = [
     _row("architecture", "Custom architecture", "support", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (N,), "enterprise": (C, "Scoped"), "ecosystem": (C, "Scoped")}),
 ]
 
-ADDONS = [
-    {"id": "maint_l1", "group": "Maintenance", "name": "Maintenance L1", "price_inr": 500, "unit": "per app / month", "eligible": ["starter", "builder"], "included_in": ["pro"],
-     "detail": "Weekly dependency scan, uptime probe, automated patch PRs.", "quota": None},
-    {"id": "maint_l2", "group": "Maintenance", "name": "Maintenance L2", "price_inr": 1500, "unit": "per app / month", "eligible": ["starter", "builder", "pro"], "included_in": ["max"],
-     "detail": "Daily scanning, auto-fix PRs, performance tuning, a 30-minute monthly human review.", "quota": None},
-    {"id": "nova_pro", "group": "ORION", "name": "Nova AI Pro", "price_inr": 1000, "unit": "per month", "eligible": ["max"], "included_in": ["enterprise"], "requires": "ORION CRM",
-     "detail": "AI search and business intelligence over ORION data.", "quota": "1,000 queries / month"},
-    {"id": "nova_max", "group": "ORION", "name": "Nova AI Max", "price_inr": 2500, "unit": "per month", "eligible": ["max", "enterprise"], "included_in": ["ecosystem"], "requires": "ORION CRM",
-     "detail": "Context-aware analytics, deeper automation, cross-source understanding.", "quota": "2,000 queries / month · ₹1.50 per query over"},
-    {"id": "wf_10", "group": "ORION", "name": "Workforce +10 seats", "price_inr": 1000, "unit": "per month", "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Seats beyond the included 10.", "quota": "+10 seats"},
-    {"id": "wf_25", "group": "ORION", "name": "Workforce +25 seats", "price_inr": 2000, "unit": "per month", "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Seats beyond the included 10.", "quota": "+25 seats"},
-    {"id": "wf_50", "group": "ORION", "name": "Workforce +50 seats", "price_inr": 3000, "unit": "per month", "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Seats beyond the included 10.", "quota": "+50 seats"},
-    {"id": "intel_pro", "group": "ORION", "name": "Intelligence Pro", "price_inr": 599, "unit": "per month", "eligible": ["max"], "included_in": ["enterprise"], "requires": "ORION CRM", "detail": "Dashboards and reports.", "quota": "10–15 reports / dashboards"},
-    {"id": "intel_max", "group": "ORION", "name": "Intelligence Max", "price_inr": 999, "unit": "per month", "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Dashboards and reports.", "quota": "Unlimited, fair use"},
-    {"id": "automation", "group": "ORION", "name": "Automation", "price_inr": 1499, "unit": "per 10,000 runs / month", "eligible": ["max", "enterprise"], "requires": "ORION CRM",
-     "detail": "Workflow automation on AakaarIO's own engine.", "quota": "10,000 runs per pack"},
-    {"id": "conn_std", "group": "Connectors", "name": "Standard connector", "price_inr": 499, "unit": "per connector / month", "eligible": ["pro", "max"], "included_in": ["enterprise", "ecosystem"],
-     "detail": "Slack, Notion and similar app connectors beyond the plan allocation.", "quota": "1 connector each"},
-    {"id": "conn_prem", "group": "Connectors", "name": "Premium connector", "price_inr": 999, "unit": "per connector / month", "eligible": ["pro", "max"], "included_in": ["enterprise", "ecosystem"],
-     "detail": "Jira, Salesforce and Tally-class APIs.", "quota": "1 connector each"},
-    {"id": "storage_basic", "group": "Storage", "name": "Storage Optimisation Basic", "price_inr": 599, "unit": "per month", "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
-    {"id": "storage_pro", "group": "Storage", "name": "Storage Optimisation Pro", "price_inr": 999, "unit": "per month", "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
-    {"id": "storage_max", "group": "Storage", "name": "Storage Optimisation Max", "price_inr": 1799, "unit": "per month", "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
-    {"id": "data_belt", "group": "Data Belt", "name": "Data Belt Core", "price_inr": 25000, "from": True, "unit": "per month", "eligible": ["max", "enterprise"], "included_in": ["ecosystem"],
-     "detail": "Ingestion, ETL/ELT, transformation, quality, schema management and lakehouse.", "quota": "≤200 GB stored · ≤6 connectors · daily batch · no CDC/streaming"},
+# ── Universal add-ons (sheet 'Universal Add-ons' + ORION 'Add-ons') ────────
+# category      the section's filter
+# billing       recurring (per month) · quote (priced after a workload assessment)
+# tier_group    tiers in one group are exclusive — one active at a time
+# per_app       priced per selected app (quantity = number of apps)
+# max_qty       how many of one add-on a single order may carry
+ADDON_CATEGORIES = [
+    ("maintenance", "Maintenance"), ("ai", "AI Intelligence"), ("workforce", "Workforce"), ("intelligence", "Intelligence & Analytics"),
+    ("storage", "Storage Optimisation"), ("automation", "Automation"), ("integrations", "Integrations"), ("data_belt", "Data Belt"),
 ]
+
+ADDONS = [
+    {"id": "maint_l1", "category": "maintenance", "name": "Maintenance L1", "price_inr": 500, "unit": "per app / month", "billing": "recurring",
+     "per_app": True, "tier_group": "maintenance", "eligible": ["starter", "builder"], "included_in": ["pro"],
+     "detail": "Weekly dependency scan, uptime probe and automated patch PRs for each app you select.", "quota": None},
+    {"id": "maint_l2", "category": "maintenance", "name": "Maintenance L2", "price_inr": 1500, "unit": "per app / month", "billing": "recurring",
+     "per_app": True, "tier_group": "maintenance", "eligible": ["starter", "builder", "pro"], "included_in": ["max"],
+     "detail": "Daily scanning, auto-fix PRs, performance tuning and a 30-minute monthly human review for each app you select.", "quota": None},
+    {"id": "nova_pro", "category": "ai", "name": "Nova AI Pro", "price_inr": 1000, "unit": "per month", "billing": "recurring", "tier_group": "nova", "meter": "nova_queries",
+     "eligible": ["max"], "included_in": ["enterprise"], "requires": "ORION CRM",
+     "detail": "AI search and business intelligence over your ORION data.", "quota": "1,000 queries / month", "allowance": 1000},
+    {"id": "nova_max", "category": "ai", "name": "Nova AI Max", "price_inr": 2500, "unit": "per month", "billing": "recurring", "tier_group": "nova", "meter": "nova_queries",
+     "eligible": ["max", "enterprise"], "included_in": ["ecosystem"], "requires": "ORION CRM",
+     "detail": "Context-aware analytics, deeper automation and cross-source understanding.", "quota": "2,000 queries / month · ₹1.50 per query over", "allowance": 2000, "overage_inr": 1.50},
+    {"id": "wf_10", "category": "workforce", "name": "Workforce +10 seats", "price_inr": 1000, "unit": "per month", "billing": "recurring", "seats": 10, "max_qty": 10,
+     "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Ten more Workforce seats beyond the 10 included with ORION CRM.", "quota": "+10 seats per pack"},
+    {"id": "wf_25", "category": "workforce", "name": "Workforce +25 seats", "price_inr": 2000, "unit": "per month", "billing": "recurring", "seats": 25, "max_qty": 10,
+     "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Twenty-five more Workforce seats beyond the 10 included with ORION CRM.", "quota": "+25 seats per pack"},
+    {"id": "wf_50", "category": "workforce", "name": "Workforce +50 seats", "price_inr": 3000, "unit": "per month", "billing": "recurring", "seats": 50, "max_qty": 10,
+     "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Fifty more Workforce seats beyond the 10 included with ORION CRM.", "quota": "+50 seats per pack"},
+    {"id": "intel_pro", "category": "intelligence", "name": "Intelligence Pro", "price_inr": 599, "unit": "per month", "billing": "recurring", "tier_group": "intelligence",
+     "eligible": ["max"], "included_in": ["enterprise"], "requires": "ORION CRM", "detail": "Dashboards and reports over your ORION data.", "quota": "10–15 reports / dashboards"},
+    {"id": "intel_max", "category": "intelligence", "name": "Intelligence Max", "price_inr": 999, "unit": "per month", "billing": "recurring", "tier_group": "intelligence",
+     "eligible": ["max", "enterprise"], "requires": "ORION CRM", "detail": "Dashboards and reports without a fixed count.", "quota": "Unlimited reports, subject to fair use"},
+    {"id": "storage_basic", "category": "storage", "name": "Storage Optimisation Basic", "price_inr": 599, "unit": "per month", "billing": "recurring", "tier_group": "storage",
+     "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
+    {"id": "storage_pro", "category": "storage", "name": "Storage Optimisation Pro", "price_inr": 999, "unit": "per month", "billing": "recurring", "tier_group": "storage",
+     "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
+    {"id": "storage_max", "category": "storage", "name": "Storage Optimisation Max", "price_inr": 1799, "unit": "per month", "billing": "recurring", "tier_group": "storage",
+     "eligible": ["pro", "max"], "detail": "Storage tiering, compaction and cost optimisation.", "quota": None},
+    {"id": "automation", "category": "automation", "name": "Automation runs", "price_inr": 1499, "unit": "per 10,000 runs / month", "billing": "recurring", "max_qty": 20,
+     "meter": "automation_runs", "runs": 10000, "eligible": ["max", "enterprise"], "requires": "ORION CRM",
+     "detail": "Workflow automation on AakaarIO's own engine. Each pack adds 10,000 runs a month.", "quota": "10,000 runs per pack / month"},
+    {"id": "conn_std", "category": "integrations", "name": "Standard connector", "price_inr": 499, "unit": "per connector / month", "billing": "recurring", "max_qty": 20,
+     "eligible": ["pro", "max"], "included_in": ["enterprise", "ecosystem"], "connectors": ["Slack", "Notion", "Google Workspace", "Microsoft 365", "MCP connectors"],
+     "authorization": "Each connector is authorised with the provider (OAuth). Google restricted scopes need Google's CASA review first.",
+     "detail": "App and MCP connectors beyond your plan's allocation.", "quota": "1 connector each"},
+    {"id": "conn_prem", "category": "integrations", "name": "Premium connector", "price_inr": 999, "unit": "per connector / month", "billing": "recurring", "max_qty": 20,
+     "eligible": ["pro", "max"], "included_in": ["enterprise", "ecosystem"], "connectors": ["Jira", "Salesforce", "Tally-class APIs"],
+     "authorization": "Each connector is authorised with the provider (OAuth or API key).",
+     "detail": "Premium app connectors with heavier APIs.", "quota": "1 connector each"},
+    {"id": "data_belt", "category": "data_belt", "name": "Data Belt Core", "price_inr": 25000, "from": True, "unit": "per month", "billing": "quote", "config": "core",
+     "eligible": ["max", "enterprise"], "included_in": ["ecosystem"],
+     "detail": "Ingestion, ETL/ELT, transformation, quality, schema management and lakehouse — the entry configuration.", "quota": "≤200 GB stored · ≤6 connectors · daily batch · no CDC/streaming"},
+    {"id": "data_belt_growth", "category": "data_belt", "name": "Data Belt Growth", "price_inr": 68000, "unit": "per month", "billing": "quote", "config": "growth",
+     "eligible": ["max", "enterprise"], "included_in": ["ecosystem"],
+     "detail": "A larger reference configuration, with change data capture.", "quota": "≈1,000 GB · ≈15 connectors · 6 runs/day · CDC"},
+    {"id": "data_belt_scale", "category": "data_belt", "name": "Data Belt Scale", "price_inr": 236000, "unit": "per month", "billing": "quote", "config": "scale",
+     "eligible": ["max", "enterprise"], "included_in": ["ecosystem"],
+     "detail": "The largest reference configuration, with CDC and streaming.", "quota": "≈5,000 GB · ≈40 connectors · 24 runs/day · CDC + streaming"},
+]
+
+# How add-ons behave once bought (configurable; applied by billing/checkout.py)
+ADDON_POLICY = {
+    "period_days": 30,               # one billing period
+    "cancellation": "period_end",    # stays active until the end of the paid period
+    "quantity_change": "next_period",  # takes effect at the next renewal
+    "renewal": "manual",             # each period is paid for (no stored-card auto-charge yet)
+    "notify_at": 0.8,                # usage warning threshold for metered add-ons
+    "orion_seats_included": 10,      # Workforce seats that come with ORION CRM
+    "orion_seat_cap": {"max": 60},   # ORION boundary: above 60 users → Enterprise (contract)
+    "pending_order_minutes": 30,     # an unpaid order is abandoned after this
+}
+
+# Extra AI credits — separate from add-ons. Per-plan rates live on PLANS[*].topup_inr.
+CREDIT_TOPUP = {"min_qty": 100, "max_qty": 100000, "step": 50}
+
+# What moves a Data Belt quote (the pricing documents' Data Belt drivers)
+DATA_BELT_DRIVERS = ["Data volume stored and processed", "Number of source connectors", "Compute for transformations",
+                     "Pipeline frequency", "Change data capture (CDC)", "Streaming", "Infrastructure needs"]
 
 DATA_BELT_CONFIGS = [
     {"id": "core", "name": "Core", "price_inr": 25000, "from": True, "volume": "≤200 GB", "connectors": "≤6", "runs": "Daily batch", "cdc": False, "streaming": False},

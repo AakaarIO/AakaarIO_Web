@@ -134,11 +134,40 @@ def margin_alerts(now: datetime | None = None, threshold: float = MARGIN_GUARDRA
     return alerts
 
 
-# ── plan requests, waitlist, sales quotes ─────────────────────────────────
+# ── plan requests, waitlist, sales quotes, add-on quotes & requests ─────────────────────────────────
 KIND_FOR_ACTION = {"request_access": "request_access", "waitlist": "waitlist", "sales": "sales"}
 
 
+ADDON_KINDS = ("addon_quote", "addon_request")
+
+
+def _addon_inquiry_target(data: dict) -> dict:
+    """Add-on quotes (Data Belt) and purchase requests name add-ons, not a plan."""
+    by_id = {a["id"]: a for a in pb.ADDONS}
+    ids = list(dict.fromkeys(data.get("interests") or []))
+    if not ids or any(i not in by_id for i in ids):
+        raise BillingError("UNKNOWN_ADDON", "Name the add-ons this request is for.", 404)
+    quote = [by_id[i]["billing"] == "quote" for i in ids]
+    if data["kind"] == "addon_quote" and not all(quote):
+        raise BillingError("WRONG_FLOW", "Only Data Belt configurations are quoted — the others are bought directly.")
+    if data["kind"] == "addon_request" and any(quote):
+        raise BillingError("WRONG_FLOW", "Data Belt is quoted — use Configure.")
+    data["interests"] = ids
+    data["plan_id"] = "addons"
+    return {"name": ", ".join(by_id[i]["name"] for i in ids)}
+
+
 def create_inquiry(data: dict, user_id: str | None = None) -> PricingInquiry:
+    if data["kind"] in ADDON_KINDS:
+        target = _addon_inquiry_target(data)
+        if data["kind"] == "addon_quote" and not data.get("company"):
+            raise BillingError("COMPANY_REQUIRED", "Tell us your company name so we can size the configuration.")
+        row = PricingInquiry(price_book_version=pb.VERSION, user_id=user_id, **data)
+        with session() as s:
+            s.add(row)
+            s.commit()
+        _notify_sales(row, target)
+        return row
     plan = pb.PLANS.get(data["plan_id"])
     if not plan:
         raise BillingError("UNKNOWN_PLAN", "That plan doesn't exist.", 404)

@@ -10,8 +10,8 @@
  *
  * CTAs do real things: Start → sign up (or Build when signed in); paid plans
  * → a stored access request, Builder → the waitlist, Enterprise/Ecosystem →
- * a sales quote. Online checkout isn't integrated yet, so no button pretends
- * to take a payment.
+ * a sales quote. Add-ons and extra credits check out through Razorpay, and are
+ * granted only after the server verifies the payment; Data Belt is quoted.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -19,13 +19,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { DotGridCards } from '@/components/common/DotGridSkeleton';
-import { pricingApi } from '@/lib/pricing';
+import { inr, pricingApi } from '@/lib/pricing';
 import BrandWordmark from '../prompt-entry/_components/BrandWordmark';
 import CompareMatrix from './_components/CompareMatrix';
 import CreditEstimator from './_components/CreditEstimator';
 import InquiryDialog from './_components/InquiryDialog';
 import { PlanCard, WideCard } from './_components/PlanCards';
-import { AddOns, DataBelt, DevCost, Faq, Orion } from './_components/Sections';
+import CreditTopup from './_components/CreditTopup';
+import { DataBelt, DevCost, Faq, Orion } from './_components/Sections';
+import UniversalAddons from './_components/UniversalAddons';
 import s from './pricing.module.css';
 
 const PREF_KEY = 'aakaario:pricing-view';
@@ -63,6 +65,7 @@ export default function PricingPage() {
   const [currency, setCurrency] = useState('INR');
   const [interval, setBilling] = useState('month');
   const [inquiry, setInquiry] = useState(null);
+  const [addonRequest, setAddonRequest] = useState(null);
   const [focusPlan, setFocusPlan] = useState(null);
   const [signedIn, setSignedIn] = useState(false);
 
@@ -108,6 +111,47 @@ export default function PricingPage() {
   const act = (p) => {
     if (p.cta.action === 'signup') router.push(signedIn ? '/prompt-entry' : '/signup');
     else setInquiry(p);
+  };
+  // Data Belt → a quote, scoped from the workload; its pricing drivers are explained up front
+  const configure = (a) => {
+    const cfg = book.data_belt.find((d) => d.id === a.config);
+    setAddonRequest({
+      kind: 'addon_quote',
+      name: a.name,
+      interests: [a.id],
+      summary: (
+        <div className={s.dialogSummary}>
+          <b>
+            {a.name} · {a.from ? 'from ' : 'reference '}
+            {inr(a.price_inr)}/month
+          </b>
+          {cfg && (
+            <small>
+              {cfg.volume} stored · {cfg.connectors} connectors · {cfg.runs} · {cfg.cdc ? 'CDC' : 'no CDC'} · {cfg.streaming ? 'streaming' : 'no streaming'}
+            </small>
+          )}
+          <small>Priced on: {book.data_belt_drivers.join(', ').toLowerCase()}.</small>
+        </div>
+      ),
+    });
+  };
+  const requestAddons = ({ interests, lines, total }) => {
+    const byId = Object.fromEntries(book.addons.map((a) => [a.id, a]));
+    setAddonRequest({
+      kind: 'addon_request',
+      name: 'add-ons',
+      interests,
+      summary: (
+        <div className={s.dialogSummary}>
+          <b>{lines.map((l) => `${byId[l.addon_id].name}${byId[l.addon_id].per_app ? ` (${l.app_ids.length} apps)` : l.quantity > 1 ? ` × ${l.quantity}` : ''}`).join(', ')}</b>
+          {total && (
+            <small>
+              {inr(total.recurring_inr)}/month + GST {inr(total.gst_inr)} = {inr(total.total_inr)}
+            </small>
+          )}
+        </div>
+      ),
+    });
   };
   const compare = (id) => {
     setFocusPlan(id);
@@ -194,10 +238,22 @@ export default function PricingPage() {
             </Section>
 
             {/* F — add-ons */}
-            <Section id="addons" kicker="Add-ons" title="Optional capabilities" lead="Plans include a core set of features. Add-ons extend them where a plan is eligible.">
-              <AddOns book={book} />
+            <Section id="addons" kicker="Add-ons" title="Universal Add-ons" lead="Extend your AakaarIO workspace with the capabilities you need, whenever you need them.">
+              {book.addon_categories ? (
+                <UniversalAddons book={book} signedIn={signedIn} onRequest={requestAddons} onConfigure={configure} />
+              ) : (
+                <p className={s.disclaimer}>Add-on checkout needs the updated API server — restart it to load the add-on catalogue.</p>
+              )}
               <h3 className={s.subhead}>Data Belt configurations</h3>
               <DataBelt book={book} />
+            </Section>
+
+            <Section id="extra-credits" kicker="Extra credits" title="Buy extra credits" lead="Run out before your month does? Top up at your plan’s own per-credit rate — separate from add-ons and charged once.">
+              {book.credit_topup ? (
+                <CreditTopup book={book} signedIn={signedIn} />
+              ) : (
+                <p className={s.disclaimer}>Credit top-ups need the updated API server — restart it to load the rates.</p>
+              )}
             </Section>
 
             {/* G — ORION */}
@@ -227,6 +283,7 @@ export default function PricingPage() {
       </main>
 
       {inquiry && <InquiryDialog plan={plan(inquiry.id)} currency={currency} interval={interval} onClose={() => setInquiry(null)} />}
+      {addonRequest && <InquiryDialog request={addonRequest} currency="INR" interval="month" onClose={() => setAddonRequest(null)} />}
     </div>
   );
 }

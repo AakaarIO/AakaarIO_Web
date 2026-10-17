@@ -5,7 +5,10 @@
   billing_credit_events   the append-only credit ledger — the single source
                           of truth for credits granted, estimated and used,
                           model mix and internal cost. Rows are never updated.
-  pricing_inquiries       plan access requests, Builder waitlist, sales quotes
+  pricing_inquiries       plan access requests, Builder waitlist, sales quotes,
+                          add-on quotes and purchase requests
+  billing_orders · billing_addon_subscriptions · billing_entitlement_events ·
+  billing_usage_events    add-on checkout (see the section below)
 """
 
 from __future__ import annotations
@@ -50,7 +53,7 @@ class CreditEvent(SQLModel, table=True):
 class PricingInquiry(SQLModel, table=True):
     __tablename__ = "pricing_inquiries"
     id: Optional[int] = Field(default=None, primary_key=True)
-    kind: str = Field(max_length=16)          # request_access · waitlist · sales
+    kind: str = Field(max_length=16)          # request_access · waitlist · sales · addon_quote · addon_request
     plan_id: str = Field(max_length=32)
     currency: str = Field(max_length=3)
     interval: str = Field(max_length=8)
@@ -64,3 +67,70 @@ class PricingInquiry(SQLModel, table=True):
     price_book_version: str = Field(max_length=32)
     status: str = Field(default="new", max_length=16)
     created_at: datetime = Field(default_factory=_now)
+
+
+# ── add-ons, orders and their audit trail ─────────────────────────────────
+#   billing_orders               one checkout (add-ons, a renewal or extra credits); amounts in paise
+#   billing_addon_subscriptions  an add-on a user holds, one row per purchase line
+#   billing_entitlement_events   append-only: every activation, change, cancellation, expiry and grant
+#   billing_usage_events         metered add-on consumption (Nova queries, automation runs)
+class BillingOrder(SQLModel, table=True):
+    __tablename__ = "billing_orders"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, max_length=64)
+    kind: str = Field(max_length=16)                       # addons · renewal · credits
+    lines: list = Field(sa_column=Column(JSON))            # [{addon_id|credits, name, quantity, unit_paise, amount_paise, app_ids, billing}]
+    cart_key: str = Field(max_length=200, index=True)      # identical carts reuse one pending order
+    subtotal_paise: int
+    gst_paise: int
+    total_paise: int
+    currency: str = Field(default="INR", max_length=3)
+    plan_id: str = Field(max_length=32)                    # the plan the order was priced against
+    price_book_version: str = Field(max_length=32)
+    provider: str = Field(default="razorpay", max_length=16)
+    provider_order_id: Optional[str] = Field(default=None, max_length=64, unique=True)
+    payment_id: Optional[str] = Field(default=None, max_length=64)
+    status: str = Field(default="created", max_length=16)  # created · paid · failed · expired · conflict
+    status_note: str = Field(default="", max_length=240)
+    created_at: datetime = Field(default_factory=_now)
+    paid_at: Optional[datetime] = None
+
+
+class AddonSubscription(SQLModel, table=True):
+    __tablename__ = "billing_addon_subscriptions"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, max_length=64)
+    addon_id: str = Field(max_length=32)
+    quantity: int = 1
+    app_ids: Optional[list] = Field(default=None, sa_column=Column(JSON))
+    status: str = Field(default="active", max_length=16)   # active · expired · cancelled
+    source: str = Field(default="order", max_length=16)    # order · contract
+    order_id: Optional[int] = None
+    period_start: datetime = Field(default_factory=_now)
+    period_end: Optional[datetime] = None                  # None for contract grants
+    cancel_at_period_end: bool = False
+    pending_quantity: Optional[int] = None                 # applied at the next renewal
+    created_at: datetime = Field(default_factory=_now)
+    updated_at: datetime = Field(default_factory=_now)
+
+
+class EntitlementEvent(SQLModel, table=True):
+    __tablename__ = "billing_entitlement_events"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, max_length=64)
+    kind: str = Field(max_length=24)        # activate · renew · cancel · resume · quantity · expire · credits · contract · conflict
+    addon_id: Optional[str] = Field(default=None, max_length=32)
+    subscription_id: Optional[int] = None
+    order_id: Optional[int] = None
+    detail: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    at: datetime = Field(default_factory=_now, index=True)
+
+
+class UsageEvent(SQLModel, table=True):
+    __tablename__ = "billing_usage_events"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, max_length=64)
+    meter: str = Field(max_length=24)       # nova_queries · automation_runs
+    quantity: int
+    ref: str = Field(default="", max_length=64)
+    at: datetime = Field(default_factory=_now, index=True)
