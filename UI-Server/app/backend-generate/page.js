@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Sparkles, Code, Copy, Check, AlertCircle, Download } from 'lucide-react';
 import BackendNicheSelector from '@/components/common/BackendNicheSelector';
 
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 const MAX_CHARS = 500;
 
 const EXAMPLE_PROMPTS = [

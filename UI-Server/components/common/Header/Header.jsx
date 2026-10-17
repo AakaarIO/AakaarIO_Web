@@ -13,7 +13,8 @@ import { motion, AnimatePresence } from 'framer-motion'; // Import AnimatePresen
  // Import useNavigate
 import { Sparkles, Menu, X, ChevronDown, LogOut, User } from 'lucide-react'; // Import icons
 import Button from '../../ui/Button/Button.jsx';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import Link from 'next/link';
 import { cn } from '@/lib/utils-cn'; // Import cn utility function
 

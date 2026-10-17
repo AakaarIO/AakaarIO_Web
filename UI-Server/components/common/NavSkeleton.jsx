@@ -3,7 +3,8 @@
 /**
  * NavSkeleton — the dotted-grid skeleton while the app switches pages.
  *
- * Shown when an in-app link is clicked and the next page takes more than a
+ * Shown when an in-app link is clicked — or a button navigates with
+ * router.push/replace from '@/lib/navigate' — and the next page takes more than a
  * moment (its code downloading, or compiling in dev); hidden as soon as the
  * new page has rendered (app/template.js signals it). It's drawn in the
  * destination page's own layout and covers the page being left, header
@@ -18,6 +19,7 @@
 import { useEffect, useState } from 'react';
 import DotGridSkeleton from './DotGridSkeleton';
 import { layoutFor } from './skeletonLayouts';
+import { NAVIGATE_EVENT } from '@/lib/navigate';
 
 const SHOW_AFTER = 120; // ms — fast switches never flash the skeleton
 const GIVE_UP = 10000; // ms — never cover the page for long if a navigation stalls
@@ -39,6 +41,15 @@ export default function NavSkeleton() {
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
+  // A button navigated in code (useRouter from '@/lib/navigate').
+  useEffect(() => {
+    const onNavigate = (e) => {
+      if (e.detail && e.detail !== window.location.pathname) setTarget(e.detail);
+    };
+    window.addEventListener(NAVIGATE_EVENT, onNavigate);
+    return () => window.removeEventListener(NAVIGATE_EVENT, onNavigate);
   }, []);
 
   // The new page has rendered (app/template.js). Not the path changing: Next

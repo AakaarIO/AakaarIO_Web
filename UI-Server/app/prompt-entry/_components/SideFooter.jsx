@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { ChevronUp, KeyRound, LogOut, Settings, Sparkles, User } from 'lucide-react';
 import styles from '../prompt-entry.module.css';
 import FloatingMenu, { usePopover } from './FloatingMenu';

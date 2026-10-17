@@ -21,7 +21,7 @@
  * glow and bounces the "i" dot, mirroring the landing footer's wordmark.
  */
 
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import styles from './BrandBadge.module.css';
 

@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { takeNext } from '@/lib/authReturn';
 
 export default function AuthCallback() {

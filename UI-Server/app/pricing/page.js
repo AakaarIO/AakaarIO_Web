@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { DotGridCards } from '@/components/common/DotGridSkeleton';
 import { inr, pricingApi } from '@/lib/pricing';

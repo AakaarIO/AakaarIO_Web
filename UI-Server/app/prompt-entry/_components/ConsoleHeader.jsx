@@ -16,7 +16,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
 import { useOrion } from '@/lib/orion';

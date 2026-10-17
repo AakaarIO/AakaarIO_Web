@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import {
   ArrowRight, ChevronRight, Clock, Filter, Heart, LayoutGrid, List, Menu, MessageSquarePlus, Monitor, PlayCircle, Search, Shapes, SlidersHorizontal,
   Smartphone, Sparkles, Tablet, Upload, UserRound, X,

@@ -18,7 +18,8 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 export default function PasswordManagement() {
   const darkMode = true;
   const router = useRouter();

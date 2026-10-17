@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import PromptForm from '@/components/landing/forms/PromptForm';

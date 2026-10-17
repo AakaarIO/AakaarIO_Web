@@ -29,7 +29,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { Bot, ChevronDown, Columns2, Database, Download, Ellipsis, FileText, Files, GitBranch, KeyRound, Maximize2, Minimize2, Moon, PanelLeftOpen, PanelRightClose, PanelRightOpen, Rocket, Plug, Search as SearchIcon, Server, Settings, Sun, X } from 'lucide-react';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import { loadProject, saveProject, ensureProjectId } from '@/lib/project';

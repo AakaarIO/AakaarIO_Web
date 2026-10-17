@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import gsap from 'gsap';
 import { AlertCircle, ArrowUp, Globe, Layers, LayoutTemplate, Lightbulb, Server, X } from 'lucide-react';
 import { takeNavState } from '@/lib/navState';

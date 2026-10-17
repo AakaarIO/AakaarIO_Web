@@ -13,7 +13,8 @@ import { loadProject, ensureProjectId } from '@/lib/project';
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import { useStore } from 'zustand';
 import { createEditorStore, EditorStoreContext, useStoreState, selectElements, selectPages, selectPast, selectVariables } from './_store/editorStore';
 import { CanvasNodes } from './_components/canvas/CanvasNodes';

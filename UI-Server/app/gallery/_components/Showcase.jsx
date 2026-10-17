@@ -14,7 +14,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/navigate';
 import {
   ArrowRight, Bookmark, Check, ExternalLink, Flag, Laptop, Link2, Monitor, Plus, Send, Smartphone, Sparkles, Tablet, Upload, Wand2, X,
 } from 'lucide-react';
