@@ -1,6 +1,7 @@
 // Which skeleton layout each page uses — shared by NavSkeleton (page switches)
 // and BootSkeleton's pre-paint script (reloads), so both draw the same shape.
-// First match wins; anything else gets 'generic'.
+// First match wins; anything else gets 'generic'. 'none' = no skeleton at all
+// (sign-in / sign-up paint their own room straight away).
 
 export const ROUTE_LAYOUTS = [
   ['^/prompt-entry', 'build'],
@@ -11,13 +12,13 @@ export const ROUTE_LAYOUTS = [
   ['^/settings', 'settings'],
   ['^/(code|deployments)', 'ide'],
   ['^/editor', 'editor'],
-  ['^/(login|signup|forgot-password|change-password|auth)', 'auth'],
+  ['^/(login|signup|forgot-password|change-password|auth)', 'none'],
   ['^/backend-generate', 'split'],
   ['^/admin', 'admin'],
   ['^/?$', 'landing'],
 ];
 
-export const LAYOUT_NAMES = ['build', 'templates', 'gallery', 'deployer', 'maintenance', 'settings', 'ide', 'editor', 'auth', 'split', 'admin', 'landing', 'generic'];
+export const LAYOUT_NAMES = ['build', 'templates', 'gallery', 'deployer', 'maintenance', 'settings', 'ide', 'editor', 'split', 'admin', 'landing', 'generic'];
 
 export function layoutFor(path) {
   const hit = ROUTE_LAYOUTS.find(([re]) => new RegExp(re).test(path || '/'));

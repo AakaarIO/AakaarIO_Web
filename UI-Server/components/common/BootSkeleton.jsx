@@ -8,6 +8,7 @@
  * BootDone fades it out once the page's code is running; if scripts never run,
  * CSS hides it after a few seconds so the page is never blocked.
  * Page switches inside the app use NavSkeleton instead (this runs once).
+ * Pages mapped to 'none' (sign-in, sign-up) get no skeleton: it's hidden before paint.
  */
 
 import { AllDotGridLayouts } from './DotGridSkeleton';
@@ -15,7 +16,7 @@ import BootDone from './BootDone';
 import { ROUTE_LAYOUTS } from './skeletonLayouts';
 import s from './DotGridSkeleton.module.css';
 
-const PICK = `(function(){try{var b=document.getElementById('aakaar-boot');if(!b)return;var p=b.querySelector('[data-show]');var r=${JSON.stringify(ROUTE_LAYOUTS)};var l='generic';for(var i=0;i<r.length;i++){if(new RegExp(r[i][0]).test(location.pathname)){l=r[i][1];break;}}if(p)p.setAttribute('data-show',l);if(l==='editor')b.setAttribute('data-boot-tone','light');}catch(e){}})();`;
+const PICK = `(function(){try{var b=document.getElementById('aakaar-boot');if(!b)return;var p=b.querySelector('[data-show]');var r=${JSON.stringify(ROUTE_LAYOUTS)};var l='generic';for(var i=0;i<r.length;i++){if(new RegExp(r[i][0]).test(location.pathname)){l=r[i][1];break;}}if(l==='none'){b.style.display='none';return;}if(p)p.setAttribute('data-show',l);if(l==='editor')b.setAttribute('data-boot-tone','light');}catch(e){}})();`;
 
 export default function BootSkeleton() {
   return (

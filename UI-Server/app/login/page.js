@@ -134,9 +134,17 @@ export default function LoginPage() {
   // sign-in. Done after mount, so the static page renders the same everywhere.
   useEffect(() => {
     rememberNext();
-    const code = new URLSearchParams(window.location.search).get('error');
-    if (!code) return undefined;
-    const t = setTimeout(() => setError(OAUTH_ERRORS[code] || 'Sign-in didn’t complete. Please try again.'), 0);
+    const q = new URLSearchParams(window.location.search);
+    const code = q.get('error');
+    const t = setTimeout(() => {
+      // back from "Forgot password": the email is filled in, the password field waits
+      if (q.get('reset') === '1') {
+        if (q.get('email')) setEmail(q.get('email'));
+        setNote('Your password was changed — sign in with the new one.');
+        passwordRef.current?.focus();
+      }
+      if (code) setError(OAUTH_ERRORS[code] || 'Sign-in didn’t complete. Please try again.');
+    }, 0);
     return () => clearTimeout(t);
   }, []);
 
@@ -189,7 +197,9 @@ export default function LoginPage() {
         body: formData,
       });
       if (!response.ok) {
-        if (response.status === 401) throw new Error('That email and password don’t match.');
+        // an unknown email gets the same answer as a wrong password (no account probing)
+        if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
+        if (response.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
         throw new Error(`Sign-in failed (${response.status}). Please try again.`);
       }
       const data = await response.json();
@@ -334,7 +344,7 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
-              <Link href="/forgot-password" className={styles.forgot}>
+              <Link href="/settings#password" className={styles.forgot}>
                 Forgot password?
               </Link>
 

@@ -6,6 +6,8 @@ from app.core.config import limiter
 from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
 from app.core import google_oauth
+from app.core import password_reset
+from pydantic import BaseModel, Field
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
     verify2FAcode
@@ -238,3 +240,68 @@ def verify_otp(request: Request, email: EmailStr, code: str, session: SessionDep
     session.commit()
 
     return JSONResponse(status_code=200, content={"message": "OTP verified successfully"})
+
+
+# ── Forgot / change password (app/core/password_reset.py) ────────────
+#   POST /auth/password/forgot  {email}               → always the same answer
+#   POST /auth/password/verify  {email, code}         → {reset_token}
+#   POST /auth/password/reset   {reset_token, password}
+#   POST /auth/password/change  {current_password, new_password}   (signed in)
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class VerifyCodeIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=1, max_length=12)
+
+
+class ResetIn(BaseModel):
+    reset_token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=128)
+
+
+def _pw_error(e: password_reset.PasswordError) -> JSONResponse:
+    return JSONResponse(status_code=e.status, content={"code": e.code, "message": e.message})
+
+
+@userAPI.post('/auth/password/forgot')
+@limiter.limit("5/minute")
+def password_forgot(request: Request, body: ForgotIn, session: SessionDep):
+    try:
+        return password_reset.request(session, body.email, lambda to, subject, text: send_email(to, subject, text))
+    except password_reset.PasswordError as e:
+        return _pw_error(e)
+
+
+@userAPI.post('/auth/password/verify')
+@limiter.limit("10/minute")
+def password_verify(request: Request, body: VerifyCodeIn, session: SessionDep):
+    try:
+        return password_reset.verify(session, body.email, body.code)
+    except password_reset.PasswordError as e:
+        return _pw_error(e)
+
+
+@userAPI.post('/auth/password/reset')
+@limiter.limit("10/minute")
+def password_reset_set(request: Request, body: ResetIn, session: SessionDep):
+    try:
+        return password_reset.reset(session, body.reset_token, body.password)
+    except password_reset.PasswordError as e:
+        return _pw_error(e)
+
+
+@userAPI.post('/auth/password/change')
+@limiter.limit("5/minute")
+def password_change(request: Request, body: ChangeIn, session: SessionDep, current: CurrentUser):
+    uid = str(current.get("uid") if isinstance(current, dict) else getattr(current, "uid", ""))
+    try:
+        return password_reset.change(session, uid, body.current_password, body.new_password)
+    except password_reset.PasswordError as e:
+        return _pw_error(e)

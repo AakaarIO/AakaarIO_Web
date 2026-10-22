@@ -18,7 +18,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
-import { ChevronUp, KeyRound, LogOut, Settings, Sparkles, User } from 'lucide-react';
+import { ChevronUp, LogOut, Settings, Sparkles, User } from 'lucide-react';
 import styles from '../prompt-entry.module.css';
 import FloatingMenu, { usePopover } from './FloatingMenu';
 
@@ -170,9 +170,6 @@ export default function SideFooter({ compact, prefs, onPrefsChange }) {
             >
               <Link href="/editor" className={styles.menuItem}>
                 <Sparkles size={16} aria-hidden="true" /> Open Canvas
-              </Link>
-              <Link href="/change-password" className={styles.menuItem}>
-                <KeyRound size={16} aria-hidden="true" /> Change password
               </Link>
               <div className={styles.menuDivider} />
               <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={signOut}>

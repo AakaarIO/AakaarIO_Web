@@ -26,7 +26,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, KeyRound, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
@@ -34,6 +34,7 @@ import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
 import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import BillingCard from './BillingCard';
+import PasswordCard from './PasswordCard';
 import s from './settings.module.css';
 
 // The custom cursor (GSAP) is decoration: it loads after the page, not with it.
@@ -52,6 +53,7 @@ const SECTIONS = [
   { id: 'appearance', label: 'Appearance', Icon: Palette },
   { id: 'motion', label: 'Motion', Icon: Wind },
   { id: 'account', label: 'Account', Icon: UserRound },
+  { id: 'password', label: 'Password', Icon: KeyRound },
   { id: 'billing', label: 'Billing', Icon: CreditCard },
   { id: 'data', label: 'Data', Icon: Database },
 ];
@@ -162,6 +164,7 @@ export default function SettingsPage() {
   const [toast, setToast] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const toastTimer = useRef(0);
+  const navPinned = useRef(0); // after a #section jump, keep that section lit while the page settles
   const shellRef = useRef(null);
 
   useEffect(() => {
@@ -174,6 +177,15 @@ export default function SettingsPage() {
       setHistoryCount(loadHistory().length);
       setRecentIcons(readJson(RECENT_ICONS_KEY, []).length);
       setSystemReduced(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      // /settings#password (from sign-in's "Forgot password?") — the cards render after mount
+      const id = window.location.hash.slice(1);
+      if (SECTIONS.some((x) => x.id === id)) {
+        setTimeout(() => {
+          navPinned.current = Date.now() + 1500;
+          document.getElementById(id)?.scrollIntoView({ block: 'start' });
+          setActive(id);
+        }, 60);
+      }
     }, 0);
     return () => clearTimeout(t);
   }, []);
@@ -184,7 +196,7 @@ export default function SettingsPage() {
     const io = new IntersectionObserver(
       (entries) => {
         const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) setActive(top.target.id);
+        if (top && Date.now() > navPinned.current) setActive(top.target.id);
       },
       { rootMargin: '-80px 0px -55% 0px' },
     );
@@ -453,11 +465,20 @@ export default function SettingsPage() {
                 )}
               </Card>
 
-              <Card id="billing" eyebrow="05 · Billing" title="Plan & billing" desc="Your plan, add-ons, usage and orders. Prices exclude GST.">
+              <Card
+                id="password"
+                eyebrow="05 · Password"
+                title="Password"
+                desc={account ? 'Change your password, or reset it with a code sent to your email.' : 'Forgot your password? Reset it with a code sent to your email.'}
+              >
+                {account === undefined ? <Row icon={KeyRound} title="Checking…" /> : <PasswordCard key={account ? 'in' : 'out'} account={account} />}
+              </Card>
+
+              <Card id="billing" eyebrow="06 · Billing" title="Plan & billing" desc="Your plan, add-ons, usage and orders. Prices exclude GST.">
                 {account === undefined ? <Row icon={CreditCard} title="Checking…" /> : <BillingCard signedIn={!!account} />}
               </Card>
 
-              <Card id="data" eyebrow="06 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
+              <Card id="data" eyebrow="07 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
                 <Row icon={History} title="Prompt history" desc={historyCount ? `${historyCount} saved description${historyCount === 1 ? '' : 's'}.` : 'No saved descriptions.'}>
                   <button type="button" className={s.btn} onClick={clearPrompts} disabled={!historyCount}>
                     Clear

@@ -74,7 +74,6 @@
 .page[data-show='settings'] .layout[data-layout='settings'],
 .page[data-show='ide'] .layout[data-layout='ide'],
 .page[data-show='editor'] .layout[data-layout='editor'],
-.page[data-show='auth'] .layout[data-layout='auth'],
 .page[data-show='split'] .layout[data-layout='split'],
 .page[data-show='admin'] .layout[data-layout='admin'],
 .page[data-show='landing'] .layout[data-layout='landing'],
@@ -142,8 +141,7 @@
   background: var(--surface);
 }
 .panelItem,
-.stack,
-.field {
+.stack {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -395,32 +393,6 @@
   bottom: 13px;
   display: flex;
   justify-content: center;
-}
-
-/* ── Sign in / sign up / password: logo and a centred card ── */
-.auth {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 90px 16px 0;
-}
-.authCard {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(370px, 100%);
-  padding: 30px 22px;
-  border: 1px solid var(--surface-line);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.04);
-}
-.two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 /* ── Backend generator: header, form column, empty preview ── */

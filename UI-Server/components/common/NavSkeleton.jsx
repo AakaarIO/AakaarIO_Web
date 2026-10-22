@@ -77,6 +77,8 @@ export default function NavSkeleton() {
   }, [target]);
 
   if (!show || !target) return null;
-  // drawn in the shape of the page being opened (skeletonLayouts.js)
-  return <DotGridSkeleton layout={layoutFor(target)} label="Loading page…" />;
+  // drawn in the shape of the page being opened (skeletonLayouts.js); none for sign-in / sign-up
+  const layout = layoutFor(target);
+  if (layout === 'none') return null;
+  return <DotGridSkeleton layout={layout} label="Loading page…" />;
 }

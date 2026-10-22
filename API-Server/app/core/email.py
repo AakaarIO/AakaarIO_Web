@@ -23,7 +23,9 @@ def send_email(receiver_email: str, subject: str, body: str):
 
         msg.attach(MIMEText(body, "plain"))
 
-        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT)
+        if not SMTP_HOST or not SMTP_USER:
+            raise RuntimeError("SMTP isn't configured (SMTP_HOST / SMTP_USER)")
+        server = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20)
         server.starttls()
 
         server.login(SMTP_USER, SMTP_PASSWORD)

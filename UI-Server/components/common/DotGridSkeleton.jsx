@@ -244,21 +244,6 @@ const LAYOUTS = {
       <div className={s.editorTools}><B w="min(850px, 92vw)" h={44} r={999} /></div>
     </div>
   ),
-  auth: () => (
-    <div className={s.auth}>
-      <B w={156} h={30} r={8} />
-      <div className={s.authCard}>
-        <B w={154} h={22} r={7} style={{ alignSelf: 'center' }} />
-        <B w={232} h={10} r={5} style={{ alignSelf: 'center', opacity: 0.6 }} />
-        <div className={s.two}><B w="100%" h={38} r={10} /><B w="100%" h={38} r={10} /></div>
-        <B w="100%" h={1} r={0} style={{ opacity: 0.5 }} />
-        {rows(2, (i) => <div key={i} className={s.field}><B w={64} h={10} r={5} /><B w="100%" h={38} r={10} /></div>)}
-        <B w={92} h={9} r={4} style={{ alignSelf: 'flex-end', opacity: 0.6 }} />
-        <B w="100%" h={40} r={10} className={s.selected} />
-        <B w={176} h={10} r={5} style={{ alignSelf: 'center', opacity: 0.6 }} />
-      </div>
-    </div>
-  ),
   split: () => (
     <div className={s.split}>
       <div className={s.splitTop}><B w={20} h={20} r={6} /><div className={s.stack}><B w={204} h={18} r={6} /><B w={300} h={9} r={4} style={{ opacity: 0.6 }} /></div></div>

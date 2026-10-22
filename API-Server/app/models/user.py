@@ -33,3 +33,24 @@ class Prompts(SQLModel, table=True):
 
 
 # Design storage in folder format
+
+
+class PasswordReset(SQLModel, table=True):
+    """One "forgot password" request (app/core/password_reset.py).
+
+    Only keyed hashes are stored — never the emailed code or the reset token.
+    A request is single-use, expires, and locks after too many wrong codes.
+    """
+    __tablename__ = "password_resets"
+
+    id: int | None = Field(default=None, primary_key=True)
+    email: str = Field(index=True, max_length=320)
+    code_hash: str = Field(max_length=64)
+    token_hash: str | None = Field(default=None, max_length=64, index=True)
+    attempts: int = Field(default=0)
+    created_at: datetime = Field(default_factory=datetime.now)
+    expires_at: datetime
+    verified_at: datetime | None = None
+    token_expires_at: datetime | None = None
+    used_at: datetime | None = None
+    cancelled: bool = Field(default=False)

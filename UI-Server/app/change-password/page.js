@@ -1,5 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-// /change-password and /forgot-password render the same component; it switches
-// mode internally. In react-router these were two <Route>s onto one element.
-export { default } from '../forgot-password/page';
+// Password reset and change live in Settings → Password (app/settings/PasswordCard.jsx).
+export default function ChangePassword() {
+  redirect('/settings#password');
+}

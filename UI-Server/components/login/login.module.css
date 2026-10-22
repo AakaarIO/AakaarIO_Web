@@ -59,8 +59,8 @@
 @media (min-width: 1024px) {
   .main {
     justify-content: flex-start;
-    /* half the card as drawn: 372px × 0.75 / 2 */
-    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 139.5px));
+    /* half the card as drawn: 440px × 0.75 / 2 */
+    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 165px));
   }
   /* desktop: the logo and card are drawn as at 75% browser zoom, like the rest of the site */
   .center {
@@ -69,7 +69,7 @@
 }
 /* The card sits in the exact centre; the logo hangs just above it. */
 .center {
-  width: min(372px, 100%);
+  width: min(440px, 100%);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -81,15 +81,20 @@
 
 .card {
   width: 100%;
-  padding: 22px 22px 18px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  padding: 28px 30px 22px;
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 38%),
+    rgba(30, 19, 16, 0.72);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
   box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 28px -6px rgba(var(--accent-rgb), 0.45),
     0 30px 80px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 24px rgba(var(--accent-rgb), 0.06);
 }
 
 .logo {
@@ -156,19 +161,19 @@
 .title {
   margin: 0;
   text-align: center;
-  font-size: 21px;
+  font-size: 25px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   color: var(--ink-strong);
 }
 .title span {
   color: var(--accent);
 }
 .subtitle {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   text-align: center;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .form {
@@ -177,10 +182,10 @@
 }
 .label {
   display: block;
-  margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink);
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-strong);
 }
 .labelGap {
   margin-top: 12px;
@@ -198,17 +203,18 @@
 .field {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 38px;
-  padding: 0 11px;
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--subtle);
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease,
-    background 0.2s ease;
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .field:focus-within {
   border-color: rgba(var(--accent-rgb), 0.7);
@@ -273,23 +279,25 @@
 }
 
 .primary {
-  margin-top: 14px;
-  height: 40px;
+  margin-top: 16px;
+  height: 46px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   border: 0;
-  border-radius: 9px;
-  background: linear-gradient(180deg, var(--accent-light), var(--accent));
-  color: #1a0d04;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #ffb53c 0%, #ff8a1f 55%, #ff6b00 100%);
+  color: #fff;
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(120, 40, 0, 0.35);
   cursor: pointer;
   box-shadow:
-    0 10px 30px -10px rgba(var(--accent-rgb), 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    0 12px 32px -10px rgba(var(--accent-rgb), 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(160, 50, 0, 0.25);
   transition:
     transform 0.15s ease,
     filter 0.15s ease;
@@ -310,7 +318,7 @@
   height: 15px;
   border-radius: 50%;
   border: 2px solid rgba(0, 0, 0, 0.25);
-  border-top-color: #1a0d04;
+  border-top-color: #fff;
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin {
@@ -320,47 +328,72 @@
 }
 
 .divider {
-  margin: 16px 0 14px;
+  margin: 16px 0 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  color: var(--subtle);
+  gap: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.6);
 }
 .divider::before,
 .divider::after {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--line);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .social {
   margin-top: 18px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .socialBtn {
-  height: 38px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
+  gap: 7px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
   color: var(--ink-strong);
   font: inherit;
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 650;
   white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition:
-    background 0.2s ease,
-    border-color 0.2s ease;
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.social > :only-child {
+  grid-column: 1 / -1;
+  gap: 10px;
+  font-size: 14px;
+}
+.terms input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.terms input:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.terms input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .socialBtn:hover {
   background: rgba(255, 255, 255, 0.07);
@@ -394,8 +427,8 @@
 .footer {
   margin: 16px 0 0;
   text-align: center;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.78);
 }
 .footer a {
   color: var(--accent-light);
@@ -461,21 +494,30 @@
 }
 .terms {
   display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin-top: 12px;
-  font-size: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 12.5px;
   line-height: 1.45;
-  color: var(--subtle);
+  color: rgba(255, 255, 255, 0.82);
   cursor: pointer;
 }
 .terms input {
   flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-  margin-top: 1px;
-  accent-color: var(--accent);
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 .terms a {
   color: var(--accent-light);
