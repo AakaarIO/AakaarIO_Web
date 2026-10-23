@@ -35,6 +35,13 @@ GOOGLE_CLIENT_SECRET: str = (getenv('GOOGLE_CLIENT_SECRET') or '').strip()
 GOOGLE_REDIRECT_URI: str = (getenv('GOOGLE_REDIRECT_URI') or 'http://localhost:8000/api/v1/app/user/auth/google/callback').strip()
 FRONTEND_URL: str = (getenv('FRONTEND_URL') or 'http://localhost:8080').strip().rstrip('/')
 
+# ORION (the CRM) hand-off: AakaarIO signs a short-lived EdDSA token with the
+# private key; ORION verifies it with the public key only. Generate a pair with
+# `python -m app.core.sso`. ORION_WEB_URL is where the CRM web app is served
+# (same domain under /crm in production — see the ORION deploy notes).
+ORION_SSO_PRIVATE_KEY: str = (getenv('ORION_SSO_PRIVATE_KEY') or '').replace('\\n', '\n').strip()
+ORION_WEB_URL: str = (getenv('ORION_WEB_URL') or 'http://localhost:8080/crm').strip().rstrip('/')
+
 # Site Host engine (app/sitehost). Hosted sites are served on their own host
 # names, <slug>.<SITEHOST_SITES_DOMAIN>, so untrusted site code runs on a
 # different origin from the API and the app. In production use a domain that

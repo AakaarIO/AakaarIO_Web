@@ -115,6 +115,10 @@ install_boss(app)
 from app.maintenance.api import install as install_maintenance
 install_maintenance(app)
 
+# ORION (the CRM) bridge: plan check and the single sign-on hand-off (app/api/orion.py).
+from app.api.orion import install as install_orion
+install_orion(app)
+
 # Site Host engine: hosted sites, deployment API and worker. Must come last —
 # it adds the outermost middleware (see app/sitehost/api.py).
 from app.sitehost.api import install as install_sitehost

@@ -3673,7 +3673,7 @@
   padding: 0;
   cursor: pointer;
 }
-/* Orion on: the orb lights its ring */
+/* the CRM is open: the orb lights its ring */
 .navOrb[data-active='true'] {
   border-color: rgba(var(--accent-rgb), 0.7);
   background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent-rgb), 0.06)), rgba(14, 15, 19, 0.85);

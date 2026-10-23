@@ -20,7 +20,7 @@ import { usePathname } from 'next/navigation';
 import { useRouter } from '@/lib/navigate';
 import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
-import { useOrion } from '@/lib/orion';
+import { CRM_PATH } from '@/lib/orion';
 import styles from '../prompt-entry.module.css';
 // motionBase, not motion: this header is on every page, so it stays GSAP-free
 // and the indicator / entrance / menu animate with CSS.
@@ -172,7 +172,7 @@ export default function ConsoleHeader({ showNav = true }) {
         {showNav && (
           <div className={styles.navCluster}>
             <PillNav pathname={pathname} />
-            <OrionButton />
+            <OrionButton pathname={pathname} />
           </div>
         )}
       </div>
@@ -234,23 +234,22 @@ function UserMenu({ onOpenCanvas, onSettings, onLogout, onClose }) {
   );
 }
 
-// Orion — the planet orb next to the page switcher activates (and deactivates)
-// Orion. The on/off state is shared through lib/orion.js, so any page can
-// react to it (useOrion) once Orion's features are wired in.
-function OrionButton() {
-  const [active, toggle] = useOrion();
+// Orion — the planet orb next to the page switcher opens ORION, the CRM
+// (/workspace/crm signs the user in with the same account; lib/orion.js).
+// Lit while the CRM launcher is open.
+function OrionButton({ pathname }) {
+  const active = (pathname || '').startsWith(CRM_PATH);
   return (
-    <button
-      type="button"
+    <Link
+      href={CRM_PATH}
       className={styles.navOrb}
       data-active={active ? 'true' : undefined}
-      aria-pressed={active}
-      aria-label={active ? 'Deactivate Orion' : 'Activate Orion'}
-      title={active ? 'Orion is on — click to turn it off' : 'Activate Orion'}
-      onClick={toggle}
+      aria-current={active ? 'page' : undefined}
+      aria-label="Open ORION CRM"
+      title="ORION CRM"
     >
       <PlanetMark />
-    </button>
+    </Link>
   );
 }
 

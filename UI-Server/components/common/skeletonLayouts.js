@@ -13,6 +13,7 @@ export const ROUTE_LAYOUTS = [
   ['^/(code|deployments)', 'ide'],
   ['^/editor', 'editor'],
   ['^/(login|signup|forgot-password|change-password|auth)', 'none'],
+  ['^/workspace/crm', 'none'], // ORION draws its own splash
   ['^/backend-generate', 'split'],
   ['^/admin', 'admin'],
   ['^/?$', 'landing'],
