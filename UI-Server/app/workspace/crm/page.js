@@ -14,13 +14,14 @@
  * to API-Server/app/api/orion.py; nothing here is stored in the browser.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, HeartPulse, Loader2, LockKeyhole, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
 import { useRouter } from '@/lib/navigate';
-import { CRM_PATH, orionApi } from '@/lib/orion';
+import { CRM_PATH, WARP_KEY, orionApi } from '@/lib/orion';
 import s from './crm.module.css';
 
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait on
 const STEP_MIN = 650; // ms per setup step, so each one can be followed
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -261,6 +262,20 @@ export default function OrionLauncher() {
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
   const run = useRef(0); // the latest boot / setup; older ones stop quietly
+  // Arrived through the header's Orion warp: it already played the intro, so
+  // no splash — just the starry background until the sign-in card rises.
+  const [warp, setWarp] = useState(false);
+  const warped = useRef(false);
+  useIsoLayoutEffect(() => {
+    try {
+      if (sessionStorage.getItem(WARP_KEY) !== '1') return; // (dev's second run finds it gone)
+      sessionStorage.removeItem(WARP_KEY);
+    } catch {
+      return; // storage blocked
+    }
+    warped.current = true;
+    setWarp(true);
+  }, []);
   const router = useRouter();
 
   const noticeFor = (data) =>
@@ -297,7 +312,7 @@ export default function OrionLauncher() {
     }
     const lineT = setTimeout(() => run.current === id && setLine('Connecting to your AakaarIO account…'), 600);
     try {
-      const [data] = await Promise.all([token ? orionApi.status() : Promise.resolve(null), wait(splash ? SPLASH_MIN : 300)]);
+      const [data] = await Promise.all([token ? orionApi.status() : Promise.resolve(null), wait(!splash ? 300 : warped.current ? 0 : SPLASH_MIN)]);
       if (run.current !== id) return;
       setSt(data);
       setNotice(data ? noticeFor(data) : null);
@@ -313,6 +328,9 @@ export default function OrionLauncher() {
       }
     } finally {
       clearTimeout(lineT);
+      // only the first boot follows the warp; a retry shows the splash again
+      warped.current = false;
+      setWarp(false);
     }
   }, []);
 
@@ -396,7 +414,7 @@ export default function OrionLauncher() {
         </Link>
       </header>
 
-      {phase === 'boot' && <Splash line={line} />}
+      {phase === 'boot' && !warp && <Splash line={line} />}
       {phase === 'unavailable' && <Unavailable message={problem} onRetry={() => boot()} />}
 
       {(phase === 'signin' || phase === 'setup') && (

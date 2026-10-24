@@ -16,6 +16,8 @@
 import { API_BASE, authHeaders } from '@/lib/api';
 
 export const CRM_PATH = '/workspace/crm';
+// set by the header's Orion pill when it plays its warp, so the launcher skips the long splash
+export const WARP_KEY = 'orion:warped';
 
 async function call(path, method = 'GET') {
   let res;
