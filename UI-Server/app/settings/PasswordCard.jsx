@@ -116,13 +116,17 @@ export default function PasswordCard({ account }) {
     setError(msg);
     setInvalid(fields);
   };
+  const inFlight = useRef(false); // repeat clicks while a request is out are ignored
   const run = async (fn) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
       await fn();
     } catch (err) {
       fail(err.message, err.fields || []);
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };

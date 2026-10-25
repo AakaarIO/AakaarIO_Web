@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Reveal, SplitReveal } from '../ui/Reveal.js'
+import { NoiseOverlay } from '../ui/TextOverlays.js'
 
 
 export function EarlyAccessModal({ isOpen, onClose }) {

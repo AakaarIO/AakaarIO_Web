@@ -14,7 +14,7 @@
  * granted only after the server verifies the payment; Data Belt is quoted.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
 import { ArrowRight, RefreshCw } from 'lucide-react';
@@ -107,6 +107,19 @@ export default function PricingPage() {
 
   const book = books?.[`${currency}:${interval}`];
   const plan = (id) => book?.plans.find((p) => p.id === id);
+
+  // /pricing#orion (ORION's "Upgrade" buttons), #addons …: the sections only
+  // exist once the price book has loaded, after the browser's own jump to the
+  // fragment — so scroll there once they're on the page.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!book || jumped.current) return undefined;
+    jumped.current = true;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return undefined;
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [book]);
 
   const act = (p) => {
     if (p.cta.action === 'signup') router.push(signedIn ? '/prompt-entry' : '/signup');

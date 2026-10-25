@@ -338,6 +338,45 @@ class TestMeters:
             checkout.record_meter(c.uid, "teleports", 1)
 
 
+class TestOrionWorkspace:
+    """A workspace with ORION CRM buys ORION add-ons by its ORION plan (ORION pricing
+    sheet) — in addition to, never instead of, what its AakaarIO plan allows."""
+
+    def preview(self, c, *items):
+        return c.post(f"{P}/checkout/preview", headers=c.hdrs, json={"items": list(items)})
+
+    def test_orion_basic_can_buy_its_addons(self, c):
+        checkout.grant_contract(c.uid, "orion_crm")  # Start + ORION CRM → ORION Basic
+        r = self.preview(c, {"addon_id": "nova_pro"}, {"addon_id": "wf_10", "quantity": 2}, {"addon_id": "intel_pro"},
+                         {"addon_id": "automation"}, {"addon_id": "conn_std", "quantity": 3}, {"addon_id": "whatsapp"})
+        assert r.status_code == 200, r.json()
+        assert c.get(f"{P}/addons/status", headers=c.hdrs).json()["orion_plan"] == "orion_basic"
+
+    @pytest.mark.parametrize("addon", ["nova_max", "intel_max", "storage_max"])
+    def test_orion_basic_cannot_buy_pro_only_addons(self, c, addon):
+        checkout.grant_contract(c.uid, "orion_crm")
+        r = self.preview(c, {"addon_id": addon})
+        assert err(r) == "NOT_ELIGIBLE" and "ORION Pro" in r.json()["error"]["message"]
+
+    def test_orion_pro_already_has_nova_pro_and_buys_max(self, c):
+        on_plan(c.uid, "enterprise")  # Enterprise includes ORION at Pro level
+        assert err(self.preview(c, {"addon_id": "nova_pro"})) == "ALREADY_INCLUDED"
+        assert self.preview(c, {"addon_id": "nova_max"}).status_code == 200
+
+    def test_without_orion_crm_nothing_changes(self, c):
+        assert err(self.preview(c, {"addon_id": "nova_pro"})) == "NOT_ELIGIBLE"  # Start, no ORION
+        assert err(self.preview(c, {"addon_id": "whatsapp"})) == "NOT_ELIGIBLE"
+
+    def test_max_with_orion_keeps_what_aakaario_allows(self, c):
+        on_plan(c.uid, "max")
+        checkout.grant_contract(c.uid, "orion_crm")  # ORION Basic by the sheet, but Max allows Nova AI Max
+        assert self.preview(c, {"addon_id": "nova_max"}).status_code == 200
+
+    def test_whatsapp_is_in_the_book(self):
+        w = {a["id"]: a for a in pricing.book()["addons"]}["whatsapp"]
+        assert w["price_inr"] == 999 and w["requires"] == "ORION CRM" and w["orion"] == ["orion_basic", "orion_pro"]
+
+
 class TestQuotes:
     def test_data_belt_is_quoted_with_company(self, c):
         body = {"kind": "addon_quote", "name": "Ann Lee", "email": "ann@example.com", "interests": ["data_belt_growth"]}

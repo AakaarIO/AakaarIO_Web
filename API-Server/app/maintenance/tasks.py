@@ -26,6 +26,8 @@ import threading
 from datetime import timedelta
 from typing import Optional
 
+from sqlalchemy import or_
+from sqlalchemy import update as sql_update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 
@@ -143,15 +145,16 @@ def transition(task_id: str, to: str, by: str, why: str = "", **fields) -> Maint
         if to not in TRANSITIONS.get(t.status, set()):
             raise MaintError("INVALID_STATE", f"A {t.status.lower().replace('_', ' ')} task can't move to {to.lower().replace('_', ' ')}.", 409)
         frm = t.status
-        t.status, t.owner = to, OWNER[to]
-        t.transitions = [*(t.transitions or []), {"from": frm, "to": to, "by": by, "at": iso(utcnow()), "why": why[:300]}]
-        for k, v in fields.items():
-            setattr(t, k, v)
-        t.updated_at = utcnow()
-        s.add(t)
+        values = {"status": to, "owner": OWNER[to], "updated_at": utcnow(),
+                  "transitions": [*(t.transitions or []), {"from": frm, "to": to, "by": by, "at": iso(utcnow()), "why": why[:300]}], **fields}
+        # Only if nobody moved it since we read it: two approvals (or an approval
+        # racing a decline) at the same moment can't both win (BUG-022).
+        res = s.exec(sql_update(MaintTask).where(MaintTask.id == task_id, MaintTask.status == frm).values(**values))
         s.commit()
-        s.refresh(t)
-        out = MaintTask.model_validate(t.model_dump())
+        if res.rowcount != 1:
+            raise MaintError("INVALID_STATE", "Someone else just changed this task — reload it.", 409)
+        s.expire_all()
+        out = MaintTask.model_validate(s.get(MaintTask, task_id).model_dump())
     audit("MAINT_TASK_STATE", out.project_id, by, task_id=task_id, frm=frm, to=to, why=why[:300])
     return out
 
@@ -187,17 +190,14 @@ def acquire(task_id: str, statuses: tuple) -> Optional[MaintTask]:
     """Take the task's lease if it's in one of `statuses` and nobody holds it."""
     now = utcnow()
     with session() as s:
-        t = s.get(MaintTask, task_id)
-        if not t or t.status not in statuses:
-            return None
-        lease = t.lease_until.replace(tzinfo=now.tzinfo) if t.lease_until and t.lease_until.tzinfo is None else t.lease_until
-        if lease and lease > now:
-            return None
-        t.lease_until = now + LEASE
-        s.add(t)
+        res = s.exec(sql_update(MaintTask).where(
+            MaintTask.id == task_id, MaintTask.status.in_(statuses),  # type: ignore[attr-defined]
+            or_(MaintTask.lease_until.is_(None), MaintTask.lease_until <= now),  # type: ignore[union-attr,operator]
+        ).values(lease_until=now + LEASE))
         s.commit()
-        s.refresh(t)
-        return MaintTask.model_validate(t.model_dump())
+        if res.rowcount != 1:
+            return None
+        return MaintTask.model_validate(s.get(MaintTask, task_id).model_dump())
 
 
 def release(task_id: str) -> None:

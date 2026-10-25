@@ -20,7 +20,7 @@ from app.forms.user import (
 from app.models.user import User
 from app.models import (
     SessionDep, register_user,
-    get_user_by_id, get_user,
+    get_user_by_id, get_user, mark_email_verified,
 )
 
 from . import userAPI
@@ -37,6 +37,7 @@ from passlib.hash import pbkdf2_sha256 as secure_password
 
 OTP_TTL = timedelta(minutes=10)
 OTP_RESEND_COOLDOWN = timedelta(minutes=1)
+OTP_MAX_ATTEMPTS = 5
 
 
 @userAPI.post('/auth/signup')
@@ -124,11 +125,20 @@ async def google_callback(request: Request, session: SessionDep, code: str | Non
             email=profile['email'],
             twoFA_secret=random_base32(),
             password=secure_password.hash(token_urlsafe(32)),
+            email_verified=True,
         )
         stats, _msg = register_user(user, session)
         if stats != 200:
             return back('google_account')
         created = True
+    elif not user.email_verified:
+        # A password account nobody ever proved owns this inbox — possibly
+        # registered by someone else ahead of the real owner. Google just
+        # proved the owner, so that unproven password stops working (they
+        # can set their own with "Forgot password").
+        user.password = secure_password.hash(token_urlsafe(32))
+        mark_email_verified(session, user)
+        session.commit()
 
     token: str = generate_token({"uid": str(user.uid), "email": user.email})
     return RedirectResponse(
@@ -195,6 +205,7 @@ def send_otp(request: Request, email: EmailStr, session: SessionDep):
 
     user.verification_code = otp
     user.code_expires_at = datetime.now() + OTP_TTL
+    user.otp_attempts = 0
 
     session.add(user)
     session.commit()
@@ -222,12 +233,20 @@ def verify_otp(request: Request, email: EmailStr, code: str, session: SessionDep
         raise HTTPException(status_code=404, detail="User not found")
 
     if not user.verification_code or not user.code_expires_at:
-        raise HTTPException(status_code=400, detail="OTP not found")
+        raise HTTPException(status_code=400, detail="No active code — request a new code")
 
     if not code.isdigit() or len(code) != 6:
         raise HTTPException(status_code=400, detail="Invalid OTP format")
 
     if user.verification_code != code:
+        # A code is good for OTP_MAX_ATTEMPTS guesses in total, whatever IP
+        # they come from — then it's burned and a new one must be requested.
+        user.otp_attempts = (user.otp_attempts or 0) + 1
+        if user.otp_attempts >= OTP_MAX_ATTEMPTS:
+            user.verification_code = None
+            user.code_expires_at = None
+        session.add(user)
+        session.commit()
         raise HTTPException(status_code=400, detail="Invalid OTP")
 
     if datetime.now() > user.code_expires_at:
@@ -235,6 +254,7 @@ def verify_otp(request: Request, email: EmailStr, code: str, session: SessionDep
 
     user.verification_code = None
     user.code_expires_at = None
+    user.email_verified = True
 
     session.add(user)
     session.commit()

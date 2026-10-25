@@ -13,10 +13,11 @@ const BASE = '/api/v1/app/sitehost';
 const DRAFT_KEY = 'aakaar:sitehost-draft';
 
 export class ApiError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, extra = {}) {
     super(message);
     this.status = status;
     this.code = code;
+    this.extra = extra; // any other fields of the server's error (e.g. a domain takeover record)
   }
 }
 
@@ -58,7 +59,8 @@ async function call(path, { method = 'GET', body, signal } = {}) {
     if (res.status === 404 && !data?.error) throw new ApiError(404, 'NOT_INSTALLED', 'The deployment engine isn’t available on this API server yet. Restart the API server.');
     const err = data?.error;
     const detail = Array.isArray(data?.detail) ? 'Some of the request was invalid.' : data?.detail;
-    throw new ApiError(res.status, err?.code || `HTTP_${res.status}`, err?.message || detail || `The server answered ${res.status}.`);
+    const { code: _c, message: _m, ...extra } = err || {};
+    throw new ApiError(res.status, err?.code || `HTTP_${res.status}`, err?.message || detail || `The server answered ${res.status}.`, extra);
   }
   return data;
 }

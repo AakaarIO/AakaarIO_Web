@@ -17,9 +17,10 @@
   --o-danger: #ff6369;
 
   position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: hidden;
+  /* exactly one screen: nothing scrolls (page.js scales the content to fit) */
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--o-bg);
@@ -36,7 +37,7 @@
 @media (min-width: 1024px) {
   .page {
     zoom: 0.75;
-    min-height: calc(100vh / 0.75);
+    height: calc(100vh / 0.75);
   }
 }
 
@@ -82,26 +83,17 @@
   border-color: rgba(255, 255, 255, 0.28);
 }
 
-/* ── the planet mark ── */
-.mark {
+/* ── the ORION mark and logo (public/orion/) ── */
+.mark,
+.logo {
+  display: block;
   flex: none;
-  overflow: visible;
-  filter: drop-shadow(0 0 18px rgba(255, 107, 0, 0.35));
+  max-width: 100%;
+  height: auto;
+  user-select: none;
 }
-.ring {
-  transform-origin: 24px 24px;
-}
-.mark[data-spin] .ring {
-  animation: orbit 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-}
-@keyframes orbit {
-  0%,
-  100% {
-    transform: rotate(-8deg);
-  }
-  50% {
-    transform: rotate(14deg);
-  }
+.mark {
+  filter: drop-shadow(0 0 14px rgba(255, 107, 0, 0.35));
 }
 
 /* ── 1. splash ── */
@@ -141,17 +133,24 @@
     transform: scale(1.05);
   }
 }
-.splashName {
-  margin: 18px 0 0;
-  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
-  font-size: 40px;
-  font-weight: 700;
-  letter-spacing: 0.32em;
-  padding-left: 0.32em;
-  color: var(--o-ink-strong);
+.splashLogo {
+  position: relative;
+  width: min(520px, 86vw);
+  animation: glow 3s ease-in-out infinite;
+}
+@keyframes glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 10px rgba(255, 107, 0, 0.25));
+    translate: 0 0;
+  }
+  50% {
+    filter: drop-shadow(0 0 26px rgba(255, 107, 0, 0.5));
+    translate: 0 -4px;
+  }
 }
 .splashTag {
-  margin: 0;
+  margin: 4px 0 0;
   font-size: 14px;
   color: var(--o-muted);
 }
@@ -202,27 +201,36 @@
 }
 
 /* ── 2–3. brand panel + card ── */
-.layout {
+.fitBox {
   position: relative;
   z-index: 1;
   flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.layout {
   display: grid;
+  flex: none;
   grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
   align-items: center;
   gap: 64px;
   width: min(1080px, 100%);
-  margin: 0 auto;
-  padding: 32px 24px 56px;
+  padding: 8px 24px 24px;
+  transform-origin: 50% 50%;
   animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* `translate`, not `transform`: the fit-to-screen scale (page.js) owns transform */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    translate: 0 10px;
   }
   to {
     opacity: 1;
-    transform: none;
+    translate: 0 0;
   }
 }
 .brand h2 {
@@ -278,8 +286,8 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 28px 28px 22px;
+  gap: 12px;
+  padding: 24px 26px 18px;
   border: 1px solid rgba(255, 107, 0, 0.35);
   border-radius: 24px;
   background:
@@ -295,12 +303,7 @@
 .wordmark {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  color: var(--o-ink-strong);
+  margin: -6px 0 -4px -6px;
 }
 .title {
   margin: 6px 0 0;
@@ -547,6 +550,216 @@
   color: var(--o-ok);
 }
 
+/* ── sign in / create the AakaarIO account, inside the card ── */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--o-line-strong);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.tab {
+  height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--o-muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tab[aria-selected='true'] {
+  background: rgba(255, 107, 0, 0.16);
+  color: var(--o-ink-strong);
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 0, 0.4);
+}
+.google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 42px;
+  border: 1px solid var(--o-line-strong);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  color: var(--o-ink-strong);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.google:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--o-subtle);
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--o-line-strong);
+}
+.group {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.group label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--o-ink-strong);
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--o-line-strong);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--o-subtle);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field:focus-within {
+  border-color: rgba(255, 107, 0, 0.7);
+  box-shadow: 0 0 0 4px rgba(255, 107, 0, 0.12);
+  color: var(--o-accent-light);
+}
+.field[data-invalid] {
+  border-color: rgba(255, 99, 105, 0.7);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--o-ink-strong);
+  font: inherit;
+  font-size: 14px;
+}
+.field input::placeholder {
+  color: var(--o-subtle);
+}
+.eye {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--o-muted);
+  cursor: pointer;
+}
+.eye:hover {
+  color: var(--o-ink-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: -3px;
+}
+.meter > div {
+  display: grid;
+  flex: 0 0 120px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+}
+.meter > div span {
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.meter span[data-on='weak'] {
+  background: #ff6369;
+}
+.meter span[data-on='medium'] {
+  background: #ffb547;
+}
+.meter span[data-on='strong'] {
+  background: var(--o-accent);
+}
+.meter span[data-on='great'] {
+  background: var(--o-ok);
+}
+.meter small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--o-subtle);
+}
+.terms {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--o-muted);
+  cursor: pointer;
+}
+.terms input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--o-accent);
+  cursor: pointer;
+}
+.terms[data-invalid] {
+  color: #ff8a8f;
+}
+.inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-accent-light);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inline:hover,
+.alt a:hover {
+  text-decoration: underline;
+}
+.tab:focus-visible,
+.google:focus-visible,
+.eye:focus-visible,
+.inline:focus-visible,
+.primary:focus-visible,
+.ghost:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--o-accent);
+  outline-offset: 2px;
+}
+
 /* ── 3. setup ── */
 .progress {
   height: 4px;
@@ -639,7 +852,7 @@
   .layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding: 20px 16px 40px;
+    padding: 8px 16px 16px;
     justify-items: center;
   }
   .brand {
@@ -647,14 +860,17 @@
   }
   .card {
     width: min(460px, 100%);
-    padding: 24px 18px 18px;
+    padding: 22px 18px 16px;
   }
-  .splashName {
-    font-size: 32px;
+  .pair {
+    grid-template-columns: 1fr;
+  }
+  .splashLogo {
+    width: min(360px, 86vw);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mark[data-spin] .ring,
+  .splashLogo,
   .halo,
   .bar::after,
   .spin,

@@ -12,6 +12,7 @@ import { Check, Minus, Plus } from 'lucide-react';
 import { inr, num, payOrder, pricingApi } from '@/lib/pricing';
 import a$ from './addons.module.css';
 import s from '../pricing.module.css';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 const PRESETS = [500, 1000, 2500, 5000];
 
@@ -63,6 +64,7 @@ export default function CreditTopup({ book, signedIn }) {
     };
   }, [qty, rate, valid]);
 
+  const single = useSingleFlight();
   const buy = async () => {
     setPay({ busy: true, error: null, done: null });
     try {
@@ -165,7 +167,7 @@ export default function CreditTopup({ book, signedIn }) {
           </p>
         )}
         {st.payments ? (
-          <button type="button" className={s.primary} disabled={!p || !valid || pay.busy} onClick={buy}>
+          <button type="button" className={s.primary} disabled={!p || !valid || pay.busy} onClick={(e) => single(buy, e)}>
             {pay.busy ? 'Opening secure payment…' : p && valid ? `Buy ${num(qty)} credits · ${inr(p.total_inr)}` : 'Buy credits'}
           </button>
         ) : (

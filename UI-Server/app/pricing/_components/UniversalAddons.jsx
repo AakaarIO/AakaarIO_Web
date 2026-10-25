@@ -17,6 +17,7 @@ import { Check, Minus, Plus, Search, ShoppingBag, X } from 'lucide-react';
 import { inr, payOrder, pricingApi } from '@/lib/pricing';
 import a$ from './addons.module.css';
 import s from '../pricing.module.css';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 const SORTS = [
   ['featured', 'Featured'],
@@ -35,7 +36,14 @@ function names(book, ids = [], joiner = 'and') {
 function availability(a, st, byId, book) {
   if (!st) return null;
   if (a.included_in?.includes(st.plan)) return { code: 'included', text: `Included in your ${st.plan_name} plan` };
-  if (!a.eligible?.includes(st.plan)) return { code: 'ineligible', text: `Needs ${names(book, a.eligible, 'or')} — you’re on ${st.plan_name}` };
+  // a workspace with ORION CRM may also buy ORION add-ons by its ORION plan (billing/checkout.py)
+  const orion = st.orion_crm && a.orion ? st.orion_plan : null;
+  const orionName = orion === 'orion_pro' ? 'ORION Pro' : 'ORION Basic';
+  if (orion && a.orion_included?.includes(orion)) return { code: 'included', text: `Included in ${orionName}` };
+  if (!a.eligible?.includes(st.plan) && !(orion && a.orion.includes(orion))) {
+    if (orion) return { code: 'ineligible', text: `For ${a.orion.map((x) => (x === 'orion_pro' ? 'ORION Pro' : 'ORION Basic')).join(' or ')} — your workspace is on ${orionName}` };
+    return { code: 'ineligible', text: `Needs ${names(book, a.eligible, 'or')} — you’re on ${st.plan_name}` };
+  }
   if (a.requires === 'ORION CRM' && !st.orion_crm) return { code: 'orion', text: 'Needs ORION CRM on your account first' };
   if (a.per_app) return null;
   if (st.active.some((x) => x.addon_id === a.id)) return { code: 'active', text: 'Active on your account' };
@@ -121,6 +129,12 @@ function AddonCard({ a, book, catLabel, line, st, byId, signedIn, onToggle, onCh
           {names(book, a.eligible)}
           {a.requires ? ` · needs ${a.requires}` : ''}
         </dd>
+        {a.orion?.length > 0 && (
+          <>
+            <dt>ORION</dt>
+            <dd>{a.orion.map((x) => (x === 'orion_pro' ? 'ORION Pro' : 'ORION Basic')).join(', ')} workspaces</dd>
+          </>
+        )}
         {a.included_in?.length > 0 && (
           <>
             <dt>Included in</dt>
@@ -216,6 +230,36 @@ export default function UniversalAddons({ book, signedIn, onRequest, onConfigure
     return () => clearTimeout(t);
   }, [signedIn, loadStatus]);
 
+  // A cart handed over in the link — ORION's add-ons page sends /pricing?cart=nova_pro:1,wf_10:2#addons.
+  // Only add-ons that can go in a cart are taken (no quotes, no per-app tiers); the server re-checks all of it.
+  const [handedOver, setHandedOver] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const url = new URL(window.location.href);
+      const raw = url.searchParams.get('cart');
+      if (!raw) return;
+      const next = {};
+      const groups = {};
+      for (const part of raw.split(',')) {
+        const [id, q] = part.split(':');
+        const a = byId[id];
+        if (!a || a.billing === 'quote' || a.per_app) continue;
+        if (a.tier_group) {
+          if (groups[a.tier_group]) continue;
+          groups[a.tier_group] = id;
+        }
+        next[id] = { quantity: Math.min(a.max_qty || 1, Math.max(1, parseInt(q, 10) || 1)), app_ids: [] };
+      }
+      url.searchParams.delete('cart');
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      if (Object.keys(next).length) {
+        setCart(next);
+        setHandedOver(Object.keys(next).length);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [byId]);
+
   const items = useMemo(() => Object.entries(cart).map(([addon_id, l]) => ({ addon_id, quantity: l.quantity, app_ids: l.app_ids })), [cart]);
   const cartKey = JSON.stringify(items);
 
@@ -292,6 +336,7 @@ export default function UniversalAddons({ book, signedIn, onRequest, onConfigure
   const estimate = items.reduce((sum, l) => sum + byId[l.addon_id].price_inr * (byId[l.addon_id].per_app ? l.app_ids.length : l.quantity), 0);
   const cartNames = items.map((l) => byId[l.addon_id].name);
 
+  const single = useSingleFlight();
   const checkout = async () => {
     setPay({ busy: true, error: null, done: null });
     try {
@@ -375,6 +420,11 @@ export default function UniversalAddons({ book, signedIn, onRequest, onConfigure
         </div>
 
         <aside className={a$.cart} aria-labelledby="cart-title">
+          {handedOver > 0 && (
+            <p className={a$.handover} role="status">
+              {handedOver === 1 ? 'Your ORION add-on is' : `Your ${handedOver} ORION add-ons are`} in the cart — review and pay below.
+            </p>
+          )}
           <h3 id="cart-title">
             <ShoppingBag size={16} aria-hidden="true" /> Your add-ons
           </h3>
@@ -450,7 +500,7 @@ export default function UniversalAddons({ book, signedIn, onRequest, onConfigure
                       Request these add-ons
                     </button>
                   ) : (
-                    <button type="button" className={s.primary} disabled={!p || pay.busy} onClick={checkout}>
+                    <button type="button" className={s.primary} disabled={!p || pay.busy} onClick={(e) => single(checkout, e)}>
                       {pay.busy ? 'Opening secure payment…' : p ? `Pay ${inr(p.total_inr)}` : checking ? 'Checking prices…' : 'Pay'}
                     </button>
                   )}

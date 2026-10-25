@@ -28,6 +28,7 @@ import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import s from './maintenance.module.css';
 import ECommerceAlerts from './_components/Commerce';
+import InviteBanner from './_components/InviteBanner';
 import ComponentRail from './_components/ComponentRail';
 import MonitoringComponentRegistry from './_components/Components';
 import FixCenter from './_components/FixCenter';
@@ -105,12 +106,16 @@ export default function MaintenancePage() {
   const [intent, setIntent] = useState(null); // add / configure from the right panel
   const [version, setVersion] = useState(0); // bumps when components change (keeps both panels in step)
 
+  const [invites, setInvites] = useState([]); // invitations waiting for an email confirmation
+
   const loadPortfolio = useCallback(async () => {
     try {
       const r = await mio.portfolio();
-      setProjects(r.projects);
+      const joined = r.projects.filter((p) => !p.invitation);
+      setProjects(joined);
+      setInvites(r.projects.filter((p) => p.invitation));
       setFatal(null);
-      return r.projects;
+      return joined;
     } catch (e) {
       if (['SIGNED_OUT', 'OFFLINE', 'NOT_INSTALLED'].includes(e.code)) setFatal(e);
       setProjects((p) => p || []);
@@ -293,6 +298,13 @@ export default function MaintenancePage() {
                 <span>{actionError.message}</span>
                 <button type="button" className={s.linkBtn} onClick={() => setActionError(null)}>Dismiss</button>
               </div>
+            )}
+            {!fatal && (
+              <InviteBanner invites={invites} onJoined={async () => {
+                const first = invites[0]?.id;
+                const list = await loadPortfolio();
+                if (first && list?.some((p) => p.id === first)) setSelected(first);
+              }} />
             )}
             {fatal ? (
               <section className={s.fatal}>

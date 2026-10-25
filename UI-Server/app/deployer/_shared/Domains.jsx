@@ -381,6 +381,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
   const [host, setHost] = useState('');
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
+  const [takeover, setTakeover] = useState(null); // TXT record proving a domain held by another account is yours
   const [checking, setChecking] = useState({});
   const [tab, setTab] = useState('connect');
   const [guide, setGuide] = useState(false);
@@ -437,6 +438,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
     if (!value) return;
     setAdding(true);
     setError('');
+    setTakeover(null);
     try {
       const d = await api.addDomain(projectId, value, 'production');
       setDomains((list) => (list.some((x) => x.id === d.id) ? list : [...list, d]));
@@ -444,6 +446,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
       setTab('connect');
     } catch (err) {
       setError(err.message);
+      if (err.extra?.takeover) setTakeover({ host: value, ...err.extra.takeover });
     } finally {
       setAdding(false);
     }
@@ -536,6 +539,16 @@ https:// {
             <p className={u.lastError} role="alert">
               <AlertTriangle size={12} aria-hidden="true" /> {error}
             </p>
+          )}
+          {takeover && (
+            <table className={u.records} aria-label={`Record proving ${takeover.host} is yours`}>
+              <thead>
+                <tr><th>Type</th><th>Name</th><th>Value</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>{takeover.type}</td><td><code>{takeover.name}</code></td><td><code>{takeover.value}</code></td></tr>
+              </tbody>
+            </table>
           )}
           {loading ? (
             <DotGridLines lines={2} label="Loading domains…" />

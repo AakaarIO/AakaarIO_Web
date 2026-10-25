@@ -118,6 +118,9 @@ def portfolio(user: dict) -> list[dict]:
 
     out = []
     for pr in list_projects(user):
+        if pr.get("invitation"):  # not accepted yet: name and role only, no health
+            out.append(pr)
+            continue
         with session() as s:
             p = s.get(MaintProject, pr["id"])
             comps = s.exec(select(MaintComponent).where(MaintComponent.project_id == p.id)).all()

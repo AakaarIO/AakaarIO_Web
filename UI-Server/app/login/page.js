@@ -27,6 +27,7 @@ import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 // Why a Google sign-in bounced back here (the API sets ?error=<code>).
 const OAUTH_ERRORS = {
@@ -176,6 +177,7 @@ export default function LoginPage() {
     });
   };
 
+  const single = useSingleFlight(); // repeat clicks while signing in are ignored
   const handleSignIn = async (e) => {
     e.preventDefault();
     setError('');
@@ -297,7 +299,7 @@ export default function LoginPage() {
               <span>OR</span>
             </div>
 
-            <form className={styles.form} onSubmit={handleSignIn} noValidate>
+            <form className={styles.form} onSubmit={(e) => single(handleSignIn, e)} noValidate>
               <label className={styles.label} htmlFor="login-email">
                 Email
               </label>

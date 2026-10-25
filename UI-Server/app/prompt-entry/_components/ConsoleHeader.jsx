@@ -253,19 +253,7 @@ function OrionButton({ pathname }) {
   );
 }
 
-// The Orion logo: an orange planet with a white ring.
+// The ORION mark (public/orion/, made from the brand artwork).
 function PlanetMark() {
-  return (
-    <svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
-      <defs>
-        <linearGradient id="orbPlanet" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffb347" />
-          <stop offset="1" stopColor="#ff6b00" />
-        </linearGradient>
-      </defs>
-      <circle cx="24" cy="24" r="12.5" fill="none" stroke="url(#orbPlanet)" strokeWidth="3.4" />
-      <path d="M6.5 33.5c-2.6-3.4 6.4-10.9 17.6-15.7 10.6-4.6 19-5.6 17.6-1.9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M41.7 15.9c1.5 3.6-7.4 10.9-18.2 15.3C13 35.4 6 35.7 6.5 33.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
-    </svg>
-  );
+  return <img className={styles.navOrbMark} src="/orion/orion-mark-192.webp" alt="" width={36} height={36} decoding="async" draggable={false} />;
 }

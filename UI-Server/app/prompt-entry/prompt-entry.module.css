@@ -3662,8 +3662,12 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: transform var(--dur-base) var(--ease-out-quart), box-shadow var(--dur-base) var(--ease-out-quart);
 }
-.navOrb svg {
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+.navOrbMark {
+  display: block;
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.35));
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
 }
 .navOrb:hover {
   transform: scale(1.05);
@@ -3682,8 +3686,9 @@
   outline: 2px solid rgba(var(--accent-rgb), 0.7);
   outline-offset: 3px;
 }
-.navOrb:hover svg {
-  transform: rotate(-18deg);
+.navOrb:hover .navOrbMark {
+  transform: rotate(-14deg) scale(1.05);
+  filter: drop-shadow(0 0 10px rgba(255, 107, 0, 0.6));
 }
 @media (max-width: 900px) {
   .pillLink {

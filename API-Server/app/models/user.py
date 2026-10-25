@@ -17,6 +17,11 @@ class User(SQLModel, table=True):
     twoFA_secret: str|None = Field(default=000000, max_length=32, nullable=True)
     is_2FA_enabled: bool = Field(default=True)
 
+    # True once the person proved they read this inbox (an emailed code, a
+    # password reset, or Google). Sign-up alone never sets it.
+    email_verified: bool = Field(default=False)
+    otp_attempts: int = Field(default=0)  # wrong guesses at the current emailed code
+
 
 class Token(SQLModel, table=True):
     uid: UUID = Field(primary_key=True, unique=True)

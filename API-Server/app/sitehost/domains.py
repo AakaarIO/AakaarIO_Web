@@ -28,12 +28,15 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import ipaddress
 import re
 import threading
 import time
 from typing import Callable, Optional
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.sitehost.models import CustomDomain, DeployTarget, DomainStatus, utcnow, iso
@@ -50,9 +53,9 @@ TWO_PART_SUFFIXES = {
 
 
 class DomainError(Exception):
-    def __init__(self, code: str, message: str, status: int = 400):
+    def __init__(self, code: str, message: str, status: int = 400, extra: Optional[dict] = None):
         super().__init__(message)
-        self.code, self.message, self.status = code, message, status
+        self.code, self.message, self.status, self.extra = code, message, status, extra or {}
 
 
 # ── host names ───────────────────────────────────────────────────────────────
@@ -186,6 +189,32 @@ def list_domains(owner: str, project_id: str) -> list[dict]:
     return out
 
 
+def takeover_token(owner: str, project_id: str, host: str) -> str:
+    """The TXT value that proves `owner` controls `host`'s DNS — stable per
+    account + project + host, unguessable without the server's key."""
+    from app.core.config import SECRET_KEY
+
+    return hmac.new(f"takeover:{SECRET_KEY}".encode(), f"{owner}|{project_id}|{host}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def _proves(host: str, token: str) -> bool:
+    try:
+        txts = lookup(f"{VERIFY_PREFIX}.{host}", "TXT")
+    except DnsUnavailable:
+        return False
+    return f"aakaar-verify={token}" in [t.strip().strip('"') for t in txts]
+
+
+def _taken(owner: str, project_id: str, host: str) -> DomainError:
+    token = takeover_token(owner, project_id, host)
+    return DomainError(
+        "DOMAIN_TAKEN",
+        f"{host} is connected to another project. If it's yours, add this TXT record to its DNS and add the domain again — "
+        "the DNS owner always wins.", 409,
+        {"takeover": {"type": "TXT", "name": f"{VERIFY_PREFIX}.{host}", "value": f"aakaar-verify={token}"}},
+    )
+
+
 def add_domain(owner: str, project_id: str, hostname: str, env: str = "production") -> tuple[dict, bool]:
     host = validate(hostname)
     with _session() as s:
@@ -196,15 +225,45 @@ def add_domain(owner: str, project_id: str, hostname: str, env: str = "productio
         if existing:
             if existing.owner_uid == owner and existing.project_id == project_id:
                 return public(existing, _target(s, owner, project_id, existing.env)), False
-            raise DomainError("DOMAIN_TAKEN", f"{host} is already connected to another project.", 409)
+            # Held by someone else. Whoever controls the domain's DNS decides:
+            # a claim — even a verified one — moves to an account that publishes
+            # its own takeover record; without it, nothing changes (BUG-025).
+            token = takeover_token(owner, project_id, host)
+            if not _proves(host, token):
+                raise _taken(owner, project_id, host)
+            previous = (existing.owner_uid, existing.project_id)
+            existing.owner_uid, existing.project_id, existing.env, existing.token = owner, project_id, env, token
+            existing.ownership_ok, existing.status, existing.verified_at = True, DomainStatus.ACTIVE.value, utcnow()
+            existing.routing_ok, existing.last_error, existing.last_checked_at = _points_here(host, target), None, utcnow()
+            s.add(existing)
+            s.commit()
+            s.refresh(existing)
+            invalidate()
+            _audit_takeover(host, previous, (owner, project_id))
+            return public(existing, target), True
         count = len(s.exec(select(CustomDomain.id).where(CustomDomain.owner_uid == owner, CustomDomain.project_id == project_id)).all())
         if count >= MAX_DOMAINS_PER_PROJECT:
             raise DomainError("TOO_MANY_DOMAINS", f"A project can have up to {MAX_DOMAINS_PER_PROJECT} domains.", 409)
         dom = CustomDomain(owner_uid=owner, project_id=project_id, env=env, hostname=host)
         s.add(dom)
-        s.commit()
+        try:
+            s.commit()
+        except IntegrityError:
+            # Another request claimed the same host a moment ago (BUG-024).
+            s.rollback()
+            raise _taken(owner, project_id, host) from None
         s.refresh(dom)
         return public(dom, target), True
+
+
+def _audit_takeover(host: str, previous: tuple[str, str], now: tuple[str, str]) -> None:
+    try:
+        from app.services.audit_service import AuditService
+
+        AuditService(ctx.engine).log("SITEHOST_DOMAIN_TAKEOVER", project_id=now[1], actor_type="USER",
+                                     payload={"host": host, "from_owner": previous[0], "from_project": previous[1], "to_owner": now[0], "to_project": now[1]})
+    except Exception:  # noqa: BLE001 — auditing must never undo the (committed) move
+        pass
 
 
 def _owned(s: Session, owner: str, domain_id: str) -> CustomDomain:

@@ -30,6 +30,7 @@ import time
 from datetime import timedelta
 from typing import Optional
 
+from sqlalchemy import update
 from sqlmodel import select
 
 from app.maintenance.models import MaintComponent, MaintIncident, MaintProject, MaintRepair, iso, utcnow
@@ -183,6 +184,19 @@ def _set(repair_id: str, **fields) -> MaintRepair:
         return MaintRepair.model_validate(r.model_dump())
 
 
+def _transition(repair_id: str, frm: tuple[str, ...], **fields) -> MaintRepair:
+    """Move a repair on only if it's still in one of `frm` — one atomic UPDATE,
+    so two people approving / executing at the same moment can't both win
+    (BUG-021). The loser gets a 409."""
+    with session() as s:
+        res = s.exec(update(MaintRepair).where(MaintRepair.id == repair_id, MaintRepair.status.in_(frm)).values(**fields))  # type: ignore[attr-defined]
+        s.commit()
+        if res.rowcount != 1:
+            r = s.get(MaintRepair, repair_id)
+            raise MaintError("CONFLICT", f"This repair is already {r.status if r else 'gone'}.", 409)
+        return MaintRepair.model_validate(s.get(MaintRepair, repair_id).model_dump())
+
+
 def _incident_status(incident_id: Optional[str], status: str, text: str, actor: str = "system") -> None:
     if not incident_id:
         return
@@ -225,7 +239,7 @@ def approve(a, repair_id: str) -> dict:
         raise MaintError("FORBIDDEN", f"This repair needs {r.required_role} or higher.", 403)
     if r.status != "proposed":
         raise MaintError("CONFLICT", f"This repair is already {r.status}.", 409)
-    r = _set(repair_id, status="approved", approved_by=a.actor, approved_at=utcnow())
+    r = _transition(repair_id, ("proposed",), status="approved", approved_by=a.actor, approved_at=utcnow())
     log_activity(a.project.id, "repair", f"Approved: {r.title}", a.actor, repair_id=r.id)
     audit("MAINT_REPAIR_APPROVED", a.project.id, a.actor, repair_id=r.id, action=r.action, params=r.params)
     _incident_status(r.incident_id, "fix_in_progress", f"Approved by {a.actor}: {r.title}", a.actor)
@@ -237,7 +251,7 @@ def reject(a, repair_id: str, reason: str = "") -> dict:
     a.need("approve_repair" if r.requires_approval else "propose_repair")
     if r.status not in ("proposed", "approved"):
         raise MaintError("CONFLICT", f"This repair is already {r.status}.", 409)
-    r = _set(repair_id, status="rejected", finished_at=utcnow(), result={**(r.result or {}), "reason": (reason or "Rejected")[:300], "by": a.actor})
+    r = _transition(repair_id, ("proposed", "approved"), status="rejected", finished_at=utcnow(), result={**(r.result or {}), "reason": (reason or "Rejected")[:300], "by": a.actor})
     log_activity(a.project.id, "repair", f"Rejected: {r.title}" + (f" — {reason}" if reason else ""), a.actor, repair_id=r.id)
     if r.incident_id:
         with session() as s:
@@ -262,7 +276,7 @@ def execute(a, repair_id: str, approved: bool = False) -> dict:
     if r.action == "manual":
         raise MaintError("MANUAL", "Make the change yourself, then use “Mark done & verify”.", 409)
     executor = f"Bolt on behalf of {r.approved_by or a.actor}"  # actions run through Bolt's tool gate
-    r = _set(repair_id, status="executing", executed_by=executor)
+    r = _transition(repair_id, ("approved",) if r.requires_approval else ("proposed",), status="executing", executed_by=executor)
     log_activity(a.project.id, "repair", f"Executing: {r.title}", executor, repair_id=r.id)
     audit("MAINT_REPAIR_EXECUTE", a.project.id, a.actor, repair_id=r.id, action=r.action, params=r.params, executor=executor)
     _incident_status(r.incident_id, "fix_in_progress", f"Executing: {r.title}", executor)
@@ -279,7 +293,7 @@ def mark_done(a, repair_id: str) -> dict:
     r = _get(a.project.id, repair_id)
     if r.action != "manual" or r.status not in ("proposed", "failed"):
         raise MaintError("CONFLICT", "Only a pending manual fix can be marked done.", 409)
-    r = _set(repair_id, status="verifying", executed_by=a.actor)
+    r = _transition(repair_id, ("proposed", "failed"), status="verifying", executed_by=a.actor)
     log_activity(a.project.id, "repair", f"Marked done: {r.title} — verifying", a.actor, repair_id=r.id)
     _incident_status(r.incident_id, "verifying", f"{a.actor} applied a fix — verifying.", a.actor)
     if inline():
@@ -378,6 +392,17 @@ def _rollback(r: MaintRepair) -> None:
         project = MaintProject.model_validate(s.get(MaintProject, r.project_id).model_dump())
     target = r.params.get("deployment_id")
     from app.maintenance import crew_tools
+
+    # Only undo the release this was proposed against. If production has moved
+    # on since (say, a fix was shipped), rolling back now would undo that newer
+    # release instead (BUG-020) — stop and say so; nothing is changed.
+    meant = r.params.get("from")
+    if meant:
+        targets = site.list_targets(project.owner_uid, project.site_project_id)
+        live = next((t.get("active_deployment_id") for t in targets if t.get("env") == "production"), None)
+        if live != meant:
+            raise RuntimeError(f"Production has changed since this rollback was proposed (release {str(live or 'none')[:12]} is live now, not "
+                               f"{meant[:12]}) — nothing was rolled back. Re-check the incident before rolling back.")
 
     try:
         crew_tools.call("bolt", "rollback_release", project.owner_uid, target, project_id=project.id)

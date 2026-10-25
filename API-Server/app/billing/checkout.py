@@ -31,7 +31,7 @@ from sqlmodel import func, select
 from . import payments
 from . import pricebook as pb
 from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, UsageEvent, _now
-from .service import BillingError, account, session
+from .service import lock_user, BillingError, account, session
 
 log = logging.getLogger("aakaario.billing")
 
@@ -91,6 +91,15 @@ def _active(user_id: str) -> list[AddonSubscription]:
         return list(s.exec(select(AddonSubscription).where(AddonSubscription.user_id == user_id, AddonSubscription.status == "active")).all())
 
 
+# ORION only knows its own plans: Enterprise and Ecosystem include ORION at Pro
+# level; any other account with ORION CRM (Max + the contract add-on) is Basic.
+ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
+
+
+def orion_plan(plan_id: str) -> str:
+    return ORION_PLAN_FOR.get(plan_id, "orion_basic")
+
+
 def has_orion_crm(user_id: str, plan_id: str | None = None) -> bool:
     plan_id = plan_id or account(user_id).plan_id
     crm = next(f for f in pb.FEATURES if f["id"] == "crm")["values"][plan_id]["state"]
@@ -122,7 +131,16 @@ def _conflict(active: list[AddonSubscription], a: dict, app_ids: list[str] | Non
 def _eligible(a: dict, plan_id: str, user_id: str) -> None:
     if plan_id in a.get("included_in", []):
         raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {pb.PLANS[plan_id]['name']}.")
-    if plan_id not in a.get("eligible", []):
+    # A workspace with ORION CRM may also buy ORION add-ons by its ORION plan (ORION
+    # pricing sheet). That only adds to what the AakaarIO plan allows, never removes.
+    op = orion_plan(plan_id) if a.get("orion") and has_orion_crm(user_id, plan_id) else None
+    orion_name = "ORION Pro" if op == "orion_pro" else "ORION Basic"
+    if op and op in a.get("orion_included", []):
+        raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {orion_name}.")
+    if plan_id not in a.get("eligible", []) and not (op and op in a["orion"]):
+        if op:
+            need = " or ".join("ORION Pro" if x == "orion_pro" else "ORION Basic" for x in a["orion"])
+            raise BillingError("NOT_ELIGIBLE", f"{a['name']} is for {need} — your workspace is on {orion_name}.", 403)
         raise BillingError("NOT_ELIGIBLE", f"{a['name']} is available on {_plan_names(a['eligible'])} — you're on {pb.PLANS[plan_id]['name']}.", 403)
     if a.get("requires") == "ORION CRM" and not has_orion_crm(user_id, plan_id):
         raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. ORION CRM is added to Max by our team — request it first.", 403)
@@ -237,26 +255,57 @@ def _checkout_payload(o: BillingOrder) -> dict:
             "amount_paise": o.total_paise, "description": ", ".join(x["name"] for x in o.lines)[:250]}
 
 
+def _await_provider_order(order_id: int, wait_s: float = 8.0) -> dict | None:
+    """Another request for the same cart is opening its provider order — wait for it."""
+    import time
+
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end:
+        with session() as s:
+            o = s.get(BillingOrder, order_id)
+        if o.provider_order_id and o.status == "created":
+            return _checkout_payload(o)
+        if o.status != "created":
+            return None
+        time.sleep(0.05)
+    return None
+
+
 def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dict:
+    """One pending order per cart, however many times Pay is pressed: the pending-
+    order check and the insert run under the user's lock, so concurrent clicks
+    (tabs, devices, retries) all get the same order. The provider call happens
+    after the lock is released."""
     if not payments.configured():
         raise BillingError("PAYMENTS_NOT_CONFIGURED", "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up.", 503)
     key = _cart_key(kind, lines)
     ids = {x.get("addon_id") or x.get("subscription_id") for x in lines}
-    with session() as s:
-        pending = s.exec(select(BillingOrder).where(BillingOrder.user_id == user_id, BillingOrder.status == "created")).all()
-    for o in pending:
-        if o.cart_key == key and o.provider_order_id:
-            return _checkout_payload(o)  # the same cart — reuse its order rather than open a second
-        if o.kind == kind and ids & {x.get("addon_id") or x.get("subscription_id") for x in o.lines}:
-            raise BillingError("ORDER_PENDING", f"Order #{o.id} for some of these is still awaiting payment. Finish it, or wait {POLICY['pending_order_minutes']} minutes.", 409)
     subtotal = sum(x["amount_paise"] for x in lines)
     gst = _gst(subtotal)
     order = BillingOrder(user_id=user_id, kind=kind, lines=lines, cart_key=key, subtotal_paise=subtotal, gst_paise=gst, total_paise=subtotal + gst,
                          plan_id=plan_id, price_book_version=pb.VERSION)
+    same = None
     with session() as s:
-        s.add(order)
-        s.commit()
-        s.refresh(order)
+        lock_user(s, user_id)
+        pending = s.exec(select(BillingOrder).where(BillingOrder.user_id == user_id, BillingOrder.status == "created")).all()
+        for o in pending:
+            if o.cart_key == key:
+                same = o.id  # the same cart — reuse its order rather than open a second
+                break
+            if o.kind == kind and ids & {x.get("addon_id") or x.get("subscription_id") for x in o.lines}:
+                s.rollback()
+                raise BillingError("ORDER_PENDING", f"Order #{o.id} for some of these is still awaiting payment. Finish it, or wait {POLICY['pending_order_minutes']} minutes.", 409)
+        if same is None:
+            s.add(order)
+            s.commit()
+            s.refresh(order)
+        else:
+            s.rollback()
+    if same is not None:
+        payload = _await_provider_order(same)
+        if payload:
+            return payload
+        raise BillingError("ORDER_PENDING", "This order is still being prepared — try again in a moment.", 409)
     try:
         rz = payments.create_order(order.total_paise, f"aakaar-{order.id}", {"order": str(order.id), "user": user_id, "kind": kind})
     except payments.ProviderError as e:
@@ -362,7 +411,12 @@ def webhook(body: bytes, signature: str) -> dict:
 
     if not payments.verify_webhook_signature(body, signature):
         raise BillingError("BAD_SIGNATURE", "Webhook signature invalid.", 400)
-    data = json.loads(body)
+    try:
+        data = json.loads(body)
+        if not isinstance(data, dict):
+            raise ValueError("not an object")
+    except ValueError as e:
+        raise BillingError("BAD_PAYLOAD", "Webhook body isn't a JSON object.", 400) from e
     event = data.get("event", "")
     payment = (((data.get("payload") or {}).get("payment") or {}).get("entity")) or {}
     with session() as s:
@@ -603,7 +657,7 @@ def status(user_id: str) -> dict:
     active = _active(user_id)
     plan = pb.PLANS[acc.plan_id]
     return {
-        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id),
+        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id), "orion_plan": orion_plan(acc.plan_id),
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
         "payments": payments.configured(),

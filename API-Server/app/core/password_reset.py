@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from passlib.hash import pbkdf2_sha256 as secure_password
 from sqlmodel import Session, select
 
+from app.core import dblock
 from app.core.config import SECRET_KEY
 from app.models.user import PasswordReset, User
 
@@ -76,9 +77,12 @@ def request(session: Session, email: str, send) -> dict:
         _mac(_norm(email), "000000")  # comparable work for unknown emails
         return out
     key = _norm(user.email)
+    # one request at a time per email: rapid clicks / two tabs can't both pass the cooldown
+    dblock.lock(session, f"pwreset:{key}", PasswordReset.__tablename__)
     now = datetime.now()
     latest = session.exec(select(PasswordReset).where(PasswordReset.email == key).order_by(PasswordReset.created_at.desc())).first()  # type: ignore[attr-defined]
     if latest and not latest.cancelled and latest.used_at is None and now - latest.created_at < RESEND_AFTER:
+        session.rollback()  # release the lock
         return out  # cooldown — the earlier code is still valid
     for old in session.exec(select(PasswordReset).where(PasswordReset.email == key, PasswordReset.used_at.is_(None), PasswordReset.cancelled == False)).all():  # type: ignore[union-attr]  # noqa: E712
         old.cancelled = True
@@ -140,6 +144,7 @@ def reset(session: Session, token: str, password: str) -> dict:
     if secure_password.verify(password, user.password):
         raise PasswordError("SAME_PASSWORD", "That's your current password — choose a new one.", 422)
     user.password = secure_password.hash(password)
+    user.email_verified = True  # the reset code went to this inbox
     r.used_at = datetime.now()
     session.add(user)
     session.add(r)

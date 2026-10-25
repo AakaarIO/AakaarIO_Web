@@ -44,6 +44,8 @@ _db_path = database_file_path()
 if _db_path:
     makedirs(dirname(_db_path) or '.', exist_ok=True)
 SQLModel.metadata.create_all(engine)
+from app.models import migrate_user_columns
+migrate_user_columns(engine)
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
 

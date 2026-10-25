@@ -11,6 +11,7 @@
 # so a room survives everyone disconnecting and a newcomer still sees it.
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -21,6 +22,13 @@ from app.models import engine
 from app.models.canvas_room import CanvasRoom
 
 from . import canvasAPI
+
+# Limits on the share-link room (QA: an unlimited room let anyone with a link
+# store multi-megabyte canvases and pile in unbounded peers).
+PROJECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")  # UUIDs and p-<time>-<rand> fallbacks
+MAX_CANVAS_BYTES = 2_000_000
+MAX_MESSAGE_BYTES = MAX_CANVAS_BYTES + 64_000
+MAX_ROOM_CLIENTS = 25
 
 PALETTE = ["#F97316", "#22D3EE", "#A78BFA", "#F472B6", "#34D399", "#FBBF24", "#60A5FA", "#FB7185"]
 
@@ -95,6 +103,8 @@ def _save(project_id: str, payload: dict, name: Optional[str] = None):
 
 @canvasAPI.get("/{project_id}")
 def get_canvas(project_id: str):
+    if not PROJECT_ID.fullmatch(project_id):
+        raise HTTPException(status_code=400, detail="Not a valid project id")
     payload = _load(project_id)
     if payload is None:
         raise HTTPException(status_code=404, detail="No shared canvas for this project id yet")
@@ -105,6 +115,12 @@ def get_canvas(project_id: str):
 async def canvas_room_ws(websocket: WebSocket, project_id: str):
     if not _origin_allowed(websocket.headers.get("origin")):
         await websocket.close(code=4403)
+        return
+    if not PROJECT_ID.fullmatch(project_id):
+        await websocket.close(code=4400)
+        return
+    if len(_rooms.get(project_id, Room()).clients) >= MAX_ROOM_CLIENTS:
+        await websocket.close(code=4429)  # room full
         return
 
     await websocket.accept()
@@ -126,10 +142,15 @@ async def canvas_room_ws(websocket: WebSocket, project_id: str):
     try:
         while True:
             raw = await websocket.receive_text()
+            if len(raw) > MAX_MESSAGE_BYTES:
+                await websocket.send_text(json.dumps({"type": "error", "code": "too_large", "limit": MAX_CANVAS_BYTES}))
+                continue
             try:
                 msg = json.loads(raw)
             except ValueError:
                 continue
+            if not isinstance(msg, dict):
+                continue  # only objects are messages; anything else is ignored, not fatal
             kind = msg.get("type")
 
             if kind == "cursor":
@@ -151,7 +172,9 @@ async def canvas_room_ws(websocket: WebSocket, project_id: str):
 
             elif kind == "canvas":
                 payload = msg.get("canvas")
-                if isinstance(payload, dict):
+                if isinstance(payload, dict) and len(json.dumps(payload)) > MAX_CANVAS_BYTES:
+                    await websocket.send_text(json.dumps({"type": "error", "code": "too_large", "limit": MAX_CANVAS_BYTES}))
+                elif isinstance(payload, dict):
                     _save(project_id, payload, msg.get("name"))
                     await room.broadcast(websocket, {"type": "canvas", "id": cid, "canvas": payload})
     except WebSocketDisconnect:

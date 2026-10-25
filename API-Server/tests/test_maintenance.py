@@ -51,6 +51,15 @@ class World:
         ctx.asgi_app = self.app
         self.c = TestClient(self.app)
         self.users = {n: {"uid": str(uuid4()), "email": f"{n}@example.com"} for n in ("alice", "bob", "carol", "dave")}
+        # Real accounts behind the tokens, with proven emails: accepting an
+        # invitation requires one (BUG-015).
+        from uuid import UUID
+
+        from app.models.user import User
+        with Session(ctx.engine) as s:
+            for n, u in self.users.items():
+                s.add(User(uid=UUID(u["uid"]), fullname=n.title(), email=u["email"], password="x" * 60, email_verified=True))
+            s.commit()
 
     def auth(self, who="alice"):
         u = self.users[who]

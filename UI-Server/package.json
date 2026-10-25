@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 8080",
     "lint": "next lint",
-    "test:editor": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/editor/_engine/__tests__/",
+    "test:editor": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"app/editor/_engine/__tests__/*.test.*\"",
     "test:discovery": "node --import ./app/prompt-entry/_components/__tests__/register.mjs --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"app/prompt-entry/_components/__tests__/*.test.mjs\"",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "prebuild": "npm run clean"
