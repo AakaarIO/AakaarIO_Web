@@ -13,11 +13,14 @@
 #   POST /checkout/credits/preview · /checkout/credits  the same for extra AI credits
 #   POST /checkout/verify                             confirm a Checkout.js payment (signature + provider fetch)
 #   POST /webhooks/razorpay                           provider callback (HMAC-verified, public)
+#   POST /checkout/stripe/confirm                     back from Stripe Checkout: settle the session (server re-fetches it)
+#   POST /webhooks/stripe                             Stripe events (signature-verified over the raw body, de-duplicated, public)
 #   GET  /me/addons · /me/orders · /me/usage · /me/billing-events
 #   POST /me/addons/{id}/cancel · /resume · /renew · /quantity
 
 from __future__ import annotations
 
+import logging
 from typing import Literal, Optional
 
 from fastapi import APIRouter, FastAPI, Request
@@ -104,6 +107,10 @@ class CreditsIn(BaseModel):
     credits: int = Field(ge=1, le=10_000_000)
 
 
+class StripeConfirmIn(BaseModel):
+    session_id: str = Field(min_length=8, max_length=255, pattern=r"^cs_(test|live)_[A-Za-z0-9]+$")
+
+
 class VerifyIn(BaseModel):
     order_id: int
     razorpay_order_id: str = Field(max_length=64)
@@ -157,6 +164,18 @@ def verify_payment(request: Request, body: VerifyIn, user: CurrentUser):
 @pricingAPI.post("/webhooks/razorpay")
 async def razorpay_webhook(request: Request):
     return checkout.webhook(await request.body(), request.headers.get("x-razorpay-signature", ""))
+
+
+@pricingAPI.post("/checkout/stripe/confirm")
+@limiter.limit("30/minute")
+def stripe_confirm(request: Request, body: StripeConfirmIn, user: CurrentUser):
+    return checkout.confirm_stripe(_uid(user), body.session_id)
+
+
+@pricingAPI.post("/webhooks/stripe")
+async def stripe_webhook(request: Request):
+    # the raw bytes: the signature covers the exact body, so it must not be parsed first
+    return checkout.stripe_webhook(await request.body(), request.headers.get("stripe-signature", ""))
 
 
 @pricingAPI.get("/me/addons")
@@ -214,9 +233,9 @@ def install(app: FastAPI) -> None:
         from app.models import engine
 
         SQLModel.metadata.create_all(engine)  # billing_* / pricing_inquiries on existing databases
+        for change in _billing_tables.migrate(engine):
+            logging.getLogger("aakaario.billing").info("billing schema: %s", change)
     except Exception:  # noqa: BLE001 — billing tables must never stop the API from starting
-        import logging
-
         logging.getLogger("aakaario.billing").exception("billing tables not created")
 
 

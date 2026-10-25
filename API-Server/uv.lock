@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.13"
 
 [[package]]
@@ -27,6 +27,7 @@ dependencies = [
     { name = "slowapi" },
     { name = "sqlmodel" },
     { name = "starlette-session" },
+    { name = "stripe" },
     { name = "uvicorn" },
 ]
 
@@ -52,6 +53,7 @@ requires-dist = [
     { name = "slowapi", specifier = ">=0.1.9" },
     { name = "sqlmodel", specifier = ">=0.0.27" },
     { name = "starlette-session", specifier = ">=0.4.3" },
+    { name = "stripe", specifier = "==16.0.0" },
     { name = "uvicorn", specifier = ">=0.38.0" },
 ]
 
@@ -1064,6 +1066,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0a/76/e973d473cfabcce37d8bc3832de51f0b22dd29d49d41ce58ec6e7daadc9b/starlette_session-0.4.3.tar.gz", hash = "sha256:5b50a1c91a2ca1cf594574c0b386eea5dbed140dcb397ee73f0c43956bd2bfcc", size = 6105, upload-time = "2022-10-29T14:32:48.497Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/45/fd/eaff58a14a6b7a2dccd4ec6c82883bde5fcd9b256065c9e24423b8f33a12/starlette_session-0.4.3-py3-none-any.whl", hash = "sha256:bfc2559ec0fec566b44865f20d1c4262b1132de867a936abe8771cf139cbbe0b", size = 6473, upload-time = "2022-10-29T14:32:46.981Z" },
+]
+
+[[package]]
+name = "stripe"
+version = "16.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "requests" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0b/a7/4a8546b293a09f39a2b55ca8a11539ae9654126df59065868c5d3993f0dd/stripe-16.0.0.tar.gz", hash = "sha256:5016068d54aebb43e61b3c377ef45bede4e0b4eb1817d7a12af81630c55a23d2", size = 1665584, upload-time = "2026-10-01T00:42:03.388Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b5/de/5141ae3990862cc3d61a1cdd4acff72bcb587afb7b4d31c52eaddbb6bc8f/stripe-16.0.0-py3-none-any.whl", hash = "sha256:6a401baf2fc19c59ccb59005e674f8da8fa256e8db319ad8c50292f4cddf8c26", size = 2543794, upload-time = "2026-10-01T00:42:01.65Z" },
 ]
 
 [[package]]

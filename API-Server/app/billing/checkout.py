@@ -4,7 +4,10 @@ The flow:
   1. cart → `preview()`        validated and priced on the server
   2.      → `create_*_order()` a billing_orders row plus a Razorpay order
   3. browser pays (Checkout.js) → `verify()`, or Razorpay's webhook → `webhook()`
-  4. both end in `_fulfil()`, which moves the order to `paid` once, and only
+     With PAYMENT_PROVIDER=stripe the order gets a hosted Stripe Checkout
+     Session instead; Stripe's webhook → `stripe_webhook()`, the return page →
+     `confirm_stripe()`. Both re-fetch the session from Stripe before granting.
+  4. all of them end in `_fulfil()`, which moves the order to `paid` once, and only
      after the payment's signature, status, amount and currency are checked.
      Only then are subscriptions activated or credits granted.
 
@@ -23,14 +26,16 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 from datetime import timedelta
 
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 
-from . import payments
+from . import payments, stripe_provider
 from . import pricebook as pb
-from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, UsageEvent, _now
+from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, ProviderEvent, UsageEvent, _now
 from .service import BillingError, account, session
 
 log = logging.getLogger("aakaario.billing")
@@ -39,6 +44,18 @@ ADDON = {a["id"]: a for a in pb.ADDONS}
 POLICY = pb.ADDON_POLICY
 PERIOD = timedelta(days=POLICY["period_days"])
 CONTRACT_ONLY = {"orion_crm": "ORION CRM"}  # granted by contract, never sold on this page
+NOT_CONFIGURED = "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up."
+
+
+def provider() -> str:
+    """Who takes payment for new orders: PAYMENT_PROVIDER=razorpay (default) | stripe."""
+    return "stripe" if (os.getenv("PAYMENT_PROVIDER") or "").strip().lower() == "stripe" else "razorpay"
+
+
+def payments_on() -> bool:
+    if provider() == "stripe":
+        return stripe_provider.mode_problem() is None
+    return payments.configured()
 
 
 def _plan_names(ids: list[str]) -> str:
@@ -232,31 +249,77 @@ def _cart_key(kind: str, lines: list[dict]) -> str:
     return kind + ":" + hashlib.sha256("|".join(parts).encode()).hexdigest()[:40]
 
 
-def _checkout_payload(o: BillingOrder) -> dict:
-    return {**order_dict(o), "key_id": payments.key_id(), "provider_order_id": o.provider_order_id,
+def _checkout_payload(o: BillingOrder, checkout_url: str | None = None) -> dict:
+    """Razorpay: what Checkout.js needs. Stripe: only the hosted page's URL."""
+    base = {**order_dict(o), "provider": o.provider, "provider_order_id": o.provider_order_id,
             "amount_paise": o.total_paise, "description": ", ".join(x["name"] for x in o.lines)[:250]}
+    if o.provider == "stripe":
+        return {**base, "checkout_url": checkout_url}
+    return {**base, "key_id": payments.key_id()}
+
+
+def _mark(order_id: int, status: str, note: str) -> None:
+    """Move a still-unpaid order to failed/expired (never touches a paid one)."""
+    with session() as s:
+        s.execute(update(BillingOrder).where(BillingOrder.id == order_id, BillingOrder.status == "created").values(status=status, status_note=note[:240]))
+        s.commit()
+
+
+def _reuse_stripe(o: BillingOrder) -> dict | None:
+    """The same cart's Stripe order: its session if still open. A session that
+    was paid in the meantime is settled (never a second charge); otherwise None."""
+    try:
+        cs = stripe_provider.fetch_session(o.provider_order_id)
+    except stripe_provider.ProviderError:
+        return None
+    if cs.get("status") == "open" and cs.get("url"):
+        return _checkout_payload(o, cs["url"])
+    if cs.get("status") == "complete":
+        settled = _stripe_settle(o, cs)
+        if settled["status"] == "paid":
+            raise BillingError("ALREADY_PAID", f"Order #{o.id} for this is already paid.", 409)
+    _mark(o.id, "expired", "Checkout session closed")
+    return None
 
 
 def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dict:
-    if not payments.configured():
-        raise BillingError("PAYMENTS_NOT_CONFIGURED", "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up.", 503)
+    via = provider()
+    if via == "stripe":
+        problem = stripe_provider.mode_problem()
+        if problem:
+            if stripe_provider.configured():
+                log.error("Stripe checkout refused: %s", problem)  # a key is set, but in the wrong mode for APP_ENV
+            raise BillingError("PAYMENTS_NOT_CONFIGURED", NOT_CONFIGURED, 503)
+    elif not payments.configured():
+        raise BillingError("PAYMENTS_NOT_CONFIGURED", NOT_CONFIGURED, 503)
     key = _cart_key(kind, lines)
     ids = {x.get("addon_id") or x.get("subscription_id") for x in lines}
     with session() as s:
         pending = s.exec(select(BillingOrder).where(BillingOrder.user_id == user_id, BillingOrder.status == "created")).all()
     for o in pending:
+        if o.provider != via:
+            _mark(o.id, "expired", "Checkout provider changed")  # can still be paid late: _fulfil accepts expired orders
+            continue
         if o.cart_key == key and o.provider_order_id:
-            return _checkout_payload(o)  # the same cart — reuse its order rather than open a second
+            # the same cart — reuse its order rather than open a second
+            if via == "razorpay":
+                return _checkout_payload(o)
+            reused = _reuse_stripe(o)
+            if reused:
+                return reused
+            continue
         if o.kind == kind and ids & {x.get("addon_id") or x.get("subscription_id") for x in o.lines}:
             raise BillingError("ORDER_PENDING", f"Order #{o.id} for some of these is still awaiting payment. Finish it, or wait {POLICY['pending_order_minutes']} minutes.", 409)
     subtotal = sum(x["amount_paise"] for x in lines)
     gst = _gst(subtotal)
     order = BillingOrder(user_id=user_id, kind=kind, lines=lines, cart_key=key, subtotal_paise=subtotal, gst_paise=gst, total_paise=subtotal + gst,
-                         plan_id=plan_id, price_book_version=pb.VERSION)
+                         plan_id=plan_id, price_book_version=pb.VERSION, provider=via)
     with session() as s:
         s.add(order)
         s.commit()
         s.refresh(order)
+    if via == "stripe":
+        return _open_stripe(order)
     try:
         rz = payments.create_order(order.total_paise, f"aakaar-{order.id}", {"order": str(order.id), "user": user_id, "kind": kind})
     except payments.ProviderError as e:
@@ -280,6 +343,32 @@ def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dic
         s.commit()
         s.refresh(o)
     return _checkout_payload(o)
+
+
+def _open_stripe(order: BillingOrder) -> dict:
+    """A hosted Checkout Session for an order this server priced. The amount
+    comes from our row; the browser only ever receives the session's URL."""
+    try:
+        cs = stripe_provider.create_session(
+            order_id=order.id, user_id=order.user_id, kind=order.kind, amount_minor=order.total_paise, currency=order.currency,
+            description=", ".join(x["name"] for x in order.lines),
+            # unique per order row, so a retry never opens a second session (and a reset dev DB never collides)
+            idempotency_key=f"aakaar-order-{order.id}-{order.cart_key[-12:]}-{int(order.created_at.timestamp())}",
+        )
+    except stripe_provider.ProviderError as e:
+        _mark(order.id, "failed", str(e))
+        raise BillingError("PAYMENT_PROVIDER_ERROR", "The payment provider didn't accept the order. Try again in a minute.", 502) from e
+    if cs.get("amount_total") != order.total_paise or (cs.get("currency") or "").upper() != order.currency or not cs.get("url"):
+        _mark(order.id, "failed", "Provider returned a different amount")
+        stripe_provider.expire_session(cs.get("id") or "")
+        raise BillingError("PAYMENT_PROVIDER_ERROR", "The payment provider returned a different amount.", 502)
+    with session() as s:
+        o = s.get(BillingOrder, order.id)
+        o.provider_order_id = cs["id"]
+        s.add(o)
+        s.commit()
+        s.refresh(o)
+    return _checkout_payload(o, cs["url"])
 
 
 def create_addon_order(user_id: str, items: list[dict]) -> dict:
@@ -381,6 +470,100 @@ def webhook(body: bytes, signature: str) -> dict:
                    .values(status="failed", status_note=(payment.get("error_description") or "Payment failed")[:240]))
             s.commit()
     return {"ok": True}
+
+
+# ── Stripe confirmation ───────────────────────────────────────────────────
+def _stripe_problem(order: BillingOrder, cs: dict) -> str | None:
+    """Why this Checkout Session can't pay this order, or None when it can."""
+    if cs.get("id") != order.provider_order_id:
+        return "session is for a different order"
+    if (cs.get("metadata") or {}).get("order_id") != str(order.id) or cs.get("mode") != "payment":
+        return "session details don't match the order"
+    if int(cs.get("amount_total") or 0) != order.total_paise or (cs.get("currency") or "").upper() != order.currency:
+        return "amount or currency doesn't match the order"
+    if bool(cs.get("livemode")) != stripe_provider.live_key():
+        return "test/live mode doesn't match this server"
+    return None
+
+
+def _stripe_settle(order: BillingOrder, cs: dict | None = None) -> dict:
+    """Grant the order if Stripe says its session is paid. Always decides on
+    the session as fetched from Stripe, never on what a request carried."""
+    cs = cs or stripe_provider.fetch_session(order.provider_order_id)
+    problem = _stripe_problem(order, cs)
+    if problem:
+        log.warning("stripe session %s rejected for order %s: %s", cs.get("id"), order.id, problem)
+        raise BillingError("PAYMENT_MISMATCH", f"Payment not accepted: {problem}.", 400)
+    if cs.get("payment_status") == "paid":
+        pi = cs.get("payment_intent")
+        return _fulfil(order.id, (pi if isinstance(pi, str) else (pi or {}).get("id")) or cs["id"])
+    if cs.get("status") == "expired":
+        _mark(order.id, "expired", "Checkout session expired")
+    with session() as s:
+        return order_dict(s.get(BillingOrder, order.id))
+
+
+def confirm_stripe(user_id: str, session_id: str) -> dict:
+    """The return page after Stripe Checkout. Speeds things up for the person
+    who's there; the webhook grants the order even if they never come back."""
+    with session() as s:
+        order = s.exec(select(BillingOrder).where(BillingOrder.provider_order_id == session_id, BillingOrder.provider == "stripe")).first()
+    if not order or order.user_id != user_id:
+        raise BillingError("NOT_FOUND", "No such order on your account.", 404)
+    if order.status in ("paid", "conflict"):
+        return order_dict(order)
+    if not stripe_provider.configured():
+        raise BillingError("PAYMENTS_NOT_CONFIGURED", NOT_CONFIGURED, 503)
+    try:
+        return _stripe_settle(order)
+    except stripe_provider.ProviderError as e:
+        raise BillingError("PAYMENT_PROVIDER_ERROR", "Couldn't confirm the payment with the provider yet. It will apply automatically once confirmed.", 502) from e
+
+
+STRIPE_PAID = ("checkout.session.completed", "checkout.session.async_payment_succeeded")
+
+
+def stripe_webhook(body: bytes, signature: str) -> dict:
+    """Stripe's events. Signature-checked over the raw body; each event id is
+    handled once; an order is granted only from a freshly fetched session.
+    A provider outage answers 502 so Stripe retries; anything else answers 200."""
+    try:
+        event = stripe_provider.parse_webhook(body, signature)
+    except stripe_provider.ProviderError as e:
+        raise BillingError("BAD_SIGNATURE", "Webhook signature invalid.", 400) from e
+    if bool(event.get("livemode")) != stripe_provider.live_key():
+        log.warning("stripe event %s ignored: livemode=%s doesn't match the configured key", event.get("id"), event.get("livemode"))
+        return {"ok": True, "ignored": "mode mismatch"}
+    event_id, kind = event.get("id") or "", event.get("type") or ""
+    with session() as s:
+        if s.exec(select(ProviderEvent).where(ProviderEvent.event_id == event_id)).first():
+            return {"ok": True, "duplicate": True}
+    obj = (event.get("data") or {}).get("object") or {}
+    order = None
+    if kind.startswith("checkout.session.") and obj.get("id"):
+        with session() as s:
+            order = s.exec(select(BillingOrder).where(BillingOrder.provider_order_id == obj["id"], BillingOrder.provider == "stripe")).first()
+    result: dict = {"ok": True}
+    if not order:
+        result["ignored"] = "not an AakaarIO order"
+    elif kind in STRIPE_PAID:
+        try:
+            result["order"] = _stripe_settle(order)
+        except stripe_provider.ProviderError as e:
+            raise BillingError("PAYMENT_PROVIDER_ERROR", "Stripe unreachable; retry.", 502) from e
+        except BillingError as e:
+            result["ignored"] = e.message  # a mismatch won't fix itself on retry — record it and stop
+    elif kind == "checkout.session.async_payment_failed":
+        _mark(order.id, "failed", "Payment failed")
+    elif kind == "checkout.session.expired":
+        _mark(order.id, "expired", "Checkout session expired")
+    with session() as s:
+        s.add(ProviderEvent(provider="stripe", event_id=event_id, type=kind[:80], order_id=order.id if order else None))
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()  # a concurrent delivery of the same event got there first; fulfilment is idempotent anyway
+    return result
 
 
 def _fulfil(order_id: int, payment_id: str) -> dict:
@@ -606,7 +789,8 @@ def status(user_id: str) -> dict:
         "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id),
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
-        "payments": payments.configured(),
+        "payments": payments_on(),
+        "provider": provider(),
         "topup": {"rate_inr": plan.get("topup_inr") if plan["status"] == "published" else None,
                   "proposed_rate_inr": plan.get("topup_inr") if plan["status"] == "proposed" else None, **pb.CREDIT_TOPUP},
     }

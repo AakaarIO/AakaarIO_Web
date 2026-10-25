@@ -59,6 +59,7 @@ export const pricingApi = {
   creditsPreview: (credits) => call('/checkout/credits/preview', { method: 'POST', body: { credits } }),
   creditsOrder: (credits) => call('/checkout/credits', { method: 'POST', body: { credits } }),
   verify: (body) => call('/checkout/verify', { method: 'POST', body }),
+  stripeConfirm: (sessionId) => call('/checkout/stripe/confirm', { method: 'POST', body: { session_id: sessionId } }),
   myAddons: () => call('/me/addons'),
   myOrders: () => call('/me/orders'),
   myUsage: () => call('/me/usage'),
@@ -90,8 +91,37 @@ function loadRazorpay() {
   return rzLoading;
 }
 
-/** Open Checkout for a server-created order; resolves with the verified order. */
+// ── Stripe Checkout ──
+// The server created a hosted Checkout Session for the order it priced; the
+// browser only goes there. Card details are typed on Stripe's page, and
+// /pricing/return confirms with the server when Stripe sends the person back.
+export const CHECKOUT_RETURN_KEY = 'aakaar:checkout-return';
+const STRIPE_ORIGIN = 'https://checkout.stripe.com';
+
+function goToStripe(order) {
+  let url;
+  try {
+    url = new URL(order.checkout_url);
+  } catch {
+    url = null;
+  }
+  if (!url || url.origin !== STRIPE_ORIGIN) {
+    // never send anyone to a payment page we didn't expect
+    throw new ApiError(0, 'CHECKOUT_UNAVAILABLE', 'The payment page link looks wrong, so we didn’t open it. Please try again.');
+  }
+  try {
+    sessionStorage.setItem(CHECKOUT_RETURN_KEY, window.location.pathname + window.location.search);
+  } catch {
+    /* storage blocked — the return page falls back to /pricing */
+  }
+  window.location.assign(url.href);
+  return new Promise(() => {}); // the page is leaving; keep the caller's "busy" state until it does
+}
+
+/** Open Checkout for a server-created order; resolves with the verified order
+ *  (Razorpay), or leaves for Stripe's hosted page (Stripe). */
 export async function payOrder(order, prefill = {}) {
+  if (order.provider === 'stripe') return goToStripe(order);
   const Razorpay = await loadRazorpay();
   return new Promise((resolve, reject) => {
     let lastError = null;

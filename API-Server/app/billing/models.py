@@ -9,6 +9,7 @@
                           add-on quotes and purchase requests
   billing_orders · billing_addon_subscriptions · billing_entitlement_events ·
   billing_usage_events    add-on checkout (see the section below)
+  billing_provider_events webhook events already processed (de-duplication)
 """
 
 from __future__ import annotations
@@ -88,7 +89,7 @@ class BillingOrder(SQLModel, table=True):
     plan_id: str = Field(max_length=32)                    # the plan the order was priced against
     price_book_version: str = Field(max_length=32)
     provider: str = Field(default="razorpay", max_length=16)
-    provider_order_id: Optional[str] = Field(default=None, max_length=64, unique=True)
+    provider_order_id: Optional[str] = Field(default=None, max_length=255, unique=True)  # Razorpay order id · Stripe Checkout Session id
     payment_id: Optional[str] = Field(default=None, max_length=64)
     status: str = Field(default="created", max_length=16)  # created · paid · failed · expired · conflict
     status_note: str = Field(default="", max_length=240)
@@ -134,3 +135,35 @@ class UsageEvent(SQLModel, table=True):
     quantity: int
     ref: str = Field(default="", max_length=64)
     at: datetime = Field(default_factory=_now, index=True)
+
+
+class ProviderEvent(SQLModel, table=True):
+    """A payment-provider webhook event that was handled. Providers deliver at
+    least once; a replay of a stored event id is acknowledged and skipped."""
+    __tablename__ = "billing_provider_events"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    provider: str = Field(max_length=16)
+    event_id: str = Field(max_length=255, unique=True)
+    type: str = Field(max_length=80)
+    order_id: Optional[int] = None
+    at: datetime = Field(default_factory=_now)
+
+
+def migrate(engine) -> list[str]:
+    """Changes create_all() can't make on existing databases. Idempotent.
+
+    billing_orders.provider_order_id was VARCHAR(64); Stripe Checkout Session
+    ids are longer. SQLite doesn't enforce VARCHAR length, so only Postgres
+    needs the change.
+    """
+    from sqlalchemy import inspect, text
+
+    done = []
+    if engine.dialect.name != "postgresql" or not inspect(engine).has_table("billing_orders"):
+        return done
+    col = next((c for c in inspect(engine).get_columns("billing_orders") if c["name"] == "provider_order_id"), None)
+    if col is not None and getattr(col["type"], "length", None) and col["type"].length < 255:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE billing_orders ALTER COLUMN provider_order_id TYPE VARCHAR(255)"))
+        done.append("billing_orders.provider_order_id → VARCHAR(255)")
+    return done

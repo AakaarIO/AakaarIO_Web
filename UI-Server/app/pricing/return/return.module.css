@@ -1,0 +1,114 @@
+/* /pricing/return — same charcoal-and-orange identity as /pricing. */
+
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+  background:
+    radial-gradient(1100px 520px at 50% -160px, rgba(255, 107, 0, 0.13), transparent 70%),
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.045) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    #09090b;
+  color: #e7e8ec;
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.card {
+  width: min(460px, 100%);
+  padding: 36px 32px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  background: #111216;
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+  text-align: center;
+}
+.card h1 {
+  margin: 16px 0 8px;
+  font-size: 22px;
+  font-weight: 650;
+  color: #fff;
+}
+.card p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: rgba(231, 232, 236, 0.66);
+}
+.ok {
+  color: #4ade80;
+}
+.warn {
+  color: #fbbf24;
+}
+.bad {
+  color: #ff6369;
+}
+.spin {
+  color: #ff6b00;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.lines {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  font-size: 14px;
+}
+.lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.tax {
+  color: rgba(231, 232, 236, 0.5);
+}
+.lines .total {
+  border-bottom: 0;
+  font-weight: 650;
+  color: #fff;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+.primary,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.primary {
+  background: #ff6b00;
+  color: #0b0b0d;
+}
+.primary:hover {
+  background: #ff8124;
+}
+.ghost {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e7e8ec;
+}
+.ghost:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
