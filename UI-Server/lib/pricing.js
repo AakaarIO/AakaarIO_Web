@@ -58,6 +58,9 @@ export const pricingApi = {
   order: (items) => call('/checkout/orders', { method: 'POST', body: { items } }),
   creditsPreview: (credits) => call('/checkout/credits/preview', { method: 'POST', body: { credits } }),
   creditsOrder: (credits) => call('/checkout/credits', { method: 'POST', body: { credits } }),
+  // a month of Starter or Pro (INR, monthly) — plans the book marks `buy_online`
+  planPreview: (planId) => call('/checkout/plan/preview', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
+  planOrder: (planId) => call('/checkout/plan', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
   verify: (body) => call('/checkout/verify', { method: 'POST', body }),
   myAddons: () => call('/me/addons'),
   myOrders: () => call('/me/orders'),
@@ -90,9 +93,36 @@ function loadRazorpay() {
   return rzLoading;
 }
 
+// The logo in Checkout's header. Passed as a data URL: Checkout runs on https and
+// can't load an image from http://localhost, and this works on every host.
+let logoLoading = null;
+function brandLogo() {
+  logoLoading ||= fetch('/checkout-logo.png')
+    .then((r) => (r.ok ? r.blob() : null))
+    .then(
+      (b) =>
+        b &&
+        new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = () => resolve(undefined);
+          fr.readAsDataURL(b);
+        }),
+    )
+    .catch(() => undefined);
+  return logoLoading;
+}
+
+// UPI first, then everything else the account has switched on (Dashboard → Payment methods).
+const DISPLAY = {
+  blocks: { upi: { name: 'Pay using UPI', instruments: [{ method: 'upi' }] } },
+  sequence: ['block.upi'],
+  preferences: { show_default_blocks: true },
+};
+
 /** Open Checkout for a server-created order; resolves with the verified order. */
 export async function payOrder(order, prefill = {}) {
-  const Razorpay = await loadRazorpay();
+  const [Razorpay, image] = await Promise.all([loadRazorpay(), brandLogo()]);
   return new Promise((resolve, reject) => {
     let lastError = null;
     const rz = new Razorpay({
@@ -102,6 +132,8 @@ export async function payOrder(order, prefill = {}) {
       currency: 'INR',
       name: 'AakaarIO',
       description: order.description,
+      image: image || undefined,
+      config: { display: DISPLAY },
       prefill,
       theme: { color: '#ff6b00' },
       handler: async (resp) => {

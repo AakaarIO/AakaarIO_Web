@@ -3,6 +3,7 @@
 The flow:
   1. cart → `preview()`        validated and priced on the server
   2.      → `create_*_order()` a billing_orders row plus a Razorpay order
+     (add-ons, renewals, extra credits, and a month of Starter or Pro)
   3. browser pays (Checkout.js) → `verify()`, or Razorpay's webhook → `webhook()`
   4. both end in `_fulfil()`, which moves the order to `paid` once, and only
      after the payment's signature, status, amount and currency are checked.
@@ -33,7 +34,7 @@ from sqlmodel import func, select
 
 from . import payments
 from . import pricebook as pb
-from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, ProviderEvent, UsageEvent, _now
+from .models import AddonSubscription, BillingAccount, BillingOrder, CreditEvent, EntitlementEvent, PlanTerm, ProviderEvent, UsageEvent, _now
 from .service import BillingError, account, session
 
 log = logging.getLogger("aakaario.billing")
@@ -94,6 +95,11 @@ def _active(user_id: str) -> list[AddonSubscription]:
         return list(s.exec(select(AddonSubscription).where(AddonSubscription.user_id == user_id, AddonSubscription.status == "active")).all())
 
 
+def _self_serve(plan_id: str) -> bool:
+    """Plans a user can move between on their own: the self-serve tiers and anything sold online (Max)."""
+    return plan_id in pb.SELF_SERVE or bool(pb.PLANS[plan_id]["checkout"]["available"])
+
+
 def has_orion_crm(user_id: str, plan_id: str | None = None) -> bool:
     plan_id = plan_id or account(user_id).plan_id
     crm = next(f for f in pb.FEATURES if f["id"] == "crm")["values"][plan_id]["state"]
@@ -128,7 +134,7 @@ def _eligible(a: dict, plan_id: str, user_id: str) -> None:
     if plan_id not in a.get("eligible", []):
         raise BillingError("NOT_ELIGIBLE", f"{a['name']} is available on {_plan_names(a['eligible'])} — you're on {pb.PLANS[plan_id]['name']}.", 403)
     if a.get("requires") == "ORION CRM" and not has_orion_crm(user_id, plan_id):
-        raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. ORION CRM is added to Max by our team — request it first.", 403)
+        raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. ORION CRM comes with Max, Enterprise and Ecosystem.", 403)
 
 
 def _validate(user_id: str, items: list[dict]) -> tuple[list[dict], str]:
@@ -229,9 +235,57 @@ def credits_preview(user_id: str, credits: int) -> dict:
     return _summary(lines, plan_id)
 
 
+# ── plans bought online: a month of Starter, Pro or Max ───────────────────
+RENEW_WINDOW = timedelta(days=7)  # a plan can be renewed from a week before it ends
+
+
+def _price_inr(plan_id: str) -> int:
+    return pb.PLANS[plan_id]["price"]["INR"]
+
+
+def _current_term(user_id: str) -> PlanTerm | None:
+    with session() as s:
+        return s.exec(select(PlanTerm).where(PlanTerm.user_id == user_id, PlanTerm.status == "active")
+                      .order_by(PlanTerm.period_end.desc())).first()
+
+
+def _plan_lines(user_id: str, plan_id: str, interval: str) -> tuple[list[dict], str]:
+    p = pb.PLANS.get(plan_id)
+    if not p:
+        raise BillingError("UNKNOWN_PLAN", "That plan doesn't exist.", 404)
+    co = p["checkout"]
+    if not co["available"] or p.get("free") or interval not in co.get("intervals", []):
+        raise BillingError("NOT_SOLD_ONLINE", co.get("reason") or f"{p['name']} isn't sold online — request access instead.", 403)
+    acc = account(user_id)
+    cur = pb.PLANS[acc.plan_id]["name"]
+    if acc.status in ("read_only", "suspended"):
+        raise BillingError("ACCOUNT_RESTRICTED", "Your account is restricted — contact support to change plans.", 403)
+    if not _self_serve(acc.plan_id):
+        raise BillingError("CONTRACT_PLAN", f"You're on {cur} under a contract — your account manager changes it.", 409)
+    if acc.plan_id != plan_id and _price_inr(acc.plan_id) > _price_inr(plan_id):
+        raise BillingError("PLAN_DOWNGRADE", f"You're on {cur}. Moving down to {p['name']} isn't self-serve yet — let {cur} end, or contact us.", 409)
+    renew = acc.plan_id == plan_id
+    term = _current_term(user_id)
+    if renew and term and term.plan_id == plan_id and term.period_end - _now() > RENEW_WINDOW:
+        raise BillingError("RENEW_EARLY", f"{p['name']} is paid until {term.period_end:%d %b %Y}. You can renew from a week before.", 409)
+    unit = _price_inr(plan_id) * 100
+    return [{"plan_id": plan_id, "name": f"{p['name']} plan — {'renewal, ' if renew else ''}1 month", "quantity": 1, "unit_paise": unit,
+             "amount_paise": unit, "interval": interval, "billing": "recurring", "unit": "per month", "credits": p["credits"]["amount"]}], acc.plan_id
+
+
+def plan_preview(user_id: str, plan_id: str, interval: str = "month") -> dict:
+    lines, current = _plan_lines(user_id, plan_id, interval)
+    return {**_summary(lines, current), "period_days": pb.PLAN_TERM_DAYS}
+
+
+def create_plan_order(user_id: str, plan_id: str, interval: str = "month") -> dict:
+    lines, current = _plan_lines(user_id, plan_id, interval)
+    return _open_order(user_id, "plan", lines, current)
+
+
 # ── orders ────────────────────────────────────────────────────────────────
 def _cart_key(kind: str, lines: list[dict]) -> str:
-    parts = sorted(f"{x.get('addon_id') or 'credits'}*{x['quantity']}@{','.join(sorted(x.get('app_ids') or []))}#{x.get('subscription_id') or ''}" for x in lines)
+    parts = sorted(f"{x.get('addon_id') or x.get('plan_id') or 'credits'}*{x['quantity']}@{','.join(sorted(x.get('app_ids') or []))}#{x.get('subscription_id') or ''}" for x in lines)
     return kind + ":" + hashlib.sha256("|".join(parts).encode()).hexdigest()[:40]
 
 
@@ -477,9 +531,41 @@ def _fulfil(order_id: int, payment_id: str) -> dict:
             sub.quantity, sub.pending_quantity, sub.status, sub.updated_at = x["quantity"], None, "active", now
             s.add(sub)
             _event(s, uid, "renew", sub.addon_id, sub.id, order.id, quantity=sub.quantity, until=sub.period_end.isoformat())
+        elif order.kind == "plan":
+            _fulfil_plan(s, order, now)
         s.commit()
         s.refresh(order)
         return order_dict(order)
+
+
+def _fulfil_plan(s, order: BillingOrder, now) -> None:
+    """Switch the account to the plan it paid for, add a term and the month's credits.
+    A renewal of the same plan starts where the current term ends."""
+    x, uid = order.lines[0], order.user_id
+    acc = s.get(BillingAccount, uid)
+    if not _self_serve(acc.plan_id) or (acc.plan_id != x["plan_id"] and _price_inr(acc.plan_id) > _price_inr(x["plan_id"])):
+        # paid, but the plan changed since checkout — never silently downgrade; flag for a refund
+        order.status, order.status_note = "conflict", "Paid but not applied: your plan changed since checkout. Our team will refund or apply it."
+        s.add(order)
+        _event(s, uid, "conflict", order_id=order.id, reason="PLAN_CHANGED")
+        log.error("order %s paid but the plan changed: %s → %s", order.id, acc.plan_id, x["plan_id"])
+        return
+    terms = s.exec(select(PlanTerm).where(PlanTerm.user_id == uid, PlanTerm.status == "active")).all()
+    same = [t.period_end for t in terms if t.plan_id == x["plan_id"] and t.period_end > now]
+    start = max(same) if same else now
+    for t in terms:
+        if t.plan_id != x["plan_id"]:
+            t.status = "superseded"
+            s.add(t)
+    term = PlanTerm(user_id=uid, plan_id=x["plan_id"], interval=x.get("interval", "month"), order_id=order.id,
+                    period_start=start, period_end=start + timedelta(days=pb.PLAN_TERM_DAYS))
+    s.add(term)
+    previous = acc.plan_id
+    acc.plan_id, acc.status, acc.price_book_version, acc.updated_at = x["plan_id"], "active", order.price_book_version, now
+    s.add(acc)
+    n = pb.PLANS[x["plan_id"]]["credits"]["amount"]
+    s.add(CreditEvent(user_id=uid, kind="grant", credits=n, plan_id=x["plan_id"], note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}"[:200]))
+    _event(s, uid, "plan", order_id=order.id, plan=x["plan_id"], previous=previous, credits=n, until=term.period_end.isoformat())
 
 
 # ── changes after purchase ────────────────────────────────────────────────
@@ -601,6 +687,13 @@ def record_meter(user_id: str, meter: str, quantity: int, ref: str = "") -> dict
 
 
 # ── read models ───────────────────────────────────────────────────────────
+def _term_dict(t: PlanTerm | None) -> dict | None:
+    if not t:
+        return None
+    return {"plan": t.plan_id, "interval": t.interval, "from": t.period_start.isoformat(), "until": t.period_end.isoformat(),
+            "renewable": t.period_end - _now() <= RENEW_WINDOW, "grace_days": pb.PLAN_GRACE_DAYS}
+
+
 def order_dict(o: BillingOrder) -> dict:
     return {"id": o.id, "kind": o.kind, "status": o.status, "note": o.status_note,
             "lines": [{k: v for k, v in x.items() if k not in ("unit_paise", "amount_paise")} | {"amount_inr": _rupees(x["amount_paise"])} for x in o.lines],
@@ -659,6 +752,8 @@ def status(user_id: str) -> dict:
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
         "payments": payments_on(),
+        "account_status": acc.status,
+        "plan_term": _term_dict(_current_term(user_id)),
         "topup": {"rate_inr": plan.get("topup_inr") if plan["status"] == "published" else None,
                   "proposed_rate_inr": plan.get("topup_inr") if plan["status"] == "proposed" else None, **pb.CREDIT_TOPUP},
     }

@@ -33,7 +33,7 @@ log = logging.getLogger("aakaario.api.orion")
 orionAPI = APIRouter(prefix="/api/v1/app/orion", tags=["ORION CRM"])
 
 # ORION only understands its own plan names. Enterprise and Ecosystem include the
-# ORION package (Pro level); Max with the CRM add-on gets ORION Basic.
+# ORION package (Pro level); Max includes ORION Basic.
 ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
 ORION_ENTITLEMENTS = {
     "orion_basic": {
@@ -133,7 +133,7 @@ def orion_sso(request: Request, current: CurrentUser, session: SessionDep):
     uid = current["uid"]
     entitled, plan = _entitled(uid)
     if not entitled:
-        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Enterprise and Ecosystem, or added to Max by our team.")
+        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Max, Enterprise and Ecosystem.")
     if sso.ORION_SSO_PRIVATE_KEY and not _crm_reachable():
         return _error(503, "CRM_OFFLINE", f"ORION’s CRM app isn’t answering at {ORION_WEB_URL}. Start it, then try again.")
     orion_plan = ORION_PLAN_FOR.get(plan, "orion_basic")

@@ -18,7 +18,7 @@ from app.models import engine
 
 from . import pricebook as pb
 from .economics import MARGIN_GUARDRAIL
-from .models import BillingAccount, CreditEvent, PricingInquiry, _now
+from .models import BillingAccount, CreditEvent, EntitlementEvent, PlanTerm, PricingInquiry, _now
 
 log = logging.getLogger("aakaario.billing")
 
@@ -39,12 +39,40 @@ def account(user_id: str) -> BillingAccount:
     with session() as s:
         acc = s.get(BillingAccount, user_id)
         if acc:
-            return acc
+            return _lapse(s, acc)
         acc = BillingAccount(user_id=user_id, plan_id="start", price_book_version=pb.VERSION)
         s.add(acc)
         s.add(CreditEvent(user_id=user_id, kind="grant", credits=pb.PLANS["start"]["credits"]["amount"], plan_id="start", note="Start: one-time trial credits"))
         s.commit()
         return acc
+
+
+def _lapse(s: Session, acc: BillingAccount) -> BillingAccount:
+    """A plan bought online runs to the end of its last paid term, stays on for a
+    short grace period, then falls back to Start. Plans without terms (set by our
+    team or a contract) are left alone."""
+    term = s.exec(select(PlanTerm).where(PlanTerm.user_id == acc.user_id, PlanTerm.status == "active")
+                  .order_by(PlanTerm.period_end.desc())).first()
+    if not term or term.plan_id != acc.plan_id:
+        return acc
+    now = _now()
+    if now < term.period_end:
+        return acc
+    if now < term.period_end + timedelta(days=pb.PLAN_GRACE_DAYS):
+        if acc.status == "active":
+            acc.status, acc.updated_at = "grace", now
+            s.add(acc)
+            s.commit()
+        return acc
+    for t in s.exec(select(PlanTerm).where(PlanTerm.user_id == acc.user_id, PlanTerm.status == "active")).all():
+        t.status = "expired"
+        s.add(t)
+    s.add(EntitlementEvent(user_id=acc.user_id, kind="plan_lapse", detail={"from": acc.plan_id, "to": "start", "ended": term.period_end.isoformat()}))
+    acc.plan_id, acc.status, acc.updated_at = "start", "active", now
+    s.add(acc)
+    s.commit()
+    log.info("plan lapsed to Start for %s", acc.user_id)
+    return acc
 
 
 def entitlements(user_id: str) -> dict:

@@ -11,6 +11,7 @@
 #   POST /checkout/preview                            validate and price a cart (subtotal, GST, total)
 #   POST /checkout/orders                             open a payment order for add-ons
 #   POST /checkout/credits/preview · /checkout/credits  the same for extra AI credits
+#   POST /checkout/plan/preview · /checkout/plan        the same for a month of Starter or Pro
 #   POST /checkout/verify                             confirm a Checkout.js payment (signature + provider fetch)
 #   POST /webhooks/razorpay                           provider callback (HMAC-verified, de-duplicated, public)
 #   GET  /me/addons · /me/orders · /me/usage · /me/billing-events
@@ -111,6 +112,11 @@ class VerifyIn(BaseModel):
     razorpay_signature: str = Field(pattern=r"^[0-9a-f]{64}$")  # hex HMAC-SHA256
 
 
+class PlanIn(BaseModel):
+    plan_id: str = Field(pattern=r"^[a-z_]{2,32}$")
+    interval: Literal["month", "year"] = "month"
+
+
 class QuantityIn(BaseModel):
     quantity: int = Field(ge=1, le=1000)
 
@@ -146,6 +152,18 @@ def credits_preview(request: Request, body: CreditsIn, user: CurrentUser):
 @limiter.limit("10/minute")
 def credits_order(request: Request, body: CreditsIn, user: CurrentUser):
     return checkout.create_credit_order(_uid(user), body.credits)
+
+
+@pricingAPI.post("/checkout/plan/preview")
+@limiter.limit("60/minute")
+def plan_preview(request: Request, body: PlanIn, user: CurrentUser):
+    return checkout.plan_preview(_uid(user), body.plan_id, body.interval)
+
+
+@pricingAPI.post("/checkout/plan", status_code=201)
+@limiter.limit("10/minute")
+def plan_order(request: Request, body: PlanIn, user: CurrentUser):
+    return checkout.create_plan_order(_uid(user), body.plan_id, body.interval)
 
 
 @pricingAPI.post("/checkout/verify")

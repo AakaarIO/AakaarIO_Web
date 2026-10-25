@@ -96,6 +96,21 @@ class BillingOrder(SQLModel, table=True):
     paid_at: Optional[datetime] = None
 
 
+class PlanTerm(SQLModel, table=True):
+    """A paid period of a self-serve plan bought online. Plans set by our team or a
+    contract have no terms and never lapse on their own."""
+    __tablename__ = "billing_plan_terms"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: str = Field(index=True, max_length=64)
+    plan_id: str = Field(max_length=32)
+    interval: str = Field(default="month", max_length=8)
+    order_id: int = Field(index=True)
+    period_start: datetime
+    period_end: datetime
+    status: str = Field(default="active", max_length=16)  # active · expired · superseded
+    created_at: datetime = Field(default_factory=_now)
+
+
 class ProviderEvent(SQLModel, table=True):
     """Webhook events already handled, so a redelivery (at-least-once) is a no-op."""
     __tablename__ = "billing_provider_events"

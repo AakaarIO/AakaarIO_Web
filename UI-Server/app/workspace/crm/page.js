@@ -282,7 +282,7 @@ export default function OrionLauncher() {
     !data.entitled ? (
       <div className={s.notice} data-tone="warn">
         <AlertCircle size={15} aria-hidden="true" />
-        <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Enterprise and Ecosystem, and can be added to Max by our team.</span>
+        <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Max, Enterprise and Ecosystem — Max can be bought on the pricing page.</span>
       </div>
     ) : !data.configured ? (
       <div className={s.notice} data-tone="warn">

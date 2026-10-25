@@ -22,11 +22,26 @@ You can test today with **Razorpay test keys**, which need no KYC. The real acco
 - [ ] **You:** sign up at Razorpay (any email works for test mode), copy the test keys and run the test pass in §6 A
 - [ ] Before go-live: GitHub secret scanning + push protection, gitleaks pre-commit (§5)
 
-### Phase 2: self-serve plan subscriptions (Razorpay Subscriptions)
-- [ ] Plans for Starter, Builder and Pro (month + year), created by a script, not by hand
-- [ ] Subscription checkout and plan activation from `subscription.activated` / `subscription.charged`
+### Phase 2a: buy a month of a plan online (no auto-debit)
+- [x] Starter, Pro and Max sold online, INR, monthly (Max at its ₹24,999 base): `POST /checkout/plan/preview` · `/checkout/plan`, same order → verify/webhook → `_fulfil()` path as add-ons
+- [x] On payment: plan switched, a 30-day `billing_plan_terms` row, the plan's monthly credits granted, a `plan` entitlement event
+- [x] Renewal opens 7 days before the end and extends from the end; upgrade (Starter → Pro) replaces the term now
+- [x] No self-serve downgrade or change of a contract plan; a plan that changed between checkout and payment is flagged `conflict`, never downgraded
+- [x] Unrenewed: 3 days in `grace`, then back to Start (`plan_lapse` event)
+- [x] Max includes ORION CRM (ORION Basic): buying Max opens ORION from the header orb
+- [x] UI: **Choose Starter** / **Get Pro** / **Get Max** open `PlanCheckout` when the book says `buy_online`; otherwise the request form, as before
+- [x] Tests: `TestPlanCheckout` (15), `test_orion_bridge.py` (Max → ORION Basic)
+- [x] Checkout shows the AakaarIO logo (`public/checkout-logo.png`, sent as a data URL) and lists UPI first
+- [ ] Renewal reminder email 7 days and 1 day before the end
+- [ ] Plan status and a Renew button in Settings → Billing
+- [ ] Annual and USD billing (needs a monthly credit grant job, below)
+- [ ] Monthly credit reset/rollover job (today credits are granted per paid month and never expire, so Pro's 20% rollover cap isn't enforced)
+- [ ] No proration: an upgrade mid-month starts a new month at the full price. Decide whether to credit the unused part
+
+### Phase 2b: auto-debit (Razorpay Subscriptions)
+- [ ] Plans for Starter, Builder and Pro (month + year) in Razorpay, created by a script, not by hand
+- [ ] Subscription checkout (UPI Autopay / card mandate) and activation from `subscription.activated` / `subscription.charged`
 - [ ] Dunning: `subscription.pending` / `subscription.halted` → `grace` → `read_only` (`BillingAccount.status` already has these states)
-- [ ] Flip `checkout.available` in the price book per plan
 
 ### Phase 3: refunds, disputes and reporting
 - [ ] `refund.processed` and `payment.dispute.created` → mark the order, revoke what it granted, alert the team
@@ -80,6 +95,26 @@ APP_ENV=development                # production ⇒ rzp_live_ + webhook secret r
 
 Without the key pair, checkout answers `PAYMENTS_NOT_CONFIGURED` (503) and the page offers a purchase request instead. Nothing pretends a payment happened.
 
+### Shared test-mode credentials (dummy, no real money)
+
+The team's Razorpay **test-mode** keys, so anyone can run checkout locally. They can only create test orders; no real payment is possible with them. The repo is private. If it ever becomes public, regenerate these in the dashboard (Test mode → API keys → Regenerate) and update this section.
+
+```bash
+# API-Server/.env  (test mode only, never with APP_ENV=production: the server refuses them there)
+RAZORPAY_KEY_ID=rzp_test_Ts7GHzdK55M3li
+RAZORPAY_KEY_SECRET=0P3hfOFrlVAwdY86PFsn4BPO
+APP_ENV=development
+```
+
+| What | Value |
+| :-- | :-- |
+| Account | Razorpay test mode, team account (owner holds the dashboard login) |
+| UPI (succeeds / fails) | `success@razorpay` / `failure@razorpay`. UPI must be switched on in Test mode → Payment methods |
+| Card | `4100 2800 0000 1007` (Visa), any future expiry, any CVV, OTP page: choose success |
+| Webhook secret | not set yet (needs a tunnel, step 3 below) |
+
+**Live keys never go in this file, in git, chat or email.** They go only into the server's secrets manager (§4).
+
 ### Local testing (works today)
 1. Sign up at [dashboard.razorpay.com](https://dashboard.razorpay.com). Switch to **Test mode** → Account & Settings → API keys → Generate. Test keys don't need KYC.
 2. Put the key id and secret in `API-Server/.env`, restart the API (`uv run uvicorn app.cai:app --reload --port 8000`).
@@ -120,7 +155,7 @@ Built into the code:
 - [x] Every grant, renewal and conflict is written to `billing_entitlement_events`.
 
 Around the code (do once):
-- [ ] **Secret scanning:** enable GitHub secret scanning and **push protection** on the repo. Add a [gitleaks](https://github.com/gitleaks/gitleaks) pre-commit hook.
+- [ ] **Secret scanning:** enable GitHub secret scanning and **push protection** on the repo. Add a [gitleaks](https://github.com/gitleaks/gitleaks) pre-commit hook. Allowlist only the `rzp_test_` key in §3 (it's intentional); any `rzp_live_` match must block the commit.
 - [ ] **SAST:** [Semgrep](https://github.com/semgrep/semgrep) (`p/python`, `p/fastapi`, `p/nextjs`, `p/secrets`) and/or GitHub CodeQL in CI.
 - [ ] **Dependencies:** Dependabot for `uv.lock` and `package-lock.json`. `pip-audit` / `npm audit` in CI.
 - [ ] **Vibe-coded app checklist:** [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (MIT) provides `AGENTS.md` rules so AI tools write safer code, a scanner for the deployed URL, and a manual checklist (IDOR, `.env`/`.git` exposure, brute-force). Run its scanner against staging before go-live.
