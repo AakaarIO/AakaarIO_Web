@@ -96,6 +96,17 @@ class BillingOrder(SQLModel, table=True):
     paid_at: Optional[datetime] = None
 
 
+class ProviderEvent(SQLModel, table=True):
+    """Webhook events already handled, so a redelivery (at-least-once) is a no-op."""
+    __tablename__ = "billing_provider_events"
+    id: Optional[int] = Field(default=None, primary_key=True)
+    provider: str = Field(default="razorpay", max_length=16)
+    event_id: str = Field(max_length=255, unique=True)  # x-razorpay-event-id
+    type: str = Field(default="", max_length=64)
+    order_id: Optional[int] = Field(default=None, index=True)
+    at: datetime = Field(default_factory=_now)
+
+
 class AddonSubscription(SQLModel, table=True):
     __tablename__ = "billing_addon_subscriptions"
     id: Optional[int] = Field(default=None, primary_key=True)

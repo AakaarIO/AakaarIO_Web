@@ -25,25 +25,30 @@ from app.core.jwt_utilities import generate_token
 
 P = "/api/v1/app/pricing"
 SECRET, HOOK = "test_secret", "hook_secret"
+PAY1 = "pay_T0000000000001"
 
 
 class FakeRazorpay:
     def __init__(self):
         self.orders, self.payments, self.n = {}, {}, 0
+        self.down, self.fetches = False, 0
 
     def create_order(self, amount, receipt, notes):
         self.n += 1
-        oid = f"order_{self.n}"
+        oid = f"order_T{self.n:013d}"
         self.orders[oid] = {"id": oid, "amount": amount, "currency": "INR"}
         return self.orders[oid]
 
     def pay(self, oid, amount=None, status="captured"):
-        pid = f"pay_{len(self.payments) + 1}"
+        pid = f"pay_T{len(self.payments) + 1:013d}"
         self.payments[pid] = {"id": pid, "order_id": oid, "amount": amount or self.orders[oid]["amount"], "currency": "INR", "status": status}
         sig = hmac.new(SECRET.encode(), f"{oid}|{pid}".encode(), hashlib.sha256).hexdigest()
         return pid, sig
 
     def fetch_payment(self, pid):
+        self.fetches += 1
+        if self.down:
+            raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
         return self.payments[pid]
 
     def capture(self, pid, amount):
@@ -193,13 +198,13 @@ class TestPayment:
         o, r = buy(c, [{"addon_id": "maint_l2", "app_ids": ["app_a"]}, {"addon_id": "conn_std", "quantity": 2}])
         assert r.status_code == 200 and r.json()["status"] == "paid"
         again = c.post(f"{P}/checkout/verify", headers=c.hdrs, json={"order_id": o["id"], "razorpay_order_id": o["provider_order_id"],
-                                                                    "razorpay_payment_id": "pay_1", "razorpay_signature": "x"})
+                                                                    "razorpay_payment_id": PAY1, "razorpay_signature": "0" * 64})
         assert again.json()["status"] == "paid"
         mine = c.get(f"{P}/me/addons", headers=c.hdrs).json()
         assert len(mine["items"]) == 2 and mine["recurring_inr"] == 1500 + 998
         assert mine["items"][1]["apps"] == [{"id": "app_a", "name": "Shop"}]
         # webhook replay of the same capture changes nothing
-        body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": c.rz.payments["pay_1"]}}}).encode()
+        body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": c.rz.payments[PAY1]}}}).encode()
         sig = hmac.new(HOOK.encode(), body, hashlib.sha256).hexdigest()
         assert c.post(f"{P}/webhooks/razorpay", content=body, headers={"x-razorpay-signature": sig}).status_code == 200
         assert len(c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"]) == 2
@@ -362,3 +367,91 @@ class TestLatePayment:
         assert r.json()["status"] == "conflict" and "refund" in r.json()["note"]
         assert [x["addon_id"] for x in c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"]] == ["storage_max"]
         assert "conflict" in [e["kind"] for e in c.get(f"{P}/me/billing-events", headers=c.hdrs).json()["items"]]
+
+
+def hook(c, event, entity, event_id="", secret=HOOK):
+    body = json.dumps({"event": event, "payload": {"payment": {"entity": entity}}}).encode()
+    sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return c.post(f"{P}/webhooks/razorpay", content=body, headers={"x-razorpay-signature": sig, "x-razorpay-event-id": event_id})
+
+
+class TestPaymentSecurity:
+    @pytest.mark.parametrize("key, env, webhook", [
+        ("rzp_live_abc", "development", True),   # live money outside production
+        ("rzp_test_key", "production", True),    # free "sales" in production
+        ("key_abc", "development", True),        # not a Razorpay key id
+        ("rzp_live_abc", "production", False),   # production without a webhook secret
+    ])
+    def test_keys_in_the_wrong_mode_are_refused(self, c, monkeypatch, key, env, webhook):
+        monkeypatch.setenv("RAZORPAY_KEY_ID", key)
+        monkeypatch.setenv("APP_ENV", env)
+        if not webhook:
+            monkeypatch.delenv("RAZORPAY_WEBHOOK_SECRET")
+        on_plan(c.uid, "pro")
+        r = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]})
+        assert r.status_code == 503 and err(r) == "PAYMENTS_NOT_CONFIGURED"
+        assert "APP_ENV" not in r.text and c.rz.n == 0
+        assert c.get(f"{P}/addons/status", headers=c.hdrs).json()["payments"] is False
+
+    def test_live_keys_work_in_production(self, c, monkeypatch):
+        monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_live_abc")
+        monkeypatch.setenv("APP_ENV", "production")
+        on_plan(c.uid, "pro")
+        assert c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]}).status_code == 201
+
+    def test_webhook_trusts_razorpay_not_the_body(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"], status="failed")
+        claimed = {**c.rz.payments[pid], "status": "captured"}
+        assert hook(c, "payment.captured", claimed, "evt_1").json()["ignored"] == "payment is failed"
+        pid, _ = c.rz.pay(o["provider_order_id"], amount=100)
+        claimed = {**c.rz.payments[pid], "amount": o["amount_paise"]}
+        assert "amount" in hook(c, "payment.captured", claimed, "evt_2").json()["ignored"]
+        assert c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"] == []
+
+    def test_webhook_redelivery_is_a_no_op(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"])
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_9").json()["order"]["status"] == "paid"
+        fetched = c.rz.fetches
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_9").json() == {"ok": True, "duplicate": True}
+        assert c.rz.fetches == fetched
+        with service.session() as s:
+            from sqlmodel import select
+            assert len(s.exec(select(m.ProviderEvent)).all()) == 1
+
+    def test_provider_outage_makes_razorpay_retry(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"])
+        c.rz.down = True
+        r = hook(c, "payment.captured", c.rz.payments[pid], "evt_r")
+        assert r.status_code == 502 and err(r) == "PAYMENT_PROVIDER_ERROR"
+        c.rz.down = False  # the retry carries the same event id and must still be processed
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_r").json()["order"]["status"] == "paid"
+
+    def test_an_authorized_payment_is_captured_from_the_webhook(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"], status="authorized")
+        assert hook(c, "payment.authorized", c.rz.payments[pid], "evt_a").json()["order"]["status"] == "paid"
+        assert c.rz.payments[pid]["status"] == "captured"
+
+    def test_webhook_rejects_junk(self, c):
+        junk = b"not json"
+        sig = hmac.new(HOOK.encode(), junk, hashlib.sha256).hexdigest()
+        r = c.post(f"{P}/webhooks/razorpay", content=junk, headers={"x-razorpay-signature": sig})
+        assert r.status_code == 400 and err(r) == "BAD_PAYLOAD"
+        assert hook(c, "payment.captured", {}, "evt_x", secret="someone_elses").status_code == 400
+        assert c.post(f"{P}/webhooks/razorpay", content=b"{}" + b" " * 300_000, headers={"x-razorpay-signature": "x"}).status_code == 413
+
+    def test_verify_refuses_malformed_ids(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]}).json()
+        pid, sig = c.rz.pay(o["provider_order_id"])
+        base = {"order_id": o["id"], "razorpay_order_id": o["provider_order_id"], "razorpay_payment_id": pid, "razorpay_signature": sig}
+        for bad in ({"razorpay_payment_id": "../orders"}, {"razorpay_signature": "x"}, {"razorpay_order_id": "order_1/../x"}):
+            assert c.post(f"{P}/checkout/verify", headers=c.hdrs, json={**base, **bad}).status_code == 422
+        assert c.rz.fetches == 0

@@ -7,6 +7,7 @@ The flow:
   4. both end in `_fulfil()`, which moves the order to `paid` once, and only
      after the payment's signature, status, amount and currency are checked.
      Only then are subscriptions activated or credits granted.
+     Both paths re-fetch the payment from Razorpay; neither trusts what it was sent.
 
 Rules enforced here, not in the browser:
   • eligibility by plan, "included in your plan", the ORION CRM requirement
@@ -22,15 +23,17 @@ billing_entitlement_events. Prices come from the price book; amounts are in pais
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from datetime import timedelta
 
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import func, select
 
 from . import payments
 from . import pricebook as pb
-from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, UsageEvent, _now
+from .models import AddonSubscription, BillingOrder, CreditEvent, EntitlementEvent, ProviderEvent, UsageEvent, _now
 from .service import BillingError, account, session
 
 log = logging.getLogger("aakaario.billing")
@@ -237,9 +240,20 @@ def _checkout_payload(o: BillingOrder) -> dict:
             "amount_paise": o.total_paise, "description": ", ".join(x["name"] for x in o.lines)[:250]}
 
 
+NOT_CONFIGURED = ("PAYMENTS_NOT_CONFIGURED", "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up.", 503)
+
+
+def payments_on() -> bool:
+    return payments.mode_problem() is None
+
+
 def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dict:
     if not payments.configured():
-        raise BillingError("PAYMENTS_NOT_CONFIGURED", "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up.", 503)
+        raise BillingError(*NOT_CONFIGURED)
+    problem = payments.mode_problem()
+    if problem:
+        log.error("checkout refused: %s", problem)  # the reason stays in the logs, never in the response
+        raise BillingError(*NOT_CONFIGURED)
     key = _cart_key(kind, lines)
     ids = {x.get("addon_id") or x.get("subscription_id") for x in lines}
     with session() as s:
@@ -357,30 +371,68 @@ def verify(user_id: str, order_id: int, provider_order_id: str, payment_id: str,
     return _fulfil(order.id, payment_id)
 
 
-def webhook(body: bytes, signature: str) -> dict:
-    import json
+def _seen(event_id: str) -> bool:
+    if not event_id:
+        return False
+    with session() as s:
+        return s.exec(select(ProviderEvent).where(ProviderEvent.event_id == event_id)).first() is not None
 
+
+def _record(event_id: str, kind: str, order_id: int | None) -> None:
+    if not event_id:
+        return
+    with session() as s:
+        s.add(ProviderEvent(provider="razorpay", event_id=event_id[:255], type=kind[:64], order_id=order_id))
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()  # a concurrent delivery of the same event got there first
+
+
+def webhook(body: bytes, signature: str, event_id: str = "") -> dict:
+    """Razorpay's server-to-server callback. Delivery is at-least-once and may be out
+    of order: the signature is checked over the raw body, the event id de-duplicates,
+    and the payment is re-fetched from Razorpay before anything is granted. Any
+    non-2xx makes Razorpay retry (for 24 h), so a provider hiccup returns 502."""
     if not payments.verify_webhook_signature(body, signature):
         raise BillingError("BAD_SIGNATURE", "Webhook signature invalid.", 400)
-    data = json.loads(body)
-    event = data.get("event", "")
-    payment = (((data.get("payload") or {}).get("payment") or {}).get("entity")) or {}
+    try:
+        data = json.loads(body)
+    except ValueError as e:
+        raise BillingError("BAD_PAYLOAD", "Webhook body isn't JSON.", 400) from e
+    if _seen(event_id):
+        return {"ok": True, "duplicate": True}
+    event = str(data.get("event") or "")
+    sent = (((data.get("payload") or {}).get("payment") or {}).get("entity")) or {}
     with session() as s:
-        order = s.exec(select(BillingOrder).where(BillingOrder.provider_order_id == payment.get("order_id"))).first() if payment.get("order_id") else None
+        order = s.exec(select(BillingOrder).where(BillingOrder.provider_order_id == sent.get("order_id"))).first() if sent.get("order_id") else None
     if not order:
+        _record(event_id, event, None)
         return {"ok": True, "ignored": "unknown order"}
-    if event in ("payment.captured", "order.paid"):
-        problem = _check_payment(order, payment)
+    out: dict = {"ok": True}
+    if event in ("payment.authorized", "payment.captured", "order.paid"):
+        try:
+            payment = payments.fetch_payment(str(sent.get("id") or ""))  # Razorpay's word, not the body's
+            problem = _check_payment(order, payment)
+            if not problem and payment.get("status") == "authorized":
+                payment = payments.capture(payment["id"], order.total_paise)
+        except payments.ProviderError as e:
+            log.warning("webhook %s for order %s: provider unavailable (%s)", event, order.id, e)
+            raise BillingError("PAYMENT_PROVIDER_ERROR", "Provider unavailable; retry later.", 502) from e
         if problem:
             log.warning("webhook payment %s rejected for order %s: %s", payment.get("id"), order.id, problem)
-            return {"ok": True, "ignored": problem}
-        return {"ok": True, "order": _fulfil(order.id, payment["id"])}
-    if event == "payment.failed":
+            out["ignored"] = problem
+        elif payment.get("status") == "captured":
+            out["order"] = _fulfil(order.id, payment["id"])
+        else:
+            out["ignored"] = f"payment is {payment.get('status')}"
+    elif event == "payment.failed":
         with session() as s:
             s.execute(update(BillingOrder).where(BillingOrder.id == order.id, BillingOrder.status == "created")
-                   .values(status="failed", status_note=(payment.get("error_description") or "Payment failed")[:240]))
+                   .values(status="failed", status_note=(sent.get("error_description") or "Payment failed")[:240]))
             s.commit()
-    return {"ok": True}
+    _record(event_id, event, order.id)
+    return out
 
 
 def _fulfil(order_id: int, payment_id: str) -> dict:
@@ -606,7 +658,7 @@ def status(user_id: str) -> dict:
         "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id),
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
-        "payments": payments.configured(),
+        "payments": payments_on(),
         "topup": {"rate_inr": plan.get("topup_inr") if plan["status"] == "published" else None,
                   "proposed_rate_inr": plan.get("topup_inr") if plan["status"] == "proposed" else None, **pb.CREDIT_TOPUP},
     }

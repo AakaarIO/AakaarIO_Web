@@ -12,7 +12,7 @@
 #   POST /checkout/orders                             open a payment order for add-ons
 #   POST /checkout/credits/preview · /checkout/credits  the same for extra AI credits
 #   POST /checkout/verify                             confirm a Checkout.js payment (signature + provider fetch)
-#   POST /webhooks/razorpay                           provider callback (HMAC-verified, public)
+#   POST /webhooks/razorpay                           provider callback (HMAC-verified, de-duplicated, public)
 #   GET  /me/addons · /me/orders · /me/usage · /me/billing-events
 #   POST /me/addons/{id}/cancel · /resume · /renew · /quantity
 
@@ -106,9 +106,9 @@ class CreditsIn(BaseModel):
 
 class VerifyIn(BaseModel):
     order_id: int
-    razorpay_order_id: str = Field(max_length=64)
-    razorpay_payment_id: str = Field(max_length=64)
-    razorpay_signature: str = Field(max_length=256)
+    razorpay_order_id: str = Field(pattern=r"^order_[A-Za-z0-9]{6,40}$")
+    razorpay_payment_id: str = Field(pattern=r"^pay_[A-Za-z0-9]{6,40}$")
+    razorpay_signature: str = Field(pattern=r"^[0-9a-f]{64}$")  # hex HMAC-SHA256
 
 
 class QuantityIn(BaseModel):
@@ -154,9 +154,15 @@ def verify_payment(request: Request, body: VerifyIn, user: CurrentUser):
     return checkout.verify(_uid(user), body.order_id, body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature)
 
 
+WEBHOOK_MAX_BYTES = 256_000  # Razorpay events are a few KB
+
+
 @pricingAPI.post("/webhooks/razorpay")
 async def razorpay_webhook(request: Request):
-    return checkout.webhook(await request.body(), request.headers.get("x-razorpay-signature", ""))
+    body = await request.body()
+    if len(body) > WEBHOOK_MAX_BYTES:
+        raise service.BillingError("TOO_LARGE", "Webhook body too large.", 413)
+    return checkout.webhook(body, request.headers.get("x-razorpay-signature", ""), request.headers.get("x-razorpay-event-id", ""))
 
 
 @pricingAPI.get("/me/addons")
