@@ -6,8 +6,8 @@
 #   POST /api/v1/app/orion/sso      one-click hand-off: a signed, 60-second, single-use token
 #                                   that signs the user into ORION (same account, no second login)
 #
-# Access comes from the price book (feature "crm"): included on Enterprise and
-# Ecosystem, or on Max with the contract add-on "orion_crm" (app/billing/checkout.py).
+# Access comes from the price book (feature "crm"): included on Max (ORION Basic),
+# Enterprise and Ecosystem (ORION Pro), or the contract add-on "orion_crm" (app/billing/checkout.py).
 # The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
 
 import logging

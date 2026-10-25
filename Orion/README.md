@@ -200,6 +200,18 @@ The complete engineering contract for the AI subsystem — decision log, schema,
 
 Orion is a **modular monorepo** designed to evolve from a modular monolith into independently scalable services without architectural rewrites. Every layer is bounded, feature-first, and independently deployable.
 
+## Running inside AakaarIO
+
+This copy of ORION lives in the AakaarIO monorepo (`Orion/`). AakaarIO users reach it from the ORION orb in the AakaarIO header: AakaarIO signs a 60-second Ed25519 token, ORION verifies it with the public key (`ORION_AAKAARIO_SSO_PUBLIC_KEY`), uses each `jti` once, and provisions one workspace per AakaarIO user. Max includes ORION Basic; Enterprise and Ecosystem include ORION Pro.
+
+<div align="center">
+<img src="../docs/diagrams/orion-sso.svg" alt="AakaarIO to ORION single sign-on sequence" width="100%" />
+</div>
+
+Local ports and the full platform picture: see [the AakaarIO README](../README.md#-how-the-integrations-work).
+
+---
+
 ## System Context
 
 Who talks to Orion, and what Orion talks to.

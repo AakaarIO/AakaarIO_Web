@@ -57,6 +57,12 @@ You can test today with **Razorpay test keys**, which need no KYC. The real acco
 
 ## 2. How it works
 
+<div align="center">
+<img src="diagrams/purchase-flow.svg" alt="Purchase to entitlement sequence through Razorpay" width="100%" />
+</div>
+
+The same flow as text:
+
 ```
 Browser                         API-Server                                  Razorpay
 ───────                         ──────────                                  ────────

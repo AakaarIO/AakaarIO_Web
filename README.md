@@ -58,6 +58,8 @@
 - [🧠 AI Model Layer](#-ai-model-layer)
 - [✨ Key Features](#-key-features)
 - [🏗️ System Architecture](#️-system-architecture)
+- [🔗 How the Integrations Work](#-how-the-integrations-work)
+- [📈 Built to Scale](#-built-to-scale-what-we-keep-what-we-change)
 - [🛠️ Technology Stack](#️-technology-stack)
 - [📂 Project Structure](#-project-structure)
 - [🚀 Quick Start Guide](#-quick-start-guide)
@@ -434,52 +436,20 @@ flowchart LR
 
 ## 🏗️ System Architecture
 
-AakaarIO follows a **microservices-inspired**, three-tier architecture that separates concerns between the **UI**, **Business Logic / API**, and **AI Processing**.
+AakaarIO is two products joined by single sign-on: the **AakaarIO builder** (UI-Server + API-Server + workers) and **ORION CRM** (`Orion/`, its own services and database). The UI is a static site; every rule, price and permission is enforced by the API.
 
-### System Topology
+<div align="center">
+<img src="./docs/diagrams/architecture.svg" alt="AakaarIO platform architecture: users, UI-Server, API-Server modules, AakaarIO database, lease-based workers, external providers, and the ORION CRM lane joined by a signed hand-off" width="100%" />
+</div>
 
-```mermaid
-flowchart LR
-    subgraph Client [🖥️ Client Layer]
-        UI["<b>UI-Server</b><br/>Next.js 16 · React 19<br/>Tailwind CSS 4"]
-    end
-
-    subgraph Edge [🔐 Security Middleware]
-        MW["CORS · TrustedHost<br/>Sessions · Rate Limiting<br/>Security Headers"]
-    end
-
-    subgraph Backend [⚙️ API Layer]
-        API["<b>API-Server</b><br/>FastAPI · SQLModel"]
-        AUTH["Auth &amp; 2FA<br/>JWT · TOTP"]
-        AGENTS["🤖 Agent Layer<br/>Blueprint · Codegen"]
-    end
-
-    subgraph Intelligence [🧠 AI Layer]
-        GEM["Google Gemini SDK"]
-        CLA["Anthropic Claude SDK<br/><i>(coming soon)</i>"]
-    end
-
-    DB[("🗄️ SQLite<br/>(SQLModel ORM)")]
-
-    UI -- "HTTP / JSON" --> MW --> API
-    API --> AUTH
-    API --> AGENTS
-    AGENTS --> GEM
-    AGENTS -.-> CLA
-    AUTH --> DB
-    API --> DB
-
-    classDef client fill:#dbeafe,stroke:#2563eb,color:#000;
-    classDef edge fill:#fef3c7,stroke:#d97706,color:#000;
-    classDef api fill:#dcfce7,stroke:#16a34a,color:#000;
-    classDef ai fill:#fce7f3,stroke:#db2777,color:#000;
-    classDef db fill:#ede9fe,stroke:#7c3aed,color:#000;
-    class UI client;
-    class MW edge;
-    class API,AUTH,AGENTS api;
-    class GEM,CLA ai;
-    class DB db;
-```
+| Part | Runs as | Holds state? | Notes |
+| :-- | :-- | :-- | :-- |
+| **UI-Server** | Next.js static export (`output: 'export'`) | No | Served from any CDN. Talks to the API over JSON with a JWT. |
+| **API-Server** | FastAPI, one or more processes | No (JWT auth) | Modules: auth & 2FA, agents (Boss · Blueprint · Backend · Frontend), billing, Deployer/Site Host, Maintenance & SEO, ORION bridge. |
+| **Workers** | `python -m app.sitehost.worker`, `python -m app.maintenance.worker` | No | Claim jobs from the database with leases (see below). `inline` mode runs them inside the API for development. |
+| **AakaarIO DB** | SQLite in development, Postgres for production | **Yes** | The single source of truth: users, billing ledger, deployments, jobs, audit. |
+| **ORION CRM** | `Orion/apps/web` (Next.js) + `crm_api` / `databelt_api` (FastAPI) + Celery | Own Postgres, Redis, S3 | Separate bounded context. The only coupling to AakaarIO is the signed SSO hand-off. |
+| **Providers** | Razorpay, Gemini/LLMs, Cloudflare DNS, Docker hosts, SMTP | n/a | Called from the API or workers. Razorpay calls back through a signed webhook. |
 
 ### Request Flow — Design Generation
 
@@ -506,6 +476,85 @@ sequenceDiagram
 
 ---
 
+## 🔗 How the Integrations Work
+
+### 💳 Purchase → entitlement (Razorpay)
+
+Plans (Starter, Pro, Max), add-ons, renewals and extra credits all take one path. The browser sends **ids, never prices**; the server prices the order, Razorpay takes the payment, and nothing is granted until the server has re-fetched that payment from Razorpay.
+
+<div align="center">
+<img src="./docs/diagrams/purchase-flow.svg" alt="Sequence: browser creates an order, API prices it and creates a Razorpay order, customer pays, API verifies the signature and re-fetches the payment, the signed webhook is a safety net, and _fulfil grants exactly once" width="100%" />
+</div>
+
+- **Exactly once:** `/checkout/verify` and the webhook can land in either order. Both call `_fulfil()`, which grants only when it moves the order from `created` to `paid`.
+- **Never trust the caller:** HMAC signatures on both paths, strict id formats, a re-fetch from Razorpay, an event-id de-dup table, and a key guard (live keys only with `APP_ENV=production`).
+- **Plans:** a paid month adds a `billing_plan_terms` row and the plan's credits. Renewal opens 7 days before the end; an unrenewed plan has 3 days of grace, then returns to Start. **Max includes ORION CRM.**
+- Runbook, test keys and go-live steps: [`docs/razorpay-payments.md`](docs/razorpay-payments.md).
+
+### 🪐 AakaarIO → ORION single sign-on
+
+The ORION orb in the header opens the CRM with the same account and no second password.
+
+<div align="center">
+<img src="./docs/diagrams/orion-sso.svg" alt="Sequence: AakaarIO checks the plan, signs a 60-second Ed25519 token, passes it to ORION in the URL fragment, ORION verifies it with the public key, checks the jti once, provisions the workspace and returns ORION tokens" width="100%" />
+</div>
+
+- **Asymmetric keys:** AakaarIO signs with `ORION_SSO_PRIVATE_KEY`; ORION verifies with `ORION_AAKAARIO_SSO_PUBLIC_KEY`. A breach of ORION can't mint AakaarIO logins.
+- **Short and single-use:** 60-second expiry, a unique `jti` remembered in Redis, carried in the URL fragment so it never reaches server logs.
+- **Idempotent provisioning:** one AakaarIO user always maps to one ORION workspace (`external_ref = aakaario:user:<uid>`).
+- **Who gets in:** Max (ORION Basic), Enterprise and Ecosystem (ORION Pro), checked by `checkout.has_orion_crm()`.
+
+### ⚙️ Durable background jobs
+
+Long work (deploys, health checks, SEO audits) is a **row in the database** that any worker can claim. A crash or restart loses nothing, and two workers can never run the same job.
+
+<div align="center">
+<img src="./docs/diagrams/job-leases.svg" alt="Sequence: the API inserts a queued job, worker A claims it with an atomic update, worker B's claim gets zero rows, A heartbeats then crashes, the lease expires, B reclaims and finishes" width="100%" />
+</div>
+
+Used today by **Site Host** (`app/sitehost/worker.py`) and **Maintenance** (`app/maintenance/scheduler.py`). Boss Agent runs, repairs and notification emails still run on in-process threads; moving them onto this pattern is the first item in the scaling plan below.
+
+### 🧪 Running the whole stack locally
+
+| Service | Command | Port |
+| :-- | :-- | :-- |
+| API-Server | `cd API-Server && uv run uvicorn app.cai:app --reload --port 8000` | 8000 |
+| UI-Server | `cd UI-Server && npm run dev` | 8080 |
+| ORION data | `cd Orion && docker compose -f infrastructure/docker-compose.yml up -d postgres redis` | 5432, 6379 |
+| ORION CRM API | `cd Orion && .venv/bin/python -m uvicorn apps.crm_api.main:app --reload --port 8100` | 8100 |
+| ORION web | `cd Orion/apps/web && npx next dev --webpack --port 3000` | 3000 |
+
+First-time ORION setup: `uv venv --python 3.12 .venv && uv pip install -e .`, `alembic upgrade head`, copy `.env.example` → `.env`, then `uv run python -m app.core.sso` in `API-Server` prints the keypair for both `.env` files. Set `ORION_WEB_URL=http://localhost:3000` in `API-Server/.env`.
+
+---
+
+## 📈 Built to Scale: What We Keep, What We Change
+
+We reviewed every part against one question: *can we run more copies of it without changing code?* The rule that follows: **no state in a server process.** State belongs in Postgres, Redis or object storage; everything else is a stateless box you can multiply.
+
+<div align="center">
+<img src="./docs/diagrams/target-architecture.svg" alt="Target architecture: CDN and edge proxy in front of N stateless API replicas and N workers, around Postgres with a read replica and pooler, Redis, object storage and observability, with ORION as a separate service joined by SSO" width="100%" />
+</div>
+
+| Area | Today | Verdict | What changes |
+| :-- | :-- | :-- | :-- |
+| UI | Static export | ✅ Keep | Serve from a CDN. |
+| API | Stateless FastAPI, JWT | ✅ Keep | Run N replicas behind the edge proxy with `--proxy-headers`. |
+| Rate limits | In-memory per process | 🔧 **Fixed** | `RATE_LIMIT_STORAGE_URI=redis://…` shares one count across replicas (memory stays the default for one server). |
+| Database | SQLite default; tables made by `create_all` at startup | ❗ Change | Postgres for every shared environment, **Alembic migrations** (`create_all` can't alter a column), PgBouncer, a read replica for reports. |
+| Background work | Leases for Site Host and Maintenance; **threads** for Boss runs, repairs, emails | ❗ Change | One generic `jobs` table on the same lease pattern; nothing important on a thread. No new queue service until volume needs it. |
+| Billing | Idempotent fulfil, signed webhooks, event de-dup | ✅ Keep | Add scheduled jobs: renewal reminders, monthly credit reset, daily Razorpay reconciliation. |
+| Files | Site Host artifacts on the worker's disk | ⚠️ Change before a 2nd worker host | Object storage (S3/R2) with checksums. |
+| ORION | Own services and DB, SSO-only coupling | ✅ Keep | Serve under one domain (`/crm`) through the edge proxy; scale its Celery workers on their own. |
+| Secrets | `.env` files | ⚠️ Change for production | A secrets manager; live keys never in files, chat or git. |
+| Observability | Logs per process | ❗ Add | Structured logs, metrics and traces; alerts on job age, failed payments and 5xx. |
+
+The order of work and its exit gates live in [`docs/qa-release-readiness.md`](docs/qa-release-readiness.md) (Phase 1: durable jobs, Phase 2: Postgres concurrency, Phase 7: performance).
+
+> Diagrams are generated: edit `docs/diagrams/build.py`, then run `python3 docs/diagrams/build.py`.
+
+---
+
 ## 🛠️ Technology Stack
 
 <div align="center">
@@ -519,9 +568,11 @@ sequenceDiagram
 | **Frontend** | `UI-Server` | Next.js 16, React 19, Tailwind CSS 4, Nodemailer |
 | **Backend** | `API-Server` | FastAPI, SQLModel (ORM), Starlette, SlowAPI (rate limiting), Passlib |
 | **Intelligence** | Agent Layer | Python 3.13+, Google Gemini SDK, Anthropic Claude SDK, Pydantic |
-| **Database** | Persistence | SQLite (via SQLModel) |
+| **Database** | Persistence | SQLite in development, Postgres for production (SQLModel) |
 | **Security** | Auth | JWT, TOTP 2FA, Session Middleware, Trusted Host, Security Headers |
-| **DevOps** | Infra | GitHub Actions (CI/CD), Discord Webhooks, Docker *(planned)* |
+| **Payments** | Billing | Razorpay (Checkout.js, signed webhooks), server-side price book |
+| **CRM** | `Orion/` | Next.js, FastAPI, Postgres 17 + pgvector, Redis, Celery, MinIO/S3 |
+| **DevOps** | Infra | GitHub Actions (CI/CD), Discord Webhooks, Docker (Site Host workers, ORION stack) |
 
 ---
 
@@ -553,15 +604,27 @@ AakaarIO/
 │
 ├── 🔧 API-Server/                # FastAPI backend
 │   ├── app/
-│   │   ├── agents/               # 🤖 Boss (Agent 0) + Blueprint (Agent 1)
-│   │   ├── api/                  # Route handlers (user, design)
-│   │   ├── core/                 # Config, auth, JWT utils
-│   │   │   └── ai/               # AI model integrations (Gemini/Claude)
-│   │   ├── forms/                # Pydantic request schemas
-│   │   ├── models/               # SQLModel DB models (User, Token, Prompts)
+│   │   ├── agents/               # 🤖 Boss (Agent 0) · Blueprint · Backend · Frontend
+│   │   ├── api/                  # Route handlers (user, design, orion bridge…)
+│   │   ├── billing/              # 💳 price book, credits, Razorpay checkout & webhooks
+│   │   ├── sitehost/             # 🚀 Site Host deploys + lease-based worker
+│   │   ├── maintenance/          # 🩺 health checks, SEO, repair crew + scheduler
+│   │   ├── core/                 # Config, auth, JWT, SSO signer (sso.py)
+│   │   │   └── ai/               # AI model integrations
+│   │   ├── models/               # SQLModel DB models
 │   │   └── cai.py                # FastAPI app factory & middleware
+│   ├── tests/                    # pytest suite
 │   ├── main.py                   # Uvicorn entry point
 │   └── pyproject.toml
+│
+├── 🪐 Orion/                     # ORION CRM (own services, DB and README)
+│   ├── apps/web/                 #   Next.js CRM · Data Belt UI (/sso landing)
+│   ├── apps/crm_api/             #   FastAPI CRM API (AakaarIO SSO exchange)
+│   ├── apps/databelt_api/        #   pipelines · warehouse · lakehouse
+│   └── infrastructure/           #   docker compose: Postgres 17 + pgvector, Redis, MinIO
+│
+├── 📚 docs/                      # runbooks (payments, QA tracker, deployer)
+│   └── diagrams/                 #   animated SVGs + build.py that generates them
 │
 └── .github/workflows/            # CI/CD pipelines
 ```
@@ -619,6 +682,11 @@ Create a `.env` file inside `API-Server/` based on `.env.example`.
 | `SECRET_KEY` | Secret used to sign JWTs & sessions | `openssl rand -hex 32` |
 | `DATABASE_URI` | Database connection string | `sqlite:///./Database/database.db` |
 | `GEMINI_API_KEY` | Google Gemini API key | `AIza...` |
+| `APP_ENV` | `development` or `production` (live payment keys only in production) | `development` |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` | Razorpay keys, see [`docs/razorpay-payments.md`](docs/razorpay-payments.md) | `rzp_test_...` |
+| `ORION_SSO_PRIVATE_KEY` / `ORION_WEB_URL` | Signs the ORION hand-off; where ORION web runs | `http://localhost:3000` |
+| `RATE_LIMIT_STORAGE_URI` | Shared rate-limit store when running several API replicas | `memory://` · `redis://localhost:6379/1` |
+| `SITEHOST_WORKER` / `MAINT_WORKER` | `inline` (in the API) or `external` (separate worker processes) | `inline` |
 
 > 🔒 **Never commit your `.env` file.** All `*.env` files are already git-ignored.
 

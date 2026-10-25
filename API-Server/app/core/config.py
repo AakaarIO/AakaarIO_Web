@@ -12,10 +12,15 @@ from os import getenv
 
 
 
-limiter = Limiter(key_func=get_remote_address)
-
 ROOT_DIR: Path = Path(__file__).parent.parent.parent
 load_dotenv(join(ROOT_DIR, '.env'))
+
+# Rate-limit counters. memory:// is per process — fine for one server, but with
+# several API replicas each would count separately, so production sets
+# RATE_LIMIT_STORAGE_URI=redis://… and every replica shares one count.
+# Behind a proxy, run uvicorn with --proxy-headers --forwarded-allow-ips=<proxy>
+# so the key is the client's address, not the proxy's.
+limiter = Limiter(key_func=get_remote_address, storage_uri=(getenv('RATE_LIMIT_STORAGE_URI') or 'memory://').strip())
 
 SECRET_KEY: str = str(getenv('SECRET_KEY'))
 

@@ -26,7 +26,7 @@ Tick a box only when the work is merged on `test` and its evidence (commit, test
 - [ ] Merge `qa-fixes` into `test`, resolving conflicts with the ORION header/warp and Razorpay hardening commits
 - [ ] Rerun every suite on the merged commit (pytest, the 6 script suites, 70 editor, 13 discovery) and record the numbers here
 - [ ] Fix or explain the failing `test_bolt_rejects_what_isnt_code_and_blocks_without_a_model`
-- [ ] Locate the ORION source and its test suites, and record its repository and commit
+- [x] Locate the ORION source and its test suites, and record its repository and commit (now `Orion/` on `test`, imported in `0f18ae2`)
 - [ ] Write `DEFECT_REGISTER.md` with each BUG id → fix commit → regression test
 
 ### Phase 1: durable background jobs (gate G6)
