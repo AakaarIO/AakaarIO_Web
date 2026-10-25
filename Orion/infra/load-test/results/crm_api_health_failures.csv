@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,/api/v1/auth/login,HTTPError('422 Client Error: Unprocessable Entity for url: /api/v1/auth/login'),147,2026-09-24T13:15:02Z,2026-09-24T13:15:30Z
+GET,/api/v1/leads,HTTPError('401 Client Error: Unauthorized for url: /api/v1/leads'),119,2026-09-24T13:15:02Z,2026-09-24T13:15:30Z
+POST,/api/v1/auth/register,HTTPError('422 Client Error: Unprocessable Entity for url: /api/v1/auth/register'),25,2026-09-24T13:15:02Z,2026-09-24T13:15:06Z

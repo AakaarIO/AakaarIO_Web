@@ -1,0 +1,152 @@
+/* AakaarIO dark theme: near-black surfaces, one orange accent
+   (same tokens as AakaarIO UI-Server's IDE: app/code/ide.module.css). */
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: 24px 16px;
+  position: relative;
+  isolation: isolate; /* keeps the glyph field (BrandEffects) behind the card */
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(var(--c-main-rgb, 255, 107, 0), 0.12), transparent 70%),
+    var(--brand-bg, #08080a);
+  color: #e6e6ea;
+}
+
+.card {
+  width: min(440px, 100%);
+  padding: 32px 28px 24px;
+  border-radius: 20px;
+  background: var(--brand-surface, #0d0d10);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+.brand img { border-radius: 12px; }
+.brand strong { display: block; font-size: 16px; letter-spacing: -0.01em; }
+.brand span { display: block; font-size: 12px; color: #a1a1aa; }
+
+.header h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.header p {
+  margin: 0 0 24px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #a1a1aa;
+  text-wrap: pretty;
+}
+
+.primary,
+.secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: filter 150ms ease, background 150ms ease;
+}
+.primary {
+  color: #160800;
+  background: linear-gradient(135deg, var(--c-light, #ffb347), var(--c-main, #ff6b00));
+  border: 0;
+}
+.primary:hover { filter: brightness(1.08); }
+.primary svg { width: 16px; height: 16px; }
+.secondary {
+  color: #e6e6ea;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.secondary:hover { background: rgba(255, 255, 255, 0.1); }
+.secondary:disabled { opacity: 0.6; cursor: default; }
+
+.hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: #a1a1aa;
+  text-align: center;
+}
+.hint a,
+.footer a { color: var(--c-light, #ffb347); text-decoration: none; }
+.hint a:hover,
+.footer a:hover { text-decoration: underline; }
+
+.adminToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 24px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.075);
+  background: none;
+  color: #70707a;
+  font-size: 12px;
+  cursor: pointer;
+}
+.adminToggle svg { width: 14px; height: 14px; transition: transform 150ms ease; }
+.adminToggle svg[data-open] { transform: rotate(180deg); }
+
+.form {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.form label { display: grid; gap: 6px; font-size: 12px; color: #a1a1aa; }
+.input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #08080a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.input:focus-within { border-color: rgba(var(--c-main-rgb, 255, 107, 0), 0.6); }
+.input svg { width: 15px; height: 15px; color: #70707a; flex: none; }
+.input input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: #e6e6ea;
+  font-size: 14px;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #ff8a8f;
+  background: rgba(255, 99, 105, 0.08);
+  border: 1px solid rgba(255, 99, 105, 0.25);
+}
+
+.footer { margin: 0; font-size: 13px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .primary, .secondary, .adminToggle svg { transition: none; }
+}
