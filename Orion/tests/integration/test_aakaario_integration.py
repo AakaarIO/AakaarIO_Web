@@ -476,7 +476,7 @@ async def test_automation_store_is_versioned_and_scoped(
     empty = (
         await crm_client.get("/api/v1/automation-store", headers=_auth(automations_token))
     ).json()
-    assert empty == {"document": {}, "version": 0}
+    assert empty["document"] == {} and empty["version"] == 0
     v1 = await crm_client.put(
         "/api/v1/automation-store",
         headers=_auth(automations_token),
@@ -678,3 +678,33 @@ def test_only_aakaarios_workspace_is_mapped(monkeypatch) -> None:
     monkeypatch.setattr(get_settings(), "aakaario_workspace_id", str(internal))
     assert is_aakaario_workspace(internal)
     assert not is_aakaario_workspace(customer)
+
+
+async def test_the_store_tells_the_engine_whether_this_workspace_may_run_workflows(crm_client: AsyncClient, sso_keys) -> None:
+    """QA round 2, BUG-027: the web engine ran workflows (and their MCP calls)
+    without re-checking the plan, so a downgraded workspace kept running them.
+    The engine now refuses a live run unless the store says can_run."""
+    basic = await _sso(crm_client, sso_keys, plan="orion_basic", ent=BASIC_ENT)
+    pro = await _sso(crm_client, sso_keys, plan="orion_pro", ent=PRO_ENT)
+    b = (await crm_client.get("/api/v1/automation-store", headers=_auth(basic["access_token"]))).json()
+    p = (await crm_client.get("/api/v1/automation-store", headers=_auth(pro["access_token"]))).json()
+    assert b["can_run"] is False and p["can_run"] is True
+
+
+async def test_existing_owners_receive_permissions_added_later(crm_client: AsyncClient, sso_keys, session) -> None:
+    """New catalog permissions (semantic:write, workspace:admin, …) reach an
+    existing workspace's owner on their next sign-in."""
+    from sqlalchemy import delete, select
+
+    from shared.db.models.rbac import Permission, RolePermission
+
+    uid = str(uuid.uuid4())
+    first = await _sso(crm_client, sso_keys, uid=uid, plan="orion_pro", ent=PRO_ENT)
+    perm = (await session.execute(select(Permission).where(Permission.resource == "workspace", Permission.action == "admin"))).scalar_one()
+    await session.execute(delete(RolePermission).where(RolePermission.permission_id == perm.id))  # as if added after seeding
+    await session.flush()
+    me = (await crm_client.get("/api/v1/auth/me", headers=_auth(first["access_token"]))).json()
+    assert "workspace:admin" not in me["permissions"]
+    again = await _sso(crm_client, sso_keys, uid=uid, plan="orion_pro", ent=PRO_ENT)
+    me = (await crm_client.get("/api/v1/auth/me", headers=_auth(again["access_token"]))).json()
+    assert "workspace:admin" in me["permissions"] and "semantic:write" in me["permissions"]

@@ -1,5 +1,11 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { Suspense } from "react";
+
+import { StorageWorkspace } from "@/features/data-belt/components/storage/storage-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="storage-optimize" />;
+  return (
+    <Suspense>
+      <StorageWorkspace />
+    </Suspense>
+  );
 }

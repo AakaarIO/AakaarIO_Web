@@ -1,5 +1,5 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { DbtWorkspace } from "@/features/data-belt/components/transforms/dbt-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="dbt" />;
+  return <DbtWorkspace />;
 }

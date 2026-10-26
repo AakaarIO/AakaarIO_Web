@@ -81,6 +81,7 @@ async def test_revenue_matches_hand_written_sql_through_the_real_semantic_api(
             {"id": 3, "amount": 75.25, "stage": "LOST"},
         ],
     )
+    adapter.close()  # one handle per file: the API opens it read-only next
 
     await SemanticMetricService(session, workspace.id).upsert(
         MetricDefinition(
@@ -104,6 +105,7 @@ async def test_revenue_matches_hand_written_sql_through_the_real_semantic_api(
     body = response.json()
     assert body["rows"] == [[350.5]]
 
+    adapter = build_adapter(workspace.id)
     hand_written = adapter.execute_query(
         "SELECT SUM(amount) FROM orion.gold.deals WHERE stage = 'WON'"
     )
@@ -138,6 +140,7 @@ async def test_redefining_a_metric_changes_both_apps_results(
             {"id": 3, "amount": 75.25, "stage": "LOST"},
         ],
     )
+    adapter.close()  # one handle per file: the API opens it read-only next
 
     metric_service = SemanticMetricService(session, workspace.id)
     await metric_service.upsert(
@@ -201,3 +204,48 @@ async def test_unknown_metric_is_404(belt_client: AsyncClient, analytics_token: 
         "/api/v1/semantic/metrics/DoesNotExist/query", json={}, headers=_auth(analytics_token)
     )
     assert response.status_code == 404
+
+
+async def test_caller_filters_cannot_inject_sql(
+    session: AsyncSession, workspace: Workspace, belt_client: AsyncClient, analytics_token: str
+) -> None:
+    """SEC-002: `filters` were raw SQL fragments appended to the metric's
+    WHERE clause and run on the unsandboxed connection — any semantic:read
+    caller could run DDL or read server files. Filters are now structured
+    ({column, op, value}) on the metric's own dimensions, and metric queries
+    run on the read-only sandbox."""
+    from apps.databelt_api.warehouse.factory import build_adapter
+
+    adapter = build_adapter(workspace.id)
+    adapter.create_database("orion")
+    adapter.create_schema("orion", "gold")
+    adapter.create_table("orion", "gold", "deals", [ColumnDef("id", "integer"), ColumnDef("amount", "float"), ColumnDef("stage", "string")])
+    adapter.load_records("orion", "gold", "deals", [{"id": 1, "amount": 100.0, "stage": "WON"}, {"id": 2, "amount": 5.0, "stage": "LOST"}])
+    adapter.close()
+    await SemanticMetricService(session, workspace.id).upsert(
+        MetricDefinition(name="Revenue", description="Won", database="orion", schema="gold", table="deals",
+                         measure_column="amount", aggregation="SUM", dimensions=("stage",)),
+        actor_id=None,
+    )
+    await session.commit()
+
+    attack = "1=1); CREATE TABLE orion.gold.pwned AS SELECT 1 AS x; SELECT (1"
+    r = await belt_client.post("/api/v1/semantic/metrics/Revenue/query", json={"filters": [attack]}, headers=_auth(analytics_token))
+    assert r.status_code in (400, 422), r.text
+    check = build_adapter(workspace.id)
+    try:
+        names = {t[0] for t in check.execute_query("SELECT table_name FROM information_schema.tables").rows}
+    finally:
+        check.close()
+    assert "pwned" not in names
+
+    ok = await belt_client.post("/api/v1/semantic/metrics/Revenue/query",
+                                json={"dimensions": ["stage"], "filters": [{"column": "stage", "op": "=", "value": "WON'; DROP TABLE x; --"}]},
+                                headers=_auth(analytics_token))
+    assert ok.status_code == 200 and ok.json()["rows"] == [], ok.text  # a value is a value, never SQL
+    won = await belt_client.post("/api/v1/semantic/metrics/Revenue/query",
+                                 json={"filters": [{"column": "stage", "op": "=", "value": "WON"}]}, headers=_auth(analytics_token))
+    assert won.json()["rows"] == [[100.0]]
+    bad_col = await belt_client.post("/api/v1/semantic/metrics/Revenue/query",
+                                     json={"filters": [{"column": "amount", "op": "=", "value": 1}]}, headers=_auth(analytics_token))
+    assert bad_col.status_code == 400  # only the metric's declared dimensions can be filtered

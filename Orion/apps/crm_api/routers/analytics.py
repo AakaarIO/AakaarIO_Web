@@ -19,14 +19,15 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.databelt_api.schemas.semantic import MetricQueryRequest, MetricQueryResponse
 from apps.databelt_api.semantic.compiler import CompileError
 from apps.databelt_api.semantic.registry import MetricError
-from apps.databelt_api.semantic.service import execute_metric
+from apps.databelt_api.semantic.service import run_metric
 from apps.databelt_api.services.semantic_metric import SemanticMetricService
-from apps.databelt_api.warehouse.factory import build_adapter
+from apps.databelt_api.warehouse.base import WarehouseError
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.session import get_session
@@ -45,16 +46,16 @@ async def query_metric(
         definition = await SemanticMetricService(session, principal.workspace_id).get_definition(
             name
         )
-        adapter = build_adapter(principal.workspace_id)
-        result = execute_metric(
-            adapter,
+        result = await run_in_threadpool(
+            run_metric,
+            principal.workspace_id,
             definition,
             dimensions=payload.dimensions or None,
-            filters=payload.filters or None,
+            filters=[f.to_filter() for f in payload.filters] or None,
         )
     except MetricError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except CompileError as exc:
+    except (CompileError, WarehouseError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return MetricQueryResponse(
         columns=result.columns, rows=[list(row) for row in result.rows], row_count=result.row_count

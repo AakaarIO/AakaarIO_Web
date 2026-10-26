@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from apps.databelt_api.semantic.compiler import CompileError, compile_metric_query
+from apps.databelt_api.semantic.compiler import CompileError, Filter, compile_metric_query
 from apps.databelt_api.semantic.registry import MetricDefinition
 
 REVENUE = MetricDefinition(
@@ -34,8 +34,27 @@ def test_compiles_with_requested_dimensions() -> None:
 
 
 def test_compiles_with_extra_filters_anded_on_top() -> None:
-    sql = compile_metric_query(REVENUE, extra_filters=["region = 'EMEA'"])
+    sql = compile_metric_query(REVENUE, filters=[Filter("region", "=", "EMEA")])
     assert "WHERE (stage = 'WON') AND (region = 'EMEA')" in sql
+
+
+def test_caller_filter_values_are_literals_never_sql() -> None:
+    sql = compile_metric_query(REVENUE, filters=[Filter("region", "=", "x'); DROP TABLE t; --"),
+                                                 Filter("rep", "in", ["a", "b'c"])])
+    assert "(region = 'x''); DROP TABLE t; --')" in sql and "(rep IN ('a', 'b''c'))" in sql
+
+
+@pytest.mark.parametrize("bad", [
+    Filter("amount", "=", 1),               # not a dimension
+    Filter("region", "LIKE", "%"),          # not an operator
+    Filter("region", "in", "EMEA"),         # 'in' needs a list
+    Filter("region", "=", ["a"]),           # '=' needs one value
+    Filter("region", "=", float("nan")),
+    Filter("region", "=", {"a": 1}),
+])
+def test_bad_caller_filters_are_refused(bad) -> None:
+    with pytest.raises(CompileError):
+        compile_metric_query(REVENUE, filters=[bad])
 
 
 def test_rejects_a_dimension_the_metric_does_not_allow() -> None:

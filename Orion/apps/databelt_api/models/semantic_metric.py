@@ -16,7 +16,11 @@ query-compilation logic itself (see PHASE_SUMMARY.md).
 
 from __future__ import annotations
 
-from sqlalchemy import String, Text, UniqueConstraint
+import uuid
+from typing import Any
+
+from sqlalchemy import ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -38,9 +42,24 @@ class SemanticMetricRow(WorkspaceEntity):
     aggregation: Mapped[str] = mapped_column(String(20), nullable=False)
     filters: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
     dimensions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="published")
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<SemanticMetricRow {self.name}>"
 
 
-__all__ = ["SemanticMetricRow"]
+class SemanticMetricVersion(WorkspaceEntity):
+    """An immutable published definition (migration 0014)."""
+
+    __tablename__ = "semantic_metric_versions"
+    __table_args__ = (UniqueConstraint("metric_id", "version", name="uq_semantic_metric_versions_metric_version"),)
+
+    metric_id: Mapped[uuid.UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("semantic_metrics.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    change_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+__all__ = ["SemanticMetricRow", "SemanticMetricVersion"]

@@ -19,7 +19,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
-import { aakaarioUrl } from "@/shared/lib/aakaario";
+import Link from "next/link";
 
 /** Which connectors each ORION plan includes (pricing sheet, Sep 2026). */
 function PlanConnectorNotice() {
@@ -37,7 +37,7 @@ function PlanConnectorNotice() {
           : "Google Workspace and Microsoft 365 are in ORION Pro; Slack, Jira, Notion, MCP and WhatsApp are add-ons."}
       </span>
       {!isPro && (
-        <a href={aakaarioUrl("/pricing")} className="ml-auto font-medium text-primary">Upgrade to Pro →</a>
+        <Link href="/plan" className="ml-auto font-medium text-primary">Upgrade to Pro →</Link>
       )}
     </div>
   );

@@ -9,41 +9,39 @@ type OrionLogoProps = {
 };
 
 /**
- * Brand lockup. The CRM is part of AakaarIO, so it carries AakaarIO's mark
- * (the same artwork as AakaarIO's app icon) with a "CRM" product label.
- * The component keeps its name so existing imports are unchanged.
+ * ORION brand lockup: the full logo ("ORION — Ask more from CRM.") when there's
+ * room, the mark alone when the sidebar is collapsed. Artwork in public/orion/.
  */
 export function OrionLogo({
   className,
   markClassName,
   showWordmark = true,
 }: OrionLogoProps) {
-  const mark = (
-    <div
-      className={cn(
-        "relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-primary/25 bg-[#0d0d10]",
-        markClassName
-      )}
-    >
-      <Image
-        src={withBase("/aakaario-mark.png")}
-        alt="AakaarIO"
-        width={40}
-        height={40}
-        priority
-        className="h-9 w-9 object-contain"
-      />
-    </div>
-  );
-  if (!showWordmark) return mark;
+  if (!showWordmark) {
+    return (
+      <div className={cn("relative grid h-10 w-10 shrink-0 place-items-center", markClassName)}>
+        <Image
+          src={withBase("/orion/orion-mark-192.webp")}
+          alt="ORION"
+          width={40}
+          height={40}
+          priority
+          className="h-10 w-10 object-contain drop-shadow-[0_0_10px_rgba(255,107,0,0.35)]"
+        />
+      </div>
+    );
+  }
 
   return (
-    <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
-      {mark}
-      <div className="min-w-0 leading-tight">
-        <div className="truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground">AakaarIO</div>
-        <div className="truncate text-[10.5px] font-semibold uppercase tracking-[0.06em] text-primary">CRM · Maintenance</div>
-      </div>
+    <div className={cn("flex min-w-0 items-center", className)}>
+      <Image
+        src={withBase("/orion/orion-logo.webp")}
+        alt="ORION — Ask more from CRM."
+        width={168}
+        height={58}
+        priority
+        className="h-auto w-[168px] max-w-full object-contain"
+      />
     </div>
   );
 }

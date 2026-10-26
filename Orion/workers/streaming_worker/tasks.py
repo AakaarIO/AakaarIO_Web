@@ -58,7 +58,9 @@ def _make_bronze_writer(workspace_id: uuid.UUID, table_name: str) -> Any:
 def consume_cdc_topic_task(
     *, workspace_id: str, table_name: str, max_attempts: int = 3, batch_size: int = 100
 ) -> dict[str, int]:
-    topic = f"cdc.{table_name}"
+    from apps.databelt_api.services.cdc import cdc_topic
+
+    topic = cdc_topic(uuid.UUID(workspace_id), table_name)
     dlq_topic = f"{topic}.dlq"
     stages = PipelineStages(
         validate=_validate_change_event,

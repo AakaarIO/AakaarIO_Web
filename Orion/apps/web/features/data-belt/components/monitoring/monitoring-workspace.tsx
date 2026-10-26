@@ -27,6 +27,7 @@ import {
 } from "../../hooks";
 import type { Run, RunState } from "../../types";
 import { BeltHeader, Centered } from "../shell";
+import { MonitoringOverview, type OverviewTab } from "./monitoring-overview";
 
 /**
  * Every run in the workspace, whatever produced it — a pipeline, an
@@ -54,6 +55,7 @@ export function MonitoringWorkspace() {
   const pipelines = usePipelines();
   const [filter, setFilter] = useState<RunState | "ALL">("ALL");
   const [openRunId, setOpenRunId] = useState<string | null>(null);
+  const [view, setView] = useState<OverviewTab>("metrics");
 
   const pipelineNames = useMemo(
     () => new Map((pipelines.data?.items ?? []).map((p) => [p.id, p.name])),
@@ -127,6 +129,8 @@ export function MonitoringWorkspace() {
         </button>
       }
     >
+      <MonitoringOverview tab={view} onTab={setView} />
+      {view === "runs" ? (<>
       <nav className="orion-panel flex flex-wrap gap-1 p-1.5">
         {STATES.map((state) => (
           <button
@@ -184,6 +188,7 @@ export function MonitoringWorkspace() {
           </table>
         </div>
       )}
+      </>) : null}
     </Shell>
   );
 }
@@ -343,7 +348,7 @@ function Shell({ children, action }: { children: React.ReactNode; action?: React
           </>
         }
         title="Monitoring"
-        subtitle="Every run in this workspace — pipelines, ingestions and streams — with the log lines its workers wrote."
+        subtitle="Measured health of every dependency, run and query metrics, logs, current issues — and every run with the log lines its workers wrote."
         action={action}
       />
       {children}

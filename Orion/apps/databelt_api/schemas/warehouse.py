@@ -15,6 +15,7 @@ class WarehouseQueryResponse(BaseModel):
     columns: list[str]
     rows: list[list[Any]]
     row_count: int
+    truncated: bool = False
 
 
 __all__ = ["WarehouseQueryRequest", "WarehouseQueryResponse"]

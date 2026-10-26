@@ -1,11 +1,11 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { planName, usePlan } from "@/features/crm/api";
-import { aakaarioUrl } from "@/shared/lib/aakaario";
 
-/** The workspace's ORION plan, with the way to upgrade (managed in AakaarIO). */
+/** The workspace's ORION plan; opens ORION's own Plans page (/plan) to upgrade. */
 export function PlanBadge({ compact = false }: { compact?: boolean }) {
   const { data } = usePlan();
   const [now] = useState(() => Date.now());
@@ -15,8 +15,8 @@ export function PlanBadge({ compact = false }: { compact?: boolean }) {
   const ends = data?.plan_expires_at ? new Date(data.plan_expires_at) : null;
   const trialDays = data?.plan === "orion_trial" && ends ? Math.max(0, Math.ceil((ends.getTime() - now) / 86_400_000)) : null;
   return (
-    <a
-      href={aakaarioUrl("/pricing")}
+    <Link
+      href="/plan"
       title={isPro ? "Manage your plan" : "Upgrade your plan"}
       className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/[0.07] px-2.5 py-2 text-[11px] text-foreground transition hover:bg-primary/[0.12]"
     >
@@ -29,6 +29,6 @@ export function PlanBadge({ compact = false }: { compact?: boolean }) {
           </span>
         </span>
       )}
-    </a>
+    </Link>
   );
 }

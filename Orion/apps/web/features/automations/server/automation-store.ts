@@ -13,6 +13,8 @@ import { StoreAuthError, StoreConflictError, StorePlanError, crmApiUrl, storeCon
 
 // Version each document was read at, for optimistic concurrency on write.
 const versions = new WeakMap<AutomationDatabase, number>();
+// Databases read from a workspace whose plan does not include running workflows.
+const cannotRun = new WeakSet<AutomationDatabase>();
 // Runs and the audit log are bounded so a busy workspace's document stays small.
 const MAX_RUNS = 500;
 const MAX_AUDIT = 1000;
@@ -415,16 +417,17 @@ async function storeRequest(method: "GET" | "PUT", body?: unknown) {
     throw new StorePlanError(body.detail ?? "Your ORION plan does not include this");
   }
   if (!response.ok) throw new Error(`automation store returned ${response.status}`);
-  return (await response.json()) as { document: Partial<AutomationDatabase>; version: number };
+  return (await response.json()) as { document: Partial<AutomationDatabase>; version: number; can_run?: boolean | null };
 }
 
 async function readDatabase(): Promise<AutomationDatabase> {
-  const { document, version } = await storeRequest("GET");
+  const { document, version, can_run } = await storeRequest("GET");
   const database: AutomationDatabase =
     document && Array.isArray(document.automations)
       ? { automations: document.automations, runs: document.runs ?? [], audit: document.audit ?? [] }
       : seedDatabase();
   versions.set(database, version);
+  if (can_run === false) cannotRun.add(database);
   return database;
 }
 
@@ -791,6 +794,18 @@ export async function executeAutomation(
   const issues = validateAutomation(automation);
   if (issues.some((issue) => issue.level === "error"))
     return { validation: issues };
+  // The plan is checked on every live run, not only when a workflow is
+  // activated — a workspace that dropped to Basic must stop running them.
+  if (mode === "live" && cannotRun.has(database))
+    return {
+      validation: [
+        {
+          id: "plan",
+          level: "error",
+          message: "Running workflows is part of ORION Pro (or the Automation add-on)",
+        },
+      ] satisfies ValidationIssue[],
+    };
   if (mode === "live" && automation.status !== "Active")
     return {
       validation: [
@@ -824,7 +839,10 @@ export async function executeAutomation(
       message = evaluateCondition(current, record)
         ? "Condition passed"
         : "Condition did not pass";
-    if (current.type === "MCP Client") {
+    if (current.type === "MCP Client" && mode === "test") {
+      // Like email / WhatsApp / Slack: a test run never reaches the outside world.
+      message = `MCP tool ${current.config.mcpTool} prepared (not called in test mode)`;
+    } else if (current.type === "MCP Client") {
       try {
         const rendered = (current.config.mcpInput || "{}").replace(
           /\{\{\s*([^}]+)\s*\}\}/g,
