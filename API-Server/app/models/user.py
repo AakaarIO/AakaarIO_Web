@@ -19,8 +19,8 @@ class User(SQLModel, table=True):
 
 
 class Token(SQLModel, table=True):
-    uid: UUID = Field(primary_key=True, unique=True)
-    owner: str = Field(foreign_key="user.uid")
+    uid: UUID = Field(primary_key=True)
+    owner: UUID = Field(foreign_key="user.uid")  # same type as user.uid: Postgres refuses a mismatched foreign key
     access_token: str = Field(max_length=512)
     created_at: datetime = Field(default=datetime.now())
     expires_at: datetime = Field(default=datetime.now() + timedelta(days=30))
@@ -28,7 +28,7 @@ class Token(SQLModel, table=True):
 
 class Prompts(SQLModel, table=True):
     id: int = Field(primary_key=True)
-    owner: str = Field(foreign_key="user.uid")
+    owner: UUID = Field(foreign_key="user.uid")  # same type as user.uid: Postgres refuses a mismatched foreign key
     prompt: str = Field(max_length=512)
 
 

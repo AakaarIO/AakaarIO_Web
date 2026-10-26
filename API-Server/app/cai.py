@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from slowapi.errors import RateLimitExceeded
-from sqlmodel import SQLModel
 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -37,13 +36,16 @@ from app.api.blueprint import blueprintAPI
 
 app: FastAPI = FastAPI(title="AI-Canvas")
 
-# Initialize database — create the parent directory of the CONFIGURED path,
-# not a hardcoded './Database', so it works whatever DATABASE_URI points at
-# and whatever directory the server is started from.
+# Database schema: Alembic migrations (app/core/migrate.py). Outside production
+# start-up upgrades the database itself; production runs
+# `python -m app.core.migrate` once before the replicas start (DB_AUTO_MIGRATE=0).
 _db_path = database_file_path()
 if _db_path:
     makedirs(dirname(_db_path) or '.', exist_ok=True)
-SQLModel.metadata.create_all(engine)
+from app.core.migrate import auto_migrate_enabled, migrate as migrate_schema
+if auto_migrate_enabled():
+    migrate_schema(engine)
+# Append-only triggers on the deployment audit table (idempotent).
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
 
