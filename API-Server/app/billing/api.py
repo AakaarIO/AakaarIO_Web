@@ -231,17 +231,7 @@ def install(app: FastAPI) -> None:
     async def _billing_error(request: Request, exc: service.BillingError):
         return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
 
-    app.include_router(pricingAPI)
-    try:
-        from sqlmodel import SQLModel
-
-        from app.models import engine
-
-        SQLModel.metadata.create_all(engine)  # billing_* / pricing_inquiries on existing databases
-    except Exception:  # noqa: BLE001 — billing tables must never stop the API from starting
-        import logging
-
-        logging.getLogger("aakaario.billing").exception("billing tables not created")
+    app.include_router(pricingAPI)  # billing_* tables come from the migrations (app/core/migrate.py)
 
 
 _ = Optional

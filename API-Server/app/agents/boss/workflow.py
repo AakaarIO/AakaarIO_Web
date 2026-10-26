@@ -49,11 +49,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
+from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.models import engine
 from app.models.pipeline import BossArtifact, BossMessage, BossRun, EscalationTicket
+from app.services import events
 from app.services.audit_service import Event, audit
 
 from . import delivery, specialists, stages
@@ -80,7 +82,14 @@ TRANSITIONS = {
     "BLOCKED": {"RETRYING", "PLANNING", "FAILED"},  # the user grants another attempt, clarifies, or gives up
 }
 AGENT_IDS = {"blueprint": 1, "backend": 2, "frontend": 3}
-LEASE = timedelta(minutes=30)
+# A run is driven by whoever holds its lease. The holder renews it every
+# LEASE/3 while it works; a lease that runs out means the process died, and
+# recover() (every RECOVER_EVERY_S, in the API or in the Boss worker) hands
+# the run to someone else. LEASE outlives any single step's quiet stretch.
+LEASE = timedelta(minutes=2)
+RECOVER_EVERY_S = 30
+ACTIVE = ("RECEIVED", "PLANNING", "EXECUTING", "VALIDATING", "RETRYING", "APPROVED", "DEPLOYING", "MONITORING", "SEO_SETUP", "VERIFYING")
+WORKER_ID = f"{os.uname().nodename if hasattr(os, 'uname') else 'host'}:{os.getpid()}"
 
 
 class BossError(Exception):
@@ -134,6 +143,11 @@ def transition(run_id: str, to: str, by: str = "bolt", why: str = "", **fields) 
             setattr(r, k, v)
         r.updated_at = _now()
         s.add(r)
+        # ORION hears about outcomes in the same transaction (app/services/events.py)
+        if to in ("COMPLETED", "FAILED"):
+            events.generation_completed(s, r.user_id, run_id=r.id, project_id=r.project_id, ok=to == "COMPLETED", outcome=why)
+        elif to == "BLOCKED":
+            events.task_escalated(s, r.user_id, run_id=r.id, reason=why)
         s.commit()
         s.refresh(r)
         out = BossRun.model_validate(r.model_dump())
@@ -209,6 +223,7 @@ def create(user: dict, requirement: str, project_name: str = "", theme: str = "l
                       requirement=requirement, retry_limit=_retry_limit(), plan={"theme": theme, "options": _options(options)},
                       transitions=[{"from": None, "to": "RECEIVED", "by": "user", "at": _iso(_now()), "why": "Request received"}])
         s.add(run)
+        events.generation_started(s, uid, run_id=run.id, project_id=run.project_id)
         s.commit()
         s.refresh(run)
         run = BossRun.model_validate(run.model_dump())
@@ -254,9 +269,17 @@ def inline() -> bool:
     return (os.getenv("BOSS_INLINE") or "").lower() in ("1", "true", "yes")
 
 
+def worker_mode() -> str:
+    """inline (default): the API process drives runs on threads. external: it only
+    records them and `python -m app.agents.boss.worker` processes drive them."""
+    return (os.getenv("BOSS_WORKER") or "inline").strip().lower()
+
+
 def start(run_id: str) -> None:
     if inline():
         asyncio.run(advance(run_id)) if not _in_loop() else asyncio.get_event_loop().run_until_complete(advance(run_id))
+    elif worker_mode() == "external":
+        return  # a Boss worker claims it within its poll interval
     else:
         threading.Thread(target=lambda: asyncio.run(advance(run_id)), name=f"boss-{run_id[:8]}", daemon=True).start()
 
@@ -269,33 +292,50 @@ def _in_loop() -> bool:
         return False
 
 
-def _acquire(run_id: str) -> bool:
+def _naive(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def _acquire(run_id: str, owner: str = WORKER_ID) -> bool:
+    """Take the run's lease in one UPDATE: two processes can never both win."""
     now = _now()
     with Session(engine) as s:
-        r = s.get(BossRun, run_id)
-        if not r or r.status in TERMINAL or r.status in ("BLOCKED", "AWAITING_RELEASE"):
-            return False
-        if r.lease_until and _aware(r.lease_until) > now:
-            return False
-        r.lease_until = now + LEASE
-        s.add(r)
+        res = s.execute(update(BossRun)
+                        .where(BossRun.id == run_id, BossRun.status.in_(ACTIVE))  # type: ignore[attr-defined]
+                        .where(or_(BossRun.lease_until.is_(None), BossRun.lease_until < _naive(now)))  # type: ignore[union-attr]
+                        .values(lease_until=_naive(now + LEASE), lease_owner=owner))
         s.commit()
-        return True
+        return res.rowcount == 1
 
 
-def _release(run_id: str) -> None:
+def _renew(run_id: str, owner: str = WORKER_ID) -> bool:
     with Session(engine) as s:
-        r = s.get(BossRun, run_id)
-        if r:
-            r.lease_until = None
-            s.add(r)
-            s.commit()
+        res = s.execute(update(BossRun).where(BossRun.id == run_id, BossRun.lease_owner == owner)
+                        .values(lease_until=_naive(_now() + LEASE)))
+        s.commit()
+        return res.rowcount == 1
+
+
+def _release(run_id: str, owner: str = WORKER_ID) -> None:
+    with Session(engine) as s:
+        s.execute(update(BossRun).where(BossRun.id == run_id, BossRun.lease_owner == owner)
+                  .values(lease_until=None, lease_owner=None))
+        s.commit()
+
+
+def _heartbeat(run_id: str, done: threading.Event) -> None:
+    while not done.wait(LEASE.total_seconds() / 3):
+        if not _renew(run_id):
+            log.warning("boss run %s: lease lost", run_id)
+            return
 
 
 async def advance(run_id: str) -> None:
     """Drive the run until it needs the user (BLOCKED / AWAITING_RELEASE) or finishes."""
     if not _acquire(run_id):
         return
+    done = threading.Event()
+    threading.Thread(target=_heartbeat, args=(run_id, done), name=f"boss-lease-{run_id[:8]}", daemon=True).start()
     try:
         for _ in range(60):  # a hard ceiling on steps per drive
             run = get(run_id)
@@ -312,6 +352,7 @@ async def advance(run_id: str) -> None:
         elif "FAILED" in TRANSITIONS.get(run.status, set()):
             transition(run_id, "FAILED", why=f"Unexpected error: {type(e).__name__}", error=str(e)[:500])
     finally:
+        done.set()
         _release(run_id)
 
 
@@ -900,15 +941,31 @@ def cancel(user: dict, run_id: str) -> dict:
     return public(get(run.id))
 
 
-def recover() -> int:
-    """On startup / housekeeping: resume runs whose worker died mid-step."""
-    now = _now()
+def claimable(limit: int = 50) -> list[str]:
+    """Active runs nobody is driving: new ones, and those whose driver died."""
+    now = _naive(_now())
     with Session(engine) as s:
-        rows = s.exec(select(BossRun).where(BossRun.status.in_(("RECEIVED", "PLANNING", "EXECUTING", "VALIDATING", "RETRYING", "APPROVED", "DEPLOYING", "MONITORING", "SEO_SETUP", "VERIFYING")))).all()  # type: ignore[attr-defined]
-        ids = [r.id for r in rows if not r.lease_until or _aware(r.lease_until) < now]
+        rows = s.exec(select(BossRun.id).where(BossRun.status.in_(ACTIVE))  # type: ignore[attr-defined]
+                      .where(or_(BossRun.lease_until.is_(None), BossRun.lease_until < now))  # type: ignore[union-attr]
+                      .order_by(BossRun.created_at).limit(limit)).all()
+    return list(rows)
+
+
+def recover() -> int:
+    """Housekeeping (startup and every RECOVER_EVERY_S): resume runs whose driver died."""
+    ids = claimable()
     for rid in ids:
         start(rid)
     return len(ids)
+
+
+def housekeeping(stop: threading.Event) -> None:
+    """The API's recovery loop in inline mode; the Boss worker runs its own."""
+    while not stop.wait(RECOVER_EVERY_S):
+        try:
+            recover()
+        except Exception:  # noqa: BLE001
+            log.exception("boss recovery pass failed")
 
 
 _ = Any

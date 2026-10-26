@@ -116,12 +116,7 @@ def install(app: FastAPI, seed: bool = True) -> None:
     app.include_router(catalogAPI)
     if seed:
         try:
-            from sqlmodel import SQLModel
-
-            from app.models import engine
-
-            SQLModel.metadata.create_all(engine)  # catalog_* tables on existing databases
-            service.seed()
+            service.seed()  # tables come from the migrations (app/core/migrate.py)
         except Exception:  # noqa: BLE001 — the catalog must never stop the API from starting
             import logging
 

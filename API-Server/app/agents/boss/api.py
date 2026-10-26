@@ -158,10 +158,14 @@ def install(app: FastAPI, resume: bool = True) -> None:
         return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
 
     app.include_router(bossAPI)
-    if resume:  # pick up runs whose worker died with the previous process
+    # In inline mode this process also resumes runs whose driver died: once
+    # shortly after start-up, then every RECOVER_EVERY_S. In external mode the
+    # Boss workers do it (python -m app.agents.boss.worker).
+    if resume and workflow.worker_mode() != "external":
         t = threading.Timer(5.0, _recover)
         t.daemon = True
         t.start()
+        threading.Thread(target=workflow.housekeeping, args=(threading.Event(),), name="boss-housekeeping", daemon=True).start()
 
 
 def _recover() -> None:

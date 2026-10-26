@@ -10,6 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.models.integration  # noqa: F401 - registers the integration outbox
 import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
@@ -45,6 +46,10 @@ if _db_path:
 from app.core.migrate import auto_migrate_enabled, migrate as migrate_schema
 if auto_migrate_enabled():
     migrate_schema(engine)
+# Ship outbox events to ORION from this process unless relays run on their own
+# (OUTBOX_RELAY=external: python -m app.workers.outbox_relay).
+from app.workers.outbox_relay import start_inline as start_outbox_relay
+start_outbox_relay()
 # Append-only triggers on the deployment audit table (idempotent).
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)

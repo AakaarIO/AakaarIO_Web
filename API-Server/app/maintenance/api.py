@@ -934,15 +934,7 @@ def install(app: FastAPI, *, start_worker: bool = True) -> None:
         return
     stop = threading.Event()
 
-    def _start() -> None:
-        try:
-            from sqlmodel import SQLModel
-
-            from app.sitehost.runtime import ctx
-
-            SQLModel.metadata.create_all(ctx.engine)  # maint_* tables on existing databases
-        except Exception:  # noqa: BLE001
-            pass
+    def _start() -> None:  # maint_* tables come from the migrations (app/core/migrate.py)
         if scheduler.mode() == "external":
             return
         threading.Thread(target=scheduler.loop, args=(stop,), name="maintenance-scheduler", daemon=True).start()

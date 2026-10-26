@@ -144,6 +144,7 @@ class BossRun(SQLModel, table=True):
     report: dict = Field(default_factory=dict, sa_column=Column(JSON))
     error: str = ""
     lease_until: Optional[datetime] = Field(default=None)
+    lease_owner: Optional[str] = Field(default=None, max_length=96)  # the process driving the run (app/agents/boss/workflow.py)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
 

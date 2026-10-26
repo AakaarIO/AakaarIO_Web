@@ -566,6 +566,9 @@ def _fulfil_plan(s, order: BillingOrder, now) -> None:
     n = pb.PLANS[x["plan_id"]]["credits"]["amount"]
     s.add(CreditEvent(user_id=uid, kind="grant", credits=n, plan_id=x["plan_id"], note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}"[:200]))
     _event(s, uid, "plan", order_id=order.id, plan=x["plan_id"], previous=previous, credits=n, until=term.period_end.isoformat())
+    from app.services import events
+
+    events.subscription_changed(s, uid, plan_id=x["plan_id"], mrr_inr=_price_inr(x["plan_id"]), until=term.period_end.isoformat())
 
 
 # ── changes after purchase ────────────────────────────────────────────────

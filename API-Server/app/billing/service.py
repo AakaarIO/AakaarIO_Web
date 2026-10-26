@@ -70,6 +70,9 @@ def _lapse(s: Session, acc: BillingAccount) -> BillingAccount:
     s.add(EntitlementEvent(user_id=acc.user_id, kind="plan_lapse", detail={"from": acc.plan_id, "to": "start", "ended": term.period_end.isoformat()}))
     acc.plan_id, acc.status, acc.updated_at = "start", "active", now
     s.add(acc)
+    from app.services import events
+
+    events.subscription_changed(s, acc.user_id, plan_id="start", mrr_inr=0)
     s.commit()
     log.info("plan lapsed to Start for %s", acc.user_id)
     return acc

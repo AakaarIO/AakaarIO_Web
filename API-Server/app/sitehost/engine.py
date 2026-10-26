@@ -184,6 +184,19 @@ def _fail(dep_id: str, code: str, message: str, logger: Logger) -> None:
         _set_status(dep_id, DeployStatus.FAILED, error_code=code, error_message=message, finished_at=utcnow())
     except InvalidTransition:
         log.warning("could not mark %s failed (already %s)", dep_id, _get(dep_id).status)
+    else:
+        try:
+            from app.services import events
+
+            with _session() as s:
+                dep = s.get(Deployment, dep_id)
+                target = s.get(DeployTarget, dep.target_id) if dep else None
+                if target:
+                    events.deploy_finished(s, target.owner_uid, deployment_id=dep_id, app=target.name or target.slug, ok=False,
+                                           error=f"{code}: {message}")
+                    s.commit()
+        except Exception:  # noqa: BLE001 — telling ORION must never change a deploy's outcome
+            log.exception("could not record deploy.failed for %s", dep_id)
     _cleanup(dep_id, keep_artifact=False)
 
 
@@ -490,6 +503,11 @@ def _activate(dep_id: str, from_status: DeployStatus, rollback: bool, actor: str
             s.add(previous)
         target.active_deployment_id = dep.id
         s.add(target)
+        if not rollback:
+            from app.services import events
+
+            events.deploy_finished(s, target.owner_uid, deployment_id=dep.id, app=target.name or target.slug, ok=True,
+                                   url=ctx.site_url(target.slug) or "")
         s.commit()  # pointer + both statuses change together
         s.refresh(dep)  # commit expired the rows; read them back before the session closes
         snap = Deployment.model_validate(dep.model_dump())

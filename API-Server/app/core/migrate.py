@@ -25,6 +25,7 @@ MODEL_MODULES = (
     "app.models.user",
     "app.models.pipeline",
     "app.models.canvas_room",
+    "app.models.integration",
     "app.billing.models",
     "app.catalog.models",
     "app.deployer.models",
