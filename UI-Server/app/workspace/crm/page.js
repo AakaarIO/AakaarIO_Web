@@ -18,11 +18,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, Eye, EyeOff, HeartPulse, Loader2, Lock, Mail, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
 import { setNext } from '@/lib/authReturn';
-import { CRM_PATH, aakaarioAccount, orionApi } from '@/lib/orion';
+import { CRM_PATH, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
 import { EMAIL_RE, POLICY, POLICY_TEXT, strength, strengthLabel, strengthTone } from '@/lib/password';
 import s from './crm.module.css';
 import { useSingleFlight } from '@/lib/singleFlight';
 
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait on
 const STEP_MIN = 650; // ms per setup step, so each one can be followed
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -466,11 +467,26 @@ export default function OrionLauncher() {
     return () => ro.disconnect();
   }, [phase]);
 
+  // Arrived through the header's Orion warp: it already played the intro, so
+  // no splash — just the starry background until the sign-in card rises.
+  const [warp, setWarp] = useState(false);
+  const warped = useRef(false);
+  useIsoLayoutEffect(() => {
+    try {
+      if (sessionStorage.getItem(WARP_KEY) !== '1') return; // (dev's second run finds it gone)
+      sessionStorage.removeItem(WARP_KEY);
+    } catch {
+      return; // storage blocked
+    }
+    warped.current = true;
+    setWarp(true);
+  }, []);
+
   const noticeFor = (data) =>
     !data.entitled ? (
       <div className={s.notice} data-tone="warn">
         <AlertCircle size={15} aria-hidden="true" />
-        <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Enterprise and Ecosystem, and can be added to Max by our team.</span>
+        <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Max, Enterprise and Ecosystem — Max can be bought on the pricing page.</span>
       </div>
     ) : !data.configured ? (
       <div className={s.notice} data-tone="warn">
@@ -500,7 +516,7 @@ export default function OrionLauncher() {
     }
     const lineT = setTimeout(() => run.current === id && setLine('Connecting to your AakaarIO account…'), 600);
     try {
-      const [data] = await Promise.all([token ? orionApi.status() : Promise.resolve(null), wait(splash ? SPLASH_MIN : 300)]);
+      const [data] = await Promise.all([token ? orionApi.status() : Promise.resolve(null), wait(!splash ? 300 : warped.current ? 0 : SPLASH_MIN)]);
       if (run.current !== id) return;
       setSt(data);
       setNotice(data ? noticeFor(data) : null);
@@ -516,6 +532,9 @@ export default function OrionLauncher() {
       }
     } finally {
       clearTimeout(lineT);
+      // only the first boot follows the warp; a retry shows the splash again
+      warped.current = false;
+      setWarp(false);
     }
   }, []);
 
@@ -611,7 +630,7 @@ export default function OrionLauncher() {
         </Link>
       </header>
 
-      {phase === 'boot' && <Splash line={line} />}
+      {phase === 'boot' && !warp && <Splash line={line} />}
       {phase === 'unavailable' && <Unavailable message={problem} onRetry={() => boot()} />}
 
       {(phase === 'signin' || phase === 'setup') && (

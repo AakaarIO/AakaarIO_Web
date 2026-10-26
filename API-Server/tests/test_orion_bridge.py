@@ -69,12 +69,6 @@ def set_account(uid, plan, status="active"):
         s.commit()
 
 
-def grant_crm_addon(uid):
-    with service.session() as s:
-        s.add(m.AddonSubscription(user_id=uid, addon_id="orion_crm", source="contract"))
-        s.commit()
-
-
 def token_of(r):
     url = r.json()["redirect"]
     assert url.startswith("https://aakaar.example/crm/sso#token="), "the token travels in the fragment, never the query"
@@ -86,7 +80,7 @@ class TestAccess:
         assert c.get(f"{P}/status").status_code == 401
         assert c.post(f"{P}/sso").status_code == 401
 
-    @pytest.mark.parametrize("plan", ["start", "starter", "builder", "pro", "max"])
+    @pytest.mark.parametrize("plan", ["start", "starter", "builder", "pro"])
     def test_plans_without_the_crm_must_upgrade(self, c, public_key, plan):
         set_account(c.uid, plan)
         st = c.get(f"{P}/status", headers=c.hdrs).json()
@@ -102,9 +96,8 @@ class TestAccess:
         claims = jwt.decode(token_of(c.post(f"{P}/sso", headers=c.hdrs)), public_key, algorithms=["EdDSA"], audience="orion", issuer="aakaario")
         assert claims["plan"] == "orion_pro" and claims["ent"]["automation"] is True
 
-    def test_max_with_the_contract_addon_gets_orion_basic(self, c, public_key):
+    def test_max_includes_orion_basic(self, c, public_key):
         set_account(c.uid, "max")
-        grant_crm_addon(c.uid)
         claims = jwt.decode(token_of(c.post(f"{P}/sso", headers=c.hdrs)), public_key, algorithms=["EdDSA"], audience="orion", issuer="aakaario")
         assert claims["plan"] == "orion_basic" and claims["ent"]["plan"] == "orion_basic"
 

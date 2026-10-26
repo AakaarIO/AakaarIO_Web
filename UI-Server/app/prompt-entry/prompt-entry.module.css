@@ -3646,55 +3646,146 @@
 .pillNav .pillLink:focus-visible .pillIcon {
   color: #ff9a3c;
 }
-/* the planet orb */
+/* the Orion pill: a light sweeps round its border, the ring rocks, a moon orbits */
 .navOrb {
   position: relative;
-  display: grid;
-  place-items: center;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   flex: none;
-  width: 52px;
   height: 52px;
-  border-radius: 50%;
-  border: 1px solid var(--c-line-strong);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)), rgba(14, 15, 19, 0.85);
-  box-shadow:
-    0 18px 40px -16px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 0 22px 0 11px;
+  overflow: hidden;
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8);
   transition: transform var(--dur-base) var(--ease-out-quart), box-shadow var(--dur-base) var(--ease-out-quart);
 }
-.navOrbMark {
-  display: block;
-  width: 36px;
-  height: 36px;
-  filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.35));
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+/* the border: a rotating conic light behind a 1px-inset fill */
+.navOrb::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  top: 50%;
+  left: 50%;
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.14) 0deg 250deg,
+    rgba(255, 179, 71, 0.15) 270deg,
+    #ffb347 318deg,
+    #ff6b00 340deg,
+    rgba(255, 255, 255, 0.14) 360deg
+  );
+  animation: orbSweep 4.5s linear infinite;
+}
+.navOrb::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 26px 50%, rgba(255, 107, 0, 0.22), transparent 46px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015)),
+    #0e0f13;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: background-color var(--dur-base) var(--ease-out-quart);
+}
+@keyframes orbSweep {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.navOrbIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.navOrbIcon svg {
+  overflow: visible;
+  filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.45));
+}
+.navOrbRing {
+  transform-origin: 24px 24px;
+  animation: orbRock 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes orbRock {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+.navOrbLabel {
+  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  background: linear-gradient(100deg, #e6e6ec 0%, #e6e6ec 40%, #ffd39a 50%, #e6e6ec 60%, #e6e6ec 100%) 100% 0 / 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: letter-spacing var(--dur-base) var(--ease-out-quart);
 }
 .navOrb:hover {
-  transform: scale(1.05);
-  border-color: var(--c-line-focus);
+  transform: translateY(-1px);
+  box-shadow:
+    0 18px 40px -16px rgba(0, 0, 0, 0.8),
+    0 0 28px -6px rgba(255, 107, 0, 0.55);
 }
-.navOrb {
-  padding: 0;
-  cursor: pointer;
+.navOrb:hover .navOrbIcon {
+  transform: rotate(-18deg) scale(1.1);
 }
-/* the CRM is open: the orb lights its ring */
-.navOrb[data-active='true'] {
-  border-color: rgba(var(--accent-rgb), 0.7);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent-rgb), 0.06)), rgba(14, 15, 19, 0.85);
+.navOrb:hover .navOrbLabel {
+  letter-spacing: 0.26em;
+  animation: orbShine 1.1s cubic-bezier(0.45, 0, 0.55, 1);
+}
+@keyframes orbShine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.navOrb:active {
+  transform: translateY(0) scale(0.97);
+}
+/* the CRM is open */
+.navOrb[data-active='true']::after {
+  background-color: #1a1008;
 }
 .navOrb:focus-visible {
   outline: 2px solid rgba(var(--accent-rgb), 0.7);
   outline-offset: 3px;
 }
-.navOrb:hover .navOrbMark {
-  transform: rotate(-14deg) scale(1.05);
-  filter: drop-shadow(0 0 10px rgba(255, 107, 0, 0.6));
+@media (prefers-reduced-motion: reduce) {
+  .navOrb::before,
+  .navOrbRing,
+  .navOrb:hover .navOrbLabel {
+    animation: none;
+  }
 }
 @media (max-width: 900px) {
   .pillLink {
     padding: 0 14px;
   }
   .pillNav .pillLink:not([aria-current='page']) .pillLabel {
+    display: none;
+  }
+  .navOrb {
+    padding: 0 10px;
+  }
+  .navOrbLabel {
     display: none;
   }
 }

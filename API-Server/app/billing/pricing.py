@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from decimal import ROUND_HALF_UP, Decimal
 
+from . import payments
 from . import pricebook as pb
 
 
@@ -60,9 +61,14 @@ def book(currency: str = "INR", interval: str = "month") -> dict:
     if currency not in pb.CURRENCIES or interval not in pb.INTERVALS:
         raise PricingError("currency must be INR or USD and interval month or year")
     plans = []
+    payments_on = payments.mode_problem() is None
     for pid in pb.PLAN_ORDER:
         p = pb.PLANS[pid]
-        plans.append({"id": pid, **{k: v for k, v in p.items() if k != "price"}, "list_price": p["price"], "quote": quote(pid, currency, interval)})
+        co = p["checkout"]
+        online = (payments_on and co["available"] and not p.get("free")
+                  and currency in co.get("currencies", []) and interval in co.get("intervals", []))
+        plans.append({"id": pid, **{k: v for k, v in p.items() if k != "price"}, "list_price": p["price"], "quote": quote(pid, currency, interval),
+                      "buy_online": online})
     return {
         "version": pb.VERSION,
         "effective_from": pb.EFFECTIVE_FROM,

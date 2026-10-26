@@ -112,7 +112,8 @@ class TestWebhooks:
     def paid_credit_order(self, c):
         on_plan(c.uid, "pro")
         o = c.post(f"{P}/checkout/credits", headers=c.hdrs, json={"credits": 500}).json()
-        return o, captured(o["provider_order_id"], "pay_hook_1", o["amount_paise"])
+        pid, _ = c.rz.pay(o["provider_order_id"])  # a payment Razorpay actually holds
+        return o, captured(o["provider_order_id"], pid, o["amount_paise"])
 
     def test_bad_or_missing_signature_is_rejected(self, c):
         o, ev = self.paid_credit_order(c)
@@ -124,7 +125,9 @@ class TestWebhooks:
 
     def test_tampered_amount_is_not_granted(self, c):
         o, ev = self.paid_credit_order(c)
-        ev["payload"]["payment"]["entity"]["amount"] = 100  # signed, but not this order's amount
+        # The amount that counts is the one Razorpay reports for the payment
+        # (the webhook body is only a hint) — a short payment grants nothing.
+        c.rz.payments[ev["payload"]["payment"]["entity"]["id"]]["amount"] = 100
         before = service.balance(c.uid)
         assert hook(c, ev).status_code == 200
         assert service.balance(c.uid) == before
@@ -155,7 +158,8 @@ class TestWebhooks:
     def test_late_failure_event_does_not_undo_a_paid_order(self, c):
         o, ev = self.paid_credit_order(c)
         hook(c, ev)
-        failed = {"event": "payment.failed", "payload": {"payment": {"entity": {"id": "pay_x", "order_id": o["provider_order_id"], "error_description": "declined"}}}}
+        late, _ = c.rz.pay(o["provider_order_id"], status="failed")
+        failed = {"event": "payment.failed", "payload": {"payment": {"entity": {"id": late, "order_id": o["provider_order_id"], "error_description": "declined"}}}}
         hook(c, failed)
         with service.session() as s:
             assert s.get(m.BillingOrder, o["id"]).status == "paid"

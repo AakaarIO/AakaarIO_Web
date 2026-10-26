@@ -255,13 +255,10 @@ export default function HomePage() {
   // Nav links: routed through targetY so ScrollSmoother eases the jump
   // instead of the browser snapping to the anchor.
   // Product → the existing Features section (id="features"). Resources →
-  // the existing FAQ section (id="faqs", inside Divider.js). Templates and
-  // Pricing is its own page (/pricing): an id starting with "/" is a route.
-  // Templates doesn't have a section here yet, so it stays an inert
-  // placeholder rather than faking a jump to the wrong place.
+  // the existing FAQ section (id="faqs", inside Divider.js). Pricing is its
+  // own page (/pricing): an id starting with "/" is a route.
   const NAV_LINKS = [
     { label: 'Product', id: 'features' },
-    { label: 'Templates', id: null },
     { label: 'Pricing', id: '/pricing' },
     { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];

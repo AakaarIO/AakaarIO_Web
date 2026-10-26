@@ -6,8 +6,8 @@
 #   POST /api/v1/app/orion/sso      one-click hand-off: a signed, 60-second, single-use token
 #                                   that signs the user into ORION (same account, no second login)
 #
-# Access comes from the price book (feature "crm"): included on Enterprise and
-# Ecosystem, or on Max with the contract add-on "orion_crm" (app/billing/checkout.py).
+# Access comes from the price book (feature "crm"): included on Max (ORION Basic),
+# Enterprise and Ecosystem (ORION Pro), or the contract add-on "orion_crm" (app/billing/checkout.py).
 # The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
 
 import logging
@@ -32,8 +32,8 @@ log = logging.getLogger("aakaario.api.orion")
 
 orionAPI = APIRouter(prefix="/api/v1/app/orion", tags=["ORION CRM"])
 
-# ORION only understands its own plan names (mapping in app/billing/checkout.py):
-# Enterprise and Ecosystem include ORION at Pro level; other ORION accounts are Basic.
+# ORION only understands its own plan names. Enterprise and Ecosystem include the
+# ORION package (Pro level); Max includes ORION Basic. One mapping, in app/billing/checkout.py.
 ORION_PLAN_FOR = checkout.ORION_PLAN_FOR
 ORION_ENTITLEMENTS = {
     "orion_basic": {
@@ -133,7 +133,7 @@ def orion_sso(request: Request, current: CurrentUser, session: SessionDep):
     uid = current["uid"]
     entitled, plan = _entitled(uid)
     if not entitled:
-        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Enterprise and Ecosystem, or added to Max by our team.")
+        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Max, Enterprise and Ecosystem.")
     if sso.ORION_SSO_PRIVATE_KEY and not _crm_reachable():
         return _error(503, "CRM_OFFLINE", f"ORION’s CRM app isn’t answering at {ORION_WEB_URL}. Start it, then try again.")
     orion_plan = ORION_PLAN_FOR.get(plan, "orion_basic")

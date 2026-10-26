@@ -4,9 +4,11 @@ Configured by the server .env only:
   RAZORPAY_KEY_ID          public key id (also sent to the browser's checkout)
   RAZORPAY_KEY_SECRET      API secret — signs and authenticates; never leaves the server
   RAZORPAY_WEBHOOK_SECRET  the webhook's own secret (Dashboard → Webhooks)
+  APP_ENV                  production ⇒ only rzp_live_ keys; anything else ⇒ only rzp_test_
 
 Without the key pair, checkout is off and `configured()` is False — nothing
-here pretends a payment happened.
+here pretends a payment happened. A key in the wrong mode for APP_ENV is
+refused (`mode_problem()`). Runbook: docs/razorpay-payments.md.
 """
 
 from __future__ import annotations
@@ -14,10 +16,12 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 
 import httpx
 
 API = "https://api.razorpay.com/v1"
+PAYMENT_ID = re.compile(r"^pay_[A-Za-z0-9]{6,40}$")  # ids go into URL paths, so they're checked first
 
 
 class ProviderError(Exception):
@@ -30,6 +34,27 @@ def configured() -> bool:
 
 def key_id() -> str | None:
     return os.getenv("RAZORPAY_KEY_ID") or None
+
+
+def production() -> bool:
+    return (os.getenv("APP_ENV") or "development").strip().lower() == "production"
+
+
+def mode_problem() -> str | None:
+    """Why the configured keys mustn't be used here, or None. Live money only in
+    production; test keys never in production (they'd 'sell' for free)."""
+    k = (os.getenv("RAZORPAY_KEY_ID") or "").strip()
+    if not configured():
+        return "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET are not set"
+    if not k.startswith(("rzp_test_", "rzp_live_")):
+        return "RAZORPAY_KEY_ID is not a Razorpay key id"
+    if k.startswith("rzp_live_") and not production():
+        return "a live Razorpay key is configured but APP_ENV is not production"
+    if k.startswith("rzp_test_") and production():
+        return "a test Razorpay key is configured but APP_ENV is production"
+    if production() and not os.getenv("RAZORPAY_WEBHOOK_SECRET"):
+        return "RAZORPAY_WEBHOOK_SECRET is required in production"
+    return None
 
 
 def _call(method: str, path: str, json: dict | None = None) -> dict:
@@ -52,10 +77,14 @@ def create_order(amount_paise: int, receipt: str, notes: dict) -> dict:
 
 
 def fetch_payment(payment_id: str) -> dict:
+    if not PAYMENT_ID.match(payment_id or ""):
+        raise ProviderError("not a Razorpay payment id")
     return _call("GET", f"/payments/{payment_id}")
 
 
 def capture(payment_id: str, amount_paise: int) -> dict:
+    if not PAYMENT_ID.match(payment_id or ""):
+        raise ProviderError("not a Razorpay payment id")
     return _call("POST", f"/payments/{payment_id}/capture", {"amount": amount_paise, "currency": "INR"})
 
 

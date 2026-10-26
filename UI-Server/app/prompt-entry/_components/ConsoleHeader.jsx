@@ -16,11 +16,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter as useNextRouter } from 'next/navigation';
 import { useRouter } from '@/lib/navigate';
 import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
-import { CRM_PATH } from '@/lib/orion';
+import { CRM_PATH, WARP_KEY } from '@/lib/orion';
+import OrionWarp, { WARP_MS } from './OrionWarp';
 import styles from '../prompt-entry.module.css';
 // motionBase, not motion: this header is on every page, so it stays GSAP-free
 // and the indicator / entrance / menu animate with CSS.
@@ -234,26 +235,88 @@ function UserMenu({ onOpenCanvas, onSettings, onLogout, onClose }) {
   );
 }
 
-// Orion — the planet orb next to the page switcher opens ORION, the CRM
+// Orion — the planet pill next to the page switcher opens ORION, the CRM
 // (/workspace/crm signs the user in with the same account; lib/orion.js).
-// Lit while the CRM launcher is open.
+// A light sweeps its border and a moon circles the planet; a click plays
+// OrionWarp (fly into the planet) before navigating. Modified clicks and
+// reduced motion keep the plain link.
 function OrionButton({ pathname }) {
   const active = (pathname || '').startsWith(CRM_PATH);
+  const router = useNextRouter();
+  const iconRef = useRef(null);
+  const [warp, setWarp] = useState(null);
+
+  const prefetch = () => router.prefetch?.(CRM_PATH);
+
+  const onClick = (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (prefersReducedMotion() || !iconRef.current || active) return;
+    e.preventDefault();
+    prefetch();
+    try {
+      sessionStorage.setItem(WARP_KEY, '1'); // the launcher shortens its splash
+    } catch {
+      /* storage blocked */
+    }
+    setWarp(iconRef.current.getBoundingClientRect());
+  };
+
+  // Navigate when the warp ends; the overlay stays on its last (ORION-black)
+  // frame until this header unmounts with the old page.
+  const onDone = useCallback(() => router.push(CRM_PATH), [router]);
+
+  // Safety net: if the navigation never lands, give the page back.
+  useEffect(() => {
+    if (!warp) return undefined;
+    const t = setTimeout(() => setWarp(null), WARP_MS + 6000);
+    return () => clearTimeout(t);
+  }, [warp]);
+
   return (
-    <Link
-      href={CRM_PATH}
-      className={styles.navOrb}
-      data-active={active ? 'true' : undefined}
-      aria-current={active ? 'page' : undefined}
-      aria-label="Open ORION CRM"
-      title="ORION CRM"
-    >
-      <PlanetMark />
-    </Link>
+    <>
+      <Link
+        href={CRM_PATH}
+        className={styles.navOrb}
+        data-active={active ? 'true' : undefined}
+        aria-current={active ? 'page' : undefined}
+        aria-label="Open ORION CRM"
+        title="ORION CRM"
+        onClick={onClick}
+        onPointerEnter={prefetch}
+        onFocus={prefetch}
+      >
+        <span className={styles.navOrbIcon} ref={iconRef}>
+          <PlanetMark />
+        </span>
+        <span className={styles.navOrbLabel}>ORION</span>
+      </Link>
+      {warp && <OrionWarp from={warp} iconRatio={25 / 48} onDone={onDone} />}
+    </>
   );
 }
 
-// The ORION mark (public/orion/, made from the brand artwork).
+// The Orion logo: an orange planet with a white ring, and a moon on orbit.
 function PlanetMark() {
-  return <img className={styles.navOrbMark} src="/orion/orion-mark-192.webp" alt="" width={36} height={36} decoding="async" draggable={false} />;
+  return (
+    <svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">
+      <defs>
+        <linearGradient id="orbPlanet" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffb347" />
+          <stop offset="1" stopColor="#ff6b00" />
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="12.5" fill="none" stroke="url(#orbPlanet)" strokeWidth="3.4" />
+      <g className={styles.navOrbRing}>
+        <path d="M6.5 33.5c-2.6-3.4 6.4-10.9 17.6-15.7 10.6-4.6 19-5.6 17.6-1.9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+        <path d="M41.7 15.9c1.5 3.6-7.4 10.9-18.2 15.3C13 35.4 6 35.7 6.5 33.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
+      </g>
+      {/* the moon: in front of the planet on the lower half of its orbit, dim behind it */}
+      <g transform="rotate(-24 24 24)">
+        <circle r="2.1" fill="#ffd9a0">
+          <animateMotion dur="5s" repeatCount="indefinite" path="M4 24a20 8 0 1 0 40 0a20 8 0 1 0-40 0" />
+          <animate attributeName="opacity" dur="5s" repeatCount="indefinite" keyTimes="0;0.48;0.54;0.96;1" values="1;1;0.15;0.15;1" />
+        </circle>
+      </g>
+    </svg>
+  );
 }

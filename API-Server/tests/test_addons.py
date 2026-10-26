@@ -25,25 +25,30 @@ from app.core.jwt_utilities import generate_token
 
 P = "/api/v1/app/pricing"
 SECRET, HOOK = "test_secret", "hook_secret"
+PAY1 = "pay_T0000000000001"
 
 
 class FakeRazorpay:
     def __init__(self):
         self.orders, self.payments, self.n = {}, {}, 0
+        self.down, self.fetches = False, 0
 
     def create_order(self, amount, receipt, notes):
         self.n += 1
-        oid = f"order_{self.n}"
+        oid = f"order_T{self.n:013d}"
         self.orders[oid] = {"id": oid, "amount": amount, "currency": "INR"}
         return self.orders[oid]
 
     def pay(self, oid, amount=None, status="captured"):
-        pid = f"pay_{len(self.payments) + 1}"
+        pid = f"pay_T{len(self.payments) + 1:013d}"
         self.payments[pid] = {"id": pid, "order_id": oid, "amount": amount or self.orders[oid]["amount"], "currency": "INR", "status": status}
         sig = hmac.new(SECRET.encode(), f"{oid}|{pid}".encode(), hashlib.sha256).hexdigest()
         return pid, sig
 
     def fetch_payment(self, pid):
+        self.fetches += 1
+        if self.down:
+            raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
         return self.payments[pid]
 
     def capture(self, pid, amount):
@@ -139,7 +144,6 @@ class TestValidation:
         ("pro", [{"addon_id": "storage_basic"}, {"addon_id": "storage_max"}], "TIER_CONFLICT"),
         ("pro", [{"addon_id": "conn_std", "quantity": 21}], "BAD_QUANTITY"),
         ("pro", [{"addon_id": "storage_pro", "quantity": 2}], "BAD_QUANTITY"),
-        ("max", [{"addon_id": "nova_pro"}], "REQUIRES_ORION"),
         ("max", [{"addon_id": "data_belt_growth"}], "QUOTE_ONLY"),
         ("pro", [{"addon_id": "teleport"}], "UNKNOWN_ADDON"),
         ("pro", [{"addon_id": "conn_std"}, {"addon_id": "conn_std"}], "DUPLICATE_LINE"),
@@ -148,9 +152,8 @@ class TestValidation:
         on_plan(c.uid, plan)
         assert err(c.post(f"{P}/checkout/preview", headers=c.hdrs, json={"items": items})) == code
 
-    def test_orion_addons_open_once_orion_crm_is_granted(self, c):
+    def test_orion_addons_are_open_on_max_which_includes_orion_crm(self, c):
         on_plan(c.uid, "max")
-        checkout.grant_contract(c.uid, "orion_crm", note="signed")
         assert c.post(f"{P}/checkout/preview", headers=c.hdrs, json={"items": [{"addon_id": "nova_pro"}]}).status_code == 200
         on_plan(c.uid, "enterprise")  # Enterprise includes ORION and Nova Pro-level
         assert err(c.post(f"{P}/checkout/preview", headers=c.hdrs, json={"items": [{"addon_id": "nova_pro"}]})) == "ALREADY_INCLUDED"
@@ -193,13 +196,13 @@ class TestPayment:
         o, r = buy(c, [{"addon_id": "maint_l2", "app_ids": ["app_a"]}, {"addon_id": "conn_std", "quantity": 2}])
         assert r.status_code == 200 and r.json()["status"] == "paid"
         again = c.post(f"{P}/checkout/verify", headers=c.hdrs, json={"order_id": o["id"], "razorpay_order_id": o["provider_order_id"],
-                                                                    "razorpay_payment_id": "pay_1", "razorpay_signature": "x"})
+                                                                    "razorpay_payment_id": PAY1, "razorpay_signature": "0" * 64})
         assert again.json()["status"] == "paid"
         mine = c.get(f"{P}/me/addons", headers=c.hdrs).json()
         assert len(mine["items"]) == 2 and mine["recurring_inr"] == 1500 + 998
         assert mine["items"][1]["apps"] == [{"id": "app_a", "name": "Shop"}]
         # webhook replay of the same capture changes nothing
-        body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": c.rz.payments["pay_1"]}}}).encode()
+        body = json.dumps({"event": "payment.captured", "payload": {"payment": {"entity": c.rz.payments[PAY1]}}}).encode()
         sig = hmac.new(HOOK.encode(), body, hashlib.sha256).hexdigest()
         assert c.post(f"{P}/webhooks/razorpay", content=body, headers={"x-razorpay-signature": sig}).status_code == 200
         assert len(c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"]) == 2
@@ -401,3 +404,206 @@ class TestLatePayment:
         assert r.json()["status"] == "conflict" and "refund" in r.json()["note"]
         assert [x["addon_id"] for x in c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"]] == ["storage_max"]
         assert "conflict" in [e["kind"] for e in c.get(f"{P}/me/billing-events", headers=c.hdrs).json()["items"]]
+
+
+def hook(c, event, entity, event_id="", secret=HOOK):
+    body = json.dumps({"event": event, "payload": {"payment": {"entity": entity}}}).encode()
+    sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return c.post(f"{P}/webhooks/razorpay", content=body, headers={"x-razorpay-signature": sig, "x-razorpay-event-id": event_id})
+
+
+class TestPaymentSecurity:
+    @pytest.mark.parametrize("key, env, webhook", [
+        ("rzp_live_abc", "development", True),   # live money outside production
+        ("rzp_test_key", "production", True),    # free "sales" in production
+        ("key_abc", "development", True),        # not a Razorpay key id
+        ("rzp_live_abc", "production", False),   # production without a webhook secret
+    ])
+    def test_keys_in_the_wrong_mode_are_refused(self, c, monkeypatch, key, env, webhook):
+        monkeypatch.setenv("RAZORPAY_KEY_ID", key)
+        monkeypatch.setenv("APP_ENV", env)
+        if not webhook:
+            monkeypatch.delenv("RAZORPAY_WEBHOOK_SECRET")
+        on_plan(c.uid, "pro")
+        r = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]})
+        assert r.status_code == 503 and err(r) == "PAYMENTS_NOT_CONFIGURED"
+        assert "APP_ENV" not in r.text and c.rz.n == 0
+        assert c.get(f"{P}/addons/status", headers=c.hdrs).json()["payments"] is False
+
+    def test_live_keys_work_in_production(self, c, monkeypatch):
+        monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_live_abc")
+        monkeypatch.setenv("APP_ENV", "production")
+        on_plan(c.uid, "pro")
+        assert c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]}).status_code == 201
+
+    def test_webhook_trusts_razorpay_not_the_body(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"], status="failed")
+        claimed = {**c.rz.payments[pid], "status": "captured"}
+        assert hook(c, "payment.captured", claimed, "evt_1").json()["ignored"] == "payment is failed"
+        pid, _ = c.rz.pay(o["provider_order_id"], amount=100)
+        claimed = {**c.rz.payments[pid], "amount": o["amount_paise"]}
+        assert "amount" in hook(c, "payment.captured", claimed, "evt_2").json()["ignored"]
+        assert c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"] == []
+
+    def test_webhook_redelivery_is_a_no_op(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"])
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_9").json()["order"]["status"] == "paid"
+        fetched = c.rz.fetches
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_9").json() == {"ok": True, "duplicate": True}
+        assert c.rz.fetches == fetched
+        with service.session() as s:
+            from sqlmodel import select
+            assert len(s.exec(select(m.ProviderEvent)).all()) == 1
+
+    def test_provider_outage_makes_razorpay_retry(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"])
+        c.rz.down = True
+        r = hook(c, "payment.captured", c.rz.payments[pid], "evt_r")
+        assert r.status_code == 502 and err(r) == "PAYMENT_PROVIDER_ERROR"
+        c.rz.down = False  # the retry carries the same event id and must still be processed
+        assert hook(c, "payment.captured", c.rz.payments[pid], "evt_r").json()["order"]["status"] == "paid"
+
+    def test_an_authorized_payment_is_captured_from_the_webhook(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"], status="authorized")
+        assert hook(c, "payment.authorized", c.rz.payments[pid], "evt_a").json()["order"]["status"] == "paid"
+        assert c.rz.payments[pid]["status"] == "captured"
+
+    def test_webhook_rejects_junk(self, c):
+        junk = b"not json"
+        sig = hmac.new(HOOK.encode(), junk, hashlib.sha256).hexdigest()
+        r = c.post(f"{P}/webhooks/razorpay", content=junk, headers={"x-razorpay-signature": sig})
+        assert r.status_code == 400 and err(r) == "BAD_PAYLOAD"
+        assert hook(c, "payment.captured", {}, "evt_x", secret="someone_elses").status_code == 400
+        assert c.post(f"{P}/webhooks/razorpay", content=b"{}" + b" " * 300_000, headers={"x-razorpay-signature": "x"}).status_code == 413
+
+    def test_verify_refuses_malformed_ids(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std"}]}).json()
+        pid, sig = c.rz.pay(o["provider_order_id"])
+        base = {"order_id": o["id"], "razorpay_order_id": o["provider_order_id"], "razorpay_payment_id": pid, "razorpay_signature": sig}
+        for bad in ({"razorpay_payment_id": "../orders"}, {"razorpay_signature": "x"}, {"razorpay_order_id": "order_1/../x"}):
+            assert c.post(f"{P}/checkout/verify", headers=c.hdrs, json={**base, **bad}).status_code == 422
+        assert c.rz.fetches == 0
+
+
+def buy_plan(c, plan_id, **pay):
+    o = c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": plan_id})
+    assert o.status_code == 201, o.json()
+    o = o.json()
+    pid, sig = c.rz.pay(o["provider_order_id"], **pay)
+    return o, c.post(f"{P}/checkout/verify", headers=c.hdrs,
+                     json={"order_id": o["id"], "razorpay_order_id": o["provider_order_id"], "razorpay_payment_id": pid, "razorpay_signature": sig})
+
+
+def shift_term(uid, days):
+    """Move the user's active plan term `days` into the past."""
+    from sqlmodel import select
+    with service.session() as s:
+        for t in s.exec(select(m.PlanTerm).where(m.PlanTerm.user_id == uid, m.PlanTerm.status == "active")).all():
+            t.period_start -= timedelta(days=days)
+            t.period_end -= timedelta(days=days)
+            s.add(t)
+        s.commit()
+
+
+class TestPlanCheckout:
+    def test_the_book_offers_online_checkout_only_where_it_exists(self, c, monkeypatch):
+        online = lambda cur, iv: {p["id"] for p in c.get(f"{P}/book?currency={cur}&interval={iv}").json()["plans"] if p["buy_online"]}
+        assert online("INR", "month") == {"starter", "pro", "max"}
+        assert online("INR", "year") == online("USD", "month") == set()
+        monkeypatch.delenv("RAZORPAY_KEY_SECRET")
+        assert online("INR", "month") == set()
+
+    def test_buying_pro_switches_the_plan_and_adds_the_months_credits(self, c):
+        service.account(c.uid)
+        before = service.balance(c.uid)
+        prev = c.post(f"{P}/checkout/plan/preview", headers=c.hdrs, json={"plan_id": "pro"}).json()
+        assert prev["subtotal_inr"] == 15000 and prev["gst_inr"] == 2700 and prev["total_inr"] == 17700
+        o, r = buy_plan(c, "pro")
+        assert o["amount_paise"] == 1770000 and r.json()["status"] == "paid"
+        st = c.get(f"{P}/addons/status", headers=c.hdrs).json()
+        assert st["plan"] == "pro" and st["account_status"] == "active" and st["plan_term"]["plan"] == "pro"
+        assert service.balance(c.uid) == before + 6000
+        assert "plan" in [e["kind"] for e in c.get(f"{P}/me/billing-events", headers=c.hdrs).json()["items"]]
+
+    def test_a_replayed_webhook_grants_the_plan_once(self, c):
+        service.account(c.uid)
+        before = service.balance(c.uid)
+        o = c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "starter"}).json()
+        pid, _ = c.rz.pay(o["provider_order_id"])
+        for evt in ("evt_p1", "evt_p2"):  # two deliveries with different ids, e.g. payment.captured + order.paid
+            assert hook(c, "payment.captured", c.rz.payments[pid], evt).status_code == 200
+        assert service.balance(c.uid) == before + 1500
+        with service.session() as s:
+            from sqlmodel import select
+            assert len(s.exec(select(m.PlanTerm).where(m.PlanTerm.user_id == c.uid)).all()) == 1
+
+    @pytest.mark.parametrize("body, code", [
+        ({"plan_id": "builder"}, "NOT_SOLD_ONLINE"),
+        ({"plan_id": "enterprise"}, "NOT_SOLD_ONLINE"), ({"plan_id": "start"}, "NOT_SOLD_ONLINE"),
+        ({"plan_id": "pro", "interval": "year"}, "NOT_SOLD_ONLINE"), ({"plan_id": "gold"}, "UNKNOWN_PLAN"),
+    ])
+    def test_only_starter_pro_and_max_monthly_are_sold_here(self, c, body, code):
+        assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json=body)) == code
+        assert c.rz.n == 0
+
+    def test_no_self_serve_downgrade_or_contract_change(self, c):
+        buy_plan(c, "pro")
+        assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "starter"})) == "PLAN_DOWNGRADE"
+        on_plan(c.uid, "enterprise")
+        assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "pro"})) == "CONTRACT_PLAN"
+
+    def test_renewal_opens_a_week_before_and_extends_from_the_end(self, c):
+        buy_plan(c, "starter")
+        assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "starter"})) == "RENEW_EARLY"
+        shift_term(c.uid, 25)
+        end = c.get(f"{P}/addons/status", headers=c.hdrs).json()["plan_term"]["until"]
+        _, r = buy_plan(c, "starter")
+        assert r.json()["status"] == "paid"
+        term = c.get(f"{P}/addons/status", headers=c.hdrs).json()["plan_term"]
+        assert term["from"] == end and term["until"] > end
+
+    def test_upgrading_replaces_the_current_term(self, c):
+        buy_plan(c, "starter")
+        _, r = buy_plan(c, "pro")
+        assert r.json()["status"] == "paid"
+        from sqlmodel import select
+        with service.session() as s:
+            terms = {t.plan_id: t.status for t in s.exec(select(m.PlanTerm).where(m.PlanTerm.user_id == c.uid)).all()}
+        assert terms == {"starter": "superseded", "pro": "active"}
+
+    def test_an_unrenewed_plan_goes_to_grace_then_back_to_start(self, c):
+        buy_plan(c, "pro")
+        shift_term(c.uid, 31)
+        st = c.get(f"{P}/addons/status", headers=c.hdrs).json()
+        assert st["plan"] == "pro" and st["account_status"] == "grace"
+        shift_term(c.uid, 3)
+        st = c.get(f"{P}/addons/status", headers=c.hdrs).json()
+        assert st["plan"] == "start" and st["account_status"] == "active" and st["plan_term"] is None
+        assert "plan_lapse" in [e["kind"] for e in c.get(f"{P}/me/billing-events", headers=c.hdrs).json()["items"]]
+
+    def test_buying_max_opens_orion_crm(self, c):
+        buy_plan(c, "pro")
+        assert c.get(f"{P}/addons/status", headers=c.hdrs).json()["orion_crm"] is False
+        _, r = buy_plan(c, "max")
+        assert r.json()["status"] == "paid"
+        st = c.get(f"{P}/addons/status", headers=c.hdrs).json()
+        assert st["plan"] == "max" and st["orion_crm"] is True
+        assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "pro"})) == "PLAN_DOWNGRADE"
+
+    def test_a_plan_changed_after_checkout_is_flagged_not_downgraded(self, c):
+        o = c.post(f"{P}/checkout/plan", headers=c.hdrs, json={"plan_id": "starter"}).json()
+        on_plan(c.uid, "pro")  # e.g. our team moved them up while the payment window was open
+        pid, sig = c.rz.pay(o["provider_order_id"])
+        r = c.post(f"{P}/checkout/verify", headers=c.hdrs, json={"order_id": o["id"], "razorpay_order_id": o["provider_order_id"],
+                                                                "razorpay_payment_id": pid, "razorpay_signature": sig})
+        assert r.json()["status"] == "conflict"
+        assert c.get(f"{P}/addons/status", headers=c.hdrs).json()["plan"] == "pro"

@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crm-api
+  namespace: orion
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: crm-api }
+  template:
+    metadata:
+      labels: { app: crm-api }
+    spec:
+      containers:
+        - name: crm-api
+          image: orion/crm-api:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef: { name: orion-config }
+            - secretRef: { name: orion-secrets }
+          # /health deliberately never touches the database (see
+          # shared/api.py) — a DB blip must not cause a pointless restart
+          # loop, so both probes hit only this dependency-free endpoint.
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: crm-api
+  namespace: orion
+spec:
+  selector: { app: crm-api }
+  ports:
+    - port: 8000
+      targetPort: 8000
+  type: ClusterIP

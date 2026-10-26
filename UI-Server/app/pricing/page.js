@@ -8,8 +8,9 @@
  * price book (API-Server/app/billing) — the four billing variants (INR/USD ×
  * monthly/annual) are fetched once, so the toggles switch instantly.
  *
- * CTAs do real things: Start → sign up (or Build when signed in); paid plans
- * → a stored access request, Builder → the waitlist, Enterprise/Ecosystem →
+ * CTAs do real things: Start → sign up (or Build when signed in); Starter and
+ * Pro → Razorpay checkout when the book marks them `buy_online` (INR, monthly,
+ * payments on), otherwise a stored access request; Builder → the waitlist, Enterprise/Ecosystem →
  * a sales quote. Add-ons and extra credits check out through Razorpay, and are
  * granted only after the server verifies the payment; Data Belt is quoted.
  */
@@ -24,6 +25,7 @@ import BrandWordmark from '../prompt-entry/_components/BrandWordmark';
 import CompareMatrix from './_components/CompareMatrix';
 import CreditEstimator from './_components/CreditEstimator';
 import InquiryDialog from './_components/InquiryDialog';
+import PlanCheckout from './_components/PlanCheckout';
 import { PlanCard, WideCard } from './_components/PlanCards';
 import CreditTopup from './_components/CreditTopup';
 import { DataBelt, DevCost, Faq, Orion } from './_components/Sections';
@@ -65,6 +67,7 @@ export default function PricingPage() {
   const [currency, setCurrency] = useState('INR');
   const [interval, setBilling] = useState('month');
   const [inquiry, setInquiry] = useState(null);
+  const [buying, setBuying] = useState(null);
   const [addonRequest, setAddonRequest] = useState(null);
   const [focusPlan, setFocusPlan] = useState(null);
   const [signedIn, setSignedIn] = useState(false);
@@ -123,6 +126,8 @@ export default function PricingPage() {
 
   const act = (p) => {
     if (p.cta.action === 'signup') router.push(signedIn ? '/prompt-entry' : '/signup');
+    else if (p.buy_online && !signedIn) router.push('/login?next=/pricing');
+    else if (p.buy_online) setBuying(p);
     else setInquiry(p);
   };
   // Data Belt → a quote, scoped from the workload; its pricing drivers are explained up front
@@ -295,6 +300,16 @@ export default function PricingPage() {
         )}
       </main>
 
+      {buying && (
+        <PlanCheckout
+          plan={buying}
+          onClose={() => setBuying(null)}
+          onRequest={() => {
+            setBuying(null);
+            setInquiry(buying);
+          }}
+        />
+      )}
       {inquiry && <InquiryDialog plan={plan(inquiry.id)} currency={currency} interval={interval} onClose={() => setInquiry(null)} />}
       {addonRequest && <InquiryDialog request={addonRequest} currency="INR" interval="month" onClose={() => setAddonRequest(null)} />}
     </div>

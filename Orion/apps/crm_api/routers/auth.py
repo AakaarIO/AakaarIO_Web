@@ -1,0 +1,249 @@
+"""Auth routes: register, login, refresh, me.
+
+global_rule 1 in practice: this router resolves a workspace, constructs the
+service, and returns. It builds no queries and makes no authorisation
+decisions of its own.
+"""
+
+from __future__ import annotations
+
+import time
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from shared.auth_rbac import aakaario_sso
+from shared.auth_rbac.dependencies import CurrentPrincipal
+from shared.auth_rbac.plans import PlanLimitError
+from shared.auth_rbac.rate_limit import shared_limiter
+from shared.auth_rbac.schemas import (
+    LoginRequest,
+    PrincipalRead,
+    RefreshRequest,
+    RegisterRequest,
+    TokenPairResponse,
+    UserRead,
+)
+from shared.auth_rbac.service import (
+    AuthenticationError,
+    AuthService,
+    DuplicateUserError,
+)
+from shared.auth_rbac.tokens import TokenError, decode_refresh_token
+from shared.config.settings import get_settings
+from shared.db.session import get_session
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+# Pre-auth there is no token to read tenancy from, so the workspace is named
+# explicitly. Every authenticated request derives it from the token instead.
+WorkspaceHeader = Annotated[uuid.UUID, Header(alias="X-Workspace-Id")]
+
+_INVALID_CREDENTIALS = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Invalid credentials",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+_TOO_MANY = HTTPException(
+    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+    detail="Too many sign-in attempts. Try again in a few minutes.",
+    headers={"Retry-After": "60"},
+)
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a user in a workspace",
+)
+async def register(
+    payload: RegisterRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    workspace_id: WorkspaceHeader,
+) -> UserRead:
+    # Anyone who knew (or guessed) a workspace id could join that tenant.
+    # Accounts now come from AakaarIO SSO or an admin; open registration is
+    # a local/test convenience only (ORION_ALLOW_OPEN_REGISTRATION).
+    if not get_settings().open_registration:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sign in with your AakaarIO account; accounts are not self-registered here",
+        )
+    service = AuthService(session, workspace_id)
+    try:
+        user = await service.register_user(
+            email=payload.email,
+            full_name=payload.full_name,
+            password=payload.password,
+        )
+    except DuplicateUserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with that email already exists in this workspace",
+        ) from exc
+    except PlanLimitError as exc:
+        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)) from exc
+    return UserRead.model_validate(user)
+
+
+@router.post(
+    "/login",
+    response_model=TokenPairResponse,
+    summary="Exchange credentials for an access + refresh token pair",
+)
+async def login(
+    payload: LoginRequest,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    workspace_id: WorkspaceHeader,
+) -> TokenPairResponse:
+    settings = get_settings()
+    limiter = shared_limiter()
+    # Per-IP throttle plus a per-account failure lockout, both in Redis so
+    # they hold across every replica (a per-process limit multiplies by N).
+    if not await limiter.hit(
+        f"login-ip:{_client_ip(request)}", limit=settings.login_rate_limit_per_minute
+    ):
+        raise _TOO_MANY
+    account = f"login-fail:{workspace_id}:{payload.email.lower()}"
+    if (
+        await limiter.count(account, window_seconds=settings.login_lockout_seconds)
+        >= settings.login_max_failures
+    ):
+        raise _TOO_MANY
+
+    service = AuthService(session, workspace_id)
+    try:
+        _, tokens = await service.authenticate(email=payload.email, password=payload.password)
+    except AuthenticationError as exc:
+        await limiter.hit(account, limit=10**9, window_seconds=settings.login_lockout_seconds)
+        raise _INVALID_CREDENTIALS from exc
+
+    return TokenPairResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
+    )
+
+
+@router.post(
+    "/refresh",
+    response_model=TokenPairResponse,
+    summary="Mint a new access token from a refresh token",
+)
+async def refresh(
+    payload: RefreshRequest,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TokenPairResponse:
+    """Rotating refresh: every refresh token works exactly once.
+
+    Presenting one a second time means it was copied, so every token for the
+    account is revoked (token_version bump) and both parties must sign in
+    again. Tenancy comes from the token itself, so no header is needed.
+    """
+    try:
+        claims = decode_refresh_token(payload.refresh_token)
+    except TokenError as exc:
+        raise _INVALID_CREDENTIALS from exc
+
+    service = AuthService(session, claims.workspace_id)
+    ttl = max(1, int(claims.expires_at.timestamp() - time.time()) + 60)
+    if not claims.jti or not await shared_limiter().once(f"refresh:{claims.jti}", ttl_seconds=ttl):
+        await service.revoke_all_tokens(claims.user_id, reason="refresh_token_reuse")
+        # get_session rolls back when the handler raises; the revocation must stick.
+        await session.commit()
+        raise _INVALID_CREDENTIALS
+
+    # Re-check the user still exists, is active, and was not revoked since.
+    principal = await service.load_principal(claims.user_id, token_version=claims.token_version)
+    user = await service.get_user(claims.user_id) if principal else None
+    if principal is None or user is None:
+        raise _INVALID_CREDENTIALS
+
+    tokens = AuthService.issue_tokens(user)
+    return TokenPairResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
+    )
+
+
+@router.post(
+    "/logout-all",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+    summary="Revoke every token for the current user",
+)
+async def logout_all(
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    await AuthService(session, principal.workspace_id).revoke_all_tokens(
+        principal.user_id, reason="logout_all"
+    )
+
+
+class SSOExchangeRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=4096)
+
+
+class SSOExchangeResponse(TokenPairResponse):
+    workspace_id: uuid.UUID
+    provisioned: bool
+
+
+@router.post(
+    "/sso/aakaario",
+    response_model=SSOExchangeResponse,
+    summary="Exchange an AakaarIO hand-off token for an Orion session",
+)
+async def sso_aakaario(
+    payload: SSOExchangeRequest,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> SSOExchangeResponse:
+    if not await shared_limiter().hit(f"sso-ip:{_client_ip(request)}", limit=30):
+        raise _TOO_MANY
+    try:
+        result = await aakaario_sso.exchange(session, payload.token)
+    except aakaario_sso.NotEntitledError as exc:
+        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)) from exc
+    except aakaario_sso.SSOError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    return SSOExchangeResponse(
+        access_token=result.tokens.access_token,
+        refresh_token=result.tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
+        workspace_id=result.workspace.id,
+        provisioned=result.provisioned,
+    )
+
+
+@router.get("/me", response_model=PrincipalRead, summary="Describe the current caller")
+async def me(
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> PrincipalRead:
+    from shared.db.models.workspace import Workspace
+
+    workspace = await session.get(Workspace, principal.workspace_id)
+    return PrincipalRead(
+        user_id=principal.user_id,
+        workspace_id=principal.workspace_id,
+        email=principal.email,
+        permissions=sorted(principal.permissions),
+        plan=workspace.plan if workspace else None,
+        plan_expires_at=workspace.plan_expires_at if workspace else None,
+        entitlements=(workspace.entitlements or {}) if workspace else {},
+    )
+
+
+__all__ = ["router"]

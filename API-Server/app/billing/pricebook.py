@@ -24,11 +24,15 @@ INTERVALS = ("month", "year")
 PLAN_ORDER = ["start", "starter", "builder", "pro", "max", "enterprise", "ecosystem"]
 SELF_SERVE = ["start", "starter", "builder", "pro"]
 
-# Online checkout isn't integrated yet (no payment provider in the codebase).
-# Paid plans therefore route to a stored request; flip `available` per plan
-# once a provider and price ids exist — the page follows automatically.
+# Plans without online checkout route to a stored request. Starter, Pro and Max are
+# bought online (Razorpay, INR, monthly — billing/checkout.py); the page offers
+# checkout only while payments are switched on, and falls back to the request.
 _NO_CHECKOUT = {"available": False, "provider": None, "price_ids": {"INR": {"month": None, "year": None}, "USD": {"month": None, "year": None}},
                 "reason": "Online checkout isn't live yet — request access and we'll set your plan up."}
+_ONLINE = {**_NO_CHECKOUT, "available": True, "provider": "razorpay", "currencies": ["INR"], "intervals": ["month"],
+           "reason": "Online checkout is monthly, in INR — request access for annual or USD billing."}
+PLAN_TERM_DAYS = 30   # one paid month of a plan bought online
+PLAN_GRACE_DAYS = 3   # after that, the plan stays on in `grace` before falling back to Start
 
 PLANS = {
     "start": {
@@ -53,7 +57,7 @@ PLANS = {
         "restrictions": ["Backend, database and connectors are manual (you build them)", "aakaario.app subdomain — no custom domain", "No Git integration (manual export)"],
         "support": "Email (best effort)",
         "cta": {"label": "Choose Starter", "action": "request_access"},
-        "checkout": _NO_CHECKOUT,
+        "checkout": _ONLINE,
     },
     "builder": {
         "name": "Builder", "status": "proposed", "group": "self_serve",
@@ -78,7 +82,7 @@ PLANS = {
         "restrictions": ["ORION and Data Belt are not included", "Advanced integrations are limited"],
         "support": "Priority support",
         "cta": {"label": "Get Pro", "action": "request_access"},
-        "checkout": _NO_CHECKOUT,
+        "checkout": _ONLINE,
     },
     "max": {
         "name": "Max", "status": "published", "group": "advanced",
@@ -86,11 +90,11 @@ PLANS = {
         "price": {"INR": 24999, "USD": 339}, "from": True,
         "credits": {"amount": 10000, "period": "month", "from": True, "note": "Up to 20% rolls over for one month"},
         "rollover": "20% cap, one month", "topup_inr": 3.00, "live_apps": 4,
-        "highlights": ["Everything in Pro, with higher AI usage", "Advanced deployment and higher limits", "Advanced AI debugging", "Maintenance L2 and SEO L2", "Advanced integrations and automation"],
-        "restrictions": ["ORION is an eligible add-on, not included", "Data Belt is an add-on (from ₹25,000/month)"],
+        "highlights": ["Everything in Pro, with higher AI usage", "ORION CRM included (ORION Basic, 10 Workforce seats)", "Advanced deployment, higher limits and AI debugging", "Maintenance L2 and SEO L2", "Advanced integrations and automation"],
+        "restrictions": ["Nova AI, more Workforce seats and Automation are ORION add-ons", "Data Belt is an add-on (from ₹25,000/month)"],
         "support": "Priority support",
-        "cta": {"label": "Explore Max", "action": "request_access"},
-        "checkout": _NO_CHECKOUT,
+        "cta": {"label": "Get Max", "action": "request_access"},
+        "checkout": {**_ONLINE, "reason": "Max is sold online at its base price, monthly, in INR — talk to us for more credits, annual or USD billing."},
     },
     "enterprise": {
         "name": "Enterprise", "status": "published", "group": "business",
@@ -155,7 +159,7 @@ FEATURES = [
     _row("monitoring", "Production monitoring", "maintain", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (L, "Uptime probe via Maintenance L1"), "max": (L, "Daily scans via Maintenance L2"), "enterprise": (I,), "ecosystem": (I,)}),
     _row("integrations", "Advanced integrations", "maintain", {"start": (N,), "starter": (N,), "builder": (L, "Limited backend integrations" + P), "pro": (L, "Business connectors as add-ons"), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     # ── ORION
-    _row("crm", "ORION CRM", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (A, "Eligible add-on, not default"), "enterprise": (I, "Full CRM"), "ecosystem": (I, "ORION Max/Extreme")}),
+    _row("crm", "ORION CRM", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (I, "ORION Basic included"), "enterprise": (I, "Full CRM"), "ecosystem": (I, "ORION Max/Extreme")}),
     _row("nova", "Nova AI", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (A, "With ORION CRM"), "enterprise": (I, "Nova AI Pro-level"), "ecosystem": (I, "Nova AI Max")},
          tip="AI search and business intelligence over ORION data. Quotas: Pro 1,000 queries/month, Max 2,000 (₹1.50/query over)."),
     _row("workforce", "Workforce", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (A, "With ORION CRM"), "enterprise": (I, "10 seats free, packs beyond"), "ecosystem": (I, "Advanced")}),
@@ -285,7 +289,7 @@ ORION = {
         "ORION is a capability inside higher AakaarIO plans, not a separate AakaarIO tier.",
         "Enterprise includes the ORION package: CRM, Nova AI (Pro-level), Workforce, Intelligence, Automation and business connectors.",
         "Ecosystem includes ORION Max/Extreme and Nova AI Max.",
-        "Max does not include ORION — ORION CRM is an eligible add-on.",
+        "Max includes ORION CRM at the ORION Basic level; Nova AI, extra seats and Automation are add-ons.",
         "Data Belt is priced separately unless a plan includes it (Ecosystem).",
         "Above 60 ORION users, Data Belt at scale, SLA or dedicated infrastructure → AakaarIO Enterprise.",
     ],
