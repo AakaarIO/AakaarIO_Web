@@ -9,6 +9,7 @@
 import logging
 from uuid import uuid4
 
+from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, select
@@ -18,6 +19,8 @@ from app.agents.blueprint.schemas import PlanConstraints, RelationshipError
 from app.agents.boss.blueprint_checks import run_blueprint_checks
 from app.agents.boss.orchestrator import boss
 from app.agents.boss.task_decomposer import INCLUDE_DEPLOY
+from app.core.config import limiter
+from app.core.deps import CurrentUser, ai_key, ai_limit
 from app.core.llm.provider import LLMError
 from app.forms.design import BlueprintRequest, PipelineRequest
 from app.models import engine
@@ -30,7 +33,8 @@ log = logging.getLogger("aakaario.api.agents")
 
 
 @agentsAPI.post("/blueprint")
-async def generate_blueprint(body: BlueprintRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_blueprint(request: Request, body: BlueprintRequest, _user: CurrentUser):
     """Agent 1 on its own — natural language in, validated blueprint out."""
     project_id = str(body.project_id) if body.project_id else str(uuid4())
     task_id = str(uuid4())
@@ -63,7 +67,8 @@ async def generate_blueprint(body: BlueprintRequest):
 
 
 @agentsAPI.post("/pipeline")
-async def run_pipeline(body: PipelineRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def run_pipeline(request: Request, body: PipelineRequest, _user: CurrentUser):
     """Agent 0 — decompose, run Blueprint with review/retry, then 2 and 3 in parallel."""
     try:
         result = await boss.run(
@@ -114,7 +119,7 @@ def agent_status():
 
 
 @agentsAPI.get("/tasks/{task_id}")
-def task_detail(task_id: str):
+def task_detail(task_id: str, _user: CurrentUser):
     """Task row plus its ordered audit trail."""
     from uuid import UUID
     try:

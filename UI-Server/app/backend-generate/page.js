@@ -5,6 +5,7 @@ import { ArrowLeft, Sparkles, Code, Copy, Check, AlertCircle, Download } from 'l
 import BackendNicheSelector from '@/components/common/BackendNicheSelector';
 
 import { useRouter } from '@/lib/navigate';
+import { authHeaders } from '@/lib/api';
 const MAX_CHARS = 500;
 
 const EXAMPLE_PROMPTS = [
@@ -111,10 +112,12 @@ export default function BackendGenerate() {
     try {
       const response = await fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({ description: description.trim(), niche }),
       });
 
+      if (response.status === 401) throw new Error('Sign in to generate a backend.');
+      if (response.status === 429) throw new Error('Too many generations in a short time — wait a minute and try again.');
       if (!response.ok) {
         const data = await response.json();
         throw new Error(data.error || 'Generation failed');

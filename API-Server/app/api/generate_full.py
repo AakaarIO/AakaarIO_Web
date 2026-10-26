@@ -5,6 +5,7 @@
 # Returns both for canvas display
 
 import json
+from fastapi import Request
 from fastapi.responses import JSONResponse
 
 from app.core.frontend_gen.canvas_prompt_builder import build_canvas_prompt
@@ -12,12 +13,15 @@ from app.core.backend_gen.backend_prompt_builder import build_backend_prompt
 from app.core.backend_gen.backend_guide_reader import read_section as read_backend_section
 from app.core.frontend_gen.gemini_client import call_gemini
 from app.core.backend_gen.backend_code_parser import parse_backend_files, validate_files
+from app.core.config import limiter
+from app.core.deps import CurrentUser, ai_key, ai_limit
 from app.forms.design import FullGenRequest
 from app.api import generateFullAPI
 
 
 @generateFullAPI.post("/generate-full")
-async def generate_full(body: FullGenRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_full(request: Request, body: FullGenRequest, _user: CurrentUser):
     """
     Calls Gemini twice:
     Call 1 → frontend canvas elements

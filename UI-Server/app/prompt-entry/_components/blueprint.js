@@ -70,6 +70,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
+import { authHeaders } from '@/lib/api';
 import { loadProject, saveProject } from '@/lib/project';
 import {
   MAX_QUESTIONS,
@@ -361,7 +362,8 @@ const FOLLOWUPS_PATH = process.env.NEXT_PUBLIC_API_BLUEPRINT_FOLLOWUPS || '/api/
 async function postJSON(path, payload, signal) {
   const res = await fetch(`${API_BASE()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // Signed in: the account's own allowance. Guests share a smaller one per address.
+    headers: authHeaders(),
     body: JSON.stringify(payload),
     signal,
   });
@@ -395,6 +397,7 @@ function normalise(json) {
 function friendlyAgentError(err) {
   if (err.status == null) return 'We couldn’t reach the Blueprint AI. Check your connection and try again.';
   if (err.status === 503) return 'The Blueprint AI is busy or unavailable right now. Try again in a minute.';
+  if (err.status === 429) return 'You’ve made a lot of plans in a short time — wait a minute, or sign in for a bigger allowance.';
   if (err.status === 422) return 'The Blueprint AI couldn’t make a complete plan from this. Try adding a little more detail.';
   const detail = err.body?.detail;
   if (typeof detail === 'string' && detail.length < 160) return detail;

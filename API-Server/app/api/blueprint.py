@@ -3,7 +3,7 @@
 # POST /api/v1/app/blueprint/generate
 # POST /api/v1/app/blueprint/followups
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -12,6 +12,8 @@ from pydantic import Field
 from agents.blueprint.blueprint_builder import build_blueprint
 from agents.blueprint.blueprint_checks import run_all_checks, BlueprintCheckError
 from agents.blueprint.followup_questions import generate_followups
+from app.core.config import limiter
+from app.core.deps import ai_key, ai_limit
 
 blueprintAPI = APIRouter(
     prefix="/api/v1/app/blueprint",
@@ -25,7 +27,8 @@ class BlueprintRequest(BaseModel):
 
 
 @blueprintAPI.post("/generate")
-async def generate_blueprint(body: BlueprintRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_blueprint(request: Request, body: BlueprintRequest):
     """
     Blueprint Agent — generates a complete system blueprint.
 
@@ -121,7 +124,8 @@ class FollowupRequest(BaseModel):
 
 
 @blueprintAPI.post("/followups")
-async def blueprint_followups(body: FollowupRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def blueprint_followups(request: Request, body: FollowupRequest):
     """
     Blueprint Agent — follow-up questions.
 

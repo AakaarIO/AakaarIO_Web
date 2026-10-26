@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -8,6 +8,8 @@ from app.core.backend_gen.backend_prompt_builder import build_backend_prompt
 from app.core.backend_gen.backend_code_parser import parse_backend_files, validate_files
 from app.core.frontend_gen.gemini_client import call_gemini
 from app.core.backend_gen.readme_generator import generate_readme
+from app.core.config import limiter
+from app.core.deps import CurrentUser, ai_key, ai_limit
 backendAPI = APIRouter(prefix="/api/v1/app/backend", tags=["Backend-Agent API"])
 
 
@@ -17,7 +19,8 @@ class BackendGenRequest(BaseModel):
     
 
 @backendAPI.post("/generate")
-async def generate_backend(body: BackendGenRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_backend(request: Request, body: BackendGenRequest, _user: CurrentUser):
     """
     Takes a description + niche and returns generated TypeScript files.
     

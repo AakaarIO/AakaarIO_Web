@@ -27,6 +27,7 @@ from passlib.hash import pbkdf2_sha256 as secure_password
 from sqlmodel import Session, select
 
 from app.core.config import SECRET_KEY
+from app.core.jwt_utilities import revoke_sessions, session_token
 from app.models.user import PasswordReset, User
 
 log = logging.getLogger("aakaario.auth.reset")
@@ -140,6 +141,7 @@ def reset(session: Session, token: str, password: str) -> dict:
     if secure_password.verify(password, user.password):
         raise PasswordError("SAME_PASSWORD", "That's your current password — choose a new one.", 422)
     user.password = secure_password.hash(password)
+    revoke_sessions(session, user)  # whoever had the old password is signed out
     r.used_at = datetime.now()
     session.add(user)
     session.add(r)
@@ -163,6 +165,6 @@ def change(session: Session, uid: str, current: str, password: str) -> dict:
     if secure_password.verify(password, user.password):
         raise PasswordError("SAME_PASSWORD", "That's your current password — choose a new one.", 422)
     user.password = secure_password.hash(password)
-    session.add(user)
+    revoke_sessions(session, user)  # other devices are signed out; this one gets a new token
     session.commit()
-    return {"message": "Your password has been changed."}
+    return {"message": "Your password has been changed.", "token": session_token(user)}

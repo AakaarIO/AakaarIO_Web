@@ -7,6 +7,8 @@ from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from app.core.jwt_utilities import verify_token
+from app.core.config import limiter
+from app.core.deps import CurrentUser, ai_key, ai_limit
 from app.core.ai.models import gemini_generate
 from app.core.frontend_gen.design_guide_reader import read_section, VALID_NICHES
 from app.core.frontend_gen.design_system_reader import (
@@ -26,6 +28,7 @@ from . import designAPI
 
 # ── EXISTING ENDPOINT — AI Canvas chat  ─────────────
 @designAPI.post("/generate")
+@limiter.limit(ai_limit, key_func=ai_key)
 async def generate_designs(request: Request, body: DesignGenRequest):
     auth_header = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):
@@ -55,6 +58,7 @@ async def generate_designs(request: Request, body: DesignGenRequest):
 # Same auth as /generate: the OpenRouter key lives only on this server, and
 # only signed-in users can spend it.
 @designAPI.post("/arix")
+@limiter.limit(ai_limit, key_func=ai_key)
 async def arix_chat(request: Request, body: ArixRequest):
     auth_header = request.headers.get("Authorization")
     if not auth_header or not auth_header.startswith("Bearer "):
@@ -79,7 +83,8 @@ async def arix_chat(request: Request, body: ArixRequest):
 
 # ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────
 @designAPI.post("/generate-ui")
-async def generate_ui(body: CanvasGenRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_ui(request: Request, body: CanvasGenRequest, _user: CurrentUser):
     """
     Receives {prompt, template} from PromptEntry.jsx
     or {prompt, context} from Editor.jsx chat.
@@ -142,7 +147,8 @@ async def generate_ui(body: CanvasGenRequest):
 
 # ── JSX GENERATOR — original sprint endpoint (kept for reference) ──
 @designAPI.post("/generate-ui/jsx")
-async def generate_ui_jsx(body: UIGenRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_ui_jsx(request: Request, body: UIGenRequest, _user: CurrentUser):
     """Original JSX generator — kept for sprint reference."""
     if body.niche not in VALID_NICHES:
         return JSONResponse(status_code=400, content={
@@ -167,7 +173,8 @@ async def generate_ui_jsx(body: UIGenRequest):
 
 # ── STREAMING ENDPOINT ──────────────────────────────────────────────
 @designAPI.post("/generate-ui/stream")
-async def generate_ui_stream(body: UIGenRequest):
+@limiter.limit(ai_limit, key_func=ai_key)
+async def generate_ui_stream(request: Request, body: UIGenRequest, _user: CurrentUser):
     if body.niche not in VALID_NICHES:
         return JSONResponse(status_code=400, content={"error": f"Unknown niche '{body.niche}'"})
 

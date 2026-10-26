@@ -1,7 +1,7 @@
 from fastapi import Request, Form, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.core.jwt_utilities import generate_token
+from app.core.jwt_utilities import revoke_sessions, session_token
 from app.core.config import limiter
 from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
@@ -29,8 +29,8 @@ from . import userAPI
 from uuid import uuid4
 from typing import Annotated
 from datetime import datetime, timedelta
-from random import randint
-from secrets import token_urlsafe
+from hmac import compare_digest
+from secrets import randbelow, token_urlsafe
 from pydantic import EmailStr
 from pyotp import random_base32
 from passlib.hash import pbkdf2_sha256 as secure_password
@@ -38,6 +38,13 @@ from passlib.hash import pbkdf2_sha256 as secure_password
 
 OTP_TTL = timedelta(minutes=10)
 OTP_RESEND_COOLDOWN = timedelta(minutes=1)
+# Checked against when the email is unknown, so a miss takes as long as a
+# wrong password and the timing doesn't reveal which accounts exist.
+_NO_SUCH_USER = secure_password.hash(token_urlsafe(16))
+
+
+def _signed_in(user: User) -> JSONResponse:
+    return JSONResponse(status_code=200, content={"token": session_token(user), "uid": str(user.uid)})
 
 
 @userAPI.post('/auth/signup')
@@ -53,15 +60,7 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
     events.user_registered(session, user.uid, email=user.email, fullname=user.fullname)  # commits with the user
     stats, msg = register_user(user, session)
     if stats==200:
-        token: str = generate_token(
-            {
-                "uid": str(user.uid), 
-                "email": user.email,
-            }
-        )
-        return JSONResponse(status_code=stats, content={
-            "token": token, "uid": str(user.uid)
-        })
+        return _signed_in(user)
 
     return JSONResponse(status_code=stats, content={"message": msg})
 
@@ -69,24 +68,21 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
 @userAPI.post('/auth/login')
 @limiter.limit("5/minute")
 def login(request: Request, data: Annotated[userLogin, Form()], session: SessionDep):
+    # One answer for an unknown email and a wrong password, so sign-in can't
+    # be used to find out who has an account.
     user: User|None = get_user(data.email, session)
-    if user is None:
-        return JSONResponse(status_code=404, content={"statusText": "User not found"})
+    if not secure_password.verify(data.password, user.password if user else _NO_SUCH_USER) or user is None:
+        return JSONResponse(status_code=401, content={"code": "invalid_credentials", "statusText": "Invalid email or password"})
 
-    if not secure_password.verify(data.password, user.password):
-        return JSONResponse(status_code=401, content={"statusText": "Invalid password"})
+    if user.is_2FA_enabled:
+        if not data.code:
+            return JSONResponse(status_code=401, content={"code": "2fa_required", "statusText": "Enter the code from your authenticator app"})
+        if not verify2FAcode(str(user.uid), data.code, session):
+            return JSONResponse(status_code=401, content={"code": "2fa_invalid", "statusText": "That code isn't right"})
 
     events.user_active(session, user.uid)
     session.commit()
-    token: str = generate_token(
-        {
-            "uid": str(user.uid), 
-            "email": user.email,
-        }
-    )
-    return JSONResponse(status_code=200, content={
-        "token": token, "uid": str(user.uid)
-    })
+    return _signed_in(user)
 
 
 # ── Continue with Google (OAuth 2.0) ────────────────────────────────
@@ -134,8 +130,12 @@ async def google_callback(request: Request, session: SessionDep, code: str | Non
         if stats != 200:
             return back('google_account')
         created = True
+    elif user.is_2FA_enabled:
+        # Google proves the email, not the second factor: these accounts sign
+        # in with their password and authenticator code.
+        return back('google_2fa')
 
-    token: str = generate_token({"uid": str(user.uid), "email": user.email})
+    token: str = session_token(user)
     return RedirectResponse(
         google_oauth.frontend(f"/auth/callback#token={token}&uid={user.uid}&new={'1' if created else '0'}"),
         status_code=302,
@@ -154,7 +154,14 @@ def init2FA(request: Request, uid: str, session: SessionDep, current: CurrentUse
     user: User|None = get_user_by_id(uid, session)
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
+    if user.is_2FA_enabled:
+        return JSONResponse(status_code=409, content={"statusText": "2FA is already on"})
 
+    # A fresh secret for each enrolment: one shown earlier and never confirmed
+    # can't be used later.
+    user.twoFA_secret = random_base32()
+    session.add(user)
+    session.commit()
     twoFA_qr_uri = get_2FA_uri(user)
     stats, qr_code = get_qrcode(data=twoFA_qr_uri)
 
@@ -171,21 +178,52 @@ async def verify2FA(request: Request, uid: str, session: SessionDep, current: Cu
     req_data = await request.json()
     code = req_data.get("code")
 
-    if verify2FAcode(uid, code, session):
-        return JSONResponse(status_code=200, content={
-            "statusText": "2FA verified",
-            "redirect": "/dashboard"
-        })
-    else:
+    if not verify2FAcode(uid, code, session):
         return JSONResponse(status_code=401, content={"statusText": "Invalid 2FA code"})
+
+    # The first good code confirms the authenticator works: from now on sign-in asks for one.
+    user = get_user_by_id(uid, session)
+    if user is not None and not user.is_2FA_enabled:
+        user.is_2FA_enabled = True
+        session.add(user)
+        session.commit()
+    return JSONResponse(status_code=200, content={"statusText": "2FA verified", "enabled": True})
+
+
+@userAPI.delete('/auth/2fa/{uid}')
+@limiter.limit('5/minute')
+async def disable2FA(request: Request, uid: str, session: SessionDep, current: CurrentUser):
+    require_self(current, uid)
+    code = (await request.json()).get("code")
+    user = get_user_by_id(uid, session)
+    if user is None or not user.is_2FA_enabled:
+        return JSONResponse(status_code=409, content={"statusText": "2FA is not on"})
+    if not verify2FAcode(uid, code, session):
+        return JSONResponse(status_code=401, content={"statusText": "Invalid 2FA code"})
+    user.is_2FA_enabled = False
+    session.add(user)
+    session.commit()
+    return JSONResponse(status_code=200, content={"statusText": "2FA turned off", "enabled": False})
+
+
+@userAPI.post('/auth/logout-all')
+@limiter.limit('5/minute')
+def logout_everywhere(request: Request, session: SessionDep, current: CurrentUser):
+    """Sign this account out of every device, this one included."""
+    user = get_user_by_id(str(current["uid"]), session)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    revoke_sessions(session, user)
+    session.commit()
+    return JSONResponse(status_code=200, content={"message": "Signed out everywhere"})
 
 
 @userAPI.post('/auth/send-otp')
 @limiter.limit("5/minute")
 def send_otp(request: Request, email: EmailStr, session: SessionDep):
     user: User|None = get_user(email, session)
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+    if user is None:  # same answer as for a real account: no probing who has one
+        return JSONResponse(status_code=200, content={"message": "OTP sent successfully"})
 
     # Throttle repeat requests — code_expires_at is issued_at + OTP_TTL
     if user.code_expires_at is not None:
@@ -196,7 +234,7 @@ def send_otp(request: Request, email: EmailStr, session: SessionDep):
                 detail="Please wait before requesting another OTP"
             )
 
-    otp = str(randint(100000, 999999))
+    otp = f"{randbelow(1_000_000):06d}"
 
     user.verification_code = otp
     user.code_expires_at = datetime.now() + OTP_TTL
@@ -222,17 +260,14 @@ def send_otp(request: Request, email: EmailStr, session: SessionDep):
 @userAPI.post('/auth/verify-otp')
 @limiter.limit("5/minute")
 def verify_otp(request: Request, email: EmailStr, code: str, session: SessionDep):
-    user: User|None = get_user(email, session)
-    if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
-
-    if not user.verification_code or not user.code_expires_at:
-        raise HTTPException(status_code=400, detail="OTP not found")
-
     if not code.isdigit() or len(code) != 6:
         raise HTTPException(status_code=400, detail="Invalid OTP format")
 
-    if user.verification_code != code:
+    user: User|None = get_user(email, session)
+    if user is None or not user.verification_code or not user.code_expires_at:
+        raise HTTPException(status_code=400, detail="Invalid OTP")
+
+    if not compare_digest(user.verification_code, code):
         raise HTTPException(status_code=400, detail="Invalid OTP")
 
     if datetime.now() > user.code_expires_at:

@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
@@ -38,6 +38,7 @@ const OAUTH_ERRORS = {
   google_unverified: 'That Google account’s email isn’t verified, so we can’t use it to sign in.',
   google_unreachable: 'We couldn’t reach Google. Check your connection and try again.',
   google_account: 'We couldn’t create your account. Please try again.',
+  google_2fa: 'This account uses two-factor authentication — sign in with your email, password and authenticator code.',
 };
 
 function GithubMark() {
@@ -71,6 +72,10 @@ export default function LoginPage() {
   const [note, setNote] = useState('');
   const [invalid, setInvalid] = useState([]);
   const [loading, setLoading] = useState(false);
+  // Accounts with 2FA on: the API answers 401 "2fa_required" and we ask for the code.
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState('');
+  const codeRef = useRef(null);
   const [touched, setTouched] = useState(0);
   const [ghTouched, setGhTouched] = useState(0);
 
@@ -192,11 +197,18 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
+      if (needCode) formData.append('code', code.trim());
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_LOGIN}`, {
         method: 'POST',
         body: formData,
       });
       if (!response.ok) {
+        const why = await response.clone().json().catch(() => ({}));
+        if (why.code === '2fa_required' || why.code === '2fa_invalid') {
+          setNeedCode(true);
+          requestAnimationFrame(() => codeRef.current?.focus());
+          throw new Error(why.code === '2fa_required' ? 'Enter the 6-digit code from your authenticator app.' : 'That code isn’t right — check your authenticator app and try again.');
+        }
         // an unknown email gets the same answer as a wrong password (no account probing)
         if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
         if (response.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
@@ -344,6 +356,30 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              {needCode && (
+                <>
+                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-code">
+                    Authenticator code
+                  </label>
+                  <div className={styles.field}>
+                    <KeyRound size={15} aria-hidden="true" />
+                    <input
+                      id="login-code"
+                      ref={codeRef}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]*"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={code}
+                      onChange={(e) => {
+                        setCode(e.target.value.replace(/\D/g, ''));
+                        if (error) setError('');
+                      }}
+                    />
+                  </div>
+                </>
+              )}
               <Link href="/settings#password" className={styles.forgot}>
                 Forgot password?
               </Link>

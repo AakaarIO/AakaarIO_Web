@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlmodel import Session, select
@@ -46,7 +46,7 @@ class TestAccountEvents:
         assert len(events(w, "user.active")) == 1
         with Session(w.engine) as s:  # yesterday's activity doesn't count for today
             ev = s.exec(select(IntegrationOutbox).where(IntegrationOutbox.event_type == "user.active")).one()
-            ev.created_at = datetime.utcnow() - timedelta(days=1)
+            ev.created_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=1)
             s.add(ev)
             s.commit()
         assert w.login(STORED, "Original1!") == 200

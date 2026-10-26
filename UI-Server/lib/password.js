@@ -51,5 +51,12 @@ export const passwordApi = {
   forgot: (email) => post('/forgot', { email }),
   verify: (email, code) => post('/verify', { email, code }),
   reset: (resetToken, password) => post('/reset', { reset_token: resetToken, password }),
-  change: (current, next) => post('/change', { current_password: current, new_password: next }, token()),
+  // Changing the password signs every other device out; this one gets a fresh token.
+  change: async (current, next) => {
+    const out = await post('/change', { current_password: current, new_password: next }, token());
+    try {
+      if (out?.token) localStorage.setItem('authToken', out.token);
+    } catch {}
+    return out;
+  },
 };
