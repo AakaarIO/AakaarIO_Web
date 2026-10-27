@@ -2731,6 +2731,47 @@
   transform: scaleX(0);
   transform-origin: left;
 }
+.hoNext {
+  margin: 14px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+}
+.nextCue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.55);
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.12);
+  color: var(--c-ink-strong, #fff);
+  text-align: left;
+  cursor: pointer;
+}
+.nextCue strong {
+  font-weight: 650;
+}
+.nextBanner {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.16);
+  color: var(--c-ink-strong, #fff);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.dcCard[data-spotlight='true'] {
+  outline: 2px solid rgba(var(--accent-rgb, 255, 107, 0), 0.85);
+  outline-offset: 3px;
+  animation: followPulse 1.4s ease-in-out 3;
+}
+@keyframes followPulse {
+  50% { outline-color: rgba(var(--accent-rgb, 255, 107, 0), 0.2); }
+}
 /* Bare: sits inside a box that already has its own border (landing hero). */
 .hoBare {
   inset: 0;

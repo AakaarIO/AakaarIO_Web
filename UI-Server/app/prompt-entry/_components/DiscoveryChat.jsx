@@ -118,7 +118,7 @@ function Question({ q, disabled, onAnswer, onSkip }) {
   );
 }
 
-export default function DiscoveryChat({ session, disabled, onViewPlan }) {
+export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false }) {
   const { current, qStatus, answers, coverage, canFinish, plan } = session;
   const threadRef = useRef(null);
   const busy = disabled || plan.status === 'analysing';
@@ -225,7 +225,13 @@ export default function DiscoveryChat({ session, disabled, onViewPlan }) {
   const pct = coverage.total ? Math.round((coverage.covered / coverage.total) * 100) : 0;
   const left = Math.max(0, MIN_TOPICS_TO_PLAN - answers.length);
   return (
-    <section className={styles.dcCard} aria-label="Blueprint discovery" data-bp-block>
+    <section
+      id="blueprint-followup"
+      className={styles.dcCard}
+      data-spotlight={spotlight ? 'true' : undefined}
+      aria-label="Blueprint discovery"
+      data-bp-block
+    >
       <div className={styles.dcHead}>
         <Sparkles size={15} aria-hidden="true" />
         <span>Discovery</span>

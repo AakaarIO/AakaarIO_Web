@@ -7,8 +7,7 @@
 
 from typing import AsyncIterator
 
-from app.core.config import GEMINI_API_KEY
-from app.core.llm.provider import ModelTier, TIER_MODELS, llm
+from app.core.llm.provider import ModelTier, llm
 
 # Kept for callers that still reference these names.
 RATE_LIMIT_WAIT_SECONDS = 5
@@ -36,20 +35,14 @@ async def call_gemini(prompt: str, *, agent: str = "frontend_gen") -> str:
 
 async def stream_gemini(prompt: str) -> AsyncIterator[str]:
     """
-    Stream the response token by token.
-
-    Streaming is not part of the provider interface (it has no single response
-    to validate or retry), so it talks to the SDK directly — but it resolves
-    its model from the same tier table.
+    Stream the response token by token through the shared provider, so the
+    stream uses the same token guard, user-request fence and prompt cache
+    as call_gemini. The yielded text is unchanged when nothing is redacted.
     """
-    from google.genai import Client, types
-
-    client = Client(api_key=GEMINI_API_KEY)
-
-    async for chunk in await client.aio.models.generate_content_stream(
-        model=TIER_MODELS[GENERATION_TIER],
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=GENERATION_TEMPERATURE),
+    async for chunk in llm.stream(
+        prompt,
+        tier=GENERATION_TIER,
+        temperature=GENERATION_TEMPERATURE,
+        agent="frontend_gen",
     ):
-        if chunk.text:
-            yield chunk.text
+        yield chunk

@@ -1,0 +1,293 @@
+/* OrionWarp — see OrionWarp.jsx for the timeline. Transform/opacity only
+   (plus the opening clip-path), so integrated GPUs keep it at 60fps. */
+
+.warp {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  overflow: hidden;
+  pointer-events: all;
+  cursor: progress;
+  font-family: var(--font-geist), 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* deep space opens out of the pill */
+.space {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 110%, rgba(255, 107, 0, 0.22), transparent 70%),
+    #05060a;
+  clip-path: circle(0 at var(--ox) var(--oy));
+  animation: open 1s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+@keyframes open {
+  to {
+    clip-path: circle(150vmax at var(--ox) var(--oy));
+  }
+}
+.stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nebula {
+  position: absolute;
+  left: 50%;
+  top: var(--cy);
+  width: 120vmax;
+  height: 120vmax;
+  margin: -60vmax 0 0 -60vmax;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 107, 0, 0.2), transparent 32%),
+    radial-gradient(circle at 62% 40%, rgba(140, 80, 255, 0.08), transparent 30%);
+  opacity: 0;
+  transform: scale(0.6);
+  animation: nebula 3s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
+}
+@keyframes nebula {
+  60% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.6);
+  }
+}
+
+/* the planet: .fly carries it from the header icon, .dive takes the camera in */
+.fly {
+  position: absolute;
+  left: calc(50% - var(--box) / 2);
+  top: calc(var(--cy) - var(--box) / 2);
+  width: var(--box);
+  height: var(--box);
+  transform: translate(var(--fx), var(--fy)) scale(var(--fs));
+  animation: fly 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+}
+@keyframes fly {
+  to {
+    transform: none;
+  }
+}
+.dive {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: dive 0.75s cubic-bezier(0.7, 0, 0.84, 0) 2.5s forwards;
+}
+@keyframes dive {
+  65% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(14);
+    opacity: 0;
+  }
+}
+.planet {
+  position: relative;
+  display: block;
+  overflow: visible;
+  animation: tilt 3.2s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+}
+@keyframes tilt {
+  from {
+    transform: rotate(-30deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+.bands {
+  animation: bands 4.5s linear infinite;
+}
+@keyframes bands {
+  to {
+    transform: translateX(-104px);
+  }
+}
+.glow {
+  position: absolute;
+  inset: -70%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 120, 20, 0.5), rgba(255, 107, 0, 0.12) 35%, transparent 62%);
+  opacity: 0;
+  animation: glow 1.6s ease-out 0.55s forwards;
+}
+@keyframes glow {
+  40% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  to {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+}
+.shock {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 179, 71, 0.75);
+  opacity: 0;
+  animation: shock 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.8s forwards;
+}
+.shock + .shock {
+  border-color: rgba(255, 255, 255, 0.45);
+  animation-delay: 1.15s;
+}
+@keyframes shock {
+  from {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(4.2);
+  }
+}
+
+/* wordmark under the planet */
+.word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cy) + var(--box) / 2 + 8px);
+  text-align: center;
+  animation: wordOut 0.35s cubic-bezier(0.55, 0, 1, 0.45) 2.42s forwards;
+}
+.word h2 {
+  margin: 0;
+  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  color: #fff;
+}
+.word h2 span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(14px);
+  animation: letter 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(0.8s + var(--i) * 0.07s);
+}
+@keyframes letter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tag {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: #c9c9d3;
+  opacity: 0;
+  animation: letter 0.7s cubic-bezier(0.16, 1, 0.3, 1) 1.25s forwards;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 18px auto 0;
+  padding: 0 16px;
+  list-style: none;
+}
+.chips li {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 179, 71, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 107, 0, 0.08);
+  color: #ffd9a0;
+  font-size: 12.5px;
+  opacity: 0;
+  animation: letter 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(1.45s + var(--i) * 0.1s);
+}
+.enter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: #73737f;
+  opacity: 0;
+  animation: letter 0.6s ease-out 1.35s forwards;
+}
+.track {
+  width: 220px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb347, #ff6b00);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: fill 1.1s cubic-bezier(0.45, 0, 0.55, 1) 1.4s forwards;
+}
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes wordOut {
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}
+
+/* into the planet: a warm flash, then ORION's background */
+.flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% var(--cy), rgba(255, 220, 170, 0.95), rgba(255, 107, 0, 0.55) 30%, rgba(5, 6, 10, 0) 70%);
+  opacity: 0;
+  animation: flash 0.6s ease-in-out 2.62s forwards;
+}
+@keyframes flash {
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.veil {
+  position: absolute;
+  inset: 0;
+  background: #05060a;
+  opacity: 0;
+  animation: veil 0.32s ease-in 2.93s forwards;
+}
+@keyframes veil {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .word h2 {
+    font-size: 30px;
+  }
+  .chips li {
+    font-size: 11.5px;
+  }
+}

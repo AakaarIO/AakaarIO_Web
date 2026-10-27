@@ -1,0 +1,703 @@
+/* Dotted-grid skeleton, drawn in each page's own layout (DotGridSkeleton.jsx).
+   The dots and the sweep share one 20px grid: the sweep is a band of light
+   masked to dot shapes, so it reads as the grid itself lighting up.
+   Sizes follow the pages as they are drawn on screen (desktop pages render at
+   75% zoom, so these are the visible sizes). */
+
+.page {
+  --dot: rgba(255, 255, 255, 0.11);
+  --dot-lit: rgba(255, 140, 50, 0.85);
+  --block: rgba(255, 255, 255, 0.045);
+  --block-line: rgba(255, 255, 255, 0.07);
+  --block-lit: rgba(255, 255, 255, 0.11);
+  --surface: rgba(255, 255, 255, 0.022);
+  --surface-line: rgba(255, 255, 255, 0.06);
+  --sel: rgba(255, 107, 0, 0.16);
+  --sel-line: rgba(255, 107, 0, 0.5);
+  --bg: #09090b;
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000; /* over the page being left, header included */
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px) 0 0 / 20px 20px,
+    radial-gradient(900px 420px at 50% -10%, rgba(255, 107, 0, 0.1), transparent 70%),
+    var(--bg);
+}
+.page[data-tone='light'],
+:global([data-boot-tone='light']) .page {
+  --dot: rgba(15, 23, 42, 0.14);
+  --dot-lit: rgba(255, 107, 0, 0.7);
+  --block: rgba(15, 23, 42, 0.05);
+  --block-line: rgba(15, 23, 42, 0.08);
+  --block-lit: rgba(15, 23, 42, 0.08);
+  --surface: #ffffff;
+  --surface-line: rgba(15, 23, 42, 0.08);
+  --bg: #eceef1;
+}
+
+/* the band of light, drawn only where the dots are */
+.sweep {
+  position: absolute;
+  inset: -20% -40%;
+  background: linear-gradient(105deg, transparent 38%, var(--dot-lit) 50%, transparent 62%);
+  -webkit-mask: radial-gradient(circle at 1px 1px, #000 1.3px, transparent 1.8px) 0 0 / 20px 20px;
+  mask: radial-gradient(circle at 1px 1px, #000 1.3px, transparent 1.8px) 0 0 / 20px 20px;
+  animation: sweep 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  pointer-events: none;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-45%);
+  }
+  to {
+    transform: translateX(45%);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ── one layout shown at a time ── */
+.layout {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+.page[data-show='build'] .layout[data-layout='build'],
+.page[data-show='templates'] .layout[data-layout='templates'],
+.page[data-show='gallery'] .layout[data-layout='gallery'],
+.page[data-show='deployer'] .layout[data-layout='deployer'],
+.page[data-show='maintenance'] .layout[data-layout='maintenance'],
+.page[data-show='settings'] .layout[data-layout='settings'],
+.page[data-show='ide'] .layout[data-layout='ide'],
+.page[data-show='editor'] .layout[data-layout='editor'],
+.page[data-show='split'] .layout[data-layout='split'],
+.page[data-show='admin'] .layout[data-layout='admin'],
+.page[data-show='landing'] .layout[data-layout='landing'],
+.page[data-show='generic'] .layout[data-layout='generic'] {
+  display: block;
+}
+
+/* ── the placeholder shape: a faint fill made of the same dots ── */
+.bone,
+.cardShot,
+.line,
+.chip,
+.btn {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  background:
+    radial-gradient(circle at 1px 1px, var(--block-lit) 1.1px, transparent 1.5px) 0 0 / 8px 8px,
+    var(--block);
+  box-shadow: inset 0 0 0 1px var(--block-line);
+}
+.bone {
+  animation: breathe 1.8s ease-in-out infinite both;
+}
+.selected {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 140, 50, 0.35) 1.1px, transparent 1.5px) 0 0 / 8px 8px,
+    var(--sel);
+  box-shadow: inset 0 0 0 1px var(--sel-line);
+}
+.composer {
+  box-shadow: inset 0 0 0 1px var(--block-line), 0 20px 60px -30px rgba(255, 107, 0, 0.25);
+}
+
+/* ── shared structure ── */
+.head {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  right: 12px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.headMid {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+.navPill {
+  max-width: calc(100vw - 260px);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px 14px;
+  overflow: hidden;
+  border: 1px solid var(--surface-line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.panelItem,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.panelItem {
+  padding: 5px 0;
+}
+.tabs2,
+.rowGap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rowGap[data-wrap] {
+  flex-wrap: wrap;
+}
+.rowGap[data-nowrap] {
+  overflow: hidden;
+}
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.grow {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.shrink {
+  flex-shrink: 1;
+}
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.bigTitle {
+  margin-bottom: 26px;
+}
+.statRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+/* ── console pages: Build, Deploy, Settings (three columns) ── */
+.cols3,
+.cols2 {
+  position: absolute;
+  top: 58px;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  grid-template-columns: 198px minmax(0, 1fr) 260px;
+  gap: 0;
+}
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-self: center;
+  width: min(570px, calc(100% - 32px));
+  padding-top: 30px;
+}
+.center[data-width='wide'] {
+  width: min(615px, calc(100% - 32px));
+}
+.center[data-width='maint'] {
+  width: min(795px, calc(100% - 32px));
+}
+.center[data-width='full'] {
+  width: 100%;
+  padding-top: 2px;
+}
+.listCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  border: 1px solid var(--surface-line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--surface-line);
+}
+
+/* Maintenance: projects panel lower down, title + cards */
+.cols2[data-variant='maint'] {
+  grid-template-columns: 200px minmax(0, 1fr);
+}
+.lowPanel {
+  margin-top: 89px;
+}
+/* Templates: short sidebar, then search, hero, chips and a card grid */
+.cols2[data-variant='templates'] {
+  left: 15px;
+  right: 15px;
+  top: 60px;
+  grid-template-columns: 187px minmax(0, 1fr);
+  gap: 14px;
+}
+.shortPanel {
+  align-self: start;
+}
+.heroBox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  height: 254px;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.heroText {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+}
+.heroArt {
+  padding: 26px 28px 26px 60px;
+}
+.cards5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+}
+.cards5 .cardShot {
+  height: 136px;
+}
+
+/* Gallery: centred hero, collections, chips, filters, grid */
+.gallery {
+  position: absolute;
+  top: 98px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.galleryBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(1000px, calc(100% - 32px));
+  margin-top: 18px;
+}
+
+/* ── Code / Deployments: IDE with agents · workspace · assistant ── */
+.ide {
+  position: absolute;
+  top: 47px;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 240px;
+  gap: 10px;
+}
+.ideMain {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 12px 12px;
+  border: 1px solid var(--surface-line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.ideCanvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 90px;
+  padding: 18px 40px 0;
+}
+.ideTerm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface-line);
+}
+.ideChat {
+  padding: 10px;
+}
+
+/* ── Canvas.io editor (light): top bar, left rail, hint, bottom tools ── */
+.editorBar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.2);
+}
+.editorRail {
+  position: absolute;
+  top: 75px;
+  left: 12px;
+  width: 70px;
+  height: min(530px, calc(100% - 160px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 0;
+  border: 1px solid var(--surface-line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.railItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.editorHint {
+  position: absolute;
+  top: 75px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.editorTools {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 13px;
+  display: flex;
+  justify-content: center;
+}
+
+/* ── Backend generator: header, form column, empty preview ── */
+.splitTop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--surface-line);
+}
+.splitSide {
+  position: absolute;
+  top: 77px;
+  left: 0;
+  bottom: 0;
+  width: 383px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 24px;
+  border-right: 1px solid var(--surface-line);
+}
+.splitMain {
+  position: absolute;
+  top: 77px;
+  left: 383px;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 0 24px;
+}
+
+/* ── Admin dashboard: sidebar, search, stats, charts ── */
+.admin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+.adminSide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border-right: 1px solid var(--surface-line);
+}
+.adminMain {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 16px 40px;
+  min-width: 0;
+}
+.adminCharts {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+/* ── Landing: nav pill, headline, prompt box, logos, product frame ── */
+.landing {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+}
+.landingFrame {
+  margin-top: 26px;
+}
+
+/* ── generic page: hero + cards ── */
+.body {
+  position: relative;
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 90px 24px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* ── card grids (inside the layouts, and inline in pages) ── */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--block-line);
+  border-radius: 16px;
+  background: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.4px) 0 0 / 12px 12px, var(--block);
+  animation: breathe 1.6s ease-in-out infinite both;
+}
+.cardShot {
+  height: 150px;
+  border-radius: 12px;
+}
+.line {
+  height: 11px;
+  border-radius: 6px;
+}
+.cardFoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.chip {
+  width: 54px;
+  height: 20px;
+  border-radius: 7px;
+}
+.btn {
+  width: 72px;
+  height: 30px;
+  margin-left: auto;
+  border-radius: 9px;
+}
+/* inside a page (no fixed backdrop): cards carry their own sweep */
+.inline {
+  --dot: rgba(255, 255, 255, 0.11);
+  --block: rgba(255, 255, 255, 0.045);
+  --block-line: rgba(255, 255, 255, 0.07);
+  --block-lit: rgba(255, 255, 255, 0.11);
+  --dot-lit: rgba(255, 140, 50, 0.7);
+}
+.inline .card {
+  position: relative;
+  overflow: hidden;
+}
+.inline .card::after {
+  content: '';
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(105deg, transparent 40%, var(--dot-lit) 50%, transparent 60%);
+  -webkit-mask: radial-gradient(circle at 1px 1px, #000 1.2px, transparent 1.7px) 0 0 / 12px 12px;
+  mask: radial-gradient(circle at 1px 1px, #000 1.2px, transparent 1.7px) 0 0 / 12px 12px;
+  animation: sweep 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  pointer-events: none;
+}
+
+/* rows of text loading inside a panel */
+.lines {
+  --block: rgba(255, 255, 255, 0.045);
+  --block-line: rgba(255, 255, 255, 0.07);
+  --block-lit: rgba(255, 255, 255, 0.12);
+  --dot-lit: rgba(255, 140, 50, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0;
+}
+.lines[data-tone='light'] {
+  --block: rgba(15, 23, 42, 0.04);
+  --block-line: rgba(15, 23, 42, 0.08);
+  --block-lit: rgba(15, 23, 42, 0.1);
+  --dot-lit: rgba(255, 107, 0, 0.6);
+}
+.row {
+  position: relative;
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 1px 1px, var(--block-lit) 1.1px, transparent 1.5px) 0 0 / 7px 7px,
+    var(--block);
+  box-shadow: inset 0 0 0 1px var(--block-line);
+  animation: breathe 1.6s ease-in-out infinite both;
+}
+.row::after {
+  content: '';
+  position: absolute;
+  inset: 0 -60%;
+  background: linear-gradient(105deg, transparent 40%, var(--dot-lit) 50%, transparent 60%);
+  -webkit-mask: radial-gradient(circle at 1px 1px, #000 1.1px, transparent 1.6px) 0 0 / 7px 7px;
+  mask: radial-gradient(circle at 1px 1px, #000 1.1px, transparent 1.6px) 0 0 / 7px 7px;
+  animation: sweep 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* boot skeleton (BootSkeleton): over everything until the page is ready */
+.boot {
+  /* The wrapper itself sits on top: its opacity animation below makes it a
+     stacking context, so the .page's own z-index only counts inside it. */
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  /* safety net: never cover the page for long, even if scripts don't run */
+  animation: bootGiveUp 0.3s ease 8s forwards;
+}
+.boot[data-done] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.28s ease,
+    visibility 0s linear 0.28s;
+}
+@keyframes bootGiveUp {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── narrower screens: side panels go, the main column takes the width ── */
+@media (max-width: 1100px) {
+  .cards5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 1000px) {
+  .cols3,
+  .cols2,
+  .cols2[data-variant='maint'],
+  .cols2[data-variant='templates'],
+  .ide,
+  .admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .panel[data-side],
+  .adminSide,
+  .heroArt,
+  .splitMain {
+    display: none;
+  }
+  .heroBox {
+    grid-template-columns: 1fr;
+  }
+  .splitSide {
+    width: auto;
+    right: 0;
+    border-right: 0;
+  }
+  .statRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adminCharts {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .hideSm {
+    display: none;
+  }
+  .head {
+    left: 10px;
+    right: 10px;
+  }
+  .navPill {
+    max-width: calc(100vw - 250px);
+  }
+  .cards5 {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)) !important;
+  }
+  .adminMain {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sweep,
+  .bone,
+  .card,
+  .inline .card::after,
+  .row,
+  .row::after {
+    animation: none;
+  }
+  .sweep,
+  .inline .card::after,
+  .row::after {
+    display: none;
+  }
+  .boot[data-done] {
+    transition: none;
+  }
+}

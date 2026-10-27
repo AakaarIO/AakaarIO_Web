@@ -5,11 +5,16 @@
 # Prompt layout (order matters — the model weights earlier blocks more heavily):
 #   1. STRICT OUTPUT RULES   — the JSX contract the sandbox iframe requires
 #   2. THEME DESIGN SYSTEM   — Apple (light) or xAI (dark); see design_systems/
-#   3. NICHE GUIDELINES      — the matching section of design-guide.md
-#   4. USER REQUEST          — sanitised, boundary-wrapped user text
+#   3. IMPECCABLE CRAFT      — layout, type roles, spacing, responsive, niche fit
+#   4. NICHE GUIDELINES      — which regions exist; design-guide.md
+#   5. USER REQUEST          — sanitised, boundary-wrapped user text
+
+from pathlib import Path
 
 from app.utils.prompt_safety import safe_user_block, BOUNDARY_INSTRUCTION
 from .design_system_reader import normalize_theme, read_design_system
+
+_IMPECCABLE_PATH = Path(__file__).parent / "design_systems" / "impeccable.md"
 
 
 def build_prompt(
@@ -44,6 +49,7 @@ def build_prompt(
     root_example = (
         'bg-[#ffffff] text-[#1d1d1f]' if is_light else 'bg-[#0a0a0a] text-white'
     )
+    impeccable = _IMPECCABLE_PATH.read_text(encoding="utf-8").strip()
 
     return f"""You are a production-grade frontend UI code generator.
 Generate a single React functional component based on the user request below.
@@ -66,10 +72,15 @@ Rule 12: The root element must set the theme background and text colour explicit
          (e.g. className="{root_example} ..."), so the component renders correctly
          on its own inside the preview iframe.
 Rule 13: PRECEDENCE — the design system defines ALL colour, typography, radius and
-         spacing. The niche guidelines below contribute LAYOUT AND STRUCTURE ONLY
-         (which sections exist, what each contains, how they are arranged).
+         spacing. The Impeccable craft rules define composition: clear regions,
+         one type ladder, one spacing step, and responsive stacking. The niche
+         guidelines contribute WHICH REGIONS EXIST AND IN WHAT ORDER.
          Where the niche guidelines name a specific colour, font or radius,
          IGNORE it and use the design system's equivalent token instead.
+Rule 14: The page must be responsive (one column on small screens, the niche grid
+         at md and lg), use the same section padding and card gap throughout,
+         and use copy that fits the client's business. A generic centred stack
+         with uneven spacing is not acceptable.
 === END RULES ===
 
 === {brand.upper()} DESIGN SYSTEM — {resolved_theme.upper()} THEME ===
@@ -79,10 +90,19 @@ Obey its "Do Not" section strictly.
 {design_system}
 === END DESIGN SYSTEM ===
 
+=== IMPECCABLE CRAFT ===
+Apply these composition rules on top of the {brand} design system. Do not
+relax the design system's colours, type sizes, radii, or spacing steps to do so.
+
+{impeccable}
+=== END IMPECCABLE CRAFT ===
+
 === LAYOUT GUIDELINES FOR NICHE: {niche} ===
-STRUCTURE ONLY. Take the sections, their contents and their arrangement from
-this block. Take NONE of its colours, fonts, radii or shadows — those come from
+STRUCTURE ONLY. Take the regions and their order from this block.
+Take NONE of its colours, fonts, radii or shadows — those come from
 the {brand} design system above, which wins every conflict.
+Apply the Impeccable craft rules to every region: same padding, same gap,
+a responsive grid, and copy that fits this business.
 
 {design_section}
 === END LAYOUT GUIDELINES ===

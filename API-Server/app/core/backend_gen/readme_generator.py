@@ -3,6 +3,7 @@
 #          extra Gemini call to generate a README.md for the project.
 
 from app.core.frontend_gen.gemini_client import call_gemini
+from app.utils.prompt_safety import BOUNDARY_INSTRUCTION, safe_user_block
 
 
 def build_readme_prompt(description: str, niche: str, filenames: list) -> str:
@@ -14,7 +15,10 @@ def build_readme_prompt(description: str, niche: str, filenames: list) -> str:
 
     return f"""Write a professional README.md for a Node.js/TypeScript backend project.
 
-PROJECT DESCRIPTION: {description}
+{BOUNDARY_INSTRUCTION}
+
+PROJECT DESCRIPTION:
+{safe_user_block(description)}
 PROJECT TYPE: {niche}
 
 GENERATED FILES:

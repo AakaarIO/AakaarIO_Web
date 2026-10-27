@@ -1,0 +1,163 @@
+export type AutomationStatus = "Active" | "Paused" | "Draft" | "Error";
+export type AutomationNodeCategory = "trigger" | "logic" | "action";
+export type AutomationNodeState =
+  "idle" | "running" | "success" | "waiting" | "failed";
+
+export type ConditionRule = {
+  id: string;
+  field: string;
+  operator: "equals" | "not_equals" | "greater_than" | "less_than" | "contains";
+  value: string;
+  join: "AND" | "OR";
+};
+
+export type AutomationNodeConfig = {
+  description?: string;
+  object?: string;
+  conditions?: ConditionRule[];
+  from?: string;
+  to?: string;
+  subject?: string;
+  message?: string;
+  template?: string;
+  assignee?: string;
+  taskTitle?: string;
+  priority?: string;
+  delayValue?: number;
+  delayUnit?: "minutes" | "hours" | "days";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  url?: string;
+  headers?: string;
+  body?: string;
+  schedule?: string;
+  integration?: string;
+  mcpEndpoint?: string;
+  mcpTransport?: "streamable-http";
+  mcpCredentialEnv?: string;
+  mcpTool?: string;
+  mcpInput?: string;
+  mcpTimeoutMs?: number;
+  mcpTools?: Array<{
+    name: string;
+    description?: string;
+    inputSchema?: Record<string, unknown>;
+  }>;
+};
+
+export type AutomationNode = {
+  id: string;
+  type: string;
+  category: AutomationNodeCategory;
+  title: string;
+  x: number;
+  y: number;
+  configured: boolean;
+  state?: AutomationNodeState;
+  config: AutomationNodeConfig;
+};
+
+export type AutomationEdge = {
+  id: string;
+  source: string;
+  target: string;
+  label?: "TRUE" | "FALSE" | string;
+};
+
+export type AutomationVersion = {
+  id: string;
+  version: number;
+  createdAt: string;
+  createdBy: string;
+  note: string;
+  snapshot: Pick<
+    Automation,
+    "name" | "description" | "nodes" | "edges" | "settings"
+  >;
+};
+
+export type AutomationRunStatus =
+  "Success" | "Running" | "Waiting" | "Failed" | "Cancelled";
+
+export type AutomationStepRun = {
+  id: string;
+  nodeId: string;
+  nodeTitle: string;
+  status: AutomationRunStatus;
+  startedAt: string;
+  durationMs: number;
+  message: string;
+  error?: string;
+};
+
+export type AutomationRun = {
+  id: string;
+  automationId: string;
+  mode: "test" | "live";
+  status: AutomationRunStatus;
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number;
+  triggerRecord: string;
+  steps: AutomationStepRun[];
+  error?: string;
+};
+
+export type AutomationSettings = {
+  retryPolicy: "immediate" | "1-minute" | "5-minutes" | "1-hour";
+  maxRetries: number;
+  notifyOnFailure: boolean;
+  notifyOnPause: boolean;
+  executionPolicy: "finish-running" | "cancel-running";
+  timeoutMs: number;
+  concurrencyLimit: number;
+  failureThreshold: number;
+  auditRetentionDays: number;
+  notifyOnSuccess: boolean;
+  notifyOnRecovery: boolean;
+  manualApproval: boolean;
+};
+
+export type Automation = {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+  status: AutomationStatus;
+  trigger: string;
+  nodes: AutomationNode[];
+  edges: AutomationEdge[];
+  settings: AutomationSettings;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  lastRun: string | null;
+  successRate: number;
+  totalRuns: number;
+  failedRuns: number;
+  tasksAutomated: number;
+  hoursSaved: number;
+  category: string;
+  schedule?: string;
+  integration?: string;
+  versions: AutomationVersion[];
+};
+
+export type AutomationDatabase = {
+  automations: Automation[];
+  runs: AutomationRun[];
+  audit: Array<{
+    id: string;
+    automationId: string;
+    user: string;
+    action: string;
+    timestamp: string;
+  }>;
+};
+
+export type ValidationIssue = {
+  id: string;
+  level: "error" | "warning" | "success";
+  message: string;
+  nodeId?: string;
+};

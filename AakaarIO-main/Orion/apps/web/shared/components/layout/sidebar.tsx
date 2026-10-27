@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/shared/lib/utils";
+import { useAppStore } from "@/store/app-store";
+import {
+  dataBeltNavItems,
+  mainNavItems,
+  secondaryNavItems,
+  type NavItem,
+} from "@/shared/constants/navigation";
+import {
+  isSubscribed,
+  useSubscriptionStore,
+} from "@/store/subscription-store";
+import { OrionLogo } from "@/shared/components/layout/orion-logo";
+import { PlanBadge } from "@/shared/components/layout/plan-badge";
+import { aakaarioUrl } from "@/shared/lib/aakaario";
+import { useAuthStore } from "@/store/auth-store";
+import { ArrowRight, Building2, ChevronDown, ChevronLeft, ChevronRight, Database, Sparkles, X } from "lucide-react";
+
+function NavLink({
+  item,
+  collapsed,
+  onNavigate,
+  nested = false,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  onNavigate: () => void;
+  /** Child of a collapsible group: smaller type, tighter row. */
+  nested?: boolean;
+}) {
+  const pathname = usePathname();
+  // Match nested routes too, so /intelligence/[id] keeps its parent highlighted.
+  const isActive =
+    pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      title={collapsed ? item.label : undefined}
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200",
+        nested && "gap-2.5 py-1.5 text-[12px]",
+        isActive
+          ? item.href === "/analytics" ? "orion-nav-active-analytics" : "orion-nav-active"
+          : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+        collapsed && "justify-center px-0"
+      )}
+    >
+      <item.icon
+        className={cn("shrink-0", nested ? "h-4 w-4" : "h-[18px] w-[18px]")}
+      />
+      {!collapsed && (
+        <>
+          <span className="truncate">{item.label}</span>
+          {item.badge && (
+            <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+              {item.badge}
+            </span>
+          )}
+        </>
+      )}
+    </Link>
+  );
+}
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const accountEmail = useAuthStore((state) => state.user?.email);
+  const { sidebarOpen, sidebarCollapsed, toggleSidebarCollapse, setSidebarOpen } =
+    useAppStore();
+
+  const [toolsOpen, setToolsOpen] = useState(() =>
+    secondaryNavItems.some(
+      (i) => pathname === i.href || pathname.startsWith(`${i.href}/`)
+    )
+  );
+  const beltActive = dataBeltNavItems.some(
+    (i) => pathname === i.href || pathname.startsWith(`${i.href}/`)
+  );
+  // Derived rather than synced: the group follows the route by default, and a
+  // manual toggle overrides it only for the page you toggled it on. Mirroring
+  // route state into an effect would re-render twice and trip
+  // react-hooks/set-state-in-effect.
+  const [beltOverride, setBeltOverride] = useState<{
+    path: string;
+    open: boolean;
+  } | null>(null);
+  const beltOpen =
+    beltOverride?.path === pathname ? beltOverride.open : beltActive;
+
+  const plan = useSubscriptionStore((s) => s.plan);
+  const dismissed = useSubscriptionStore((s) => s.upgradeCardDismissed);
+  const hydrated = useSubscriptionStore((s) => s.hydrated);
+  const hydrateSubscription = useSubscriptionStore((s) => s.hydrate);
+  const dismissUpgradeCard = useSubscriptionStore((s) => s.dismissUpgradeCard);
+
+  // The dismissal lives in localStorage, which cannot be read while rendering
+  // on the server. Read it after mount so the markup matches on both sides.
+  useEffect(() => {
+    hydrateSubscription();
+  }, [hydrateSubscription]);
+
+  // Subscribers never see the prompt at all. Before hydration we render the
+  // collapsed pill, which is the quieter of the two states to get wrong.
+  const showUpgrade = !isSubscribed(plan);
+  const showUpgradeCard = showUpgrade && hydrated && !dismissed;
+  const showUpgradePill = showUpgrade && (!hydrated || dismissed);
+
+  const close = () => setSidebarOpen(false);
+
+  return (
+    <>
+      <aside
+        className={cn(
+          "orion-dashboard-sidebar relative z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar backdrop-blur-2xl transition-[width,transform] duration-300 ease-out",
+          "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 lg:translate-x-0",
+          sidebarCollapsed ? "w-[76px]" : "w-[228px]",
+          sidebarOpen ? "translate-x-0" : "-translate-x-[110%]"
+        )}
+      >
+        <div
+          className={cn(
+            "flex h-[56px] shrink-0 items-center px-4",
+            sidebarCollapsed && "justify-center px-0"
+          )}
+        >
+          {/* The logo is a way home: back to the AakaarIO builder (plain link, it lives outside the CRM's base path). */}
+          <a
+            href={aakaarioUrl("/prompt-entry")}
+            title="Back to the AakaarIO builder"
+            aria-label="Back to the AakaarIO builder"
+            className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <OrionLogo showWordmark={!sidebarCollapsed} />
+          </a>
+        </div>
+
+        <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+          <ul className="flex flex-col gap-1">
+            {mainNavItems.map((item) => (
+              <li key={item.href}>
+                <NavLink item={item} collapsed={sidebarCollapsed} onNavigate={close} />
+              </li>
+            ))}
+          </ul>
+
+          <div className="my-3 h-px bg-sidebar-border" />
+
+          {/* Workspace tooling is collapsed by default so the ten primary CRM
+              destinations fit without scrolling on a 900px-tall window. It
+              auto-opens when one of its routes is active. */}
+          {sidebarCollapsed ? (
+            <ul className="flex flex-col gap-1">
+              {secondaryNavItems.map((item) => (
+                <li key={item.href}>
+                  <NavLink item={item} collapsed onNavigate={close} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setToolsOpen((v) => !v)}
+                aria-expanded={toolsOpen}
+                className="flex w-full items-center gap-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70 transition hover:text-foreground"
+              >
+                Workspace
+                <ChevronDown
+                  className={cn(
+                    "ml-auto h-3.5 w-3.5 transition-transform duration-200",
+                    !toolsOpen && "-rotate-90"
+                  )}
+                />
+              </button>
+              {toolsOpen && (
+                <ul className="mt-1 flex flex-col gap-1">
+                  {secondaryNavItems.map((item) => (
+                    <li key={item.href}>
+                      <NavLink item={item} collapsed={false} onNavigate={close} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          <div className="my-3 h-px bg-sidebar-border" />
+
+          {/* Data Belt — the data platform group. Collapsed by default:
+              fourteen entries would bury the CRM destinations above it. */}
+          {sidebarCollapsed ? (
+            <ul className="flex flex-col gap-1">
+              {dataBeltNavItems.map((item) => (
+                <li key={item.href}>
+                  <NavLink item={item} collapsed onNavigate={close} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setBeltOverride({ path: pathname, open: !beltOpen })}
+                aria-expanded={beltOpen}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition",
+                  beltActive
+                    ? "orion-nav-active"
+                    : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+                )}
+              >
+                <Database className="h-[18px] w-[18px] shrink-0" />
+                Data Belt
+                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-bold text-primary">
+                  NEW
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "ml-auto h-3.5 w-3.5 shrink-0 transition-transform duration-200",
+                    !beltOpen && "-rotate-90"
+                  )}
+                />
+              </button>
+              {beltOpen && (
+                /* Children hang off a rail so the group reads as one branch
+                   rather than fifteen more top-level destinations. */
+                <ul className="mt-1 flex flex-col gap-0.5 border-l border-sidebar-border pl-2.5 ml-4">
+                  {dataBeltNavItems.map((item) => (
+                    <li key={item.href}>
+                      <NavLink
+                        item={item}
+                        collapsed={false}
+                        onNavigate={close}
+                        nested
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </nav>
+
+
+        <div className="shrink-0 px-3 pb-3">
+          <div className="mb-2"><PlanBadge compact={sidebarCollapsed} /></div>
+          {/* Back to the builder: the CRM and AakaarIO are one product. */}
+          <a
+            href={aakaarioUrl("/prompt-entry")}
+            title="Back to the AakaarIO builder"
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.04] p-2 text-left transition hover:bg-foreground/[0.08]",
+              sidebarCollapsed && "justify-center p-2"
+            )}
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+              <Building2 className="h-4 w-4" />
+            </span>
+            {!sidebarCollapsed && (
+              <>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block text-[10px] text-muted-foreground">Back to builder</span>
+                  <span className="block truncate text-[12px] font-medium text-foreground">
+                    {accountEmail ?? "AakaarIO"}
+                  </span>
+                </span>
+                <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
+              </>
+            )}
+          </a>
+
+          <div className="mt-2 flex items-center justify-between gap-2">
+            {!sidebarCollapsed && (
+              <p className="truncate pl-1 text-[10px] text-muted-foreground/70">
+                © 2026 AakaarIO
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              className={cn(
+                "grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground max-lg:hidden",
+                sidebarCollapsed && "mx-auto"
+              )}
+            >
+              {sidebarCollapsed ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {sidebarOpen && (
+        <button
+          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+          aria-label="Close navigation"
+          onClick={close}
+        />
+      )}
+    </>
+  );
+}
