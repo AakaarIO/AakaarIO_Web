@@ -9,11 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.repositories.contact import ContactRepository
+from apps.crm_api.models.company import Company
 from shared.audit.service import AuditService
+from shared.db.references import check_references
+
+_REFS = {"company_id": Company}
 
 
 class ContactService:
     def __init__(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
+        self._session = session
+        self._workspace_id = workspace_id
         self._repo = ContactRepository(session, workspace_id)
         self._audit = AuditService(session, workspace_id)
 
@@ -30,6 +36,7 @@ class ContactService:
         return items, total
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Contact:
+        await check_references(self._session, self._workspace_id, fields, _REFS)
         contact = await self._repo.create(created_by=actor_id, **fields)
         await self._audit.record(
             action="contact.created",
@@ -47,6 +54,7 @@ class ContactService:
         if before is None:
             return None
         updates = {key: value for key, value in fields.items() if value is not None}
+        await check_references(self._session, self._workspace_id, updates, _REFS)
         updated = await self._repo.update(contact_id, **updates)
         if updated is None:
             return None

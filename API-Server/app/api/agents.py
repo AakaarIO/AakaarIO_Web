@@ -23,6 +23,8 @@ from app.forms.design import BlueprintRequest, PipelineRequest
 from app.models import engine
 from app.models.pipeline import GenerationTask
 from app.services.audit_service import audit
+from app.core.ai_guard import AIUser
+from app.core.deps import CurrentUser
 
 from . import agentsAPI
 
@@ -30,7 +32,7 @@ log = logging.getLogger("aakaario.api.agents")
 
 
 @agentsAPI.post("/blueprint")
-async def generate_blueprint(body: BlueprintRequest):
+async def generate_blueprint(body: BlueprintRequest, user: AIUser):
     """Agent 1 on its own — natural language in, validated blueprint out."""
     project_id = str(body.project_id) if body.project_id else str(uuid4())
     task_id = str(uuid4())
@@ -63,12 +65,12 @@ async def generate_blueprint(body: BlueprintRequest):
 
 
 @agentsAPI.post("/pipeline")
-async def run_pipeline(body: PipelineRequest):
+async def run_pipeline(body: PipelineRequest, user: AIUser):
     """Agent 0 — decompose, run Blueprint with review/retry, then 2 and 3 in parallel."""
     try:
         result = await boss.run(
             body.requirement,
-            user_id="api-user",
+            user_id=str(user["uid"]),
             project_id=str(body.project_id) if body.project_id else None,
             plan_config=PlanConstraints(),
         )
@@ -114,7 +116,7 @@ def agent_status():
 
 
 @agentsAPI.get("/tasks/{task_id}")
-def task_detail(task_id: str):
+def task_detail(task_id: str, user: CurrentUser):
     """Task row plus its ordered audit trail."""
     from uuid import UUID
     try:
@@ -127,7 +129,8 @@ def task_detail(task_id: str):
             select(GenerationTask).where(GenerationTask.task_id == uid)
         ).first()
 
-    if task is None:
+    # Owner only (F10); someone else's task reads as missing, not forbidden.
+    if task is None or str(task.user_id) != str(user["uid"]):
         return JSONResponse(status_code=404, content={"error": "task not found"})
 
     events = audit.for_task(task_id)

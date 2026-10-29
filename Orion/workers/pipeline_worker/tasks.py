@@ -180,7 +180,7 @@ async def _run_transform_node(workspace_id: uuid.UUID, config: dict[str, Any]) -
             "transform node requires config['dataset_key'] and config['engine']"
         )
 
-    runner = build_runner(engine)
+    runner = build_runner(engine, workspace_id)
     if target_layer == "silver":
         result = medallion.promote_to_silver(
             workspace_id, dataset_key, runner=runner, config=config

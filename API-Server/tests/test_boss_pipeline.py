@@ -1,4 +1,6 @@
 """BA-T07 — Boss Agent orchestration dry run: decompose, dispatch, retry, escalate."""
+import os
+os.environ.setdefault("ENVIRONMENT", "test")
 import asyncio, os, sys, tempfile, threading
 sys.path.insert(0, ".")
 

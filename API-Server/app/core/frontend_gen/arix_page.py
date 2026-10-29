@@ -38,7 +38,7 @@ PAGE_INTENT = re.compile(
     r".{0,60}\b(?:landing\s*page|web\s*site|website|home\s*page|homepage|web\s*page|webpage|site)\b",
     re.I | re.S,
 )
-HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+HEX = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 MAX_SECTIONS = 10
 
 

@@ -12,6 +12,7 @@ from pydantic import Field
 from agents.blueprint.blueprint_builder import build_blueprint
 from agents.blueprint.blueprint_checks import run_all_checks, BlueprintCheckError
 from agents.blueprint.followup_questions import generate_followups
+from app.core.ai_guard import AIUser
 
 blueprintAPI = APIRouter(
     prefix="/api/v1/app/blueprint",
@@ -25,7 +26,7 @@ class BlueprintRequest(BaseModel):
 
 
 @blueprintAPI.post("/generate")
-async def generate_blueprint(body: BlueprintRequest):
+async def generate_blueprint(body: BlueprintRequest, user: AIUser):
     """
     Blueprint Agent — generates a complete system blueprint.
 
@@ -42,7 +43,7 @@ async def generate_blueprint(body: BlueprintRequest):
         # Run full pipeline
         blueprint = await build_blueprint(
             user_request=body.description,
-            user_id=body.user_id
+            user_id=str(user["uid"])
         )
 
         # Run quality checks
@@ -121,7 +122,7 @@ class FollowupRequest(BaseModel):
 
 
 @blueprintAPI.post("/followups")
-async def blueprint_followups(body: FollowupRequest):
+async def blueprint_followups(body: FollowupRequest, user: AIUser):
     """
     Blueprint Agent — follow-up questions.
 
@@ -142,7 +143,7 @@ async def blueprint_followups(body: FollowupRequest):
             answered=[a.model_dump() for a in body.answered],
             focus_topics=body.focus_topics,
             limit=body.limit,
-            user_id=body.user_id,
+            user_id=str(user["uid"]),
         )
         return JSONResponse(status_code=200, content={"questions": questions})
     except ValueError as e:

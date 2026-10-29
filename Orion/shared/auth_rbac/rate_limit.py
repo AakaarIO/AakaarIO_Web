@@ -57,6 +57,9 @@ class SharedRateLimiter:
         self._redis = None
         self._fallback = InMemoryRateLimiter()
         self._redis_down_until = 0.0
+        # This process's own fixed-window counts: what count() reports when
+        # Redis is down, instead of 0 (security review F11).
+        self._local_counts: dict[str, int] = {}
 
     def _client(self):  # type: ignore[no-untyped-def]
         if self._redis is None and self._redis_url:
@@ -67,8 +70,15 @@ class SharedRateLimiter:
             )
         return self._redis
 
+    def _local_hit(self, key: str, window_seconds: int) -> None:
+        bucket = f"{key}:{int(time.time() // window_seconds)}"
+        if len(self._local_counts) > 50_000:
+            self._local_counts.clear()
+        self._local_counts[bucket] = self._local_counts.get(bucket, 0) + 1
+
     async def hit(self, key: str, *, limit: int, window_seconds: int = 60) -> bool:
         """Count one event for `key`; True while within `limit` per window."""
+        self._local_hit(key, window_seconds)
         client = self._client()
         if client is not None and time.monotonic() >= self._redis_down_until:
             bucket = f"rl:{key}:{int(time.time() // window_seconds)}"
@@ -85,15 +95,19 @@ class SharedRateLimiter:
         return self._fallback.allow(key, limit_per_minute=per_minute, now=time.monotonic())
 
     async def count(self, key: str, *, window_seconds: int) -> int:
-        """Current count for `key` in this window (0 when unknown)."""
+        """Current count for `key` in this window. Without Redis it is this
+        process's own count — never 0 just because Redis is unreachable, which
+        would switch login lockout off (security review F11)."""
+        local = self._local_counts.get(f"{key}:{int(time.time() // window_seconds)}", 0)
         client = self._client()
         if client is None or time.monotonic() < self._redis_down_until:
-            return 0
+            return local
         try:
             value = await client.get(f"rl:{key}:{int(time.time() // window_seconds)}")
-            return int(value or 0)
-        except Exception:
-            return 0
+            return max(int(value or 0), local)
+        except Exception as exc:
+            log.warning("lockout count: redis unavailable (%s); using this process's count", exc)
+            return local
 
     async def once(self, key: str, *, ttl_seconds: int) -> bool:
         """True the first time `key` is seen within ttl (single-use tokens)."""
@@ -102,7 +116,13 @@ class SharedRateLimiter:
             try:
                 return bool(await client.set(f"once:{key}", "1", nx=True, ex=max(1, ttl_seconds)))
             except Exception as exc:
-                log.warning("single-use check: redis unavailable (%s); using in-process set", exc)
+                # Fail closed (security review F11): a per-process set can't stop a
+                # replay on another replica, so a token whose use can't be recorded
+                # centrally is refused. The caller asks the user to try again.
+                log.error("single-use check refused: redis unavailable (%s)", exc)
+                return False
+        # No Redis configured at all: a single process (development/tests), where
+        # this set is the whole truth. Production requires Redis (settings).
         now = time.monotonic()
         self._seen = {k: v for k, v in getattr(self, "_seen", {}).items() if v > now}
         if key in self._seen:

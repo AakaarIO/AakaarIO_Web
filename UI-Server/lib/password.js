@@ -51,5 +51,13 @@ export const passwordApi = {
   forgot: (email) => post('/forgot', { email }),
   verify: (email, code) => post('/verify', { email, code }),
   reset: (resetToken, password) => post('/reset', { reset_token: resetToken, password }),
-  change: (current, next) => post('/change', { current_password: current, new_password: next }, token()),
+  // A password change signs out every other session; the server returns a
+  // fresh token so this one stays signed in.
+  change: async (current, next) => {
+    const data = await post('/change', { current_password: current, new_password: next }, token());
+    try {
+      if (data.token) localStorage.setItem('authToken', data.token);
+    } catch {}
+    return data;
+  },
 };

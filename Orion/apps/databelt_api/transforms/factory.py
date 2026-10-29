@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from apps.databelt_api.transforms.base import TransformError, TransformRunner
 from apps.databelt_api.transforms.dbt_runner import DbtTransformRunner
 from apps.databelt_api.transforms.polars_runner import PolarsTransformRunner
@@ -18,12 +20,14 @@ _ENGINES: dict[str, type[TransformRunner]] = {
 }
 
 
-def build_runner(engine: str) -> TransformRunner:
+def build_runner(engine: str, workspace_id: uuid.UUID | None = None) -> TransformRunner:
     runner_cls = _ENGINES.get(engine)
     if runner_cls is None:
         raise TransformError(
             f"unknown transform engine '{engine}' (expected one of {sorted(_ENGINES)})"
         )
+    if runner_cls is DbtTransformRunner:
+        return DbtTransformRunner(workspace_id)
     return runner_cls()
 
 

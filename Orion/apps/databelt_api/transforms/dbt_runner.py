@@ -16,7 +16,10 @@ without dbt (or a ClickHouse server) installed at all.
 
 from __future__ import annotations
 
+import re
 import subprocess
+import uuid
+from pathlib import Path
 from typing import Any
 
 from apps.databelt_api.transforms.base import TransformError, TransformResult, TransformRunner
@@ -35,10 +38,37 @@ def _build_command(*, project_dir: str, select: str, target: str = "orion") -> l
     ]
 
 
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+_SELECT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+:*@ -]{0,199}")
+
+
+def resolve_project(workspace_id: uuid.UUID | None, name: str) -> Path:
+    """A dbt project may run Python models and macros, so a tenant can only
+    pick one an operator provisioned for its workspace: <ORION_DBT_PROJECTS_ROOT>/
+    <workspace id>/<name> — never an arbitrary server path (security review F1b)."""
+    from shared.config.settings import get_settings
+
+    root = get_settings().dbt_projects_root
+    if not root:
+        raise TransformError("dbt isn't set up on this server (ORION_DBT_PROJECTS_ROOT is unset)")
+    if workspace_id is None:
+        raise TransformError("dbt transforms run only inside a workspace pipeline")
+    if not _NAME.fullmatch(name or ""):
+        raise TransformError("project_dir must be the name of a provisioned dbt project (letters, digits, - and _)")
+    base = (Path(root) / str(workspace_id)).resolve()
+    project = (base / name).resolve()
+    if project.parent != base or not (project / "dbt_project.yml").is_file():
+        raise TransformError(f"no dbt project named '{name}' is provisioned for this workspace")
+    return project
+
+
 class DbtTransformRunner(TransformRunner):
     """Runs a named dbt model. `records` is ignored — a dbt model reads its
     own sources from the warehouse — accepted only to satisfy the shared
     `TransformRunner` interface every engine implements."""
+
+    def __init__(self, workspace_id: uuid.UUID | None = None) -> None:
+        self._workspace_id = workspace_id
 
     def run(self, records: list[dict[str, Any]], *, config: dict[str, Any]) -> TransformResult:
         project_dir = config.get("project_dir")
@@ -47,6 +77,9 @@ class DbtTransformRunner(TransformRunner):
             raise TransformError(
                 "dbt transform requires config['project_dir'] and config['select']"
             )
+        if not _SELECT.fullmatch(str(select)):
+            raise TransformError("select must be a dbt selector (model names, tags, +, *), not a command-line option")
+        project = resolve_project(self._workspace_id, str(project_dir))
 
         try:
             import importlib.util
@@ -59,7 +92,7 @@ class DbtTransformRunner(TransformRunner):
                 "install the 'dbt' optional extra to run dbt transforms"
             ) from exc
 
-        command = _build_command(project_dir=str(project_dir), select=str(select))
+        command = _build_command(project_dir=str(project), select=str(select))
         try:
             completed = subprocess.run(command, capture_output=True, text=True, check=False)
         except OSError as exc:

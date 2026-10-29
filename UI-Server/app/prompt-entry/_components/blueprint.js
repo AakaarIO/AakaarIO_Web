@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { authHeaders } from '@/lib/api';
 import {
   SiAuth0,
   SiChartdotjs,
@@ -361,7 +362,8 @@ const FOLLOWUPS_PATH = process.env.NEXT_PUBLIC_API_BLUEPRINT_FOLLOWUPS || '/api/
 async function postJSON(path, payload, signal) {
   const res = await fetch(`${API_BASE()}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    // The planner spends model credits, so the API needs the signed-in user.
+    headers: authHeaders(),
     body: JSON.stringify(payload),
     signal,
   });
@@ -394,6 +396,8 @@ function normalise(json) {
 
 function friendlyAgentError(err) {
   if (err.status == null) return 'We couldn’t reach the Blueprint AI. Check your connection and try again.';
+  if (err.status === 401) return 'Sign in to let the Blueprint AI plan this for you.';
+  if (err.status === 402 || err.status === 429) return err.body?.detail || 'The Blueprint AI is paused for your account right now.';
   if (err.status === 503) return 'The Blueprint AI is busy or unavailable right now. Try again in a minute.';
   if (err.status === 422) return 'The Blueprint AI couldn’t make a complete plan from this. Try adding a little more detail.';
   const detail = err.body?.detail;

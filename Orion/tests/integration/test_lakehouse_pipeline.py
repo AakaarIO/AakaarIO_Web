@@ -63,6 +63,7 @@ def lakehouse_token(lakehouse_user: User) -> str:
 
 
 async def test_csv_flows_through_bronze_silver_gold_into_a_queryable_warehouse_table(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -74,7 +75,7 @@ async def test_csv_flows_through_bronze_silver_gold_into_a_queryable_warehouse_t
     source = await DataSourceService(session, workspace.id).create(
         name="Orders CSV",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(csv_path)},
+        config={"file_path": csv_upload(workspace.id, csv_path)},
         credential=None,
         actor_id=None,
     )

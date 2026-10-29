@@ -67,6 +67,9 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Asked for once the server says this account has 2FA on (TOTP_REQUIRED).
+  const [needTotp, setNeedTotp] = useState(false);
+  const [totp, setTotp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -194,11 +197,17 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
+      if (needTotp) formData.append('totp', totp.trim());
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_LOGIN}`, {
         method: 'POST',
         body: formData,
       });
       if (!response.ok) {
+        const body = await response.clone().json().catch(() => ({}));
+        if (body.code === 'TOTP_REQUIRED' || body.code === 'TOTP_INVALID') {
+          setNeedTotp(true);
+          throw new Error(body.code === 'TOTP_REQUIRED' ? 'Enter the 6-digit code from your authenticator app.' : 'That code isn’t right — try the current one.');
+        }
         // an unknown email gets the same answer as a wrong password (no account probing)
         if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
         if (response.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
@@ -346,6 +355,26 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              {needTotp && (
+                <>
+                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-totp">
+                    Authenticator code
+                  </label>
+                  <div className={styles.field}>
+                    <Lock size={15} aria-hidden="true" />
+                    <input
+                      id="login-totp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={totp}
+                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+                      autoFocus
+                    />
+                  </div>
+                </>
+              )}
               <Link href="/settings#password" className={styles.forgot}>
                 Forgot password?
               </Link>

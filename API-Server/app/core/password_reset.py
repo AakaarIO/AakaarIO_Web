@@ -24,10 +24,12 @@ import secrets
 from datetime import datetime, timedelta
 
 from passlib.hash import pbkdf2_sha256 as secure_password
+from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.core import dblock
 from app.core.config import SECRET_KEY
+from app.core.jwt_utilities import generate_token, revoke_all_tokens
 from app.models.user import PasswordReset, User
 
 log = logging.getLogger("aakaario.auth.reset")
@@ -37,7 +39,7 @@ TOKEN_TTL = timedelta(minutes=15)
 RESEND_AFTER = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
 # Same rule as the sign-up form (app/signup/page.js) — now also enforced here.
-POLICY = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,128}$")
+POLICY = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,128}\Z")
 POLICY_TEXT = "Use at least 8 characters, with upper and lower case, a number and a symbol (@$!%*?&)."
 GENERIC = "If an account exists for that email, we've sent a 6-digit code. It expires in 10 minutes."
 
@@ -61,7 +63,9 @@ def _find_user(session: Session, email: str) -> User | None:
     exact = session.get(User, email.strip())
     if exact:
         return exact
-    return session.exec(select(User).where(User.email.ilike(_norm(email)))).first()  # type: ignore[attr-defined]
+    # An exact, case-insensitive comparison — not ILIKE, where a "%" or "_" in the
+    # typed address would match other accounts (security review F24).
+    return session.exec(select(User).where(func.lower(User.email) == _norm(email))).first()
 
 
 def check_policy(password: str) -> None:
@@ -145,6 +149,7 @@ def reset(session: Session, token: str, password: str) -> dict:
         raise PasswordError("SAME_PASSWORD", "That's your current password — choose a new one.", 422)
     user.password = secure_password.hash(password)
     user.email_verified = True  # the reset code went to this inbox
+    revoke_all_tokens(session, user)  # sign out everywhere (security review F8)
     r.used_at = datetime.now()
     session.add(user)
     session.add(r)
@@ -168,6 +173,8 @@ def change(session: Session, uid: str, current: str, password: str) -> dict:
     if secure_password.verify(password, user.password):
         raise PasswordError("SAME_PASSWORD", "That's your current password — choose a new one.", 422)
     user.password = secure_password.hash(password)
+    revoke_all_tokens(session, user)  # every other session ends (security review F8)
     session.add(user)
     session.commit()
-    return {"message": "Your password has been changed."}
+    # A fresh token, so the session that made the change stays signed in.
+    return {"message": "Your password has been changed.", "token": generate_token({"uid": str(user.uid), "email": user.email})}

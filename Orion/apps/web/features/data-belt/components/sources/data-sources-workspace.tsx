@@ -21,7 +21,7 @@ import { toast } from "sonner";
 
 import { cn } from "@/shared/lib/utils";
 import { dataBeltHref } from "../../constants/sections";
-import { createDataSource, deleteDataSource, discoverSchema, testDataSource } from "../../api";
+import { createDataSource, deleteDataSource, discoverSchema, testDataSource, uploadCsv } from "../../api";
 import { beltKeys, formatDateTime, useBackendSession, useDataSources } from "../../hooks";
 import type { ConnectorType, DataSource, SchemaColumn } from "../../types";
 
@@ -59,7 +59,8 @@ const configFields: Record<ConnectorType, { key: string; label: string; placehol
     { key: "file", label: "File inside the archive (optional)", placeholder: "data.csv" },
     { key: "columns", label: "Columns (optional, comma separated)", placeholder: "City,Quantity" },
   ],
-  CSV: [{ key: "file_path", label: "File path on the server", placeholder: "/data/orders.csv" }],
+  // A CSV is uploaded (stored in this workspace); the server never reads a path you type.
+  CSV: [],
   POSTGRES: [
     { key: "host", label: "Host", placeholder: "db.internal" },
     { key: "database", label: "Database", placeholder: "crm" },
@@ -531,6 +532,30 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
             />
           </label>
         ))}
+
+        {type === "CSV" ? (
+          <label className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">CSV file (up to 50 MB)</span>
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="CSV file"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                try {
+                  const up = await uploadCsv(file);
+                  setValues((current) => ({ ...current, file_path: up.file_path }));
+                  toast.success(`Uploaded ${file.name}`);
+                } catch (error) {
+                  toast.error("Upload failed", { description: (error as Error).message });
+                }
+              }}
+              className="text-[12px] text-foreground file:mr-2 file:rounded-md file:border-0 file:bg-primary/15 file:px-2 file:py-1 file:text-primary"
+            />
+            {values.file_path ? <span className="text-[10.5px] text-muted-foreground">Stored as {values.file_path}</span> : null}
+          </label>
+        ) : null}
 
         {type === "API" ? (
           <>

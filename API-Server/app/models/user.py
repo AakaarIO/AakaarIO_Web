@@ -21,6 +21,11 @@ class User(SQLModel, table=True):
     # password reset, or Google). Sign-up alone never sets it.
     email_verified: bool = Field(default=False)
     otp_attempts: int = Field(default=0)  # wrong guesses at the current emailed code
+    # Security review F8. Bumped to revoke every sign-in token issued so far
+    # (app/core/jwt_utilities.py); and True once the person proved their
+    # authenticator app works, after which signing in with a password needs a code.
+    token_version: int = Field(default=0)
+    twofa_confirmed: bool = Field(default=False)
 
 
 class Token(SQLModel, table=True):

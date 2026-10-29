@@ -47,7 +47,7 @@ PERMS = {
 MAX_PROJECTS = 50
 MAX_COMPONENTS = 25
 MAX_MEMBERS = 50
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+\Z")
 DEFAULT_POLICY = {"auto_recheck": True, "auto_pause_flapping": False}
 DEFAULT_ALERTING = {"quiet_start": None, "quiet_end": None, "tz_offset_min": 0, "escalate_after_min": 60, "max_reminders": 3}
 

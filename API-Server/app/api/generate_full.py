@@ -14,10 +14,11 @@ from app.core.frontend_gen.gemini_client import call_gemini
 from app.core.backend_gen.backend_code_parser import parse_backend_files, validate_files
 from app.forms.design import FullGenRequest
 from app.api import generateFullAPI
+from app.core.ai_guard import AIUser
 
 
 @generateFullAPI.post("/generate-full")
-async def generate_full(body: FullGenRequest):
+async def generate_full(body: FullGenRequest, user: AIUser):
     """
     Calls Gemini twice:
     Call 1 → frontend canvas elements

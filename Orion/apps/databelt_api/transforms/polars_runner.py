@@ -13,6 +13,7 @@ from typing import Any
 
 import polars as pl
 
+from apps.databelt_api.sandbox import SandboxError, check_select_only
 from apps.databelt_api.transforms.base import TransformError, TransformResult, TransformRunner
 
 
@@ -25,6 +26,12 @@ class PolarsTransformRunner(TransformRunner):
         if not records:
             return TransformResult(records=[])
 
+        # Polars SQL has read_csv/read_parquet/... table functions and no switch
+        # to turn them off: allow one SELECT over `input` only (F2).
+        try:
+            check_select_only(str(sql), {"input"})
+        except SandboxError as exc:
+            raise TransformError(f"invalid Polars SQL transform: {exc}") from exc
         frame = pl.DataFrame(records)
         context = pl.SQLContext(input=frame, eager=True)
         try:

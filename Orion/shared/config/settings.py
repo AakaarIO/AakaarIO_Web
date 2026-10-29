@@ -25,7 +25,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    environment: Literal["local", "test", "staging", "production"] = "local"
+    # Unset means production (security review F14): a deployment that forgot to
+    # say what it is gets the strict checks, not the development defaults.
+    # Local development sets ORION_ENVIRONMENT=local (see .env.example).
+    environment: Literal["local", "test", "staging", "production"] = "production"
     debug: bool = False
 
     # ── database ──────────────────────────────────────────────────────────
@@ -64,6 +67,14 @@ class Settings(BaseSettings):
     # no server); an `s3://<bucket>/...` URI in deployed environments,
     # using the same `s3_*` credentials above.
     lakehouse_base_uri: str = "./data/lakehouse"
+    # dbt projects an operator provisioned, as <root>/<workspace id>/<project>.
+    # Unset: dbt transforms are refused (security review F1b).
+    dbt_projects_root: str | None = None
+    # CSV files a workspace uploaded, as <root>/<workspace id>/<file> (F3).
+    csv_imports_root: str = "./data/csv-imports"
+    # Outbound requests to private/loopback/link-local addresses (F4). Only
+    # for local development against a local Postgres/MinIO — never production.
+    allow_private_egress: bool = False
 
     # ── warehouse (Phase 6) ──────────────────────────────────────────────
     # The ClickHouse adapter is the production target; unset host means no
@@ -75,6 +86,9 @@ class Settings(BaseSettings):
     clickhouse_password: SecretStr = SecretStr("")
     clickhouse_database: str = "orion"
     clickhouse_secure: bool = False
+    # ClickHouse isn't tenant-isolated yet (security review F5): it is used only
+    # when this says the deployment serves a single workspace.
+    clickhouse_single_tenant: bool = False
 
     # ── streaming / CDC (Phase 8) ────────────────────────────────────────
     # Base directory for the file-backed broker (dev/test/local); unset ->
@@ -179,6 +193,11 @@ class Settings(BaseSettings):
             problems.append("ORION_DATABASE_URL (dev password)")
         if self.celery_task_always_eager:
             problems.append("ORION_CELERY_TASK_ALWAYS_EAGER")
+        if not self.redis_url:
+            # single-use tokens and login lockout must hold across replicas (F11)
+            problems.append("ORION_REDIS_URL (required)")
+        if self.allow_private_egress:
+            problems.append("ORION_ALLOW_PRIVATE_EGRESS (must be off)")
         if problems:
             raise ValueError(
                 f"refusing to start in {self.environment} with development defaults: "

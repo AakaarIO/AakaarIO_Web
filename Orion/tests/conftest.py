@@ -27,7 +27,11 @@ own event loop, and a pooled asyncpg connection cannot cross loops.
 from __future__ import annotations
 
 import os
+
+# Settings default to production (security review F14); tests say what they are.
+os.environ.setdefault("ORION_ENVIRONMENT", "test")
 import uuid
+from pathlib import Path
 from collections.abc import AsyncIterator
 
 import pytest
@@ -327,3 +331,25 @@ async def belt_client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
     finally:
         await client.aclose()
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def csv_upload(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """Put a CSV where a workspace's uploads live and return its name — a CSV
+    source reads only those (security review F3), never an arbitrary path."""
+    import shutil
+
+    from shared.config.settings import get_settings
+
+    root = tmp_path_factory.mktemp("csv-imports")
+    monkeypatch.setenv("ORION_CSV_IMPORTS_ROOT", str(root))
+    get_settings.cache_clear()
+
+    def place(workspace_id: uuid.UUID, path: Path) -> str:
+        target = root / str(workspace_id)
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, target / path.name)
+        return path.name
+
+    yield place
+    get_settings.cache_clear()

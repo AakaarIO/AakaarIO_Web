@@ -15,11 +15,19 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import psycopg
+import pytest
 from botocore.exceptions import ClientError
 
 from apps.databelt_api.connectors.postgres_connector import PostgresConnector
 from apps.databelt_api.connectors.s3_connector import S3Connector
 from shared.security.vault import REDACTED_CREDENTIAL, scrub_secret_values
+
+
+@pytest.fixture(autouse=True)
+def _public_db_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The egress check (tested in test_egress_and_paths) would refuse the
+    # unresolvable test host; these tests are about redacting driver errors.
+    monkeypatch.setattr("shared.net.egress.check_host", lambda host, port: "203.0.113.10")
 
 # ── scrub_secret_values itself ─────────────────────────────────────────────
 

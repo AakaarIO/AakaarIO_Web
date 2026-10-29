@@ -15,7 +15,7 @@ import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
-    SECRET_KEY, limiter,
+    SECRET_KEY, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
     rate_limit_handler,
     database_file_path,
 )
@@ -46,6 +46,8 @@ if _db_path:
 SQLModel.metadata.create_all(engine)
 from app.models import migrate_user_columns
 migrate_user_columns(engine)
+from app.models.canvas_room import migrate_canvas_columns
+migrate_canvas_columns(engine)
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
 
@@ -55,21 +57,11 @@ install_immutability_trigger()
 
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
-app.add_middleware(CORSMiddleware, allow_origins=[
-    "http://127.0.0.1:5173",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:3000",        # Next.js dev server
-    "http://127.0.0.1:3000",
-    "https://*.ngrok-free.app",
-    "https://quiet-pup-summary.ngrok-free.app"
-], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
-    "127.0.0.1", "0.0.0.0",
-    "localhost", "intelaicanvas.xyz",
-    "quiet-pup-summary.ngrok-free.app"
-])
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
+    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+# Host headers come from TRUSTED_HOSTS (security review F7). The Site Host
+# engine adds its own sites' host names outside this list (app/sitehost/api.py).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
 
 #Http-Middleware Setup
 @app.middleware("http")

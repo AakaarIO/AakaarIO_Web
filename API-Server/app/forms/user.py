@@ -6,6 +6,8 @@ class userLogin(BaseModel):
     password: str
     # The sign-in page doesn't send this; requiring it rejected every email sign-in with a 422.
     remember_me: bool = False
+    # The authenticator code, once the account has confirmed 2FA (security review F8).
+    totp: str | None = None
 
 
 class userSignUp(BaseModel):

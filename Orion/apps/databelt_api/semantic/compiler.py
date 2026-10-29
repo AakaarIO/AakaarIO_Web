@@ -21,7 +21,7 @@ from typing import Any
 
 from apps.databelt_api.semantic.registry import Aggregation, MetricDefinition
 
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 
 _AGGREGATION_SQL: dict[Aggregation, str] = {
     "SUM": "SUM({col})",

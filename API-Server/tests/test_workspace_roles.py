@@ -209,9 +209,9 @@ def test_existing_user_tables_get_the_new_columns(tmp_path):
     with eng.begin() as c:
         c.execute(text('CREATE TABLE "user" (uid CHAR(32), fullname VARCHAR, email VARCHAR PRIMARY KEY, password VARCHAR, credits INTEGER)'))
         c.execute(text("INSERT INTO \"user\" VALUES ('a', 'Old', 'old@example.com', 'x', 1)"))
-    assert migrate_user_columns(eng) == ["email_verified", "otp_attempts"]
+    assert migrate_user_columns(eng) == ["email_verified", "otp_attempts", "token_version", "twofa_confirmed"]
     assert migrate_user_columns(eng) == []  # idempotent
     cols = {c["name"] for c in inspect(eng).get_columns("user")}
-    assert {"email_verified", "otp_attempts"} <= cols
+    assert {"email_verified", "otp_attempts", "token_version", "twofa_confirmed"} <= cols
     with eng.connect() as c:
         assert c.execute(text('SELECT email_verified, otp_attempts FROM "user"')).one() == (0, 0)

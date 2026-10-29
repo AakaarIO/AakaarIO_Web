@@ -11,6 +11,7 @@ the point of a warehouse, not just a scratch space for one node call.
 
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
 from collections.abc import Iterator
@@ -19,6 +20,8 @@ from contextlib import contextmanager
 from apps.databelt_api.warehouse.base import WarehouseAdapter
 from shared.config.settings import get_settings
 
+log = logging.getLogger(__name__)
+_warned = {"clickhouse": False}
 _locks: dict[uuid.UUID, threading.Lock] = {}
 _locks_guard = threading.Lock()
 
@@ -46,7 +49,12 @@ def open_warehouse(workspace_id: uuid.UUID, *, read_only: bool = False) -> Itera
 
 def build_adapter(workspace_id: uuid.UUID, *, read_only: bool = False) -> WarehouseAdapter:
     settings = get_settings()
-    if settings.clickhouse_host:
+    # Security review F5: the ClickHouse adapter shares one `lakehouse` database
+    # across every workspace (protected only by readonly=1), so one tenant's
+    # query could read another's tables. Until per-workspace ClickHouse
+    # databases/users exist, it is used only when an operator states that the
+    # cluster is single-tenant; otherwise each workspace keeps its own DuckDB.
+    if settings.clickhouse_host and settings.clickhouse_single_tenant:
         from apps.databelt_api.warehouse.clickhouse_adapter import ClickHouseAdapter
 
         return ClickHouseAdapter(
@@ -56,6 +64,11 @@ def build_adapter(workspace_id: uuid.UUID, *, read_only: bool = False) -> Wareho
             password=settings.clickhouse_password.get_secret_value(),
             secure=settings.clickhouse_secure,
         )
+
+    if settings.clickhouse_host and not _warned["clickhouse"]:
+        _warned["clickhouse"] = True
+        log.warning("ORION_CLICKHOUSE_HOST is set but ignored: ClickHouse isn't tenant-isolated yet "
+                    "(set ORION_CLICKHOUSE_SINGLE_TENANT=true only for a one-workspace deployment)")
 
     from apps.databelt_api.warehouse.duckdb_adapter import DuckDBWarehouseAdapter
 

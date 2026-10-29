@@ -9,15 +9,28 @@
 # A "room" is one project id. Rooms live only in memory (connection state
 # can't be persisted); the canvas payload itself is persisted to CanvasRoom
 # so a room survives everyone disconnecting and a newcomer still sees it.
+#
+# Access (security review F9): a signed-in owner opens sharing with
+# POST /{project_id}/share and gets the room's id and a random key; the share
+# link carries both, and reading or joining the room needs the key. The room
+# id is derived from (owner, project id), so project ids — client-made and
+# partly predictable — are no longer a shared namespace: another user sharing
+# the same project id gets a room of their own and can't take over, squat on
+# or read this one.
 
+import hashlib
+import hmac
 import json
 import re
+import secrets
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from sqlmodel import Session
 
+from app.core.config import CORS_ORIGINS, SECRET_KEY
+from app.core.deps import CurrentUser
 from app.models import engine
 from app.models.canvas_room import CanvasRoom
 
@@ -25,7 +38,7 @@ from . import canvasAPI
 
 # Limits on the share-link room (QA: an unlimited room let anyone with a link
 # store multi-megabyte canvases and pile in unbounded peers).
-PROJECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")  # UUIDs and p-<time>-<rand> fallbacks
+PROJECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}\Z")  # UUIDs and p-<time>-<rand> fallbacks
 MAX_CANVAS_BYTES = 2_000_000
 MAX_MESSAGE_BYTES = MAX_CANVAS_BYTES + 64_000
 MAX_ROOM_CLIENTS = 25
@@ -33,22 +46,24 @@ MAX_ROOM_CLIENTS = 25
 PALETTE = ["#F97316", "#22D3EE", "#A78BFA", "#F472B6", "#34D399", "#FBBF24", "#60A5FA", "#FB7185"]
 
 # Starlette's CORSMiddleware doesn't cover WebSocket upgrades; check Origin
-# ourselves against the same allowlist as app/cai.py's CORSMiddleware.
-ALLOWED_ORIGINS = {
-    "http://127.0.0.1:5173",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-}
+# ourselves against the same allowlist (CORS_ORIGINS). Browsers always send
+# Origin on a WebSocket, so a missing one is refused too.
+ALLOWED_ORIGINS = set(CORS_ORIGINS)
 
 
 def _origin_allowed(origin: Optional[str]) -> bool:
-    if not origin:
-        return True  # non-browser clients (tests, curl) send no Origin header
-    if origin in ALLOWED_ORIGINS:
-        return True
-    return origin.endswith(".ngrok-free.app")
+    return bool(origin) and origin in ALLOWED_ORIGINS
+
+
+def _room_id(owner_id: str, project_id: str) -> str:
+    """This owner's room for this project. Keyed with SECRET_KEY so room ids
+    can't be computed from a known user id and project id."""
+    digest = hmac.new(SECRET_KEY.encode(), f"canvas-room|{owner_id}|{project_id}".encode(), hashlib.sha256).hexdigest()
+    return "r" + digest[:40]
+
+
+def _key_ok(row: Optional[CanvasRoom], key: Optional[str]) -> bool:
+    return bool(row and row.share_key and key) and hmac.compare_digest(row.share_key, key)
 
 
 class Room:
@@ -81,10 +96,14 @@ def _room(project_id: str) -> Room:
     return _rooms[project_id]
 
 
-def _load(project_id: str) -> Optional[dict]:
+def _row(project_id: str) -> Optional[CanvasRoom]:
     with Session(engine) as session:
-        row = session.get(CanvasRoom, project_id)
-        return row.payload if row else None
+        return session.get(CanvasRoom, project_id)
+
+
+def _load(project_id: str) -> Optional[dict]:
+    row = _row(project_id)
+    return (row.payload or None) if row else None
 
 
 def _save(project_id: str, payload: dict, name: Optional[str] = None):
@@ -96,35 +115,60 @@ def _save(project_id: str, payload: dict, name: Optional[str] = None):
             if name:
                 row.name = name
         else:
-            row = CanvasRoom(id=project_id, name=name or "Untitled", payload=payload)
+            return  # rooms are created by open_sharing, never by a socket
         session.add(row)
         session.commit()
 
 
-@canvasAPI.get("/{project_id}")
-def get_canvas(project_id: str):
+@canvasAPI.post("/{project_id}/share")
+def open_sharing(project_id: str, user: CurrentUser):
+    """The caller's room for this project and its share key, created on first use.
+
+    Rooms saved before F9 were keyed by the bare project id and have no owner:
+    nobody can prove they made one, so none is handed to anyone — they stay
+    unreachable rather than going to whoever asks first."""
     if not PROJECT_ID.fullmatch(project_id):
         raise HTTPException(status_code=400, detail="Not a valid project id")
-    payload = _load(project_id)
-    if payload is None:
-        raise HTTPException(status_code=404, detail="No shared canvas for this project id yet")
-    return {"projectId": project_id, "canvas": payload}
+    uid = str(user["uid"])
+    room_id = _room_id(uid, project_id)
+    with Session(engine) as session:
+        row = session.get(CanvasRoom, room_id)
+        if row is None:
+            row = CanvasRoom(id=room_id, payload={}, owner_id=uid, share_key=secrets.token_urlsafe(24))
+            session.add(row)
+            session.commit()
+        elif row.owner_id != uid:     # only a hash collision could get here
+            raise HTTPException(status_code=409, detail="Couldn't open sharing for this project")
+        return {"projectId": project_id, "roomId": room_id, "key": row.share_key}
 
 
-@canvasAPI.websocket("/ws/{project_id}")
-async def canvas_room_ws(websocket: WebSocket, project_id: str):
+@canvasAPI.get("/{room_id}")
+def get_canvas(room_id: str, key: Optional[str] = None):
+    if not PROJECT_ID.fullmatch(room_id):
+        raise HTTPException(status_code=400, detail="Not a valid room id")
+    row = _row(room_id)
+    if not _key_ok(row, key) or not row.payload:
+        raise HTTPException(status_code=404, detail="No shared canvas here")
+    return {"roomId": room_id, "canvas": row.payload}
+
+
+@canvasAPI.websocket("/ws/{room_id}")
+async def canvas_room_ws(websocket: WebSocket, room_id: str):
     if not _origin_allowed(websocket.headers.get("origin")):
         await websocket.close(code=4403)
         return
-    if not PROJECT_ID.fullmatch(project_id):
+    if not PROJECT_ID.fullmatch(room_id):
         await websocket.close(code=4400)
         return
-    if len(_rooms.get(project_id, Room()).clients) >= MAX_ROOM_CLIENTS:
+    if not _key_ok(_row(room_id), websocket.query_params.get("key")):
+        await websocket.close(code=4403)
+        return
+    if len(_rooms.get(room_id, Room()).clients) >= MAX_ROOM_CLIENTS:
         await websocket.close(code=4429)  # room full
         return
 
     await websocket.accept()
-    room = _room(project_id)
+    room = _room(room_id)
     requested_name = websocket.query_params.get("name")
     cid = id(websocket)
     name = (requested_name or f"Guest {len(room.clients) + 1}")[:40]
@@ -135,7 +179,7 @@ async def canvas_room_ws(websocket: WebSocket, project_id: str):
         "type": "init",
         "self": {"id": cid, "name": name, "color": color},
         "roster": room.roster(),
-        "canvas": _load(project_id),
+        "canvas": _load(room_id),
     }))
     await room.broadcast(websocket, {"type": "join", "peer": {"id": cid, "name": name, "color": color}})
 
@@ -175,7 +219,7 @@ async def canvas_room_ws(websocket: WebSocket, project_id: str):
                 if isinstance(payload, dict) and len(json.dumps(payload)) > MAX_CANVAS_BYTES:
                     await websocket.send_text(json.dumps({"type": "error", "code": "too_large", "limit": MAX_CANVAS_BYTES}))
                 elif isinstance(payload, dict):
-                    _save(project_id, payload, msg.get("name"))
+                    _save(room_id, payload, msg.get("name"))
                     await room.broadcast(websocket, {"type": "canvas", "id": cid, "canvas": payload})
     except WebSocketDisconnect:
         pass
@@ -183,4 +227,4 @@ async def canvas_room_ws(websocket: WebSocket, project_id: str):
         room.clients.pop(websocket, None)
         await room.broadcast(websocket, {"type": "leave", "id": cid})
         if not room.clients:
-            _rooms.pop(project_id, None)
+            _rooms.pop(room_id, None)

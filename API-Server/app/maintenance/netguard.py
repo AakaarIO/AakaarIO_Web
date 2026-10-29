@@ -7,6 +7,9 @@
 #   • only http / https, to hosts whose every resolved address is public
 #     (no loopback, private, link-local / cloud metadata, multicast, reserved);
 #     every redirect hop is checked again, at most 5 hops
+#   • the connection goes to the address that was checked, not a second DNS
+#     answer (security review F12: DNS rebinding), with the original Host
+#     header and TLS name; credentials are dropped on a redirect to another host
 #   • responses are read up to a byte cap, with a timeout
 #   • failures come back classified (dns, timeout, tls, connect, too_large,
 #     blocked, http) — the evidence the incident engine and diagnosis use
@@ -91,6 +94,21 @@ def resolve_public(host: str) -> list[str]:
     return addrs
 
 
+_CREDENTIAL_HEADERS = {"authorization", "cookie", "proxy-authorization", "x-api-key"}
+
+
+def _pinned(url: str, address: str) -> tuple[str, str, dict]:
+    """(url with the host replaced by the checked address, Host header value, request extensions)."""
+    parts = urlsplit(url)
+    ip = ipaddress.ip_address(address.split("%")[0])
+    literal = f"[{ip}]" if ip.version == 6 else str(ip)
+    netloc = literal + (f":{parts.port}" if parts.port else "")
+    name = f"[{parts.hostname}]" if ":" in (parts.hostname or "") else parts.hostname   # IPv6 literal keeps its brackets
+    host_header = name + (f":{parts.port}" if parts.port else "")
+    ext = {"sni_hostname": parts.hostname} if parts.scheme == "https" else {}
+    return parts._replace(netloc=netloc).geturl(), host_header, ext
+
+
 def validate_url(url: str) -> tuple[str, str]:
     """(scheme, host) of a monitorable URL, or ValueError."""
     parts = urlsplit((url or "").strip())
@@ -128,9 +146,11 @@ def fetch(url: str, method: str = "GET", headers: Optional[dict] = None, body: O
                 r = asyncio.run(_asgi(method, current, hdrs, body, timeout))
                 data = r.content[:max_bytes]
             else:
-                resolve_public(host)
+                address = resolve_public(host)[0]
+                target, host_header, ext = _pinned(current, address)
                 with httpx.Client(timeout=timeout, follow_redirects=False, verify=True) as c:
-                    with c.stream(method, current, headers=hdrs, content=body) as r:
+                    req = c.build_request(method, target, headers={**hdrs, "Host": host_header}, content=body, extensions=ext)
+                    with c.send(req, stream=True) as r:
                         chunks, size = [], 0
                         for chunk in r.iter_bytes():
                             size += len(chunk)
@@ -142,6 +162,8 @@ def fetch(url: str, method: str = "GET", headers: Optional[dict] = None, body: O
             if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
                 nxt = urljoin(current, r.headers["location"])
                 out.redirects.append({"status": r.status_code, "to": nxt})
+                if (urlsplit(nxt).hostname or "").lower() != host:
+                    hdrs = {k: v for k, v in hdrs.items() if k.lower() not in _CREDENTIAL_HEADERS}
                 current = nxt
                 if r.status_code == 303:
                     method, body = "GET", None
@@ -173,9 +195,9 @@ def fetch(url: str, method: str = "GET", headers: Optional[dict] = None, body: O
 def certificate(host: str, port: int = 443, timeout: float = 10.0) -> dict:
     """The TLS certificate a host presents: {ok, not_after, days_left, issuer, subject, error}."""
     try:
-        resolve_public(host)
+        address = resolve_public(host)[0]          # connect to the checked address (F12)
         ctx = ssl.create_default_context()
-        with socket.create_connection((host, port), timeout=timeout) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
+        with socket.create_connection((address, port), timeout=timeout) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
             cert = tls.getpeercert()
         not_after = ssl.cert_time_to_seconds(cert["notAfter"])
         days = int((not_after - time.time()) // 86400)

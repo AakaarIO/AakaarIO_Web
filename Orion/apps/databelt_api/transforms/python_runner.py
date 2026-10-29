@@ -51,8 +51,21 @@ def _safe_builtins() -> dict[str, Any]:
     return {name: getattr(builtins, name) for name in _ALLOWED_BUILTINS}
 
 
+DISABLED = (
+    "Python transforms are switched off: tenant Python can't be contained inside the worker "
+    "process (a restricted __builtins__ is escapable). Use the SQL or Polars engine."
+)
+
+
 class PythonTransformRunner(TransformRunner):
     def run(self, records: list[dict[str, Any]], *, config: dict[str, Any]) -> TransformResult:
+        # Security review F1: object-graph tricks (().__class__.__base__.__subclasses__())
+        # reach the real builtins from inside this exec, i.e. code execution on the
+        # worker, which holds DB/vault/JWT credentials. Until an isolated runner
+        # (network-less container / microVM) exists, the engine refuses to run.
+        raise TransformError(DISABLED)
+
+    def _unsafe_in_process_run(self, records: list[dict[str, Any]], *, config: dict[str, Any]) -> TransformResult:  # pragma: no cover - kept for an isolated runner to reuse
         code = config.get("code")
         if not code:
             raise TransformError("python transform requires config['code']")

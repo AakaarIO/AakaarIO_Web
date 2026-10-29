@@ -60,7 +60,8 @@ def migrate_user_columns(bind) -> list[str]:
         return []
     have = {c["name"] for c in insp.get_columns("user")}
     added = []
-    for name, ddl in {"email_verified": "BOOLEAN NOT NULL DEFAULT FALSE", "otp_attempts": "INTEGER NOT NULL DEFAULT 0"}.items():
+    for name, ddl in {"email_verified": "BOOLEAN NOT NULL DEFAULT FALSE", "otp_attempts": "INTEGER NOT NULL DEFAULT 0",
+                      "token_version": "INTEGER NOT NULL DEFAULT 0", "twofa_confirmed": "BOOLEAN NOT NULL DEFAULT FALSE"}.items():
         if name not in have:
             with bind.begin() as conn:
                 conn.execute(text(f'ALTER TABLE "user" ADD COLUMN {name} {ddl}'))

@@ -11,11 +11,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.repositories.task import TaskRepository
+from apps.crm_api.models.deal import Deal
+from apps.crm_api.models.lead import Lead
 from shared.audit.service import AuditService
+from shared.db.models.user import User
+from shared.db.references import check_references
+
+_REFS = {"assigned_to": User, "lead_id": Lead, "deal_id": Deal}
 
 
 class TaskService:
     def __init__(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
+        self._session = session
+        self._workspace_id = workspace_id
         self._repo = TaskRepository(session, workspace_id)
         self._audit = AuditService(session, workspace_id)
 
@@ -39,6 +47,7 @@ class TaskService:
         return items, total
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Task:
+        await check_references(self._session, self._workspace_id, fields, _REFS)
         task = await self._repo.create(created_by=actor_id, **fields)
         await self._audit.record(
             action="task.created",
@@ -56,6 +65,7 @@ class TaskService:
         if before is None:
             return None
         updates = {key: value for key, value in fields.items() if value is not None}
+        await check_references(self._session, self._workspace_id, updates, _REFS)
         updated = await self._repo.update(task_id, **updates)
         if updated is None:
             return None

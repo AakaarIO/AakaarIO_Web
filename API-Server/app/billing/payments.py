@@ -21,7 +21,7 @@ import re
 import httpx
 
 API = "https://api.razorpay.com/v1"
-PAYMENT_ID = re.compile(r"^pay_[A-Za-z0-9]{6,40}$")  # ids go into URL paths, so they're checked first
+PAYMENT_ID = re.compile(r"^pay_[A-Za-z0-9]{6,40}\Z")  # ids go into URL paths, so they're checked first
 
 
 class ProviderError(Exception):

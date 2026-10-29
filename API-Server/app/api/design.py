@@ -6,7 +6,7 @@ import asyncio
 from fastapi import Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from app.core.jwt_utilities import verify_token
+from app.core.ai_guard import AIUser
 from app.core.ai.models import gemini_generate
 from app.core.frontend_gen.design_guide_reader import read_section, VALID_NICHES
 from app.core.frontend_gen.design_system_reader import (
@@ -26,20 +26,8 @@ from . import designAPI
 
 # ── EXISTING ENDPOINT — AI Canvas chat  ─────────────
 @designAPI.post("/generate")
-async def generate_designs(request: Request, body: DesignGenRequest):
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
-
-    token = auth_header.split(" ", 1)[1].strip()
-
-    # verify_token() RETURNS None on an invalid or expired token — it does not
-    # raise. The previous try/except therefore never fired and any non-empty
-    # Bearer string was accepted, with `payload` silently None. Check the value.
-    payload = verify_token(token)
-    if not payload:
-        return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
-
+async def generate_designs(request: Request, body: DesignGenRequest, user: AIUser):
+    # Sign-in, rate limit and credits: AIUser (app/core/ai_guard.py).
     gemini_gen_code = await gemini_generate(
         prompt=f'prompt: {body.prompt}\n context: {body.context}'
     )
@@ -47,20 +35,15 @@ async def generate_designs(request: Request, body: DesignGenRequest):
     return JSONResponse(status_code=200, content={
         "message": "Design generated successfully",
         "elements": gemini_gen_code,
-        "user": payload,
+        "user": user,
     })
 
 
 # ── ARIX — the canvas's frontend agent (OpenRouter) ──────────────
-# Same auth as /generate: the OpenRouter key lives only on this server, and
-# only signed-in users can spend it.
+# Same gate as /generate (AIUser): the OpenRouter key lives only on this
+# server, and only signed-in users with credits can spend it.
 @designAPI.post("/arix")
-async def arix_chat(request: Request, body: ArixRequest):
-    auth_header = request.headers.get("Authorization")
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return JSONResponse(status_code=401, content={"message": "Unauthorized: Missing Bearer token"})
-    if not verify_token(auth_header.split(" ", 1)[1].strip()):
-        return JSONResponse(status_code=401, content={"message": "Unauthorized: Invalid token"})
+async def arix_chat(request: Request, body: ArixRequest, user: AIUser):
     if not body.prompt or not body.prompt.strip():
         return JSONResponse(status_code=400, content={"message": "Tell me what to change."})
 
@@ -79,7 +62,7 @@ async def arix_chat(request: Request, body: ArixRequest):
 
 # ── CANVAS GENERATOR — called by PromptEntry + Editor chat ─────────
 @designAPI.post("/generate-ui")
-async def generate_ui(body: CanvasGenRequest):
+async def generate_ui(body: CanvasGenRequest, user: AIUser):
     """
     Receives {prompt, template} from PromptEntry.jsx
     or {prompt, context} from Editor.jsx chat.
@@ -142,7 +125,7 @@ async def generate_ui(body: CanvasGenRequest):
 
 # ── JSX GENERATOR — original sprint endpoint (kept for reference) ──
 @designAPI.post("/generate-ui/jsx")
-async def generate_ui_jsx(body: UIGenRequest):
+async def generate_ui_jsx(body: UIGenRequest, user: AIUser):
     """Original JSX generator — kept for sprint reference."""
     if body.niche not in VALID_NICHES:
         return JSONResponse(status_code=400, content={
@@ -167,7 +150,7 @@ async def generate_ui_jsx(body: UIGenRequest):
 
 # ── STREAMING ENDPOINT ──────────────────────────────────────────────
 @designAPI.post("/generate-ui/stream")
-async def generate_ui_stream(body: UIGenRequest):
+async def generate_ui_stream(body: UIGenRequest, user: AIUser):
     if body.niche not in VALID_NICHES:
         return JSONResponse(status_code=400, content={"error": f"Unknown niche '{body.niche}'"})
 

@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
@@ -51,6 +52,13 @@ def create_app(
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None if settings.is_production else "/redoc",
     )
+
+    from shared.db.references import ForeignReferenceError
+
+    @app.exception_handler(ForeignReferenceError)
+    async def _foreign_reference(_request: Request, exc: ForeignReferenceError) -> JSONResponse:
+        # Same answer whether the id is in another workspace or nowhere (F15).
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     @app.middleware("http")
     async def _prometheus_middleware(request: Request, call_next):  # type: ignore[no-untyped-def]

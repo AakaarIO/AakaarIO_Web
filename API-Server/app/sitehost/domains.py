@@ -44,7 +44,7 @@ from app.sitehost.runtime import ctx
 
 MAX_DOMAINS_PER_PROJECT = 20
 VERIFY_PREFIX = "_aakaar-verify"
-LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
+LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)\Z")
 # Registrable suffixes with two labels, so "shop.co.uk" counts as an apex.
 TWO_PART_SUFFIXES = {
     "co.uk", "org.uk", "me.uk", "ac.uk", "co.in", "net.in", "org.in", "firm.in", "gen.in", "ind.in", "com.au", "net.au", "org.au",

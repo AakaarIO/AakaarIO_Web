@@ -20,6 +20,10 @@ from apps.crm_api.repositories.company import CompanyRepository
 from apps.crm_api.repositories.contact import ContactRepository
 from apps.crm_api.repositories.lead import LeadRepository
 from shared.audit.service import AuditService
+from shared.db.models.user import User
+from shared.db.references import check_references
+
+_REFS = {"owner_id": User, "converted_contact_id": Contact, "converted_company_id": Company}
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +68,7 @@ class LeadService:
     # ── writes ────────────────────────────────────────────────────────────
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Lead:
+        await check_references(self._session, self._workspace_id, fields, _REFS)
         lead = await self._leads.create(created_by=actor_id, **fields)
         await self._audit.record(
             action="lead.created",
@@ -81,6 +86,7 @@ class LeadService:
         if before is None:
             return None
         updates = {key: value for key, value in fields.items() if value is not None}
+        await check_references(self._session, self._workspace_id, updates, _REFS)
         updated = await self._leads.update(lead_id, **updates)
         if updated is None:
             return None

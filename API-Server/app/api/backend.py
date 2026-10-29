@@ -8,6 +8,7 @@ from app.core.backend_gen.backend_prompt_builder import build_backend_prompt
 from app.core.backend_gen.backend_code_parser import parse_backend_files, validate_files
 from app.core.frontend_gen.gemini_client import call_gemini
 from app.core.backend_gen.readme_generator import generate_readme
+from app.core.ai_guard import AIUser
 backendAPI = APIRouter(prefix="/api/v1/app/backend", tags=["Backend-Agent API"])
 
 
@@ -17,7 +18,7 @@ class BackendGenRequest(BaseModel):
     
 
 @backendAPI.post("/generate")
-async def generate_backend(body: BackendGenRequest):
+async def generate_backend(body: BackendGenRequest, user: AIUser):
     """
     Takes a description + niche and returns generated TypeScript files.
     

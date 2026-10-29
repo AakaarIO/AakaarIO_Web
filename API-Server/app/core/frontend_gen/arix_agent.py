@@ -40,7 +40,7 @@ MAX_HISTORY = 8
 
 ADDABLE_TYPES = {"container", "text", "button", "input", "logo"}
 PATCH_KEYS = {"content", "x", "y", "width", "height", "css", "hidden", "name"}
-CSS_KEY = re.compile(r"^[a-zA-Z]{1,40}$")
+CSS_KEY = re.compile(r"^[a-zA-Z]{1,40}\Z")
 # Plain CSS values only: no url(), expression(), javascript:, or markup.
 BAD_CSS_VALUE = re.compile(r"url\s*\(|expression\s*\(|javascript:|<|>", re.I)
 

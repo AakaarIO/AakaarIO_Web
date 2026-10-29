@@ -31,9 +31,10 @@ router = APIRouter(tags=["transforms"])
 ENGINES: dict[str, dict[str, Any]] = {
     "sql": {"label": "SQL (DuckDB)", "required": ["sql"], "hint": "SELECT … FROM input — the batch is the table `input`."},
     "polars": {"label": "Polars SQL", "required": ["sql"], "hint": "SQL run by Polars over the batch, registered as `input`."},
-    "python": {"label": "Python", "required": ["code"], "hint": "Define transform(records) -> list[dict]. Runs sandboxed in the worker."},
+    "python": {"label": "Python", "required": ["code"], "available": False,
+               "hint": "Switched off: tenant Python can't be isolated inside the worker yet. Use SQL or Polars."},
     "dbt": {"label": "dbt", "required": ["project_dir", "select"], "optional": ["target"],
-            "hint": "Runs `dbt run --select <select>` in the project directory (target defaults to orion)."},
+            "hint": "Runs `dbt run --select <select>` in a dbt project an administrator provisioned for this workspace (a name, not a path)."},
 }
 MAX_CODE = 100_000
 
@@ -63,13 +64,23 @@ def _validate(config: dict[str, Any]) -> dict[str, Any]:
     for k in ("sql", "code"):
         if len(str(config.get(k) or "")) > MAX_CODE:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{k} is longer than {MAX_CODE:,} characters")
-    if engine == "python" and "def transform" not in str(config["code"]):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Python code must define transform(records)")
-    if engine in ("sql", "polars") and "input" not in str(config["sql"]).lower():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The SQL must read from the batch table `input`")
-    if engine == "dbt":
-        sel = str(config["select"])
-        if any(c in sel for c in ";&|`$\n"):
+    if engine == "python":  # security review F1
+        from apps.databelt_api.transforms.python_runner import DISABLED
+
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, DISABLED)
+    if engine in ("sql", "polars"):  # security review F2: one SELECT over `input`, nothing else
+        from apps.databelt_api.sandbox import SandboxError, check_select_only
+
+        try:
+            check_select_only(str(config["sql"]), {"input"})
+        except SandboxError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"The SQL can only read the batch table `input`: {exc}") from exc
+    if engine == "dbt":  # security review F1b
+        from apps.databelt_api.transforms.dbt_runner import _NAME, _SELECT
+
+        if not _NAME.fullmatch(str(config["project_dir"])):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "project_dir is the name of a provisioned dbt project, not a path")
+        if not _SELECT.fullmatch(str(config["select"])):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "select may only contain dbt node selectors")
     allowed = {"engine", *spec["required"], *spec.get("optional", [])}
     return {k: v for k, v in config.items() if k in allowed}

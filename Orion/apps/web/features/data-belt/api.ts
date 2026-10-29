@@ -1,4 +1,5 @@
-import { dataBeltApi, type Page } from "@/shared/lib/api-client";
+import { DATABELT_API_URL, dataBeltApi, type Page } from "@/shared/lib/api-client";
+import { useAuthStore } from "@/store/auth-store";
 import type {
   ConnectionTestResult,
   DagEdge,
@@ -15,6 +16,21 @@ import type {
 /* ── sources ─────────────────────────────────────────────────────────── */
 
 export const fetchDataSources = () => dataBeltApi<Page<DataSource>>("/api/v1/sources?limit=200");
+
+/** Upload a CSV to this workspace; the returned name is a CSV source's file_path. */
+export async function uploadCsv(file: File): Promise<{ file_path: string; bytes: number }> {
+  const body = new FormData();
+  body.append("file", file);
+  const token = useAuthStore.getState().accessToken;
+  const res = await fetch(`${DATABELT_API_URL}/api/v1/sources/uploads`, {
+    method: "POST",
+    body,
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const data = (await res.json().catch(() => ({}))) as { detail?: unknown; file_path?: string; bytes?: number };
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Upload failed (${res.status})`);
+  return data as { file_path: string; bytes: number };
+}
 
 export const createDataSource = (input: DataSourceCreate) =>
   dataBeltApi<DataSource>("/api/v1/sources", { method: "POST", body: input });

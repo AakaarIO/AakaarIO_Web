@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.databelt_api.connectors.base import ConnectorError
@@ -40,6 +41,39 @@ async def create_source(
         actor_id=principal.user_id,
     )
     return DataSourceRead.model_validate(source)
+
+
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+@router.post("/uploads", status_code=status.HTTP_201_CREATED)
+async def upload_csv(
+    file: Annotated[UploadFile, File()],
+    principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
+) -> dict[str, object]:
+    """Upload a CSV for a CSV data source. It is stored under this workspace's
+    own folder with a server-chosen name; that name is the source's file_path
+    (security review F3: a CSV source can't name a server path)."""
+    from apps.databelt_api.connectors.factory import csv_root
+
+    original = re.sub(r"[^A-Za-z0-9_.-]", "_", (file.filename or "upload.csv").rsplit("/", 1)[-1].rsplit("\\", 1)[-1])[:80].lstrip("._") or "upload.csv"
+    if not original.lower().endswith(".csv"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Upload a .csv file")
+    root = csv_root(principal.workspace_id)
+    root.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex[:12]}-{original}"
+    target, size = root / name, 0
+    try:
+        with target.open("wb") as out:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "CSV uploads are limited to 50 MB")
+                out.write(chunk)
+    except BaseException:
+        target.unlink(missing_ok=True)
+        raise
+    return {"file_path": name, "bytes": size}
 
 
 @router.get("", response_model=PageResponse[DataSourceRead])

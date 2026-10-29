@@ -32,6 +32,8 @@ from typing import Any
 
 import httpx
 
+from shared.net.egress import EgressError, guarded_request
+
 from apps.databelt_api.connectors.base import (
     ColumnSchema,
     ConnectionTestResult,
@@ -121,6 +123,23 @@ def extract_records(payload: Any, records_path: str | None) -> list[dict[str, An
     return [flatten(item) if isinstance(item, dict) else {"value": item} for item in node]
 
 
+MAX_RESPONSE_BYTES = 50 * 1024 * 1024
+
+
+class _Body:
+    def __init__(self, status_code: int, content: bytes) -> None:
+        self.status_code, self.content = status_code, content
+
+    @property
+    def text(self) -> str:
+        return self.content.decode("utf-8", "replace")
+
+    def json(self) -> Any:
+        import json
+
+        return json.loads(self.content)
+
+
 class ApiConnector(Connector):
     def __init__(
         self,
@@ -190,16 +209,15 @@ class ApiConnector(Connector):
 
     def _fetch(self, page: int | None) -> Any:
         params, headers = self._request_args(page)
+        # Through the egress guard (security review F4): public addresses only,
+        # DNS-pinned, redirects re-checked and stripped of credentials, size capped.
         try:
-            response = httpx.get(
-                self._url,
-                params=params,
-                headers=headers,
-                follow_redirects=True,
-                timeout=REQUEST_TIMEOUT_SECONDS,
+            status_code, _, body_bytes = guarded_request(
+                "GET", self._url, params=params, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS, max_bytes=MAX_RESPONSE_BYTES,
             )
-        except httpx.HTTPError as exc:
+        except EgressError as exc:
             raise ConnectorError(self._scrub(f"could not reach {self._url}: {exc}")) from exc
+        response = _Body(status_code, body_bytes)
 
         if response.status_code in (401, 403):
             raise ConnectorError(

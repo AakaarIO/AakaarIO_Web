@@ -12,11 +12,23 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
 
 from shared.streaming.broker import BrokerError, StreamBroker, StreamMessage
+
+
+# Topic and group names become file names, so they may only use these
+# characters (security review F22): no separators, no "..".
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,199}")
+
+
+def _safe(name: str, what: str) -> str:
+    if not _NAME.fullmatch(name or "") or ".." in name:
+        raise BrokerError(f"invalid {what} name")
+    return name
 
 
 class FileStreamBroker(StreamBroker):
@@ -26,10 +38,10 @@ class FileStreamBroker(StreamBroker):
         (self._base / "offsets").mkdir(parents=True, exist_ok=True)
 
     def _topic_path(self, topic: str) -> Path:
-        return self._base / "topics" / f"{topic}.ndjson"
+        return self._base / "topics" / f"{_safe(topic, 'topic')}.ndjson"
 
     def _offset_path(self, topic: str, group: str) -> Path:
-        return self._base / "offsets" / f"{topic}__{group}.json"
+        return self._base / "offsets" / f"{_safe(topic, 'topic')}__{_safe(group, 'group')}.json"
 
     def publish(self, topic: str, *, key: str, payload: dict[str, Any]) -> int:
         path = self._topic_path(topic)

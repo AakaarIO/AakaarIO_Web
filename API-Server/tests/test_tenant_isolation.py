@@ -17,6 +17,10 @@ ROOT = Path(__file__).resolve().parent.parent
 # (empty) project of that name, never A's. Those answers must stay empty.
 OWN_NAMESPACE = re.compile(r"^2xx FOR B: \w+ /sitehost/projects/[^/]+/")
 EMPTY = re.compile(r'(\[\]|null|"environments":\{\}|"root_dir":"")')
+# Opening sharing on a canvas project id gives the caller a room of their own
+# (its id is derived from caller + project id, app/api/canvas_sync.py), never
+# A's — tests/test_canvas_ws.py proves B's room and key don't reach A's.
+OWN_CANVAS_ROOM = re.compile(r'^2xx FOR B: POST /canvas/[^/]+/share 200 \{"projectId":"[^"]+","roomId":"r[0-9a-f]{40}","key":')
 
 PUBLIC = {
     "GET /api/status", "GET /api/v1/app/design/health", "GET /api/v1/app/backend/niches", "GET /api/v1/app/agents/status",
@@ -34,7 +38,8 @@ def test_no_cross_tenant_or_anonymous_access():
     tried = next(int(m.group(1)) for line in lines if (m := re.match(r"B tried (\d+) operations", line)))
     assert tried > 150, f"the sweep only reached {tried} operations — resources weren't created"
 
-    leaks = [line for line in lines if line.startswith("2xx FOR B:") and not (OWN_NAMESPACE.match(line) and EMPTY.search(line))]
+    leaks = [line for line in lines if line.startswith("2xx FOR B:") and not (OWN_NAMESPACE.match(line) and EMPTY.search(line))
+             and not OWN_CANVAS_ROOM.match(line)]
     assert not leaks, "user B got a 2xx on user A's resources:\n" + "\n".join(leaks)
 
     anon = {line.removeprefix("ANON 2xx: ").strip() for line in lines if line.startswith("ANON 2xx:")}

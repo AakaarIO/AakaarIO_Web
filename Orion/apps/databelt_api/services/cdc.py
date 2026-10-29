@@ -25,7 +25,7 @@ from apps.databelt_api.cdc.diff import capture_changes
 from apps.databelt_api.repositories.cdc_checkpoint import CdcCheckpointRepository
 from shared.streaming.broker import StreamBroker
 
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 
 
 class CdcError(Exception):

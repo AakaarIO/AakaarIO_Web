@@ -28,7 +28,7 @@ from deltalake.exceptions import TableNotFoundError
 from apps.databelt_api.connectors.base import ColumnSchema
 
 KEY_FIELD = "orion.idempotency_key"
-IDENT = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
+IDENT = re.compile(r"^[a-z][a-z0-9_]{0,62}$")  # also a pydantic pattern (no \Z there); Python callers use fullmatch
 AGGREGATES = ("count", "sum", "avg", "min", "max", "count_distinct")
 
 _ARROW = {
@@ -214,6 +214,7 @@ def transform(source: pa.Table, spec: dict[str, Any]) -> pa.Table:
     try:
         con.execute("SET TimeZone = 'UTC'")
         con.execute("SET enable_external_access = false")
+        con.execute("SET lock_configuration = true")
         con.register("src", source)
         return con.execute(sql).to_arrow_table()
     except duckdb.Error as exc:
