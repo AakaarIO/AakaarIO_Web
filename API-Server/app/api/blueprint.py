@@ -13,6 +13,7 @@ from agents.blueprint.blueprint_builder import build_blueprint
 from agents.blueprint.blueprint_checks import run_all_checks, BlueprintCheckError
 from agents.blueprint.followup_questions import generate_followups
 from app.core.ai_guard import AIUser
+from app.ace.guard import metered
 
 blueprintAPI = APIRouter(
     prefix="/api/v1/app/blueprint",
@@ -26,6 +27,7 @@ class BlueprintRequest(BaseModel):
 
 
 @blueprintAPI.post("/generate")
+@metered("blueprint.generate", prompt=lambda kw: kw["body"].description)
 async def generate_blueprint(body: BlueprintRequest, user: AIUser):
     """
     Blueprint Agent — generates a complete system blueprint.
@@ -122,6 +124,7 @@ class FollowupRequest(BaseModel):
 
 
 @blueprintAPI.post("/followups")
+@metered("blueprint.followups", prompt=lambda kw: kw["body"].description)
 async def blueprint_followups(body: FollowupRequest, user: AIUser):
     """
     Blueprint Agent — follow-up questions.

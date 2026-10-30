@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 from datetime import timedelta
 
 from sqlalchemy import update
@@ -36,6 +37,7 @@ from . import payments
 from . import pricebook as pb
 from .models import AddonSubscription, BillingAccount, BillingOrder, CreditEvent, EntitlementEvent, PlanTerm, ProviderEvent, UsageEvent, _now
 from .service import BillingError, account, lock_user, session
+from app.ace import wallet as ace_wallet
 
 log = logging.getLogger("aakaario.billing")
 
@@ -404,7 +406,15 @@ def create_addon_order(user_id: str, items: list[dict]) -> dict:
     return _open_order(user_id, "addons", lines, plan_id)
 
 
+def topups_enabled() -> bool:
+    """Buying top-ups stays off until the commercial top-up pricing is approved
+    (ACE brief §4): set TOPUP_CHECKOUT_ENABLED=true to sell them."""
+    return (os.getenv("TOPUP_CHECKOUT_ENABLED") or "").strip().lower() in ("1", "true", "yes")
+
+
 def create_credit_order(user_id: str, credits: int) -> dict:
+    if not topups_enabled():
+        raise BillingError("TOPUP_DISABLED", "Extra credits aren't on sale yet — they open once top-up pricing is approved.", 403)
     lines, plan_id = _credit_lines(user_id, credits)
     return _open_order(user_id, "credits", lines, plan_id)
 
@@ -542,8 +552,14 @@ def webhook(body: bytes, signature: str, event_id: str = "") -> dict:
 
 def _fulfil(order_id: int, payment_id: str) -> dict:
     """Mark the order paid and grant what it bought — exactly once. The status
-    transition is the guard: a second verify or a webhook replay changes nothing."""
+    transition is the guard: a second verify or a webhook replay changes nothing.
+    Credits go through ACE (app/ace/wallet.py), keyed on the order, inside this
+    same transaction."""
     now = _now()
+    with session() as s0:
+        o = s0.get(BillingOrder, order_id)
+    if o is not None:
+        ace_wallet.ensure_wallet(o.user_id)   # never create a wallet inside the order transaction
     with session() as s:
         moved = s.execute(update(BillingOrder).where(BillingOrder.id == order_id, BillingOrder.status.in_(["created", "expired", "failed"]))
                        .values(status="paid", payment_id=payment_id, paid_at=now, status_note=""))
@@ -554,7 +570,8 @@ def _fulfil(order_id: int, payment_id: str) -> dict:
         uid = order.user_id
         if order.kind == "credits":
             n = order.lines[0]["credits"]
-            s.add(CreditEvent(user_id=uid, kind="topup", credits=n, plan_id=order.plan_id, note=f"Order #{order.id} · {payment_id}"[:200]))
+            ace_wallet.grant(s, uid, n, idempotency_key=f"order:{order.id}:credits", source="topup", reference_id=payment_id,
+                             note=f"Order #{order.id} · {payment_id}", plan_id=order.plan_id)
             _event(s, uid, "credits", order_id=order.id, credits=n, paid_inr=_rupees(order.total_paise))
         elif order.kind == "addons":
             active = list(s.exec(select(AddonSubscription).where(AddonSubscription.user_id == uid, AddonSubscription.status == "active")).all())
@@ -615,7 +632,8 @@ def _fulfil_plan(s, order: BillingOrder, now) -> None:
     acc.plan_id, acc.status, acc.price_book_version, acc.updated_at = x["plan_id"], "active", order.price_book_version, now
     s.add(acc)
     n = pb.PLANS[x["plan_id"]]["credits"]["amount"]
-    s.add(CreditEvent(user_id=uid, kind="grant", credits=n, plan_id=x["plan_id"], note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}"[:200]))
+    ace_wallet.grant(s, uid, n, idempotency_key=f"order:{order.id}:plan", source="plan", reference_id=order.payment_id,
+                     note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}", plan_id=x["plan_id"])
     _event(s, uid, "plan", order_id=order.id, plan=x["plan_id"], previous=previous, credits=n, until=term.period_end.isoformat())
 
 

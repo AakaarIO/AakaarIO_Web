@@ -50,6 +50,10 @@ from app.models.canvas_room import migrate_canvas_columns
 migrate_canvas_columns(engine)
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
+# ACE (credit engine): its tables, the ledger's new columns, the append-only
+# guard on the ledger and the initial price book (app/ace/migrate.py).
+from app.ace.db import ensure_ready as ace_ready
+ace_ready(engine)
 
 # Audit log must be append-only — enforced by a DB trigger, not app code.
 from app.services.audit_service import install_immutability_trigger
@@ -58,7 +62,8 @@ install_immutability_trigger()
 #Security-Middleware Setup
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
-    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+    allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
+    expose_headers=["X-ACE-Task-Id", "X-Credits-Charged", "X-Credits-Reserved"])
 # Host headers come from TRUSTED_HOSTS (security review F7). The Site Host
 # engine adds its own sites' host names outside this list (app/sitehost/api.py).
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
@@ -100,6 +105,10 @@ install_catalog(app)
 # Pricing & billing: price book, entitlements, credit ledger, plan requests (app/billing).
 from app.billing.api import install as install_billing
 install_billing(app)
+
+# Credits (ACE): wallet, usage, estimates, receipts, and operator controls (app/ace).
+from app.ace.api import install as install_ace
+install_ace(app)
 
 # Boss Agent workflow: plan → specialists → quality gate → release → monitor (app/agents/boss/workflow.py).
 from app.agents.boss.api import install as install_boss

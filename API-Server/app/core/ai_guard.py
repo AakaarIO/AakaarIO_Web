@@ -3,9 +3,13 @@
 #
 # Each call costs real money on the server's own API keys, so the caller must
 # be signed in, under a per-user rate limit (shared across replicas when
-# RATE_LIMIT_STORAGE_URI points at Redis), and on an account that is active and
-# still has credits. Keyed on the user id, not the client IP, so a proxy or a
-# shared NAT can't pool or dodge the limit.
+# RATE_LIMIT_STORAGE_URI points at Redis), and on an active account. Keyed on
+# the user id, not the client IP, so a proxy or a shared NAT can't pool or
+# dodge the limit.
+#
+# Credits are not checked here: the endpoint's @metered (app/ace/guard.py)
+# reserves the task's maximum budget before any model call, and settles the
+# measured usage afterwards.
 
 from os import getenv
 from typing import Annotated, Any
@@ -31,8 +35,6 @@ def require_ai_user(request: Request) -> dict[str, Any]:
     acc = billing.account(uid)
     if acc.status in ("read_only", "suspended"):
         raise HTTPException(status_code=402, detail="Your plan is paused. Renew it to use the AI tools.")
-    if billing.balance(uid) <= 0:
-        raise HTTPException(status_code=402, detail="You're out of AI credits. Top up or upgrade to keep going.")
     return payload
 
 

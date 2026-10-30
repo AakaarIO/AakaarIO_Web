@@ -34,6 +34,8 @@ import {
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { Menu, DropdownLabel, cx } from './ui';
 import styles from './studio.module.css';
+import CreditsPill from '@/components/credits/CreditsPill';
+import pill from '@/components/credits/CreditsPill.module.css';
 import { useEditorActions } from './actions';
 import { FRAMES } from '../../_lib/insert';
 
@@ -158,6 +160,7 @@ export function TopBar() {
       )}
 
       <div className="flex-1 min-w-2" />
+      <CreditsPill className={pill.compact} />
 
       {a.presence.peers.length > 0 && (
         <div className="flex items-center mr-2 -space-x-2" title={a.presence.peers.map((p) => p.name).join(', ')}>

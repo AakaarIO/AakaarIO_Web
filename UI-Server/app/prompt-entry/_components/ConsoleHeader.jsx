@@ -23,6 +23,7 @@ import BrandWordmark from './BrandWordmark';
 import { CRM_PATH, WARP_KEY } from '@/lib/orion';
 import OrionWarp, { WARP_MS } from './OrionWarp';
 import styles from '../prompt-entry.module.css';
+import CreditsPill from '@/components/credits/CreditsPill';
 // motionBase, not motion: this header is on every page, so it stays GSAP-free
 // and the indicator / entrance / menu animate with CSS.
 import { prefersReducedMotion, trackGlass, useIsoLayoutEffect } from './motionBase';
@@ -179,6 +180,7 @@ export default function ConsoleHeader({ showNav = true }) {
       </div>
 
       <div className={styles.actions} data-capsule>
+        {isLoggedIn && <CreditsPill />}
         {isLoggedIn ? (
           <div className={styles.dropdownWrap}>
             <button

@@ -24,6 +24,7 @@ from app.models import engine
 from app.models.pipeline import GenerationTask
 from app.services.audit_service import audit
 from app.core.ai_guard import AIUser
+from app.ace.guard import metered
 from app.core.deps import CurrentUser
 
 from . import agentsAPI
@@ -32,6 +33,7 @@ log = logging.getLogger("aakaario.api.agents")
 
 
 @agentsAPI.post("/blueprint")
+@metered("agents.blueprint", prompt=lambda kw: kw["body"].requirement, project=lambda kw: kw["body"].project_id and str(kw["body"].project_id))
 async def generate_blueprint(body: BlueprintRequest, user: AIUser):
     """Agent 1 on its own — natural language in, validated blueprint out."""
     project_id = str(body.project_id) if body.project_id else str(uuid4())
@@ -65,6 +67,7 @@ async def generate_blueprint(body: BlueprintRequest, user: AIUser):
 
 
 @agentsAPI.post("/pipeline")
+@metered("agents.pipeline", prompt=lambda kw: kw["body"].requirement, project=lambda kw: kw["body"].project_id and str(kw["body"].project_id))
 async def run_pipeline(body: PipelineRequest, user: AIUser):
     """Agent 0 — decompose, run Blueprint with review/retry, then 2 and 3 in parallel."""
     try:

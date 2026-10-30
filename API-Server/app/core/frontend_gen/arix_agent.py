@@ -27,6 +27,8 @@ import httpx
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_tools import tools_prompt, clean_actions
 from app.core.llm.prompt_cache import with_provider_cache
+from app.ace import adapters as ace_adapters  # usage metering (app/ace)
+from app.ace.models import now as _ace_now
 from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
@@ -269,12 +271,16 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
         "X-Title": "AakaarIO Canvas - Arix",
     }
 
+    started = _ace_now()
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
             res = await client.post(OPENROUTER_URL, json=payload, headers=headers)
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", json.dumps(messages)[:200000], response=res, started_at=started)
     except httpx.TimeoutException as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", "", error=exc, started_at=started)
         raise ArixError("That took too long — try a smaller change, or ask again in a moment.") from exc
     except httpx.HTTPError as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", "", error=exc, started_at=started)
         log.warning("Arix: OpenRouter unreachable: %s", exc)
         raise ArixError("I can't reach my model right now — check the API server's internet connection.") from exc
 

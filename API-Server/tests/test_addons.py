@@ -61,6 +61,7 @@ def c(tmp_path, monkeypatch):
     engine = create_engine(f"sqlite:///{tmp_path / 'a.db'}", connect_args={"check_same_thread": False})
     SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(service, "engine", engine)
+    monkeypatch.setenv("TOPUP_CHECKOUT_ENABLED", "true")  # top-up sales are off by default (ACE); these tests buy them
     monkeypatch.delenv("SALES_EMAIL", raising=False)
     monkeypatch.setenv("RAZORPAY_KEY_ID", "rzp_test_key")
     monkeypatch.setenv("RAZORPAY_KEY_SECRET", SECRET)

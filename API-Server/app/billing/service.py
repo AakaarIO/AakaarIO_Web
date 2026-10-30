@@ -45,10 +45,16 @@ def account(user_id: str) -> BillingAccount:
         acc = s.get(BillingAccount, user_id)
         if acc:
             return _lapse(s, acc)
+    from app.ace import wallet as ace_wallet
+
+    ace_wallet.ensure_wallet(user_id)
+    with session() as s:
         acc = BillingAccount(user_id=user_id, plan_id="start", price_book_version=pb.VERSION)
-        s.add(acc)
-        s.add(CreditEvent(user_id=user_id, kind="grant", credits=pb.PLANS["start"]["credits"]["amount"], plan_id="start", note="Start: one-time trial credits"))
         try:
+            s.add(acc)
+            s.flush()  # a concurrent first request loses here, before any credit moves
+            ace_wallet.grant(s, user_id, pb.PLANS["start"]["credits"]["amount"], idempotency_key=f"trial:{user_id}",
+                             source="trial", note="Start: one-time trial credits", plan_id="start")
             s.commit()
             return acc
         except IntegrityError:
@@ -122,9 +128,10 @@ def can(user_id: str, feature: str) -> bool:
 
 # ── the append-only credit ledger ─────────────────────────────────────────
 def balance(user_id: str) -> int:
-    with session() as s:
-        total = s.exec(select(func.coalesce(func.sum(CreditEvent.credits), 0)).where(CreditEvent.user_id == user_id, CreditEvent.kind != "estimate")).one()
-    return int(total or 0)
+    """Available credits (ACE wallet; reserved credits are not spendable)."""
+    from app.ace import wallet as ace_wallet
+
+    return int(ace_wallet.run(ace_wallet.balance, user_id)["available"])
 
 
 def record_estimate(user_id: str, task_id: str, low: int, high: int) -> CreditEvent:
@@ -140,36 +147,31 @@ def record_estimate(user_id: str, task_id: str, low: int, high: int) -> CreditEv
 
 
 def record_usage(user_id: str, task_id: str | None, credits: int, model_mix: dict | None = None, cost_inr: float | None = None) -> CreditEvent:
-    """Actual credits used by a finished task. Never goes below zero, and charges a
-    task once: a repeated report for the same task_id returns the first charge.
-    The balance check and the deduction happen under the user's lock, in one
-    transaction, so concurrent tasks can't both spend the last credits."""
+    """Legacy direct debit (kept for existing callers): AI tasks settle through
+    ACE (app/ace/engine.py) instead. Atomic — never below zero — and charges a
+    task once: a repeated report for the same task_id returns the first charge."""
     if credits <= 0:
         raise BillingError("BAD_USAGE", "Usage must be a positive number of credits.")
+    from uuid import uuid4
+
+    from app.ace import wallet as ace_wallet
+    from app.ace.errors import InsufficientCredits
+
     acc = account(user_id)
-    with session() as s:
-        lock_user(s, user_id)
-        if task_id:
-            done = s.exec(select(CreditEvent).where(CreditEvent.user_id == user_id, CreditEvent.kind == "usage", CreditEvent.task_id == task_id)).first()
-            if done:
-                s.expunge(done)  # keep it readable after the rollback releases the lock
-                s.rollback()
-                return done
-        have = s.exec(select(func.coalesce(func.sum(CreditEvent.credits), 0)).where(CreditEvent.user_id == user_id, CreditEvent.kind != "estimate")).one()
-        if int(have or 0) < credits:
-            s.rollback()
-            raise BillingError("NO_CREDITS", "Not enough credits for this task.", 402)
-        ev = CreditEvent(user_id=user_id, kind="usage", credits=-credits, task_id=task_id, model_mix=model_mix, cost_inr=cost_inr, plan_id=acc.plan_id)
-        s.add(ev)
-        s.commit()
-        s.refresh(ev)
-        return ev
+    key = f"usage:{user_id}:{task_id}" if task_id else f"usage:{uuid4().hex}"
+    try:
+        return ace_wallet.run(lambda s: ace_wallet.apply(
+            s, user_id, ace_wallet.USAGE, ace_wallet.Move(available=-credits, consumed=credits), idempotency_key=key,
+            task_id=task_id, plan_id=acc.plan_id, model_mix=model_mix, cost_inr=cost_inr))
+    except InsufficientCredits:
+        raise BillingError("NO_CREDITS", "Not enough credits for this task.", 402) from None
 
 
 def ledger(user_id: str, limit: int = 50) -> list[dict]:
     with session() as s:
         rows = s.exec(select(CreditEvent).where(CreditEvent.user_id == user_id).order_by(CreditEvent.id.desc()).limit(limit)).all()
-    return [{"kind": r.kind, "credits": r.credits, "task_id": r.task_id, "estimate": [r.estimate_min, r.estimate_max] if r.kind == "estimate" else None,
+    return [{"kind": r.kind, "credits": r.credits, "reserved_delta": r.reserved_delta, "balance_after": r.balance_after,
+             "task_id": r.task_id, "estimate": [r.estimate_min, r.estimate_max] if r.kind == "estimate" else None,
              "plan": r.plan_id, "note": r.note, "at": r.at.isoformat()} for r in rows]
 
 

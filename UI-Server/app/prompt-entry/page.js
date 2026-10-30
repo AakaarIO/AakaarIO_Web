@@ -28,6 +28,7 @@ import { loadProject, saveProject, startProject } from '@/lib/project';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import styles from './prompt-entry.module.css';
 import ConsoleHeader from './_components/ConsoleHeader';
+import EstimateChip from '@/components/credits/EstimateChip';
 import ConsoleFooter from './_components/ConsoleFooter';
 import BlueprintPanel from './_components/BlueprintPanel';
 import { featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
@@ -580,6 +581,7 @@ export default function PromptEntry() {
                     </div>
                   </div>
                   <div className={styles.toolGroup}>
+                    {hasPrompt && <EstimateChip action="blueprint.generate" prompt={prompt} />}
                     <span className={styles.count} aria-label={`${len} of 4000 characters`}>
                       {len}/4000
                     </span>

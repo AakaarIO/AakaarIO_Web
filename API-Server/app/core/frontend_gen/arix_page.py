@@ -31,6 +31,8 @@ import httpx
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_agent import OPENROUTER_URL, ArixError, _extract_json
 from app.core.llm.prompt_cache import with_provider_cache
+from app.ace import adapters as ace_adapters  # usage metering (app/ace)
+from app.ace.models import now as _ace_now
 from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
@@ -71,12 +73,16 @@ async def _chat(messages: list[dict], *, max_tokens: int, web: bool = False) -> 
         "HTTP-Referer": "https://aakaar.io",
         "X-Title": "AakaarIO Canvas - Arix",
     }
+    started = _ace_now()
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             res = await client.post(OPENROUTER_URL, json=payload, headers=headers)
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", json.dumps(messages)[:200000], response=res, started_at=started)
     except httpx.TimeoutException as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", "", error=exc, started_at=started)
         raise ArixError("That took too long — please try again in a moment.") from exc
     except httpx.HTTPError as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", "", error=exc, started_at=started)
         raise ArixError("I can't reach my model right now — check the API server's internet connection.") from exc
     if res.status_code == 429:
         raise ArixError("I'm being rate-limited on the free model — give me a few seconds and ask again.")

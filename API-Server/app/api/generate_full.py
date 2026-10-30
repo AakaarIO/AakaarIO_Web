@@ -15,9 +15,11 @@ from app.core.backend_gen.backend_code_parser import parse_backend_files, valida
 from app.forms.design import FullGenRequest
 from app.api import generateFullAPI
 from app.core.ai_guard import AIUser
+from app.ace.guard import metered
 
 
 @generateFullAPI.post("/generate-full")
+@metered("generate_full", prompt=lambda kw: kw["body"].description)
 async def generate_full(body: FullGenRequest, user: AIUser):
     """
     Calls Gemini twice:

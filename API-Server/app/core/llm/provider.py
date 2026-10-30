@@ -17,6 +17,9 @@ from app.core.config import GEMINI_API_KEY
 from app.core.llm.prompt_cache import prompt_cache, split_static_prefix
 from app.utils.prompt_safety import apply_output_guardrail, ensure_user_request_wrapped
 
+from app.ace import adapters as ace_adapters  # noqa: E402 - usage metering (app/ace)
+from app.ace.models import now as _ace_now  # noqa: E402
+
 log = logging.getLogger("aakaario.llm")
 
 
@@ -281,15 +284,21 @@ class LLMProviderInterface:
         cache_fallback_used = False
 
         for attempt in range(MAX_RETRIES):
+            started = _ace_now()
             try:
                 response = await client.aio.models.generate_content(
                     model=model,
                     contents=contents,
                     config=self._config(temperature, sys_inst, cache_name),
                 )
-                text = apply_output_guardrail(str(response.text or ""))
+                raw = str(response.text or "")
+                text = apply_output_guardrail(raw)
                 output_tokens = estimate_tokens(text)
                 cached_tokens = self._cached_tokens(response)
+                # ACE: the provider's own usage report (estimates only when it has none).
+                fresh, cached, out, source = ace_adapters.gemini_usage(getattr(response, "usage_metadata", None), prompt, raw)
+                ace_adapters.report_success("google", model, agent, fresh, cached, out, source,
+                                            request_id=getattr(response, "response_id", None), started_at=started)
                 cost_tracker.record(
                     agent=agent, model=model,
                     input_tokens=input_tokens, output_tokens=output_tokens,
@@ -302,6 +311,7 @@ class LLMProviderInterface:
                 )
             except Exception as e:  # noqa: BLE001 - we classify then re-raise
                 last_err = e
+                ace_adapters.report_failure("google", model, agent, e, started_at=started)
                 if cache_name and not cache_fallback_used and _is_cache_error(e):
                     prompt_cache.drop_name(cache_name)
                     contents, sys_inst, cache_name = prompt, system_instruction, None
@@ -361,8 +371,12 @@ class LLMProviderInterface:
 
         carry = ""
         emitted: list[str] = []
+        last_meta = None
+        started = _ace_now()
+        failure: BaseException | None = None
         try:
             async for chunk in chunks:
+                last_meta = getattr(chunk, "usage_metadata", None) or last_meta
                 piece = getattr(chunk, "text", None) or ""
                 if not piece:
                     continue
@@ -379,12 +393,21 @@ class LLMProviderInterface:
             if tail:
                 emitted.append(tail)
                 yield tail
+        except BaseException as e:  # noqa: BLE001 - recorded, then re-raised
+            failure = e
+            raise
         finally:
             text = "".join(emitted)
             cost_tracker.record(
                 agent=agent, model=model,
                 input_tokens=input_tokens, output_tokens=estimate_tokens(text),
             )
+            # ACE: a stream the client abandoned still consumed what was generated.
+            if failure is not None and not text and not isinstance(failure, GeneratorExit):
+                ace_adapters.report_failure("google", model, agent, failure, started_at=started)
+            else:
+                fresh, cached, out, source = ace_adapters.gemini_usage(last_meta, prompt, text + carry)
+                ace_adapters.report_success("google", model, agent, fresh, cached, out, source, started_at=started)
 
     async def complete_json(
         self,
