@@ -83,6 +83,7 @@ export default function BlueprintPanel({
   blueprint,
   onOpenCanvas,
   onViewPlan,
+  spotlight = false,
 }) {
   const bodyRef = useRef(null);
   const stackRef = useRef(null);
@@ -248,7 +249,12 @@ export default function BlueprintPanel({
             </section>
 
             {/* 2. Discovery → analysis → plan */}
-            <DiscoveryChat session={blueprint} disabled={loading} onViewPlan={onViewPlan} />
+            {spotlight && (
+              <p className={styles.nextBanner} data-bp-block role="status">
+                Your prompt was received. Answer the follow-up below to continue.
+              </p>
+            )}
+            <DiscoveryChat session={blueprint} disabled={loading} onViewPlan={onViewPlan} spotlight={spotlight} />
 
             {/* 3. Overview */}
             <section className={styles.planBlock} aria-labelledby="bp-overview" data-bp-block>

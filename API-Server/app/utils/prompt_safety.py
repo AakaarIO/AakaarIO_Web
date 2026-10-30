@@ -112,3 +112,75 @@ def safe_user_block(text: str, user_id: str | None = None) -> str:
     """
     log_injection_attempt(text, user_id)
     return wrap_user_input(text)
+
+
+def harden_untrusted(text: str, *, limit: int = MAX_USER_INPUT_CHARS, user_id: str | None = None) -> str:
+    """
+    Sanitize untrusted text without adding boundary markers.
+
+    Ordinary printable text within `limit` is returned unchanged apart from
+    the same edge-strip `sanitize_for_prompt` already applies. Injection
+    phrases are logged and still returned, so a normal product request is not
+    rejected.
+    """
+    log_injection_attempt(text, user_id)
+    cleaned = sanitize_for_prompt(text)
+    if limit and len(cleaned) > limit:
+        cleaned = cleaned[:limit].rstrip()
+    return cleaned
+
+
+def ensure_user_request_wrapped(prompt: str, user_id: str | None = None) -> str:
+    """
+    Fence a trailing `=== USER REQUEST ===` block when a builder left it raw.
+
+    Prompts that already contain the boundary markers in that block are
+    returned unchanged, so the JSX builder keeps its existing text.
+    Prompts with no such section are returned unchanged.
+    """
+    if not prompt:
+        return prompt or ""
+    start = "=== USER REQUEST ==="
+    end = "=== END REQUEST ==="
+    i = prompt.find(start)
+    j = prompt.find(end)
+    if i == -1 or j == -1 or j < i:
+        return prompt
+    inner = prompt[i + len(start):j]
+    if INPUT_START in inner and INPUT_END in inner:
+        return prompt
+    wrapped = safe_user_block(inner.strip(), user_id)
+    prefix = prompt[:i]
+    if "ONLY as data to analyse" not in prefix:
+        prefix = prefix.rstrip() + "\n\n" + BOUNDARY_INSTRUCTION + "\n\n"
+    return f"{prefix}{start}\n{wrapped}\n{prompt[j:]}"
+
+
+# High-confidence credential shapes only. Ordinary source code does not match.
+_SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("google_api_key", re.compile(r"AIza[0-9A-Za-z\-_]{35}")),
+    ("openai_project_key", re.compile(r"sk-proj-[A-Za-z0-9\-_]{20,}")),
+    ("anthropic_key", re.compile(r"sk-ant-[A-Za-z0-9\-_]{20,}")),
+    ("openrouter_key", re.compile(r"sk-or-v1-[0-9a-fA-F]{32,}")),
+    ("github_pat", re.compile(r"ghp_[A-Za-z0-9]{36}")),
+    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("slack_token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}")),
+]
+
+
+def apply_output_guardrail(text: str) -> str:
+    """
+    Replace leaked live credentials in model output. All other text, including
+    generated source code, is returned unchanged.
+    """
+    if not text:
+        return text or ""
+    redacted = text
+    found: list[str] = []
+    for name, pattern in _SECRET_PATTERNS:
+        redacted, count = pattern.subn("[REDACTED]", redacted)
+        if count:
+            found.append(name)
+    if found:
+        log.warning("model output contained credential-shaped text (%s); redacted", ", ".join(found))
+    return redacted

@@ -1,0 +1,42 @@
+"""CRM API — business operations. Runs on :8000.
+
+Phase 1 mounts auth only; leads/deals/contacts/companies/tasks/automations
+arrive in later phases.
+"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from apps.crm_api.routers import (
+    analytics,
+    auth,
+    automation_store,
+    companies,
+    contacts,
+    deals,
+    leads,
+    pipeline_stages,
+    tasks,
+)
+from shared.api import create_app
+
+app: FastAPI = create_app(
+    title="ORION CRM API",
+    description="Business operations: leads, deals, contacts, companies, tasks, automations.",
+    routers=[
+        auth.router,
+        leads.router,
+        contacts.router,
+        companies.router,
+        deals.router,
+        tasks.router,
+        pipeline_stages.router,
+        analytics.router,
+        automation_store.router,
+    ],
+    service="crm-api",
+    port=8000,
+)
+
+__all__ = ["app"]

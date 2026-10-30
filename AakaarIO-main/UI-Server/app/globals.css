@@ -1,0 +1,2344 @@
+/* Aakaario — unified stylesheet.
+   The Google Fonts (Plus Jakarta Sans, Syne, Sora, Inter, JetBrains Mono) are
+   one <link> in app/layout.js, not @import here: an @import is only found
+   after this file downloads, which delays the fonts and the first paint. */
+
+/* Tailwind v4 — the product pages are Tailwind-based throughout. */
+@import "tailwindcss";
+
+/* ==========================================================================
+   PRODUCT APP — theme tokens, base layer, component styles
+   Ported from the React app (src/styles/globals.css).
+   ========================================================================== */
+
+@layer base {
+  :root {
+    /* Dark theme - default for Aakaar.io */
+    --background: 220 20% 4%;
+    --foreground: 210 20% 98%;
+
+    --card: 220 18% 8%;
+    --card-foreground: 210 20% 98%;
+
+    --popover: 220 18% 10%;
+    --popover-foreground: 210 20% 98%;
+
+    --primary: 190 100% 50%;
+    --primary-foreground: 220 20% 4%;
+
+    --secondary: 220 15% 15%;
+    --secondary-foreground: 210 20% 90%;
+
+    --muted: 220 15% 12%;
+    --muted-foreground: 215 15% 55%;
+
+    --accent: 190 100% 50%;
+    --accent-foreground: 210 20% 98%;
+
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 210 20% 98%;
+
+    --border: 220 15% 18%;
+    --input: 220 15% 20%;
+    --ring: 190 100% 50%;
+
+    --radius: 0.75rem;
+
+    /* Navbar background - NEW */
+    --navbar-bg: 220 20% 10%;
+    --navbar-bg-scrolled: 190 80% 25%;
+    --navbar-border: 190 100% 50%;
+    --navbar-shadow: 0 10px 40px hsl(190 100% 50% / 0.2);
+
+    /* Custom design tokens */
+    --glow-primary: 0 0 40px hsl(190 100% 50% / 0.3);
+    --glow-accent: 0 0 40px hsl(210 100% 50% / 0.25);
+    --gradient-primary: linear-gradient(135deg, hsl(190 100% 50%) 0%, hsl(220 80% 60%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(190 100% 50%) 0%, hsl(210 100% 50%) 100%);
+    --gradient-dark: linear-gradient(180deg, hsl(220 20% 6%) 0%, hsl(220 20% 2%) 100%);
+    --gradient-card: linear-gradient(135deg, hsl(220 18% 10% / 0.8) 0%, hsl(220 18% 6% / 0.9) 100%);
+    
+    /* Glass effect */
+    --glass-bg: hsl(220 18% 8% / 0.7);
+    --glass-border: hsl(220 15% 25% / 0.3);
+    
+    /* Shadows */
+    --shadow-sm: 0 2px 8px hsl(220 20% 0% / 0.4);
+    --shadow-md: 0 8px 24px hsl(220 20% 0% / 0.5);
+    --shadow-lg: 0 16px 48px hsl(220 20% 0% / 0.6);
+    --shadow-glow: 0 0 60px hsl(190 100% 50% / 0.15);
+
+    --sidebar-background: 220 18% 6%;
+    --sidebar-foreground: 210 20% 90%;
+    --sidebar-primary: 190 100% 50%;
+    --sidebar-primary-foreground: 220 20% 4%;
+    --sidebar-accent: 220 15% 15%;
+    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-border: 220 15% 18%;
+    --sidebar-ring: 190 100% 50%;
+  }
+
+  .light {
+    --background: 0 0% 98%;
+    --foreground: 220 20% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 20% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 20% 10%;
+    --primary: 190 90% 40%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 10% 92%;
+    --secondary-foreground: 220 20% 20%;
+    --muted: 220 10% 94%;
+    --muted-foreground: 220 10% 45%;
+    --accent: 280 60% 55%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 70% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 10% 88%;
+    --input: 220 10% 88%;
+    --ring: 190 90% 40%;
+
+    /* Navbar background light theme */
+    --navbar-bg: 260 70% 30%;
+    --navbar-bg-scrolled: 190 80% 85%;
+    --navbar-border: 190 90% 40%;
+    --navbar-shadow: 0 10px 40px hsl(190 90% 40% / 0.15);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 220 20% 20%;
+    --sidebar-primary: 190 90% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 220 10% 92%;
+    --sidebar-accent-foreground: 220 20% 20%;
+    --sidebar-border: 220 10% 88%;
+    --sidebar-ring: 190 90% 40%;
+
+    --glass-bg: hsl(0 0% 100% / 0.7);
+    --glass-border: hsl(220 10% 80% / 0.3);
+    --glow-primary: 0 0 40px hsl(190 90% 40% / 0.2);
+    --glow-accent: 0 0 40px hsl(280 60% 55% / 0.15);
+    --gradient-primary: linear-gradient(135deg, hsl(190 90% 40%) 0%, hsl(220 70% 50%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(280 60% 55%) 0%, hsl(320 70% 45%) 100%);
+    --shadow-sm: 0 2px 8px hsl(220 10% 50% / 0.1);
+    --shadow-md: 0 8px 24px hsl(220 10% 50% / 0.15);
+    --shadow-lg: 0 16px 48px hsl(220 10% 50% / 0.2);
+    --shadow-glow: 0 0 60px hsl(190 90% 40% / 0.1);
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    font-family: 'Inter', sans-serif;
+    @apply antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Sora', sans-serif;
+  }
+
+  /* Smooth scroll offset for fixed navbar */
+  :target {
+    scroll-margin-top: 100px;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: var(--gradient-primary);
+  }
+
+  .text-gradient-accent {
+    @apply bg-clip-text text-transparent;
+    background-image: var(--gradient-accent);
+  }
+
+  .bg-gradient-primary {
+    background-image: var(--gradient-primary);
+  }
+
+  .bg-gradient-accent {
+    background-image: var(--gradient-accent);
+  }
+
+  .bg-gradient-dark {
+    background-image: var(--gradient-dark);
+  }
+
+  .bg-gradient-card {
+    background-image: var(--gradient-card);
+  }
+
+  /* Navbar utilities */
+  .navbar-bg {
+    background-color: hsl(var(--navbar-bg));
+  }
+
+  .navbar-shadow {
+    box-shadow: var(--navbar-shadow);
+  }
+
+  .navbar-border {
+    border-color: hsl(var(--navbar-border) / 0.3);
+  }
+
+  .glass {
+    background: hsl(var(--card) / 0.6);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid hsl(var(--border) / 0.3);
+    box-shadow: 0 8px 32px hsl(var(--background) / 0.4), inset 0 1px 0 hsl(var(--foreground) / 0.05);
+  }
+
+  .glass-strong {
+    background: hsl(var(--card) / 0.75);
+    backdrop-filter: blur(24px) saturate(200%);
+    -webkit-backdrop-filter: blur(24px) saturate(200%);
+    border: 1px solid hsl(var(--border) / 0.4);
+    box-shadow: 0 8px 32px hsl(var(--background) / 0.5), inset 0 1px 0 hsl(var(--foreground) / 0.08);
+  }
+
+  .glass-subtle {
+    background: hsl(var(--card) / 0.4);
+    backdrop-filter: blur(12px) saturate(150%);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    border: 1px solid hsl(var(--border) / 0.2);
+  }
+
+  .glass-card {
+    background: linear-gradient(135deg, hsl(var(--card) / 0.7) 0%, hsl(var(--card) / 0.5) 100%);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid hsl(var(--border) / 0.3);
+    box-shadow: 0 8px 32px hsl(var(--background) / 0.4), 
+                inset 0 1px 0 hsl(var(--foreground) / 0.05),
+                inset 0 -1px 0 hsl(var(--background) / 0.2);
+  }
+
+  .glow-primary {
+    box-shadow: var(--glow-primary);
+  }
+
+  .glow-accent {
+    box-shadow: var(--glow-accent);
+  }
+
+  .shadow-glow {
+    box-shadow: var(--shadow-glow);
+  }
+
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-pulse-slow {
+    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-glow {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+
+  .animate-float-slow {
+    animation: floatSlow 8s ease-in-out infinite;
+  }
+
+  .animate-float-slower {
+    animation: floatSlower 12s ease-in-out infinite;
+  }
+
+  .animate-pulse-glow {
+    animation: pulseGlow 3s ease-in-out infinite;
+  }
+
+  .animate-gradient-shift {
+    animation: gradientShift 8s ease infinite;
+    background-size: 200% 200%;
+  }
+
+  .animate-spin-slow {
+    animation: spin 20s linear infinite;
+  }
+
+  /* Animated border glow effects */
+  .glow-border-primary {
+    position: relative;
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.5),
+                0 0 15px hsl(var(--primary) / 0.3),
+                0 0 30px hsl(var(--primary) / 0.15);
+    animation: borderGlowPrimary 2s ease-in-out infinite alternate;
+  }
+
+  .glow-border-accent {
+    position: relative;
+    box-shadow: 0 0 0 1px hsl(var(--accent) / 0.5),
+                0 0 15px hsl(var(--accent) / 0.3),
+                0 0 30px hsl(var(--accent) / 0.15);
+    animation: borderGlowAccent 2s ease-in-out infinite alternate;
+  }
+
+  .glow-border-animated {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .glow-border-animated::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: linear-gradient(90deg, 
+      hsl(var(--primary)), 
+      hsl(var(--accent)), 
+      hsl(var(--primary)));
+    background-size: 200% 100%;
+    border-radius: inherit;
+    z-index: -1;
+    animation: borderGradientShift 3s linear infinite;
+  }
+
+  .glow-border-animated::after {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    background: hsl(var(--card));
+    border-radius: inherit;
+    z-index: -1;
+  }
+
+  .active-glow {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.3),
+                0 0 20px hsl(var(--primary) / 0.4),
+                inset 0 0 20px hsl(var(--primary) / 0.1);
+    animation: activeGlow 1.5s ease-in-out infinite alternate;
+  }
+
+  .selection-ring {
+    box-shadow: 0 0 0 2px hsl(var(--ring)),
+                0 0 12px hsl(var(--ring) / 0.5),
+                0 0 24px hsl(var(--ring) / 0.2);
+    animation: selectionPulse 2s ease-in-out infinite;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  25% {
+    transform: translateY(-15px) translateX(10px);
+  }
+  50% {
+    transform: translateY(-25px) translateX(-5px);
+  }
+  75% {
+    transform: translateY(-10px) translateX(-10px);
+  }
+}
+
+@keyframes floatSlower {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1);
+  }
+  33% {
+    transform: translateY(-20px) translateX(15px) scale(1.05);
+  }
+  66% {
+    transform: translateY(-10px) translateX(-20px) scale(0.95);
+  }
+}
+
+@keyframes glow {
+  from {
+    box-shadow: 0 0 20px hsl(190 100% 50% / 0.2);
+  }
+  to {
+    box-shadow: 0 0 40px hsl(190 100% 50% / 0.4);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes borderGlowPrimary {
+  from {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.4),
+                0 0 10px hsl(var(--primary) / 0.2),
+                0 0 20px hsl(var(--primary) / 0.1);
+  }
+  to {
+    box-shadow: 0 0 0 1px hsl(var(--primary) / 0.6),
+                0 0 20px hsl(var(--primary) / 0.4),
+                0 0 40px hsl(var(--primary) / 0.2);
+  }
+}
+
+@keyframes borderGlowAccent {
+  from {
+    box-shadow: 0 0 0 1px hsl(var(--accent) / 0.4),
+                0 0 10px hsl(var(--accent) / 0.2),
+                0 0 20px hsl(var(--accent) / 0.1);
+  }
+  to {
+    box-shadow: 0 0 0 1px hsl(var(--accent) / 0.6),
+                0 0 20px hsl(var(--accent) / 0.4),
+                0 0 40px hsl(var(--accent) / 0.2);
+  }
+}
+
+@keyframes borderGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes activeGlow {
+  from {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.2),
+                0 0 15px hsl(var(--primary) / 0.3),
+                inset 0 0 15px hsl(var(--primary) / 0.05);
+  }
+  to {
+    box-shadow: 0 0 0 2px hsl(var(--primary) / 0.4),
+                0 0 25px hsl(var(--primary) / 0.5),
+                inset 0 0 25px hsl(var(--primary) / 0.1);
+  }
+}
+
+@keyframes selectionPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px hsl(var(--ring)),
+                0 0 8px hsl(var(--ring) / 0.4),
+                0 0 16px hsl(var(--ring) / 0.15);
+  }
+  50% {
+    box-shadow: 0 0 0 3px hsl(var(--ring)),
+                0 0 16px hsl(var(--ring) / 0.6),
+                0 0 32px hsl(var(--ring) / 0.25);
+  }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+/* Canvas cursor styles */
+.cursor-crosshair {
+  cursor: crosshair;
+}
+
+.cursor-move {
+  cursor: move;
+}
+
+/* Selection styles */
+::selection {
+  background: hsl(var(--primary) / 0.3);
+  color: hsl(var(--foreground));
+}
+
+/* Nav item glow effect */
+.nav-item-glow {
+  position: relative;
+}
+
+.nav-item-glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(circle at center, hsl(var(--primary) / 0.3) 0%, transparent 70%);
+}
+
+.nav-item-glow:hover::before {
+  opacity: 1;
+}
+
+/* Scale in animation for dropdowns */
+.animate-scale-in {
+  animation: scaleIn 0.2s ease-out forwards;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   LANDING PAGE — hand-written CSS from the Next.js marketing site.
+   Its global resets are scoped so they cannot reach the product pages.
+   ========================================================================== */
+
+/* box-sizing comes from Tailwind Preflight. The margin/padding reset is kept
+   but scoped, since the landing markup relies on it. */
+.landing-root *,
+.landing-root *::before,
+.landing-root *::after {
+  margin: 0;
+  padding: 0;
+}
+
+/* The landing route scrolls natively; GSAP ScrollSmoother eases it (see
+   hooks/useSmoothScroll.js). It needs real document scrolling, so the old
+   overflow lock is gone (the smoother's fixed wrapper clips overflow). */
+
+body {
+  font-family: 'Syne', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #09090b;
+}
+
+@keyframes ctaGradientFlow {
+  0% {
+    background-position: 0% 50%
+  }
+
+  50% {
+    background-position: 100% 50%
+  }
+
+  100% {
+    background-position: 0% 50%
+  }
+}
+
+@keyframes gradShift {
+  0% {
+    background-position: 0% 50%
+  }
+
+  50% {
+    background-position: 100% 50%
+  }
+
+  100% {
+    background-position: 0% 50%
+  }
+}
+
+@keyframes blink {
+
+  0%,
+  49% {
+    opacity: 1
+  }
+
+  50%,
+  100% {
+    opacity: 0
+  }
+}
+
+@keyframes floatUp {
+
+  0%,
+  100% {
+    transform: translateY(0)
+  }
+
+  50% {
+    transform: translateY(-10px)
+  }
+}
+
+@keyframes pulseGlow {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--c-main-rgb), 0.4)
+  }
+
+  50% {
+    box-shadow: 0 0 0 12px rgba(var(--c-main-rgb), 0)
+  }
+}
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-10px)
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0)
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.5)
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1)
+  }
+}
+
+@keyframes scaleInPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85)
+  }
+
+  70% {
+    transform: scale(1.02)
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1)
+  }
+}
+
+@keyframes galleryFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(15px)
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0)
+  }
+}
+
+@keyframes borderPulse {
+
+  0%,
+  100% {
+    border-color: rgba(var(--c-main-rgb), 0.2)
+  }
+
+  50% {
+    border-color: rgba(var(--c-main-rgb), 0.6)
+  }
+}
+
+@keyframes progressBar {
+  from {
+    background-position: 0% 50%
+  }
+
+  to {
+    background-position: 100% 50%
+  }
+}
+
+@keyframes orbFloat {
+
+  0%,
+  100% {
+    transform: scale(1) translateY(0)
+  }
+
+  50% {
+    transform: scale(1.06) translateY(-18px)
+  }
+}
+
+@keyframes navSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-14px)
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0)
+  }
+}
+
+@keyframes dotPing {
+  0% {
+    transform: scale(1);
+    opacity: 1
+  }
+
+  100% {
+    transform: scale(2.2);
+    opacity: 0
+  }
+}
+
+@keyframes marqueeScroll {
+  from {
+    transform: translateX(0)
+  }
+
+  to {
+    transform: translateX(-50%)
+  }
+}
+
+@keyframes marqueeScrollR {
+  from {
+    transform: translateX(-50%)
+  }
+
+  to {
+    transform: translateX(0)
+  }
+}
+
+@keyframes rippleAnim {
+  0% {
+    width: 0;
+    height: 0;
+    opacity: 0.5
+  }
+
+  100% {
+    width: 320px;
+    height: 320px;
+    opacity: 0
+  }
+}
+
+@keyframes modalOverlayIn {
+  from {
+    opacity: 0
+  }
+
+  to {
+    opacity: 1
+  }
+}
+
+@keyframes modalBoxIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(28px)
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0)
+  }
+}
+
+@keyframes widthGrow {
+  from {
+    width: 0
+  }
+
+  to {
+    width: 100%
+  }
+}
+
+@keyframes rotate360 {
+  from {
+    transform: scale(1) rotate(0deg)
+  }
+
+  to {
+    transform: scale(1) rotate(360deg)
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scanLine {
+  0% {
+    transform: translateY(-100%)
+  }
+
+  100% {
+    transform: translateY(1000%)
+  }
+}
+
+@keyframes shimmerSlide {
+  0% {
+    left: -100%
+  }
+
+  100% {
+    left: 200%
+  }
+}
+
+@keyframes mobileMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98)
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1)
+  }
+}
+
+@keyframes glitchMove1 {
+
+  0%,
+  100% {
+    clip-path: inset(0 0 90% 0);
+    transform: translate(-3px, 0)
+  }
+
+  20% {
+    clip-path: inset(30% 0 50% 0);
+    transform: translate(3px, 0)
+  }
+
+  40% {
+    clip-path: inset(70% 0 10% 0);
+    transform: translate(-2px, 0)
+  }
+
+  60% {
+    clip-path: inset(10% 0 80% 0);
+    transform: translate(2px, 0)
+  }
+
+  80% {
+    clip-path: inset(50% 0 30% 0);
+    transform: translate(-1px, 0)
+  }
+}
+
+@keyframes glitchMove2 {
+
+  0%,
+  100% {
+    clip-path: inset(80% 0 5% 0);
+    transform: translate(3px, 0)
+  }
+
+  25% {
+    clip-path: inset(20% 0 60% 0);
+    transform: translate(-3px, 0)
+  }
+
+  50% {
+    clip-path: inset(60% 0 20% 0);
+    transform: translate(2px, 0)
+  }
+
+  75% {
+    clip-path: inset(5% 0 85% 0);
+    transform: translate(-2px, 0)
+  }
+}
+
+.glitch-text {
+  position: relative;
+}
+
+.glitch-text::before,
+.glitch-text::after {
+  content: attr(data-text);
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: inherit;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.glitch-text:hover::before {
+  animation: glitchMove1 0.45s steps(1) infinite;
+  -webkit-text-fill-color: #ff4400;
+}
+
+.glitch-text:hover::after {
+  animation: glitchMove2 0.45s steps(1) infinite;
+  -webkit-text-fill-color: var(--c-light);
+}
+
+.orange-text {
+  background: linear-gradient(130deg, var(--c-main) 0%, var(--c-light) 50%, var(--c-dark) 100%);
+  background-size: 200% 200%;
+  animation: gradShift 4.5s ease infinite;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.cta-btn {
+  font-family: 'Syne', sans-serif;
+  background: var(--c-main);
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.5s;
+}
+
+.cta-btn:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 22px 55px rgba(var(--c-main-rgb), 0.42);
+}
+
+.outline-btn {
+  font-family: 'Syne', sans-serif;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: rgba(255, 255, 255, 0.8);
+  cursor: pointer;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  transition: border-color 0.35s, color 0.35s, transform 0.4s, background 0.35s;
+}
+
+.outline-btn:hover {
+  border-color: var(--c-main);
+  color: var(--c-main);
+  transform: translateY(-2px);
+  background: rgba(var(--c-main-rgb), 0.05);
+}
+
+.light-card {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 24px;
+  transition: box-shadow 0.6s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.light-card:hover {
+  box-shadow: 0 32px 72px rgba(var(--c-main-rgb), 0.1), 0 0 0 1px rgba(var(--c-main-rgb), 0.1);
+  transform: translateY(-6px);
+}
+
+.cap-card:hover .cap-icon-wrapper {
+  transform: translateY(-6px) scale(1.05);
+  filter: drop-shadow(0 8px 16px rgba(var(--c-main-rgb), 0.3));
+}
+
+.cap-icon-wrapper {
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s;
+}
+
+a {
+  font-family: 'Syne', sans-serif;
+  cursor: pointer;
+}
+
+a:hover {
+  color: var(--c-main) !important;
+}
+
+button {
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+/* Gallery Card Hover Effects */
+.gallery-card .overlay {
+  opacity: 0;
+  background: rgba(0, 0, 0, 0.1);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition: all 0.4s ease;
+}
+
+.gallery-card:hover .overlay {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.gallery-card .view-btn-container {
+  opacity: 0;
+  transform: translateY(15px) scale(0.9);
+  transition: all 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.gallery-card:hover .view-btn-container {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: 0.05s;
+}
+
+.float-anim {
+  animation: floatUp 6s ease-in-out infinite;
+}
+
+.orb-float {
+  animation: orbFloat 8s ease-in-out infinite;
+}
+
+.hero-entrance {
+  animation: scaleInPop 1s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.cta-btn {
+  background: var(--c-main);
+  color: white;
+}
+
+.outline-btn {
+  border: 1px solid var(--c-main);
+  color: var(--c-main);
+}
+
+/* ── Hero prompt box: glass + gloss (reference-matched) ── */
+.hero-prompt-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  display: block;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: 'Syne', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 1.5;
+  caret-color: var(--c-main);
+}
+
+.hero-prompt-input::placeholder {
+  color: rgba(255, 255, 255, 0.42);
+  font-weight: 400;
+}
+
+.hero-prompt-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: transparent;
+  border: none;
+  padding: 6px 2px;
+  cursor: pointer;
+  font-family: 'Syne', sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: nowrap;
+  transition: color 0.25s ease;
+}
+
+.hero-prompt-action:hover {
+  color: #fff;
+}
+
+.hero-prompt-action svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: opacity 0.25s ease;
+}
+
+.hero-prompt-action:hover svg {
+  opacity: 1;
+}
+
+.hero-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.88);
+  transition: color 0.22s ease, background 0.22s ease, transform 0.22s ease;
+}
+
+.hero-mic-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  transform: scale(1.06);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   HERO REDESIGN — "premium AI infrastructure" reference
+   Planet backdrop, floating nav, prompt builder v2, trusted logos,
+   product preview dashboard. All static/CSS-driven — no rAF, no JS
+   animation loops added here (the page already has plenty; see the
+   lag conversation this section was built to not make worse).
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --hero-bg: #05080D;
+  --hero-surface: #0B1016;
+  --hero-surface-2: #111820;
+  --hero-glass: rgba(255, 255, 255, 0.045);
+  --hero-border: rgba(255, 255, 255, 0.10);
+  --hero-text: #F5F7FA;
+  --hero-text-secondary: #8D98A5;
+  --hero-text-muted: #5D6875;
+  --hero-orange: var(--c-main);
+  --hero-orange-light: var(--c-light);
+  --hero-blue: #8DB7D9;
+  --hero-green: #36D98B;
+}
+
+/* ── Floating nav ── */
+/* Same gradient-ring technique as .prompt-v2--lit: warm amber at the
+   top-left easing to near-neutral at the bottom-right. A flat border can't
+   do that, so it's a masked gradient pseudo-element instead of `border`. */
+.floating-nav {
+  position: relative;
+  /* Shared "frosted glass" recipe with the hero prompt box (.prompt-v2--lit):
+     a faint top-lit sheen over a translucent slate fill, heavy blur, and a
+     soft neutral rim that only warms toward the bottom-right. */
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(18, 22, 28, 0.42);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid transparent;
+  box-shadow:
+    0 14px 44px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.floating-nav::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 38%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(var(--c-main-rgb), 0.32) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.floating-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--hero-text-secondary);
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.floating-nav-link:hover,
+.floating-nav-link:focus-visible,
+.floating-nav-link.is-active { color: var(--hero-text); }
+.floating-nav-link:focus-visible { outline: none; box-shadow: 0 0 0 1.5px rgba(var(--c-main-rgb), 0.55); }
+/* the section on screen: a small glowing dot under its link */
+.floating-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--hero-orange);
+  box-shadow: 0 0 8px rgba(var(--c-main-rgb), 0.9);
+  transform: scale(0);
+  transition: transform 0.35s cubic-bezier(.34,1.56,.64,1);
+}
+.floating-nav-link.is-active::after { transform: scale(1); }
+.floating-nav-chev { opacity: 0.75; transition: transform 0.3s cubic-bezier(.22,1,.36,1); }
+.floating-nav-link:hover .floating-nav-chev { transform: rotate(180deg); }
+
+/* once the page scrolls, the glass tightens and darkens over busy sections */
+.floating-nav {
+  max-width: 660px;
+  transition: max-width 0.5s cubic-bezier(.22,1,.36,1), background-color 0.4s ease, box-shadow 0.4s ease;
+}
+.floating-nav--scrolled {
+  max-width: 620px;
+  background-color: rgba(10, 13, 18, 0.8);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(var(--c-main-rgb), 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.nav-logo-mark { display: inline-flex; transition: transform 0.5s cubic-bezier(.34,1.56,.64,1); }
+.nav-logo:hover .nav-logo-mark { transform: rotate(-8deg) scale(1.08); }
+
+.nav-signin {
+  position: relative;
+  font-size: 11.5px;
+  color: var(--hero-text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(.22,1,.36,1);
+}
+.nav-signin:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(var(--c-main-rgb), 0.45);
+  transform: translateY(-1px);
+}
+.nav-signin:focus-visible,
+.nav-cta:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(var(--c-main-rgb), 0.6); }
+
+/* Get Started: the arrow leans forward and a light sweeps across, once per hover */
+.nav-cta { position: relative; overflow: hidden; }
+.nav-cta::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-20deg);
+  pointer-events: none;
+}
+.nav-cta:hover::after { animation: navCtaShine 0.8s ease forwards; }
+.nav-cta-arrow { transition: transform 0.3s cubic-bezier(.34,1.56,.64,1); }
+.nav-cta:hover .nav-cta-arrow { transform: translateX(3px); }
+@keyframes navCtaShine { to { left: 120%; } }
+
+/* mobile: three bars that fold into an X */
+.nav-burger {
+  position: relative;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+.nav-burger span {
+  position: absolute;
+  left: 10px;
+  width: 14px;
+  height: 1.8px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  transition: transform 0.35s cubic-bezier(.22,1,.36,1), opacity 0.2s ease, top 0.35s cubic-bezier(.22,1,.36,1);
+}
+.nav-burger span:nth-child(1) { top: 11.5px; }
+.nav-burger span:nth-child(2) { top: 16.1px; }
+.nav-burger span:nth-child(3) { top: 20.7px; }
+.nav-burger.is-open span:nth-child(1) { top: 16.1px; transform: rotate(45deg); }
+.nav-burger.is-open span:nth-child(2) { opacity: 0; transform: scaleX(0.3); }
+.nav-burger.is-open span:nth-child(3) { top: 16.1px; transform: rotate(-45deg); }
+
+.nav-mobile-menu {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 16px;
+  right: 16px;
+  background: rgba(15, 21, 28, 0.97);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 10px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+  transform-origin: 50% 0;
+  animation: mobileMenuIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.nav-mobile-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 14px 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--hero-text-secondary);
+  font-size: 15px;
+  font-family: inherit;
+  cursor: pointer;
+  animation: navItemIn 0.4s cubic-bezier(.22,1,.36,1) both;
+}
+.nav-mobile-link svg { opacity: 0.45; transition: transform 0.25s ease; }
+.nav-mobile-link:active svg { transform: translateX(3px); }
+.nav-mobile-link.is-active { color: var(--hero-text); }
+.nav-mobile-link.is-active svg { color: var(--hero-orange); opacity: 1; }
+.nav-mobile-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  animation: navItemIn 0.4s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes navItemIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-nav,
+  .floating-nav-link::after,
+  .nav-burger span { transition: none; }
+  .nav-cta:hover::after,
+  .nav-mobile-menu,
+  .nav-mobile-link,
+  .nav-mobile-actions { animation: none; }
+}
+
+/* ── Prompt builder v2 ── */
+.prompt-v2 {
+  background: rgba(18, 25, 32, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 30px 70px -20px rgba(var(--c-main-rgb), 0.10);
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, transform 0.35s cubic-bezier(.22,1,.36,1);
+  transform: scale(1);
+  transform-origin: center;
+}
+/* "Pop out" on focus — the box lifts and enlarges slightly the moment you
+   click in to type, paired with the background blur below. */
+.prompt-v2:focus-within {
+  border-color: rgba(var(--c-main-rgb), 0.4);
+  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.45), 0 30px 80px -16px rgba(var(--c-main-rgb), 0.22);
+  transform: scale(1.025);
+}
+
+/* "User request" hand-off: the box lights up orange and its own contents
+   sink into a blur beneath the request card. */
+.prompt-v2[data-handoff] {
+  border-color: var(--c-main);
+  box-shadow:
+    0 0 0 5px rgba(var(--c-main-rgb), 0.08),
+    0 0 42px -4px rgba(var(--c-main-rgb), 0.5),
+    0 26px 70px rgba(0, 0, 0, 0.45);
+  transform: scale(1.025);
+}
+.prompt-v2--lit[data-handoff]::before {
+  opacity: 0;
+}
+.prompt-v2[data-handoff] > :not([data-ho='card']) {
+  filter: blur(7px);
+  opacity: 0.4;
+  pointer-events: none;
+  transition: filter 0.5s ease, opacity 0.5s ease;
+}
+
+.prompt-v2-input {
+  width: 100%;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  color: var(--hero-text);
+  font-family: inherit;
+  line-height: 1.5;
+  caret-color: var(--hero-orange);
+}
+.prompt-v2-input::placeholder { color: var(--hero-text-muted); }
+
+.prompt-v2-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.prompt-v2-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.10); border-color: rgba(255, 255, 255, 0.22); transform: translateY(-1px); }
+
+/* Soft pastel-orange pill with dark ink, as in the reference — lighter than
+   the brand orange so it glows against the dark glass. Follows the theme. */
+.prompt-v2-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  background: linear-gradient(180deg, var(--c-light) 0%, var(--c-soft) 100%);
+  color: #1A0F06;
+  border: none;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(.22,1,.36,1), box-shadow 0.25s ease, filter 0.25s ease;
+  box-shadow:
+    0 8px 26px rgba(var(--c-main-rgb), 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.prompt-v2-cta:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 12px 34px rgba(var(--c-main-rgb), 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+/* ── Headline gradient (static — no shifting animation) ── */
+.hero-title-gradient {
+  background: linear-gradient(90deg, var(--hero-orange) 0%, var(--hero-orange-light) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Trusted-by logo row ── */
+/* These sit over the earth's city lights, so the old muted-slate at 75%
+   opacity disappeared into the artwork. Near-white with a drop shadow reads
+   cleanly against both the dark sky and the lit ground. */
+.trusted-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.88);
+  opacity: 1;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.75);
+  transition: color 0.25s ease, filter 0.25s ease;
+  white-space: nowrap;
+}
+.trusted-logo svg {
+  filter: drop-shadow(0 1px 8px rgba(0, 0, 0, 0.85));
+}
+.trusted-logo:hover { color: #fff; }
+.trusted-logo:hover svg { filter: drop-shadow(0 1px 10px rgba(0, 0, 0, 0.9)); }
+
+/* ── Product preview dashboard ── */
+.product-preview-card {
+  background: var(--hero-surface);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.55);
+}
+
+.pp-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--hero-text-secondary);
+  border-radius: 10px;
+  cursor: default;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.pp-sidebar-item:hover { background: rgba(255, 255, 255, 0.04); color: var(--hero-text); }
+.pp-sidebar-item.active {
+  background: rgba(var(--c-main-rgb), 0.12);
+  color: var(--hero-orange-light);
+  border: 1px solid rgba(var(--c-main-rgb), 0.25);
+}
+
+.pp-workflow-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+.pp-workflow-card:hover {
+  border-color: rgba(var(--c-main-rgb), 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  transform: translateY(-2px);
+}
+
+.pp-tab {
+  color: var(--hero-text-muted);
+  border-bottom: 2px solid transparent;
+  padding-bottom: 8px;
+  cursor: default;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.pp-tab.active { color: var(--hero-text); border-color: var(--hero-orange); }
+
+.pp-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hero-green);
+  background: rgba(54, 217, 139, 0.12);
+  border: 1px solid rgba(54, 217, 139, 0.3);
+  border-radius: 999px;
+}
+.pp-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hero-green);
+  box-shadow: 0 0 6px rgba(54, 217, 139, 0.8);
+}
+
+/* Prompt panel, reference-matched: orange-lit rim with an outer bloom, and
+   circular icon buttons with a visible ring (the live version had a faint
+   white border and rounded squares). */
+/* Gradient rim: warm amber at the top-left easing to near-neutral at the
+   bottom-right, which is what the reference shows — a flat single-colour
+   border can't do that. Drawn as a 1px ring by masking a gradient-filled
+   pseudo-element against its own content box, so the border itself carries
+   the gradient rather than the panel edge. */
+.prompt-v2--lit {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.025) 100%),
+    rgba(18, 22, 28, 0.42);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid transparent;
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+.prompt-v2--lit::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(255, 255, 255, 0.13) 38%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(var(--c-main-rgb), 0.32) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.prompt-v2--lit:focus-within {
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.55),
+    0 0 40px rgba(var(--c-main-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.prompt-v2--lit:focus-within::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.40) 0%,
+    rgba(255, 255, 255, 0.18) 38%,
+    rgba(255, 255, 255, 0.10) 68%,
+    rgba(var(--c-main-rgb), 0.55) 100%
+  );
+}
+.prompt-v2--lit .prompt-v2-input::placeholder {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Typing focus: the earth plate blurs behind the prompt box the moment you
+   click into it, so the box visually "pops" forward. Pure CSS via :has() —
+   no JS state, no re-render on every keystroke. */
+.hero-bg-plate {
+  transition: filter 0.45s ease, transform 0.45s ease;
+}
+#top:has(.prompt-v2-input:focus) .hero-bg-plate {
+  filter: blur(14px) brightness(0.82);
+  transform: scale(1.06);
+}
+
+/* Everything below the prompt box — the trusted-by row and the dashboard
+   preview — recedes with it: blurred and dimmed so the focused box reads as
+   the one sharp thing on the page, not just popped over a still-crisp
+   backdrop. */
+.hero-focus-fade {
+  transition: filter 0.45s ease, opacity 0.45s ease;
+}
+#top:has(.prompt-v2-input:focus) .hero-focus-fade {
+  filter: blur(6px) hue-rotate(var(--c-hue-shift, 0deg));
+  opacity: 0.55;
+}
+
+/* ── Liquid glass nav: distortion sheen, GSAP-driven pill and cursor sheen ── */
+
+/* Static distortion layer. Never continuously re-animated from JS (the
+   ripple only retunes the SVG filter's own baseFrequency, which the browser
+   re-rasterizes on its own schedule) — so this costs one paint, not a loop. */
+.liquid-nav-distort {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 176, 100, 0.07) 30%,
+    transparent 55%,
+    rgba(255, 255, 255, 0.05) 78%,
+    transparent 100%
+  );
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Cursor-tracking specular highlight (GSAP quickTo drives x/y). */
+.liquid-nav-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 180px;
+  height: 180px;
+  margin-left: -90px;
+  margin-top: -90px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0%, rgba(255, 170, 100, 0.10) 45%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  will-change: transform, opacity;
+}
+
+/* Liquid pill: glides + fades behind whichever nav link is hovered. */
+.liquid-nav-pill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  height: 30px;
+  width: 0;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 150, 70, 0.20), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 170, 100, 0.22);
+  box-shadow: 0 0 16px rgba(255, 130, 50, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-nav-sheen,
+  .liquid-nav-pill {
+    display: none;
+  }
+}
+
+/* ── "Try It For Free" (Features section) — liquid glass treatment ──
+   Same recipe as the hero prompt box / nav: a masked gradient rim rather
+   than a flat border, plus a glowing halo and a glass sheen highlight on
+   top of the solid fill. The fill itself stays solid/vivid (not see-
+   through) — a fully translucent CTA would undercut its own contrast, so
+   "glass" here means the gloss and the rim, not transparency. Scoped to
+   its own class rather than touching the shared .cta-btn used elsewhere. */
+.cta-btn--glass {
+  position: relative;
+  background: linear-gradient(135deg, var(--c-main), var(--c-dark));
+  border: none;
+  overflow: visible;
+  /* A tight, grounded drop shadow rather than a wide orange bloom — the
+     bloom read as gaudy; this reads as a well-made physical button. */
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 2px 5px rgba(var(--c-main-rgb), 0.25);
+  transition: transform 0.4s cubic-bezier(.22,1,.36,1), box-shadow 0.4s ease;
+}
+.cta-btn--glass::before {
+  /* Gloss: a soft highlight across the top half, the same trick used on
+     the hero prompt panel — reads as light catching a curved glass
+     surface rather than a flat sticker. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 45%, transparent 70%);
+  pointer-events: none;
+}
+.cta-btn--glass::after {
+  /* Masked gradient rim, same technique as .prompt-v2--lit / .floating-nav. */
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0.15) 35%, rgba(255,255,255,0.35) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.cta-btn--glass:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(var(--c-main-rgb), 0.3);
+}
+
+/* Feature badge icon chips (Real Code / No Lock-in / Production Ready) —
+   frosted glass squares: translucent fill, blurred backdrop, gradient rim,
+   rather than a flat 1px border. */
+.feature-badge-icon {
+  position: relative;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid transparent;
+}
+.feature-badge-icon::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.05) 60%, rgba(var(--c-main-rgb),0.25) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ── Tab switcher (Features section) — liquid glass, pill-rounded ──
+   Same recipe as .floating-nav / .prompt-v2--lit: masked gradient rim
+   instead of a flat border, translucent blurred fill, and a gloss sheen on
+   the active pill rather than a flat solid fill. */
+.tab-switcher-glass {
+  position: relative;
+  background: rgba(20, 22, 26, 0.55);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid transparent;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.tab-switcher-glass::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.04) 45%, rgba(var(--c-main-rgb),0.18) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.tab-pill-active {
+  position: relative;
+  background: linear-gradient(135deg, var(--c-main), var(--c-dark));
+  box-shadow: 0 4px 14px rgba(var(--c-main-rgb), 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.tab-pill-active::before {
+  /* Gloss highlight, same trick as the hero prompt panel and the CTA
+     button — a soft top-half sheen rather than a flat colour fill. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255,255,255,0.28) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.tab-pill-inactive:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ── Stats "Grow without limits" — restrained card hover ──
+   Deliberately NOT SpotlightCard (used elsewhere on this page): that
+   component does a 6px lift, a cursor-following radial glow, and a masked
+   gradient-rim spotlight on hover — all correct for its other uses, but
+   this section's brief explicitly asks for the opposite: a 2-4px lift,
+   a border that only brightens, no glow, no scale, no spotlight. Plain
+   CSS :hover rather than JS state, since the effect is simple enough not
+   to need per-frame cursor tracking. */
+.stats-card {
+  position: relative;
+  background: #101317;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+.stats-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(var(--c-main-rgb), 0.32);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+.stats-card:hover .stats-card-accent {
+  background: rgba(var(--c-main-rgb), 0.22) !important;
+  color: var(--c-main) !important;
+}
+
+.stats-cta {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, background 0.3s ease;
+}
+.stats-cta:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(var(--c-main-rgb), 0.3);
+}
+.stats-cta:hover .stats-cta-arrow {
+  transform: translateX(3px);
+}
+.stats-cta-arrow {
+  transition: transform 0.25s ease;
+}
+
+/* ── Stats bottom row — Popular Stack / Recent Activity / CTA on one line
+   at 30/47/23. Media queries rather than JS breakpoints because this
+   component only receives `isMobile`, and the tablet case needs a third
+   state (CTA spanning both columns). */
+.stats-bottom-grid {
+  display: grid;
+  grid-template-columns: 30fr 47fr 23fr;
+  gap: 14px;
+  align-items: stretch;
+}
+@media (max-width: 1080px) {
+  .stats-bottom-grid { grid-template-columns: 1fr 1fr; }
+  .stats-bottom-grid > :nth-child(3) { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .stats-bottom-grid { grid-template-columns: 1fr; }
+  .stats-bottom-grid > :nth-child(3) { grid-column: auto; }
+}
+
+/* Thin neutral border per the brief (#24272B), replacing the translucent
+   white hairline these cards used. */
+.stats-panel {
+  position: relative;
+  background: #0E1013;
+  border: 1px solid #24272B;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* Small "Built with best tools →" / "View all activity →" pills. */
+.stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid #24272B;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+}
+.stats-pill:hover {
+  border-color: rgba(var(--c-main-rgb), 0.4);
+  color: #fff;
+  background: rgba(var(--c-main-rgb), 0.07);
+}
+
+/* Compact variant for the bottom row's panel headers, which only have
+   ~130px to spare once the heading block has what it needs. */
+.stats-pill--sm {
+  gap: 5px;
+  padding: 6px 11px;
+  font-size: 10px;
+  background: #16181C;
+  border-color: #2A2E33;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* Filled orange tile for the panel headers — the reference uses a solid
+   gradient square here rather than the translucent tint the metric cards
+   above use. */
+.stats-head-tile {
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(150deg, var(--c-soft) 0%, var(--c-deep) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 14px rgba(227, 81, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Activity row. Three across only while each item still has room to keep its
+   label on one line — an item needs ~390px for that, and below ~1000px three
+   columns would start ellipsising "App deployed successfully", so it drops
+   straight to a stack. The dividers live here rather than inline so they can
+   never disagree with the column count. */
+.stats-act-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+.stats-act-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+}
+.stats-act-item:first-child { padding-left: 0; }
+.stats-act-item:last-child { padding-right: 0; }
+.stats-act-item + .stats-act-item { border-left: 1px solid rgba(255, 255, 255, 0.07); }
+@media (max-width: 1080px) {
+  .stats-act-row { grid-template-columns: 1fr; }
+  .stats-act-item { gap: 12px; padding: 11px 0; }
+  .stats-act-item:first-child { padding-top: 0; }
+  .stats-act-item:last-child { padding-bottom: 0; }
+  .stats-act-item + .stats-act-item {
+    border-left: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+}
+
+/* Activity badges: solid gradient discs with a light glyph, one per state. */
+.stats-act-badge {
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.stats-act-badge--green {
+  background: linear-gradient(150deg, #10b981 0%, #064e3b 100%);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #ffffff;
+}
+.stats-act-badge--orange {
+  background: linear-gradient(150deg, #f0a13c 0%, #7c3f06 100%);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fff3dc;
+}
+
+/* ── "Join 100+ beta users" CTA ─────────────────────────────────────────
+   The reference pairs the orange gradient card with a DARK arrow disc that
+   carries an orange glow, rather than another translucent white circle. */
+.stats-join-cta {
+  background: linear-gradient(135deg, var(--c-soft) 0%, var(--c-main) 52%, var(--c-deep) 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.stats-join-arrow {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffd9b8;
+  background: radial-gradient(circle at 50% 42%, #2a1405 0%, #120802 100%);
+  border: 1px solid rgba(255, 168, 92, 0.5);
+  box-shadow: 0 0 18px rgba(255, 130, 30, 0.55), inset 0 1px 0 rgba(255, 190, 130, 0.22);
+}
+
+/* Suggestion chips in the IDE canvas scroll horizontally on narrow
+   viewports, but a visible scrollbar under them looks like a bug rather
+   than an affordance. */
+.ai-sugg-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ai-sugg-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Generation Workflow section ─────────────────────────────────────────
+   Lightweight shared hover states so the step cards, feature items and
+   stack-logo chips don't each need their own React hover state. */
+.wf-step {
+  transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+.wf-step:hover {
+  transform: translateY(-3px);
+  border-color: rgba(var(--c-main-rgb), 0.4);
+}
+.wf-feature {
+  transition: transform 0.25s ease;
+}
+.wf-feature:hover {
+  transform: translateY(-2px);
+}
+.wf-stack-icon {
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.wf-stack-icon:hover {
+  transform: scale(1.08);
+  border-color: rgba(var(--c-main-rgb), 0.45);
+}
+
+/* Lifecycle animation: active-stage progress bar, arrow hop into the next
+   stage, a comet running the "Maintain & Improve" loop back to step 01. */
+.wf-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--c-main), var(--c-light));
+  transform-origin: left center;
+  animation: wf-fill linear forwards;
+}
+@keyframes wf-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.wf-arrow-hop {
+  animation: wf-arrow-hop 0.6s ease-out;
+}
+@keyframes wf-arrow-hop {
+  0% { transform: translateX(-5px); opacity: 0.35; }
+  60% { transform: translateX(4px); opacity: 1; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+.wf-comet {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--c-light);
+  box-shadow: 0 0 10px 3px rgba(var(--c-main-rgb), 0.9), 0 0 24px 6px rgba(var(--c-main-rgb), 0.45);
+  animation: wf-comet linear forwards;
+}
+@keyframes wf-comet {
+  0% { left: 100%; top: 0; }
+  8% { left: 100%; top: 100%; }
+  92% { left: 0; top: 100%; }
+  100% { left: 0; top: 0; }
+}
+.wf-pill-glow {
+  animation: wf-pill-glow 1.5s ease-in-out;
+}
+@keyframes wf-pill-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(var(--c-main-rgb), 0.22); }
+  50% { box-shadow: 0 0 36px rgba(var(--c-main-rgb), 0.6); }
+}
+.wf-spin {
+  animation: wf-spin 1.5s ease-in-out;
+}
+@keyframes wf-spin {
+  to { transform: rotate(360deg); }
+}
+.wf-pulse-dot {
+  animation: wf-pulse-dot 2s ease-in-out infinite;
+}
+@keyframes wf-pulse-dot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--c-main-rgb), 0.6); }
+  50% { box-shadow: 0 0 0 6px rgba(var(--c-main-rgb), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-fill, .wf-arrow-hop, .wf-comet, .wf-pill-glow, .wf-spin, .wf-pulse-dot {
+    animation: none;
+  }
+}
+
+/* ── Brand Identity section ──────────────────────────────────────────────
+   Swatch pop-in, construction-line draw, logo assembly, idle float/rotate,
+   generation scan sweep and small hover affordances. */
+.bi-swatch {
+  animation: bi-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.bi-swatch:hover { transform: translateY(-2px); }
+.bi-swatch.bi-loading { animation: bi-shimmer 0.65s ease-in-out infinite alternate; }
+@keyframes bi-pop {
+  from { opacity: 0; transform: scale(0.85) translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bi-shimmer {
+  from { opacity: 1; filter: saturate(1); }
+  to { opacity: 0.45; filter: saturate(0.2) blur(1px); }
+}
+.bi-check { animation: bi-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.bi-add, .bi-chip, .bi-ghost, .bi-send, .bi-cta { transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease; }
+.bi-add:hover { border-color: rgba(var(--c-main-rgb), 0.6); color: var(--c-main); background: rgba(var(--c-main-rgb), 0.05); }
+.bi-chip:hover { transform: translateY(-1px); }
+.bi-ghost:hover { background: rgba(255, 255, 255, 0.1) !important; }
+.bi-send:hover { transform: scale(1.07); }
+.bi-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 30px -8px rgba(var(--c-main-rgb), 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important; }
+.bi-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: bi-sheen 3.6s ease-in-out infinite;
+}
+@keyframes bi-sheen { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+.bi-menu { animation: bi-pop 0.18s ease-out both; }
+.bi-menu-item:hover { background: var(--bi-hover) !important; }
+.bi-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: rotate360 0.8s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.bi-draw {
+  stroke-dasharray: 700;
+  stroke-dashoffset: 700;
+  animation: bi-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.bi-draw[stroke-dasharray] { stroke-dasharray: 2 4; stroke-dashoffset: 0; opacity: 0; animation: bi-fade 0.8s ease forwards; }
+@keyframes bi-draw { to { stroke-dashoffset: 0; } }
+@keyframes bi-fade { to { opacity: 1; } }
+.bi-piece {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bi-assemble 0.7s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+@keyframes bi-assemble {
+  from { opacity: 0; transform: translateY(14px) scale(0.6) rotate(-8deg); }
+  to { opacity: 1; transform: none; }
+}
+.bi-word { animation: bi-pop 0.6s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.bi-float { animation: bi-float 5s ease-in-out infinite; }
+@keyframes bi-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.bi-rotate { animation: rotate360 40s linear infinite; }
+.bi-node { animation: bi-node 2.2s ease-in-out infinite; }
+@keyframes bi-node { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.bi-scan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 45%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  animation: bi-scan 1.4s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+}
+@keyframes bi-scan { from { left: -45%; } to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .bi-swatch, .bi-check, .bi-menu, .bi-piece, .bi-word, .bi-float, .bi-rotate, .bi-node, .bi-scan, .bi-cta::after { animation: none !important; }
+  .bi-draw { animation: none; stroke-dashoffset: 0; }
+}
+
+/* ── Live brand theme ────────────────────────────────────────────────────
+   The accent palette every landing section reads. The Brand Identity demo
+   rewrites these on <html> when a palette is generated; registering the
+   colour tokens lets them cross-fade instead of snapping. The *-rgb
+   triplets (used inside rgba()) can't be interpolated and switch at once. */
+@property --c-main { syntax: '<color>'; inherits: true; initial-value: #FF6B00; }
+@property --c-dark { syntax: '<color>'; inherits: true; initial-value: #FF5500; }
+@property --c-light { syntax: '<color>'; inherits: true; initial-value: #FFB347; }
+@property --c-soft { syntax: '<color>'; inherits: true; initial-value: #FF8F36; }
+@property --c-deep { syntax: '<color>'; inherits: true; initial-value: #E35100; }
+:root {
+  --c-main-rgb: 255, 107, 0;
+  --c-dark-rgb: 255, 85, 0;
+  --c-light-rgb: 255, 179, 71;
+  --c-soft-rgb: 255, 143, 54;
+  transition: --c-main 0.7s ease, --c-dark 0.7s ease, --c-light 0.7s ease, --c-soft 0.7s ease, --c-deep 0.7s ease;
+}
+
+/* Raster artwork with a baked-in orange accent (the hero dashboard shot)
+   can't read the colour tokens, so it is hue-shifted towards the live brand
+   colour instead. --c-hue-shift is 0deg until a palette is generated. */
+.brand-tinted {
+  filter: hue-rotate(var(--c-hue-shift, 0deg));
+  transition: filter 0.7s ease;
+}
+
+/* ── FAQ section ─────────────────────────────────────────────────────────
+   Search caret, accordion entrance, tabs, search focus and support CTA. */
+.faq-caret { animation: faq-caret 0.9s steps(1) infinite; }
+@keyframes faq-caret { 50% { opacity: 0; } }
+.faq-item { animation: faq-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes faq-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.faq-item:hover { border-color: rgba(var(--c-main-rgb), 0.3) !important; }
+.faq-tab { transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease; }
+.faq-tab:hover { transform: translateY(-1px); color: #fff !important; }
+.faq-tabs::-webkit-scrollbar { display: none; }
+.faq-search { transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+.faq-search:focus-within { border-color: rgba(var(--c-main-rgb), 0.55) !important; box-shadow: 0 0 0 4px rgba(var(--c-main-rgb), 0.12), 0 10px 30px rgba(0, 0, 0, 0.35) !important; }
+.faq-search input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.faq-send, .faq-cta { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.faq-send:hover { transform: scale(1.07); }
+.faq-cta:hover { transform: translateY(-1px); }
+.faq-support-icon { animation: faq-bulb-ring 2.8s ease-in-out infinite; }
+@keyframes faq-bulb-ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(var(--c-main-rgb), 0.35); } 50% { box-shadow: 0 0 0 7px rgba(var(--c-main-rgb), 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .faq-caret, .faq-item, .faq-support-icon { animation: none !important; }
+}
+/* FAQ raster illustration overlays */
+.faq-img-float { animation: faq-img-float 6s ease-in-out infinite; }
+@keyframes faq-img-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.faq-pulse { animation: faq-pulse 2.8s ease-in-out infinite; }
+@keyframes faq-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.faq-flash { animation: faq-flash 0.9s ease-out forwards; opacity: 0; }
+@keyframes faq-flash { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); } }
+.faq-twinkle-img { animation: faq-twinkle-img 2.6s ease-in-out infinite; }
+@keyframes faq-twinkle-img { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); } }
+.faq-scan { transform-origin: left center; animation: faq-scan 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes faq-scan { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .faq-img-float, .faq-pulse, .faq-flash, .faq-twinkle-img, .faq-scan { animation: none !important; }
+  .faq-flash, .faq-scan { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .faq-comets { display: none; } }
+
+/* ── Footer wordmark ─────────────────────────────────────────────────── */
+.ft-word .ft-dot { transform-origin: center; }
+.ft-word:hover .ft-dot { animation: ft-dot-bounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes ft-dot-bounce {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-38%) scale(1.08); }
+  65% { transform: translateY(6%) scale(0.96, 1.04); }
+  100% { transform: translateY(0); }
+}
+.ft-word .ft-mark { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), filter 0.5s ease; }
+.ft-word:hover .ft-mark { transform: translateY(-2%) rotate(-3deg); filter: drop-shadow(0 0 28px rgba(var(--c-main-rgb), 0.55)); }
+.ft-top { transition: color 0.2s ease; }
+.ft-top:hover { color: var(--c-main) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ft-word:hover .ft-dot { animation: none; }
+}
+.ft-word, .ft-word:hover, .ft-word:focus-visible { color: #fff !important; }
+
+/* ── Join us / sitemap block ─────────────────────────────────────────── */
+.ju-sweep { left: -160px; animation: ju-sweep 5s ease-in-out infinite; }
+@keyframes ju-sweep { 0% { left: -160px; } 60%, 100% { left: 100%; } }
+.ju-link { position: relative; transition: color 0.2s ease, padding-left 0.25s ease; }
+.ju-link:hover { color: var(--c-main) !important; }
+.ju-col li .ju-link:hover { padding-left: 4px; }
+.ju-col-dash { transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.ju-col:hover .ju-col-dash { width: 34px; }
+.ju-social { transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease; }
+.ju-social:hover { transform: translateY(-3px); background: var(--c-main) !important; border-color: var(--c-main) !important; box-shadow: 0 10px 24px -8px rgba(var(--c-main-rgb), 0.8); color: #fff !important; }
+.ju-logo, .ju-logo:hover { color: #fff !important; }
+.ju-logo:hover .ft-dot { animation: ft-dot-bounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ju-input { transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+.ju-input:focus-within { border-color: rgba(var(--c-main-rgb), 0.6) !important; box-shadow: 0 0 0 4px rgba(var(--c-main-rgb), 0.12); }
+.ju-input input::placeholder { color: rgba(255, 255, 255, 0.45); }
+.ju-submit { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.ju-submit:hover { transform: translateY(-1px) scale(1.04); }
+.ju-dash { animation: ju-dash 2.8s ease-in-out infinite; transform-origin: left center; }
+@keyframes ju-dash { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(1.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .ju-sweep, .ju-dash, .ju-logo:hover .ft-dot { animation: none; }
+}
+
+/* ── Start building CTA ──────────────────────────────────────────────── */
+.sb-breathe { animation: sb-breathe 4.5s ease-in-out infinite; }
+@keyframes sb-breathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+.sb-ping { animation: sb-ping 0.9s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes sb-ping { 0% { transform: scale(0.6); } 45% { transform: scale(2); } 100% { transform: scale(1); } }
+.sb-primary, .sb-ghost { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease; }
+.sb-primary:hover { transform: translateY(-2px); }
+.sb-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.3) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: bi-sheen 3.6s ease-in-out infinite;
+}
+.sb-ghost:hover { transform: translateY(-2px); border-color: rgba(var(--c-main-rgb), 0.6) !important; background: rgba(var(--c-main-rgb), 0.08) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .sb-breathe, .sb-ping, .sb-primary::after { animation: none; }
+}
+
+/* ==========================================================================
+   Landing page at desktop sizes: drawn as it looks at 75% browser zoom.
+   The content and the floating nav carry .landing-zoom. Browser zoom also
+   rescales vw/vh; CSS zoom doesn't, so the landing styles size with --zvw /
+   --zvh, which compensate inside the zoomed area (plain 1vw / 1vh elsewhere).
+   Change --landing-zoom to rescale the whole page.
+   ========================================================================== */
+:root {
+  --zvw: 1vw;
+  --zvh: 1vh;
+}
+/* App pages without a scale of their own (the console pages zoom .root in
+   prompt-entry.module.css, pricing zooms .page): on desktop they're drawn as
+   at 75% browser zoom too. Full-height pieces are corrected, since 100vh
+   inside a zoomed box is scaled with it. */
+@media (min-width: 1024px) {
+  .ui-zoom {
+    zoom: 0.75;
+  }
+  .ui-zoom.min-h-screen,
+  .ui-zoom .min-h-screen {
+    min-height: calc(100vh / 0.75);
+  }
+  .ui-zoom.h-screen,
+  .ui-zoom .h-screen,
+  .ui-zoom .fixed.h-full {
+    height: calc(100vh / 0.75);
+  }
+}
+
+@media (min-width: 1024px) {
+  .landing-zoom {
+    --landing-zoom: 0.75;
+    zoom: var(--landing-zoom);
+    --zvw: calc(1vw / var(--landing-zoom));
+    --zvh: calc(1vh / var(--landing-zoom));
+  }
+}

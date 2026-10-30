@@ -1,0 +1,20 @@
+[Unit]
+Description=AakaarIO isolated deployment worker
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aakaar/API-Server
+EnvironmentFile=/etc/aakaar/deployer.env
+ExecStart=/opt/aakaar/API-Server/.venv/bin/python -m app.deployer.worker
+Restart=on-failure
+RestartSec=15
+UMask=0077
+# The worker owns Docker and firewall policy. Run this service only on a dedicated
+# worker VM; do not place platform API credentials or the API process on this VM.
+User=root
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

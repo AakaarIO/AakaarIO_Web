@@ -26,6 +26,8 @@ import httpx
 
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_tools import tools_prompt, clean_actions
+from app.core.llm.prompt_cache import with_provider_cache
+from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
 
@@ -244,11 +246,11 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
         role = "assistant" if m.get("role") in ("ai", "assistant") else "user"
         content = m.get("content")
         if isinstance(content, str) and content.strip():
-            messages.append({"role": role, "content": content[:1500]})
+            messages.append({"role": role, "content": harden_untrusted(content, limit=1500)})
     messages.append({
         "role": "user",
         "content": (
-            f"Request: {prompt.strip()[:2000]}" + chr(10) * 2
+            f"Request: {harden_untrusted(prompt, limit=2000)}" + chr(10) * 2
             + f"STATE: {_state_text(state, valid_ids)}" + chr(10) * 2
             + "Current page elements (JSON):" + chr(10) + json.dumps(elements, separators=(",", ":")) + chr(10) * 2
             + _library_text(catalog, kit)
@@ -257,6 +259,7 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
 
     # Reasoning off: faster, and the answer never gets crowded out by
     # thinking tokens (see arix_page.py for the measurements).
+    messages = with_provider_cache(messages, ARIX_MODEL)
     payload = {"model": ARIX_MODEL, "messages": messages, "temperature": 0.3, "max_tokens": 4000, "reasoning": {"enabled": False}}
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",

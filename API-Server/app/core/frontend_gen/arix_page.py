@@ -30,6 +30,8 @@ import httpx
 
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_agent import OPENROUTER_URL, ArixError, _extract_json
+from app.core.llm.prompt_cache import with_provider_cache
+from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
 
@@ -56,7 +58,7 @@ async def _chat(messages: list[dict], *, max_tokens: int, web: bool = False) -> 
     # ~6s — this is structured fill-in work that doesn't need deliberation.
     payload: dict[str, Any] = {
         "model": ARIX_MODEL,
-        "messages": messages,
+        "messages": with_provider_cache(messages, ARIX_MODEL),
         "temperature": 0.5,
         "max_tokens": max_tokens,
         "reasoning": {"enabled": False},
@@ -107,7 +109,7 @@ async def _research(prompt: str) -> tuple[str | None, list[dict]]:
         {
             "role": "user",
             "content": (
-                f'The client asked: "{prompt.strip()[:400]}".\n'
+                f'The client asked: "{harden_untrusted(prompt, limit=400)}".\n'
                 f"{ref_line}"
                 "Search the web for excellent, modern landing pages and design write-ups in this niche. "
                 "Reply with 6-8 short bullet points covering: the best section order, hero headline angles, "
@@ -283,7 +285,7 @@ async def run_arix_page(prompt: str, catalog: Any, project: Any = None) -> dict:
     insights, sources = await _research(prompt)
 
     user = (
-        f"Client request: {prompt.strip()[:1500]}\n\n"
+        f"Client request: {harden_untrusted(prompt, limit=1500)}\n\n"
         f"Research insights from reference sites:\n{insights or '(web research unavailable — use your own design expertise)'}\n\n"
         f"Project context (Blueprint plan / existing brand):\n{_project_text(project) or '(none — new project)'}\n\n"
         f"TEMPLATE CATALOG:\n{json.dumps(entries, ensure_ascii=False, separators=(',', ':'))}"

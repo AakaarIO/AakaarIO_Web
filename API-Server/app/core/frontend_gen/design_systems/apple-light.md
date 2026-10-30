@@ -95,6 +95,7 @@ never to buttons, never to text. UI elevation comes from surface colour change
 
 Stack full-bleed sections: light hero → dark tile → light utility → parchment footer.
 Max content width ~980px for text, ~1440px for grids, full-bleed for hero tiles.
+The Impeccable craft rules that accompany this system decide section order, responsive stacking, and copy. They do not add colours, sizes, or radii.
 
 ## Do Not
 

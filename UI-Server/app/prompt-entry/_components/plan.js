@@ -69,9 +69,58 @@ function fieldsFor(name) {
 const answerOf = (answers, topic) => answers.find((a) => a.topic === topic);
 const valuesOf = (answers, topic) => answerOf(answers, topic)?.values || [];
 
-function derivePages(type, entities, featureIds, mode) {
+// Pages for a chosen prompt-entry template. Without this, every website
+// (portfolio, shop, clinic) was planned as the same four marketing pages.
+const TEMPLATE_PAGES = {
+  saas: [
+    { name: 'Home', path: '/', sections: ['Headline and trial', 'Three features', 'Customer names', 'Pricing tiers'] },
+    { name: 'Product', path: '/product', sections: ['Who it is for', 'Feature detail', 'How a team uses it'] },
+    { name: 'Pricing', path: '/pricing', sections: ['Three tiers', 'What is included', 'Questions'] },
+    { name: 'Contact', path: '/contact', sections: ['Book a demo', 'Company details'] },
+  ],
+  ecommerce: [
+    { name: 'Shop', path: '/', sections: ['Studio headline', 'Category chips', 'Product grid'] },
+    { name: 'Product', path: '/product', sections: ['Piece photo', 'Name and price', 'Add to bag'] },
+    { name: 'Cart', path: '/cart', sections: ['Line items', 'Shipping note', 'Checkout'] },
+  ],
+  portfolio: [
+    { name: 'Home', path: '/', sections: ['Name and role', 'Selected work', 'Skills', 'Contact'] },
+    { name: 'Work', path: '/work', sections: ['Project grid', 'Outcome of each project'] },
+    { name: 'About', path: '/about', sections: ['Short biography', 'Selected clients'] },
+    { name: 'Contact', path: '/contact', sections: ['Name, email, message'] },
+  ],
+  blog: [
+    { name: 'Home', path: '/', sections: ['Featured essay', 'Article grid', 'Topics', 'Email sign-up'] },
+    { name: 'Article', path: '/article', sections: ['Title and standfirst', 'Essay', 'More to read'] },
+    { name: 'About', path: '/about', sections: ['Author note', 'What they cover'] },
+  ],
+  agency: [
+    { name: 'Home', path: '/', sections: ['Studio headline', 'Three services', 'Two case studies', 'Start a project'] },
+    { name: 'Work', path: '/work', sections: ['Case study', 'Client and result'] },
+    { name: 'Contact', path: '/contact', sections: ['Project form', 'Studio details'] },
+  ],
+  restaurant: [
+    { name: 'Home', path: '/', sections: ['Cuisine and neighbourhood', 'Reserve a table'] },
+    { name: 'Menu', path: '/menu', sections: ['Small plates', 'Mains', 'Dessert'] },
+    { name: 'Reserve', path: '/reserve', sections: ['Date and time', 'Party size', 'Name'] },
+  ],
+  travel: [
+    { name: 'Trips', path: '/', sections: ['Search by month', 'Six destinations', 'Sample itineraries'] },
+    { name: 'Trip', path: '/trip', sections: ['Place and price', 'Day by day', 'Book'] },
+    { name: 'Book', path: '/book', sections: ['Dates', 'Travellers', 'Email'] },
+  ],
+  health: [
+    { name: 'Home', path: '/', sections: ['Who we treat', 'Four services', 'Book a visit'] },
+    { name: 'Team', path: '/team', sections: ['Three practitioners', 'What each focuses on'] },
+    { name: 'Book', path: '/book', sections: ['Service', 'Preferred day', 'Time'] },
+  ],
+};
+
+function derivePages(type, entities, featureIds, mode, template) {
   if (mode === 'backend') return [];
   if (type === 'CONTENT_SITE') {
+    const shaped = template && TEMPLATE_PAGES[template.id];
+    if (shaped) return shaped.map((page) => ({ ...page, sections: [...page.sections] }));
     const pages = [
       { name: 'Home', path: '/', sections: ['Hero', 'Highlights', 'Testimonials', 'Call to action'] },
       { name: 'About', path: '/about', sections: ['Story', 'Team'] },
@@ -141,7 +190,7 @@ export function buildPlan({ prompt, mode, type, template, answers, features, sta
 
   const pages = ai?.pages?.length
     ? ai.pages.map((p) => ({ name: p.name, path: p.path, sections: [] }))
-    : derivePages(type, entities, featureIds, mode);
+    : derivePages(type, entities, featureIds, mode, template);
   const endpoints = ai?.endpoints?.length ? ai.endpoints : deriveEndpoints(entities, featureIds);
 
   // ── People ──
@@ -239,7 +288,7 @@ export function buildPlan({ prompt, mode, type, template, answers, features, sta
     overview: {
       description: `${name} — ${typeInfo.blurb.charAt(0).toLowerCase()}${typeInfo.blurb.slice(1)}`,
       prompt,
-      objective: a('business') || 'Give the business one place to run its day-to-day work.',
+      objective: a('business') || (prompt || '').split(/[.\n]/)[0].trim() || 'Give the business one place to run its day-to-day work.',
       goal: a('goals') || 'Launch a first version quickly and learn from real use.',
       targetUsers: users,
     },

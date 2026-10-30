@@ -7,6 +7,7 @@
 import hashlib
 import json
 import logging
+import time
 from pathlib import Path
 
 from app.core.llm.provider import llm, ModelTier, LLMError
@@ -44,13 +45,17 @@ Guidance:
 
 # ── cache ──────────────────────────────────────────────────────────────────
 # Redis when reachable, in-process dict otherwise, so this works offline.
-_memory_cache: dict[str, dict] = {}
+# In-memory entries expire after CACHE_TTL_SECONDS, matching the Redis TTL.
+_MEMORY_CACHE_MAX = 512
+_memory_cache: dict[str, tuple[float, dict]] = {}
 _redis = None
 _redis_checked = False
 
 
 def _cache_key(text: str) -> str:
-    return "intent:" + hashlib.sha256((text or "").encode()).hexdigest()
+    # Collapse whitespace so "a  crm" and "a crm" share one cached classification.
+    normalized = " ".join((text or "").split())
+    return "intent:" + hashlib.sha256(normalized.encode()).hexdigest()
 
 
 def _get_redis():
@@ -77,7 +82,14 @@ def _cache_get(key: str) -> dict | None:
             return json.loads(raw) if raw else None
         except Exception:
             pass
-    return _memory_cache.get(key)
+    item = _memory_cache.get(key)
+    if not item:
+        return None
+    expires, value = item
+    if expires <= time.time():
+        _memory_cache.pop(key, None)
+        return None
+    return value
 
 
 def _cache_set(key: str, value: dict) -> None:
@@ -88,7 +100,11 @@ def _cache_set(key: str, value: dict) -> None:
             return
         except Exception:
             pass
-    _memory_cache[key] = value
+    # Reinsert so a refreshed key is the newest and eviction drops the oldest.
+    _memory_cache.pop(key, None)
+    _memory_cache[key] = (time.time() + CACHE_TTL_SECONDS, value)
+    while len(_memory_cache) > _MEMORY_CACHE_MAX:
+        _memory_cache.pop(next(iter(_memory_cache)))
 
 
 def clear_cache() -> None:

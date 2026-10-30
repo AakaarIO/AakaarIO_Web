@@ -1,0 +1,26 @@
+# `kubectl apply -k infra/k8s` against a local kind/minikube cluster.
+#
+# Order matters for a first-time apply since there's no dependency graph
+# in plain kustomize: namespace/config/secret first (kustomize applies in
+# listed order within one `apply -k`, which kubectl itself does), then
+# postgres+redis, then the migration Job, then the apps. In practice:
+#
+#   kubectl apply -k infra/k8s
+#   kubectl wait --for=condition=available deployment/postgres -n orion --timeout=120s
+#   kubectl wait --for=condition=complete job/orion-migrate -n orion --timeout=120s
+#   kubectl wait --for=condition=available deployment/crm-api deployment/databelt-api -n orion --timeout=120s
+#   kubectl port-forward -n orion svc/crm-api 8000:8000 &
+#   curl http://localhost:8000/health
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: orion
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres.yaml
+  - redis.yaml
+  - migration-job.yaml
+  - crm-api.yaml
+  - databelt-api.yaml
+  - worker.yaml
