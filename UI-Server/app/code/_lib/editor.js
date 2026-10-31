@@ -506,8 +506,12 @@ export function replaceInText(text, query, replacement, opts) {
   return { text: next, count };
 }
 
-function expand(tpl, args) {
-  const groups = args.slice(0, -2).filter((a) => typeof a === 'string');
+// $1…$n and $& from String.replace's callback arguments: (match, ...groups,
+// offset, string[, namedGroups]). A group that didn't match is undefined and
+// must keep its place, so groups are found by position, never by type.
+export function expand(tpl, args) {
+  const end = typeof args[args.length - 1] === 'object' ? args.length - 3 : args.length - 2;
+  const groups = args.slice(0, end);
   return tpl.replace(/\$(\d+|&)/g, (_, g) => (g === '&' ? groups[0] : groups[Number(g)] ?? ''));
 }
 

@@ -37,8 +37,9 @@ TOKEN_TTL = timedelta(minutes=15)
 RESEND_AFTER = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
 # Same rule as the sign-up form (app/signup/page.js) — now also enforced here.
-POLICY = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,128}$")
-POLICY_TEXT = "Use at least 8 characters, with upper and lower case, a number and a symbol (@$!%*?&)."
+# Any symbol counts (@ # $ ! - _ . …): a fixed short list rejected strong passwords.
+POLICY = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,128}$")
+POLICY_TEXT = "Use at least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _), and no spaces."
 GENERIC = "If an account exists for that email, we've sent a 6-digit code. It expires in 10 minutes."
 
 

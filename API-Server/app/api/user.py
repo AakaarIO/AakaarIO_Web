@@ -50,6 +50,10 @@ def _signed_in(user: User) -> JSONResponse:
 @userAPI.post('/auth/signup')
 @limiter.limit("5/minute")
 def signup(request: Request, data: Annotated[userSignUp, Form()], session: SessionDep):
+    try:
+        password_reset.check_policy(data.password)  # the same rule as reset and change
+    except password_reset.PasswordError as e:
+        return _pw_error(e)
     user: User = User(
         uid=uuid4(),
         fullname=data.fullname,

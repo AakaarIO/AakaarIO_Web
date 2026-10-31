@@ -36,6 +36,8 @@ export default function RootLayout({ children }) {
         {/* One request for every family, found as soon as the HTML arrives (not
             chained behind globals.css). display=swap: text shows immediately. */}
         <link rel="stylesheet" href={FONTS_URL} />
+        {/* The brand palette shared with the CRM (/crm loads the same file). */}
+        <link rel="stylesheet" href="/brand/theme.css" />
       </head>
       <body suppressHydrationWarning>
         {/* the dotted-grid skeleton on every full load / reload, gone once the page is ready */}

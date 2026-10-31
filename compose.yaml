@@ -1,0 +1,168 @@
+# AakaarIO + ORION on one address: http://localhost:8080
+#
+#   ./start.sh          first run makes secrets and wiring, then starts everything
+#   ./stop.sh           stop (data is kept)
+#
+# Everything is built from this repository. Settings and secrets live in
+# ./.env (made by start.sh, never committed); .env.docker.example lists them.
+name: aakaario
+
+x-orion-env: &orion-env
+  ORION_ENVIRONMENT: ${ORION_ENVIRONMENT:-local}
+  ORION_DATABASE_URL: postgresql+asyncpg://platform:${POSTGRES_PASSWORD:?run ./start.sh}@postgres:5432/orion
+  ORION_REDIS_URL: redis://redis:6379/0
+  ORION_JWT_SECRET: ${ORION_JWT_SECRET:?run ./start.sh}
+  ORION_VAULT_MASTER_KEY: ${ORION_VAULT_MASTER_KEY:?run ./start.sh}
+  ORION_LAKEHOUSE_BASE_URI: /app/data/lakehouse
+  ORION_STREAMING_BASE_URI: /app/data/streaming
+  ORION_AAKAARIO_SSO_PUBLIC_KEY: ${ORION_AAKAARIO_SSO_PUBLIC_KEY:-}
+  ORION_AAKAARIO_WORKSPACE_ID: ${ORION_AAKAARIO_WORKSPACE_ID:-}
+  ORION_AAKAARIO_APP_URL: ${PUBLIC_URL:-http://localhost:8080}
+  ORION_ALLOW_OPEN_REGISTRATION: "false"
+  ORION_CORS_ORIGINS: '["${PUBLIC_URL:-http://localhost:8080}"]'
+  ORION_METRICS_TOKEN: ${METRICS_TOKEN:-}
+
+x-aakaario-env: &aakaario-env
+  # development accepts Razorpay rzp_test_ keys; production only rzp_live_ ones.
+  APP_ENV: ${AAKAARIO_APP_ENV:-development}
+  DB_AUTO_MIGRATE: "0"  # the aakaario-migrate job does it, once, before the API starts
+  SECRET_KEY: ${AAKAARIO_SECRET_KEY:?run ./start.sh}
+  DATABASE_URI: postgresql+psycopg://platform:${POSTGRES_PASSWORD}@postgres:5432/aakaario
+  RATE_LIMIT_STORAGE_URI: redis://redis:6379/2
+  FRONTEND_URL: ${PUBLIC_URL:-http://localhost:8080}
+  CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+  TRUSTED_HOSTS: aakaario-api,${PUBLIC_HOST:-localhost}
+  ORION_WEB_URL: ${PUBLIC_URL:-http://localhost:8080}/crm
+  ORION_SSO_PRIVATE_KEY: ${AAKAARIO_SSO_PRIVATE_KEY:-}
+  ORION_INGEST_URL: http://databelt-api:8001/api/v1/ingest/events
+  ORION_INGEST_API_KEY: ${ORION_INGEST_API_KEY:-}
+  SITEHOST_SITES_DOMAIN: ${SITES_DOMAIN:-localhost}
+  SITEHOST_SITES_PORT: ${PUBLIC_PORT:-8080}
+  SITEHOST_DATA_DIR: /app/Database/deployments
+  # Optional: models, mail, Google sign-in, payments (empty = that feature is off).
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  ARIX_MODEL: ${ARIX_MODEL:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_REDIRECT_URI: ${PUBLIC_URL:-http://localhost:8080}/api/v1/app/user/auth/google/callback
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  SALES_EMAIL: ${SALES_EMAIL:-}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: orion
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./Orion/infra/aakaario-platform/postgres-init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform -d orion"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # ── ORION: CRM, data platform ──────────────────────────────────────────────
+  orion-migrate:
+    build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.databelt-api }
+    environment: *orion-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  crm-api:
+    build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.crm-api }
+    environment: *orion-env
+    init: true
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  databelt-api:
+    build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.databelt-api }
+    environment: *orion-env
+    init: true
+    volumes: [lakehouse:/app/data]
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  # Turns AakaarIO's events into leads and deals (queue ingest.crm) and sends webhooks.
+  orion-worker:
+    build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.worker }
+    environment: *orion-env
+    init: true
+    volumes: [lakehouse:/app/data]
+    command: ["celery", "-A", "shared.queue.celery_app:celery_app", "worker", "-Q", "celery,ingest.crm,webhooks", "--loglevel=info", "--concurrency=4"]
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  orion-beat:
+    build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.worker }
+    environment: *orion-env
+    init: true
+    command: ["celery", "-A", "shared.queue.celery_app:celery_app", "beat", "--loglevel=info", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on: { orion-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  orion-web:
+    build:
+      context: ./Orion
+      dockerfile: infra/docker/Dockerfile.web
+      args: { NEXT_PUBLIC_AAKAARIO_APP_URL: "${PUBLIC_URL:-http://localhost:8080}" }
+    environment:
+      ORION_CRM_API_INTERNAL_URL: http://crm-api:8000
+    init: true
+    restart: unless-stopped
+
+  # ── AakaarIO: builder, agents, Site Host, billing ──────────────────────────
+  aakaario-migrate:
+    build: { context: ./API-Server }
+    environment: *aakaario-env
+    command: ["python", "-m", "app.core.migrate"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: "no"
+
+  aakaario-api:
+    build: { context: ./API-Server }
+    environment: *aakaario-env
+    init: true
+    # Site Host releases and build artifacts survive rebuilds.
+    volumes: [artifacts:/app/artifacts, sitehost:/app/Database]
+    depends_on: { aakaario-migrate: { condition: service_completed_successfully }, redis: { condition: service_healthy } }
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: ./UI-Server
+      args: { PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}" }
+    environment:
+      DOMAIN: ${DOMAIN:-:8088}
+      SITES_DOMAIN: ${SITES_DOMAIN:-localhost}
+    ports: ["${PUBLIC_PORT:-8080}:8088"]
+    depends_on: [aakaario-api, crm-api, databelt-api, orion-web]
+    restart: unless-stopped
+
+volumes:
+  pg:
+  redis:
+  lakehouse:
+  artifacts:
+  sitehost:

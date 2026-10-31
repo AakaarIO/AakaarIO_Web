@@ -28,7 +28,7 @@ import app.api.canvas_sync  # noqa: F401 - attaches routes to canvasAPI
 from app.api import canvasAPI
 from app.api.deployments import deploymentAPI
 
-from os import makedirs
+from os import getenv, makedirs
 from os.path import dirname
 from app.api.blueprint import blueprintAPI
 
@@ -59,6 +59,10 @@ from app.services.audit_service import install_immutability_trigger
 install_immutability_trigger()
 
 #Security-Middleware Setup
+def _listed(name: str) -> list[str]:
+    return [v.strip() for v in (getenv(name) or "").split(",") if v.strip()]
+
+
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 app.add_middleware(CORSMiddleware, allow_origins=[
     "http://127.0.0.1:5173",
@@ -67,13 +71,15 @@ app.add_middleware(CORSMiddleware, allow_origins=[
     "http://localhost:3000",        # Next.js dev server
     "http://127.0.0.1:3000",
     "https://*.ngrok-free.app",
-    "https://quiet-pup-summary.ngrok-free.app"
+    "https://quiet-pup-summary.ngrok-free.app",
+    *_listed("CORS_ORIGINS"),  # e.g. https://app.example.com when deployed
 ], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
     "127.0.0.1", "0.0.0.0",
     "localhost", "intelaicanvas.xyz",
-    "quiet-pup-summary.ngrok-free.app"
+    "quiet-pup-summary.ngrok-free.app",
+    *_listed("TRUSTED_HOSTS"),  # e.g. app.example.com, aakaario-api (behind a gateway)
 ])
 
 #Http-Middleware Setup
