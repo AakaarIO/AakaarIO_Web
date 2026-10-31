@@ -1,7 +1,10 @@
 from fastapi import Request, Form, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.core.jwt_utilities import generate_token, revoke_all_tokens, REMEMBER_ME_TTL, SESSION_TTL
+from app.core.jwt_utilities import (
+    generate_token, revoke_all_tokens, REMEMBER_ME_TTL, SESSION_TTL,
+    generate_2fa_ticket, verify_2fa_ticket,
+)
 from app.core.config import limiter
 from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
@@ -171,11 +174,37 @@ async def google_callback(request: Request, session: SessionDep, code: str | Non
         mark_email_verified(session, user)
         session.commit()
 
+    # Security review F8: Google proves the email, not the second factor. An
+    # account with confirmed 2FA gets a short ticket instead of a session and
+    # must finish at POST /auth/google/2fa with a code from its app.
+    if user.twofa_confirmed:
+        ticket = generate_2fa_ticket(str(user.uid))
+        return RedirectResponse(google_oauth.frontend(f"/auth/callback#twofa={ticket}"), status_code=302)
+
     token: str = generate_token({"uid": str(user.uid), "email": user.email})
     return RedirectResponse(
         google_oauth.frontend(f"/auth/callback#token={token}&uid={user.uid}&new={'1' if created else '0'}"),
         status_code=302,
     )
+
+
+class Google2FAIn(BaseModel):
+    ticket: str = Field(min_length=10, max_length=2000)
+    totp: str = Field(min_length=1, max_length=12)
+
+
+@userAPI.post('/auth/google/2fa')
+@limiter.limit("5/minute")
+def google_2fa(request: Request, body: Google2FAIn, session: SessionDep):
+    """Second step of a Google sign-in for an account with 2FA on."""
+    uid = verify_2fa_ticket(body.ticket)
+    user: User | None = get_user_by_id(uid, session) if uid else None
+    if user is None or not user.twofa_confirmed:
+        return JSONResponse(status_code=401, content={"code": "TICKET_INVALID", "statusText": "That sign-in expired. Please continue with Google again."})
+    if not verify2FAcode(str(user.uid), body.totp.strip(), session):
+        return JSONResponse(status_code=401, content={"code": "TOTP_INVALID", "statusText": "That code isn't right"})
+    token: str = generate_token({"uid": str(user.uid), "email": user.email})
+    return JSONResponse(status_code=200, content={"token": token, "uid": str(user.uid)})
 
 
 @userAPI.get('/auth/2fa/{uid}')
