@@ -68,3 +68,43 @@ def revoke_all_tokens(session, user) -> None:
     """Invalidate every token issued so far for `user` (the caller commits)."""
     user.token_version = (user.token_version or 0) + 1
     session.add(user)
+
+
+# ── Second step of a 2FA sign-in (Google) ─────────────────────────────
+# Google proves the email, but an account with confirmed 2FA still needs a
+# code (F8). The callback hands out this short ticket instead of a session.
+# It is signed with a key derived from SECRET_KEY, so verify_token() — and so
+# every authenticated route — rejects it: it can only be swapped for a session
+# at POST /auth/google/2fa together with a valid TOTP code.
+TWOFA_TICKET_TTL = timedelta(minutes=5)
+_TICKET_PURPOSE = "google_2fa"
+
+
+def _ticket_key() -> str:
+    return f"{SECRET_KEY}:2fa-ticket"
+
+
+def generate_2fa_ticket(uid: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {"uid": str(uid), "purpose": _TICKET_PURPOSE, "iat": now, "exp": now + TWOFA_TICKET_TTL}
+    version = token_version(uid)
+    if version is not None:
+        payload["tv"] = version
+    return encode(payload, _ticket_key(), algorithm=JWT_HASH_ALGORITHM)
+
+
+def verify_2fa_ticket(ticket: str) -> str | None:
+    """The uid the ticket was issued for, or None (bad, expired or revoked)."""
+    try:
+        payload = decode(ticket, _ticket_key(), algorithms=[JWT_HASH_ALGORITHM])
+    except (ExpiredSignatureError, InvalidTokenError):
+        return None
+    if payload.get("purpose") != _TICKET_PURPOSE or not payload.get("uid"):
+        return None
+    try:
+        current = token_version(payload["uid"])
+    except Exception:  # noqa: BLE001
+        return None
+    if current is None or int(payload.get("tv", 0)) != current:
+        return None
+    return str(payload["uid"])

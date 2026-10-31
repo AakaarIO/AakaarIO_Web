@@ -40,6 +40,8 @@ def c(tmp_path, monkeypatch):
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
     app.include_router(userAPI)
+    from starlette.middleware.sessions import SessionMiddleware
+    app.add_middleware(SessionMiddleware, secret_key="test-session")
 
     def sessions():
         with Session(engine) as s:
@@ -100,6 +102,53 @@ def test_confirmed_2fa_is_required_at_sign_in(c):
     assert r.status_code == 401 and r.json()["code"] == "TOTP_REQUIRED" and "token" not in r.json()
     assert login(c, totp="000000").json().get("code") == "TOTP_INVALID"
     assert login(c, totp=pyotp.TOTP(secret).now()).status_code == 200
+
+
+def _google_sign_in(c, monkeypatch):
+    """Run the Google callback with Google itself faked out."""
+    from urllib.parse import parse_qs, urlparse
+    import app.core.google_oauth as g
+
+    async def profile(code):
+        return {"email": "ann@example.com", "name": "Ann"}
+
+    monkeypatch.setattr(g, "check_state", lambda session, state: None)
+    monkeypatch.setattr(g, "fetch_profile", profile)
+    limiter.reset()
+    r = c.get(f"{P}/auth/google/callback?code=x&state=y", follow_redirects=False)
+    assert r.status_code == 302, r.text
+    return {k: v[0] for k, v in parse_qs(urlparse(r.headers["location"]).fragment).items()}
+
+
+def test_google_sign_in_asks_for_2fa_once_confirmed(c, monkeypatch):
+    # Without 2FA on, Google signs straight in.
+    first = _google_sign_in(c, monkeypatch)
+    assert "token" in first and "twofa" not in first
+    token = first["token"]
+    with Session(c.engine) as s:
+        secret = s.get(User, "ann@example.com").twoFA_secret
+    assert c.post(f"{P}/auth/2fa/{c.uid}", json={"code": pyotp.TOTP(secret).now()}, headers=hdr(token)).status_code == 200
+
+    # With 2FA confirmed, Google only gives a ticket, and the ticket is no session.
+    frag = _google_sign_in(c, monkeypatch)
+    assert "token" not in frag and frag.get("twofa")
+    ticket = frag["twofa"]
+    assert c.get("/whoami", headers=hdr(ticket)).status_code == 401
+
+    limiter.reset()
+    bad = c.post(f"{P}/auth/google/2fa", json={"ticket": ticket, "totp": "000000"})
+    assert bad.status_code == 401 and bad.json()["code"] == "TOTP_INVALID"
+    assert c.post(f"{P}/auth/google/2fa", json={"ticket": "x" * 40, "totp": "123456"}).json()["code"] == "TICKET_INVALID"
+    ok = c.post(f"{P}/auth/google/2fa", json={"ticket": ticket, "totp": pyotp.TOTP(secret).now()})
+    assert ok.status_code == 200, ok.text
+    assert c.get("/whoami", headers=hdr(ok.json()["token"])).status_code == 200
+
+    # "Sign out everywhere" also kills tickets still waiting for a code.
+    ticket2 = _google_sign_in(c, monkeypatch)["twofa"]
+    assert c.post(f"{P}/auth/logout-all", headers=hdr(ok.json()["token"])).status_code == 200
+    limiter.reset()
+    late = c.post(f"{P}/auth/google/2fa", json={"ticket": ticket2, "totp": pyotp.TOTP(secret).now()})
+    assert late.json()["code"] == "TICKET_INVALID"
 
 
 def test_login_does_not_reveal_which_emails_exist(c):
