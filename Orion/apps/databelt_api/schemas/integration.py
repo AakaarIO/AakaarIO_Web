@@ -12,6 +12,7 @@ class AuthorizationUrlResponse(BaseModel):
 class OAuthCallbackRequest(BaseModel):
     code: str
     redirect_uri: str
+    state: str | None = None  # the signed value /authorize put in the URL (SEC-004)
 
 
 class OAuthTokenResponse(BaseModel):

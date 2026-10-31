@@ -564,10 +564,19 @@ def decline_publish(a, task_id: str) -> dict:
     t = tasks.get(task_id, a.project.id)
     if t.status != "AWAITING_APPROVAL":
         raise MaintError("INVALID_STATE", "Nothing is waiting to be published.", 409)
-    t = tasks.transition(t.id, "PARTIALLY_COMPLETE", a.actor, "Publishing declined", approvals=[*(t.approvals or []), {"kind": "production", "by": a.actor, "at": iso(utcnow()), "decision": "declined"}],
-                         final_report={"outcome": "PARTIALLY_COMPLETE", "reason": "The fix passed the quality gate on a preview but wasn't published.", "checks": (t.quality_gate or {}).get("checks"), "at": iso(utcnow())})
+    if not tasks.acquire(task_id, ("AWAITING_APPROVAL",)):  # publish holds this while it deploys
+        raise MaintError("BUSY", "This fix is being published right now — it can't be declined.", 409)
+    try:
+        t = _decline(a, t)
+    finally:
+        tasks.release(task_id)
     tasks.say(t, "bolt", "result", "OK — the fix stays on the preview only; production is unchanged. The task is partially complete.", "publish-declined")
     return tasks.detail(a.project.id, t.id)
+
+
+def _decline(a, t):
+    return tasks.transition(t.id, "PARTIALLY_COMPLETE", a.actor, "Publishing declined", approvals=[*(t.approvals or []), {"kind": "production", "by": a.actor, "at": iso(utcnow()), "decision": "declined"}],
+                         final_report={"outcome": "PARTIALLY_COMPLETE", "reason": "The fix passed the quality gate on a preview but wasn't published.", "checks": (t.quality_gate or {}).get("checks"), "at": iso(utcnow())})
 
 
 def cancel(a, task_id: str) -> dict:

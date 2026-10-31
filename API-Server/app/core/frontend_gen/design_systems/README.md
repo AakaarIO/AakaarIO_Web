@@ -11,6 +11,7 @@ guidelines and the user's request.
 | :--- | :--- | :--- | :--- |
 | `light` *(default)* | `apple-light.md` | Apple | `#ffffff` / `#f5f5f7` |
 | `dark` | `xai-dark.md` | xAI | `#0a0a0a` |
+| *(both)* | `impeccable.md` | shared craft | layout, type roles, spacing, responsive |
 
 `light` is the default when no theme is supplied.
 
@@ -28,6 +29,7 @@ POST /api/v1/app/design/generate-ui/jsx  { description, niche, theme }
              ┌──────────────────────────┐
              │ STRICT OUTPUT RULES      │  ← JSX contract (Babel/iframe constraints)
              │ THEME DESIGN SYSTEM      │  ← apple-light.md OR xai-dark.md
+             │ IMPECCABLE CRAFT         │  ← impeccable.md (both themes)
              │ NICHE DESIGN GUIDELINES  │  ← the niche section
              │ USER REQUEST             │  ← sanitised user text
              └──────────────────────────┘

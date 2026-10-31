@@ -69,7 +69,7 @@ def _derive_auth_model(api_map: APIEndpointMap) -> AuthModel:
 # Anything else (absolute paths, '..', separators) would escape ARTIFACT_ROOT:
 # pathlib does not normalise '..', and an absolute segment discards the base
 # entirely (Path('/a/b') / '/etc' == Path('/etc')).
-_SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9_-]{1,64}\Z")
 
 
 def _safe_segment(value: str, field: str) -> str:

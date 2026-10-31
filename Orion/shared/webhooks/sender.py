@@ -40,10 +40,15 @@ class HttpSender:
         self._timeout = timeout
 
     def post(self, url: str, *, content: bytes, headers: dict[str, str]) -> int:
-        import httpx
+        # DNS-pinned, public addresses only, no redirects (security review F12):
+        # a webhook URL is a tenant's choice, re-resolved at send time.
+        from shared.net.egress import EgressError, guarded_stream
 
-        response = httpx.post(url, content=content, headers=headers, timeout=self._timeout)
-        return response.status_code
+        try:
+            with guarded_stream("POST", url, content=content, headers=headers, timeout=self._timeout, follow_redirects=False) as response:
+                return response.status_code
+        except EgressError as exc:
+            raise WebhookDeliveryError(str(exc)) from exc
 
 
 def send(url: str, payload: dict[str, object], *, secret: str, transport: Transport) -> None:

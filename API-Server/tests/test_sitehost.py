@@ -1574,3 +1574,44 @@ class TestGit:
         d.c.put(f"{API}/projects/proj-1/git", json={"repo": "octo/site", "preview_branches": False}, headers=d.auth())
         assert "ignored" in d.c.post(url, content=fb, headers=hdr(_sign(link["webhook_secret"], fb))).json()
         assert d.c.post(f"{API}/hooks/github/nope", content=body, headers=hdr("x")).status_code == 404
+
+
+class TestDomainClaims:
+    """QA round 2: claiming a hostname — races and squatting (BUG-024, BUG-025)."""
+
+    def test_two_accounts_claiming_at_once_get_one_owner_and_no_500(self, d, dns):
+        from concurrent.futures import ThreadPoolExecutor
+
+        d.deploy()
+        d.deploy(project="bob-proj", who=d.bob)
+        with ThreadPoolExecutor(2) as pool:
+            codes = list(pool.map(lambda a: add(d, "race.example.com", **a).status_code, [{}, {"project": "bob-proj", "who": d.bob}]))
+        assert sorted(codes) == [201, 409], codes
+
+    def test_a_squatter_cannot_keep_the_real_owner_out(self, d, dns):
+        d.deploy()
+        d.deploy(project="bob-proj", who=d.bob)
+        # bob (who doesn't own shop.example.com) claims it first and never verifies
+        assert add(d, "shop.example.com", project="bob-proj", who=d.bob).status_code == 201
+        # alice is told how to prove it's hers…
+        r = add(d, "shop.example.com")
+        assert r.status_code == 409 and r.json()["error"]["code"] == "DOMAIN_TAKEN"
+        proof = r.json()["error"]["takeover"]
+        assert proof["type"] == "TXT" and proof["name"] == "_aakaar-verify.shop.example.com" and proof["value"].startswith("aakaar-verify=")
+        # …and once her record is in DNS, the claim is hers (bob's is gone)
+        dns.set("_aakaar-verify.shop.example.com", "TXT", proof["value"])
+        r = add(d, "shop.example.com")
+        assert r.status_code == 201 and r.json()["status"] == "ACTIVE", r.text
+        assert d.c.get(f"{DOM}/projects/bob-proj/domains", headers=d.auth(d.bob)).json()["domains"] == []
+
+    def test_the_takeover_value_is_per_account_and_bobs_record_proves_nothing_for_alice(self, d, dns):
+        d.deploy()
+        d.deploy(project="proj-2")
+        d.deploy(project="bob-proj", who=d.bob)
+        add(d, "shop.example.com")  # alice holds it
+        bob_proof = add(d, "shop.example.com", project="bob-proj", who=d.bob).json()["error"]["takeover"]
+        alice_view = add(d, "shop.example.com", project="proj-2").json()  # alice, other project: her own value
+        assert alice_view["error"]["code"] == "DOMAIN_TAKEN"
+        dns.set("_aakaar-verify.shop.example.com", "TXT", "aakaar-verify=something-else")
+        assert add(d, "shop.example.com", project="bob-proj", who=d.bob).status_code == 409  # no record, no takeover
+        assert bob_proof["value"] != alice_view["error"].get("takeover", {}).get("value")

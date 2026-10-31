@@ -13,7 +13,7 @@
 //
 // Errors carry the HTTP status and the server's stable `code`.
 
-import { API_BASE, authHeaders } from '@/lib/api';
+import { API_BASE, ENDPOINTS, authHeaders } from '@/lib/api';
 
 export const CRM_PATH = '/workspace/crm';
 // set by the header's Orion pill when it plays its warp, so the launcher skips the long splash
@@ -39,4 +39,37 @@ async function call(path, method = 'GET') {
 export const orionApi = {
   status: () => call('/status'),
   signIn: () => call('/sso', 'POST'),
+};
+
+// Signing in to (or creating) the AakaarIO account from inside ORION — the
+// same calls and rules as /login and /signup (multipart form, token back).
+async function account(path, fields) {
+  const form = new FormData();
+  Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+  let res;
+  try {
+    res = await fetch(`${API_BASE.replace(/\/$/, '')}${path}`, { method: 'POST', body: form });
+  } catch {
+    throw new Error('We couldn’t reach the server. Check your connection and try again.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (path === ENDPOINTS.login && (res.status === 401 || res.status === 404)) throw new Error('That email and password don’t match.');
+    if (res.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
+    const detail = typeof data.detail === 'string' ? data.detail : '';
+    throw new Error(data.message || detail || `Something went wrong (${res.status}). Please try again.`);
+  }
+  if (!data.token) throw new Error('Signed in, but no session came back. Please try again.');
+  try {
+    localStorage.setItem('authToken', data.token);
+  } catch {
+    throw new Error('This browser is blocking storage, so we can’t keep you signed in.');
+  }
+  return data;
+}
+
+export const aakaarioAccount = {
+  signIn: (email, password) => account(ENDPOINTS.login, { email, password }),
+  signUp: (fullname, email, password) => account(ENDPOINTS.signup, { fullname, email, password }),
+  googleUrl: () => (process.env.NEXT_PUBLIC_API_GOOGLE_AUTH ? new URL(process.env.NEXT_PUBLIC_API_GOOGLE_AUTH, API_BASE).toString() : ''),
 };

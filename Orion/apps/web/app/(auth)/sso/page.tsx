@@ -43,10 +43,9 @@ export default function SSOPage() {
     <main className={styles.page}>
       <section className={styles.card} aria-live="polite">
         <div className={styles.brand}>
-          <Image src={withBase("/aakaario-mark.png")} alt="" width={44} height={44} priority />
+          <Image src={withBase("/orion/orion-logo.webp")} alt="ORION — Ask more from CRM." width={200} height={70} priority />
           <div>
-            <strong>AakaarIO</strong>
-            <span>CRM · Maintenance</span>
+            <span>by AakaarIO</span>
           </div>
         </div>
         {state.kind === "working" ? (

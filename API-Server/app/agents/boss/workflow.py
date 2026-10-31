@@ -48,6 +48,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
+from uuid import uuid4
 
 from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
@@ -59,6 +60,8 @@ from app.services import events
 from app.services.audit_service import Event, audit
 
 from . import delivery, specialists, stages
+from app.ace import engine as ace, metering as ace_metering
+from app.ace.errors import AceError, BudgetExceeded
 from . import gate as boss_gate
 
 log = logging.getLogger("aakaario.boss.workflow")
@@ -152,7 +155,51 @@ def transition(run_id: str, to: str, by: str = "bolt", why: str = "", **fields) 
         s.refresh(r)
         out = BossRun.model_validate(r.model_dump())
     audit.log(Event.STATE_TRANSITION, task_id=run_id, project_id=out.project_id, payload={"scope": "boss_run", "old_status": frm, "new_status": to, "by": by, "why": why[:300]})
+    if to in TERMINAL:
+        _settle_credits(out, why)
     return out
+
+
+# ── credits (ACE) ───────────────────────────────────────────────────────────
+# A run reserves its budget when it's created, every model call it makes is
+# metered against that reservation, and it settles once — on COMPLETED or
+# FAILED. ACE decides the amounts; the Boss only reports what happened.
+def _ace_key(run_id: str) -> str:
+    return f"boss:{run_id}"
+
+
+def _settle_credits(run: BossRun, why: str) -> None:
+    t = ace.task_by_key(_ace_key(run.id))
+    if t is None:
+        return  # a run from before ACE
+    if run.status == "COMPLETED":
+        outcome = "success"
+    elif run.error == "CANCELLED":
+        outcome = "user_cancel"
+    elif why.startswith("Unexpected error"):
+        outcome = "platform_failure"
+    else:
+        outcome = "provider_failure"
+    try:
+        ace.finish(t.id, outcome, why)
+    except Exception:  # noqa: BLE001 — ACE's recovery job retries SETTLING tasks
+        log.exception("boss run %s: credit settlement failed", run.id)
+
+
+def _budget_ok(run: BossRun) -> bool:
+    """Between steps: stop at the approved budget and wait for the user."""
+    t = ace.task_by_key(_ace_key(run.id))
+    if t is None:
+        return True
+    try:
+        ace.checkpoint(t.id, pause=True)
+        return True
+    except BudgetExceeded as e:
+        if "BLOCKED" in TRANSITIONS.get(run.status, set()):
+            run = transition(run.id, "BLOCKED", why="Credit budget reached", error="BUDGET")
+            say(run, "budget", f"I've used the {e.extra['reserved_credits']:,} credits approved for this build. Approve more credits to let me continue.",
+                f"budget-{len(run.transitions)}")
+        return False
 
 
 def say(run: BossRun, phase: str, text: str, key: str, agent: str = "bolt") -> bool:
@@ -219,7 +266,14 @@ def create(user: dict, requirement: str, project_name: str = "", theme: str = "l
             raise BossError("TOO_MANY_RUNS", "You already have 3 builds in progress — wait for one to finish.", 429)
         name = (project_name or "").strip()[:60] or "Generated app"
         slug = "".join(ch if ch.isalnum() else "-" for ch in name.lower()).strip("-")[:30] or "app"
-        run = BossRun(user_id=uid, user_email=str(user.get("email") or ""), project_id=f"boss-{slug}-{os.urandom(3).hex()}", project_name=name,
+        run_id = uuid4().hex
+        project_id = f"boss-{slug}-{os.urandom(3).hex()}"
+        try:   # reserve the build's budget before anything runs (402 if it can't be covered)
+            ace.begin(owner_id=uid, user_id=uid, action="boss.run", prompt=requirement, project_id=project_id,
+                      idempotency_key=_ace_key(run_id))
+        except AceError as e:
+            raise BossError(e.code, e.message, e.status) from None
+        run = BossRun(id=run_id, user_id=uid, user_email=str(user.get("email") or ""), project_id=project_id, project_name=name,
                       requirement=requirement, retry_limit=_retry_limit(), plan={"theme": theme, "options": _options(options)},
                       transitions=[{"from": None, "to": "RECEIVED", "by": "user", "at": _iso(_now()), "why": "Request received"}])
         s.add(run)
@@ -284,6 +338,12 @@ def start(run_id: str) -> None:
         threading.Thread(target=lambda: asyncio.run(advance(run_id)), name=f"boss-{run_id[:8]}", daemon=True).start()
 
 
+def _null_binding():
+    import contextlib
+
+    return contextlib.nullcontext()
+
+
 def _in_loop() -> bool:
     try:
         asyncio.get_running_loop()
@@ -336,13 +396,18 @@ async def advance(run_id: str) -> None:
         return
     done = threading.Event()
     threading.Thread(target=_heartbeat, args=(run_id, done), name=f"boss-lease-{run_id[:8]}", daemon=True).start()
+    t = ace.task_by_key(_ace_key(run_id))
+    binding = ace_metering.bound(t.id) if t else _null_binding()
     try:
-        for _ in range(60):  # a hard ceiling on steps per drive
-            run = get(run_id)
-            step = STEPS.get(run.status)
-            if step is None:
-                return
-            await step(run)
+        with binding:   # every model call in this drive is metered against the run's reservation
+            for _ in range(60):  # a hard ceiling on steps per drive
+                run = get(run_id)
+                step = STEPS.get(run.status)
+                if step is None:
+                    return
+                if not _budget_ok(run):
+                    return
+                await step(run)
     except Exception as e:  # noqa: BLE001 — a run never stays silently stuck
         log.exception("boss run %s crashed", run_id)
         run = get(run_id)

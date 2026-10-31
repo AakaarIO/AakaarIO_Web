@@ -81,6 +81,9 @@ def _caller(action: str):  # type: ignore[no-untyped-def]
 class StoreRead(BaseModel):
     document: dict[str, Any]
     version: int
+    # May this workspace run workflows right now (plan / add-on)? The web
+    # engine checks it before every live run, not only when one is activated.
+    can_run: bool | None = None
 
 
 class StoreWrite(BaseModel):
@@ -104,7 +107,12 @@ async def read_store(
         .scalars()
         .first()
     )
-    return StoreRead(document=row.document if row else {}, version=row.version if row else 0)
+    from shared.auth_rbac.plans import allows
+    from shared.db.models.workspace import Workspace
+
+    workspace = await session.get(Workspace, principal.workspace_id)
+    return StoreRead(document=row.document if row else {}, version=row.version if row else 0,
+                     can_run=allows(workspace, "automation"))
 
 
 @router.put("", response_model=StoreRead)

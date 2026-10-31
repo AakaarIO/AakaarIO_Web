@@ -57,7 +57,7 @@ async def test_csv_source_full_crud(belt_client: AsyncClient, sources_token: str
         json={
             "name": "Customer export",
             "connector_type": "CSV",
-            "config": {"file_path": "/tmp/customers.csv"},
+            "config": {"file_path": "customers.csv"},
         },
         headers=_auth(sources_token),
     )
@@ -128,7 +128,7 @@ async def test_source_workspace_isolation(
     foreign = await DataSourceService(session, other_workspace.id).create(
         name="Foreign source",
         connector_type=ConnectorType.CSV,
-        config={"file_path": "/tmp/foreign.csv"},
+        config={"file_path": "foreign.csv"},
         credential=None,
         actor_id=None,
     )
@@ -137,14 +137,14 @@ async def test_source_workspace_isolation(
 
 
 async def test_csv_test_connection_and_schema_discovery(
-    tmp_path: Path, belt_client: AsyncClient, sources_token: str
+    tmp_path: Path, belt_client: AsyncClient, sources_token: str, sources_user: User, csv_upload
 ) -> None:
     csv_path = tmp_path / "sample.csv"
     csv_path.write_text("id,name\n1,Ada\n2,Grace\n", encoding="utf-8")
 
     created = await belt_client.post(
         "/api/v1/sources",
-        json={"name": "Sample", "connector_type": "CSV", "config": {"file_path": str(csv_path)}},
+        json={"name": "Sample", "connector_type": "CSV", "config": {"file_path": csv_upload(sources_user.workspace_id, csv_path)}},
         headers=_auth(sources_token),
     )
     source_id = created.json()["id"]

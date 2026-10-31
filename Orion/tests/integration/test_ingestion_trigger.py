@@ -65,6 +65,7 @@ def small_csv(tmp_path: Path) -> Path:
 
 
 async def test_triggering_ingestion_creates_a_queued_run(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -74,7 +75,7 @@ async def test_triggering_ingestion_creates_a_queued_run(
     source = await DataSourceService(session, workspace.id).create(
         name="Trigger source",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(small_csv)},
+        config={"file_path": csv_upload(workspace.id, small_csv)},
         credential=None,
         actor_id=None,
     )
@@ -113,7 +114,7 @@ async def test_ingestion_write_requires_permission(
     source = await DataSourceService(session, workspace.id).create(
         name="No access source",
         connector_type=ConnectorType.CSV,
-        config={"file_path": "/tmp/whatever.csv"},
+        config={"file_path": "whatever.csv"},
         credential=None,
         actor_id=None,
     )
@@ -128,6 +129,7 @@ async def test_ingestion_write_requires_permission(
 
 
 async def test_run_progress_is_observable_via_the_polling_endpoint(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -141,7 +143,7 @@ async def test_run_progress_is_observable_via_the_polling_endpoint(
     source = await DataSourceService(session, workspace.id).create(
         name="Polling source",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(small_csv)},
+        config={"file_path": csv_upload(workspace.id, small_csv)},
         credential=None,
         actor_id=None,
     )

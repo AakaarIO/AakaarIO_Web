@@ -1,4 +1,6 @@
 """BP-T03/T04/T07 unit tests — cycles, budgets, injection defence."""
+import os
+os.environ.setdefault("ENVIRONMENT", "test")
 import asyncio, sys
 sys.path.insert(0, ".")
 from tests._fake_llm import install

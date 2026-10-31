@@ -1,35 +1,30 @@
-# AakaarIO API. One image, several roles (pick with the command):
-#   api           uvicorn app.cai:app                         (default)
-#   migrate       python -m app.core.migrate                  (one-off, before the api)
-#   boss worker   python -m app.agents.boss.worker            (BOSS_WORKER=external)
-#   outbox relay  python -m app.workers.outbox_relay          (OUTBOX_RELAY=external)
-FROM python:3.13-slim AS builder
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1 UV_COMPILE_BYTECODE=1
-RUN pip install --no-cache-dir uv==0.12.16
-WORKDIR /build
-# Exactly the versions in uv.lock, which is what the tests run against.
-COPY pyproject.toml uv.lock ./
-RUN uv export --frozen --no-hashes --no-dev --no-emit-project -o /tmp/requirements.lock \
- && uv venv /opt/venv && VIRTUAL_ENV=/opt/venv uv pip install --no-cache -r /tmp/requirements.lock
-
+# AakaarIO API-Server (security review F7). Used by the platform stack in
+# Orion/infra/aakaario-platform/docker-compose.yml.
+#
+# ENVIRONMENT defaults to production here, so the server refuses to start
+# without a real SECRET_KEY. Behind a reverse proxy, set TRUSTED_PROXY_HOPS
+# (not uvicorn's --proxy-headers) so rate limits key on the real client.
 FROM python:3.13-slim
-RUN groupadd --system aakaario && useradd --system --gid aakaario --home-dir /app aakaario
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ENVIRONMENT=production \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
 WORKDIR /app
-COPY --from=builder /opt/venv /opt/venv
-COPY alembic.ini ./
-COPY migrations ./migrations
-COPY app ./app
-COPY agents ./agents
-COPY models ./models
-COPY utils ./utils
-RUN mkdir -p /app/artifacts /app/Database && chown -R aakaario:aakaario /app
-ENV PATH="/opt/venv/bin:$PATH" PYTHONPATH=/app PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-USER aakaario
+COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY . .
+RUN useradd --system --uid 10001 --home /app app \
+ && mkdir -p /app/Database /app/artifacts \
+ && chown -R app:app /app/Database /app/artifacts
+USER 10001
+
 EXPOSE 8000
-HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/status', timeout=2)" || exit 1
-# One process: Boss runs, the outbox relay and the Site Host / Maintenance
-# workers run on its threads (the *_WORKER=inline defaults). To scale out, set
-# them to external, run the worker roles above, and add --workers here.
-# Proxy headers are trusted from the gateway only (it is the sole way in).
-CMD ["uvicorn", "app.cai:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--timeout-keep-alive", "30"]
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD ["/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/status', timeout=4)"]
+CMD ["/app/.venv/bin/uvicorn", "app.cai:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

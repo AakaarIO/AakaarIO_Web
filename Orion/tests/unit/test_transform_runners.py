@@ -54,11 +54,12 @@ def test_polars_runner_missing_sql_raises() -> None:
         PolarsTransformRunner().run([{"id": 1}], config={})
 
 
-def test_python_runner_applies_user_function() -> None:
-    runner = PythonTransformRunner()
+def test_python_runner_is_switched_off() -> None:
+    # Security review F1: in-process tenant Python is escapable, so the engine
+    # refuses to run until an isolated runner exists.
     code = "def transform(records):\n    return [r for r in records if r['amount'] > 10]\n"
-    result = runner.run([{"id": 1, "amount": 5}, {"id": 2, "amount": 15}], config={"code": code})
-    assert result.records == [{"id": 2, "amount": 15}]
+    with pytest.raises(TransformError, match="switched off"):
+        PythonTransformRunner().run([{"id": 1, "amount": 5}], config={"code": code})
 
 
 def test_python_runner_rejects_missing_transform_function() -> None:
@@ -98,8 +99,9 @@ def test_dbt_runner_command_construction_is_pure() -> None:
 def test_dbt_runner_raises_clearly_when_dbt_not_installed() -> None:
     from apps.databelt_api.transforms.dbt_runner import DbtTransformRunner
 
-    with pytest.raises(TransformError, match="dbt-core is not installed"):
-        DbtTransformRunner().run([], config={"project_dir": "/proj", "select": "my_model"})
+    # Without a provisioned project root, dbt refuses before anything runs (F1b).
+    with pytest.raises(TransformError, match="dbt"):
+        DbtTransformRunner().run([], config={"project_dir": "proj", "select": "my_model"})
 
 
 def test_factory_builds_each_known_engine() -> None:

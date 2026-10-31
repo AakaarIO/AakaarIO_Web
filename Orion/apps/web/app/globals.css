@@ -788,3 +788,35 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
 .text-\[10px\] { font-size: 12px; line-height: 1.45; }
 .text-\[11px\] { font-size: 13px; line-height: 1.5; }
 .text-\[12px\] { font-size: 13px; }
+
+/*
+ * Default size: on desktop the whole CRM is drawn as at 85% browser zoom
+ * (what used to be 85% is the new 100%). Inside a zoomed page 100vh shrinks
+ * with it, so the full-height pieces are divided back out to fill the screen.
+ */
+@media (min-width: 1024px) {
+  html {
+    --orion-zoom: 0.85;
+    zoom: var(--orion-zoom);
+  }
+  .h-screen {
+    height: calc(100vh / var(--orion-zoom));
+  }
+  .min-h-screen {
+    min-height: calc(100vh / var(--orion-zoom));
+  }
+  .h-\[calc\(100vh-76px\)\] {
+    height: calc(100vh / var(--orion-zoom) - 76px);
+  }
+  .min-h-\[calc\(100vh-140px\)\] {
+    min-height: calc(100vh / var(--orion-zoom) - 140px);
+  }
+  .h-\[clamp\(300px\,calc\(100dvh-320px\)\,700px\)\] {
+    height: clamp(300px, calc(100dvh / var(--orion-zoom) - 320px), 700px);
+  }
+}
+@media (min-width: 1280px) {
+  .xl\:min-h-\[calc\(100vh-315px\)\] {
+    min-height: calc(100vh / var(--orion-zoom) - 315px);
+  }
+}

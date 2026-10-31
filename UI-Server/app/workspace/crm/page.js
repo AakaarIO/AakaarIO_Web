@@ -14,12 +14,14 @@
  * to API-Server/app/api/orion.py; nothing here is stored in the browser.
  */
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, HeartPulse, Loader2, LockKeyhole, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
-import { useRouter } from '@/lib/navigate';
-import { CRM_PATH, WARP_KEY, orionApi } from '@/lib/orion';
+import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, Eye, EyeOff, HeartPulse, Loader2, Lock, Mail, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
+import { setNext } from '@/lib/authReturn';
+import { CRM_PATH, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
+import { EMAIL_RE, POLICY, POLICY_TEXT, strength, strengthLabel, strengthTone } from '@/lib/password';
 import s from './crm.module.css';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait on
@@ -35,31 +37,30 @@ const FEATURES = [
   { Icon: BarChart3, title: 'Nova AI insights', copy: 'Ask questions about your customers in plain words.' },
 ];
 
-function OrionMark({ size = 72, spin = false }) {
-  // own gradient id: a shared one breaks when the first mark is hidden (phones hide the brand panel)
-  const grad = `orion-${useId().replace(/:/g, '')}`;
+// ORION brand artwork (public/orion/: the mark, and the logo with its tagline).
+function OrionMark({ size = 72 }) {
+  const src = size > 96 ? '/orion/orion-mark-512.webp' : '/orion/orion-mark-192.webp';
+  return <img className={s.mark} src={src} alt="" width={size} height={size} decoding="async" draggable={false} />;
+}
+
+function OrionLogo({ width, className, label = false }) {
   return (
-    <svg className={s.mark} data-spin={spin ? 'true' : undefined} viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <defs>
-        <linearGradient id={grad} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffb347" />
-          <stop offset="1" stopColor="#ff6b00" />
-        </linearGradient>
-      </defs>
-      <circle cx="24" cy="24" r="12.5" fill="none" stroke={`url(#${grad})`} strokeWidth="3.4" />
-      <g className={s.ring}>
-        <path d="M6.5 33.5c-2.6-3.4 6.4-10.9 17.6-15.7 10.6-4.6 19-5.6 17.6-1.9" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
-        <path d="M41.7 15.9c1.5 3.6-7.4 10.9-18.2 15.3C13 35.4 6 35.7 6.5 33.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" opacity="0.9" />
-      </g>
-    </svg>
+    <img
+      className={`${s.logo} ${className || ''}`}
+      src="/orion/orion-logo.webp"
+      alt={label ? 'ORION — Ask more from CRM.' : ''}
+      width={width}
+      height={Math.round((width * 487) / 1400)}
+      decoding="async"
+      draggable={false}
+    />
   );
 }
 
 function Wordmark() {
   return (
     <div className={s.wordmark}>
-      <OrionMark size={30} />
-      <span>ORION</span>
+      <OrionLogo width={176} label />
     </div>
   );
 }
@@ -69,8 +70,9 @@ function Splash({ line }) {
   return (
     <div className={s.splash} role="status" aria-live="polite">
       <div className={s.halo} aria-hidden="true" />
-      <OrionMark size={96} spin />
-      <h1 className={s.splashName}>ORION</h1>
+      <div className={s.splashLogo}>
+        <OrionLogo width={520} label />
+      </div>
       <p className={s.splashTag}>Customer operations · by AakaarIO</p>
       <span className={s.bar} aria-hidden="true" />
       <p className={s.splashLine}>{line}</p>
@@ -82,7 +84,7 @@ function Unavailable({ message, onRetry }) {
   return (
     <div className={s.splash}>
       <div className={s.halo} aria-hidden="true" />
-      <OrionMark size={72} />
+      <OrionMark size={96} />
       <h1 className={s.unavailTitle}>ORION isn’t available right now</h1>
       <p className={s.unavailCopy} role="alert">
         {message}
@@ -123,7 +125,197 @@ function Shares({ st }) {
   );
 }
 
-function SignIn({ st, notice, onContinue, onSwitch, onRecheck, busy }) {
+// Same Google mark as the AakaarIO sign-in page.
+function GoogleG() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
+  );
+}
+
+function Field({ id, label, Icon, invalid, children }) {
+  return (
+    <div className={s.group}>
+      <label htmlFor={id}>{label}</label>
+      <div className={s.field} data-invalid={invalid ? 'true' : undefined}>
+        <Icon size={15} aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Secret({ id, label, value, onChange, invalid, autoComplete, placeholder }) {
+  const [show, setShow] = useState(false);
+  return (
+    <Field id={id} label={label} Icon={Lock} invalid={invalid}>
+      <input id={id} type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} aria-invalid={invalid || undefined} />
+      <button type="button" className={s.eye} onClick={() => setShow((v) => !v)} aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}>
+        {show ? <Eye size={14} /> : <EyeOff size={14} />}
+      </button>
+    </Field>
+  );
+}
+
+// Sign in to — or create — the AakaarIO account without leaving ORION
+// (same API calls and password rules as /login and /signup).
+function AccountForm({ onSignedIn }) {
+  const [mode, setMode] = useState('signin'); // signin · create
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [agree, setAgree] = useState(false);
+  const [bad, setBad] = useState([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const formRef = useRef(null);
+  const creating = mode === 'create';
+  const n = strength(password);
+
+  const pick = (m) => {
+    setMode(m);
+    setBad([]);
+    setError('');
+    setTimeout(() => formRef.current?.querySelector('input:not([type=checkbox])')?.focus(), 30);
+  };
+  const edit = (f, set) => (v) => {
+    set(v);
+    if (bad.includes(f)) setBad(bad.filter((x) => x !== f));
+    if (error) setError('');
+  };
+
+  const single = useSingleFlight();
+  const submit = async (e) => {
+    e.preventDefault();
+    const miss = [];
+    if (creating && !name.trim()) miss.push('name');
+    if (!EMAIL_RE.test(email.trim())) miss.push('email');
+    if (creating ? !POLICY.test(password) : !password) miss.push('password');
+    if (creating && (!confirm || confirm !== password)) miss.push('confirm');
+    if (creating && !agree) miss.push('agree');
+    if (miss.length) {
+      setBad(miss);
+      const first = miss[0];
+      setError(
+        first === 'name' ? 'Enter your full name.'
+          : first === 'email' ? 'Enter a valid email address.'
+            : first === 'password' ? (creating ? POLICY_TEXT : 'Enter your password.')
+              : first === 'confirm' ? 'The two passwords don’t match.'
+                : 'Please accept the Terms of Service and Privacy Policy.',
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      if (creating) await aakaarioAccount.signUp(name.trim(), email.trim(), password);
+      else await aakaarioAccount.signIn(email.trim(), password);
+      await onSignedIn();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  const google = aakaarioAccount.googleUrl();
+  const withGoogle = () => {
+    setNext(CRM_PATH); // the Google round-trip comes back to ORION
+    window.location.assign(google);
+  };
+
+  return (
+    <form ref={formRef} className={s.form} onSubmit={(e) => single(submit, e)} noValidate aria-busy={busy || undefined}>
+      <div className={s.tabs} role="tablist" aria-label="AakaarIO account">
+        {[
+          ['signin', 'Sign in'],
+          ['create', 'Create account'],
+        ].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={mode === id} className={s.tab} onClick={() => pick(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {google && (
+        <>
+          <button type="button" className={s.google} onClick={withGoogle} disabled={busy}>
+            <GoogleG /> Continue with Google
+          </button>
+          <div className={s.divider}>or</div>
+        </>
+      )}
+
+      {creating && (
+        <Field id="orion-name" label="Full name" Icon={UserRound} invalid={bad.includes('name')}>
+          <input id="orion-name" value={name} onChange={(e) => edit('name', setName)(e.target.value)} autoComplete="name" placeholder="Ada Lovelace" aria-invalid={bad.includes('name') || undefined} />
+        </Field>
+      )}
+      <Field id="orion-email" label="Email" Icon={Mail} invalid={bad.includes('email')}>
+        <input id="orion-email" type="email" value={email} onChange={(e) => edit('email', setEmail)(e.target.value)} autoComplete="email" placeholder="you@example.com" aria-invalid={bad.includes('email') || undefined} />
+      </Field>
+      {creating ? (
+        <>
+          <div className={s.pair}>
+            <Secret id="orion-password" label="Password" value={password} onChange={edit('password', setPassword)} invalid={bad.includes('password')} autoComplete="new-password" placeholder="Create a password" />
+            <Secret id="orion-confirm" label="Confirm password" value={confirm} onChange={edit('confirm', setConfirm)} invalid={bad.includes('confirm')} autoComplete="new-password" placeholder="Repeat it" />
+          </div>
+          <div className={s.meter} aria-live="polite">
+            <div aria-hidden="true">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <span key={i} data-on={password && i <= n ? strengthTone(n) : undefined} />
+              ))}
+            </div>
+            <small>{password ? strengthLabel(n) : POLICY_TEXT}</small>
+          </div>
+          <label className={s.terms} data-invalid={bad.includes('agree') ? 'true' : undefined}>
+            <input type="checkbox" checked={agree} onChange={(e) => edit('agree', setAgree)(e.target.checked)} />
+            <span>I agree to the Terms of Service and Privacy Policy.</span>
+          </label>
+        </>
+      ) : (
+        <Secret id="orion-password" label="Password" value={password} onChange={edit('password', setPassword)} invalid={bad.includes('password')} autoComplete="current-password" placeholder="Your AakaarIO password" />
+      )}
+
+      {error && (
+        <p className={s.error} role="alert">
+          <AlertCircle size={14} aria-hidden="true" />
+          {error}
+        </p>
+      )}
+
+      <button type="submit" className={s.primary} disabled={busy}>
+        {busy && <Loader2 size={16} className={s.spin} aria-hidden="true" />}
+        {busy ? (creating ? 'Creating your account…' : 'Signing in…') : creating ? 'Create account & continue' : 'Sign in & continue'}
+        {!busy && <ArrowRight size={16} aria-hidden="true" />}
+      </button>
+      <p className={s.alt}>
+        {creating ? (
+          <>
+            Already have an account?{' '}
+            <button type="button" className={s.inline} onClick={() => pick('signin')}>
+              Sign in
+            </button>
+          </>
+        ) : (
+          <>
+            New to AakaarIO?{' '}
+            <button type="button" className={s.inline} onClick={() => pick('create')}>
+              Create an account
+            </button>
+            <span aria-hidden="true"> · </span>
+            <Link href="/settings#password">Forgot password?</Link>
+          </>
+        )}
+      </p>
+    </form>
+  );
+}
+
+function SignIn({ st, notice, onContinue, onSwitch, onRecheck, onSignedIn, busy }) {
   const signedOut = !st;
   const first = st?.account?.name?.split(/\s+/)[0] || 'there';
   return (
@@ -132,21 +324,12 @@ function SignIn({ st, notice, onContinue, onSwitch, onRecheck, busy }) {
       <h1 className={s.title}>
         Sign in to <span>ORION</span>
       </h1>
-      <p className={s.subtitle}>Use your AakaarIO account — no new password, nothing to set up.</p>
+      <p className={s.subtitle}>
+        {signedOut ? 'With your AakaarIO account — one account for building and for your customers.' : 'Use your AakaarIO account — no new password, nothing to set up.'}
+      </p>
 
       {signedOut ? (
-        <>
-          <div className={s.notice}>
-            <LockKeyhole size={15} aria-hidden="true" />
-            <span>You’re not signed in to AakaarIO on this browser.</span>
-          </div>
-          <Link href={`/login?next=${encodeURIComponent(CRM_PATH)}`} className={s.primary}>
-            Continue with AakaarIO <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-          <p className={s.alt}>
-            New to AakaarIO? <Link href={`/signup?next=${encodeURIComponent(CRM_PATH)}`}>Create an account</Link>
-          </p>
-        </>
+        <AccountForm onSignedIn={onSignedIn} />
       ) : (
         <>
           <div className={s.account}>
@@ -262,6 +445,28 @@ export default function OrionLauncher() {
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
   const run = useRef(0); // the latest boot / setup; older ones stop quietly
+  const fitBox = useRef(null);
+  const fitInner = useRef(null);
+  const [fit, setFit] = useState(1);
+
+  // No page scroll: when the content is taller than the window (the create-
+  // account form on a short screen), it's scaled down to fit instead.
+  useLayoutEffect(() => {
+    const box = fitBox.current;
+    const inner = fitInner.current;
+    if (!box || !inner) return undefined;
+    const measure = () => {
+      const room = box.clientHeight;
+      const need = inner.offsetHeight;
+      setFit(need > room && need > 0 ? Math.max(0.6, room / need) : 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(box);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [phase]);
+
   // Arrived through the header's Orion warp: it already played the intro, so
   // no splash — just the starry background until the sign-in card rises.
   const [warp, setWarp] = useState(false);
@@ -276,7 +481,6 @@ export default function OrionLauncher() {
     warped.current = true;
     setWarp(true);
   }, []);
-  const router = useRouter();
 
   const noticeFor = (data) =>
     !data.entitled ? (
@@ -347,18 +551,30 @@ export default function OrionLauncher() {
     setBusy(false);
   };
 
+  // "Not you?" — sign out of AakaarIO here and show the account form in place
   const switchAccount = () => {
     try {
       localStorage.removeItem('authToken');
     } catch {
       /* storage blocked */
     }
-    router.push(`/login?next=${encodeURIComponent(CRM_PATH)}`);
+    run.current += 1;
+    setSt(null);
+    setNotice(null);
   };
 
-  const setup = async () => {
+  // Just signed in (or created the account) inside ORION: read the account,
+  // and when ORION is ready go straight on to setting up the workspace.
+  const signedIn = async () => {
+    const data = await orionApi.status();
+    setSt(data);
+    setNotice(noticeFor(data));
+    if (data.available) setup(data);
+  };
+
+  const setup = async (from = st) => {
     const id = ++run.current;
-    const plan = stepsFor(st);
+    const plan = stepsFor(from);
     setSteps(plan);
     setFailed('');
     setPhase('setup');
@@ -418,9 +634,10 @@ export default function OrionLauncher() {
       {phase === 'unavailable' && <Unavailable message={problem} onRetry={() => boot()} />}
 
       {(phase === 'signin' || phase === 'setup') && (
-        <main className={s.layout}>
+        <main ref={fitBox} className={s.fitBox}>
+          <div ref={fitInner} className={s.layout} style={fit < 1 ? { transform: `scale(${fit})` } : undefined}>
           <section className={s.brand} aria-label="About ORION">
-            <OrionMark size={56} />
+            <OrionMark size={76} />
             <h2>
               Everything after launch, <span>in one place.</span>
             </h2>
@@ -441,10 +658,11 @@ export default function OrionLauncher() {
           </section>
 
           {phase === 'signin' ? (
-            <SignIn st={st} notice={notice} onContinue={setup} onSwitch={switchAccount} onRecheck={recheck} busy={busy} />
+            <SignIn st={st} notice={notice} onContinue={() => setup()} onSwitch={switchAccount} onRecheck={recheck} onSignedIn={signedIn} busy={busy} />
           ) : (
-            <Setup steps={steps} failed={failed} onRetry={setup} onBack={() => boot({ splash: false })} />
+            <Setup steps={steps} failed={failed} onRetry={() => setup()} onBack={() => boot({ splash: false })} />
           )}
+          </div>
         </main>
       )}
     </div>

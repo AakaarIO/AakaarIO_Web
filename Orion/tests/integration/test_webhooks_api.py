@@ -68,3 +68,33 @@ async def test_webhooks_write_requires_permission(belt_client: AsyncClient, toke
         "/api/v1/webhooks", json={"url": "https://example.com/hook"}, headers=_auth(token)
     )
     assert response.status_code == 403
+
+
+async def test_delivery_cannot_be_triggered_for_another_workspaces_subscription(
+    belt_client: AsyncClient, webhooks_token: str, session: AsyncSession, other_workspace: Workspace, monkeypatch
+) -> None:
+    """SEC-003: the manual delivery trigger ignored the caller's workspace and
+    queued delivery for any subscription id."""
+    from shared.auth_rbac.service import AuthService
+    from workers.webhook_worker import tasks as wtasks
+
+    queued = []
+    monkeypatch.setattr(wtasks.deliver_webhook_task, "delay", lambda **kw: queued.append(kw) or type("R", (), {"result": {}})())
+    victim = (await belt_client.post("/api/v1/webhooks", json={"url": "https://example.com/hook"}, headers=_auth(webhooks_token))).json()
+
+    outsider = await AuthService(session, other_workspace.id).register_user(email="eve@globex.example.com", full_name="Eve", password="correct-horse-battery")
+    codes = await sync_catalog(session)
+    roles = RoleRepository(session, other_workspace.id)
+    role = await roles.create(name="globex-webhooks", description="")
+    for code in codes:
+        resource, _, action = code.partition(":")
+        if resource == "webhooks":
+            p = await PermissionRepository(session).get_by_code(resource=resource, action=action)
+            await roles.grant_permission(role_id=role.id, permission_id=p.id)
+    await roles.assign_to_user(user_id=outsider.id, role_id=role.id)
+    eve = create_access_token(user_id=outsider.id, workspace_id=other_workspace.id)
+
+    r = await belt_client.post(f"/api/v1/webhooks/deliver/{victim['id']}", headers=_auth(eve))
+    assert r.status_code == 404 and queued == [], (r.status_code, queued)
+    own = await belt_client.post(f"/api/v1/webhooks/deliver/{victim['id']}", headers=_auth(webhooks_token))
+    assert own.status_code == 202 and len(queued) == 1

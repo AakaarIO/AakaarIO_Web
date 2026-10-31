@@ -306,7 +306,7 @@ function Review({ session, disabled, onClose }) {
   );
 }
 
-export default function DiscoveryChat({ session, disabled, onViewPlan }) {
+export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false }) {
   const { current, qStatus, answers, canFinish, plan, assessment, inferred, spec, approval, dropped } = session;
   const threadRef = useRef(null);
   const [reviewing, setReviewing] = useState(false);
@@ -432,7 +432,13 @@ export default function DiscoveryChat({ session, disabled, onViewPlan }) {
   const assumed = Object.values(inferred);
   const reviewFirst = spec.needsReview;
   return (
-    <section className={styles.dcCard} aria-label="Blueprint discovery" data-bp-block>
+    <section
+      id="blueprint-followup"
+      className={styles.dcCard}
+      data-spotlight={spotlight ? 'true' : undefined}
+      aria-label="Blueprint discovery"
+      data-bp-block
+    >
       <div className={styles.dcHead}>
         <Sparkles size={15} aria-hidden="true" />
         <span>Discovery</span>

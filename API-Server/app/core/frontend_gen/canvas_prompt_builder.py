@@ -2,6 +2,9 @@
 # Purpose: Build a prompt that asks Gemini to generate
 #          canvas elements (not JSX) for the canvas editor.
 
+from app.utils.prompt_safety import BOUNDARY_INSTRUCTION, safe_user_block
+
+
 def build_canvas_prompt(prompt: str, template: str = None) -> str:
     """
     Asks Gemini to return a JSON array of canvas elements
@@ -11,7 +14,10 @@ def build_canvas_prompt(prompt: str, template: str = None) -> str:
     template_hint = f"Style: {template} design aesthetic." if template else ""
 
     return f"""You are a UI canvas layout generator.
-Generate a JSON array of canvas elements for this request: "{prompt}"
+{BOUNDARY_INSTRUCTION}
+
+Generate a JSON array of canvas elements for this request:
+{safe_user_block(prompt)}
 {template_hint}
 
 ELEMENT SCHEMA — each element must have ALL these fields:

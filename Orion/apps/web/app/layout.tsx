@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AakaarIO CRM",
-  description: "Customers, deals and app health for your AakaarIO projects.",
-  icons: { icon: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/aakaario-mark.png` },
+  title: "ORION — Ask more from CRM",
+  description: "ORION, the CRM for your AakaarIO projects: customers, deals and app health.",
+  // tab icons: app/icon.png and app/apple-icon.png (the ORION mark)
 };
 
 // AakaarIO's shared brand (served by AakaarIO on the same domain): one file

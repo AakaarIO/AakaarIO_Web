@@ -73,6 +73,11 @@ CATALOG: tuple[PermissionSpec, ...] = (
     # AakaarIO integration
     PermissionSpec("automations", "read", "View automation workflows and their runs"),
     PermissionSpec("automations", "write", "Create, edit, run and delete automation workflows"),
+    # Platform workspace (Storage, Semantic Layer, APIs & Integrations, Settings)
+    PermissionSpec("semantic", "write", "Create, edit, publish and restore semantic metric definitions"),
+    PermissionSpec("integrations", "read", "View integration connections and their verified status"),
+    PermissionSpec("workspace", "read", "View workspace settings, plan and members"),
+    PermissionSpec("workspace", "admin", "Rename the workspace and change members' roles"),
     PermissionSpec("ingest", "write", "Push integration events to the ingest edge"),
     PermissionSpec("integrations.aakaario", "read", "View the AakaarIO customer lifecycle"),
 )

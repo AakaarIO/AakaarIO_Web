@@ -25,7 +25,7 @@ from apps.databelt_api.cdc.diff import capture_changes
 from apps.databelt_api.repositories.cdc_checkpoint import CdcCheckpointRepository
 from shared.streaming.broker import StreamBroker
 
-_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\Z")
 
 
 class CdcError(Exception):
@@ -36,6 +36,20 @@ def _validate_identifier(value: str) -> str:
     if not _IDENTIFIER.match(value):
         raise CdcError(f"invalid identifier: {value!r}")
     return value
+
+
+def cdc_schema(workspace_id: uuid.UUID) -> str:
+    """The only schema CDC reads for a workspace. The table name reaches this
+    service from any streaming:write user, so CDC must never resolve it
+    against the platform's own tables (users, api_keys, other tenants' CRM
+    rows — SEC-007); an operator loads/replicates source tables here."""
+    return f"cdc_ws_{workspace_id.hex}"
+
+
+def cdc_topic(workspace_id: uuid.UUID, table_name: str) -> str:
+    """Per-workspace topic: `cdc.<table>` was shared by every workspace that
+    had a table of that name (SEC-006)."""
+    return f"cdc.{workspace_id.hex}.{_validate_identifier(table_name)}"
 
 
 class CdcProducerService:
@@ -53,15 +67,22 @@ class CdcProducerService:
         snapshot. Returns the number of change events published."""
         table = _validate_identifier(table_name)
         key = _validate_identifier(key_column)
+        schema = cdc_schema(self._workspace_id)
+        exists = (await self._session.execute(
+            text("SELECT 1 FROM information_schema.tables WHERE table_schema = :s AND table_name = :t"),
+            {"s": schema, "t": table},
+        )).first()
+        if exists is None:
+            raise CdcError(f"no table '{table}' in this workspace's CDC schema ({schema})")
 
-        rows = (await self._session.execute(text(f"SELECT * FROM {table}"))).mappings().all()
+        rows = (await self._session.execute(text(f'SELECT * FROM "{schema}"."{table}"'))).mappings().all()
         current = {str(row[key]): dict(row) for row in rows}
 
         checkpoint = await self._checkpoints.get_by_table(table_name)
         previous: dict[str, dict[str, Any]] = checkpoint.last_snapshot if checkpoint else {}
 
         events = capture_changes(previous, current, table=table_name)
-        topic = f"cdc.{table_name}"
+        topic = cdc_topic(self._workspace_id, table_name)
         for event in events:
             self._broker.publish(
                 topic,

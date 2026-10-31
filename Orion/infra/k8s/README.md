@@ -10,10 +10,10 @@ kind create cluster --name orion   # or: minikube start
 
 # Build the three images locally and load them into the cluster (kind
 # does not pull from a registry by default):
-docker build -f infra/docker/Dockerfile.crm-api      -t orion/crm-api:latest      .
-docker build -f infra/docker/Dockerfile.databelt-api -t orion/databelt-api:latest .
-docker build -f infra/docker/Dockerfile.worker       -t orion/worker:latest       .
-kind load docker-image orion/crm-api:latest orion/databelt-api:latest orion/worker:latest --name orion
+docker build -f infra/docker/Dockerfile.crm-api      -t orion/crm-api:local      .
+docker build -f infra/docker/Dockerfile.databelt-api -t orion/databelt-api:local .
+docker build -f infra/docker/Dockerfile.worker       -t orion/worker:local       .
+kind load docker-image orion/crm-api:local orion/databelt-api:local orion/worker:local --name orion
 
 kubectl apply -k infra/k8s
 kubectl wait --for=condition=available deployment/postgres deployment/redis -n orion --timeout=120s

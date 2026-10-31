@@ -29,7 +29,7 @@ from app.sitehost.models import ENVIRONMENTS, EnvVar, ProjectSettings, utcnow, i
 from app.sitehost.runtime import ctx
 
 ENV_SCOPES = ("all", *ENVIRONMENTS)
-KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
 # The build environment is built by the engine; these can't be overridden.
 RESERVED = {"PATH", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "SYSTEMROOT", "COMSPEC", "PATHEXT", "NODE_OPTIONS", "NPM_CONFIG_CACHE", "NPM_CONFIG_USERCONFIG", "CI"}
 MAX_VARS = 100

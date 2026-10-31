@@ -26,7 +26,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, KeyRound, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
+import { Bird, Bot, Cat, PawPrint, Sparkles, Palette, MousePointer2, Hash, Wind, UserRound, Database, Check, RotateCcw, LogOut, LogIn, Moon, Sun, History, Shapes, CreditCard, Coins, KeyRound, ArrowLeft, ArrowUpRight, Hammer, LayoutTemplate } from 'lucide-react';
 import { useUserSettings, setSettings, resetSettings, DEFAULT_SETTINGS } from '@/lib/userSettings';
 import { loadHistory, clearHistory } from '../prompt-entry/_components/history';
 import ConsoleHeader from '../prompt-entry/_components/ConsoleHeader';
@@ -34,6 +34,7 @@ import ShellGlyphs from '../prompt-entry/_components/ShellGlyphs';
 import { trackGlass } from '../prompt-entry/_components/motionBase';
 import pe from '../prompt-entry/prompt-entry.module.css';
 import BillingCard from './BillingCard';
+import CreditsCard from './CreditsCard';
 import PasswordCard from './PasswordCard';
 import s from './settings.module.css';
 
@@ -55,6 +56,7 @@ const SECTIONS = [
   { id: 'account', label: 'Account', Icon: UserRound },
   { id: 'password', label: 'Password', Icon: KeyRound },
   { id: 'billing', label: 'Billing', Icon: CreditCard },
+  { id: 'credits', label: 'Credits & usage', Icon: Coins },
   { id: 'data', label: 'Data', Icon: Database },
 ];
 
@@ -478,7 +480,11 @@ export default function SettingsPage() {
                 {account === undefined ? <Row icon={CreditCard} title="Checking…" /> : <BillingCard signedIn={!!account} />}
               </Card>
 
-              <Card id="data" eyebrow="07 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
+              <Card wide id="credits" eyebrow="07 · Credits" title="Credits & usage" desc="What your AI tasks used, measured from each model call. Reserved credits return when a task ends.">
+                {account === undefined ? <Row icon={Coins} title="Checking…" /> : <CreditsCard signedIn={!!account} />}
+              </Card>
+
+              <Card id="data" eyebrow="08 · Data" title="Data on this browser" desc="Nothing here leaves your device.">
                 <Row icon={History} title="Prompt history" desc={historyCount ? `${historyCount} saved description${historyCount === 1 ? '' : 's'}.` : 'No saved descriptions.'}>
                   <button type="button" className={s.btn} onClick={clearPrompts} disabled={!historyCount}>
                     Clear

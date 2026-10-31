@@ -15,6 +15,7 @@ import { Check, X } from 'lucide-react';
 import { pricingApi } from '@/lib/pricing';
 import { PriceLine } from './PlanCards';
 import s from '../pricing.module.css';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 const COPY = {
   request_access: { title: (p) => `Get ${p.name}`, lead: 'Online checkout isn’t live yet. Tell us where to reach you and we’ll set up your plan and send a GST invoice.', send: 'Request access' },
@@ -71,6 +72,7 @@ export default function InquiryDialog({ plan, request, currency, interval, onClo
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggleInterest = (i) => setForm((f) => ({ ...f, interests: f.interests.includes(i) ? f.interests.filter((x) => x !== i) : [...f.interests, i] }));
 
+  const single = useSingleFlight();
   const submit = async (e) => {
     e.preventDefault();
     setState({ busy: true, error: null, done: null });
@@ -111,7 +113,7 @@ export default function InquiryDialog({ plan, request, currency, interval, onClo
             </button>
           </div>
         ) : (
-          <form onSubmit={submit}>
+          <form onSubmit={(e) => single(submit, e)}>
             <h2 id="inquiry-title">{copy.title(target)}</h2>
             <p className={s.dialogLead}>{copy.lead}</p>
             {request ? (

@@ -76,6 +76,7 @@ async def _create_single_source_pipeline(
 
 
 async def test_breaking_schema_change_blocks_the_run_with_a_visible_error(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -90,7 +91,7 @@ async def test_breaking_schema_change_blocks_the_run_with_a_visible_error(
     source_v1 = await DataSourceService(session, workspace.id).create(
         name="Customers v1",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(first_csv)},
+        config={"file_path": csv_upload(workspace.id, first_csv)},
         credential=None,
         actor_id=None,
     )
@@ -120,7 +121,7 @@ async def test_breaking_schema_change_blocks_the_run_with_a_visible_error(
     source_v2 = await DataSourceService(session, workspace.id).create(
         name="Customers v2 (breaking)",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(second_csv)},
+        config={"file_path": csv_upload(workspace.id, second_csv)},
         credential=None,
         actor_id=None,
     )
@@ -158,6 +159,7 @@ async def test_breaking_schema_change_blocks_the_run_with_a_visible_error(
 
 
 async def test_non_breaking_schema_change_does_not_block(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -172,7 +174,7 @@ async def test_non_breaking_schema_change_does_not_block(
     source_v1 = await DataSourceService(session, workspace.id).create(
         name="Orders v1",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(first_csv)},
+        config={"file_path": csv_upload(workspace.id, first_csv)},
         credential=None,
         actor_id=None,
     )
@@ -193,7 +195,7 @@ async def test_non_breaking_schema_change_does_not_block(
     source_v2 = await DataSourceService(session, workspace.id).create(
         name="Orders v2",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(second_csv)},
+        config={"file_path": csv_upload(workspace.id, second_csv)},
         credential=None,
         actor_id=None,
     )

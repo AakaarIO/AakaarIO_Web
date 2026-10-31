@@ -68,6 +68,7 @@ def csv_with_nulls(tmp_path: Path) -> Path:
 
 
 async def test_quality_fail_blocks_warehouse_load(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -77,7 +78,7 @@ async def test_quality_fail_blocks_warehouse_load(
     source = await DataSourceService(session, workspace.id).create(
         name="Customers CSV",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(csv_with_nulls)},
+        config={"file_path": csv_upload(workspace.id, csv_with_nulls)},
         credential=None,
         actor_id=None,
     )
@@ -134,6 +135,7 @@ async def test_quality_fail_blocks_warehouse_load(
 
 
 async def test_pipeline_with_no_quality_failure_succeeds_through_warehouse_load(
+    csv_upload,
     session: AsyncSession,
     workspace: Workspace,
     belt_client: AsyncClient,
@@ -146,7 +148,7 @@ async def test_pipeline_with_no_quality_failure_succeeds_through_warehouse_load(
     source = await DataSourceService(session, workspace.id).create(
         name="Clean customers",
         connector_type=ConnectorType.CSV,
-        config={"file_path": str(clean_csv)},
+        config={"file_path": csv_upload(workspace.id, clean_csv)},
         credential=None,
         actor_id=None,
     )

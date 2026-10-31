@@ -28,6 +28,7 @@ from datetime import timedelta
 from typing import Optional
 from urllib.parse import urlsplit
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.maintenance import components as reg
@@ -46,7 +47,7 @@ PERMS = {
 MAX_PROJECTS = 50
 MAX_COMPONENTS = 25
 MAX_MEMBERS = 50
-EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+\Z")
 DEFAULT_POLICY = {"auto_recheck": True, "auto_pause_flapping": False}
 DEFAULT_ALERTING = {"quiet_start": None, "quiet_end": None, "tz_offset_min": 0, "escalate_after_min": 60, "max_reminders": 3}
 
@@ -91,17 +92,38 @@ def _email(user: dict) -> str:
     return str(user.get("email") or "").strip().lower()
 
 
+def _email_proven(s: Session, uid: str, email: str) -> bool:
+    from uuid import UUID
+
+    from app.models.user import User
+
+    try:
+        u = s.exec(select(User).where(User.uid == UUID(uid))).first()
+    except ValueError:
+        return False
+    return bool(u and u.email_verified and u.email.strip().lower() == email)
+
+
 def access(user: dict, project_id: str, perm: str = "view") -> Access:
     uid, email = str(user.get("uid")), _email(user)
     with session() as s:
         p = s.get(MaintProject, project_id)
         if not p:
             raise MaintError("NOT_FOUND", "Project not found.", 404)
-        m = s.exec(select(MaintMember).where(MaintMember.project_id == project_id, (MaintMember.uid == uid) | (MaintMember.email == email))).first()  # type: ignore[operator]
+        # A seat already bound to an account belongs to that account only; an
+        # unbound invitation is matched by email (BUG-016).
+        m = s.exec(select(MaintMember).where(
+            MaintMember.project_id == project_id,
+            (MaintMember.uid == uid) | ((MaintMember.email == email) & (MaintMember.uid.is_(None))),  # type: ignore[union-attr]
+        ).order_by(MaintMember.uid.is_(None))).first()  # type: ignore[union-attr]
         if not m:
             raise MaintError("NOT_FOUND", "Project not found.", 404)
         p = MaintProject.model_validate(p.model_dump())  # snapshot before any commit expires the instance
         if m.uid is None and email and m.email == email:  # an invitation accepted by signing in
+            # …but only by someone who proved they read that inbox: sign-up
+            # doesn't check the address, so anyone could register it (BUG-015).
+            if not _email_proven(s, uid, email):
+                raise MaintError("VERIFY_EMAIL", f"Confirm {email} to accept this invitation — we'll email you a code.", 403)
             m.uid = uid
             s.add(m)
             s.commit()
@@ -190,12 +212,23 @@ def create_project(user: dict, data: dict, source: str = "external", site_projec
 
 
 def list_projects(user: dict) -> list[dict]:
+    """Projects whose seat is bound to this account, plus invitations to its
+    email — in full only once the email is proven (same rule as access())."""
     uid, email = str(user.get("uid")), _email(user)
     with session() as s:
-        ms = s.exec(select(MaintMember).where((MaintMember.uid == uid) | (MaintMember.email == email))).all()  # type: ignore[operator]
+        ms = s.exec(select(MaintMember).where(
+            (MaintMember.uid == uid) | ((MaintMember.email == email) & (MaintMember.uid.is_(None)))  # type: ignore[union-attr]
+        )).all()
         roles = {m.project_id: m.role for m in ms}
+        pending = {m.project_id for m in ms if m.uid is None} if email and not _email_proven(s, uid, email) else set()
         ps = s.exec(select(MaintProject).where(MaintProject.id.in_(list(roles) or [""]))).all()  # type: ignore[attr-defined]
-        return [public_project(p, roles[p.id]) for p in sorted(ps, key=lambda p: p.created_at)]
+        out = []
+        for p in sorted(ps, key=lambda p: p.created_at):
+            if p.id in pending:
+                out.append({"id": p.id, "name": p.name, "role": roles[p.id], "invitation": True, "verify_email": email})
+            else:
+                out.append(public_project(p, roles[p.id]))
+        return out
 
 
 def update_project(a: Access, data: dict) -> dict:
@@ -330,7 +363,18 @@ def set_member(a: Access, email: str, role: str) -> list[dict]:
         else:
             m.role = role
         s.add(m)
-        s.commit()
+        try:
+            s.commit()
+        except IntegrityError:
+            # The same address invited twice at once: the other request made
+            # the seat — apply this role to it instead of failing (BUG-017).
+            s.rollback()
+            m = s.exec(select(MaintMember).where(MaintMember.project_id == a.project.id, MaintMember.email == email)).one()
+            if m.role == "owner":
+                raise MaintError("FORBIDDEN", "The owner's role can't be changed.", 403) from None
+            m.role = role
+            s.add(m)
+            s.commit()
     log_activity(a.project.id, "member", f"{email} is now {role}", a.actor)
     audit("MAINT_MEMBER_SET", a.project.id, a.actor, email=email, role=role)
     return list_members(a)

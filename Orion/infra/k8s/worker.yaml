@@ -11,9 +11,19 @@ spec:
     metadata:
       labels: { app: orion-worker }
     spec:
+      automountServiceAccountToken: false
+      securityContext:   # security review F21
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: worker
-          image: orion/worker:latest
+          image: orion/worker
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           envFrom:
             - configMapRef: { name: orion-config }
             - secretRef: { name: orion-secrets }
@@ -55,9 +65,19 @@ spec:
     metadata:
       labels: { app: orion-worker-beat }
     spec:
+      automountServiceAccountToken: false
+      securityContext:   # security review F21
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: worker-beat
-          image: orion/worker:latest
+          image: orion/worker
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           command:
             ["celery", "-A", "shared.queue.celery_app:celery_app", "beat", "--loglevel=info"]
           envFrom:

@@ -31,6 +31,8 @@ class QueryResult:
     columns: list[str]
     rows: list[tuple[Any, ...]]
     row_count: int = field(init=False)
+    # True when `rows` stopped at the caller's row cap (more rows exist)
+    truncated: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "row_count", len(self.rows))
@@ -77,6 +79,24 @@ class WarehouseAdapter(ABC):
     def execute_query(self, sql: str) -> QueryResult:
         """Run an arbitrary read query, recording it in `query_history()`
         regardless of success or failure."""
+
+    @abstractmethod
+    def execute_user_query(self, sql: str, *, timeout_s: float, max_rows: int) -> QueryResult:
+        """Run SQL a *user* typed. Unlike `execute_query` (internal, trusted
+        callers such as WAREHOUSE_LOAD), this must be sandboxed by the engine:
+        a single read-only statement, no access to files/network/other
+        databases, bounded time and bounded result size."""
+
+    def literal(self, value: Any) -> str:
+        """A value as a SQL literal in this engine's dialect."""
+        from apps.databelt_api.semantic.compiler import standard_literal
+
+        return standard_literal(value)
+
+    def list_relations(self) -> list[dict[str, Any]]:
+        """Every user table/view: database, schema, name, kind, columns.
+        Optional — an adapter that can't enumerate its catalog says so."""
+        raise WarehouseError("this warehouse backend can't list its catalog")
 
     @abstractmethod
     def query_history(self) -> list[QueryHistoryEntry]:

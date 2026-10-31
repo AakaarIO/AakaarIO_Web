@@ -1,0 +1,61 @@
+# Security review F21: nothing in the namespace accepts traffic unless a policy
+# below allows it. The data stores take connections only from ORION's own pods;
+# the two APIs take HTTP from anywhere (the cluster's ingress / gateway).
+# Egress stays open: connectors, webhooks and SSO reach the internet, and the
+# app-level egress guard (shared/net/egress.py) decides what they may reach.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: orion
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apis-http
+  namespace: orion
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [crm-api, databelt-api] }
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - { port: 8000, protocol: TCP }
+        - { port: 8001, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-orion
+  namespace: orion
+spec:
+  podSelector: { matchLabels: { app: postgres } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [crm-api, databelt-api, orion-worker, orion-worker-beat] }
+        - podSelector: { matchLabels: { job-name: orion-migrate } }
+      ports:
+        - { port: 5432, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-from-orion
+  namespace: orion
+spec:
+  podSelector: { matchLabels: { app: redis } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app, operator: In, values: [crm-api, databelt-api, orion-worker, orion-worker-beat] }
+      ports:
+        - { port: 6379, protocol: TCP }

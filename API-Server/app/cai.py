@@ -15,7 +15,7 @@ import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
-    SECRET_KEY, limiter,
+    SECRET_KEY, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
     rate_limit_handler,
     database_file_path,
 )
@@ -28,7 +28,7 @@ import app.api.canvas_sync  # noqa: F401 - attaches routes to canvasAPI
 from app.api import canvasAPI
 from app.api.deployments import deploymentAPI
 
-from os import getenv, makedirs
+from os import makedirs
 from os.path import dirname
 from app.api.blueprint import blueprintAPI
 
@@ -53,34 +53,23 @@ start_outbox_relay()
 # Append-only triggers on the deployment audit table (idempotent).
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
+# ACE (credit engine): its tables, the ledger's new columns, the append-only
+# guard on the ledger and the initial price book (app/ace/migrate.py).
+from app.ace.db import ensure_ready as ace_ready
+ace_ready(engine)
 
 # Audit log must be append-only — enforced by a DB trigger, not app code.
 from app.services.audit_service import install_immutability_trigger
 install_immutability_trigger()
 
 #Security-Middleware Setup
-def _listed(name: str) -> list[str]:
-    return [v.strip() for v in (getenv(name) or "").split(",") if v.strip()]
-
-
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
-app.add_middleware(CORSMiddleware, allow_origins=[
-    "http://127.0.0.1:5173",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-    "http://localhost:3000",        # Next.js dev server
-    "http://127.0.0.1:3000",
-    "https://*.ngrok-free.app",
-    "https://quiet-pup-summary.ngrok-free.app",
-    *_listed("CORS_ORIGINS"),  # e.g. https://app.example.com when deployed
-], allow_credentials=True, allow_methods=["*"], allow_headers=["*"]
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=[
-    "127.0.0.1", "0.0.0.0",
-    "localhost", "intelaicanvas.xyz",
-    "quiet-pup-summary.ngrok-free.app",
-    *_listed("TRUSTED_HOSTS"),  # e.g. app.example.com, aakaario-api (behind a gateway)
-])
+app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
+    allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
+    expose_headers=["X-ACE-Task-Id", "X-Credits-Charged", "X-Credits-Reserved"])
+# Host headers come from TRUSTED_HOSTS (security review F7). The Site Host
+# engine adds its own sites' host names outside this list (app/sitehost/api.py).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
 
 #Http-Middleware Setup
 @app.middleware("http")
@@ -119,6 +108,10 @@ install_catalog(app)
 # Pricing & billing: price book, entitlements, credit ledger, plan requests (app/billing).
 from app.billing.api import install as install_billing
 install_billing(app)
+
+# Credits (ACE): wallet, usage, estimates, receipts, and operator controls (app/ace).
+from app.ace.api import install as install_ace
+install_ace(app)
 
 # Boss Agent workflow: plan → specialists → quality gate → release → monitor (app/agents/boss/workflow.py).
 from app.agents.boss.api import install as install_boss

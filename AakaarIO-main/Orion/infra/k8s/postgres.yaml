@@ -1,0 +1,71 @@
+# A single-replica Postgres, adequate for a local kind/minikube smoke test
+# (the acceptance bar this manifest set targets) and a starting point for
+# staging — a real production deployment should use a managed Postgres
+# (see infra/terraform) or an operator (CloudNativePG, Zalando) instead of
+# this bare Deployment+PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: orion
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: orion
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # a second pod must never mount the same PVC concurrently
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: pgvector/pgvector:pg17
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: "orion"
+            - name: POSTGRES_USER
+              value: "orion"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: orion-secrets, key: POSTGRES_PASSWORD }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "orion", "-d", "orion"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "orion", "-d", "orion"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: postgres-data }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: orion
+spec:
+  selector: { app: postgres }
+  ports:
+    - port: 5432
+      targetPort: 5432

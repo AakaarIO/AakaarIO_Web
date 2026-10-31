@@ -1,5 +1,5 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { QualityWorkspace } from "@/features/data-belt/components/quality/quality-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="data-quality" />;
+  return <QualityWorkspace />;
 }

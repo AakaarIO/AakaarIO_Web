@@ -42,8 +42,8 @@ from app.sitehost.models import GitLink, iso
 from app.sitehost.runtime import ctx
 
 GH = "https://api.github.com"
-REPO_RE = re.compile(r"^(?:https?://)?(?:www\.)?(?:github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?$")
-REF_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}$")
+REPO_RE = re.compile(r"^(?:https?://)?(?:www\.)?(?:github\.com/)?([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?\Z")
+REF_RE = re.compile(r"^[A-Za-z0-9._/-]{1,200}\Z")
 SKIP_DIRS = {"node_modules", ".git", ".next", ".svelte-kit", ".turbo", ".cache", "__pycache__", ".venv", "venv"}
 
 

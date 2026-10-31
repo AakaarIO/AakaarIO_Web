@@ -33,8 +33,8 @@ log = logging.getLogger("aakaario.api.orion")
 orionAPI = APIRouter(prefix="/api/v1/app/orion", tags=["ORION CRM"])
 
 # ORION only understands its own plan names. Enterprise and Ecosystem include the
-# ORION package (Pro level); Max includes ORION Basic.
-ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
+# ORION package (Pro level); Max includes ORION Basic. One mapping, in app/billing/checkout.py.
+ORION_PLAN_FOR = checkout.ORION_PLAN_FOR
 ORION_ENTITLEMENTS = {
     "orion_basic": {
         "crm": True, "pipelines": "single", "reports": "basic", "nova_queries": 500, "workforce_seats": 10,

@@ -3,7 +3,7 @@
 # POST /api/v1/app/blueprint/generate
 # POST /api/v1/app/blueprint/followups
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Optional
@@ -12,8 +12,8 @@ from pydantic import Field
 from agents.blueprint.blueprint_builder import build_blueprint
 from agents.blueprint.blueprint_checks import run_all_checks, BlueprintCheckError
 from agents.blueprint.followup_questions import generate_followups
-from app.core.config import limiter
-from app.core.deps import ai_key, ai_limit
+from app.core.ai_guard import AIUser
+from app.ace.guard import metered
 
 blueprintAPI = APIRouter(
     prefix="/api/v1/app/blueprint",
@@ -27,8 +27,8 @@ class BlueprintRequest(BaseModel):
 
 
 @blueprintAPI.post("/generate")
-@limiter.limit(ai_limit, key_func=ai_key)
-async def generate_blueprint(request: Request, body: BlueprintRequest):
+@metered("blueprint.generate", prompt=lambda kw: kw["body"].description)
+async def generate_blueprint(body: BlueprintRequest, user: AIUser):
     """
     Blueprint Agent — generates a complete system blueprint.
 
@@ -45,7 +45,7 @@ async def generate_blueprint(request: Request, body: BlueprintRequest):
         # Run full pipeline
         blueprint = await build_blueprint(
             user_request=body.description,
-            user_id=body.user_id
+            user_id=str(user["uid"])
         )
 
         # Run quality checks
@@ -124,8 +124,8 @@ class FollowupRequest(BaseModel):
 
 
 @blueprintAPI.post("/followups")
-@limiter.limit(ai_limit, key_func=ai_key)
-async def blueprint_followups(request: Request, body: FollowupRequest):
+@metered("blueprint.followups", prompt=lambda kw: kw["body"].description)
+async def blueprint_followups(body: FollowupRequest, user: AIUser):
     """
     Blueprint Agent — follow-up questions.
 
@@ -146,7 +146,7 @@ async def blueprint_followups(request: Request, body: FollowupRequest):
             answered=[a.model_dump() for a in body.answered],
             focus_topics=body.focus_topics,
             limit=body.limit,
-            user_id=body.user_id,
+            user_id=str(user["uid"]),
         )
         return JSONResponse(status_code=200, content={"questions": questions})
     except ValueError as e:

@@ -23,8 +23,11 @@ x-orion-env: &orion-env
   ORION_METRICS_TOKEN: ${METRICS_TOKEN:-}
 
 x-aakaario-env: &aakaario-env
-  # development accepts Razorpay rzp_test_ keys; production only rzp_live_ ones.
+  # local: the image defaults to production (strict secret checks). APP_ENV:
+  # development accepts Razorpay rzp_test_ keys, production only rzp_live_ ones.
+  ENVIRONMENT: ${AAKAARIO_ENVIRONMENT:-local}
   APP_ENV: ${AAKAARIO_APP_ENV:-development}
+  TRUSTED_PROXY_HOPS: "1"  # the gateway; rate limits key on the real client
   DB_AUTO_MIGRATE: "0"  # the aakaario-migrate job does it, once, before the API starts
   SECRET_KEY: ${AAKAARIO_SECRET_KEY:?run ./start.sh}
   DATABASE_URI: postgresql+psycopg://platform:${POSTGRES_PASSWORD}@postgres:5432/aakaario
@@ -136,7 +139,7 @@ services:
   aakaario-migrate:
     build: { context: ./API-Server }
     environment: *aakaario-env
-    command: ["python", "-m", "app.core.migrate"]
+    command: ["/app/.venv/bin/python", "-m", "app.core.migrate"]
     depends_on: { postgres: { condition: service_healthy } }
     restart: "no"
 

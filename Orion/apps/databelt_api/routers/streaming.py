@@ -8,9 +8,10 @@ broker, not the database.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from apps.databelt_api.schemas.streaming import (
     CdcPollRequest,
@@ -77,7 +78,13 @@ async def replay_dlq_endpoint(
 ) -> ReplayResponse:
     from workers.streaming_worker.replay import replay_dlq
 
-    del principal  # the broker is not currently workspace-partitioned by topic name
+    # Only this workspace's CDC topics, and only back into the topic the DLQ
+    # belongs to (SEC-005: any topic name used to be accepted).
+    # The whole name must be this workspace's CDC topic for one table — a
+    # prefix check let "cdc.<ws>.x/../../other" through (security review F22).
+    own = re.compile(rf"cdc\.{principal.workspace_id.hex}\.[A-Za-z_][A-Za-z0-9_]*")
+    if not (own.fullmatch(payload.original_topic) and payload.dlq_topic == f"{payload.original_topic}.dlq"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only replay this workspace's own dead-letter topics into their source topic")
     result = replay_dlq(
         build_broker(), dlq_topic=payload.dlq_topic, original_topic=payload.original_topic
     )

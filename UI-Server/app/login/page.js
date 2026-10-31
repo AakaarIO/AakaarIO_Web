@@ -20,13 +20,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
-import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 // Why a Google sign-in bounced back here (the API sets ?error=<code>).
 const OAUTH_ERRORS = {
@@ -38,7 +39,6 @@ const OAUTH_ERRORS = {
   google_unverified: 'That Google account’s email isn’t verified, so we can’t use it to sign in.',
   google_unreachable: 'We couldn’t reach Google. Check your connection and try again.',
   google_account: 'We couldn’t create your account. Please try again.',
-  google_2fa: 'This account uses two-factor authentication — sign in with your email, password and authenticator code.',
 };
 
 function GithubMark() {
@@ -67,15 +67,14 @@ export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Asked for once the server says this account has 2FA on (TOTP_REQUIRED).
+  const [needTotp, setNeedTotp] = useState(false);
+  const [totp, setTotp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [invalid, setInvalid] = useState([]);
   const [loading, setLoading] = useState(false);
-  // Accounts with 2FA on: the API answers 401 "2fa_required" and we ask for the code.
-  const [needCode, setNeedCode] = useState(false);
-  const [code, setCode] = useState('');
-  const codeRef = useRef(null);
   const [touched, setTouched] = useState(0);
   const [ghTouched, setGhTouched] = useState(0);
 
@@ -181,6 +180,7 @@ export default function LoginPage() {
     });
   };
 
+  const single = useSingleFlight(); // repeat clicks while signing in are ignored
   const handleSignIn = async (e) => {
     e.preventDefault();
     setError('');
@@ -197,17 +197,16 @@ export default function LoginPage() {
       const formData = new FormData();
       formData.append('email', email);
       formData.append('password', password);
-      if (needCode) formData.append('code', code.trim());
+      if (needTotp) formData.append('totp', totp.trim());
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${process.env.NEXT_PUBLIC_API_USER_LOGIN}`, {
         method: 'POST',
         body: formData,
       });
       if (!response.ok) {
-        const why = await response.clone().json().catch(() => ({}));
-        if (why.code === '2fa_required' || why.code === '2fa_invalid') {
-          setNeedCode(true);
-          requestAnimationFrame(() => codeRef.current?.focus());
-          throw new Error(why.code === '2fa_required' ? 'Enter the 6-digit code from your authenticator app.' : 'That code isn’t right — check your authenticator app and try again.');
+        const body = await response.clone().json().catch(() => ({}));
+        if (body.code === 'TOTP_REQUIRED' || body.code === 'TOTP_INVALID') {
+          setNeedTotp(true);
+          throw new Error(body.code === 'TOTP_REQUIRED' ? 'Enter the 6-digit code from your authenticator app.' : 'That code isn’t right — try the current one.');
         }
         // an unknown email gets the same answer as a wrong password (no account probing)
         if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
@@ -309,7 +308,7 @@ export default function LoginPage() {
               <span>OR</span>
             </div>
 
-            <form className={styles.form} onSubmit={handleSignIn} noValidate>
+            <form className={styles.form} onSubmit={(e) => single(handleSignIn, e)} noValidate>
               <label className={styles.label} htmlFor="login-email">
                 Email
               </label>
@@ -356,26 +355,22 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
-              {needCode && (
+              {needTotp && (
                 <>
-                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-code">
+                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-totp">
                     Authenticator code
                   </label>
                   <div className={styles.field}>
-                    <KeyRound size={15} aria-hidden="true" />
+                    <Lock size={15} aria-hidden="true" />
                     <input
-                      id="login-code"
-                      ref={codeRef}
+                      id="login-totp"
                       inputMode="numeric"
                       autoComplete="one-time-code"
-                      pattern="[0-9]*"
                       maxLength={6}
                       placeholder="123456"
-                      value={code}
-                      onChange={(e) => {
-                        setCode(e.target.value.replace(/\D/g, ''));
-                        if (error) setError('');
-                      }}
+                      value={totp}
+                      onChange={(e) => setTotp(e.target.value.replace(/\D/g, ''))}
+                      autoFocus
                     />
                   </div>
                 </>

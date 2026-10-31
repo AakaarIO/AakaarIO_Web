@@ -66,8 +66,14 @@ class KaggleConnector(Connector):
         encoding: str = "utf-8",
         delimiter: str = ",",
     ) -> None:
-        if "/" not in dataset:
+        import re
+
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}/[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", dataset or "") or ".." in dataset:
             raise ConnectorError(f"dataset must be 'owner/dataset-slug', got {dataset!r}")
+        if api_base.rstrip("/") != DEFAULT_API_BASE.rstrip("/"):
+            # The platform's own Kaggle token may be used here: it only ever goes
+            # to Kaggle (security review F26).
+            raise ConnectorError("Kaggle sources always use Kaggle's API")
         self._dataset = dataset
         self._username = username
         self._api_key = api_key

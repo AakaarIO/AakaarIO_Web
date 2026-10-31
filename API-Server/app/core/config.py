@@ -1,6 +1,5 @@
 from fastapi import Request
 
-from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi import Limiter, _rate_limit_exceeded_handler
 
@@ -15,14 +14,64 @@ from os import getenv
 ROOT_DIR: Path = Path(__file__).parent.parent.parent
 load_dotenv(join(ROOT_DIR, '.env'))
 
+# Unset means production (security review F7/F14): a deployment that forgot to
+# say what it is gets the strict checks. `python main.py` (the dev runner) and
+# the tests set ENVIRONMENT=local/test; so does the local docker stack.
+ENVIRONMENT: str = (getenv('ENVIRONMENT') or 'production').strip().lower()
+IS_DEPLOYED: bool = ENVIRONMENT in ('production', 'staging')
+
+
+def _csv(name: str, default: str) -> list[str]:
+    return [p.strip() for p in (getenv(name) or default).split(',') if p.strip()]
+
+
+# Browser origins allowed to call the API with credentials, and the Host
+# headers it answers to. Deployments list their own; the defaults are the
+# local dev servers only.
+CORS_ORIGINS: list[str] = _csv('CORS_ORIGINS', 'http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:5173')
+TRUSTED_HOSTS: list[str] = _csv('TRUSTED_HOSTS', 'localhost,127.0.0.1')
+
+# How many reverse proxies sit in front of the API. Each appends the address
+# it received the request from to X-Forwarded-For, so the client is the entry
+# that many places from the right. 0 (default) ignores the header entirely,
+# since a client can send any X-Forwarded-For it likes.
+TRUSTED_PROXY_HOPS: int = int(getenv('TRUSTED_PROXY_HOPS') or 0)
+
+
+def client_ip(request: Request) -> str:
+    direct = request.client.host if request.client else 'unknown'
+    if TRUSTED_PROXY_HOPS <= 0:
+        return direct
+    chain = [p.strip() for p in (request.headers.get('x-forwarded-for') or '').split(',') if p.strip()]
+    if len(chain) < TRUSTED_PROXY_HOPS:
+        return direct
+    return chain[-TRUSTED_PROXY_HOPS]
+
+
 # Rate-limit counters. memory:// is per process — fine for one server, but with
 # several API replicas each would count separately, so production sets
 # RATE_LIMIT_STORAGE_URI=redis://… and every replica shares one count.
-# Behind a proxy, run uvicorn with --proxy-headers --forwarded-allow-ips=<proxy>
-# so the key is the client's address, not the proxy's.
-limiter = Limiter(key_func=get_remote_address, storage_uri=(getenv('RATE_LIMIT_STORAGE_URI') or 'memory://').strip())
+# Keyed on client_ip(), which honours TRUSTED_PROXY_HOPS.
+limiter = Limiter(key_func=client_ip, storage_uri=(getenv('RATE_LIMIT_STORAGE_URI') or 'memory://').strip())
 
-SECRET_KEY: str = str(getenv('SECRET_KEY'))
+_EXAMPLE_SECRETS = {'', 'None', 'SERVER-SECRET-KEY', 'secret', 'change-me', 'test-secret'}
+
+
+def _secret_key() -> str:
+    """SECRET_KEY signs every login token and session. An unset value used to
+    become the literal string "None" — a key anyone could guess. Deployed
+    environments must set a real one; local runs without one get a random
+    key per process (sign-ins then last until a restart)."""
+    raw = (getenv('SECRET_KEY') or '').strip().strip('"').strip("'")
+    if IS_DEPLOYED and (raw in _EXAMPLE_SECRETS or len(raw) < 32):
+        raise RuntimeError(f'refusing to start in {ENVIRONMENT}: set SECRET_KEY to a random value of at least 32 characters')
+    if raw and raw != 'None':
+        return raw
+    import secrets
+    return secrets.token_urlsafe(48)
+
+
+SECRET_KEY: str = _secret_key()
 
 GEMINI_API_KEY: str = str(getenv('GEMINI_API_KEY'))
 
@@ -108,8 +157,8 @@ def database_file_path() -> str | None:
 JWT_HASH_ALGORITHM: str = "HS256"
 
 def rate_limit_handler(req: Request, exc: RateLimitExceeded):
-    client_ip = req.client.host if req.client else 'unknown'
-    print(f"Rate limit exceeded for: {req.method} {req.url} from IP: {client_ip}")
+    ip = client_ip(req)
+    print(f"Rate limit exceeded for: {req.method} {req.url} from IP: {ip}")
     # security_logger.warning(f"Rate limit exceeded for: {req.method} {req.url} from IP: {client_ip}")
 
     return _rate_limit_exceeded_handler(req, exc)

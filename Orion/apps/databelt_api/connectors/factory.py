@@ -8,6 +8,10 @@ type later is a one-function change, not a caller-touching one.
 
 from __future__ import annotations
 
+import re
+import uuid
+from pathlib import Path
+
 from apps.databelt_api.connectors.api_connector import ApiConnector
 from apps.databelt_api.connectors.base import Connector, ConnectorError
 from apps.databelt_api.connectors.csv_connector import CsvConnector
@@ -19,6 +23,25 @@ from apps.databelt_api.models.data_source import ConnectorType, DataSource
 from shared.config.settings import get_settings
 
 
+def csv_root(workspace_id: uuid.UUID) -> Path:
+    """Where a workspace's CSV files live: uploaded through the API (or placed
+    by an operator). A CSV source can read nothing else (security review F3)."""
+    return (Path(get_settings().csv_imports_root) / str(workspace_id)).resolve()
+
+
+def csv_path(workspace_id: uuid.UUID, name: str) -> str:
+    root = csv_root(workspace_id)
+    candidate = (root / str(name)).resolve()
+    if candidate.parent != root or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", str(name)):
+        raise ConnectorError("a CSV source reads a file uploaded to this workspace — give the upload's file name, not a path")
+    return str(candidate)
+
+
+def _cache_dir(workspace_id: uuid.UUID, kind: str) -> str:
+    # Per workspace, and never from client config (security review F3).
+    return str(Path(get_settings().lakehouse_base_uri).parent / "connector-cache" / str(workspace_id) / kind)
+
+
 def build_connector(data_source: DataSource, *, plaintext_credential: str | None) -> Connector:
     """`plaintext_credential` is already decrypted by the caller via
     `shared.security.vault.CredentialVault` — this function never touches
@@ -28,7 +51,7 @@ def build_connector(data_source: DataSource, *, plaintext_credential: str | None
 
     if data_source.connector_type is ConnectorType.CSV:
         return CsvConnector(
-            file_path=_require(config, "file_path", data_source),
+            file_path=csv_path(data_source.workspace_id, _require(config, "file_path", data_source)),
             encoding=config.get("encoding", "utf-8"),
             delimiter=config.get("delimiter", ","),
         )
@@ -101,7 +124,7 @@ def build_connector(data_source: DataSource, *, plaintext_credential: str | None
                 else None
             ),
             file=str(config["file"]) if config.get("file") else None,
-            cache_dir=str(config["cache_dir"]) if config.get("cache_dir") else None,
+            cache_dir=_cache_dir(data_source.workspace_id, "http"),
             encoding=str(config.get("encoding", "utf-8")),
             delimiter=str(config.get("delimiter", ",")),
         )
@@ -128,8 +151,8 @@ def build_connector(data_source: DataSource, *, plaintext_credential: str | None
             api_key=api_key,
             file=str(config["file"]) if config.get("file") else None,
             columns=[str(name) for name in raw_columns] if isinstance(raw_columns, list) else None,
-            cache_dir=str(config["cache_dir"]) if config.get("cache_dir") else None,
-            api_base=str(config.get("api_base") or DEFAULT_API_BASE),
+            cache_dir=_cache_dir(data_source.workspace_id, "kaggle"),
+            api_base=DEFAULT_API_BASE,  # never from config (security review F26)
         )
 
     # Exhaustive over ConnectorType by construction; this is a defensive

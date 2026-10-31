@@ -1,4 +1,6 @@
 """BP-T10 unit tests — follow-up question cleaning (no LLM needed)."""
+import os
+os.environ.setdefault("ENVIRONMENT", "test")
 import sys
 sys.path.insert(0, ".")
 

@@ -1,4 +1,10 @@
+import os
+
 import uvicorn
+
+# The dev runner (auto-reload). Deployments start uvicorn directly and get
+# ENVIRONMENT=production unless they say otherwise.
+os.environ.setdefault('ENVIRONMENT', 'local')
 
 if __name__ == "__main__":
     reloading_dir: list = ['app']

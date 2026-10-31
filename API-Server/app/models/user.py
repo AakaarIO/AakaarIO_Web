@@ -15,11 +15,18 @@ class User(SQLModel, table=True):
     code_expires_at: datetime|None = Field(default=None, nullable=True)
 
     twoFA_secret: str|None = Field(default=None, max_length=32, nullable=True)
-    # On only after the user proves their authenticator works (POST /auth/2fa/{uid}).
+    # Legacy flag, never read: sign-in asks for a code when twofa_confirmed is set.
     is_2FA_enabled: bool = Field(default=False)
-    # Part of every session token: raising it signs the account out everywhere
-    # (password reset or change, "sign out of all devices").
+
+    # True once the person proved they read this inbox (an emailed code, a
+    # password reset, or Google). Sign-up alone never sets it.
+    email_verified: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    otp_attempts: int = Field(default=0, sa_column_kwargs={"server_default": "0"})  # wrong guesses at the current emailed code
+    # Security review F8. Bumped to revoke every sign-in token issued so far
+    # (app/core/jwt_utilities.py); and True once the person proved their
+    # authenticator app works, after which signing in with a password needs a code.
     token_version: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    twofa_confirmed: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
 
 
 class Token(SQLModel, table=True):

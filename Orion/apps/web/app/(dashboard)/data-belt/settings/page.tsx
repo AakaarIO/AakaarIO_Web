@@ -1,5 +1,11 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { Suspense } from "react";
+
+import { SettingsWorkspace } from "@/features/data-belt/components/settings/settings-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="settings" />;
+  return (
+    <Suspense>
+      <SettingsWorkspace />
+    </Suspense>
+  );
 }

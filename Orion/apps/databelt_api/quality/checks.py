@@ -23,7 +23,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 
 
@@ -205,17 +204,14 @@ def check_custom_sql(
         # DuckDB rejects a zero-column table outright. Nothing to check.
         return _fail(0, [])
 
+    from apps.databelt_api.sandbox import SandboxError, run_duckdb_select
+
     indexed = pa.Table.from_pylist([{"row_index": i, **row} for i, row in enumerate(records)])
-    connection = duckdb.connect(database=":memory:")
+    # Sandboxed (F2): no file/network access, one SELECT, bounded.
     try:
-        connection.register(table_name, indexed)
-        try:
-            result = connection.execute(sql).fetchall()
-        except duckdb.Error as exc:
-            raise QualityCheckError(f"invalid custom SQL check: {exc}") from exc
-        column_names = [description[0] for description in connection.description or []]
-    finally:
-        connection.close()
+        column_names, result = run_duckdb_select(sql, {table_name: indexed})
+    except SandboxError as exc:
+        raise QualityCheckError(f"invalid custom SQL check: {exc}") from exc
 
     if "row_index" not in column_names:
         raise QualityCheckError("custom SQL check must SELECT a 'row_index' column")

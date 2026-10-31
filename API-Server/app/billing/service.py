@@ -12,6 +12,8 @@ import os
 import threading
 from datetime import datetime, timedelta
 
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from app.models import engine
@@ -35,16 +37,38 @@ def session() -> Session:
 
 # ── accounts & entitlements ───────────────────────────────────────────────
 def account(user_id: str) -> BillingAccount:
-    """The user's billing account; created on Start (with its one-time credits)."""
+    """The user's billing account; created on Start (with its one-time credits).
+    Safe when a new user's first requests arrive together: the account and its
+    welcome grant commit together, and a request that loses the race reads the
+    winner's account instead of failing (one grant, never two)."""
     with session() as s:
         acc = s.get(BillingAccount, user_id)
         if acc:
             return _lapse(s, acc)
+    from app.ace import wallet as ace_wallet
+
+    ace_wallet.ensure_wallet(user_id)
+    with session() as s:
         acc = BillingAccount(user_id=user_id, plan_id="start", price_book_version=pb.VERSION)
-        s.add(acc)
-        s.add(CreditEvent(user_id=user_id, kind="grant", credits=pb.PLANS["start"]["credits"]["amount"], plan_id="start", note="Start: one-time trial credits"))
-        s.commit()
-        return acc
+        try:
+            s.add(acc)
+            s.flush()  # a concurrent first request loses here, before any credit moves
+            ace_wallet.grant(s, user_id, pb.PLANS["start"]["credits"]["amount"], idempotency_key=f"trial:{user_id}",
+                             source="trial", note="Start: one-time trial credits", plan_id="start")
+            s.commit()
+            return acc
+        except IntegrityError:
+            s.rollback()
+    with session() as s:
+        return s.get(BillingAccount, user_id)
+
+
+def lock_user(s: Session, user_id: str) -> None:
+    """Serialise this user's money changes for the rest of the transaction: a no-op
+    write to their billing row takes a row lock (Postgres) or the write lock
+    (SQLite) *before* anything is read, so check-then-write sequences can't
+    interleave across requests or workers."""
+    s.execute(update(BillingAccount).where(BillingAccount.user_id == user_id).values(user_id=BillingAccount.user_id))
 
 
 def _lapse(s: Session, acc: BillingAccount) -> BillingAccount:
@@ -72,7 +96,7 @@ def _lapse(s: Session, acc: BillingAccount) -> BillingAccount:
     s.add(acc)
     from app.services import events
 
-    events.subscription_changed(s, acc.user_id, plan_id="start", mrr_inr=0)
+    events.subscription_changed(s, acc.user_id, plan_id="start", mrr_inr=0)  # ORION: the deal lapsed
     s.commit()
     log.info("plan lapsed to Start for %s", acc.user_id)
     return acc
@@ -107,9 +131,10 @@ def can(user_id: str, feature: str) -> bool:
 
 # ── the append-only credit ledger ─────────────────────────────────────────
 def balance(user_id: str) -> int:
-    with session() as s:
-        total = s.exec(select(func.coalesce(func.sum(CreditEvent.credits), 0)).where(CreditEvent.user_id == user_id, CreditEvent.kind != "estimate")).one()
-    return int(total or 0)
+    """Available credits (ACE wallet; reserved credits are not spendable)."""
+    from app.ace import wallet as ace_wallet
+
+    return int(ace_wallet.run(ace_wallet.balance, user_id)["available"])
 
 
 def record_estimate(user_id: str, task_id: str, low: int, high: int) -> CreditEvent:
@@ -124,24 +149,32 @@ def record_estimate(user_id: str, task_id: str, low: int, high: int) -> CreditEv
         return ev
 
 
-def record_usage(user_id: str, task_id: str, credits: int, model_mix: dict | None = None, cost_inr: float | None = None) -> CreditEvent:
-    """Actual credits used by a finished task. Refuses to go below zero."""
+def record_usage(user_id: str, task_id: str | None, credits: int, model_mix: dict | None = None, cost_inr: float | None = None) -> CreditEvent:
+    """Legacy direct debit (kept for existing callers): AI tasks settle through
+    ACE (app/ace/engine.py) instead. Atomic — never below zero — and charges a
+    task once: a repeated report for the same task_id returns the first charge."""
     if credits <= 0:
         raise BillingError("BAD_USAGE", "Usage must be a positive number of credits.")
+    from uuid import uuid4
+
+    from app.ace import wallet as ace_wallet
+    from app.ace.errors import InsufficientCredits
+
     acc = account(user_id)
-    if balance(user_id) < credits:
-        raise BillingError("NO_CREDITS", "Not enough credits for this task.", 402)
-    with session() as s:
-        ev = CreditEvent(user_id=user_id, kind="usage", credits=-credits, task_id=task_id, model_mix=model_mix, cost_inr=cost_inr, plan_id=acc.plan_id)
-        s.add(ev)
-        s.commit()
-        return ev
+    key = f"usage:{user_id}:{task_id}" if task_id else f"usage:{uuid4().hex}"
+    try:
+        return ace_wallet.run(lambda s: ace_wallet.apply(
+            s, user_id, ace_wallet.USAGE, ace_wallet.Move(available=-credits, consumed=credits), idempotency_key=key,
+            task_id=task_id, plan_id=acc.plan_id, model_mix=model_mix, cost_inr=cost_inr))
+    except InsufficientCredits:
+        raise BillingError("NO_CREDITS", "Not enough credits for this task.", 402) from None
 
 
 def ledger(user_id: str, limit: int = 50) -> list[dict]:
     with session() as s:
         rows = s.exec(select(CreditEvent).where(CreditEvent.user_id == user_id).order_by(CreditEvent.id.desc()).limit(limit)).all()
-    return [{"kind": r.kind, "credits": r.credits, "task_id": r.task_id, "estimate": [r.estimate_min, r.estimate_max] if r.kind == "estimate" else None,
+    return [{"kind": r.kind, "credits": r.credits, "reserved_delta": r.reserved_delta, "balance_after": r.balance_after,
+             "task_id": r.task_id, "estimate": [r.estimate_min, r.estimate_max] if r.kind == "estimate" else None,
              "plan": r.plan_id, "note": r.note, "at": r.at.isoformat()} for r in rows]
 
 
@@ -188,16 +221,41 @@ def _addon_inquiry_target(data: dict) -> dict:
     return {"name": ", ".join(by_id[i]["name"] for i in ids)}
 
 
+DEDUPE_WINDOW = timedelta(minutes=10)
+
+
+def _store_inquiry(data: dict, user_id: str | None) -> tuple[PricingInquiry, bool]:
+    """Store a request once: the same request (email, kind, plan, items) sent again within
+    10 minutes — a double-click, a second tab, a retry — returns the first one.
+    (row, created)"""
+    from app.core import dblock
+
+    email = (data.get("email") or "").strip().lower()
+    with session() as s:
+        dblock.lock(s, f"inquiry:{email}", PricingInquiry.__tablename__)
+        recent = s.exec(select(PricingInquiry).where(PricingInquiry.email == data.get("email"), PricingInquiry.kind == data["kind"],
+                                                     PricingInquiry.plan_id == data.get("plan_id"),
+                                                     PricingInquiry.created_at >= _now() - DEDUPE_WINDOW)).all()
+        same = next((r for r in recent if sorted(r.interests or []) == sorted(data.get("interests") or [])), None)
+        if same:
+            s.expunge(same)
+            s.rollback()
+            return same, False
+        row = PricingInquiry(price_book_version=pb.VERSION, user_id=user_id, **data)
+        s.add(row)
+        s.commit()
+        s.refresh(row)
+        return row, True
+
+
 def create_inquiry(data: dict, user_id: str | None = None) -> PricingInquiry:
     if data["kind"] in ADDON_KINDS:
         target = _addon_inquiry_target(data)
         if data["kind"] == "addon_quote" and not data.get("company"):
             raise BillingError("COMPANY_REQUIRED", "Tell us your company name so we can size the configuration.")
-        row = PricingInquiry(price_book_version=pb.VERSION, user_id=user_id, **data)
-        with session() as s:
-            s.add(row)
-            s.commit()
-        _notify_sales(row, target)
+        row, created = _store_inquiry(data, user_id)
+        if created:
+            _notify_sales(row, target)
         return row
     plan = pb.PLANS.get(data["plan_id"])
     if not plan:
@@ -207,11 +265,9 @@ def create_inquiry(data: dict, user_id: str | None = None) -> PricingInquiry:
         raise BillingError("WRONG_FLOW", f"{plan['name']} uses the {plan['cta']['label']!r} flow.")
     if data["kind"] == "sales" and not data.get("company"):
         raise BillingError("COMPANY_REQUIRED", "Tell us your company name so we can prepare a quote.")
-    row = PricingInquiry(price_book_version=pb.VERSION, user_id=user_id, **data)
-    with session() as s:
-        s.add(row)
-        s.commit()
-    _notify_sales(row, plan)
+    row, created = _store_inquiry(data, user_id)
+    if created:
+        _notify_sales(row, plan)
     return row
 
 

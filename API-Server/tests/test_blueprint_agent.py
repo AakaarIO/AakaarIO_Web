@@ -1,4 +1,6 @@
 """BP-T09 — Blueprint pipeline integration test across 10 system types."""
+import os
+os.environ.setdefault("ENVIRONMENT", "test")
 import asyncio, sys, time
 sys.path.insert(0, ".")
 

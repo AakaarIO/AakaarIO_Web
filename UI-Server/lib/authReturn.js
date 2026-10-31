@@ -28,6 +28,16 @@ export function rememberNext() {
   }
 }
 
+// Remember a destination directly (a page that starts Google sign-in itself).
+export function setNext(path) {
+  try {
+    const next = safeNext(path);
+    if (next) sessionStorage.setItem(KEY, next);
+  } catch {
+    /* storage blocked — the default destination is used */
+  }
+}
+
 // Read (and clear) the remembered destination.
 export function takeNext(fallback) {
   try {

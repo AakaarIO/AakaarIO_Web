@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import JSON, Column, Text
+from sqlalchemy import JSON, Column, Index, Text
 from sqlmodel import Field, SQLModel
 
 
@@ -36,6 +36,11 @@ class BillingAccount(SQLModel, table=True):
 
 class CreditEvent(SQLModel, table=True):
     __tablename__ = "billing_credit_events"
+    # The same names app/ace/migrate.py creates (CREATE … IF NOT EXISTS).
+    __table_args__ = (
+        Index("ix_billing_credit_events_idempotency", "idempotency_key", unique=True),
+        Index("ix_billing_credit_events_task", "task_id"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: str = Field(index=True, max_length=64)
     kind: str = Field(max_length=16)          # grant · estimate · usage · topup · expire
@@ -48,6 +53,19 @@ class CreditEvent(SQLModel, table=True):
     plan_id: str = Field(max_length=32)
     note: str = Field(default="", max_length=200)
     at: datetime = Field(default_factory=_now, index=True)
+    # ── ACE (app/ace) ─────────────────────────────────────────────────────
+    # `credits` is the change in AVAILABLE credits, `reserved_delta` the change
+    # in reserved ones, so Σcredits = available and Σreserved_delta = reserved
+    # (estimates excluded). ACE kinds: grant · reserve · capture · release ·
+    # refund · reversal · adjustment · expiry. Rows before ACE have NULLs here.
+    wallet_id: Optional[str] = Field(default=None, max_length=40)
+    reservation_id: Optional[str] = Field(default=None, max_length=40)
+    reserved_delta: int = Field(default=0)
+    balance_after: Optional[int] = None
+    reserved_after: Optional[int] = None
+    idempotency_key: Optional[str] = Field(default=None, max_length=120)  # unique: see __table_args__
+    reference_id: Optional[str] = Field(default=None, max_length=120)
+    meta: Optional[dict] = Field(default=None, sa_column=Column(JSON))
 
 
 class PricingInquiry(SQLModel, table=True):

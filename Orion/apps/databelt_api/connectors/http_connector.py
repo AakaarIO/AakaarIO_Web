@@ -27,6 +27,8 @@ from typing import Any
 
 import httpx
 
+from shared.net.egress import EgressError, guarded_request, guarded_stream
+
 from apps.databelt_api.connectors.base import (
     ColumnSchema,
     ConnectionTestResult,
@@ -37,6 +39,7 @@ from apps.databelt_api.connectors.base import (
 from apps.databelt_api.connectors.csv_connector import SCHEMA_SAMPLE_ROWS, infer_column_type
 
 DOWNLOAD_TIMEOUT_SECONDS = 120.0
+MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 #: ZIP local-file-header magic. Checked against the bytes on disk.
 _ZIP_MAGIC = b"PK\x03\x04"
 
@@ -77,18 +80,25 @@ class HttpCsvConnector(Connector):
 
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_suffix(".part")
+        # Through the egress guard (security review F4): public addresses only,
+        # pinned against DNS rebinding, every redirect re-checked, size capped.
         try:
-            with httpx.stream(
-                "GET", self._url, follow_redirects=True, timeout=DOWNLOAD_TIMEOUT_SECONDS
-            ) as response:
+            with guarded_stream("GET", self._url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
                 if response.status_code >= 400:
                     raise ConnectorError(f"{self._url} returned HTTP {response.status_code}")
+                written = 0
                 with partial.open("wb") as handle:
                     for block in response.iter_bytes(chunk_size=1 << 20):
+                        written += len(block)
+                        if written > MAX_DOWNLOAD_BYTES:
+                            raise ConnectorError(f"{self._url} is larger than {MAX_DOWNLOAD_BYTES // (1024 * 1024)} MB")
                         handle.write(block)
-        except httpx.HTTPError as exc:
+        except (EgressError, httpx.HTTPError) as exc:
             partial.unlink(missing_ok=True)
             raise ConnectorError(f"could not fetch {self._url}: {exc}") from exc
+        except ConnectorError:
+            partial.unlink(missing_ok=True)
+            raise
 
         partial.replace(target)
         return target
@@ -137,26 +147,17 @@ class HttpCsvConnector(Connector):
 
     def test_connection(self) -> ConnectionTestResult:
         try:
-            response = httpx.head(self._url, follow_redirects=True, timeout=30.0)
+            status_code, _, _ = guarded_request("HEAD", self._url, timeout=30.0, max_bytes=1024)
             # Plenty of static hosts refuse HEAD; fall back to a ranged GET
             # rather than reporting a reachable file as unreachable.
-            if response.status_code >= 400:
-                response = httpx.get(
-                    self._url,
-                    follow_redirects=True,
-                    timeout=30.0,
-                    headers={"Range": "bytes=0-0"},
-                )
-        except httpx.HTTPError as exc:
+            if status_code >= 400:
+                status_code, _, _ = guarded_request("GET", self._url, timeout=30.0, headers={"Range": "bytes=0-0"}, max_bytes=64 * 1024)
+        except EgressError as exc:
             return ConnectionTestResult(ok=False, message=str(exc))
 
-        if response.status_code >= 400:
-            return ConnectionTestResult(
-                ok=False, message=f"{self._url} returned HTTP {response.status_code}"
-            )
-        return ConnectionTestResult(
-            ok=True, message=f"HTTP {response.status_code} from {self._url}"
-        )
+        if status_code >= 400:
+            return ConnectionTestResult(ok=False, message=f"{self._url} returned HTTP {status_code}")
+        return ConnectionTestResult(ok=True, message=f"HTTP {status_code} from {self._url}")
 
     def discover_schema(self) -> list[ColumnSchema]:
         closable, handle = self._open_csv()

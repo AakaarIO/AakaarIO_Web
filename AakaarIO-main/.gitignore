@@ -1,0 +1,75 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Python files
+*.pyc
+*.pyo
+__pycache__
+
+# Data-Based Files
+*.numi
+*.csv
+*.json
+*.db
+*.sqlite3
+
+# Environment Variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.env
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+*.py[oc]
+*$py.class
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv/
+*/venv/
+API-Server/venv/
+
+# Generated blueprint artifacts
+artifacts/
+API-Server/artifacts/
+
+# env backups — never commit (contain real keys)
+*.env.bak*
+.env.bak*
+
+# Next.js build cache
+.next/
+.gstack/
+
+# Site Host runtime data: uploaded sources, built releases, logs (SITEHOST_DATA_DIR)
+API-Server/Database/deployments/

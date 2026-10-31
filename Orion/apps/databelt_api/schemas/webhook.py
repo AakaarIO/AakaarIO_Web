@@ -29,6 +29,17 @@ class WebhookSubscriptionRead(BaseModel):
     url: str
     event_types: list[str]
     is_active: bool
+    last_test: dict | None = None  # the last verified test delivery (never the secret)
+
+    @classmethod
+    def of(cls, row: object) -> "WebhookSubscriptionRead":
+        out = cls.model_validate(row)
+        out.last_test = (getattr(row, "metadata_", None) or {}).get("last_test")
+        return out
+
+
+class WebhookUpdate(BaseModel):
+    is_active: bool
 
 
 class WebhookSubscriptionCreated(WebhookSubscriptionRead):
@@ -38,4 +49,4 @@ class WebhookSubscriptionCreated(WebhookSubscriptionRead):
     secret: str
 
 
-__all__ = ["WebhookSubscriptionCreate", "WebhookSubscriptionCreated", "WebhookSubscriptionRead"]
+__all__ = ["WebhookSubscriptionCreate", "WebhookSubscriptionCreated", "WebhookSubscriptionRead", "WebhookUpdate"]

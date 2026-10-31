@@ -9,6 +9,8 @@ import re
 from typing import Optional
 from google.genai import Client, types
 from app.core.config import GEMINI_API_KEY
+from app.ace import adapters as ace_adapters  # usage metering (app/ace)
+from app.ace.models import now as _ace_now
 
 # Model names
 GEMINI_FLASH  = "gemini-2.5-flash"   # fast + cheap — use for simple tasks
@@ -65,6 +67,7 @@ class LLMProviderInterface:
         )
 
         for attempt in range(MAX_RETRIES):
+            started = _ace_now()
             try:
                 response = await self.client.aio.models.generate_content(
                     model=self.model,
@@ -72,6 +75,10 @@ class LLMProviderInterface:
                     config=config
                 )
                 raw = str(response.text).strip()
+                fresh, cached, out, source = ace_adapters.gemini_usage(
+                    getattr(response, "usage_metadata", None), (system_instruction or "") + prompt, raw)
+                ace_adapters.report_success("google", self.model, "blueprint", fresh, cached, out, source,
+                                            request_id=getattr(response, "response_id", None), started_at=started)
 
                 if expect_json:
                     raw = self._clean_json(raw)
@@ -79,6 +86,7 @@ class LLMProviderInterface:
                 return raw
 
             except Exception as e:
+                ace_adapters.report_failure("google", self.model, "blueprint", e, started_at=started)
                 error_msg = str(e).lower()
                 is_rate_limit = "429" in error_msg or "quota" in error_msg
 

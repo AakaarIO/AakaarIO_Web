@@ -38,7 +38,7 @@ from starlette.responses import PlainTextResponse, Response
 from app.sitehost.models import Deployment, DeployStatus, DeployTarget
 from app.sitehost.runtime import Context
 
-LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
 SERVABLE = {DeployStatus.LIVE.value, DeployStatus.SUPERSEDED.value, DeployStatus.VERIFYING.value, DeployStatus.ROLLING_BACK.value}
 HASHED_ASSET = re.compile(r"[.\-_][0-9a-f]{8,}\.[a-z0-9]+$", re.I)
 TEXT_TYPES = ("text/", "application/javascript", "application/json", "image/svg+xml", "application/xml", "application/manifest+json")

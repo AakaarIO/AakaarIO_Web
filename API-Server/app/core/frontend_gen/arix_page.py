@@ -30,6 +30,10 @@ import httpx
 
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_agent import OPENROUTER_URL, ArixError, _extract_json
+from app.core.llm.prompt_cache import with_provider_cache
+from app.ace import adapters as ace_adapters  # usage metering (app/ace)
+from app.ace.models import now as _ace_now
+from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
 
@@ -38,7 +42,7 @@ PAGE_INTENT = re.compile(
     r".{0,60}\b(?:landing\s*page|web\s*site|website|home\s*page|homepage|web\s*page|webpage|site)\b",
     re.I | re.S,
 )
-HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+HEX = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 MAX_SECTIONS = 10
 
 
@@ -56,7 +60,7 @@ async def _chat(messages: list[dict], *, max_tokens: int, web: bool = False) -> 
     # ~6s — this is structured fill-in work that doesn't need deliberation.
     payload: dict[str, Any] = {
         "model": ARIX_MODEL,
-        "messages": messages,
+        "messages": with_provider_cache(messages, ARIX_MODEL),
         "temperature": 0.5,
         "max_tokens": max_tokens,
         "reasoning": {"enabled": False},
@@ -69,12 +73,16 @@ async def _chat(messages: list[dict], *, max_tokens: int, web: bool = False) -> 
         "HTTP-Referer": "https://aakaar.io",
         "X-Title": "AakaarIO Canvas - Arix",
     }
+    started = _ace_now()
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
             res = await client.post(OPENROUTER_URL, json=payload, headers=headers)
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", json.dumps(messages)[:200000], response=res, started_at=started)
     except httpx.TimeoutException as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", "", error=exc, started_at=started)
         raise ArixError("That took too long — please try again in a moment.") from exc
     except httpx.HTTPError as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix_page", "", error=exc, started_at=started)
         raise ArixError("I can't reach my model right now — check the API server's internet connection.") from exc
     if res.status_code == 429:
         raise ArixError("I'm being rate-limited on the free model — give me a few seconds and ask again.")
@@ -107,7 +115,7 @@ async def _research(prompt: str) -> tuple[str | None, list[dict]]:
         {
             "role": "user",
             "content": (
-                f'The client asked: "{prompt.strip()[:400]}".\n'
+                f'The client asked: "{harden_untrusted(prompt, limit=400)}".\n'
                 f"{ref_line}"
                 "Search the web for excellent, modern landing pages and design write-ups in this niche. "
                 "Reply with 6-8 short bullet points covering: the best section order, hero headline angles, "
@@ -283,7 +291,7 @@ async def run_arix_page(prompt: str, catalog: Any, project: Any = None) -> dict:
     insights, sources = await _research(prompt)
 
     user = (
-        f"Client request: {prompt.strip()[:1500]}\n\n"
+        f"Client request: {harden_untrusted(prompt, limit=1500)}\n\n"
         f"Research insights from reference sites:\n{insights or '(web research unavailable — use your own design expertise)'}\n\n"
         f"Project context (Blueprint plan / existing brand):\n{_project_text(project) or '(none — new project)'}\n\n"
         f"TEMPLATE CATALOG:\n{json.dumps(entries, ensure_ascii=False, separators=(',', ':'))}"

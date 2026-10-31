@@ -22,6 +22,28 @@ from shared.security.vault import REDACTED_CREDENTIAL
 URL = "https://api.example.gov/v1/datasets"
 KEY = "super-secret-api-key"
 
+
+@pytest.fixture(autouse=True)
+def _route_guard_to_httpx_stub(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The connector fetches through shared.net.egress (tested on its own in
+    test_egress_and_paths); here it is routed to the httpx.get stub these
+    tests install, so they keep testing the connector's own behaviour."""
+    import json as _json
+
+    from apps.databelt_api.connectors import api_connector
+    from shared.net.egress import EgressError
+
+    def guarded(method: str, url: str, *, params=None, headers=None, timeout=None, max_bytes=None, **_: Any):
+        try:
+            r = httpx.get(url, params=params, headers=headers, timeout=timeout)
+        except httpx.HTTPError as exc:
+            raise EgressError(f"request failed: {exc}") from exc
+        payload = getattr(r, "payload", None)
+        body = _json.dumps(payload).encode() if payload is not None else str(getattr(r, "text", "")).encode()
+        return r.status_code, {}, body
+
+    monkeypatch.setattr(api_connector, "guarded_request", guarded)
+
 PAGE = {
     "status": "ok",
     "response": {

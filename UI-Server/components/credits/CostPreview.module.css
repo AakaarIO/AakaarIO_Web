@@ -1,0 +1,37 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #a1a1aa;
+}
+.bar b {
+  font-weight: 600;
+  color: #fb923c;
+  font-variant-numeric: tabular-nums;
+}
+.bar svg {
+  color: #fb923c;
+  flex: none;
+}
+.bar[data-tone='warn'] {
+  color: #fca5a5;
+}
+.bar[data-tone='done'] {
+  color: #d4d4d8;
+}
+.sep {
+  color: #52525b;
+}
+.link {
+  margin-left: 6px;
+  color: #fb923c;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.bar a:not(.link) {
+  color: #fb923c;
+}

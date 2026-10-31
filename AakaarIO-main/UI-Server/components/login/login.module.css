@@ -1,0 +1,531 @@
+/* Sign-in page with the 3D mascot layer. Dark charcoal, one orange accent. */
+
+.page {
+  --bg: #070708;
+  --card: rgba(20, 20, 23, 0.78);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --ink: #ededed;
+  --ink-strong: #ffffff;
+  --muted: #9a9aa2;
+  --subtle: #6b6b73;
+  --accent: var(--c-main, #ff6b00);
+  --accent-light: var(--c-light, #ffa24d);
+  --accent-rgb: var(--c-main-rgb, 255, 107, 0);
+  --danger: #ff6369;
+
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist), 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+
+/* The room the mascots live in (sofas, desk, the glowing floor ring).
+   Cover-fitted and centred: the 3D layer (components/mascots/stage.js)
+   assumes exactly this fit, so the mascots stand on the picture's floor —
+   keep the two in step. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: #140a06 url('/assets/login-room.webp') no-repeat center / cover;
+}
+
+/* The 3D layer: above the page, never in the way of a click. */
+.main {
+  position: relative;
+  z-index: 2;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* the bottom band belongs to the mascots; logo + card centre above it */
+  padding: 16px 16px 27dvh;
+}
+/* Wide screens: the card hangs in front of the window (38% across the
+   picture) so the desk, the chair and the sofas stay in view for the
+   mascots. The picture is max(100vw, 177.7vh) wide, centred. */
+@media (min-width: 1024px) {
+  .main {
+    justify-content: flex-start;
+    /* half the card as drawn: 440px × 0.75 / 2 */
+    padding-left: max(16px, calc(50vw - 0.12 * max(100vw, 177.7vh) - 165px));
+  }
+  /* desktop: the logo and card are drawn as at 75% browser zoom, like the rest of the site */
+  .center {
+    zoom: 0.75;
+  }
+}
+/* The card sits in the exact centre; the logo hangs just above it. */
+.center {
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  /* scaled down (in page.js) when the window is too short to fit it */
+  transform: scale(var(--fit, 1));
+  transform-origin: 50% 50%;
+}
+
+.card {
+  width: 100%;
+  padding: 28px 30px 22px;
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 38%),
+    rgba(30, 19, 16, 0.72);
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 0 28px -6px rgba(var(--accent-rgb), 0.45),
+    0 30px 80px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 24px rgba(var(--accent-rgb), 0.06);
+}
+
+.logo {
+  display: flex;
+  justify-content: center;
+  text-decoration: none;
+  color: var(--ink-strong);
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.04em;
+  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+/* The logo keeps the original AakaarIO colours here: no palette hue-shift
+   on the mark, and a fixed orange for ".io". */
+.io {
+  color: #ff6b00;
+}
+/* globals.css turns every hovered link orange with !important; the logo
+   has to override it the same way to keep "akaar" white. */
+.logo,
+.logo:hover {
+  color: #ffffff !important;
+}
+.logo:hover .io {
+  color: #ff6b00;
+}
+.wordmark :global(.brand-tinted) {
+  filter: none;
+  transition: none;
+}
+/* On hover, the dot of the A hops (the website's logo bounce). */
+.wordmark :global(.ft-dot) {
+  transform-origin: 50% 100%;
+}
+.logo:hover .wordmark :global(.ft-dot) {
+  animation: dotHop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes dotHop {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  8% {
+    transform: translateY(4%) scale(1.08, 0.9);
+  }
+  20% {
+    transform: translateY(-40%) scale(0.96, 1.08);
+  }
+  33% {
+    transform: translateY(5%) scale(1.07, 0.92);
+  }
+  39% {
+    transform: translateY(-6%) scale(1);
+  }
+}
+
+.title {
+  margin: 0;
+  text-align: center;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--ink-strong);
+}
+.title span {
+  color: var(--accent);
+}
+.subtitle {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+.label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-strong);
+}
+.labelGap {
+  margin-top: 12px;
+}
+.forgot {
+  align-self: flex-end;
+  margin-top: 7px;
+  font-size: 11.5px;
+  color: var(--accent-light);
+  text-decoration: none;
+}
+.forgot:hover {
+  text-decoration: underline;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.055);
+  color: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.field:focus-within {
+  border-color: rgba(var(--accent-rgb), 0.7);
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.12);
+  color: var(--accent);
+}
+.field[data-invalid='true'] {
+  border-color: rgba(255, 99, 105, 0.7);
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 13px;
+}
+.field input::placeholder {
+  color: var(--subtle);
+}
+.eye {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.eye:hover {
+  color: var(--ink-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+.eye:focus-visible,
+.primary:focus-visible,
+.socialBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 99, 105, 0.3);
+  background: rgba(255, 99, 105, 0.08);
+  font-size: 13px;
+  color: #ffb3b6;
+}
+.error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.primary {
+  margin-top: 16px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #ffb53c 0%, #ff8a1f 55%, #ff6b00 100%);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(120, 40, 0, 0.35);
+  cursor: pointer;
+  box-shadow:
+    0 12px 32px -10px rgba(var(--accent-rgb), 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(160, 50, 0, 0.25);
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+.primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+.primary:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  border-top-color: #fff;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.divider {
+  margin: 16px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.6);
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.social {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.socialBtn {
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.social > :only-child {
+  grid-column: 1 / -1;
+  gap: 10px;
+  font-size: 14px;
+}
+.terms input:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.terms input:checked::after {
+  content: '';
+  width: 5px;
+  height: 9px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.terms input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.socialBtn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+/* The mascot's touch lands on the button. */
+.socialBtn[data-touched='true'] {
+  animation: touch 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes touch {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.55);
+  }
+  35% {
+    transform: scale(0.97) translateY(1px);
+    border-color: rgba(var(--accent-rgb), 0.8);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 14px rgba(var(--accent-rgb), 0);
+  }
+}
+.note {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.footer {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.78);
+}
+.footer a {
+  color: var(--accent-light);
+  font-weight: 600;
+  text-decoration: none;
+}
+.footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 400px) {
+  .card {
+    padding: 20px 16px 16px;
+  }
+  .social {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .wordmark,
+  .wordmark :global(.ft-dot),
+  .logo:hover .wordmark :global(.ft-dot),
+  .socialBtn[data-touched='true'] {
+    animation: none;
+  }
+}
+
+/* ── Sign-up extras (password strength, hint, terms) ── */
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+}
+.strengthBars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.strengthBars span {
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.25s ease;
+}
+.strengthBars span[data-on='weak'] { background: #ff6369; }
+.strengthBars span[data-on='medium'] { background: #ffb547; }
+.strengthBars span[data-on='strong'] { background: var(--accent); }
+.strengthBars span[data-on='great'] { background: #36d98b; }
+.strengthLabel {
+  min-width: 70px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--subtle);
+}
+.hint {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--subtle);
+}
+.terms {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+.terms input {
+  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+.terms a {
+  color: var(--accent-light);
+  text-decoration: none;
+}
+.terms a:hover {
+  text-decoration: underline;
+}
+.terms[data-invalid='true'] {
+  color: #ff8a8f;
+}

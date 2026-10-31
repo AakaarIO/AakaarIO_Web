@@ -11,9 +11,19 @@ spec:
     metadata:
       labels: { app: databelt-api }
     spec:
+      automountServiceAccountToken: false
+      securityContext:   # security review F21
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
       containers:
         - name: databelt-api
-          image: orion/databelt-api:latest
+          image: orion/databelt-api
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
           ports:
             - containerPort: 8001
           envFrom:

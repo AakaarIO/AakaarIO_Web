@@ -6,6 +6,7 @@ for 2FA, latent behind a crash) before the fix. They stub the LLM, so no API key
 and no network access are required.
 """
 import os, sys, tempfile, uuid
+os.environ.setdefault("ENVIRONMENT", "test")
 sys.path.insert(0, ".")
 
 os.environ.setdefault("SECRET_KEY", "test-secret")
@@ -89,7 +90,8 @@ print("\n== blueprint artifacts must not escape the artifact root ==")
 for evil in ["/var/www/html/uploads", "../../../../etc/cron.d", "..",
              "a/../../b", "x/../../../y", "/tmp/pwned"]:
     code = client.post("/api/v1/app/agents/blueprint",
-                       json={"requirement": "x", "project_id": evil}).status_code
+                       json={"requirement": "x", "project_id": evil},
+                       headers={"Authorization": f"Bearer {token}"}).status_code
     check(f"traversal {evil[:24]!r} rejected at the API", code == 422, f"got {code}")
 
 for evil in ["/etc", "..", "a/b", "x" * 65, "a b", "", "./x"]:
@@ -108,8 +110,8 @@ for good in [str(uuid.uuid4()), "abc-123_XY"]:
 
 check("legitimate UUID project_id accepted",
       client.post("/api/v1/app/agents/blueprint",
-                  json={"requirement": "a crm", "project_id": str(uuid.uuid4())}
-                  ).status_code in (200, 503))
+                  json={"requirement": "a crm", "project_id": str(uuid.uuid4())},
+                  headers={"Authorization": f"Bearer {token}"}).status_code in (200, 503))
 
 print(f"\nfailures: {len(fails)}" + (f" -> {fails}" if fails else ""))
 raise SystemExit(1 if fails else 0)

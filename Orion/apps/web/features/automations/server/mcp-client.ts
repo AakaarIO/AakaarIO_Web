@@ -13,6 +13,30 @@ const PRIVATE_HOST = /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6
 // ORION_JWT_SECRET or the AWS keys as a Bearer token to a URL of its choosing.
 const CREDENTIAL_ENV = /^MCP_CRED_[A-Z0-9_]{1,64}$/;
 
+/**
+ * Security review F13: an MCP_CRED_* token is the operator's, not the
+ * workflow author's, so a workflow must not be able to send it to an endpoint
+ * of its own choosing. Each credential is bound to one origin, set by the
+ * operator as MCP_CRED_<NAME>_ORIGIN (e.g. https://mcp.notion.com); without
+ * that variable the credential is never sent.
+ */
+export function credentialFor(credentialEnv: string | undefined, endpoint: string): string | undefined {
+  if (!credentialEnv) return undefined;
+  if (!CREDENTIAL_ENV.test(credentialEnv) || credentialEnv.endsWith('_ORIGIN')) throw new Error('Credential variable must be named MCP_CRED_<NAME>');
+  const token = process.env[credentialEnv];
+  if (!token) throw new Error(`Credential ${credentialEnv} is not configured on the server`);
+  const bound = process.env[`${credentialEnv}_ORIGIN`];
+  let boundOrigin = '';
+  try {
+    boundOrigin = bound ? new URL(bound).origin : '';
+  } catch {
+    boundOrigin = '';
+  }
+  if (!boundOrigin) throw new Error(`Credential ${credentialEnv} has no ${credentialEnv}_ORIGIN set, so it can't be used`);
+  if (new URL(endpoint).origin !== boundOrigin) throw new Error(`Credential ${credentialEnv} can only be sent to ${boundOrigin}`);
+  return token;
+}
+
 function privateAllowed() {
   return process.env.MCP_ALLOW_PRIVATE_NETWORK === 'true';
 }
@@ -100,9 +124,7 @@ function parseMcpResponse(contentType: string, body: string) {
 }
 
 async function mcpPost(endpoint: string, payload: Record<string, unknown>, protocolVersion: string, credentialEnv?: string, sessionId?: string, timeoutMs = 15_000) {
-  if (credentialEnv && !CREDENTIAL_ENV.test(credentialEnv)) throw new Error('Credential variable must be named MCP_CRED_<NAME>');
-  const token = credentialEnv ? process.env[credentialEnv] : undefined;
-  if (credentialEnv && !token) throw new Error(`Credential ${credentialEnv} is not configured on the server`);
+  const token = credentialFor(credentialEnv, endpoint);
   const method = String(payload.method ?? '');
   const params = payload.params as { name?: string } | undefined;
   const response = await postJson(

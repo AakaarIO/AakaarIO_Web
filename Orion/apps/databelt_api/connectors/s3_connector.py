@@ -46,6 +46,20 @@ class S3Connector(Connector):
         self._access_key = access_key
         self._secret_key = secret_key
         self._region = region
+        if endpoint_url:
+            # Security review F4: a custom endpoint (MinIO, R2, …) must be https on
+            # a public address — not the metadata service or an internal host.
+            from urllib.parse import urlsplit
+
+            from shared.net.egress import EgressError, check_host
+
+            parts = urlsplit(endpoint_url)
+            if parts.scheme != "https" or not parts.hostname:
+                raise ConnectorError("endpoint_url must be an https:// URL")
+            try:
+                check_host(parts.hostname, parts.port or 443)
+            except EgressError as exc:
+                raise ConnectorError(str(exc)) from exc
         self._endpoint_url = endpoint_url
 
     def _secrets(self) -> list[str]:

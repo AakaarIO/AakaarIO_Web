@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orion-worker
+  namespace: orion
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: orion-worker }
+  template:
+    metadata:
+      labels: { app: orion-worker }
+    spec:
+      containers:
+        - name: worker
+          image: orion/worker:latest
+          envFrom:
+            - configMapRef: { name: orion-config }
+            - secretRef: { name: orion-secrets }
+          volumeMounts:
+            - name: lakehouse-data
+              mountPath: /app/data
+          # No HTTP port — liveness is a real Celery ping through the
+          # broker, not a port probe.
+          livenessProbe:
+            exec:
+              command:
+                - celery
+                - -A
+                - shared.queue.celery_app:celery_app
+                - inspect
+                - ping
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            requests: { cpu: "200m", memory: "512Mi" }
+            limits: { cpu: "1", memory: "1Gi" }
+      volumes:
+        - name: lakehouse-data
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orion-worker-beat
+  namespace: orion
+spec:
+  # Exactly one Beat scheduler — a second replica would double-fire every
+  # scheduled task (the lakehouse compaction sweep, currently).
+  replicas: 1
+  selector:
+    matchLabels: { app: orion-worker-beat }
+  template:
+    metadata:
+      labels: { app: orion-worker-beat }
+    spec:
+      containers:
+        - name: worker-beat
+          image: orion/worker:latest
+          command:
+            ["celery", "-A", "shared.queue.celery_app:celery_app", "beat", "--loglevel=info"]
+          envFrom:
+            - configMapRef: { name: orion-config }
+            - secretRef: { name: orion-secrets }

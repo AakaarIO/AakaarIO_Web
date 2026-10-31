@@ -12,7 +12,9 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import ForeignKey, Index, Integer, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -34,6 +36,12 @@ class SchemaRegistryEntry(WorkspaceEntity):
     # dataset need not originate from a connector at all (a pipeline's own
     # transform output can be registered too).
     dataset_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    # governance (migration 0013): compatibility policy for new versions, the
+    # accountable owner, and the data contract consumers rely on
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    compatibility: Mapped[str] = mapped_column(String(24), nullable=False, server_default="BACKWARD")
+    contract: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<SchemaRegistryEntry {self.dataset_key}>"
@@ -59,6 +67,12 @@ class SchemaVersion(WorkspaceEntity):
     # of apps.databelt_api.connectors.base.ColumnSchema, so a stored version
     # round-trips through the same dataclass the diff routine operates on.
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    # PUBLISHED · PENDING_APPROVAL (a breaking change awaiting review) · REJECTED
+    status: Mapped[str] = mapped_column(String(24), nullable=False, server_default="PUBLISHED")
+    change_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    breaking: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<SchemaVersion v{self.version}>"

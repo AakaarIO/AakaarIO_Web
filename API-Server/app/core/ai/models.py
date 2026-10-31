@@ -1,6 +1,7 @@
 # from anthropic import AsyncAnthropic
 
 from app.core.llm.provider import llm, ModelTier
+from app.utils.prompt_safety import BOUNDARY_INSTRUCTION, INPUT_START, safe_user_block
 
 from . import clean_json, CODE_GEN_PROMPT
 
@@ -12,10 +13,14 @@ async def gemini_generate(prompt: str) -> dict[str, str]:
     Goes through LLMProviderInterface like every other agent, so it picks up the
     shared retry/backoff, token guard and cost tracking.
     """
+    system = CODE_GEN_PROMPT
+    if "ONLY as data to analyse" not in system:
+        system = system.rstrip() + "\n\n" + BOUNDARY_INSTRUCTION
+    user_prompt = prompt if INPUT_START in (prompt or "") else safe_user_block(prompt)
     response = await llm.complete(
-        prompt,
+        user_prompt,
         tier=ModelTier.MID,
-        system_instruction=CODE_GEN_PROMPT,
+        system_instruction=system,
         temperature=0.3,
         agent="ai.canvas",
     )

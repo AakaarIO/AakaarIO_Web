@@ -11,9 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-import duckdb
 import pyarrow as pa
 
+from apps.databelt_api.sandbox import SandboxError, run_duckdb_select
 from apps.databelt_api.transforms.base import TransformError, TransformResult, TransformRunner
 
 
@@ -26,17 +26,11 @@ class SqlTransformRunner(TransformRunner):
         if not records:
             return TransformResult(records=[])
 
-        table = pa.Table.from_pylist(records)
-        connection = duckdb.connect(database=":memory:")
+        # Sandboxed (F2): no file/network access, one SELECT, bounded.
         try:
-            connection.register("input", table)
-            try:
-                rows = connection.execute(sql).fetchall()
-            except duckdb.Error as exc:
-                raise TransformError(f"invalid SQL transform: {exc}") from exc
-            columns = [description[0] for description in connection.description or []]
-        finally:
-            connection.close()
+            columns, rows = run_duckdb_select(str(sql), {"input": pa.Table.from_pylist(records)})
+        except SandboxError as exc:
+            raise TransformError(f"invalid SQL transform: {exc}") from exc
 
         return TransformResult(records=[dict(zip(columns, row, strict=True)) for row in rows])
 

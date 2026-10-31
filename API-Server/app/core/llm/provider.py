@@ -14,6 +14,11 @@ from enum import Enum
 from typing import Any, Callable, Awaitable
 
 from app.core.config import GEMINI_API_KEY
+from app.core.llm.prompt_cache import prompt_cache, split_static_prefix
+from app.utils.prompt_safety import apply_output_guardrail, ensure_user_request_wrapped
+
+from app.ace import adapters as ace_adapters  # noqa: E402 - usage metering (app/ace)
+from app.ace.models import now as _ace_now  # noqa: E402
 
 log = logging.getLogger("aakaario.llm")
 
@@ -86,6 +91,7 @@ class LLMResponse:
     input_tokens: int
     output_tokens: int
     attempts: int
+    cached_tokens: int = 0
 
 
 @dataclass
@@ -93,12 +99,21 @@ class CostTracker:
     """In-memory per-agent usage tally. Swap for Prometheus in production."""
     calls: list[dict] = field(default_factory=list)
 
-    def record(self, *, agent: str, model: str, input_tokens: int, output_tokens: int) -> None:
+    def record(
+        self,
+        *,
+        agent: str,
+        model: str,
+        input_tokens: int,
+        output_tokens: int,
+        cached_tokens: int = 0,
+    ) -> None:
         self.calls.append({
             "agent": agent,
             "model": model,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
+            "cached_tokens": cached_tokens,
         })
 
     def totals(self) -> dict:
@@ -106,6 +121,7 @@ class CostTracker:
             "calls": len(self.calls),
             "input_tokens": sum(c["input_tokens"] for c in self.calls),
             "output_tokens": sum(c["output_tokens"] for c in self.calls),
+            "cached_tokens": sum(c.get("cached_tokens", 0) for c in self.calls),
         }
 
 
@@ -120,6 +136,11 @@ def estimate_tokens(text: str) -> int:
 def _is_rate_limit(err: Exception) -> bool:
     msg = str(err).lower()
     return "429" in msg or "rate" in msg or "quota" in msg or "resource_exhausted" in msg
+
+
+def _is_cache_error(err: Exception) -> bool:
+    msg = str(err).lower()
+    return "cachedcontent" in msg or "cached content" in msg or "cached_content" in msg or "cache" in msg
 
 
 def _is_transient(err: Exception) -> bool:
@@ -186,6 +207,62 @@ class LLMProviderInterface:
             self._client = Client(api_key=self._api_key)
         return self._client
 
+    def _guard_budget(self, prompt: str, system_instruction: str | None, tier: ModelTier) -> tuple[str, int]:
+        """Fence a raw user-request block, then reject an oversized prompt."""
+        guarded = ensure_user_request_wrapped(prompt)
+        input_tokens = estimate_tokens(guarded) + estimate_tokens(system_instruction or "")
+        limit = TIER_CONTEXT_LIMIT[tier]
+        if input_tokens > limit * 0.9:
+            raise TokenBudgetExceeded(
+                f"prompt is ~{input_tokens} tokens, over 90% of the {tier.value} limit ({limit})"
+            )
+        return guarded, input_tokens
+
+    async def _prepare_call(
+        self,
+        client: Any,
+        model: str,
+        prompt: str,
+        system_instruction: str | None,
+    ) -> tuple[str, str | None, str | None]:
+        """
+        Return (contents, system_instruction, cache_name).
+
+        A cache hit moves the stable prefix into the cached content and sends
+        only the dynamic suffix. Any cache miss returns the original prompt
+        and system instruction unchanged.
+        """
+        prefix, suffix = split_static_prefix(prompt)
+        cache_name = await prompt_cache.get_or_create(
+            client,
+            model,
+            system_instruction=system_instruction,
+            prefix=prefix,
+        )
+        if not cache_name:
+            return prompt, system_instruction, None
+        # The cache already holds the system instruction and the static prefix.
+        contents = suffix if prefix else prompt
+        return contents, None, cache_name
+
+    def _config(self, temperature: float, system_instruction: str | None, cache_name: str | None):
+        from google.genai import types
+
+        config_kwargs: dict[str, Any] = {"temperature": temperature}
+        if cache_name:
+            config_kwargs["cached_content"] = cache_name
+        elif system_instruction:
+            config_kwargs["system_instruction"] = system_instruction
+        return types.GenerateContentConfig(**config_kwargs)
+
+    @staticmethod
+    def _cached_tokens(response: Any) -> int:
+        meta = getattr(response, "usage_metadata", None)
+        if meta is None:
+            return 0
+        value = getattr(meta, "cached_content_token_count", None)
+        return int(value or 0)
+
     async def complete(
         self,
         prompt: str,
@@ -195,43 +272,52 @@ class LLMProviderInterface:
         temperature: float = 0.4,
         agent: str = "unknown",
     ) -> LLMResponse:
-        """Single completion with a token guard and exponential backoff."""
-        from google.genai import types
-
-        input_tokens = estimate_tokens(prompt) + estimate_tokens(system_instruction or "")
-        limit = TIER_CONTEXT_LIMIT[tier]
-        if input_tokens > limit * 0.9:
-            raise TokenBudgetExceeded(
-                f"prompt is ~{input_tokens} tokens, over 90% of the {tier.value} limit ({limit})"
-            )
-
+        """Single completion with a token guard, prompt cache and backoff."""
+        prompt, input_tokens = self._guard_budget(prompt, system_instruction, tier)
         model = TIER_MODELS[tier]
-        config_kwargs: dict[str, Any] = {"temperature": temperature}
-        if system_instruction:
-            config_kwargs["system_instruction"] = system_instruction
+        client = self._get_client()
+        contents, sys_inst, cache_name = await self._prepare_call(
+            client, model, prompt, system_instruction,
+        )
 
         last_err: Exception | None = None
+        cache_fallback_used = False
 
         for attempt in range(MAX_RETRIES):
+            started = _ace_now()
             try:
-                response = await self._get_client().aio.models.generate_content(
+                response = await client.aio.models.generate_content(
                     model=model,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(**config_kwargs),
+                    contents=contents,
+                    config=self._config(temperature, sys_inst, cache_name),
                 )
-                text = str(response.text or "")
+                raw = str(response.text or "")
+                text = apply_output_guardrail(raw)
                 output_tokens = estimate_tokens(text)
+                cached_tokens = self._cached_tokens(response)
+                # ACE: the provider's own usage report (estimates only when it has none).
+                fresh, cached, out, source = ace_adapters.gemini_usage(getattr(response, "usage_metadata", None), prompt, raw)
+                ace_adapters.report_success("google", model, agent, fresh, cached, out, source,
+                                            request_id=getattr(response, "response_id", None), started_at=started)
                 cost_tracker.record(
                     agent=agent, model=model,
                     input_tokens=input_tokens, output_tokens=output_tokens,
+                    cached_tokens=cached_tokens,
                 )
                 return LLMResponse(
                     text=text, model=model, tier=tier,
                     input_tokens=input_tokens, output_tokens=output_tokens,
-                    attempts=attempt + 1,
+                    attempts=attempt + 1, cached_tokens=cached_tokens,
                 )
             except Exception as e:  # noqa: BLE001 - we classify then re-raise
                 last_err = e
+                ace_adapters.report_failure("google", model, agent, e, started_at=started)
+                if cache_name and not cache_fallback_used and _is_cache_error(e):
+                    prompt_cache.drop_name(cache_name)
+                    contents, sys_inst, cache_name = prompt, system_instruction, None
+                    cache_fallback_used = True
+                    log.info("prompt cache unusable, retrying with the original prompt: %s", e)
+                    continue
                 if _is_transient(e) and attempt < MAX_RETRIES - 1:
                     wait = BASE_BACKOFF_SECONDS * (2 ** attempt)
                     log.warning("llm transient error (attempt %s), waiting %ss: %s",
@@ -241,6 +327,87 @@ class LLMProviderInterface:
                 raise LLMError(f"{agent}: LLM call failed after {attempt + 1} attempt(s): {e}") from e
 
         raise LLMError(f"{agent}: exhausted retries: {last_err}")
+
+    async def stream(
+        self,
+        prompt: str,
+        *,
+        tier: ModelTier = ModelTier.MID,
+        system_instruction: str | None = None,
+        temperature: float = 0.7,
+        agent: str = "unknown",
+    ):
+        """
+        Stream text chunks. Uses the same budget guard, user-request fence
+        and prompt cache as complete(). Chunks are rejoined with a small
+        overlap so a credential split across two chunks is still redacted.
+        The concatenated text matches the uncached stream when nothing is redacted.
+        """
+        prompt, input_tokens = self._guard_budget(prompt, system_instruction, tier)
+        model = TIER_MODELS[tier]
+        client = self._get_client()
+        contents, sys_inst, cache_name = await self._prepare_call(
+            client, model, prompt, system_instruction,
+        )
+
+        async def _open(contents_, sys_inst_, cache_name_):
+            return await client.aio.models.generate_content_stream(
+                model=model,
+                contents=contents_,
+                config=self._config(temperature, sys_inst_, cache_name_),
+            )
+
+        try:
+            chunks = await _open(contents, sys_inst, cache_name)
+        except Exception as e:  # noqa: BLE001
+            if not cache_name:
+                raise LLMError(f"{agent}: LLM stream failed: {e}") from e
+            prompt_cache.drop_name(cache_name)
+            log.info("prompt cache unusable for stream, sending the original prompt: %s", e)
+            try:
+                chunks = await _open(prompt, system_instruction, None)
+            except Exception as err:  # noqa: BLE001
+                raise LLMError(f"{agent}: LLM stream failed: {err}") from err
+
+        carry = ""
+        emitted: list[str] = []
+        last_meta = None
+        started = _ace_now()
+        failure: BaseException | None = None
+        try:
+            async for chunk in chunks:
+                last_meta = getattr(chunk, "usage_metadata", None) or last_meta
+                piece = getattr(chunk, "text", None) or ""
+                if not piece:
+                    continue
+                combined = carry + piece
+                if len(combined) > 200:
+                    emit, carry = combined[:-200], combined[-200:]
+                    safe = apply_output_guardrail(emit)
+                    if safe:
+                        emitted.append(safe)
+                        yield safe
+                else:
+                    carry = combined
+            tail = apply_output_guardrail(carry)
+            if tail:
+                emitted.append(tail)
+                yield tail
+        except BaseException as e:  # noqa: BLE001 - recorded, then re-raised
+            failure = e
+            raise
+        finally:
+            text = "".join(emitted)
+            cost_tracker.record(
+                agent=agent, model=model,
+                input_tokens=input_tokens, output_tokens=estimate_tokens(text),
+            )
+            # ACE: a stream the client abandoned still consumed what was generated.
+            if failure is not None and not text and not isinstance(failure, GeneratorExit):
+                ace_adapters.report_failure("google", model, agent, failure, started_at=started)
+            else:
+                fresh, cached, out, source = ace_adapters.gemini_usage(last_meta, prompt, text + carry)
+                ace_adapters.report_success("google", model, agent, fresh, cached, out, source, started_at=started)
 
     async def complete_json(
         self,

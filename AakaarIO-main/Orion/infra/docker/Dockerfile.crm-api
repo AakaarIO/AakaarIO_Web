@@ -1,0 +1,58 @@
+# Multi-stage build for the CRM API (apps/crm_api).
+#
+# Stage 1 compiles the venv (including anything needing a build toolchain,
+# e.g. cryptography's Rust extension) so the final image never carries a
+# compiler. Stage 2 is the runtime: no pip, no build tools, a non-root user.
+
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+# Build tooling only in this stage — never copied into the runtime image.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml ./
+COPY shared ./shared
+COPY apps/crm_api ./apps/crm_api
+
+# A minimal apps/__init__.py so `pip install .` sees a complete package
+# tree without pulling in apps/databelt_api or apps/web (the CRM API image
+# has no reason to carry the Data Belt / Next.js code or their deps).
+RUN mkdir -p apps && touch apps/__init__.py
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir .
+
+FROM python:3.12-slim AS runtime
+
+RUN groupadd --system orion && useradd --system --gid orion --home-dir /app orion
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+COPY shared ./shared
+COPY apps/crm_api ./apps/crm_api
+# apps/crm_api/routers/analytics.py serves CRM metrics through the shared
+# semantic layer in apps/databelt_api, so the runtime needs that package too
+# (without it the image could not start).
+COPY apps/databelt_api ./apps/databelt_api
+COPY alembic ./alembic
+COPY alembic.ini ./
+RUN mkdir -p apps && touch apps/__init__.py \
+    && chown -R orion:orion /app
+
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH="/app" \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+USER orion
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)" || exit 1
+
+CMD ["uvicorn", "apps.crm_api.main:app", "--host", "0.0.0.0", "--port", "8000"]

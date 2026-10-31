@@ -6,6 +6,7 @@ import BackendNicheSelector from '@/components/common/BackendNicheSelector';
 
 import { useRouter } from '@/lib/navigate';
 import { authHeaders } from '@/lib/api';
+import CostPreview from '@/components/credits/CostPreview';
 const MAX_CHARS = 500;
 
 const EXAMPLE_PROMPTS = [
@@ -98,6 +99,7 @@ export default function BackendGenerate() {
   const [files, setFiles] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [charged, setCharged] = useState(null); // credits the last run used (X-Credits-Charged)
 
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000';
   const endpoint = process.env.NEXT_PUBLIC_API_BACKEND_GENERATE || '/api/v1/app/backend/generate';
@@ -108,6 +110,7 @@ export default function BackendGenerate() {
     setError('');
     setFiles([]);
     setSelectedFile(null);
+    setCharged(null);
 
     try {
       const response = await fetch(`${baseUrl}${endpoint}`, {
@@ -116,11 +119,10 @@ export default function BackendGenerate() {
         body: JSON.stringify({ description: description.trim(), niche }),
       });
 
-      if (response.status === 401) throw new Error('Sign in to generate a backend.');
-      if (response.status === 429) throw new Error('Too many generations in a short time — wait a minute and try again.');
+      if (response.headers.get('X-Credits-Charged') != null) setCharged(Number(response.headers.get('X-Credits-Charged')));
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || 'Generation failed');
+        throw new Error(response.status === 401 ? 'Sign in to generate a backend.' : data.error || data.detail || 'Generation failed');
       }
 
       const data = await response.json();
@@ -206,6 +208,7 @@ const handleCopy = () => {
             }
             {isLoading ? 'Generating...' : 'Generate Backend'}
           </button>
+          <CostPreview action="backend.generate" prompt={description} charged={isLoading ? null : charged} />
 
           <div className="space-y-2">
             <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">Try an Example</label>

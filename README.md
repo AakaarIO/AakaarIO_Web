@@ -518,7 +518,7 @@ Used today by **Site Host** (`app/sitehost/worker.py`) and **Maintenance** (`app
 
 | Service | Command | Port |
 | :-- | :-- | :-- |
-| API-Server | `cd API-Server && uv run uvicorn app.cai:app --reload --port 8000` | 8000 |
+| API-Server | `cd API-Server && uv run python main.py` (sets `ENVIRONMENT=local`; unset means production) | 8000 |
 | UI-Server | `cd UI-Server && npm run dev` | 8080 |
 | ORION data | `cd Orion && docker compose -f infrastructure/docker-compose.yml up -d postgres redis` | 5432, 6379 |
 | ORION CRM API | `cd Orion && .venv/bin/python -m uvicorn apps.crm_api.main:app --reload --port 8100` | 8100 |

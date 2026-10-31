@@ -31,7 +31,8 @@ import {
   MessageSquare,
   CreditCard,
   LogOut,
-  ChevronDown
+  ChevronDown,
+  Clock
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 

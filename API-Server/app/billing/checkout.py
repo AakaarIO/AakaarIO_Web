@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 from datetime import timedelta
 
 from sqlalchemy import update
@@ -35,7 +36,8 @@ from sqlmodel import func, select
 from . import payments
 from . import pricebook as pb
 from .models import AddonSubscription, BillingAccount, BillingOrder, CreditEvent, EntitlementEvent, PlanTerm, ProviderEvent, UsageEvent, _now
-from .service import BillingError, account, session
+from .service import BillingError, account, lock_user, session
+from app.ace import wallet as ace_wallet
 
 log = logging.getLogger("aakaario.billing")
 
@@ -95,6 +97,15 @@ def _active(user_id: str) -> list[AddonSubscription]:
         return list(s.exec(select(AddonSubscription).where(AddonSubscription.user_id == user_id, AddonSubscription.status == "active")).all())
 
 
+# ORION only knows its own plans: Enterprise and Ecosystem include ORION at Pro
+# level; any other account with ORION CRM (Max + the contract add-on) is Basic.
+ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
+
+
+def orion_plan(plan_id: str) -> str:
+    return ORION_PLAN_FOR.get(plan_id, "orion_basic")
+
+
 def _self_serve(plan_id: str) -> bool:
     """Plans a user can move between on their own: the self-serve tiers and anything sold online (Max)."""
     return plan_id in pb.SELF_SERVE or bool(pb.PLANS[plan_id]["checkout"]["available"])
@@ -131,7 +142,16 @@ def _conflict(active: list[AddonSubscription], a: dict, app_ids: list[str] | Non
 def _eligible(a: dict, plan_id: str, user_id: str) -> None:
     if plan_id in a.get("included_in", []):
         raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {pb.PLANS[plan_id]['name']}.")
-    if plan_id not in a.get("eligible", []):
+    # A workspace with ORION CRM may also buy ORION add-ons by its ORION plan (ORION
+    # pricing sheet). That only adds to what the AakaarIO plan allows, never removes.
+    op = orion_plan(plan_id) if a.get("orion") and has_orion_crm(user_id, plan_id) else None
+    orion_name = "ORION Pro" if op == "orion_pro" else "ORION Basic"
+    if op and op in a.get("orion_included", []):
+        raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {orion_name}.")
+    if plan_id not in a.get("eligible", []) and not (op and op in a["orion"]):
+        if op:
+            need = " or ".join("ORION Pro" if x == "orion_pro" else "ORION Basic" for x in a["orion"])
+            raise BillingError("NOT_ELIGIBLE", f"{a['name']} is for {need} — your workspace is on {orion_name}.", 403)
         raise BillingError("NOT_ELIGIBLE", f"{a['name']} is available on {_plan_names(a['eligible'])} — you're on {pb.PLANS[plan_id]['name']}.", 403)
     if a.get("requires") == "ORION CRM" and not has_orion_crm(user_id, plan_id):
         raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. ORION CRM comes with Max, Enterprise and Ecosystem.", 403)
@@ -294,6 +314,22 @@ def _checkout_payload(o: BillingOrder) -> dict:
             "amount_paise": o.total_paise, "description": ", ".join(x["name"] for x in o.lines)[:250]}
 
 
+def _await_provider_order(order_id: int, wait_s: float = 8.0) -> dict | None:
+    """Another request for the same cart is opening its provider order — wait for it."""
+    import time
+
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end:
+        with session() as s:
+            o = s.get(BillingOrder, order_id)
+        if o.provider_order_id and o.status == "created":
+            return _checkout_payload(o)
+        if o.status != "created":
+            return None
+        time.sleep(0.05)
+    return None
+
+
 NOT_CONFIGURED = ("PAYMENTS_NOT_CONFIGURED", "Online payment isn't switched on yet. Send this as a purchase request and our team will set it up.", 503)
 
 
@@ -302,6 +338,10 @@ def payments_on() -> bool:
 
 
 def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dict:
+    """One pending order per cart, however many times Pay is pressed: the pending-
+    order check and the insert run under the user's lock, so concurrent clicks
+    (tabs, devices, retries) all get the same order. The provider call happens
+    after the lock is released."""
     if not payments.configured():
         raise BillingError(*NOT_CONFIGURED)
     problem = payments.mode_problem()
@@ -310,21 +350,32 @@ def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dic
         raise BillingError(*NOT_CONFIGURED)
     key = _cart_key(kind, lines)
     ids = {x.get("addon_id") or x.get("subscription_id") for x in lines}
-    with session() as s:
-        pending = s.exec(select(BillingOrder).where(BillingOrder.user_id == user_id, BillingOrder.status == "created")).all()
-    for o in pending:
-        if o.cart_key == key and o.provider_order_id:
-            return _checkout_payload(o)  # the same cart — reuse its order rather than open a second
-        if o.kind == kind and ids & {x.get("addon_id") or x.get("subscription_id") for x in o.lines}:
-            raise BillingError("ORDER_PENDING", f"Order #{o.id} for some of these is still awaiting payment. Finish it, or wait {POLICY['pending_order_minutes']} minutes.", 409)
     subtotal = sum(x["amount_paise"] for x in lines)
     gst = _gst(subtotal)
     order = BillingOrder(user_id=user_id, kind=kind, lines=lines, cart_key=key, subtotal_paise=subtotal, gst_paise=gst, total_paise=subtotal + gst,
                          plan_id=plan_id, price_book_version=pb.VERSION)
+    same = None
     with session() as s:
-        s.add(order)
-        s.commit()
-        s.refresh(order)
+        lock_user(s, user_id)
+        pending = s.exec(select(BillingOrder).where(BillingOrder.user_id == user_id, BillingOrder.status == "created")).all()
+        for o in pending:
+            if o.cart_key == key:
+                same = o.id  # the same cart — reuse its order rather than open a second
+                break
+            if o.kind == kind and ids & {x.get("addon_id") or x.get("subscription_id") for x in o.lines}:
+                s.rollback()
+                raise BillingError("ORDER_PENDING", f"Order #{o.id} for some of these is still awaiting payment. Finish it, or wait {POLICY['pending_order_minutes']} minutes.", 409)
+        if same is None:
+            s.add(order)
+            s.commit()
+            s.refresh(order)
+        else:
+            s.rollback()
+    if same is not None:
+        payload = _await_provider_order(same)
+        if payload:
+            return payload
+        raise BillingError("ORDER_PENDING", "This order is still being prepared — try again in a moment.", 409)
     try:
         rz = payments.create_order(order.total_paise, f"aakaar-{order.id}", {"order": str(order.id), "user": user_id, "kind": kind})
     except payments.ProviderError as e:
@@ -355,7 +406,15 @@ def create_addon_order(user_id: str, items: list[dict]) -> dict:
     return _open_order(user_id, "addons", lines, plan_id)
 
 
+def topups_enabled() -> bool:
+    """Buying top-ups stays off until the commercial top-up pricing is approved
+    (ACE brief §4): set TOPUP_CHECKOUT_ENABLED=true to sell them."""
+    return (os.getenv("TOPUP_CHECKOUT_ENABLED") or "").strip().lower() in ("1", "true", "yes")
+
+
 def create_credit_order(user_id: str, credits: int) -> dict:
+    if not topups_enabled():
+        raise BillingError("TOPUP_DISABLED", "Extra credits aren't on sale yet — they open once top-up pricing is approved.", 403)
     lines, plan_id = _credit_lines(user_id, credits)
     return _open_order(user_id, "credits", lines, plan_id)
 
@@ -452,8 +511,10 @@ def webhook(body: bytes, signature: str, event_id: str = "") -> dict:
         raise BillingError("BAD_SIGNATURE", "Webhook signature invalid.", 400)
     try:
         data = json.loads(body)
+        if not isinstance(data, dict):
+            raise ValueError("not an object")
     except ValueError as e:
-        raise BillingError("BAD_PAYLOAD", "Webhook body isn't JSON.", 400) from e
+        raise BillingError("BAD_PAYLOAD", "Webhook body isn't a JSON object.", 400) from e
     if _seen(event_id):
         return {"ok": True, "duplicate": True}
     event = str(data.get("event") or "")
@@ -491,8 +552,14 @@ def webhook(body: bytes, signature: str, event_id: str = "") -> dict:
 
 def _fulfil(order_id: int, payment_id: str) -> dict:
     """Mark the order paid and grant what it bought — exactly once. The status
-    transition is the guard: a second verify or a webhook replay changes nothing."""
+    transition is the guard: a second verify or a webhook replay changes nothing.
+    Credits go through ACE (app/ace/wallet.py), keyed on the order, inside this
+    same transaction."""
     now = _now()
+    with session() as s0:
+        o = s0.get(BillingOrder, order_id)
+    if o is not None:
+        ace_wallet.ensure_wallet(o.user_id)   # never create a wallet inside the order transaction
     with session() as s:
         moved = s.execute(update(BillingOrder).where(BillingOrder.id == order_id, BillingOrder.status.in_(["created", "expired", "failed"]))
                        .values(status="paid", payment_id=payment_id, paid_at=now, status_note=""))
@@ -503,7 +570,8 @@ def _fulfil(order_id: int, payment_id: str) -> dict:
         uid = order.user_id
         if order.kind == "credits":
             n = order.lines[0]["credits"]
-            s.add(CreditEvent(user_id=uid, kind="topup", credits=n, plan_id=order.plan_id, note=f"Order #{order.id} · {payment_id}"[:200]))
+            ace_wallet.grant(s, uid, n, idempotency_key=f"order:{order.id}:credits", source="topup", reference_id=payment_id,
+                             note=f"Order #{order.id} · {payment_id}", plan_id=order.plan_id)
             _event(s, uid, "credits", order_id=order.id, credits=n, paid_inr=_rupees(order.total_paise))
         elif order.kind == "addons":
             active = list(s.exec(select(AddonSubscription).where(AddonSubscription.user_id == uid, AddonSubscription.status == "active")).all())
@@ -564,7 +632,8 @@ def _fulfil_plan(s, order: BillingOrder, now) -> None:
     acc.plan_id, acc.status, acc.price_book_version, acc.updated_at = x["plan_id"], "active", order.price_book_version, now
     s.add(acc)
     n = pb.PLANS[x["plan_id"]]["credits"]["amount"]
-    s.add(CreditEvent(user_id=uid, kind="grant", credits=n, plan_id=x["plan_id"], note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}"[:200]))
+    ace_wallet.grant(s, uid, n, idempotency_key=f"order:{order.id}:plan", source="plan", reference_id=order.payment_id,
+                     note=f"{pb.PLANS[x['plan_id']]['name']}: monthly credits · order #{order.id}", plan_id=x["plan_id"])
     _event(s, uid, "plan", order_id=order.id, plan=x["plan_id"], previous=previous, credits=n, until=term.period_end.isoformat())
     from app.services import events
 
@@ -751,7 +820,7 @@ def status(user_id: str) -> dict:
     active = _active(user_id)
     plan = pb.PLANS[acc.plan_id]
     return {
-        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id),
+        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id), "orion_plan": orion_plan(acc.plan_id),
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
         "payments": payments_on(),

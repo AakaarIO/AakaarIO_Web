@@ -72,6 +72,7 @@ Base 4px. `xxs 2 · xs 4 · sm 8 · md 12 · lg 16 · xl 24 · 2xl 32 · 3xl 48 
 - Hero / content band padding: **64px** vertical, 24px horizontal.
 - Card interior padding: 24px.
 - Content centres at ~1200px.
+- The Impeccable craft rules that accompany this system decide section order, responsive stacking, and copy. They do not add colours, sizes, or radii.
 
 ## Elevation
 

@@ -1,4 +1,6 @@
 """Frontend Agent — verify brand tokens reach the prompt and don't cross-contaminate."""
+import os
+os.environ.setdefault("ENVIRONMENT", "test")
 import sys
 sys.path.insert(0, ".")
 

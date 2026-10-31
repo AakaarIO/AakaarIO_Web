@@ -5,6 +5,8 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Tests are not a deployment: no production secret checks (app/core/config.py).
+os.environ.setdefault("ENVIRONMENT", "test")
 # The suite never touches a developer's real database: anything that reaches
 # the global engine (app.models.engine) gets a throwaway SQLite file instead.
 # Set before any app module is imported; .env does not override it.
@@ -35,5 +37,8 @@ collect_ignore = [
     "test_followup_questions.py",
     "test_frontend_agent.py",
     "test_security_regressions.py",
+    "test_ai_guardrails.py",
+    "test_ui_generation_compare.py",
+    "test_ui_prompt_quality.py",
     "integration",
 ]

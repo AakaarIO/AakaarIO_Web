@@ -1,5 +1,11 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { Suspense } from "react";
+
+import { LakehouseWorkspace } from "@/features/data-belt/components/lakehouse/lakehouse-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="lakehouse" />;
+  return (
+    <Suspense>
+      <LakehouseWorkspace />
+    </Suspense>
+  );
 }

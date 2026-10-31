@@ -1,5 +1,11 @@
+import { Suspense } from "react";
+
 import { WarehouseWorkspace } from "@/features/data-belt/components/warehouse/warehouse-workspace";
 
 export default function Page() {
-  return <WarehouseWorkspace />;
+  return (
+    <Suspense>
+      <WarehouseWorkspace />
+    </Suspense>
+  );
 }

@@ -398,7 +398,7 @@ def activity(project_id: str, user: CurrentUser, limit: int = Query(100, ge=1, l
 
 
 def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
-    return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
+    return JSONResponse({"error": {"code": exc.code, "message": exc.message, **getattr(exc, "extra", {})}}, status_code=exc.status)
 
 
 def _deploy_error(_: Request, exc: DeployError) -> JSONResponse:

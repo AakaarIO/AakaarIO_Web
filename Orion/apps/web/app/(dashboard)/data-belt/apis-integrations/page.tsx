@@ -1,5 +1,11 @@
-import { DataBeltPage } from "@/features/data-belt/components/data-belt-page";
+import { Suspense } from "react";
+
+import { IntegrationsWorkspace } from "@/features/data-belt/components/integrations/integrations-workspace";
 
 export default function Page() {
-  return <DataBeltPage slug="apis-integrations" />;
+  return (
+    <Suspense>
+      <IntegrationsWorkspace />
+    </Suspense>
+  );
 }

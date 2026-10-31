@@ -50,6 +50,31 @@ def get_user_by_id(uid: str, session: SessionDep) -> User|None:
         raise
 
 
+def migrate_user_columns(bind) -> list[str]:
+    """Add columns newer versions of the user table have (create_all never
+    alters an existing table). Additive only; SQLite and Postgres."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(bind)
+    if not insp.has_table("user"):
+        return []
+    have = {c["name"] for c in insp.get_columns("user")}
+    added = []
+    for name, ddl in {"email_verified": "BOOLEAN NOT NULL DEFAULT FALSE", "otp_attempts": "INTEGER NOT NULL DEFAULT 0",
+                      "token_version": "INTEGER NOT NULL DEFAULT 0", "twofa_confirmed": "BOOLEAN NOT NULL DEFAULT FALSE"}.items():
+        if name not in have:
+            with bind.begin() as conn:
+                conn.execute(text(f'ALTER TABLE "user" ADD COLUMN {name} {ddl}'))
+            added.append(name)
+    return added
+
+
+def mark_email_verified(session: Session, user: User) -> None:
+    if not user.email_verified:
+        user.email_verified = True
+        session.add(user)
+
+
 def register_user(user: User, session: SessionDep) -> tuple[Literal[200, 500], str]:
     try:
         session.add(user)

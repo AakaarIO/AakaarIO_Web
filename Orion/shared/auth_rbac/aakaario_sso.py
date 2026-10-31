@@ -117,6 +117,28 @@ async def _seed_workspace(session: AsyncSession, workspace: Workspace) -> uuid.U
     return role.id
 
 
+async def _top_up_owner_role(session: AsyncSession, workspace: Workspace) -> None:
+    """Workspaces are seeded once; permissions added to the catalog later
+    (new features) would never reach an existing owner. Grant the missing
+    ones — only to the owner role, never to roles an admin narrowed."""
+    from sqlalchemy import select as _select
+
+    from shared.db.models.rbac import RolePermission
+
+    codes = await sync_catalog(session)
+    roles = RoleRepository(session, workspace.id)
+    role = await roles.get_by_name(OWNER_ROLE)
+    if role is None:
+        return
+    have = set((await session.execute(_select(RolePermission.permission_id).where(RolePermission.role_id == role.id))).scalars())
+    permissions = PermissionRepository(session)
+    for code in codes:
+        resource, _, action = code.partition(":")
+        permission = await permissions.get_by_code(resource=resource, action=action)
+        if permission is not None and permission.id not in have:
+            await roles.grant_permission(role_id=role.id, permission_id=permission.id)
+
+
 async def _workspace_for(
     session: AsyncSession, ref: str, name: str
 ) -> tuple[Workspace, bool, uuid.UUID | None]:
@@ -182,6 +204,8 @@ async def exchange(session: AsyncSession, token: str) -> SSOResult:
         await roles.assign_to_user(user_id=user.id, role_id=role_id or role.id)  # type: ignore[union-attr]
     if not user.is_active:
         raise SSOError("this account is disabled")
+    if not provisioned:
+        await _top_up_owner_role(session, workspace)
 
     await AuditService(session, workspace.id).record(
         action="user.sso_signed_in",

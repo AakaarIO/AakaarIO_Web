@@ -1,0 +1,153 @@
+# app/api/orion.py
+# ORION (the CRM) bridge for AakaarIO — what the planet orb in the header opens.
+#
+#   GET  /api/v1/app/orion/status   who's signing in, is the CRM on their plan, is the bridge
+#                                   configured, and the AakaarIO data ORION starts from
+#   POST /api/v1/app/orion/sso      one-click hand-off: a signed, 60-second, single-use token
+#                                   that signs the user into ORION (same account, no second login)
+#
+# Access comes from the price book (feature "crm"): included on Max (ORION Basic),
+# Enterprise and Ecosystem (ORION Pro), or the contract add-on "orion_crm" (app/billing/checkout.py).
+# The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
+
+import logging
+import time
+
+import httpx
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlmodel import Session, func, select
+
+from app.billing import checkout, pricebook as pb, service as billing
+from app.core.config import ORION_WEB_URL, limiter
+from app.core.deps import CurrentUser
+from app.core import sso
+from app.maintenance.models import MaintProject
+from app.models import SessionDep
+from app.models.user import User
+from app.sitehost.models import DeployTarget
+
+log = logging.getLogger("aakaario.api.orion")
+
+orionAPI = APIRouter(prefix="/api/v1/app/orion", tags=["ORION CRM"])
+
+# ORION only understands its own plan names. Enterprise and Ecosystem include the
+# ORION package (Pro level); Max includes ORION Basic.
+ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
+ORION_ENTITLEMENTS = {
+    "orion_basic": {
+        "crm": True, "pipelines": "single", "reports": "basic", "nova_queries": 500, "workforce_seats": 10,
+        "intelligence": "basic", "automation": False, "automation_runs": 0, "connectors": ["git"],
+        "google_workspace": False, "microsoft_365": False, "api": "limited", "data_export": True,
+        "dpdp_tools": True, "support": "Email, 24h response", "max_users": 25, "users_included": 10,
+    },
+    "orion_pro": {
+        "crm": True, "pipelines": "multiple", "reports": "advanced", "nova_queries": 2000, "workforce_seats": 20,
+        "intelligence": "pro", "automation": True, "automation_runs": 10000,
+        "connectors": ["git", "google_workspace", "microsoft_365"], "google_workspace": True,
+        "microsoft_365": True, "api": "full", "data_export": True, "dpdp_tools": True,
+        "support": "Priority chat, 4 business hours", "max_users": 60, "users_included": 20,
+    },
+}
+
+
+_reach: dict = {"url": None, "ok": False, "at": 0.0}
+
+
+def _crm_reachable() -> bool:
+    """Is the CRM web app answering at ORION_WEB_URL? Checked before sending
+    anyone there, so a stopped CRM reads as "offline", not a dead page.
+    Cached for 15 seconds; a 1.5-second timeout keeps /status quick."""
+    now = time.monotonic()
+    if _reach["url"] == ORION_WEB_URL and now - _reach["at"] < 15:
+        return _reach["ok"]
+    try:
+        ok = httpx.get(f"{ORION_WEB_URL}/sso", timeout=1.5, follow_redirects=True).status_code < 400
+    except httpx.HTTPError:
+        ok = False
+    _reach.update(url=ORION_WEB_URL, ok=ok, at=now)
+    return ok
+
+
+def _error(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"code": code, "message": message})
+
+
+def _entitled(uid: str) -> tuple[bool, str]:
+    """(CRM usable, AakaarIO plan id). A read-only or suspended account can't open it."""
+    acc = billing.account(uid)
+    if acc.status in ("read_only", "suspended"):
+        return False, acc.plan_id
+    return checkout.has_orion_crm(uid, acc.plan_id), acc.plan_id
+
+
+def _profile(session: Session, current: dict) -> dict:
+    """Who is signing in (shown on ORION's sign-in step)."""
+    user = session.exec(select(User).where(User.email == current["email"])).first()
+    return {"email": current["email"], "name": (user.fullname if user else "") or current["email"].split("@")[0]}
+
+
+def _workspace(session: Session, uid: str) -> dict:
+    """The AakaarIO data ORION's workspace starts from: live apps (Deployer.io
+    production targets) and projects watched by Maintenance."""
+    def count(stmt) -> int:
+        return int(session.exec(stmt).one() or 0)
+
+    return {
+        "live_apps": count(select(func.count()).select_from(DeployTarget).where(
+            DeployTarget.owner_uid == uid, DeployTarget.env == "production", DeployTarget.active_deployment_id.is_not(None))),
+        "monitored_projects": count(select(func.count()).select_from(MaintProject).where(MaintProject.owner_uid == uid)),
+    }
+
+
+@orionAPI.get("/status")
+def orion_status(current: CurrentUser, session: SessionDep):
+    uid = current["uid"]
+    entitled, plan = _entitled(uid)
+    configured = bool(sso.ORION_SSO_PRIVATE_KEY)
+    online = configured and entitled and _crm_reachable()
+    return {
+        "available": entitled and configured and online,
+        "entitled": entitled,
+        "plan": plan,
+        "planName": pb.PLANS.get(plan, {}).get("name", plan.title()),
+        "orionPlan": ORION_PLAN_FOR.get(plan, "orion_basic") if entitled else None,
+        "configured": configured,
+        "online": online,
+        "crmUrl": ORION_WEB_URL,
+        "upgradeRequired": not entitled,
+        "account": _profile(session, current),
+        "workspace": _workspace(session, uid),
+    }
+
+
+@orionAPI.post("/sso")
+@limiter.limit("20/minute")
+def orion_sso(request: Request, current: CurrentUser, session: SessionDep):
+    """
+    Returns a URL that signs the user into ORION. The token travels in the URL
+    *fragment*, which browsers never send to servers, so it can't end up in
+    proxy or access logs.
+    """
+    uid = current["uid"]
+    entitled, plan = _entitled(uid)
+    if not entitled:
+        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Max, Enterprise and Ecosystem.")
+    if sso.ORION_SSO_PRIVATE_KEY and not _crm_reachable():
+        return _error(503, "CRM_OFFLINE", f"ORION’s CRM app isn’t answering at {ORION_WEB_URL}. Start it, then try again.")
+    orion_plan = ORION_PLAN_FOR.get(plan, "orion_basic")
+    try:
+        token = sso.handoff_token(
+            uid=uid, email=current["email"], name=_profile(session, current)["name"],
+            plan=orion_plan, entitlements={**ORION_ENTITLEMENTS[orion_plan], "plan": orion_plan},
+            workspace=_workspace(session, uid),
+        )
+    except sso.SSONotConfigured:
+        log.warning("ORION hand-off requested but ORION_SSO_PRIVATE_KEY is not set")
+        return _error(503, "NOT_CONFIGURED", "The CRM isn’t connected on this server yet.")
+    return {"redirect": f"{ORION_WEB_URL}/sso#token={token}"}
+
+
+def install(app: FastAPI) -> None:
+    app.include_router(orionAPI)

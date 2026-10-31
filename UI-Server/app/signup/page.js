@@ -24,6 +24,7 @@ import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
+import { useSingleFlight } from '@/lib/singleFlight';
 
 // Same Google mark as the login page.
 function GoogleG() {
@@ -196,6 +197,7 @@ export default function SignUpPage() {
     });
   };
 
+  const single = useSingleFlight(); // repeat clicks while signing up are ignored
   const handleCreateAccount = async (e) => {
     e.preventDefault();
     setError('');
@@ -311,7 +313,7 @@ export default function SignUpPage() {
               <span>OR</span>
             </div>
 
-            <form className={styles.form} onSubmit={handleCreateAccount} noValidate>
+            <form className={styles.form} onSubmit={(e) => single(handleCreateAccount, e)} noValidate>
               <label className={styles.label} htmlFor="signup-name">
                 Full name
               </label>

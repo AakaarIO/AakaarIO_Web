@@ -71,8 +71,18 @@ class PostgresConnector(Connector):
         return [self._password]
 
     def _connect(self) -> psycopg.Connection[tuple[Any, ...]]:
+        # Security review F4: the host is a tenant's choice — it must be a public
+        # address, and libpq connects to the address checked (hostaddr), so DNS
+        # can't be re-pointed in between; `host` still names the server for TLS.
+        from shared.net.egress import EgressError, check_host
+
+        try:
+            address = check_host(self._host, self._port)
+        except EgressError as exc:
+            raise ConnectorError(str(exc)) from exc
         return psycopg.connect(
             host=self._host,
+            hostaddr=address,
             port=self._port,
             dbname=self._database,
             user=self._user,

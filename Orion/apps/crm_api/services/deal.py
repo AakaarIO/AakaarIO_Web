@@ -19,7 +19,12 @@ from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.repositories.deal import DealRepository
 from apps.crm_api.repositories.pipeline_stage import PipelineStageRepository
+from apps.crm_api.models.company import Company
+from apps.crm_api.models.contact import Contact
 from shared.audit.service import AuditService
+from shared.db.references import check_references
+
+_REFS = {"stage_id": PipelineStage, "contact_id": Contact, "company_id": Company}
 
 
 class UnknownPipelineStageError(LookupError):
@@ -62,6 +67,7 @@ class DealService:
     # ── writes ────────────────────────────────────────────────────────────
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Deal:
+        await check_references(self._session, self._workspace_id, fields, _REFS)
         deal = await self._deals.create(created_by=actor_id, **fields)
         await self._audit.record(
             action="deal.created",
@@ -79,6 +85,7 @@ class DealService:
         if before is None:
             return None
         updates = {key: value for key, value in fields.items() if value is not None}
+        await check_references(self._session, self._workspace_id, updates, _REFS)
         updated = await self._deals.update(deal_id, **updates)
         if updated is None:
             return None

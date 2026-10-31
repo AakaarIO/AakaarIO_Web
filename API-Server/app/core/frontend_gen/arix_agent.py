@@ -26,6 +26,10 @@ import httpx
 
 from app.core.config import ARIX_MODEL, OPENROUTER_API_KEY
 from app.core.frontend_gen.arix_tools import tools_prompt, clean_actions
+from app.core.llm.prompt_cache import with_provider_cache
+from app.ace import adapters as ace_adapters  # usage metering (app/ace)
+from app.ace.models import now as _ace_now
+from app.utils.prompt_safety import harden_untrusted
 
 log = logging.getLogger("aakaario.arix")
 
@@ -40,7 +44,7 @@ MAX_HISTORY = 8
 
 ADDABLE_TYPES = {"container", "text", "button", "input", "logo"}
 PATCH_KEYS = {"content", "x", "y", "width", "height", "css", "hidden", "name"}
-CSS_KEY = re.compile(r"^[a-zA-Z]{1,40}$")
+CSS_KEY = re.compile(r"^[a-zA-Z]{1,40}\Z")
 # Plain CSS values only: no url(), expression(), javascript:, or markup.
 BAD_CSS_VALUE = re.compile(r"url\s*\(|expression\s*\(|javascript:|<|>", re.I)
 
@@ -244,11 +248,11 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
         role = "assistant" if m.get("role") in ("ai", "assistant") else "user"
         content = m.get("content")
         if isinstance(content, str) and content.strip():
-            messages.append({"role": role, "content": content[:1500]})
+            messages.append({"role": role, "content": harden_untrusted(content, limit=1500)})
     messages.append({
         "role": "user",
         "content": (
-            f"Request: {prompt.strip()[:2000]}" + chr(10) * 2
+            f"Request: {harden_untrusted(prompt, limit=2000)}" + chr(10) * 2
             + f"STATE: {_state_text(state, valid_ids)}" + chr(10) * 2
             + "Current page elements (JSON):" + chr(10) + json.dumps(elements, separators=(",", ":")) + chr(10) * 2
             + _library_text(catalog, kit)
@@ -257,6 +261,7 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
 
     # Reasoning off: faster, and the answer never gets crowded out by
     # thinking tokens (see arix_page.py for the measurements).
+    messages = with_provider_cache(messages, ARIX_MODEL)
     payload = {"model": ARIX_MODEL, "messages": messages, "temperature": 0.3, "max_tokens": 4000, "reasoning": {"enabled": False}}
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
@@ -266,12 +271,16 @@ async def run_arix(prompt: str, context: Any, history: list[dict] | None = None,
         "X-Title": "AakaarIO Canvas - Arix",
     }
 
+    started = _ace_now()
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
             res = await client.post(OPENROUTER_URL, json=payload, headers=headers)
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", json.dumps(messages)[:200000], response=res, started_at=started)
     except httpx.TimeoutException as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", "", error=exc, started_at=started)
         raise ArixError("That took too long — try a smaller change, or ask again in a moment.") from exc
     except httpx.HTTPError as exc:
+        ace_adapters.report_openrouter(ARIX_MODEL, "arix", "", error=exc, started_at=started)
         log.warning("Arix: OpenRouter unreachable: %s", exc)
         raise ArixError("I can't reach my model right now — check the API server's internet connection.") from exc
 

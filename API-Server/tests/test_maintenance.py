@@ -51,6 +51,15 @@ class World:
         ctx.asgi_app = self.app
         self.c = TestClient(self.app)
         self.users = {n: {"uid": str(uuid4()), "email": f"{n}@example.com"} for n in ("alice", "bob", "carol", "dave")}
+        # Real accounts behind the tokens, with proven emails: accepting an
+        # invitation requires one (BUG-015).
+        from uuid import UUID
+
+        from app.models.user import User
+        with Session(ctx.engine) as s:
+            for n, u in self.users.items():
+                s.add(User(uid=UUID(u["uid"]), fullname=n.title(), email=u["email"], password="x" * 60, email_verified=True))
+            s.commit()
 
     def auth(self, who="alice"):
         u = self.users[who]
@@ -332,13 +341,65 @@ class TestNetGuard:
             def __exit__(self, *a):
                 return False
 
-            def stream(self, *a, **kw):
+            def build_request(self, method, url, **kw):
+                return (method, url, kw)
+
+            def send(self, req, stream=False):
                 return Resp()
 
         monkeypatch.setattr(netguard, "resolve_public", lambda host: (_ for _ in ()).throw(netguard.Blocked("non-public")) if host.startswith("169.") else ["93.184.216.34"])
         monkeypatch.setattr(httpx, "Client", Client)
         f = netguard.fetch("https://example.com/")
         assert f.error_kind == "blocked" and f.redirects
+
+    def test_connection_goes_to_the_checked_address(self, monkeypatch):
+        """F12: no second DNS lookup between the check and the connect (rebinding);
+        credentials don't follow a redirect to another host."""
+        import httpx
+
+        sent = []
+
+        class Resp:
+            def __init__(self, status, headers):
+                self.status_code, self.headers = status, headers
+
+            def iter_bytes(self):
+                return iter([b"ok"])
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        class Client:
+            def __init__(self, **kw):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def build_request(self, method, url, **kw):
+                return (method, url, kw)
+
+            def send(self, req, stream=False):
+                sent.append(req)
+                return Resp(302, {"location": "https://other.example.net/next"}) if len(sent) == 1 else Resp(200, {})
+
+        ips = {"example.com": ["93.184.216.34"], "other.example.net": ["198.51.100.7"]}
+        monkeypatch.setattr(netguard, "resolve_public", lambda host: ips[host])
+        monkeypatch.setattr(httpx, "Client", Client)
+        f = netguard.fetch("https://example.com:8443/a?b=1", headers={"Authorization": "Bearer s3cret"})
+        assert f.status == 200
+        (_, url1, kw1), (_, url2, kw2) = sent
+        assert url1 == "https://93.184.216.34:8443/a?b=1"
+        assert kw1["headers"]["Host"] == "example.com:8443" and kw1["extensions"] == {"sni_hostname": "example.com"}
+        assert kw1["headers"]["Authorization"] == "Bearer s3cret"
+        assert url2 == "https://198.51.100.7/next" and kw2["headers"]["Host"] == "other.example.net"
+        assert "Authorization" not in kw2["headers"]
 
     def test_urls_with_credentials_are_refused(self):
         with pytest.raises(ValueError):

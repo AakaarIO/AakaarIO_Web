@@ -20,7 +20,7 @@ import { FEATURES, PRODUCT_TYPES } from './blueprint';
 import { EASE, prefersReducedMotion, useIsoLayoutEffect } from './motion';
 import styles from '../prompt-entry.module.css';
 
-const PHASES = ['Analyzing requirements', 'Planning architecture', 'Waking builder agents'];
+const PHASES = ['Reading your prompt', 'Prompt received', 'Opening your follow-up'];
 
 // What the product is, when the description names it outright.
 const SUBJECTS = [
@@ -159,6 +159,11 @@ export default function RequestHandoff({ chips, onDone, bare = false }) {
           <span className={styles.hoFill} data-ho="fill" />
         </span>
       </div>
+      {!bare && (
+        <p className={styles.hoNext}>
+          Next, answer the follow-up in Blueprint. That panel is where this continues.
+        </p>
+      )}
     </div>
   );
 }

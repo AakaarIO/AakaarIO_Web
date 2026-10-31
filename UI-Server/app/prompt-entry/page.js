@@ -22,12 +22,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@/lib/navigate';
 import gsap from 'gsap';
-import { AlertCircle, ArrowUp, Globe, Layers, LayoutTemplate, Lightbulb, Server, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, ArrowUp, Globe, Layers, LayoutTemplate, Lightbulb, Server, X } from 'lucide-react';
 import { takeNavState } from '@/lib/navState';
 import { loadProject, saveProject, startProject } from '@/lib/project';
 import PlanSheet from '@/components/blueprint/PlanSheet';
 import styles from './prompt-entry.module.css';
 import ConsoleHeader from './_components/ConsoleHeader';
+import EstimateChip from '@/components/credits/EstimateChip';
 import ConsoleFooter from './_components/ConsoleFooter';
 import BlueprintPanel from './_components/BlueprintPanel';
 import { featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
@@ -138,6 +139,7 @@ export default function PromptEntry() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [sideTab, setSideTab] = useState('templates');
   const [handoffChips, setHandoffChips] = useState(null);
+  const [nextCue, setNextCue] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
 
   const rootRef = useRef(null);
@@ -394,12 +396,37 @@ export default function PromptEntry() {
     blueprint.start();
   };
 
-  // The card has read the request back: hand over to Blueprint.io.
+  // After the prompt is accepted, move the user to the follow-up in Blueprint
+  // instead of dropping them back on the same description.
+  const jumpToFollowup = useCallback(() => {
+    const target = document.getElementById('blueprint-followup') || document.getElementById('plan-panel');
+    if (!target) return;
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+    const answer = target.querySelector('button');
+    if (answer) answer.focus({ preventScroll: true });
+  }, []);
+
   const finishHandoff = () => {
     setHandoffChips(null);
     setIsLoading(false);
-    if (planCollapsed) togglePlan();
+    setNextCue(true);
+    const wasCollapsed = planCollapsed;
+    if (wasCollapsed) togglePlan();
+    window.setTimeout(jumpToFollowup, wasCollapsed ? 560 : 80);
+    window.setTimeout(jumpToFollowup, 1100);
   };
+
+  useEffect(() => {
+    if (blueprint.answers.length > 0) setNextCue(false);
+  }, [blueprint.answers.length]);
+
+  // When the follow-up appears (or is still loading), bring it into view.
+  useEffect(() => {
+    if (!nextCue) return;
+    if (blueprint.qStatus !== 'loading' && blueprint.qStatus !== 'ready') return;
+    const id = window.setTimeout(jumpToFollowup, 80);
+    return () => window.clearTimeout(id);
+  }, [nextCue, blueprint.qStatus, blueprint.current?.topic, jumpToFollowup]);
 
   const handleKeyDown = (e) => {
     // Ctrl+Enter / Cmd+Enter submits; Shift+Enter or Enter adds a new line.
@@ -554,6 +581,7 @@ export default function PromptEntry() {
                     </div>
                   </div>
                   <div className={styles.toolGroup}>
+                    {hasPrompt && <EstimateChip action="blueprint.generate" prompt={prompt} />}
                     <span className={styles.count} aria-label={`${len} of 4000 characters`}>
                       {len}/4000
                     </span>
@@ -590,6 +618,15 @@ export default function PromptEntry() {
                 {handoffChips && <RequestHandoff chips={handoffChips} onDone={finishHandoff} />}
               </div>
 
+
+              {nextCue && (
+                <button type="button" className={styles.nextCue} onClick={jumpToFollowup}>
+                  <span>
+                    <strong>Prompt received.</strong> Next, answer the follow-up in Blueprint.
+                  </span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              )}
 
               {error && (
                 <div ref={alertRef} className={styles.alert}>
@@ -642,6 +679,7 @@ export default function PromptEntry() {
             blueprint={blueprint}
             onOpenCanvas={openCanvas}
             onViewPlan={() => setPlanOpen(true)}
+            spotlight={nextCue}
           />
         </aside>
 
