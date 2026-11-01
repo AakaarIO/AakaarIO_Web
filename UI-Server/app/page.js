@@ -14,7 +14,6 @@ import Hero from '@/components/landing/sections/Hero';
 import Features from '@/components/landing/sections/Features';
 import Capabilities from '@/components/landing/sections/Capabilities';
 import Stats from '@/components/landing/sections/Stats';
-import AgentOpsRoom from '@/components/landing/sections/AgentOpsRoom';
 import { useSmoothScroll } from '@/hooks/useSmoothScroll';
 import { useScrollProgress } from '@/hooks/useScrollProgress';
 import { useInView } from '@/hooks/useInView';
@@ -318,8 +317,6 @@ export default function HomePage() {
           </div>
           <Capabilities isMobile={isMobile} />
           <Stats isMobile={isMobile} setModalOpen={setModalOpen} />
-          {/* The AI operations room: the whole team at work in one shared space */}
-          <AgentOpsRoom />
           <SectionDivider type="valley" glow={false} height={60} isMobile={isMobile} isTablet={isTablet} setModalOpen={setModalOpen} />
 
         </div>
