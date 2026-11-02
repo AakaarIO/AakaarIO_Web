@@ -120,6 +120,11 @@ class LLMProviderInterface:
                 error_msg = str(e).lower()
                 is_rate_limit = "429" in error_msg or "quota" in error_msg
 
+                # A daily quota cannot recover within seconds, so retrying only
+                # wastes time and credits. Stop and say what happened.
+                if is_rate_limit and ("per day" in error_msg or "perday" in error_msg):
+                    raise Exception(f"[LLMProvider] Daily AI quota used up, try again later: {e}")
+
                 if attempt < MAX_RETRIES - 1:
                     wait = RETRY_DELAY * (attempt + 1)
                     print(f"[LLMProvider] Attempt {attempt+1} failed: {e}. Waiting {wait}s...")
