@@ -3,6 +3,7 @@
 # Enhancement: Now injects backend-standards.md for consistent output.
 
 from pathlib import Path
+from app.utils.prompt_safety import BOUNDARY_INSTRUCTION, safe_user_block
 
 # Path to the standards file — sits in the same folder as this file
 STANDARDS_PATH = Path(__file__).parent / "backend-standards.md"
@@ -61,8 +62,10 @@ Rule 10: Always generate these files minimum:
 {guide_section}
 === END GUIDELINES ===
 
+{BOUNDARY_INSTRUCTION}
+
 === USER REQUEST ===
-{description}
+{safe_user_block(description)}
 === END REQUEST ===
 
 Generate all backend files now:"""

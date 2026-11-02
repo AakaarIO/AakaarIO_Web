@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.core.backend_gen.backend_guide_reader import read_section, VALID_NICHES
@@ -14,8 +14,8 @@ backendAPI = APIRouter(prefix="/api/v1/app/backend", tags=["Backend-Agent API"])
 
 
 class BackendGenRequest(BaseModel):
-    description: str
-    niche: str
+    description: str = Field(max_length=4000)   # same limit as the prompt box (232/4000)
+    niche: str = Field(max_length=60)
     
 
 @backendAPI.post("/generate")
