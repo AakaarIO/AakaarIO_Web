@@ -33,9 +33,12 @@
 	@www host www.{$AAKAARIO_CANONICAL_HOST}
 	redir @www https://{$AAKAARIO_CANONICAL_HOST}{uri} 308
 
-	# Never through the edge.
+	# Never through the edge. A handle (not a bare respond, which Caddy runs
+	# after handle blocks) so the app's catch-all below cannot serve these.
 	@internal path /metrics /docs /docs/* /redoc /openapi.json
-	respond @internal "Not found" 404
+	handle @internal {
+		respond "Not found" 404
+	}
 
 	request_body {
 		max_size 30MB
