@@ -6,6 +6,16 @@
 
 import { elementInlineStyle, cssText, jsxStyleEntries } from './elementStyle';
 
+// Canvas text can come from the AI or from a collaborator, so it is untrusted:
+// escape it before it goes into exported code (security review T6-3).
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '{': '&#123;', '}': '&#125;' };
+const escapeText = (value) => String(value ?? '').replace(/[&<>"'{}]/g, (ch) => ESCAPES[ch]);
+// Images: only http(s) and base64 image data URLs; anything else becomes empty.
+const safeSrc = (value) => {
+  const src = String(value ?? '').trim();
+  return /^(https?:\/\/|data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,)/i.test(src) ? escapeText(src) : '';
+};
+
 export function generateExportFiles(elements, tokensCss = '') {
     const container = elements.find(el => el.type === 'container') || { x: 0, y: 0, width: 800, height: 600 };
     const children = elements.filter(el => el.id !== container.id && el.type !== 'connector' && !el.hidden);
@@ -28,18 +38,18 @@ export function generateExportFiles(elements, tokensCss = '') {
         <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         </div>
-        <span>${el.content}</span>
+        <span>${escapeText(el.content)}</span>
       </div>`;
         case 'text':
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} className="${escapeText(classes)}">${escapeText(el.content)}</div>`;
         case 'button':
-          return `      <button ${inlineStyle} className="${classes}">${el.content}</button>`;
+          return `      <button ${inlineStyle} className="${escapeText(classes)}">${escapeText(el.content)}</button>`;
         case 'input':
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} className="${escapeText(classes)}">${escapeText(el.content)}</div>`;
         case 'image':
-          return `      <img ${inlineStyle} className="${classes}" src="${el.content}" alt="" />`;
+          return `      <img ${inlineStyle} className="${escapeText(classes)}" src="${safeSrc(el.content)}" alt="" />`;
         default:
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} className="${escapeText(classes)}">${escapeText(el.content)}</div>`;
       }
     };
 
@@ -52,7 +62,7 @@ import React from 'react';
  */
 const GeneratedComponent = () => {
   return (
-    <div className="relative overflow-hidden ${container.style}" style={{ width: '${container.width}px', height: '${container.height}px' }}>
+    <div className="relative overflow-hidden ${escapeText(container.style)}" style={{ width: '${container.width}px', height: '${container.height}px' }}>
 ${children.map(el => getElementJSX(el)).join('\n')}
     </div>
   );
@@ -74,7 +84,7 @@ export default GeneratedComponent;
     </style>
 </head>
 <body>
-    <div class="relative overflow-hidden ${container.style}" style="width: ${container.width}px; height: ${container.height}px; background: #030712; color: white;">
+    <div class="relative overflow-hidden ${escapeText(container.style)}" style="width: ${container.width}px; height: ${container.height}px; background: #030712; color: white;">
 ${children.map(el => {
   const relX = el.x - container.x;
   const relY = el.y - container.y;
@@ -85,10 +95,10 @@ ${children.map(el => {
     el.style
   ].filter(Boolean).join(' ');
   const style = `${cssText(elementInlineStyle(el))} left: ${relX}px; top: ${relY}px; width: ${el.width}px; height: ${el.height}px;`.trim();
-  if (el.type === 'image') return `        <img class="${classes}" style="${style}" src="${el.content}" alt="" />`;
+  if (el.type === 'image') return `        <img class="${escapeText(classes)}" style="${style}" src="${safeSrc(el.content)}" alt="" />`;
   
-  if (el.type === 'button') return `        <button class="${classes}" style="${style}">${el.content}</button>`;
-  return `        <div class="${classes}" style="${style}">${el.content}</div>`;
+  if (el.type === 'button') return `        <button class="${escapeText(classes)}" style="${style}">${escapeText(el.content)}</button>`;
+  return `        <div class="${escapeText(classes)}" style="${style}">${escapeText(el.content)}</div>`;
 }).join('\n')}
     </div>
 </body>
