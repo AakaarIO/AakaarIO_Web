@@ -409,6 +409,7 @@ function friendlyAgentError(err) {
 // and the person has paused typing.
 const AUTO_MIN_CHARS = 30;
 const AUTO_DELAY_MS = 1800;
+const QUESTION_TIMEOUT_MS = 6000;
 
 const SERVER_FEATURES = ['user_accounts', 'payments', 'subscriptions', 'messaging', 'realtime_updates'];
 
@@ -509,18 +510,24 @@ export function useBlueprintSession(prompt, mode, template = null) {
     const ctx = discoveryContext({ prompt: text, mode: m, type, answers: [...answered, ...Object.values(inferredNow)] });
     const covered = new Set([...answered.map((a) => a.topic), ...skippedTopics, ...Object.keys(inferredNow)]);
     const topic = asked.current >= MAX_QUESTIONS ? null : nextTopicByImpact(ctx, covered);
+    qCtrl.current?.abort();
     if (!topic) {
       setCurrent(null);
       setQStatus('done');
       return;
     }
-    qCtrl.current?.abort();
     const ctrl = new AbortController();
     qCtrl.current = ctrl;
+    qStatusRef.current = 'loading';
     setQStatus('loading');
 
     let q = null;
+    let timedOut = false;
     if (agentAsks.current !== false) {
+      const timeout = setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, QUESTION_TIMEOUT_MS);
       try {
         const body = await postJSON(
           FOLLOWUPS_PATH,
@@ -534,6 +541,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
           },
           ctrl.signal
         );
+        if (ctrl.signal.aborted || qCtrl.current !== ctrl) return;
         const first = Array.isArray(body?.questions) ? body.questions[0] : null;
         if (validQuestion(first)) {
           // The agent's wording and options; the engine's structure (stage, required, dependencies).
@@ -544,11 +552,14 @@ export function useBlueprintSession(prompt, mode, template = null) {
           console.warn('[blueprint] the agent returned an unusable question; using the built-in one');
         }
       } catch (err) {
-        if (err.name === 'AbortError') return;
+        if (ctrl.signal.aborted && !timedOut) return;
         console.warn('[blueprint] agent questions unavailable, using the built-in engine:', err.body || err);
         agentAsks.current = false;
+      } finally {
+        clearTimeout(timeout);
       }
     }
+    if (qCtrl.current !== ctrl || (ctrl.signal.aborted && !timedOut)) return;
     if (!q) q = questionModel(topic, ctx, 'asked');
     if (q) asked.current += 1;
     setCurrent(q);
@@ -565,9 +576,12 @@ export function useBlueprintSession(prompt, mode, template = null) {
       const ctrl = new AbortController();
       bpCtrl.current = ctrl;
       setBp((s) => ({ ...s, status: 'loading', error: '' }));
-      // Show the follow-up area immediately. The question itself still arrives
-      // after this request, but the user has a place to look while it loads.
-      if (!answersOverride && qStatusRef.current === 'idle') setQStatus('loading');
+      // Discovery must not wait for the full architecture request. Starting
+      // it here also avoids leaving it in 'loading' and later checking for
+      // 'idle', which previously prevented the first question from appearing.
+      if (!answersOverride && qStatusRef.current === 'idle') {
+        void askNext(used, latest.current.skipped);
+      }
       let data = null;
       try {
         const { mode: m0, bp: b0 } = latest.current;
@@ -584,8 +598,6 @@ export function useBlueprintSession(prompt, mode, template = null) {
         console.warn('[blueprint] analysis failed:', err.body || err);
         setBp((s) => ({ ...s, status: 'error', error: friendlyAgentError(err) }));
       }
-      // First analysis of this description → start the discovery.
-      if (!answersOverride && qStatusRef.current === 'idle') askNext(used, latest.current.skipped);
       return data;
     },
     [askNext]
@@ -595,6 +607,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
   useEffect(() => {
     if (autoRan.current || prompt.trim().length < AUTO_MIN_CHARS) return undefined;
     const t = setTimeout(() => {
+      if (autoRan.current) return;
       autoRan.current = true;
       analyse();
     }, AUTO_DELAY_MS);

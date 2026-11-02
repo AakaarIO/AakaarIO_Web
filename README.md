@@ -50,6 +50,7 @@
 
 ## 📑 Table of Contents
 
+- [YC demo login and reviewer guide](docs/YC_DEMO_ACCESS.md)
 - [🎯 What is AakaarIO?](#-what-is-aakaario)
 - [🤖 The AI Agent Pipeline](#-the-ai-agent-pipeline)
 - [🧠 Boss Agent — The Quality Gatekeeper](#-boss-agent--the-quality-gatekeeper)
