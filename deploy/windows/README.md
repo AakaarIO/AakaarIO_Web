@@ -29,7 +29,8 @@ Browser ──HTTPS──► Cloudflare edge ──tunnel (outbound only)──�
 Run from the repository you develop in; your dev checkouts are untouched.
 
 ```powershell
-git -C C:\CODE-DEV\project\AakaarIO worktree add C:\CODE-DEV\project\aakaario-prod main
+# Pinned to a commit (detached), so main stays free for your working copy.
+git -C C:\CODE-DEV\project\AakaarIO worktree add --detach C:\CODE-DEV\project\aakaario-prod origin/main
 cd C:\CODE-DEV\project\aakaario-prod
 winget install --id CaddyServer.Caddy -e
 winget install --id Cloudflare.cloudflared -e
@@ -41,8 +42,9 @@ Copy-Item deploy\windows\api.env.production.example API-Server\.env             
 .\deploy\windows\build-frontend.ps1     # UI-Server\dist for config.ps1's ApiUrl
 ```
 
-Updating later: `git pull --ff-only` in the prod checkout, then `stop-all.ps1`,
-`setup-backend.ps1`, `build-frontend.ps1`, `start-all.ps1`.
+Updating later, in the prod checkout: `git fetch origin`, then
+`git checkout --detach origin/main` (deploys exactly what is on main), then `stop-all.ps1`,
+`setup-backend.ps1`, `build-frontend.ps1`, `start-all.ps1`. `git log -1` shows what runs.
 
 ## 3. Scripts (`deploy\windows`)
 
