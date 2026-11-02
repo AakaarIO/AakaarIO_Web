@@ -8,7 +8,8 @@ from .user import User
 
 from typing import Annotated, Literal
 
-
+import logging
+from sqlalchemy.exc import IntegrityError
 
 engine = create_engine(DATABASE_URI)
 
@@ -75,13 +76,19 @@ def mark_email_verified(session: Session, user: User) -> None:
         session.add(user)
 
 
-def register_user(user: User, session: SessionDep) -> tuple[Literal[200, 500], str]:
+def register_user(user: User, session: SessionDep) -> tuple[Literal[200, 409, 500], str]:
     try:
         session.add(user)
         session.commit()
         session.refresh(user)
         return 200, "Successfully Registered"
 
-    except Exception as E:
+    except IntegrityError:
+        # The email is already taken (it is the table's primary key).
         session.rollback()
-        return 500, str(E)
+        return 409, "An account with this email already exists. Try signing in."
+
+    except Exception:
+        session.rollback()
+        logging.getLogger("aakaario.auth").exception("register_user failed")
+        return 500, "We couldn't create your account right now. Please try again."
