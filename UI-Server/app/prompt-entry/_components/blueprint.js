@@ -567,7 +567,8 @@ export function useBlueprintSession(prompt, mode, template = null) {
       setBp((s) => ({ ...s, status: 'loading', error: '' }));
       // Show the follow-up area immediately. The question itself still arrives
       // after this request, but the user has a place to look while it loads.
-      if (!answersOverride && qStatusRef.current === 'idle') setQStatus('loading');
+      const firstAnalysis = !answersOverride && qStatusRef.current === 'idle';
+      if (firstAnalysis) setQStatus('loading');
       let data = null;
       try {
         const { mode: m0, bp: b0 } = latest.current;
@@ -585,7 +586,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
         setBp((s) => ({ ...s, status: 'error', error: friendlyAgentError(err) }));
       }
       // First analysis of this description → start the discovery.
-      if (!answersOverride && qStatusRef.current === 'idle') askNext(used, latest.current.skipped);
+      if (firstAnalysis) askNext(used, latest.current.skipped);
       return data;
     },
     [askNext]
