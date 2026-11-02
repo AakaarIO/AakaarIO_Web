@@ -35,7 +35,11 @@ from app.api.blueprint import blueprintAPI
 
 
 
-app: FastAPI = FastAPI(title="AI-Canvas")
+# Interactive docs and the schema map every route: development only.
+app: FastAPI = FastAPI(title="AI-Canvas",
+                       docs_url=None if IS_DEPLOYED else "/docs",
+                       redoc_url=None if IS_DEPLOYED else "/redoc",
+                       openapi_url=None if IS_DEPLOYED else "/openapi.json")
 
 # Database schema: Alembic migrations (app/core/migrate.py). Outside production
 # start-up upgrades the database itself; production runs
