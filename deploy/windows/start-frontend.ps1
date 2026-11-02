@@ -31,6 +31,7 @@ try {
     $p = Start-Service2 -Name 'web' -FilePath $caddy -Arguments $cArgs -WorkingDirectory $Root
     if (-not (Wait-Http "http://$($cfg.Bind):$($cfg.WebPort)/" 30)) { throw "Web server did not answer in 30 s. See logs\web.err.log." }
     Write-Log "Web app up (PID $($p.Id)). Logs: logs\web.out.log, logs\web.err.log" -Level OK -Component frontend
+    exit 0
 } catch {
     Write-Log $_.Exception.Message -Level ERROR -Component frontend
     exit 1

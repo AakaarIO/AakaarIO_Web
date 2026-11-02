@@ -29,6 +29,7 @@ try {
     Start-Sleep -Seconds 6
     if (-not (Get-Process -Id $p.Id -ErrorAction SilentlyContinue)) { throw "cloudflared exited. See logs\tunnel.err.log." }
     Write-Log "Tunnel running (PID $($p.Id)). Logs: logs\tunnel.err.log" -Level OK -Component tunnel
+    exit 0
 } catch {
     Write-Log $_.Exception.Message -Level ERROR -Component tunnel
     exit 1

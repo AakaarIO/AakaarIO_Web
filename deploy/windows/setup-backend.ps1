@@ -28,6 +28,7 @@ try {
         if ($rc -ne 0) { throw "migration failed ($rc). See logs\setup-backend.log." }
     } finally { Pop-Location }
     Write-Log "Backend ready" -Level OK -Component backend
+    exit 0
 } catch {
     Write-Log $_.Exception.Message -Level ERROR -Component backend
     exit 1

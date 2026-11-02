@@ -31,6 +31,7 @@ try {
         throw "API did not become healthy in 90 s. See logs\api.err.log."
     }
     Write-Log "API healthy (PID $($p.Id)). Logs: logs\api.out.log, logs\api.err.log" -Level OK -Component backend
+    exit 0
 } catch {
     Write-Log $_.Exception.Message -Level ERROR -Component backend
     exit 1

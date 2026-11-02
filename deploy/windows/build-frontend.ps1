@@ -41,6 +41,7 @@ try {
         Pop-Location
     }
     Write-Log "Built UI-Server\dist" -Level OK -Component frontend
+    exit 0
 } catch {
     Write-Log $_.Exception.Message -Level ERROR -Component frontend
     exit 1
