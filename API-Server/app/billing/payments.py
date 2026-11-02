@@ -82,6 +82,16 @@ def fetch_payment(payment_id: str) -> dict:
     return _call("GET", f"/payments/{payment_id}")
 
 
+ORDER_ID = re.compile(r"^order_[A-Za-z0-9]{6,40}\Z")
+
+
+def fetch_order_payments(provider_order_id: str) -> list[dict]:
+    """Every payment attempt Razorpay holds for one of our orders."""
+    if not ORDER_ID.match(provider_order_id or ""):
+        raise ProviderError("not a Razorpay order id")
+    return _call("GET", f"/orders/{provider_order_id}/payments").get("items") or []
+
+
 def capture(payment_id: str, amount_paise: int) -> dict:
     if not PAYMENT_ID.match(payment_id or ""):
         raise ProviderError("not a Razorpay payment id")

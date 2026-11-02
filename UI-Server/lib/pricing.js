@@ -62,6 +62,7 @@ export const pricingApi = {
   planPreview: (planId) => call('/checkout/plan/preview', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
   planOrder: (planId) => call('/checkout/plan', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
   verify: (body) => call('/checkout/verify', { method: 'POST', body }),
+  reconcile: () => call('/checkout/reconcile', { method: 'POST' }),
   myAddons: () => call('/me/addons'),
   myOrders: () => call('/me/orders'),
   myUsage: () => call('/me/usage'),
@@ -144,7 +145,19 @@ export async function payOrder(order, prefill = {}) {
         }
       },
       modal: {
-        ondismiss: () => reject(new ApiError(0, 'DISMISSED', lastError ? `Payment didn’t go through: ${lastError}` : 'Payment window closed — nothing was charged.')),
+        // Checkout can close (or show its own error screen) after the money was
+        // taken, without calling `handler`. Ask the server to settle the order
+        // from Razorpay's record before telling the user nothing was charged.
+        ondismiss: async () => {
+          try {
+            const { settled } = await pricingApi.reconcile();
+            const paid = settled?.find((o) => o.id === order.id);
+            if (paid) return resolve(paid);
+          } catch {
+            /* fall through to the dismissal message */
+          }
+          reject(new ApiError(0, 'DISMISSED', lastError ? `Payment didn’t go through: ${lastError}` : 'Payment window closed — nothing was charged.'));
+        },
       },
     });
     rz.on('payment.failed', (r) => {

@@ -51,6 +51,11 @@ class FakeRazorpay:
             raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
         return self.payments[pid]
 
+    def fetch_order_payments(self, oid):
+        if self.down:
+            raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
+        return [p for p in self.payments.values() if p["order_id"] == oid]
+
     def capture(self, pid, amount):
         self.payments[pid]["status"] = "captured"
         return self.payments[pid]
@@ -67,7 +72,7 @@ def c(tmp_path, monkeypatch):
     monkeypatch.setenv("RAZORPAY_KEY_SECRET", SECRET)
     monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", HOOK)
     rz = FakeRazorpay()
-    for fn in ("create_order", "fetch_payment", "capture"):
+    for fn in ("create_order", "fetch_payment", "fetch_order_payments", "capture"):
         monkeypatch.setattr(payments, fn, getattr(rz, fn))
     apps = {"app_a": "Shop", "app_b": "Blog", "app_c": "Docs"}
     monkeypatch.setattr(checkout, "_apps", lambda uid: apps)
@@ -227,6 +232,25 @@ class TestPayment:
         assert a["id"] == b["id"] and c.rz.n == 1
         overlap = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std", "quantity": 3}]})
         assert err(overlap) == "ORDER_PENDING"
+
+    def test_reconcile_settles_a_payment_checkout_never_reported(self, c):
+        # Checkout took the money but crashed before calling verify, and no webhook came.
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []  # nothing paid yet
+        c.rz.pay(o["provider_order_id"], status="authorized")
+        settled = c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"]
+        assert [(x["id"], x["status"]) for x in settled] == [(o["id"], "paid")]
+        assert c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"][0]["addon_id"] == "storage_max"
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []  # exactly once
+
+    def test_reconcile_ignores_wrong_amounts_and_survives_provider_outage(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        c.rz.pay(o["provider_order_id"], amount=100)
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []
+        c.rz.down = True
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).status_code == 200
 
     def test_webhook_needs_a_valid_signature_and_can_fulfil_alone(self, c):
         on_plan(c.uid, "pro")
