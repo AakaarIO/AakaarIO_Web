@@ -60,6 +60,8 @@ class PrincipalRead(BaseModel):
     user_id: uuid.UUID
     workspace_id: uuid.UUID
     email: EmailStr
+    # Display name (from AakaarIO for SSO users); empty when unknown.
+    full_name: str = ""
     permissions: list[str]
     # ORION plan of this workspace (None for operator workspaces).
     plan: str | None = None

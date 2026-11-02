@@ -36,9 +36,10 @@ export default function RootLayout({
       <head>
         <link rel="stylesheet" href={`${BRAND_URL}/theme.css`} />
       </head>
-      <Script src={`${BRAND_URL}/brand-sync.js`} strategy="beforeInteractive" />
       <body suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>
+        {/* beforeInteractive scripts belong inside <body> of the root layout; Next hoists them. */}
+        <Script src={`${BRAND_URL}/brand-sync.js`} strategy="beforeInteractive" />
       </body>
     </html>
   );

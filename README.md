@@ -522,7 +522,8 @@ Used today by **Site Host** (`app/sitehost/worker.py`) and **Maintenance** (`app
 | UI-Server | `cd UI-Server && npm run dev` | 8080 |
 | ORION data | `cd Orion && docker compose -f infrastructure/docker-compose.yml up -d postgres redis` | 5432, 6379 |
 | ORION CRM API | `cd Orion && .venv/bin/python -m uvicorn apps.crm_api.main:app --reload --port 8100` | 8100 |
-| ORION web | `cd Orion/apps/web && npx next dev --webpack --port 3000` | 3000 |
+| ORION Data Belt API | `cd Orion && .venv/bin/python -m uvicorn apps.databelt_api.main:app --reload --port 8001` | 8001 |
+| ORION web | `cd Orion/apps/web && npx next dev --port 3000` (Turbopack) | 3000 |
 
 First-time ORION setup: `uv venv --python 3.12 .venv && uv pip install -e .`, `alembic upgrade head`, copy `.env.example` → `.env`, then `uv run python -m app.core.sso` in `API-Server` prints the keypair for both `.env` files. Set `ORION_WEB_URL=http://localhost:3000` in `API-Server/.env`.
 
