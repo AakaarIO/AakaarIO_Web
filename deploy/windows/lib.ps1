@@ -33,6 +33,14 @@ function Get-DeployConfig {
     return $c
 }
 
+# Path of a tool on PATH, else the first fallback that exists, else $null.
+function Find-Tool([string]$Name, [string[]]$Fallback = @()) {
+    $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    foreach ($f in $Fallback) { if (Test-Path $f) { return $f } }
+    return $null
+}
+
 function Test-PortFree([int]$Port) {
     -not (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
 }

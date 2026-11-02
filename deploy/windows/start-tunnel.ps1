@@ -12,11 +12,8 @@ param([switch]$Approved, [switch]$Foreground)
 try {
     if (-not $Approved) { throw "Not started: this publishes the app. Re-run with -Approved once the local checklist passes." }
     $cfg = Get-DeployConfig
-    $cf = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
-    if (-not $cf) {
-        $cand = 'C:\Program Files (x86)\cloudflared\cloudflared.exe'
-        if (Test-Path $cand) { $cf = $cand } else { throw "cloudflared not found. Install it: winget install --id Cloudflare.cloudflared -e" }
-    }
+    $cf = Find-Tool 'cloudflared' @('C:\Program Files (x86)\cloudflared\cloudflared.exe', 'C:\Program Files\cloudflared\cloudflared.exe')
+    if (-not $cf) { throw "cloudflared not found. Install it: winget install --id Cloudflare.cloudflared -e" }
     $tc = $cfg.TunnelConfig
     if (-not (Test-Path $tc)) { throw "Tunnel config $tc not found. See deploy\windows\cloudflared\config.example.yml." }
     foreach ($svc in @(@{ n = 'api'; u = "http://$($cfg.Bind):$($cfg.ApiPort)/api/status" }, @{ n = 'web'; u = "http://$($cfg.Bind):$($cfg.WebPort)/" })) {

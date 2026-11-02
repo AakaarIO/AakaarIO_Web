@@ -10,11 +10,8 @@ param()
 . (Join-Path $PSScriptRoot 'lib.ps1')
 
 try {
-    $uv = (Get-Command uv -ErrorAction SilentlyContinue).Source
-    if (-not $uv) {
-        $cand = Join-Path $env:APPDATA 'Python\Python313\Scripts\uv.exe'
-        if (Test-Path $cand) { $uv = $cand } else { throw "uv not found. Install it: py -3.13 -m pip install --user uv" }
-    }
+    $uv = Find-Tool 'uv' @((Join-Path $env:APPDATA 'Python\Python313\Scripts\uv.exe'))
+    if (-not $uv) { throw "uv not found. Install it: py -3.13 -m pip install --user uv" }
     $envFile = Join-Path $ApiDir '.env'
     if (-not (Test-Path $envFile)) { throw "Missing $envFile. Copy deploy\windows\api.env.production.example to it and fill it in." }
     if ((Get-DotEnvValue $envFile 'ENVIRONMENT') -ne 'production') { throw "API-Server\.env must set ENVIRONMENT=production for public hosting." }

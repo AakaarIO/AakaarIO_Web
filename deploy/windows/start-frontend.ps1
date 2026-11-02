@@ -10,7 +10,7 @@ param([switch]$Foreground)
 
 try {
     $cfg = Get-DeployConfig
-    $caddy = (Get-Command caddy -ErrorAction SilentlyContinue).Source
+    $caddy = Find-Tool 'caddy' @((Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\caddy.exe'))
     if (-not $caddy) { throw "Caddy not found. Install it: winget install --id CaddyServer.Caddy -e" }
     $dist = Join-Path $UiDir 'dist'
     if (-not (Test-Path (Join-Path $dist 'index.html'))) { throw "No build in UI-Server\dist. Run build-frontend.ps1 first." }
