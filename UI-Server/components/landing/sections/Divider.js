@@ -8,7 +8,6 @@ import LogoSimulator from "../simulators/LogoSimulator.js";
 import { FAQItem } from '../modals/Modals.js';
 import { NoiseOverlay } from "../ui/TextOverlays.js";
 import Footer from '../sections/Footer.js';
-import GenerationWorkflow from '../sections/WorkFlow.js';
 import BrandGenerator from '../sections/BrandGenerator.js';
 import FAQ from '../sections/FAQ.js';
 import JoinUs from '../sections/JoinUs.js';
@@ -60,10 +59,6 @@ export function SectionDivider({
 
     return (
         <>
-            <GenerationWorkflow
-                isMobile={isMobile}
-                isTablet={isTablet}
-            />
             <svg viewBox="0 0 1200 300" preserveAspectRatio="none" style={{ display: 'block', width: '100%', height: 200 }}>
                 <path d="M0,0 Q600,260 1200,0 L1200,300 L0,300 Z" fill="#f7f3f1" />
             </svg>
