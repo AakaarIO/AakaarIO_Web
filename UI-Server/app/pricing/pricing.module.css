@@ -38,18 +38,27 @@
 }
 
 /* ── top bar ── */
+/* A floating, rounded bar rather than a full-bleed strip */
 .top {
   position: sticky;
-  top: 0;
+  top: 12px;
   z-index: 20;
   display: flex;
   align-items: center;
   gap: 24px;
   max-width: 1240px;
-  margin: 0 auto;
-  padding: 14px 24px;
-  background: linear-gradient(180deg, rgba(9, 9, 11, 0.92), rgba(9, 9, 11, 0.7));
-  backdrop-filter: blur(10px);
+  margin: 12px auto 0;
+  padding: 10px 10px 10px 22px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(18, 18, 21, 0.9), rgba(12, 12, 14, 0.78));
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 1272px) {
+  .top {
+    margin-inline: 16px;
+  }
 }
 .brand {
   display: inline-flex;
@@ -1280,8 +1289,11 @@
 }
 @media (max-width: 599px) {
   .top {
+    top: 8px;
     gap: 12px;
-    padding: 12px 16px;
+    margin: 8px 12px 0;
+    padding: 8px 8px 8px 16px;
+    border-radius: 20px;
   }
   .topNav a:not([aria-current='page']) {
     display: none;

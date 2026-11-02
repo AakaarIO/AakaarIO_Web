@@ -448,8 +448,9 @@ def install(app: FastAPI, *, start_worker: bool = True) -> None:
             engine.worker.stop()
             _mon.flush()
 
-        app.add_event_handler("startup", _start)
-        app.add_event_handler("shutdown", _stop)
+        # Starlette 1.x dropped add_event_handler; FastAPI keeps on_event.
+        app.on_event("startup")(_start)
+        app.on_event("shutdown")(_stop)
 
     app.add_middleware(UploadLimit)
     # Outermost, so it must be added last.

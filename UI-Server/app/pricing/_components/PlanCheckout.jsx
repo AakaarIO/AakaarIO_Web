@@ -17,7 +17,7 @@ import s from '../pricing.module.css';
 
 const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-export default function PlanCheckout({ plan, onClose, onRequest }) {
+export default function PlanCheckout({ plan, payable = true, otherTerms = false, onClose, onRequest }) {
   const [preview, setPreview] = useState({ data: null, error: null });
   const [pay, setPay] = useState({ busy: false, error: null, done: null });
   const dialogRef = useRef(null);
@@ -97,6 +97,7 @@ export default function PlanCheckout({ plan, onClose, onRequest }) {
             <h2 id="plan-checkout-title">Get {plan.name}</h2>
             <p className={s.dialogLead}>
               One month of {plan.name}, paid securely through Razorpay (UPI, cards, netbanking). No auto-debit: you renew from a week before it ends.
+              {otherTerms ? ' Online checkout is monthly, in INR — talk to us for annual or USD billing.' : ''}
             </p>
             {preview.error ? (
               <>
@@ -133,11 +134,21 @@ export default function PlanCheckout({ plan, onClose, onRequest }) {
                     {pay.error}
                   </p>
                 )}
+                {!payable && (
+                  <p className={a$.fine} role="status">
+                    Online payment isn’t switched on yet, so this can’t be paid here. Nothing will be charged — send it as a request and our team will set it up.
+                  </p>
+                )}
                 <div className={s.dialogActions}>
                   <button type="button" className={s.textBtn} onClick={onClose} disabled={pay.busy}>
                     Cancel
                   </button>
-                  <button type="button" className={s.primary} disabled={!p || pay.busy} onClick={buy}>
+                  {!payable && (
+                    <button type="button" className={s.secondary} onClick={onRequest}>
+                      Send as a request
+                    </button>
+                  )}
+                  <button type="button" className={s.primary} disabled={!p || !payable || pay.busy} onClick={buy}>
                     {pay.busy ? 'Opening secure payment…' : p ? `Pay ${inr(p.total_inr)}` : 'Pay'}
                   </button>
                 </div>

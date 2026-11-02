@@ -69,7 +69,7 @@ class TestPrices:
     def test_price_book_is_consistent(self):
         assert pricing.validate() == []
         assert pb.PLAN_ORDER == ["start", "starter", "builder", "pro", "max", "enterprise", "ecosystem"]
-        assert pb.PLANS["builder"]["status"] == "proposed" and not pb.PLANS["builder"]["checkout"]["available"]
+        assert pb.PLANS["builder"]["status"] == "published" and pb.PLANS["builder"]["checkout"]["available"]
 
     @pytest.mark.parametrize("currency,interval,expected", [
         ("INR", "month", [0, 1999, 7499, 15000, 24999, 50000, 120000]),
@@ -137,9 +137,9 @@ class TestInquiries:
 
     def test_each_plan_uses_its_own_flow(self, c):
         assert c.post(f"{P}/inquiries", json=self.body()).status_code == 201
-        assert c.post(f"{P}/inquiries", json=self.body(kind="waitlist", plan_id="builder")).status_code == 201
+        assert c.post(f"{P}/inquiries", json=self.body(kind="request_access", plan_id="builder")).status_code == 201
         assert c.post(f"{P}/inquiries", json=self.body(kind="sales", plan_id="enterprise", company="Acme")).status_code == 201
-        wrong = c.post(f"{P}/inquiries", json=self.body(kind="request_access", plan_id="builder"))
+        wrong = c.post(f"{P}/inquiries", json=self.body(kind="sales", plan_id="builder"))
         assert wrong.status_code == 400 and wrong.json()["error"]["code"] == "WRONG_FLOW"
         assert c.post(f"{P}/inquiries", json=self.body(kind="sales", plan_id="ecosystem")).json()["error"]["code"] == "COMPANY_REQUIRED"
         assert c.post(f"{P}/inquiries", json=self.body(email="not-an-email")).status_code == 422

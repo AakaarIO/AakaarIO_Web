@@ -8,9 +8,9 @@
  * price book (API-Server/app/billing) — the four billing variants (INR/USD ×
  * monthly/annual) are fetched once, so the toggles switch instantly.
  *
- * CTAs do real things: Start → sign up (or Build when signed in); Starter and
- * Pro → Razorpay checkout when the book marks them `buy_online` (INR, monthly,
- * payments on), otherwise a stored access request; Builder → the waitlist, Enterprise/Ecosystem →
+ * CTAs do real things: Start → sign up (or Build when signed in); Starter,
+ * Builder, Pro and Max → the checkout dialog (INR, monthly; Pay works once
+ * payments are on, `buy_online`, otherwise it offers a request); Enterprise/Ecosystem →
  * a sales quote. Add-ons and extra credits check out through Razorpay, and are
  * granted only after the server verifies the payment; Data Belt is quoted.
  */
@@ -124,10 +124,14 @@ export default function PricingPage() {
     return () => clearTimeout(t);
   }, [book]);
 
+  // A plan the book sells online (Starter, Builder, Pro, Max) always opens checkout,
+  // even before payments are switched on: the dialog then says so and offers
+  // the request instead. Only Enterprise and Ecosystem are requested.
   const act = (p) => {
+    const sellable = p.checkout?.available && !p.free;
     if (p.cta.action === 'signup') router.push(signedIn ? '/prompt-entry' : '/signup');
-    else if (p.buy_online && !signedIn) router.push(`/login?next=${encodeURIComponent(`/pricing?select=${p.id}`)}`);
-    else if (p.buy_online) setBuying(p);
+    else if (sellable && !signedIn) router.push(`/login?next=${encodeURIComponent(`/pricing?select=${p.id}`)}`);
+    else if (sellable) setBuying(p);
     else setInquiry(p);
   };
   // /pricing?select=<plan> (from sign-up, or back from signing in): continue
@@ -324,6 +328,8 @@ export default function PricingPage() {
       {buying && (
         <PlanCheckout
           plan={buying}
+          payable={Boolean(plan(buying.id)?.buy_online)}
+          otherTerms={currency !== 'INR' || interval !== 'month'}
           onClose={() => setBuying(null)}
           onRequest={() => {
             setBuying(null);

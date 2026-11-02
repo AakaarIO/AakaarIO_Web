@@ -19,6 +19,7 @@ interface PrincipalRead {
   user_id: string;
   workspace_id: string;
   email: string;
+  full_name?: string;
   permissions: string[];
 }
 
@@ -53,7 +54,7 @@ export async function login(input: { email: string; password: string; workspaceI
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
     workspaceId: me.workspace_id,
-    user: { id: me.user_id, email: me.email, fullName: me.email },
+    user: { id: me.user_id, email: me.email, fullName: me.full_name || me.email },
     permissions: me.permissions,
   });
   return me;
@@ -96,7 +97,7 @@ export async function exchangeAakaarioToken(token: string) {
     accessToken: tokens.access_token,
     refreshToken: tokens.refresh_token,
     workspaceId: me.workspace_id,
-    user: { id: me.user_id, email: me.email, fullName: me.email },
+    user: { id: me.user_id, email: me.email, fullName: me.full_name || me.email },
     permissions: me.permissions,
   });
   return { me, provisioned: tokens.provisioned };

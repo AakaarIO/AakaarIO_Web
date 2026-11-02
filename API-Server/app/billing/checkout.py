@@ -484,6 +484,36 @@ def verify(user_id: str, order_id: int, provider_order_id: str, payment_id: str,
     return _fulfil(order.id, payment_id)
 
 
+RECONCILE_WINDOW = timedelta(days=3)
+
+
+def reconcile(user_id: str) -> list[dict]:
+    """Settle this user's open orders straight from Razorpay. Covers the case where
+    the money was taken but neither /checkout/verify (Checkout closed or crashed
+    after paying) nor the webhook (unreachable, e.g. on localhost) told us. The
+    payment is Razorpay's own record and passes the same checks as verify."""
+    if not payments.configured():
+        return []
+    with session() as s:
+        pending = s.exec(select(BillingOrder).where(
+            BillingOrder.user_id == user_id, BillingOrder.status == "created",
+            BillingOrder.provider_order_id.is_not(None), BillingOrder.created_at >= _now() - RECONCILE_WINDOW)).all()
+    settled = []
+    for order in pending:
+        try:
+            for payment in payments.fetch_order_payments(order.provider_order_id):
+                if payment.get("status") not in ("authorized", "captured") or _check_payment(order, payment):
+                    continue
+                if payment["status"] == "authorized":
+                    payment = payments.capture(payment["id"], order.total_paise)
+                if payment.get("status") == "captured":
+                    settled.append(_fulfil(order.id, payment["id"]))
+                    break
+        except payments.ProviderError as e:
+            log.warning("reconcile order %s: provider unavailable (%s)", order.id, e)
+    return settled
+
+
 def _seen(event_id: str) -> bool:
     if not event_id:
         return False

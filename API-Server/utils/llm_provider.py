@@ -2,13 +2,22 @@
 # Purpose: Single interface for all LLM calls in the Blueprint Agent.
 # Every sub-module calls this — never the Gemini SDK directly.
 # Handles retry, backoff, and token safety automatically.
+#
+# Provider: BLUEPRINT_PROVIDER = gemini | openrouter | auto (default).
+# auto uses Gemini when GEMINI_API_KEY looks like a real Gemini key (AIza…),
+# otherwise OpenRouter with Arix's key and model (OPENROUTER_API_KEY,
+# BLUEPRINT_OPENROUTER_MODEL or ARIX_MODEL). Either way usage is metered (app/ace).
 
 import asyncio
 import json
+import logging
+import os
 import re
 from typing import Optional
+
+import httpx
 from google.genai import Client, types
-from app.core.config import GEMINI_API_KEY
+from app.core.config import ARIX_MODEL, GEMINI_API_KEY, OPENROUTER_API_KEY
 from app.ace import adapters as ace_adapters  # usage metering (app/ace)
 from app.ace.models import now as _ace_now
 
@@ -21,6 +30,22 @@ MAX_RETRIES   = 3
 RETRY_DELAY   = 5  # seconds between retries
 MAX_TOKENS    = 8000  # token guard — truncate prompts over this
 
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+log = logging.getLogger("aakaario.blueprint.llm")
+
+
+def blueprint_provider() -> str:
+    """Which provider the Blueprint agent uses: 'gemini' or 'openrouter'."""
+    choice = (os.getenv("BLUEPRINT_PROVIDER") or "auto").strip().lower()
+    if choice in ("gemini", "openrouter"):
+        return choice
+    gemini_ok = (GEMINI_API_KEY or "").strip().strip("\"'").startswith("AIza")
+    return "gemini" if gemini_ok or not OPENROUTER_API_KEY else "openrouter"
+
+
+def openrouter_model() -> str:
+    return (os.getenv("BLUEPRINT_OPENROUTER_MODEL") or ARIX_MODEL).strip()
+
 
 class LLMProviderInterface:
     """
@@ -30,8 +55,9 @@ class LLMProviderInterface:
     """
 
     def __init__(self, model: str = GEMINI_FLASH):
-        self.model = model
-        self.client = Client(api_key=GEMINI_API_KEY)
+        self.provider = blueprint_provider()
+        self.model = model if self.provider == "gemini" else openrouter_model()
+        self.client = Client(api_key=GEMINI_API_KEY) if self.provider == "gemini" else None
 
     async def generate(
         self,
@@ -60,6 +86,10 @@ class LLMProviderInterface:
         if len(prompt) > MAX_TOKENS * 4:  # rough char estimate
             prompt = prompt[:MAX_TOKENS * 4]
             print(f"[LLMProvider] Prompt truncated to {MAX_TOKENS} tokens")
+
+        if self.provider == "openrouter":
+            raw = await self._openrouter(prompt, system_instruction, temperature)
+            return self._clean_json(raw) if expect_json else raw
 
         config = types.GenerateContentConfig(
             temperature=temperature,
@@ -97,6 +127,43 @@ class LLMProviderInterface:
                     continue
 
                 raise Exception(f"[LLMProvider] All {MAX_RETRIES} attempts failed: {e}")
+
+    async def _openrouter(self, prompt: str, system_instruction: Optional[str], temperature: float) -> str:
+        """One chat completion on OpenRouter (Arix's key), with the same retry policy."""
+        messages = ([{"role": "system", "content": system_instruction}] if system_instruction else []) + [{"role": "user", "content": prompt}]
+        # Reasoning off, as for Arix: this is structured fill-in work, and a
+        # reasoning model can spend its whole budget thinking before it answers.
+        payload = {"model": self.model, "messages": messages, "temperature": temperature, "max_tokens": 4000,
+                   "reasoning": {"enabled": False}}
+        headers = {"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json",
+                   "HTTP-Referer": "https://aakaar.io", "X-Title": "AakaarIO Blueprint"}
+        last: Exception | None = None
+        for attempt in range(MAX_RETRIES):
+            started = _ace_now()
+            try:
+                async with httpx.AsyncClient(timeout=90.0) as client:
+                    res = await client.post(OPENROUTER_URL, json=payload, headers=headers)
+                ace_adapters.report_openrouter(self.model, "blueprint", (system_instruction or "") + prompt, response=res, started_at=started)
+                if res.status_code in (401, 403):
+                    raise Exception(f"OpenRouter rejected the key (HTTP {res.status_code}) — check OPENROUTER_API_KEY")
+                if res.status_code >= 400:
+                    raise Exception(f"OpenRouter HTTP {res.status_code}: {res.text[:200]}")
+                text = (res.json()["choices"][0]["message"].get("content") or "").strip()
+                if not text:
+                    raise Exception("OpenRouter returned an empty answer")
+                return text
+            except httpx.HTTPError as e:
+                ace_adapters.report_openrouter(self.model, "blueprint", "", error=e, started_at=started)
+                last = e
+            except Exception as e:  # noqa: BLE001 — classified above, retried below
+                last = e
+                if "rejected the key" in str(e):
+                    break
+            if attempt < MAX_RETRIES - 1:
+                wait = RETRY_DELAY * (attempt + 1)
+                log.warning("[LLMProvider] OpenRouter attempt %s failed: %s. Waiting %ss…", attempt + 1, last, wait)
+                await asyncio.sleep(wait)
+        raise Exception(f"[LLMProvider] All {MAX_RETRIES} attempts failed: {last}")
 
     def _clean_json(self, text: str) -> str:
         """Strips markdown code fences from JSON response."""

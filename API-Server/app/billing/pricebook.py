@@ -5,8 +5,8 @@ Source of truth: Doc/Aakaario_Pricing_Architecture.(docx|xlsx) and
 Doc/ORION_Pricing_Architecture.xlsx (figures checked 19 Sep 2026).
 
 Builder is the one plan that is NOT in the documents: its price, credits and
-entitlements are PROPOSED (see economics.BUILDER_PROPOSED and
-docs/PRICING.md). It is published with status "proposed" and no checkout.
+entitlements come from economics.BUILDER_PROPOSED (see docs/PRICING.md). It is
+published and sold online like Starter and Pro.
 
 Feature states: included · limited · manual · addon · optional · custom · none
 """
@@ -24,7 +24,7 @@ INTERVALS = ("month", "year")
 PLAN_ORDER = ["start", "starter", "builder", "pro", "max", "enterprise", "ecosystem"]
 SELF_SERVE = ["start", "starter", "builder", "pro"]
 
-# Plans without online checkout route to a stored request. Starter, Pro and Max are
+# Plans without online checkout route to a stored request. Starter, Builder, Pro and Max are
 # bought online (Razorpay, INR, monthly — billing/checkout.py); the page offers
 # checkout only while payments are switched on, and falls back to the request.
 _NO_CHECKOUT = {"available": False, "provider": None, "price_ids": {"INR": {"month": None, "year": None}, "USD": {"month": None, "year": None}},
@@ -60,7 +60,7 @@ PLANS = {
         "checkout": _ONLINE,
     },
     "builder": {
-        "name": "Builder", "status": "proposed", "group": "self_serve",
+        "name": "Builder", "status": "published", "group": "self_serve",
         "audience": "Builders who need more than interfaces, before the full production workflow", "tagline": "Build more than interfaces.",
         "price": {"INR": 7499, "USD": 99}, "from": False,
         "credits": {"amount": 2500, "period": "month", "note": "Resets monthly"},
@@ -68,9 +68,8 @@ PLANS = {
         "highlights": ["Frontend and Blueprint agents", "Backend Agent for basic APIs and data models (limited)", "Boss Agent orchestration for supported tasks (limited)", "1 basic deployment"],
         "restrictions": ["No Maintenance L1, custom domain, Git or priority support — those are Pro", "Backend generation and integrations are limited"],
         "support": "Email (best effort)",
-        "cta": {"label": "Join the Builder waitlist", "action": "waitlist"},
-        "checkout": {**_NO_CHECKOUT, "reason": "Builder is in pricing review — join the waitlist and we'll tell you when it opens."},
-        "proposal_note": "Proposed plan: price, credits and limits are pending approval and may change before launch.",
+        "cta": {"label": "Get Builder", "action": "request_access"},
+        "checkout": _ONLINE,
     },
     "pro": {
         "name": "Pro", "status": "published", "group": "self_serve", "badge": "Most popular",
@@ -130,34 +129,33 @@ def _row(rid, label, category, values, tip=None):
 
 
 I, L, M, A, O, C, N = "included", "limited", "manual", "addon", "optional", "custom", "none"
-P = " (proposed)"
 CATEGORIES = [("build", "Build"), ("deploy", "Deploy"), ("maintain", "Maintain"), ("orion", "ORION"), ("data", "Data"), ("support", "Support & administration")]
 
 FEATURES = [
     # ── Build
     _row("frontend", "Frontend Agent", "build", {"start": (I, "Within the 500 one-time credits"), "starter": (I,), "builder": (I,), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     _row("blueprint", "Blueprint Agent", "build", {"start": (I,), "starter": (I,), "builder": (I,), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("backend", "Backend Agent", "build", {"start": (N,), "starter": (M, "You build the backend yourself"), "builder": (L, "Basic APIs and data models" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("boss", "Boss Agent", "build", {"start": (N,), "starter": (N,), "builder": (L, "Orchestration for supported tasks" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)},
+    _row("backend", "Backend Agent", "build", {"start": (N,), "starter": (M, "You build the backend yourself"), "builder": (L, "Basic APIs and data models"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("boss", "Boss Agent", "build", {"start": (N,), "starter": (N,), "builder": (L, "Orchestration for supported tasks"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)},
          tip="Quality gate plus workload and credit estimation before a task runs."),
-    _row("database", "Database generation", "build", {"start": (N,), "starter": (M,), "builder": (L, "Basic data models" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("api", "API generation", "build", {"start": (N,), "starter": (M,), "builder": (L, "Basic APIs" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("auth", "Authentication generation", "build", {"start": (N,), "starter": (M,), "builder": (N, "Pro and above" + P), "pro": (I, "JWT + RBAC"), "max": (I, "JWT + RBAC"), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("modify", "AI code modification", "build", {"start": (L, "Frontend/UI changes only"), "starter": (L, "Frontend/UI changes only"), "builder": (L, "Frontend and basic backend" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("debug", "AI debugging", "build", {"start": (N,), "starter": (N,), "builder": (N, "Pro and above" + P), "pro": (I,), "max": (I, "Advanced debugging"), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("database", "Database generation", "build", {"start": (N,), "starter": (M,), "builder": (L, "Basic data models"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("api", "API generation", "build", {"start": (N,), "starter": (M,), "builder": (L, "Basic APIs"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("auth", "Authentication generation", "build", {"start": (N,), "starter": (M,), "builder": (N, "Pro and above"), "pro": (I, "JWT + RBAC"), "max": (I, "JWT + RBAC"), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("modify", "AI code modification", "build", {"start": (L, "Frontend/UI changes only"), "starter": (L, "Frontend/UI changes only"), "builder": (L, "Frontend and basic backend"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("debug", "AI debugging", "build", {"start": (N,), "starter": (N,), "builder": (N, "Pro and above"), "pro": (I,), "max": (I, "Advanced debugging"), "enterprise": (I,), "ecosystem": (I,)}),
     # ── Deploy
-    _row("preview", "Project preview", "deploy", {"start": (L, "Basic preview"), "starter": (I,), "builder": (L, "Limited preview and test environments" + P), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("deploy", "Deployment engine", "deploy", {"start": (N,), "starter": (L, "Basic: static/edge"), "builder": (L, "1 basic deployment" + P), "pro": (I, "3–4 deployments/month"), "max": (I, "Higher limits"), "enterprise": (I, "Advanced"), "ecosystem": (I, "Advanced")}),
-    _row("live_apps", "Live apps", "deploy", {"start": (N,), "starter": (L, "1 app"), "builder": (L, "1 app" + P), "pro": (L, "3 apps"), "max": (L, "4 apps"), "enterprise": (C,), "ecosystem": (C,)}),
+    _row("preview", "Project preview", "deploy", {"start": (L, "Basic preview"), "starter": (I,), "builder": (L, "Limited preview and test environments"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("deploy", "Deployment engine", "deploy", {"start": (N,), "starter": (L, "Basic: static/edge"), "builder": (L, "1 basic deployment"), "pro": (I, "3–4 deployments/month"), "max": (I, "Higher limits"), "enterprise": (I, "Advanced"), "ecosystem": (I, "Advanced")}),
+    _row("live_apps", "Live apps", "deploy", {"start": (N,), "starter": (L, "1 app"), "builder": (L, "1 app"), "pro": (L, "3 apps"), "max": (L, "4 apps"), "enterprise": (C,), "ecosystem": (C,)}),
     _row("domain", "Custom domain", "deploy", {"start": (N,), "starter": (N, "aakaario.app subdomain"), "builder": (N, "aakaario.app subdomain"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     _row("git", "Git integration", "deploy", {"start": (N,), "starter": (M, "Manual export"), "builder": (M, "Manual export"), "pro": (I,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     _row("adv_deploy", "Advanced deployment", "deploy", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     # ── Maintain
-    _row("maint", "Maintenance", "maintain", {"start": (N,), "starter": (A, "L1 ₹500 or L2 ₹1,500 per app"), "builder": (A, "L1 or L2 per app" + P), "pro": (I, "L1"), "max": (I, "L2"), "enterprise": (C, "L3, human-led"), "ecosystem": (C, "L3, human-led")},
+    _row("maint", "Maintenance", "maintain", {"start": (N,), "starter": (A, "L1 ₹500 or L2 ₹1,500 per app"), "builder": (A, "L1 or L2 per app"), "pro": (I, "L1"), "max": (I, "L2"), "enterprise": (C, "L3, human-led"), "ecosystem": (C, "L3, human-led")},
          tip="L1: weekly dependency scan, uptime probe, automated patch PRs. L2: daily scanning, auto-fix PRs, performance tuning, a 30-minute monthly human review. L3: human-led with SLA and incident response."),
     _row("seo", "SEO optimisation", "maintain", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (I, "L1"), "max": (I, "L2"), "enterprise": (I, "Advanced"), "ecosystem": (I, "Advanced")}),
     _row("monitoring", "Production monitoring", "maintain", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (L, "Uptime probe via Maintenance L1"), "max": (L, "Daily scans via Maintenance L2"), "enterprise": (I,), "ecosystem": (I,)}),
-    _row("integrations", "Advanced integrations", "maintain", {"start": (N,), "starter": (N,), "builder": (L, "Limited backend integrations" + P), "pro": (L, "Business connectors as add-ons"), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
+    _row("integrations", "Advanced integrations", "maintain", {"start": (N,), "starter": (N,), "builder": (L, "Limited backend integrations"), "pro": (L, "Business connectors as add-ons"), "max": (I,), "enterprise": (I,), "ecosystem": (I,)}),
     # ── ORION
     _row("crm", "ORION CRM", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (I, "ORION Basic included"), "enterprise": (I, "Full CRM"), "ecosystem": (I, "ORION Max/Extreme")}),
     _row("nova", "Nova AI", "orion", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (A, "With ORION CRM"), "enterprise": (I, "Nova AI Pro-level"), "ecosystem": (I, "Nova AI Max")},
@@ -175,7 +173,7 @@ FEATURES = [
     _row("storage_opt", "Storage optimisation", "data", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (A, "₹599 / ₹999 / ₹1,799"), "max": (A, "₹599 / ₹999 / ₹1,799"), "enterprise": (O,), "ecosystem": (I,)}),
     _row("dedicated", "Dedicated infrastructure", "data", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (N,), "enterprise": (O, "Shared with isolation by default; dedicated is an upgrade"), "ecosystem": (I,)}),
     # ── Support & administration
-    _row("support", "Support channel", "support", {"start": (L, "Community and docs"), "starter": (L, "Email, best effort"), "builder": (L, "Email, best effort" + P), "pro": (I, "Priority"), "max": (I, "Priority"), "enterprise": (I, "Priority enterprise, shared CSM"), "ecosystem": (I, "Dedicated support engineer")}),
+    _row("support", "Support channel", "support", {"start": (L, "Community and docs"), "starter": (L, "Email, best effort"), "builder": (L, "Email, best effort"), "pro": (I, "Priority"), "max": (I, "Priority"), "enterprise": (I, "Priority enterprise, shared CSM"), "ecosystem": (I, "Dedicated support engineer")}),
     _row("response", "Response-time commitment", "support", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (N,), "enterprise": (C, "By contract"), "ecosystem": (C, "By contract")},
          tip="Self-serve plans have no published response-time commitment."),
     _row("sla", "SLA", "support", {"start": (N,), "starter": (N,), "builder": (N,), "pro": (N,), "max": (L, "Best-effort 99.5% target"), "enterprise": (I, "99.9% target"), "ecosystem": (I, "99.95% target, dedicated escalation")},

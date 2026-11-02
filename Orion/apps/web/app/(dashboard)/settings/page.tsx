@@ -3,10 +3,6 @@
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
-import { Button } from "@/shared/components/ui/button";
-import { Input } from "@/shared/components/ui/input";
-import { Badge } from "@/shared/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import {
   User,
   Bell,
@@ -20,6 +16,7 @@ import {
   Check,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { ProfileCard } from "@/features/settings/components/profile-card";
 
 const tabs = [
   { id: "profile", label: "Profile", icon: User },
@@ -111,49 +108,7 @@ export default function SettingsPage() {
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="space-y-6"
               >
-                {activeTab === "profile" && (
-                  <Card>
-                    <CardHeader>
-                      <CardTitle>Profile</CardTitle>
-                      <CardDescription>Your personal information</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="flex items-center gap-4">
-                        <Avatar className="h-16 w-16">
-                          <AvatarFallback className="text-lg">AK</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <Button variant="outline" size="sm">Change Avatar</Button>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            JPG, PNG or GIF. Max 2MB.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-2">
-                          <label className="text-xs font-medium text-muted-foreground">First name</label>
-                          <Input defaultValue="Alex" />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-xs font-medium text-muted-foreground">Last name</label>
-                          <Input defaultValue="Kim" />
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs font-medium text-muted-foreground">Email</label>
-                        <Input defaultValue="alex@orion.dev" />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-xs font-medium text-muted-foreground">Role</label>
-                        <div className="flex items-center gap-2">
-                          <Input defaultValue="Product Engineer" disabled />
-                          <Badge>Admin</Badge>
-                        </div>
-                      </div>
-                      <Button>Save Changes</Button>
-                    </CardContent>
-                  </Card>
-                )}
+                {activeTab === "profile" && <ProfileCard />}
 
                 {activeTab === "appearance" && (
                   <>

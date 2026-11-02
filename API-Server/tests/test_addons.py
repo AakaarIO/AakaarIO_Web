@@ -51,6 +51,11 @@ class FakeRazorpay:
             raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
         return self.payments[pid]
 
+    def fetch_order_payments(self, oid):
+        if self.down:
+            raise payments.ProviderError("Razorpay unreachable: ConnectTimeout")
+        return [p for p in self.payments.values() if p["order_id"] == oid]
+
     def capture(self, pid, amount):
         self.payments[pid]["status"] = "captured"
         return self.payments[pid]
@@ -67,7 +72,7 @@ def c(tmp_path, monkeypatch):
     monkeypatch.setenv("RAZORPAY_KEY_SECRET", SECRET)
     monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", HOOK)
     rz = FakeRazorpay()
-    for fn in ("create_order", "fetch_payment", "capture"):
+    for fn in ("create_order", "fetch_payment", "fetch_order_payments", "capture"):
         monkeypatch.setattr(payments, fn, getattr(rz, fn))
     apps = {"app_a": "Shop", "app_b": "Blog", "app_c": "Docs"}
     monkeypatch.setattr(checkout, "_apps", lambda uid: apps)
@@ -228,6 +233,25 @@ class TestPayment:
         overlap = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "conn_std", "quantity": 3}]})
         assert err(overlap) == "ORDER_PENDING"
 
+    def test_reconcile_settles_a_payment_checkout_never_reported(self, c):
+        # Checkout took the money but crashed before calling verify, and no webhook came.
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []  # nothing paid yet
+        c.rz.pay(o["provider_order_id"], status="authorized")
+        settled = c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"]
+        assert [(x["id"], x["status"]) for x in settled] == [(o["id"], "paid")]
+        assert c.get(f"{P}/me/addons", headers=c.hdrs).json()["items"][0]["addon_id"] == "storage_max"
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []  # exactly once
+
+    def test_reconcile_ignores_wrong_amounts_and_survives_provider_outage(self, c):
+        on_plan(c.uid, "pro")
+        o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
+        c.rz.pay(o["provider_order_id"], amount=100)
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).json()["settled"] == []
+        c.rz.down = True
+        assert c.post(f"{P}/checkout/reconcile", headers=c.hdrs).status_code == 200
+
     def test_webhook_needs_a_valid_signature_and_can_fulfil_alone(self, c):
         on_plan(c.uid, "pro")
         o = c.post(f"{P}/checkout/orders", headers=c.hdrs, json={"items": [{"addon_id": "storage_max"}]}).json()
@@ -262,15 +286,17 @@ class TestCredits:
         c.post(f"{P}/checkout/verify", headers=c.hdrs, json={"order_id": o["id"], "razorpay_order_id": o["provider_order_id"], "razorpay_payment_id": pid, "razorpay_signature": sig})
         assert service.balance(c.uid) == before + 1000  # never granted twice
 
-    @pytest.mark.parametrize("plan,credits,code", [("start", 500, "TOPUP_UNAVAILABLE"), ("builder", 500, "TOPUP_UNAVAILABLE"),
+    @pytest.mark.parametrize("plan,credits,code", [("start", 500, "TOPUP_UNAVAILABLE"),
                                                    ("enterprise", 500, "TOPUP_UNAVAILABLE"), ("pro", 99, "BAD_QUANTITY"), ("pro", 125, "BAD_QUANTITY")])
     def test_rates_and_bounds(self, c, plan, credits, code):
         on_plan(c.uid, plan)
         assert err(c.post(f"{P}/checkout/credits/preview", headers=c.hdrs, json={"credits": credits})) == code
 
-    def test_starter_and_max_rates(self, c):
+    def test_starter_builder_and_max_rates(self, c):
         on_plan(c.uid, "starter")
         assert c.post(f"{P}/checkout/credits/preview", headers=c.hdrs, json={"credits": 100}).json()["subtotal_inr"] == 350
+        on_plan(c.uid, "builder")
+        assert c.post(f"{P}/checkout/credits/preview", headers=c.hdrs, json={"credits": 100}).json()["subtotal_inr"] == 340
         on_plan(c.uid, "max")
         assert c.post(f"{P}/checkout/credits/preview", headers=c.hdrs, json={"credits": 100}).json()["subtotal_inr"] == 300
 
@@ -518,7 +544,7 @@ def shift_term(uid, days):
 class TestPlanCheckout:
     def test_the_book_offers_online_checkout_only_where_it_exists(self, c, monkeypatch):
         online = lambda cur, iv: {p["id"] for p in c.get(f"{P}/book?currency={cur}&interval={iv}").json()["plans"] if p["buy_online"]}
-        assert online("INR", "month") == {"starter", "pro", "max"}
+        assert online("INR", "month") == {"starter", "builder", "pro", "max"}
         assert online("INR", "year") == online("USD", "month") == set()
         monkeypatch.delenv("RAZORPAY_KEY_SECRET")
         assert online("INR", "month") == set()
@@ -548,11 +574,10 @@ class TestPlanCheckout:
             assert len(s.exec(select(m.PlanTerm).where(m.PlanTerm.user_id == c.uid)).all()) == 1
 
     @pytest.mark.parametrize("body, code", [
-        ({"plan_id": "builder"}, "NOT_SOLD_ONLINE"),
         ({"plan_id": "enterprise"}, "NOT_SOLD_ONLINE"), ({"plan_id": "start"}, "NOT_SOLD_ONLINE"),
         ({"plan_id": "pro", "interval": "year"}, "NOT_SOLD_ONLINE"), ({"plan_id": "gold"}, "UNKNOWN_PLAN"),
     ])
-    def test_only_starter_pro_and_max_monthly_are_sold_here(self, c, body, code):
+    def test_only_self_serve_plans_and_max_monthly_are_sold_here(self, c, body, code):
         assert err(c.post(f"{P}/checkout/plan", headers=c.hdrs, json=body)) == code
         assert c.rz.n == 0
 
