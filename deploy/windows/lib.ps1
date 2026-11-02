@@ -33,6 +33,24 @@ function Get-DeployConfig {
     return $c
 }
 
+# Runs an external program, appending all its output (stdout and stderr) to
+# logs\<LogName>.log and echoing it. Windows PowerShell 5.1 turns a native
+# program's stderr into errors, fatal under 'Stop'; npm and uv write progress
+# there, so success is judged by the exit code alone. Returns the exit code.
+function Invoke-Native {
+    param([Parameter(Mandatory)][string]$FilePath, [string[]]$Arguments = @(), [Parameter(Mandatory)][string]$LogName)
+    $log = Join-Path $LogDir "$LogName.log"
+    Add-Content -Path $log -Value ("`n=== {0} {1} {2}" -f (Get-Date -Format 's'), $FilePath, ($Arguments -join ' ')) -Encoding utf8
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & $FilePath @Arguments 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $log -Append | Out-Host
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 # Path of a tool on PATH, else the first fallback that exists, else $null.
 function Find-Tool([string]$Name, [string[]]$Fallback = @()) {
     $cmd = Get-Command $Name -ErrorAction SilentlyContinue | Select-Object -First 1

@@ -21,11 +21,11 @@ try {
     Write-Log "Installing locked API dependencies (uv sync --frozen --no-dev)" -Component backend
     Push-Location $ApiDir
     try {
-        & $uv sync --frozen --no-dev
-        if ($LASTEXITCODE -ne 0) { throw "uv sync failed ($LASTEXITCODE)" }
+        $rc = Invoke-Native $uv @('sync', '--frozen', '--no-dev') 'setup-backend'
+        if ($rc -ne 0) { throw "uv sync failed ($rc). See logs\setup-backend.log." }
         Write-Log "Applying database migrations" -Component backend
-        & (Join-Path $ApiDir '.venv\Scripts\python.exe') -m app.core.migrate
-        if ($LASTEXITCODE -ne 0) { throw "migration failed ($LASTEXITCODE)" }
+        $rc = Invoke-Native (Join-Path $ApiDir '.venv\Scripts\python.exe') @('-m', 'app.core.migrate') 'setup-backend'
+        if ($rc -ne 0) { throw "migration failed ($rc). See logs\setup-backend.log." }
     } finally { Pop-Location }
     Write-Log "Backend ready" -Level OK -Component backend
 } catch {

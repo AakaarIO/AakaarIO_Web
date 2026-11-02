@@ -12,7 +12,9 @@ param([switch]$SkipInstall)
 
 try {
     $cfg = Get-DeployConfig
-    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { throw "npm not found. Install Node.js 22 LTS." }
+    $npm = Find-Tool 'npm.cmd'
+    $npx = Find-Tool 'npx.cmd'
+    if (-not $npm -or -not $npx) { throw "npm not found. Install Node.js 22 LTS." }
     $api = $cfg.ApiUrl.TrimEnd('/')
     if ($api -notmatch '^https://') { Write-Log "ApiUrl is not HTTPS ($api): fine for a local test, not for public use." -Level WARN -Component frontend }
 
@@ -20,8 +22,8 @@ try {
     try {
         if (-not $SkipInstall) {
             Write-Log "Installing locked UI dependencies (npm ci)" -Component frontend
-            npm ci --no-audit --no-fund --loglevel=error
-            if ($LASTEXITCODE -ne 0) { throw "npm ci failed ($LASTEXITCODE)" }
+            $rc = Invoke-Native $npm @('ci', '--no-audit', '--no-fund', '--loglevel=error') 'build-frontend'
+            if ($rc -ne 0) { throw "npm ci failed ($rc). See logs\build-frontend.log." }
         }
         # Endpoint paths from .env.example; the base URL from config.ps1. A process
         # variable beats every .env file, including a developer's .env.local.
@@ -29,8 +31,8 @@ try {
         $env:NEXT_PUBLIC_API_BASE_URL = $api
         $env:NEXT_TELEMETRY_DISABLED = '1'
         Write-Log "Building for API $api" -Component frontend
-        npx next build
-        if ($LASTEXITCODE -ne 0) { throw "next build failed ($LASTEXITCODE)" }
+        $rc = Invoke-Native $npx @('next', 'build') 'build-frontend'
+        if ($rc -ne 0) { throw "next build failed ($rc). See logs\build-frontend.log." }
         if (-not (Test-Path 'dist\index.html')) { throw "Build finished but dist\index.html is missing." }
         $stamp = @{ builtAt = (Get-Date).ToString('o'); apiUrl = $api; commit = (git -C $Root rev-parse --short HEAD) } | ConvertTo-Json
         Set-Content -Path 'dist\build-info.json' -Value $stamp -Encoding utf8

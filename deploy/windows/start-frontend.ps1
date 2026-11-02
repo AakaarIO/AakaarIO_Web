@@ -22,8 +22,8 @@ try {
     $env:AAKAARIO_DIST = $dist
     $env:AAKAARIO_CANONICAL_HOST = if ($cfg.ContainsKey('CanonicalHost')) { [string]$cfg.CanonicalHost } else { '' }
     $caddyfile = Join-Path $PSScriptRoot 'Caddyfile'
-    & $caddy validate --config $caddyfile --adapter caddyfile *> (Join-Path $LogDir 'caddy.validate.log')
-    if ($LASTEXITCODE -ne 0) { throw "Caddyfile is invalid. See logs\caddy.validate.log." }
+    $rc = Invoke-Native $caddy @('validate', '--config', $caddyfile, '--adapter', 'caddyfile') 'caddy-validate'
+    if ($rc -ne 0) { throw "Caddyfile is invalid. See logs\caddy-validate.log." }
 
     $cArgs = @('run', '--config', $caddyfile, '--adapter', 'caddyfile')
     Write-Log "Serving web app on http://$($cfg.Bind):$($cfg.WebPort)" -Component frontend

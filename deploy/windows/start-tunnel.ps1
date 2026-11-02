@@ -19,8 +19,8 @@ try {
     foreach ($svc in @(@{ n = 'api'; u = "http://$($cfg.Bind):$($cfg.ApiPort)/api/status" }, @{ n = 'web'; u = "http://$($cfg.Bind):$($cfg.WebPort)/" })) {
         if (-not (Wait-Http $svc.u 5)) { throw "The $($svc.n) service is not answering at $($svc.u). Start it first." }
     }
-    & $cf tunnel --config $tc ingress validate *> (Join-Path $LogDir 'tunnel.validate.log')
-    if ($LASTEXITCODE -ne 0) { throw "Tunnel ingress rules are invalid. See logs\tunnel.validate.log." }
+    $rc = Invoke-Native $cf @('tunnel', '--config', $tc, 'ingress', 'validate') 'tunnel-validate'
+    if ($rc -ne 0) { throw "Tunnel ingress rules are invalid. See logs\tunnel-validate.log." }
 
     $tArgs = @('tunnel', '--no-autoupdate', '--config', $tc, 'run')
     Write-Log "Connecting the tunnel ($tc)" -Component tunnel
