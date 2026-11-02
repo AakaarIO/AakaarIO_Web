@@ -15,7 +15,7 @@ import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
-    SECRET_KEY, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
+    SECRET_KEY, IS_DEPLOYED, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
     rate_limit_handler,
     database_file_path,
 )
@@ -60,7 +60,10 @@ from app.services.audit_service import install_immutability_trigger
 install_immutability_trigger()
 
 #Security-Middleware Setup
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
+# The session cookie only carries the Google OAuth state: short-lived, and
+# HTTPS-only once deployed. SameSite=lax still allows the OAuth redirect back.
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, max_age=15 * 60,
+                   same_site="lax", https_only=IS_DEPLOYED)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
     expose_headers=["X-ACE-Task-Id", "X-Credits-Charged", "X-Credits-Reserved"])

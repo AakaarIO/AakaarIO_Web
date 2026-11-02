@@ -947,6 +947,7 @@ def install(app: FastAPI, *, start_worker: bool = True) -> None:
             return
         threading.Thread(target=scheduler.loop, args=(stop,), name="maintenance-scheduler", daemon=True).start()
 
-    app.add_event_handler("startup", _start)
-    app.add_event_handler("shutdown", stop.set)
+    # Starlette 1.x dropped add_event_handler; FastAPI keeps on_event.
+    app.on_event("startup")(_start)
+    app.on_event("shutdown")(stop.set)
     _ = (asyncio, os, Any)
