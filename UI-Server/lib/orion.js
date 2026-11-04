@@ -56,7 +56,7 @@ async function account(path, fields) {
   if (!res.ok) {
     if (path === ENDPOINTS.login && (res.status === 401 || res.status === 404)) throw new Error('That email and password don’t match.');
     if (res.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
-    const detail = typeof data.detail === 'string' ? data.detail : '';
+    const detail = typeof data.detail === 'string' ? data.detail : data.detail?.message || '';
     throw new Error(data.message || detail || `Something went wrong (${res.status}). Please try again.`);
   }
   if (!data.token) throw new Error('Signed in, but no session came back. Please try again.');

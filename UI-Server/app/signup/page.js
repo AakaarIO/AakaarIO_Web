@@ -248,7 +248,7 @@ export default function SignUpPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || `Signup failed: ${response.statusText}`);
+        throw new Error(errorData.message || errorData.detail?.message || `Signup failed: ${response.statusText}`);
       }
 
       const data = await response.json();
