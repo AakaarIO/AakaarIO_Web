@@ -11,34 +11,35 @@ class User(SQLModel, table=True):
 
     credits: int = Field(default=250) # 250 credits (trial period)
 
-    verification_code: str|None = Field(default='000000', max_length=6, nullable=True)
-    code_expires_at: datetime|None = Field(default=datetime.now(), nullable=True)
+    verification_code: str|None = Field(default=None, max_length=6, nullable=True)
+    code_expires_at: datetime|None = Field(default=None, nullable=True)
 
-    twoFA_secret: str|None = Field(default=000000, max_length=32, nullable=True)
-    is_2FA_enabled: bool = Field(default=True)
+    twoFA_secret: str|None = Field(default=None, max_length=32, nullable=True)
+    # Legacy flag, never read: sign-in asks for a code when twofa_confirmed is set.
+    is_2FA_enabled: bool = Field(default=False)
 
     # True once the person proved they read this inbox (an emailed code, a
     # password reset, or Google). Sign-up alone never sets it.
-    email_verified: bool = Field(default=False)
-    otp_attempts: int = Field(default=0)  # wrong guesses at the current emailed code
+    email_verified: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    otp_attempts: int = Field(default=0, sa_column_kwargs={"server_default": "0"})  # wrong guesses at the current emailed code
     # Security review F8. Bumped to revoke every sign-in token issued so far
     # (app/core/jwt_utilities.py); and True once the person proved their
     # authenticator app works, after which signing in with a password needs a code.
-    token_version: int = Field(default=0)
-    twofa_confirmed: bool = Field(default=False)
+    token_version: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    twofa_confirmed: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
 
 
 class Token(SQLModel, table=True):
-    uid: UUID = Field(primary_key=True, unique=True)
-    owner: str = Field(foreign_key="user.uid")
+    uid: UUID = Field(primary_key=True)
+    owner: UUID = Field(foreign_key="user.uid")  # same type as user.uid: Postgres refuses a mismatched foreign key
     access_token: str = Field(max_length=512)
-    created_at: datetime = Field(default=datetime.now())
-    expires_at: datetime = Field(default=datetime.now() + timedelta(days=30))
+    created_at: datetime = Field(default_factory=datetime.now)
+    expires_at: datetime = Field(default_factory=lambda: datetime.now() + timedelta(days=30))
 
 
 class Prompts(SQLModel, table=True):
     id: int = Field(primary_key=True)
-    owner: str = Field(foreign_key="user.uid")
+    owner: UUID = Field(foreign_key="user.uid")  # same type as user.uid: Postgres refuses a mismatched foreign key
     prompt: str = Field(max_length=512)
 
 

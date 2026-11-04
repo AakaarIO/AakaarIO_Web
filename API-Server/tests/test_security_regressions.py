@@ -42,7 +42,7 @@ def check(label, cond, extra=""):
         fails.append(label)
 
 
-def register(email, password="correcthorse1"):
+def register(email, password="CorrectHorse1!"):  # meets the sign-up password policy
     client.post("/api/v1/app/user/auth/signup",
                 data={"fullname": "T", "email": email, "password": password})
     r = client.post("/api/v1/app/user/auth/login",
@@ -78,7 +78,7 @@ check("owner gets 200 (uid UUID coercion)", r.status_code == 200, f"got {r.statu
 check("raw twoFA_secret NOT in response", "twoFA_secret" not in body)
 check("QR payload still returned", bool(body.get("data")))
 
-other_token, _ = register("other@example.com", "correcthorse2")
+other_token, _ = register("other@example.com", "CorrectHorse2!")
 check("another user cannot enrol on this account (IDOR)",
       client.get(f"/api/v1/app/user/auth/2fa/{uid}",
                  headers={"Authorization": f"Bearer {other_token}"}).status_code == 404)

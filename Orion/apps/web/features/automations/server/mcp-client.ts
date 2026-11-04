@@ -2,7 +2,7 @@ import { lookup } from 'node:dns/promises';
 import type { LookupAddress } from 'node:dns';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 type McpTool = { name: string; description?: string; inputSchema?: Record<string, unknown> };
 
@@ -41,9 +41,37 @@ function privateAllowed() {
   return process.env.MCP_ALLOW_PRIVATE_NETWORK === 'true';
 }
 
-function isPrivateAddress(address: string) {
-  const normalized = address.toLowerCase().replace(/^::ffff:/, '');
-  return PRIVATE_HOST.test(normalized) || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe80:') || normalized === '::';
+// Non-public ranges, checked on parsed addresses rather than with text patterns
+// (a regex missed forms such as the IPv4-mapped IPv6 [::ffff:7f00:1] = 127.0.0.1).
+const BLOCKED = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3],
+] as const) BLOCKED.addSubnet(net, bits, 'ipv4');
+for (const [net, bits] of [
+  ['::', 128], ['::1', 128], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8], ['64:ff9b::', 96], ['2002::', 16],
+] as const) BLOCKED.addSubnet(net, bits, 'ipv6');
+
+/** The IPv4 address inside an IPv4-mapped/compatible IPv6 address, if any. */
+function embeddedIPv4(v6: string): string | null {
+  const m = /^::(?:ffff:(?:0:)?)?(.+)$/i.exec(v6);
+  if (!m) return null;
+  if (isIP(m[1]) === 4) return m[1];
+  const hex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(m[1]);
+  if (!hex) return null;
+  const hi = parseInt(hex[1], 16), lo = parseInt(hex[2], 16);
+  return `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+}
+
+export function isPrivateAddress(address: string): boolean {
+  const a = address.replace(/^\[|\]$/g, '').split('%')[0];
+  const kind = isIP(a);
+  if (kind === 4) return BLOCKED.check(a, 'ipv4');
+  if (kind === 6) {
+    const v4 = embeddedIPv4(a);
+    return v4 ? BLOCKED.check(v4, 'ipv4') : BLOCKED.check(a, 'ipv6');
+  }
+  return true; // not an IP at all: refuse rather than guess
 }
 
 async function validateEndpoint(value: string) {
@@ -52,8 +80,9 @@ async function validateEndpoint(value: string) {
   if (endpoint.username || endpoint.password) throw new Error('Credentials are not allowed in the MCP URL');
   if (!privateAllowed()) {
     if (endpoint.protocol !== 'https:' && process.env.NODE_ENV === 'production') throw new Error('MCP endpoint must use HTTPS');
-    if (PRIVATE_HOST.test(endpoint.hostname)) throw new Error('Private MCP endpoints require MCP_ALLOW_PRIVATE_NETWORK=true');
-    const addresses = await lookup(endpoint.hostname, { all: true, verbatim: true });
+    const host = endpoint.hostname.replace(/^\[|\]$/g, '');
+    if (PRIVATE_HOST.test(host) || (isIP(host) && isPrivateAddress(host))) throw new Error('Private MCP endpoints require MCP_ALLOW_PRIVATE_NETWORK=true');
+    const addresses = await lookup(host, { all: true, verbatim: true });
     if (addresses.some(({ address }) => isPrivateAddress(address))) throw new Error('MCP endpoint resolves to a private network address');
   }
   return endpoint.toString();
@@ -77,6 +106,10 @@ function guardedLookup(hostname: string, options: object, callback: (err: NodeJS
 
 function postJson(url: string, headers: Record<string, string>, body: string, timeoutMs: number): Promise<{ status: number; headers: Record<string, string>; text: string }> {
   const target = new URL(url);
+  const literal = target.hostname.replace(/^\[|\]$/g, '');
+  if (isIP(literal) && !privateAllowed() && isPrivateAddress(literal)) {
+    return Promise.reject(new Error('MCP endpoint resolves to a private network address'));
+  }
   const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
     const req = send(

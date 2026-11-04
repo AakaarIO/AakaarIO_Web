@@ -12,16 +12,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CaseSensitive, ChevronDown, ChevronRight, Regex, Replace, WholeWord, X } from 'lucide-react';
 import { baseName, dirName, findInFiles, replaceInText } from '../_lib/editor';
+import { includeFilter } from '../_lib/glob';
 import { FileIcon } from './icons';
 import styles from '../ide.module.css';
-
-const globToRe = (g) => {
-  try {
-    return new RegExp(g.trim().replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '§').replace(/\*/g, '[^/]*').replace(/§/g, '.*').replace(/\?/g, '.'), 'i');
-  } catch {
-    return null;
-  }
-};
 
 export default function SearchPanel({ contents, onOpen, onReplace, onNotify, seed }) {
   const [q, setQ] = useState('');
@@ -42,13 +35,8 @@ export default function SearchPanel({ contents, onOpen, onReplace, onNotify, see
 
   const results = useMemo(() => {
     if (!q) return [];
-    const inc = include.trim() ? (include.includes('*') ? globToRe(include) : null) : null;
-    const pool = Object.fromEntries(
-      Object.entries(contents).filter(([p]) => {
-        if (!include.trim()) return true;
-        return inc ? inc.test(p) || inc.test(baseName(p)) : p.toLowerCase().includes(include.trim().toLowerCase());
-      }),
-    );
+    const keep = includeFilter(include);
+    const pool = Object.fromEntries(Object.entries(contents).filter(([p]) => keep(p)));
     return findInFiles(pool, q, opts);
   }, [q, opts, include, contents]);
 

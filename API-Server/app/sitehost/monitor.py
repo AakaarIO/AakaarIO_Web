@@ -69,17 +69,22 @@ def check_target(target_id: str) -> Optional[dict]:
         t = s.get(DeployTarget, target_id)
         if not t or not t.active_deployment_id:
             return None
-        slug, owner, project, env = t.slug, t.owner_uid, t.project_id, t.env
+        slug, owner, project, env, name = t.slug, t.owner_uid, t.project_id, t.env, t.name
         prev = s.exec(select(HealthCheck).where(HealthCheck.target_id == target_id).order_by(HealthCheck.checked_at.desc())).first()  # type: ignore[attr-defined]
         was_ok = prev.ok if prev else None
     ok, code, ms, err = asyncio.run(_probe(f"{slug}.{ctx.sites_domain}"))
+    changed = was_ok is not None and was_ok != ok
     with _session() as s:
         row = HealthCheck(target_id=target_id, ok=ok, status_code=code, ms=ms, error=err)
         s.add(row)
+        if changed:
+            from app.services import events
+
+            events.app_health_changed(s, owner, target_id=target_id, app=name or slug, up=ok, url=ctx.site_url(slug) or "")
         s.commit()
         s.refresh(row)
         out = _check_public(row)
-    if was_ok is not None and was_ok != ok:
+    if changed:
         _alert(owner, project, env, ok, err)
     return out
 

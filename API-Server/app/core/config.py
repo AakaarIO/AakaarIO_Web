@@ -95,6 +95,16 @@ FRONTEND_URL: str = (getenv('FRONTEND_URL') or 'http://localhost:8080').strip().
 # (same domain under /crm in production — see the ORION deploy notes).
 ORION_SSO_PRIVATE_KEY: str = (getenv('ORION_SSO_PRIVATE_KEY') or '').replace('\\n', '\n').strip()
 ORION_WEB_URL: str = (getenv('ORION_WEB_URL') or 'http://localhost:8080/crm').strip().rstrip('/')
+# Containers check the CRM over their private network; browser redirects still
+# use ORION_WEB_URL. Outside Docker, the public URL remains the default check.
+ORION_INTERNAL_WEB_URL: str = (getenv('ORION_INTERNAL_WEB_URL') or '').strip().rstrip('/')
+
+# Facts AakaarIO -> ORION (sign-ups, plans, builds, deploys) go through the
+# outbox (app/services/outbox.py) and the relay posts them here. Both empty:
+# events wait in the outbox. `python -m scripts.bootstrap_aakaario` in Orion/
+# prints both values.
+ORION_INGEST_URL: str = (getenv('ORION_INGEST_URL') or '').strip()
+ORION_INGEST_API_KEY: str = (getenv('ORION_INGEST_API_KEY') or '').strip()
 
 # Site Host engine (app/sitehost). Hosted sites are served on their own host
 # names, <slug>.<SITEHOST_SITES_DOMAIN>, so untrusted site code runs on a

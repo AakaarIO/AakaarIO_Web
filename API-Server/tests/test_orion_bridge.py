@@ -160,11 +160,34 @@ class TestCrmOffline:
         class Resp:
             status_code = 200
 
+        monkeypatch.setattr(orion_api, "ORION_INTERNAL_WEB_URL", "")
         monkeypatch.setattr(orion_api, "ORION_WEB_URL", "http://crm.local/crm")
         monkeypatch.setitem(orion_api._reach, "url", None)
         monkeypatch.setattr(orion_api.httpx, "get", lambda url, **kw: calls.append(url) or Resp())
         assert orion_api._crm_reachable() and orion_api._crm_reachable()
         assert calls == ["http://crm.local/crm/sso"], "cached between calls"
+
+    def test_docker_probe_uses_internal_url_and_caches_it(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(orion_api, "ORION_WEB_URL", "http://localhost:8080/crm")
+        monkeypatch.setattr(orion_api, "ORION_INTERNAL_WEB_URL", "http://orion-web:3000/crm")
+        monkeypatch.setitem(orion_api._reach, "url", None)
+
+        def get(url, **kwargs):
+            calls.append(url)
+            assert kwargs["timeout"] == 1.5
+            return type("Response", (), {"status_code": 200})()
+
+        monkeypatch.setattr(orion_api.httpx, "get", get)
+        assert orion_api._crm_reachable() and orion_api._crm_reachable()
+        assert calls == ["http://orion-web:3000/crm/sso"]
+
+    def test_internal_probe_url_never_enters_browser_redirect(self, c, public_key, monkeypatch):
+        monkeypatch.setattr(orion_api, "ORION_INTERNAL_WEB_URL", "http://orion-web:3000/crm")
+        set_account(c.uid, "enterprise")
+        response = c.post(f"{P}/sso", headers=c.hdrs)
+        assert response.status_code == 200
+        token_of(response)  # asserts the redirect uses the public /crm/sso URL
 
 
 class TestHandoffToken:

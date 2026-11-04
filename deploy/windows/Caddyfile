@@ -1,0 +1,65 @@
+# AakaarIO web app on Windows, behind a tunnel (start-frontend.ps1 sets the
+# AAKAARIO_* variables). Mirrors UI-Server/deploy/Caddyfile, the Docker gateway:
+#
+#   /        the static Next.js export (UI-Server/dist)
+#   /api/*   the FastAPI backend (and canvas WebSockets), same origin
+#
+# Plain HTTP on 127.0.0.1 only: the tunnel terminates HTTPS at the edge and is
+# the only thing that connects here. Any Host is accepted (the tunnel sends
+# aakaario.com / www.aakaario.com); the API checks hosts itself (TRUSTED_HOSTS).
+{
+	admin off
+	auto_https off
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+:{$AAKAARIO_WEB_PORT} {
+	bind {$AAKAARIO_BIND}
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# www.<domain> → <domain>
+	@www host www.{$AAKAARIO_CANONICAL_HOST}
+	redir @www https://{$AAKAARIO_CANONICAL_HOST}{uri} 308
+
+	# Never through the edge. A handle (not a bare respond, which Caddy runs
+	# after handle blocks) so the app's catch-all below cannot serve these.
+	@internal path /metrics /docs /docs/* /redoc /openapi.json
+	handle @internal {
+		respond "Not found" 404
+	}
+
+	request_body {
+		max_size 30MB
+	}
+
+	handle /api/* {
+		reverse_proxy {$AAKAARIO_BIND}:{$AAKAARIO_API_PORT} {
+			# Keep the tunnel's X-Forwarded-For as it arrived, so the API sees
+			# the same chain here as on api.<domain> (TRUSTED_PROXY_HOPS=1).
+			header_up X-Forwarded-For {http.request.header.X-Forwarded-For}
+			lb_try_duration 5s
+		}
+	}
+
+	handle {
+		root * {$AAKAARIO_DIST}
+		# Pages are re-checked on every load so a rebuild shows at once; the
+		# hashed /_next/static files stay cached.
+		@pages not path /_next/static/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}

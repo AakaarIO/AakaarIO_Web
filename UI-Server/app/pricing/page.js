@@ -124,16 +124,37 @@ export default function PricingPage() {
     return () => clearTimeout(t);
   }, [book]);
 
-  // A plan the book sells online (Starter, Pro, Max) always opens checkout,
+  // A plan the book sells online (Starter, Builder, Pro, Max) always opens checkout,
   // even before payments are switched on: the dialog then says so and offers
   // the request instead. Only Enterprise and Ecosystem are requested.
   const act = (p) => {
     const sellable = p.checkout?.available && !p.free;
     if (p.cta.action === 'signup') router.push(signedIn ? '/prompt-entry' : '/signup');
-    else if (sellable && !signedIn) router.push('/login?next=/pricing');
+    else if (sellable && !signedIn) router.push(`/login?next=${encodeURIComponent(`/pricing?select=${p.id}`)}`);
     else if (sellable) setBuying(p);
     else setInquiry(p);
   };
+  // /pricing?select=<plan> (from sign-up, or back from signing in): continue
+  // with that plan once the book is here. Paid plans open checkout; nothing
+  // is ever activated without a verified payment.
+  const [selected, setSelected] = useState(null);
+  useEffect(() => {
+    try {
+      const id = new URLSearchParams(window.location.search).get('select');
+      if (id) {
+        setSelected(id);
+        window.history.replaceState(null, '', '/pricing');
+      }
+    } catch {
+      /* no selection */
+    }
+  }, []);
+  useEffect(() => {
+    if (!selected || !book) return;
+    const p = plan(selected);
+    setSelected(null);
+    if (p && p.cta.action !== 'signup') act(p);
+  }, [selected, book]);
   // Data Belt → a quote, scoped from the workload; its pricing drivers are explained up front
   const configure = (a) => {
     const cfg = book.data_belt.find((d) => d.id === a.config);

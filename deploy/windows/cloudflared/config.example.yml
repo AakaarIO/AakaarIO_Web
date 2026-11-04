@@ -1,0 +1,19 @@
+# Cloudflare Tunnel for AakaarIO. Copy to %USERPROFILE%\.cloudflared\aakaario.yml
+# after `cloudflared tunnel create aakaario`, and put the tunnel's UUID below.
+# The credentials file is a secret: it stays in %USERPROFILE%\.cloudflared.
+#
+# Public hostnames on a Cloudflare tunnel need the zone on Cloudflare (full
+# setup) or Cloudflare's partial CNAME setup (Business plan). See README.md.
+tunnel: 00000000-0000-0000-0000-000000000000
+credentials-file: C:\Users\YOUR_USER\.cloudflared\00000000-0000-0000-0000-000000000000.json
+
+# No inbound ports are opened: cloudflared dials out to Cloudflare.
+ingress:
+  - hostname: api.aakaario.com
+    service: http://127.0.0.1:8000
+  - hostname: aakaario.com
+    service: http://127.0.0.1:8080
+  - hostname: www.aakaario.com
+    service: http://127.0.0.1:8080
+  # Anything else: refuse.
+  - service: http_status:404

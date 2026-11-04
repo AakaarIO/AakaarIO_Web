@@ -73,3 +73,6 @@ API-Server/artifacts/
 
 # Site Host runtime data: uploaded sources, built releases, logs (SITEHOST_DATA_DIR)
 API-Server/Database/deployments/
+
+# Windows self-hosting: the machine's own settings (deploy/windows/config.example.ps1)
+deploy/windows/config.ps1

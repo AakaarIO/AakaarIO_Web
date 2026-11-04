@@ -232,13 +232,16 @@ async def me(
     principal: CurrentPrincipal,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> PrincipalRead:
+    from shared.db.models.user import User
     from shared.db.models.workspace import Workspace
 
     workspace = await session.get(Workspace, principal.workspace_id)
+    user = await session.get(User, principal.user_id)
     return PrincipalRead(
         user_id=principal.user_id,
         workspace_id=principal.workspace_id,
         email=principal.email,
+        full_name=(user.full_name if user and user.workspace_id == principal.workspace_id else "") or "",
         permissions=sorted(principal.permissions),
         plan=workspace.plan if workspace else None,
         plan_expires_at=workspace.plan_expires_at if workspace else None,

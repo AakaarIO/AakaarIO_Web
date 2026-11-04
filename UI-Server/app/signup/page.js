@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
-import { AlertCircle, ArrowRight, Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, Layers, Lock, Mail, User } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
@@ -68,6 +68,10 @@ export default function SignUpPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [invalidFields, setInvalidFields] = useState([]);
   const [formData, setFormData] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
+  // The plan picked while signing up. Start is free; a paid plan goes on to
+  // checkout after the account exists, and is only active once paid for.
+  const [plans, setPlans] = useState([]);
+  const [planId, setPlanId] = useState('start');
 
   const stage = useRef(null);
   const settings = useUserSettings(); // /settings: sign-in mascots on/off
@@ -76,6 +80,20 @@ export default function SignUpPage() {
   // Remember ?next=… so signing up (email or Google) returns there.
   useEffect(() => {
     rememberNext();
+    // From a Pricing button: ?plan=<id>, or ?next=/pricing?select=<id>
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const wanted = q.get('plan') || new URL(q.get('next') || '/', window.location.origin).searchParams.get('select');
+      if (wanted) setPlanId(wanted);
+    } catch {
+      /* keep Start */
+    }
+    const api = (process.env.NEXT_PUBLIC_API_BASE_URL || '').replace(/\/$/, '');
+    fetch(`${api}/api/v1/app/pricing/book?currency=INR&interval=month`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      // what can be started from here: free, buy online, or talk to sales
+      .then((b) => setPlans((b.plans || []).filter((p) => p.cta?.action === 'signup' || p.buy_online || p.cta?.action === 'sales')))
+      .catch(() => setPlans([]));
   }, []);
 
   // "Continue with Google" — the same OAuth route as the login page; it
@@ -188,7 +206,8 @@ export default function SignUpPage() {
 
     // RegEx Patterns
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+    // any symbol counts (@ # $ ! - _ . …), the same rule as the server
+    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,128}$/;
 
     // Validate form inputs
     if (!formData.fullName) newInvalidFields.push('fullName');
@@ -199,6 +218,12 @@ export default function SignUpPage() {
 
     if (newInvalidFields.length > 0) {
       setInvalidFields(newInvalidFields);
+      // say what is wrong, not only which field
+      if (newInvalidFields.includes('fullName')) setError('Please enter your name.');
+      else if (newInvalidFields.includes('email')) setError('Please enter a valid email address.');
+      else if (newInvalidFields.includes('password')) setError('Your password needs 8+ characters with upper and lower case, a number and a symbol, and no spaces.');
+      else if (newInvalidFields.includes('confirmPassword')) setError('The two passwords don’t match.');
+      else setError('Please accept the Terms of Service and Privacy Policy.');
       const first = FIELDS.find((f) => newInvalidFields.includes(f));
       if (first) inputs[first].current?.focus();
       return;
@@ -237,7 +262,8 @@ export default function SignUpPage() {
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(takeNext('/editor'));
+      // Start: on to Build. A paid plan: its checkout (or the sales form) on Pricing.
+      router.push(planId && planId !== 'start' ? `/pricing?select=${encodeURIComponent(planId)}` : takeNext('/prompt-entry'));
     } catch (error) {
       setError(/fetch/i.test(error.message) ? 'We couldn’t reach the server. Check your connection and try again.' : error.message || 'An unexpected error occurred. Please try again.');
       stage.current?.react('error');
@@ -359,7 +385,7 @@ export default function SignUpPage() {
                 </div>
               )}
               <p id="signup-password-hint" className={styles.hint}>
-                At least 8 characters, with upper and lower case, a number and a symbol (@$!%*?&).
+                At least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _).
               </p>
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-confirm">
@@ -383,6 +409,28 @@ export default function SignUpPage() {
                   {showConfirmPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+
+              {plans.length > 1 && (
+                <>
+                  <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-plan">
+                    Plan
+                  </label>
+                  <div className={styles.field}>
+                    <Layers size={15} aria-hidden="true" />
+                    <select id="signup-plan" className={styles.select} value={planId} onChange={(e) => setPlanId(e.target.value)} aria-describedby="signup-plan-hint">
+                      {plans.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                          {p.cta?.action === 'signup' ? ' (free)' : p.cta?.action === 'sales' ? ' (talk to sales)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <p id="signup-plan-hint" className={styles.hint}>
+                    {planId === 'start' ? 'Free to start. You can upgrade any time on Pricing.' : 'Your account is created first, then you go to checkout. The plan starts once payment goes through.'}
+                  </p>
+                </>
+              )}
 
               <label className={styles.terms} data-invalid={bad('agreeToTerms')}>
                 <input

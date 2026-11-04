@@ -1,0 +1,73 @@
+# One address for the whole product:
+#
+#   /                  AakaarIO web app (static export, this image)
+#   /api/*             AakaarIO API (+ canvas WebSockets)
+#   /crm*              ORION web app (built with basePath /crm)
+#   /orion/crm/*       ORION CRM API         (prefix stripped)
+#   /orion/data/*      ORION Data Belt API   (prefix stripped)
+#   <site>.localhost   sites people host with Site Host (served by the API)
+#
+# Same origin everywhere: no CORS, and tokens never cross sites. With DOMAIN
+# set to a real hostname Caddy gets certificates by itself.
+{
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN::8088} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	# Hosted sites: <slug>.<SITES_DOMAIN> and <deploy>.<slug>.<SITES_DOMAIN>.
+	@sites host *.{$SITES_DOMAIN:localhost} *.*.{$SITES_DOMAIN:localhost}
+	handle @sites {
+		reverse_proxy aakaario-api:8000
+	}
+
+	# Metrics are scraped on the private network, never through the edge.
+	@metrics path /metrics /orion/*/metrics
+	handle @metrics {
+		respond "Not found" 404
+	}
+
+	# Deploy bundles are the largest bodies.
+	request_body {
+		max_size 30MB
+	}
+
+	handle /api/* {
+		reverse_proxy aakaario-api:8000 {
+			lb_try_duration 5s
+		}
+	}
+
+	handle_path /orion/crm/* {
+		reverse_proxy crm-api:8000
+	}
+	handle_path /orion/data/* {
+		reverse_proxy databelt-api:8001
+	}
+
+	handle /crm* {
+		reverse_proxy orion-web:3000
+	}
+
+	handle {
+		root * /srv/aakaario
+		# Pages are re-checked on every load so a rebuild shows at once; the
+		# hashed /_next/static files stay cached.
+		@pages not path /_next/static/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} {path}.html {path}/index.html /index.html
+		file_server
+	}
+}

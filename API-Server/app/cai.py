@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from slowapi.errors import RateLimitExceeded
-from sqlmodel import SQLModel
 
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -11,11 +10,12 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.models import engine
 import app.models.pipeline  # noqa: F401 - registers pipeline tables
 import app.models.canvas_room  # noqa: F401 - registers the CanvasRoom table
+import app.models.integration  # noqa: F401 - registers the integration outbox
 import app.sitehost.models  # noqa: F401 - registers the Site Host engine tables
 import app.maintenance.models  # noqa: F401 - registers the Maintenance IO tables
 import app.deployer.models  # noqa: F401 - additive deployment tables
 from app.core.config import (
-    SECRET_KEY, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
+    SECRET_KEY, IS_DEPLOYED, limiter, CORS_ORIGINS, TRUSTED_HOSTS,
     rate_limit_handler,
     database_file_path,
 )
@@ -35,19 +35,26 @@ from app.api.blueprint import blueprintAPI
 
 
 
-app: FastAPI = FastAPI(title="AI-Canvas")
+# Interactive docs and the schema map every route: development only.
+app: FastAPI = FastAPI(title="AI-Canvas",
+                       docs_url=None if IS_DEPLOYED else "/docs",
+                       redoc_url=None if IS_DEPLOYED else "/redoc",
+                       openapi_url=None if IS_DEPLOYED else "/openapi.json")
 
-# Initialize database — create the parent directory of the CONFIGURED path,
-# not a hardcoded './Database', so it works whatever DATABASE_URI points at
-# and whatever directory the server is started from.
+# Database schema: Alembic migrations (app/core/migrate.py). Outside production
+# start-up upgrades the database itself; production runs
+# `python -m app.core.migrate` once before the replicas start (DB_AUTO_MIGRATE=0).
 _db_path = database_file_path()
 if _db_path:
     makedirs(dirname(_db_path) or '.', exist_ok=True)
-SQLModel.metadata.create_all(engine)
-from app.models import migrate_user_columns
-migrate_user_columns(engine)
-from app.models.canvas_room import migrate_canvas_columns
-migrate_canvas_columns(engine)
+from app.core.migrate import auto_migrate_enabled, migrate as migrate_schema
+if auto_migrate_enabled():
+    migrate_schema(engine)
+# Ship outbox events to ORION from this process unless relays run on their own
+# (OUTBOX_RELAY=external: python -m app.workers.outbox_relay).
+from app.workers.outbox_relay import start_inline as start_outbox_relay
+start_outbox_relay()
+# Append-only triggers on the deployment audit table (idempotent).
 from app.deployer.migrate import migrate as migrate_deployer
 migrate_deployer(engine)
 # ACE (credit engine): its tables, the ledger's new columns, the append-only
@@ -60,7 +67,10 @@ from app.services.audit_service import install_immutability_trigger
 install_immutability_trigger()
 
 #Security-Middleware Setup
-app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
+# The session cookie only carries the Google OAuth state: short-lived, and
+# HTTPS-only once deployed. SameSite=lax still allows the OAuth redirect back.
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY, max_age=15 * 60,
+                   same_site="lax", https_only=IS_DEPLOYED)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS,
     allow_credentials=True, allow_methods=["*"], allow_headers=["*"],
     expose_headers=["X-ACE-Task-Id", "X-Credits-Charged", "X-Credits-Reserved"])

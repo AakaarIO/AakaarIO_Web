@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session, func, select
 
 from app.billing import checkout, pricebook as pb, service as billing
-from app.core.config import ORION_WEB_URL, limiter
+from app.core.config import ORION_INTERNAL_WEB_URL, ORION_WEB_URL, limiter
 from app.core.deps import CurrentUser
 from app.core import sso
 from app.maintenance.models import MaintProject
@@ -56,17 +56,18 @@ _reach: dict = {"url": None, "ok": False, "at": 0.0}
 
 
 def _crm_reachable() -> bool:
-    """Is the CRM web app answering at ORION_WEB_URL? Checked before sending
+    """Is the CRM web app answering at its internal or public URL? Checked before sending
     anyone there, so a stopped CRM reads as "offline", not a dead page.
     Cached for 15 seconds; a 1.5-second timeout keeps /status quick."""
+    url = ORION_INTERNAL_WEB_URL or ORION_WEB_URL
     now = time.monotonic()
-    if _reach["url"] == ORION_WEB_URL and now - _reach["at"] < 15:
+    if _reach["url"] == url and now - _reach["at"] < 15:
         return _reach["ok"]
     try:
-        ok = httpx.get(f"{ORION_WEB_URL}/sso", timeout=1.5, follow_redirects=True).status_code < 400
+        ok = httpx.get(f"{url}/sso", timeout=1.5, follow_redirects=True).status_code < 400
     except httpx.HTTPError:
         ok = False
-    _reach.update(url=ORION_WEB_URL, ok=ok, at=now)
+    _reach.update(url=url, ok=ok, at=now)
     return ok
 
 

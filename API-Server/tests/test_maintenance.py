@@ -1190,8 +1190,11 @@ class TestCrewWorkflow:
     def test_bolt_rejects_what_isnt_code_and_blocks_without_a_model(self, w, monkeypatch):
         from app.sitehost import domains as dns
 
+        from app.core import config as cfg
+
+        monkeypatch.setattr(cfg, "OPENROUTER_API_KEY", "")  # no model, whatever the developer's .env holds
         pid, _, inc = broken_pricing(w)
-        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()  # no model configured
+        t = w.post(f"/projects/{pid}/incidents/{inc['id']}/handoff").json()
         assert t["status"] == "BLOCKED" and "No AI model" in t["failure_reason"]
         monkeypatch.setattr(dns, "lookup", lambda name, typ: [])
         d = w.post(f"/projects/{pid}/components", {"kind": "dns", "config": {"records": ["A shop.example.com"]}}).json()

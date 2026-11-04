@@ -236,6 +236,21 @@
   font: inherit;
   font-size: 13px;
 }
+.field .select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.field .select option {
+  color: #111;
+}
 .field input::placeholder {
   color: var(--subtle);
 }

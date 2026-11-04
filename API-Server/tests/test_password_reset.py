@@ -17,6 +17,7 @@ import app.api.user as user_routes
 from app.api import userAPI
 from app.core import password_reset as pr
 from app.core.config import limiter, rate_limit_handler
+import app.models as app_models
 from app.models import get_session
 from app.models.user import PasswordReset
 
@@ -39,6 +40,7 @@ class World:
                 yield s
 
         app.dependency_overrides[get_session] = sessions
+        monkeypatch.setattr(app_models, "engine", self.engine)  # session tokens are checked against this database
         self.c = TestClient(app)
         self.mail = []
         self.mail_fails = False

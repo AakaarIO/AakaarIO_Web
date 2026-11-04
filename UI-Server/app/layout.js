@@ -1,6 +1,7 @@
 import './globals.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
 import NavSkeleton from '@/components/common/NavSkeleton';
+import SessionGuard from '@/components/common/SessionGuard';
 
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800' +
@@ -36,12 +37,16 @@ export default function RootLayout({ children }) {
         {/* One request for every family, found as soon as the HTML arrives (not
             chained behind globals.css). display=swap: text shows immediately. */}
         <link rel="stylesheet" href={FONTS_URL} />
+        {/* The brand palette shared with the CRM (/crm loads the same file). */}
+        <link rel="stylesheet" href="/brand/theme.css" />
       </head>
       <body suppressHydrationWarning>
         {/* the dotted-grid skeleton on every full load / reload, gone once the page is ready */}
         <BootSkeleton />
         {/* ...and while switching pages (not app/loading.js — see NavSkeleton) */}
         <NavSkeleton />
+        {/* a token the server no longer accepts → sign in again (not a stuck page) */}
+        <SessionGuard />
         {children}
       </body>
     </html>

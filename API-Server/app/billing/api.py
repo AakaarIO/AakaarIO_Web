@@ -172,6 +172,13 @@ def verify_payment(request: Request, body: VerifyIn, user: CurrentUser):
     return checkout.verify(_uid(user), body.order_id, body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature)
 
 
+@pricingAPI.post("/checkout/reconcile")
+@limiter.limit("20/minute")
+def reconcile_payments(request: Request, user: CurrentUser):
+    """Apply any payment Razorpay took for an order we still show as open."""
+    return {"settled": checkout.reconcile(_uid(user))}
+
+
 WEBHOOK_MAX_BYTES = 256_000  # Razorpay events are a few KB
 
 
@@ -231,17 +238,7 @@ def install(app: FastAPI) -> None:
     async def _billing_error(request: Request, exc: service.BillingError):
         return JSONResponse({"error": {"code": exc.code, "message": exc.message}}, status_code=exc.status)
 
-    app.include_router(pricingAPI)
-    try:
-        from sqlmodel import SQLModel
-
-        from app.models import engine
-
-        SQLModel.metadata.create_all(engine)  # billing_* / pricing_inquiries on existing databases
-    except Exception:  # noqa: BLE001 — billing tables must never stop the API from starting
-        import logging
-
-        logging.getLogger("aakaario.billing").exception("billing tables not created")
+    app.include_router(pricingAPI)  # billing_* tables come from the migrations (app/core/migrate.py)
 
 
 _ = Optional

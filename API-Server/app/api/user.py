@@ -10,6 +10,7 @@ from app.core.deps import CurrentUser, require_self
 from app.core.email import send_email
 from app.core import google_oauth
 from app.core import password_reset
+from app.services import events
 from pydantic import BaseModel, Field
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
@@ -56,6 +57,10 @@ BAD_OTP = "That code isn't valid. Check it, or request a new code."
 @userAPI.post('/auth/signup')
 @limiter.limit("5/minute")
 def signup(request: Request, data: Annotated[userSignUp, Form()], session: SessionDep):
+    try:
+        password_reset.check_policy(data.password)  # the same rule as reset and change
+    except password_reset.PasswordError as e:
+        return _pw_error(e)
     user: User = User(
         uid=uuid4(),
         fullname=data.fullname,
@@ -63,6 +68,7 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
         twoFA_secret=random_base32(),
         password=secure_password.hash(data.password),
     )
+    events.user_registered(session, user.uid, email=user.email, fullname=user.fullname)  # commits with the user
     stats, msg = register_user(user, session)
     if stats==200:
         token: str = generate_token(
@@ -96,6 +102,8 @@ def login(request: Request, data: Annotated[userLogin, Form()], session: Session
         if not verify2FAcode(str(user.uid), data.totp.strip(), session):
             return JSONResponse(status_code=401, content={"code": "TOTP_INVALID", "statusText": "That code isn't right"})
 
+    events.user_active(session, user.uid)  # at most once a day, for ORION's health score
+    session.commit()
     token: str = generate_token(
         {
             "uid": str(user.uid), 
@@ -161,6 +169,7 @@ async def google_callback(request: Request, session: SessionDep, code: str | Non
             password=secure_password.hash(token_urlsafe(32)),
             email_verified=True,
         )
+        events.user_registered(session, user.uid, email=user.email, fullname=user.fullname, via="google")
         stats, _msg = register_user(user, session)
         if stats != 200:
             return back('google_account')
@@ -316,6 +325,7 @@ def verify_otp(request: Request, email: EmailStr, code: str, session: SessionDep
     user.email_verified = True
 
     session.add(user)
+    events.email_verified(session, user.uid)
     session.commit()
 
     return JSONResponse(status_code=200, content={"message": "OTP verified successfully"})

@@ -139,6 +139,8 @@ def test_deployed_server_refuses_a_weak_secret_key(secret):
     assert r.returncode != 0 and "SECRET_KEY" in r.stderr
 
 
+@pytest.mark.skipif("ENVIRONMENT=" in (ROOT / ".env").read_text(errors="ignore") if (ROOT / ".env").exists() else False,
+                    reason="this checkout's .env sets ENVIRONMENT, so 'unset' can't be observed here")
 def test_unset_environment_means_production():
     r = _boot({"SECRET_KEY": "SERVER-SECRET-KEY"})
     assert r.returncode != 0 and "refusing to start in production" in r.stderr
