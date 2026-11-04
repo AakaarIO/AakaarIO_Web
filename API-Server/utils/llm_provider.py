@@ -151,6 +151,9 @@ class LLMProviderInterface:
                 ace_adapters.report_openrouter(self.model, "blueprint", (system_instruction or "") + prompt, response=res, started_at=started)
                 if res.status_code in (401, 403):
                     raise Exception(f"OpenRouter rejected the key (HTTP {res.status_code}) — check OPENROUTER_API_KEY")
+                # A daily limit cannot recover in seconds: stop, don't retry (same as Gemini above).
+                if res.status_code == 429 and any(w in res.text.lower() for w in ("per-day", "per day", "perday")):
+                    raise Exception(f"[LLMProvider] Daily AI quota used up, try again later: OpenRouter HTTP 429: {res.text[:200]}")
                 if res.status_code >= 400:
                     raise Exception(f"OpenRouter HTTP {res.status_code}: {res.text[:200]}")
                 text = (res.json()["choices"][0]["message"].get("content") or "").strip()
@@ -162,12 +165,14 @@ class LLMProviderInterface:
                 last = e
             except Exception as e:  # noqa: BLE001 — classified above, retried below
                 last = e
-                if "rejected the key" in str(e):
+                if "rejected the key" in str(e) or "Daily AI quota used up" in str(e):
                     break
             if attempt < MAX_RETRIES - 1:
                 wait = RETRY_DELAY * (attempt + 1)
                 log.warning("[LLMProvider] OpenRouter attempt %s failed: %s. Waiting %ss…", attempt + 1, last, wait)
                 await asyncio.sleep(wait)
+        if last is not None and "Daily AI quota used up" in str(last):
+            raise last
         raise Exception(f"[LLMProvider] All {MAX_RETRIES} attempts failed: {last}")
 
     def _clean_json(self, text: str) -> str:
