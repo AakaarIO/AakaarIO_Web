@@ -24,6 +24,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 from typing import Optional
 
@@ -52,8 +53,8 @@ def _same(a: str, b: str) -> bool:
 
 def bundle(component: str, app_name: str) -> dict:
     """The Frontend agent's component as a static site the Deployer can serve."""
-    title = re.sub(r"[<>&\"]", "", app_name or "App")[:80]
-    html = f"""<!doctype html>
+    title = html.escape(app_name or "App")[:80]
+    html_content = f"""<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -72,7 +73,7 @@ def bundle(component: str, app_name: str) -> dict:
 """
     app = ("const { useState, useEffect, useMemo, useRef, useCallback, useReducer } = React;\n\n"
            f"{component.strip()}\n\nReactDOM.createRoot(document.getElementById('root')).render(<GeneratedComponent />);\n")
-    return {"index.html": html, "app.jsx": app}
+    return {"index.html": html_content, "app.jsx": app}
 
 
 def _check(key, label, status, detail="", responsible=None, severity="BLOCKING", fix=""):
