@@ -18,7 +18,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import limiter
 from app.core.deps import CurrentUser
@@ -50,6 +50,14 @@ class DiscoveryIn(BaseModel):
     """Blueprint.io's discovery output (UI: prompt-entry spec.js → specText)."""
     spec_text: str = Field(min_length=1, max_length=8000)
     assumptions: list[str] = Field(default_factory=list, max_length=40)
+
+    @field_validator("assumptions")
+    @classmethod
+    def _assumption_length(cls, items: list[str]) -> list[str]:
+        # The list is capped at 40; each line is capped too so the total stays small.
+        if any(len(item) > 500 for item in items):
+            raise ValueError("each assumption must be 500 characters or fewer")
+        return items
     approved: bool = False
     answered: int = Field(0, ge=0, le=100)
 
