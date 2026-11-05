@@ -1,4 +1,4 @@
-from fastapi import Request, Form, HTTPException
+from fastapi import Request, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.core.jwt_utilities import (
@@ -11,7 +11,7 @@ from app.core.email import send_email
 from app.core import google_oauth
 from app.core import password_reset
 from app.services import events
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from app.core.auth import (
     get_2FA_uri, get_qrcode,
     verify2FAcode
@@ -30,7 +30,8 @@ from app.models import (
 from . import userAPI
 
 from uuid import uuid4
-from typing import Annotated
+from typing import TypeVar
+from json import JSONDecodeError
 import hmac
 from datetime import datetime, timedelta
 from secrets import randbelow, token_urlsafe
@@ -53,10 +54,41 @@ OTP_SENT = {"message": "If that email has an account, a code is on its way."}
 # it still tells a real user how to recover.
 BAD_OTP = "That code isn't valid. Check it, or request a new code."
 
+AuthForm = TypeVar("AuthForm", bound=BaseModel)
+
+
+async def _read_auth_data(request: Request, schema: type[AuthForm], *, message: str) -> AuthForm:
+    """Accept browser form posts and conventional JSON API requests safely.
+
+    FastAPI's default form validation error includes the received request body.
+    Authentication requests can contain a password, so return a compact error
+    with only the invalid field names instead.
+    """
+    try:
+        if "application/json" in request.headers.get("content-type", "").lower():
+            payload = await request.json()
+        else:
+            payload = dict(await request.form())
+    except (JSONDecodeError, UnicodeDecodeError, ValueError):
+        raise HTTPException(status_code=422, detail={"message": message, "fields": []})
+
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail={"message": message, "fields": []})
+
+    try:
+        return schema.model_validate(payload)
+    except ValidationError as exc:
+        fields = sorted({str(error["loc"][-1]) for error in exc.errors() if error.get("loc")})
+        raise HTTPException(status_code=422, detail={"message": message, "fields": fields})
+
 
 @userAPI.post('/auth/signup')
 @limiter.limit("5/minute")
-def signup(request: Request, data: Annotated[userSignUp, Form()], session: SessionDep):
+async def signup(request: Request, session: SessionDep):
+    data = await _read_auth_data(
+        request, userSignUp,
+        message="Provide a full name, a valid email address, and a password.",
+    )
     try:
         password_reset.check_policy(data.password)  # the same rule as reset and change
     except password_reset.PasswordError as e:
@@ -86,7 +118,11 @@ def signup(request: Request, data: Annotated[userSignUp, Form()], session: Sessi
 
 @userAPI.post('/auth/login')
 @limiter.limit("5/minute")
-def login(request: Request, data: Annotated[userLogin, Form()], session: SessionDep):
+async def login(request: Request, session: SessionDep):
+    data = await _read_auth_data(
+        request, userLogin,
+        message="Provide a valid email address and password.",
+    )
     user: User|None = get_user(data.email, session)
     if user is None:
         secure_password.verify(data.password, _DUMMY_HASH)
