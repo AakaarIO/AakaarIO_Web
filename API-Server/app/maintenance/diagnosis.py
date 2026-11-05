@@ -287,7 +287,7 @@ async def ai(incident: dict, checks: list[dict]) -> dict:
     }
     payload = {
         "model": ARIX_MODEL, "temperature": 0.2, "max_tokens": 900, "reasoning": {"enabled": False},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "<evidence>\n" + json.dumps(evidence, default=str)[:12000] + "\n</evidence>"}],
+        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "<evidence>\n" + json.dumps(evidence, default=str).replace("<", "\\u003c")[:12000] + "\n</evidence>"}],
     }
     try:
         async with httpx.AsyncClient(timeout=60) as c:
