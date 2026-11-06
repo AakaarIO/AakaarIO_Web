@@ -202,15 +202,40 @@ def parse_robots(text: str) -> dict:
     return {"rules": rules, "sitemaps": sitemaps, "blocks_all": blocks_all}
 
 
+MAX_ROBOTS_RULE = 1000  # longer rules are ignored
+
+
+def _glob(pattern: str, text: str) -> bool:
+    """Whole-text match where `*` means any characters. Linear-ish and never backtracks
+    exponentially (a regex built from a site's robots.txt could hang the worker)."""
+    p = t = 0
+    star, mark = -1, 0
+    while t < len(text):
+        if p < len(pattern) and pattern[p] == "*":
+            star, mark = p, t
+            p += 1
+        elif p < len(pattern) and pattern[p] == text[t]:
+            p += 1
+            t += 1
+        elif star != -1:
+            p = star + 1
+            mark += 1
+            t = mark
+        else:
+            return False
+    while p < len(pattern) and pattern[p] == "*":
+        p += 1
+    return p == len(pattern)
+
+
 def robots_allows(rules: list, path: str) -> bool:
     best, allowed = -1, True
     for allow, prefix in rules:
-        if not prefix:
+        if not prefix or len(prefix) > MAX_ROBOTS_RULE:
             continue
-        pat = re.escape(prefix).replace(r"\*", ".*")
-        if pat.endswith(r"\$"):
-            pat = pat[:-2] + "$"
-        if re.match(pat, path) and len(prefix) > best:
+        # a rule matches the start of the path; a trailing `$` means "ends here"
+        pat = prefix[:-1] if prefix.endswith("$") else prefix + "*"
+        if _glob(pat, path) and len(prefix) > best:
             best, allowed = len(prefix), allow
     return allowed
 
