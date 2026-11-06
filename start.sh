@@ -2,10 +2,20 @@
 # Start AakaarIO + ORION with Docker and wait until the site answers.
 #   ./start.sh            start (the first run also creates secrets and wiring)
 #   ./start.sh --build    rebuild the images after code changes, then start
+#   --no-gateway          leave the public gateway off and wait for the API instead
+#                         (a server before DNS points at it: see deploy/ec2)
 # Settings and secrets: ./.env (created here, never committed).
 set -euo pipefail
 cd "$(dirname "$0")"
 ENV_FILE=.env
+build=; no_gateway=
+for arg in "$@"; do
+  case "$arg" in
+    --build) build=1 ;;
+    --no-gateway) no_gateway=1 ;;
+    *) echo "Unknown option: $arg" >&2; exit 1 ;;
+  esac
+done
 
 if ! docker info >/dev/null 2>&1; then
   echo "Docker isn't running. Start it (e.g. 'sudo systemctl start docker') and run ./start.sh again." >&2
@@ -31,6 +41,7 @@ need AAKAARIO_SECRET_KEY "$(openssl rand -hex 48)"
 need ORION_JWT_SECRET "$(openssl rand -hex 48)"
 need ORION_VAULT_MASTER_KEY "$(openssl rand -base64 32)"
 need METRICS_TOKEN "$(openssl rand -hex 32)"
+need ORION_S3_SECRET_KEY "$(openssl rand -hex 24)"
 need ORION_ADMIN_EMAIL "admin@aakaario.test"
 need ORION_ADMIN_PASSWORD "$(openssl rand -hex 12)"
 if [ -z "$(get AAKAARIO_SSO_PRIVATE_KEY)" ]; then
@@ -52,7 +63,7 @@ if [ -n "$first_run" ] && [ -f API-Server/.env ]; then
     echo "Skipped the live Razorpay key: local Docker runs in test mode." ;; esac
 fi
 
-if [ -n "$first_run" ] || [ "${1:-}" = "--build" ]; then
+if [ -n "$first_run" ] || [ -n "$build" ]; then
   echo "Building images (the first time takes a few minutes)…"
   docker compose build
 fi
@@ -69,6 +80,23 @@ if [ -z "$(get ORION_INGEST_API_KEY)" ]; then
     [ -n "$v" ] && put "$k" "$v"
   done
   [ -n "$(get ORION_INGEST_API_KEY)" ] || { echo "Wiring ORION failed:" >&2; printf '%s\n' "$out" >&2; exit 1; }
+fi
+
+if [ -n "$no_gateway" ]; then
+  docker compose up -d --scale gateway=0
+  printf "Waiting for the API "
+  for _ in $(seq 1 90); do
+    if docker compose exec -T aakaario-api /app/.venv/bin/python -c \
+      "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/status', timeout=4)" >/dev/null 2>&1; then
+      echo " up"
+      exit 0
+    fi
+    printf "."
+    sleep 2
+  done
+  echo
+  echo "Not up after 3 minutes. See: docker compose logs aakaario-api" >&2
+  exit 1
 fi
 
 docker compose up -d

@@ -13,6 +13,7 @@ x-orion-env: &orion-env
   ORION_REDIS_URL: redis://redis:6379/0
   ORION_JWT_SECRET: ${ORION_JWT_SECRET:?run ./start.sh}
   ORION_VAULT_MASTER_KEY: ${ORION_VAULT_MASTER_KEY:?run ./start.sh}
+  ORION_S3_SECRET_KEY: ${ORION_S3_SECRET_KEY:-orion_local_secret}  # production refuses the dev default
   ORION_LAKEHOUSE_BASE_URI: /app/data/lakehouse
   ORION_STREAMING_BASE_URI: /app/data/streaming
   ORION_AAKAARIO_SSO_PUBLIC_KEY: ${ORION_AAKAARIO_SSO_PUBLIC_KEY:-}
