@@ -3,43 +3,64 @@
 // and Deployer.io, which publishes the index.html.
 //
 // tokensCss: the colour-variable CSS (variablesCss(...)) to inline, or ''.
+//
+// Security: everything that comes from the canvas (text, class names, style
+// values, image sources, sizes) is untrusted, because collaborators and the AI
+// can write it, and Deployer.io publishes the result as a live site. Each value
+// is escaped for the place it is written into.
 
-import { elementInlineStyle, cssText, jsxStyleEntries } from './elementStyle';
+import { elementInlineStyle, cssText, jsxStyleEntries, escapeText } from './elementStyle';
+
+// Only http(s) links and base64 images may be used as an image source.
+const SAFE_SRC = /^(https?:\/\/[^\s"'<>`]+|data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+)$/i;
+export const safeSrc = (v) => (SAFE_SRC.test(String(v ?? '').trim()) ? String(v).trim() : '');
+
+// Sizes and positions must be numbers; anything else becomes 0.
+const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
+// Tailwind classes: a class list is only letters, digits and a few symbols
+// (e.g. w-[10px], bg-white/5, hover:bg-blue-700). Everything else is removed.
+const cleanClasses = (v) => String(v ?? '').replace(/[^\w\s:/.\[\]#%,()!@*&>+~=-]/g, '').replace(/\s+/g, ' ').trim();
 
 export function generateExportFiles(elements, tokensCss = '') {
     const container = elements.find(el => el.type === 'container') || { x: 0, y: 0, width: 800, height: 600 };
     const children = elements.filter(el => el.id !== container.id && el.type !== 'connector' && !el.hidden);
+    const containerClasses = cleanClasses(container.style);
+
+    const classesOf = (el) => [
+      'absolute',
+      el.type === 'button' ? 'bg-blue-600 text-white rounded-xl font-medium transition-all hover:bg-blue-700 active:scale-95' : '',
+      el.type === 'input' ? 'px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 flex items-center' : '',
+      cleanClasses(el.style)
+    ].filter(Boolean).join(' ');
 
     const getElementJSX = (el) => {
-      const relX = el.x - container.x;
-      const relY = el.y - container.y;
-      const classes = [
-        'absolute',
-        el.type === 'button' ? 'bg-blue-600 text-white rounded-xl font-medium transition-all hover:bg-blue-700 active:scale-95' : '',
-        el.type === 'input' ? 'px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 flex items-center' : '',
-        el.style
-      ].filter(Boolean).join(' ');
-
-      const inlineStyle = `style={{ ${[...jsxStyleEntries(elementInlineStyle(el)), `left: '${relX}px', top: '${relY}px', width: '${el.width}px', height: '${el.height}px'`].join(', ')} }}`;
+      const relX = num(el.x) - num(container.x);
+      const relY = num(el.y) - num(container.y);
+      const classes = classesOf(el);
+      // className is written as a JSON string literal: quotes and backslashes can't end it early.
+      const cls = (extra = '') => `className={${JSON.stringify(`${classes}${extra}`)}}`;
+      const inlineStyle = `style={{ ${[...jsxStyleEntries(elementInlineStyle(el)), `left: ${relX}, top: ${relY}, width: ${num(el.width)}, height: ${num(el.height)}`].join(', ')} }}`;
+      const text = escapeText(el.content);
 
       switch (el.type) {
         case 'logo':
-          return `      <div ${inlineStyle} className="${classes} flex items-center gap-2 font-bold">
+          return `      <div ${inlineStyle} ${cls(' flex items-center gap-2 font-bold')}>
         <div className="flex items-center justify-center w-8 h-8 text-white bg-blue-500 rounded-lg">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-5 h-5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
         </div>
-        <span>${el.content}</span>
+        <span>${text}</span>
       </div>`;
         case 'text':
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} ${cls()}>${text}</div>`;
         case 'button':
-          return `      <button ${inlineStyle} className="${classes}">${el.content}</button>`;
+          return `      <button ${inlineStyle} ${cls()}>${text}</button>`;
         case 'input':
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} ${cls()}>${text}</div>`;
         case 'image':
-          return `      <img ${inlineStyle} className="${classes}" src="${el.content}" alt="" />`;
+          return `      <img ${inlineStyle} ${cls()} src={${JSON.stringify(safeSrc(el.content))}} alt="" />`;
         default:
-          return `      <div ${inlineStyle} className="${classes}">${el.content}</div>`;
+          return `      <div ${inlineStyle} ${cls()}>${text}</div>`;
       }
     };
 
@@ -52,7 +73,7 @@ import React from 'react';
  */
 const GeneratedComponent = () => {
   return (
-    <div className="relative overflow-hidden ${container.style}" style={{ width: '${container.width}px', height: '${container.height}px' }}>
+    <div className={${JSON.stringify(`relative overflow-hidden ${containerClasses}`.trim())}} style={{ width: ${num(container.width)}, height: ${num(container.height)} }}>
 ${children.map(el => getElementJSX(el)).join('\n')}
     </div>
   );
@@ -60,6 +81,9 @@ ${children.map(el => getElementJSX(el)).join('\n')}
 
 export default GeneratedComponent;
 `.trim();
+
+    // Colour variables go inside <style>: nothing may close it early.
+    const safeTokens = String(tokensCss || '').replace(/</g, '\\3c ');
 
     const htmlTemplate = `<!DOCTYPE html>
 <html lang="en">
@@ -69,26 +93,22 @@ export default GeneratedComponent;
     <title>AI Canvas Export</title>
     <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
     <style>
-        ${tokensCss}
+        ${safeTokens}
         body { margin: 0; background: #030712; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: sans-serif; }
     </style>
 </head>
 <body>
-    <div class="relative overflow-hidden ${container.style}" style="width: ${container.width}px; height: ${container.height}px; background: #030712; color: white;">
+    <div class="relative overflow-hidden ${escapeText(containerClasses)}" style="width: ${num(container.width)}px; height: ${num(container.height)}px; background: #030712; color: white;">
 ${children.map(el => {
-  const relX = el.x - container.x;
-  const relY = el.y - container.y;
-  const classes = [
-    'absolute',
-    el.type === 'button' ? 'bg-blue-600 text-white rounded-xl font-medium transition-all hover:bg-blue-700 active:scale-95' : '',
-    el.type === 'input' ? 'px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 flex items-center' : '',
-    el.style
-  ].filter(Boolean).join(' ');
-  const style = `${cssText(elementInlineStyle(el))} left: ${relX}px; top: ${relY}px; width: ${el.width}px; height: ${el.height}px;`.trim();
-  if (el.type === 'image') return `        <img class="${classes}" style="${style}" src="${el.content}" alt="" />`;
-  
-  if (el.type === 'button') return `        <button class="${classes}" style="${style}">${el.content}</button>`;
-  return `        <div class="${classes}" style="${style}">${el.content}</div>`;
+  const relX = num(el.x) - num(container.x);
+  const relY = num(el.y) - num(container.y);
+  const classes = escapeText(classesOf(el));
+  const style = `${cssText(elementInlineStyle(el))} left: ${relX}px; top: ${relY}px; width: ${num(el.width)}px; height: ${num(el.height)}px;`.trim();
+  const text = escapeText(el.content);
+  if (el.type === 'image') return `        <img class="${classes}" style="${style}" src="${escapeText(safeSrc(el.content))}" alt="" />`;
+
+  if (el.type === 'button') return `        <button class="${classes}" style="${style}">${text}</button>`;
+  return `        <div class="${classes}" style="${style}">${text}</div>`;
 }).join('\n')}
     </div>
 </body>

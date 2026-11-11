@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from html.parser import HTMLParser
 from typing import Optional
@@ -45,6 +46,20 @@ import httpx
 from app.maintenance import crew_tools, tasks
 from app.maintenance.models import MaintIncident, MaintProject, MaintTask, iso, utcnow
 from app.maintenance.service import MaintError, log_activity, session
+
+
+def _tag_json(obj) -> str:
+    """JSON for use inside a prompt tag: `<` is written as \\u003c, so a stored value can't
+    contain a closing tag. It is still valid JSON and reads the same."""
+    return json.dumps(obj).replace("<", "\\u003c")
+
+
+def _file_block(path: str, content: str) -> str:
+    """One <file> block for the prompt. A file that contains a closing </file> tag (or a
+    path with a quote) must not be able to end the block and start fake instructions."""
+    safe_path = str(path).replace('"', "").replace("<", "").replace(">", "")
+    safe_content = re.sub(r"</(\s*)file", r"<\\/\1file", str(content), flags=re.IGNORECASE)
+    return f'<file path="{safe_path}">\n{safe_content}\n</file>\n'
 
 NOT_CODE = {
     "dns:": "a DNS record — it's changed at your DNS provider, not in the app's code",
@@ -306,9 +321,9 @@ def propose(t: MaintTask, review: dict) -> dict:
     ctx = _context_files(t, files)
     listing = "\n".join(f"{p} ({len(b)} bytes)" for p, b in sorted(files.items())[:300])
     prompt = (
-        f"<handoff>{json.dumps({k: t.handoff.get(k) for k in ('summary', 'severity', 'facts', 'likely_causes', 'unknowns', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
+        f"<handoff>{_tag_json({k: t.handoff.get(k) for k in ('summary', 'severity', 'facts', 'likely_causes', 'unknowns', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
         f"Files in the live release:\n{listing}\n"
-        + "".join(f'<file path="{p}">\n{c}\n</file>\n' for p, c in ctx.items())
+        + "".join(_file_block(p, c) for p, c in ctx.items())
         + 'Propose how to fix it. JSON: {"summary": str, "steps": [str] (max 6), "files": [paths to change or create], "risks": [str]}'
     )
     data = _json(_llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], 1500))
@@ -392,10 +407,10 @@ def _attempt(t: MaintTask) -> MaintTask:
     ctx = _context_files(t, live, t.approach.get("files"))
     previous = [{"attempt": a["n"], "summary": a.get("summary"), "failed_checks": [c for c in a.get("checks", []) if c["status"] != "passed"]} for a in t.attempts]
     prompt = (
-        f"<handoff>{json.dumps({k: t.handoff.get(k) for k in ('summary', 'facts', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
+        f"<handoff>{_tag_json({k: t.handoff.get(k) for k in ('summary', 'facts', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
         f"Approved approach: {json.dumps({k: t.approach.get(k) for k in ('summary', 'steps', 'files')})}\n"
         + (f"Previous attempts FAILED these checks — change your approach to fix them, don't repeat it: {json.dumps(previous)}\n" if previous else "")
-        + "".join(f'<file path="{p}">\n{c}\n</file>\n' for p, c in ctx.items())
+        + "".join(_file_block(p, c) for p, c in ctx.items())
         + 'Implement it. JSON: {"summary": str, "files": [{"path": str, "content": str (the COMPLETE new file)}]} — at most 10 files, only text files.'
     )
     data = _json(_llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], 12000))

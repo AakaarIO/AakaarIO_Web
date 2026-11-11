@@ -2,6 +2,24 @@ import re
 from typing import List, Dict
 
 
+_SAFE_NAME = re.compile(r'^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$')
+
+
+def _safe_filename(name: str):
+    """Return the name if it is a plain relative path, else None.
+
+    The model writes these names, and they end up as file names inside a downloaded zip
+    and in the file list on screen. So no absolute paths, no `..`, no backslashes and
+    no odd characters.
+    """
+    name = name.strip()
+    if len(name) > 200 or not _SAFE_NAME.match(name):
+        return None
+    if any(part in ('.', '..') for part in name.split('/')):
+        return None
+    return name
+
+
 def parse_backend_files(gemini_response: str) -> List[Dict[str, str]]:
     """
     Splits Gemini response into a list of {filename, code} dicts.
@@ -30,7 +48,10 @@ def parse_backend_files(gemini_response: str) -> List[Dict[str, str]]:
         if not filename_match:
             continue
 
-        filename = filename_match.group(1).strip()
+        filename = _safe_filename(filename_match.group(1))
+        if not filename:
+            print("  [Parser] Skipped a file with an unsafe name")
+            continue
 
         # Strip markdown code fences (```typescript, ```ts, ```)
         code = re.sub(r'```(typescript|ts|prisma|json|)\n?', '', block)

@@ -28,19 +28,31 @@ export function textAlignOf(el) {
 const kebab = (k) => k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 const unitless = new Set(['opacity', 'fontWeight', 'lineHeight', 'zIndex', 'flex']);
 
-// For HTML export: { fontSize: 24 } → "font-size: 24px;"
+// Escape text that is going into exported HTML or JSX, in an attribute or
+// between tags: & < > " ' and { } (braces start code in JSX).
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '{': '&#123;', '}': '&#125;' };
+export const escapeText = (v) => String(v ?? '').replace(/[&<>"'{}]/g, (c) => ESCAPES[c]);
+
+// A style property name must look like fontSize / font-size. Anything else
+// (quotes, colons, spaces…) could break out of the style, so it is dropped.
+const SAFE_PROP = /^[a-zA-Z][a-zA-Z-]*$/;
+const usable = ([k, v]) => v !== undefined && v !== null && v !== '' && SAFE_PROP.test(k);
+
+// For HTML export: { fontSize: 24 } → "font-size: 24px;". Values are escaped
+// because the result is written inside style="…".
 export function cssText(style) {
   return Object.entries(style || {})
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${kebab(k)}: ${typeof v === 'number' && !unitless.has(k) ? `${v}px` : v};`)
+    .filter(usable)
+    .map(([k, v]) => `${kebab(k)}: ${escapeText(typeof v === 'number' && !unitless.has(k) ? `${v}px` : v)};`)
     .join(' ');
 }
 
-// For JSX export: { fontSize: 24 } → "fontSize: 24, …"
+// For JSX export: { fontSize: 24 } → "fontSize: 24, …". Text values are written
+// with JSON.stringify, which also escapes backslashes and line breaks.
 export function jsxStyleEntries(style) {
   return Object.entries(style || {})
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${k}: ${typeof v === 'number' ? v : `'${String(v).replace(/'/g, "\\'")}'`}`);
+    .filter(usable)
+    .map(([k, v]) => `${k}: ${typeof v === 'number' && Number.isFinite(v) ? v : JSON.stringify(String(v))}`);
 }
 
 // What the AI is sent as context: image data would be megabytes of noise.

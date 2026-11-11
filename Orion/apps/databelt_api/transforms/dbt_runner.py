@@ -39,6 +39,7 @@ def _build_command(*, project_dir: str, select: str, target: str = "orion") -> l
 
 
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}")
+_DBT_TIMEOUT_SECONDS = 1800  # 30 minutes
 _SELECT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+:*@ -]{0,199}")
 
 
@@ -94,7 +95,12 @@ class DbtTransformRunner(TransformRunner):
 
         command = _build_command(project_dir=str(project), select=str(select))
         try:
-            completed = subprocess.run(command, capture_output=True, text=True, check=False)
+            # A stuck dbt run must not hold a worker forever.
+            completed = subprocess.run(
+                command, capture_output=True, text=True, check=False, timeout=_DBT_TIMEOUT_SECONDS
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise TransformError(f"dbt run took longer than {_DBT_TIMEOUT_SECONDS} seconds and was stopped") from exc
         except OSError as exc:
             raise TransformError(f"failed to invoke dbt: {exc}") from exc
 
