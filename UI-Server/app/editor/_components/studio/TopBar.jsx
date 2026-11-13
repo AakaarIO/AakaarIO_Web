@@ -38,6 +38,7 @@ import CreditsPill from '@/components/credits/CreditsPill';
 import pill from '@/components/credits/CreditsPill.module.css';
 import { useEditorActions } from './actions';
 import { FRAMES } from '../../_lib/insert';
+import { homeHref } from '@/lib/homeHref';
 
 const barButton =
   'inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-[13.5px] font-medium text-[var(--s-text)] hover:bg-[var(--s-hover)] transition-colors shrink-0 whitespace-nowrap disabled:opacity-40 disabled:hover:bg-transparent';
@@ -110,7 +111,7 @@ export function TopBar() {
         className={cx('flex items-center justify-center w-9 h-9 mr-1 rounded-full shrink-0 hover:bg-[var(--s-hover)]', styles.brandMark)}
         title="AakaarIO home"
         aria-label="AakaarIO home"
-        onClick={() => a.router.push('/')}
+        onClick={() => a.router.push(homeHref())}
       >
         <span className="text-[26px] leading-none flex">
           <LogoMark />

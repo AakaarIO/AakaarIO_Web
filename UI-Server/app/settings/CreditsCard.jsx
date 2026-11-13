@@ -178,6 +178,11 @@ export default function CreditsCard({ signedIn }) {
 
   return (
     <>
+      <Line icon={Coins} title="Need more credits?" desc="Buy extra credits or change your plan on the pricing page.">
+        <Link href="/pricing" className={s.btn} data-cursor="Pricing">
+          View pricing
+        </Link>
+      </Line>
       <div className={c.tiles}>
         <div className={c.tile}>
           <span>Available</span>
@@ -263,11 +268,6 @@ export default function CreditsCard({ signedIn }) {
       ) : (
         <p className={c.empty}>No transactions yet.</p>
       )}
-      <Line icon={Receipt} title="Need more credits?" desc="Plans add credits every month. Top-ups open once their pricing is approved.">
-        <Link href="/pricing" className={s.btn}>
-          Plans
-        </Link>
-      </Line>
     </>
   );
 }

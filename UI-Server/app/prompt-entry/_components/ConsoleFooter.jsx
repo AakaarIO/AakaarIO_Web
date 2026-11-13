@@ -7,6 +7,7 @@
  */
 
 import Link from 'next/link';
+import { useHomeHref } from '@/lib/homeHref';
 import { Github, Linkedin, Twitter } from 'lucide-react';
 import BrandWordmark from './BrandWordmark';
 import styles from '../prompt-entry.module.css';
@@ -18,11 +19,12 @@ const SOCIALS = [
 ];
 
 export default function ConsoleFooter() {
+  const home = useHomeHref();
   const year = new Date().getFullYear();
   return (
     <footer className={styles.footer}>
       <div className={styles.footerBottom}>
-        <Link href="/" className={styles.brand} aria-label="Aakaar.io home">
+        <Link href={home} className={styles.brand} aria-label="Aakaar.io home">
           <BrandWordmark />
         </Link>
         <p style={{ margin: 0 }}>© {year} Aakaar.io. All rights reserved.</p>
