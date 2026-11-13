@@ -121,6 +121,14 @@ function derivePages(type, entities, featureIds, mode, template) {
   if (type === 'CONTENT_SITE') {
     const shaped = template && TEMPLATE_PAGES[template.id];
     if (shaped) return shaped.map((page) => ({ ...page, sections: [...page.sections] }));
+    // A catalog template names its own pages; the first one is the home page.
+    if (template?.pages?.length) {
+      return template.pages.slice(0, 8).map((name, i) => ({
+        name,
+        path: i === 0 ? '/' : `/${kebab(name)}`,
+        sections: i === 0 ? ['Hero', 'Highlights', 'Call to action'] : [`${name} content`],
+      }));
+    }
     const pages = [
       { name: 'Home', path: '/', sections: ['Hero', 'Highlights', 'Testimonials', 'Call to action'] },
       { name: 'About', path: '/about', sections: ['Story', 'Team'] },

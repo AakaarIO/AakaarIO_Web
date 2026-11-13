@@ -2191,6 +2191,62 @@
   background: var(--c-line);
 }
 
+/* Personal template feed: Saved · Recently used · For you */
+.tplGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tplGroup + .tplGroup {
+  margin-top: 10px;
+}
+.tplGroupLabel {
+  padding: 4px 10px 2px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.tplLoading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+.tplSkeleton {
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+  background-size: 200% 100%;
+  animation: tplShimmer 1.4s linear infinite;
+}
+@keyframes tplShimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tplSkeleton {
+    animation: none;
+  }
+}
+.tplBrowse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 10px 4px;
+  font-size: 13px;
+  color: var(--c-muted);
+  text-decoration: none;
+  transition: color var(--dur-instant, 120ms) ease;
+}
+.tplBrowse:hover,
+.tplBrowse:focus-visible {
+  color: var(--c-ink-strong);
+}
+
 /* ─── Main column ────────────────────────────────────────────────────── */
 
 .eyebrow {
