@@ -13,6 +13,10 @@ export interface OrionCalendarEvent {
   invitees?: string[];
   location: string;
   notes: string;
+  /** Set for events saved through the API. */
+  startAt?: string;
+  meetUrl?: string | null;
+  googleLink?: string | null;
 }
 
 export interface CalendarEventDraft {
@@ -26,4 +30,6 @@ export interface CalendarEventDraft {
   invitees: string[];
   location: string;
   notes: string;
+  /** Create a Google Calendar event with a Meet link (when Google is connected). */
+  googleMeet: boolean;
 }

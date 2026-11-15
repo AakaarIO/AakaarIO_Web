@@ -2,6 +2,7 @@
 see a fully populated metadata from a single import."""
 
 from apps.crm_api.models.automation import AutomationStore
+from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
@@ -11,6 +12,7 @@ from apps.crm_api.models.task import Task, TaskStatus
 
 __all__ = [
     "AutomationStore",
+    "CalendarEvent",
     "Company",
     "Contact",
     "Deal",
