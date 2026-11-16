@@ -360,7 +360,9 @@ export default function PromptEntry() {
     // The plan settles the mode: a "Website" that needs sign-in or payments
     // was planned as a complete app.
     const effectiveMode = plan.mode || mode;
-    const samePlan = loadProject()?.plan?.createdAt === plan.createdAt;
+    // A changed design (direction, theme, accent) counts as a new plan for Canvas.io.
+    const prev = loadProject()?.plan;
+    const samePlan = prev?.createdAt === plan.createdAt && (prev?.editedAt || 0) === (plan.editedAt || 0);
     saveProject({
       prompt,
       fullPrompt: blueprint.fullPrompt,
@@ -397,7 +399,7 @@ export default function PromptEntry() {
     if (loadProject()?.prompt !== prompt) startProject(prompt, { mode, template: selectedTemplate, stage: 'blueprint' });
     setIsLoading(true);
     setError('');
-    const type = blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode);
+    const type = blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode, template);
     setHandoffChips(requestChips({ prompt, template, type, features: featuresFor(type, blueprint.answers) }));
     blueprint.start();
   };
@@ -702,6 +704,7 @@ export default function PromptEntry() {
         open={planOpen && !!blueprint.plan.data}
         onClose={() => setPlanOpen(false)}
         action={blueprint.plan.status === 'ready' ? { label: 'Open Canvas.io', onClick: openCanvas } : null}
+        onDesignChange={blueprint.plan.status === 'ready' ? blueprint.updateDesign : undefined}
       />
     </div>
   );

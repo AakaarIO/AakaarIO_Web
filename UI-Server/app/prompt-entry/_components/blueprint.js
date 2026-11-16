@@ -125,7 +125,8 @@ export const PRODUCT_TYPES = {
     label: 'Real-time app',
     blurb: 'Things update live — chat, notifications or collaboration.',
     Icon: Zap,
-    words: /chat|real[- ]?time|live updates?|messag|notifications?|multiplayer|collaborat/,
+    // "messaging", not "message": a contact form's message field is not chat
+    words: /chat|real[- ]?time|live updates?|messaging|direct messages?|in-app messages?|notifications?|multiplayer|collaborat/,
   },
   LOGISTICS: {
     label: 'Delivery & logistics',
@@ -137,7 +138,8 @@ export const PRODUCT_TYPES = {
     label: 'Forms & applications',
     blurb: 'Collecting information — sign-ups, surveys, applications and reviews of them.',
     Icon: ClipboardList,
-    words: /forms?\b|surveys?|applications?|questionnaires?|registrations?|intake/,
+    // a contact or booking form on a site doesn't make it a forms product
+    words: /(?<!contact |reservation |booking |sign-up |signup )forms?\b|surveys?|questionnaires?|registrations?|intake|job applications?|grant applications?/,
   },
   CONTENT_SITE: {
     label: 'Website',
@@ -149,7 +151,8 @@ export const PRODUCT_TYPES = {
     label: 'Data app',
     blurb: 'A simple app to add, edit and look through a list of things.',
     Icon: Database,
-    words: /crud|inventory|tracker|manage|list of/,
+    // business tools people sign into, even when typed in "Website" mode
+    words: /crud|\bcrm\b|\berp\b|customer management|leads? (tracking|management)|inventory|tracker|manage|list of|internal tool|back[- ]?office/,
   },
   OTHER: {
     label: 'Custom product',
@@ -173,13 +176,52 @@ const TYPE_ORDER = [
   'CRUD_APP',
 ];
 
-export function guessProductType(text, mode) {
-  const t = text.toLowerCase();
+// A picked template already says what kind of product this is. The built-in
+// starters map directly; catalog templates by their category where it is
+// unambiguous, otherwise by their own (well-written) description.
+const STARTER_TYPES = {
+  saas: 'CONTENT_SITE',
+  ecommerce: 'E_COMMERCE',
+  portfolio: 'CONTENT_SITE',
+  blog: 'CONTENT_SITE',
+  agency: 'CONTENT_SITE',
+  restaurant: 'CONTENT_SITE',
+  travel: 'BOOKING_SYSTEM',
+  health: 'BOOKING_SYSTEM',
+};
+const CATEGORY_TYPES = {
+  'Landing Pages': 'CONTENT_SITE',
+  Portfolios: 'CONTENT_SITE',
+  'Blogs & Content': 'CONTENT_SITE',
+  'E-commerce Stores': 'E_COMMERCE',
+  Marketplaces: 'MARKETPLACE',
+  Community: 'SOCIAL_PLATFORM',
+  'Admin Dashboards': 'SAAS_DASHBOARD',
+  'Analytics & Data': 'SAAS_DASHBOARD',
+};
+
+export function typeForTemplate(template) {
+  if (!template?.id) return null;
+  if (STARTER_TYPES[template.id] && template.source !== 'catalog') return STARTER_TYPES[template.id];
+  if (CATEGORY_TYPES[template.category]) return CATEGORY_TYPES[template.category];
+  const text = [template.name, template.desc, template.prompt].filter(Boolean).join('. ');
+  return text ? guessProductType(text, template.mode === 'frontend' ? 'frontend' : 'fullstack') : null;
+}
+
+export function guessProductType(text, mode, template = null) {
+  // A template is a stronger signal than keywords in a description that may
+  // still be the template's own text.
+  const fromTemplate = template ? typeForTemplate(template) : null;
+  if (fromTemplate) return fromTemplate;
+  const t = (text || '').toLowerCase();
   let best = null;
   let bestScore = 0;
   for (const key of TYPE_ORDER) {
     const re = PRODUCT_TYPES[key].words;
-    const hits = (t.match(new RegExp(re.source, 'g')) || []).length;
+    let hits = (t.match(new RegExp(re.source, 'g')) || []).length;
+    // "Website" mode: a site that names what it is stays a site unless the
+    // description clearly says otherwise.
+    if (key === 'CONTENT_SITE' && mode === 'frontend' && hits > 0) hits += 1;
     if (hits > bestScore) {
       best = key;
       bestScore = hits;
@@ -505,7 +547,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
   // ─── Discovery: pick and ask the next question ─────────────────────
   const askNext = useCallback(async (answered, skippedTopics) => {
     const { bp: b, prompt: text, mode: m } = latest.current;
-    const type = b.data ? b.data.type : guessProductType(text, m);
+    const type = b.data ? b.data.type : guessProductType(text, m, latest.current.template);
     const inferredNow = activeInferred(text, m, type, answered);
     const ctx = discoveryContext({ prompt: text, mode: m, type, answers: [...answered, ...Object.values(inferredNow)] });
     const covered = new Set([...answered.map((a) => a.topic), ...skippedTopics, ...Object.keys(inferredNow)]);
@@ -585,7 +627,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
       let data = null;
       try {
         const { mode: m0, bp: b0 } = latest.current;
-        const t0 = b0.data ? b0.data.type : guessProductType(base, m0);
+        const t0 = b0.data ? b0.data.type : guessProductType(base, m0, latest.current.template);
         const body = await postJSON(BLUEPRINT_PATH, { description: withAnswers(base, used, activeInferred(base, m0, t0, used)) }, ctrl.signal);
         if (!body?.blueprint) throw Object.assign(new Error('agent'), { status: 500, body });
         data = normalise(body);
@@ -641,7 +683,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
   // Record an answer, then re-check the answers that depend on it.
   const record = (entry) => {
     const { prompt: text, mode: m, bp: b } = latest.current;
-    const type = b.data ? b.data.type : guessProductType(text, m);
+    const type = b.data ? b.data.type : guessProductType(text, m, latest.current.template);
     const merged = [...latest.current.answers.filter((a) => a.topic !== entry.topic), entry];
     const ctx = discoveryContext({ prompt: text, mode: m, type, answers: merged });
     const r = reconcile(ctx, merged, entry.topic);
@@ -675,7 +717,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
   const edit = useCallback(
     (topic) => {
       const { prompt: text, mode: m, bp: b, answers: answered } = latest.current;
-      const type = b.data ? b.data.type : guessProductType(text, m);
+      const type = b.data ? b.data.type : guessProductType(text, m, latest.current.template);
       const ctx = discoveryContext({ prompt: text, mode: m, type, answers: answered.filter((a) => a.topic !== topic) });
       const q = questionModel(topic, ctx, 'editing');
       if (!q) return;
@@ -704,7 +746,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
   const confirmInferred = useCallback(
     (topic) => {
       const { prompt: text, mode: m, bp: b, answers: answered } = latest.current;
-      const type = b.data ? b.data.type : guessProductType(text, m);
+      const type = b.data ? b.data.type : guessProductType(text, m, latest.current.template);
       const x = activeInferred(text, m, type, answered)[topic];
       if (!x) return;
       record({ id: topic, topic, question: x.question, answer: x.answer, values: x.values, features_on: x.features_on, features_off: x.features_off, confirmed: true, source: 'description' });
@@ -791,7 +833,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
     const wait = PLAN_MIN_MS - (Date.now() - started);
     if (wait > 0) await sleep(wait);
     clearInterval(stepper);
-    const type = ai ? ai.type : guessProductType(text, m);
+    const type = ai ? ai.type : guessProductType(text, m, latest.current.template);
     const effective = [...used, ...Object.values(activeInferred(text, m, type, used))];
     const features = featuresFor(type, effective);
     // Sign-in, payments or live updates need a server even when "Website"
@@ -808,7 +850,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
     await finish();
   }, [finish]);
 
-  const type = bp.data ? bp.data.type : guessProductType(prompt, mode);
+  const type = bp.data ? bp.data.type : guessProductType(prompt, mode, template);
   const inferred = useMemo(() => activeInferred(prompt, mode, type, answers), [prompt, mode, type, answers]);
   const effective = useMemo(() => [...answers, ...Object.values(inferred)], [answers, inferred]);
   const ctx = useMemo(() => discoveryContext({ prompt, mode, type, answers: effective }), [prompt, mode, type, effective]);
@@ -845,6 +887,10 @@ export function useBlueprintSession(prompt, mode, template = null) {
     canFinish: assessment.enough || qStatus === 'done',
     finish,
     plan,
+    // Change the ready plan's design (direction, theme, accent, type) in
+    // place: only that section changes, nothing is regenerated.
+    updateDesign: (change) =>
+      setPlan((p) => (p.status === 'ready' && p.data ? { ...p, data: { ...p.data, design: change(p.data.design), editedAt: Date.now() } } : p)),
     fullPrompt: withAnswers(prompt, answers, inferred),
     // adaptive discovery
     inferred,

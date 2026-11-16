@@ -91,7 +91,7 @@ export default function BlueprintPanel({
 
   // The last AI blueprint stays on screen while a newer one is being made.
   const ai = blueprint.data && !blueprint.stale ? blueprint.data : null;
-  const type = ai ? ai.type : guessProductType(prompt, mode.id);
+  const type = ai ? ai.type : guessProductType(prompt, mode.id, template);
   const typeInfo = PRODUCT_TYPES[type] || PRODUCT_TYPES.OTHER;
   const TypeIcon = typeInfo.Icon;
   const features = useMemo(() => featuresFor(type, blueprint.answers), [type, blueprint.answers]);
