@@ -306,7 +306,7 @@ function Review({ session, disabled, onClose }) {
   );
 }
 
-export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false }) {
+export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false, viewPlanLabel = 'View the full plan' }) {
   const { current, qStatus, answers, canFinish, plan, assessment, inferred, spec, approval, dropped } = session;
   const threadRef = useRef(null);
   const [reviewing, setReviewing] = useState(false);
@@ -384,7 +384,7 @@ export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight
         )}
         <div className={styles.dcPlanActions}>
           <button type="button" className={styles.dcContinue} onClick={onViewPlan}>
-            <FileText size={14} aria-hidden="true" /> View the full plan
+            <FileText size={14} aria-hidden="true" /> {viewPlanLabel}
           </button>
           {plan.status === 'stale' && (
             <button type="button" className={styles.bpLink} onClick={session.finish}>

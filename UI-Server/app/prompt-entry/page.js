@@ -26,12 +26,13 @@ import { AlertCircle, ArrowRight, ArrowUp, Globe, Layers, LayoutTemplate, Lightb
 import { takeNavState } from '@/lib/navState';
 import { loadProject, saveProject, startProject } from '@/lib/project';
 import PlanSheet from '@/components/blueprint/PlanSheet';
+import BlueprintStudio from '@/components/blueprint/BlueprintStudio';
 import styles from './prompt-entry.module.css';
 import ConsoleHeader from './_components/ConsoleHeader';
 import EstimateChip from '@/components/credits/EstimateChip';
 import ConsoleFooter from './_components/ConsoleFooter';
 import BlueprintPanel from './_components/BlueprintPanel';
-import { featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
+import { PRODUCT_TYPES, featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
 import Sidebar from './_components/Sidebar';
 import BackendPicker from './_components/BackendPicker';
 import { addToHistory, clearHistory, loadHistory, removeFromHistory } from './_components/history';
@@ -144,6 +145,12 @@ export default function PromptEntry() {
   const [handoffChips, setHandoffChips] = useState(null);
   const [nextCue, setNextCue] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // The floating Blueprint.io workspace (questions → brand → stack → design).
+  const [studioOpen, setStudioOpen] = useState(false);
+  const studioOpenRef = useRef(false);
+  useEffect(() => {
+    studioOpenRef.current = studioOpen;
+  }, [studioOpen]);
 
   const rootRef = useRef(null);
   const shellRef = useRef(null);
@@ -407,6 +414,8 @@ export default function PromptEntry() {
   // After the prompt is accepted, move the user to the follow-up in Blueprint
   // instead of dropping them back on the same description.
   const jumpToFollowup = useCallback(() => {
+    // the floating workspace has the follow-up; don't pull focus behind it
+    if (studioOpenRef.current) return;
     const target = document.getElementById('blueprint-followup') || document.getElementById('plan-panel');
     if (!target) return;
     target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
@@ -418,10 +427,8 @@ export default function PromptEntry() {
     setHandoffChips(null);
     setIsLoading(false);
     setNextCue(true);
-    const wasCollapsed = planCollapsed;
-    if (wasCollapsed) togglePlan();
-    window.setTimeout(jumpToFollowup, wasCollapsed ? 560 : 80);
-    window.setTimeout(jumpToFollowup, 1100);
+    // The whole discovery happens in the floating Blueprint.io workspace.
+    setStudioOpen(true);
   };
 
   useEffect(() => {
@@ -629,9 +636,9 @@ export default function PromptEntry() {
 
 
               {nextCue && (
-                <button type="button" className={styles.nextCue} onClick={jumpToFollowup}>
+                <button type="button" className={styles.nextCue} onClick={() => setStudioOpen(true)}>
                   <span>
-                    <strong>Prompt received.</strong> Next, answer the follow-up in Blueprint.
+                    <strong>Prompt received.</strong> Continue in Blueprint.io.
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>
@@ -698,6 +705,17 @@ export default function PromptEntry() {
       <div ref={curtainRef} className={styles.curtain} aria-hidden="true">
         <span ref={curtainTextRef} className={styles.curtainText}>Opening Canvas.io…</span>
       </div>
+
+      <BlueprintStudio
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        blueprint={blueprint}
+        typeInfo={PRODUCT_TYPES[blueprint.plan.data?.type || (blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode, template))] || PRODUCT_TYPES.OTHER}
+        onFinalise={() => {
+          setStudioOpen(false);
+          setPlanOpen(true);
+        }}
+      />
 
       <PlanSheet
         plan={blueprint.plan.data}
