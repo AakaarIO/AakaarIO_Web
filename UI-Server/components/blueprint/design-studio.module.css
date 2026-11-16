@@ -210,6 +210,116 @@
   border-color: var(--ps-strong);
 }
 
+/* Suggested / Browse tabs */
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin: 2px 0 12px;
+  padding: 3px;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ps-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tabs button[data-on] {
+  background: rgba(var(--ps-rgb), 0.14);
+  color: var(--ps-strong);
+}
+.tabs button:focus-visible {
+  outline: 2px solid var(--ps-accent);
+  outline-offset: 2px;
+}
+.browseBar {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-surface);
+  color: var(--ps-muted);
+}
+.search:focus-within {
+  border-color: var(--ps-accent);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ps-strong);
+  font: inherit;
+  font-size: 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--ps-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chips button[data-on] {
+  border-color: var(--ps-accent);
+  color: var(--ps-strong);
+}
+.browseGrid {
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.palette li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.palette span {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ps-line);
+  border-radius: 8px;
+}
+.palette small {
+  font-size: 10.5px;
+  color: var(--ps-subtle);
+}
+
 @media (max-width: 640px) {
   .field {
     grid-template-columns: 1fr;
