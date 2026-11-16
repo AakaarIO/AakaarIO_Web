@@ -2,7 +2,7 @@
    --ps-* tokens (plan-sheet.module.css), adds a stepper and a footer. */
 
 .studio {
-  width: min(980px, 100%);
+  width: min(1120px, 100%);
 }
 .typeIcon {
   display: inline-block;
@@ -72,9 +72,9 @@
   overflow-y: auto;
   padding: 22px 26px 28px;
 }
-/* the discovery chat was built for the narrow side panel: give it room */
+/* the discovery fills the workspace (its studio layout is two columns) */
 .questions {
-  max-width: 720px;
+  max-width: 900px;
   margin: 0 auto;
 }
 .pane {

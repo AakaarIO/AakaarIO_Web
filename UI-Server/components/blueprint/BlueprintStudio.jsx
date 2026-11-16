@@ -110,7 +110,7 @@ export default function BlueprintStudio({ open, onClose, blueprint, typeInfo, on
         <div ref={bodyRef} className={styles.body}>
           {current === 'questions' && (
             <div className={styles.questions}>
-              <DiscoveryChat session={blueprint} onViewPlan={() => setStep('brand')} viewPlanLabel="Continue to brand" />
+              <DiscoveryChat session={blueprint} onViewPlan={() => setStep('brand')} viewPlanLabel="Continue to brand" variant="studio" />
             </div>
           )}
 
