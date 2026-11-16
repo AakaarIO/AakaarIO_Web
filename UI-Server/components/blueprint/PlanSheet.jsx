@@ -9,13 +9,16 @@
  * one click away. Self-contained styles, so it looks the same on every
  * page.
  *
- * Props: plan, open, onClose, action ({ label, onClick }) — optional.
+ * Props: plan, open, onClose, action ({ label, onClick }) — optional,
+ * onDesignChange (change => void) — optional; when given, the Design system
+ * section lets the person pick a design direction and brand (DesignStudio).
  */
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
 import { PLAN_SECTIONS } from '@/app/prompt-entry/_components/plan';
 import { TOPIC_LABEL } from '@/app/prompt-entry/_components/discovery';
+import DesignStudio from './DesignStudio';
 import styles from './plan-sheet.module.css';
 
 function Group({ title, items }) {
@@ -54,7 +57,7 @@ function Chips({ items }) {
   );
 }
 
-export default function PlanSheet({ plan, open, onClose, action }) {
+export default function PlanSheet({ plan, open, onClose, action, onDesignChange }) {
   const bodyRef = useRef(null);
   const [active, setActive] = useState(PLAN_SECTIONS[0].id);
 
@@ -289,11 +292,22 @@ export default function PlanSheet({ plan, open, onClose, action }) {
             {/* 6 */}
             <section id="plan-design" className={styles.section}>
               <h3 className={styles.h}>Design system</h3>
+              {/* Build.io: choose the direction and brand; elsewhere the plan is read-only */}
+              {onDesignChange && <DesignStudio plan={plan} onChange={onDesignChange} />}
               <div className={styles.grid3}>
                 <div className={styles.stat}>
                   <span>UI direction</span>
                   <b>{design.direction}</b>
                 </div>
+                {design.template && (
+                  <div className={styles.stat}>
+                    <span>Template</span>
+                    <b>
+                      {design.template.name}
+                      {design.template.style ? ` · ${design.template.style}` : ''}
+                    </b>
+                  </div>
+                )}
                 <div className={styles.stat}>
                   <span>Layout</span>
                   <b>{design.layout}</b>
