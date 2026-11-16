@@ -22,6 +22,7 @@
 import { useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import {
+  ArrowRight,
   ArrowUpRight,
   Check,
   ChevronRight,
@@ -38,7 +39,6 @@ import {
 import styles from '../prompt-entry.module.css';
 import { WRITING_TIPS } from './data';
 import { PRODUCT_TYPES, aiOverview, featuresFor, guessProductType, quickOverview, stackFor } from './blueprint';
-import DiscoveryChat from './DiscoveryChat';
 import { EASE, prefersReducedMotion, useIsoLayoutEffect } from './motion';
 
 const LIST_MAX = 8;
@@ -83,7 +83,7 @@ export default function BlueprintPanel({
   blueprint,
   onOpenCanvas,
   onViewPlan,
-  spotlight = false,
+  onOpenStudio,
 }) {
   const bodyRef = useRef(null);
   const stackRef = useRef(null);
@@ -248,13 +248,24 @@ export default function BlueprintPanel({
               </span>
             </section>
 
-            {/* 2. Discovery → analysis → plan */}
-            {spotlight && (
-              <p className={styles.nextBanner} data-bp-block role="status">
-                Your prompt was received. Answer the follow-up below to continue.
-              </p>
-            )}
-            <DiscoveryChat session={blueprint} disabled={loading} onViewPlan={onViewPlan} spotlight={spotlight} />
+            {/* 2. Discovery happens in the floating Blueprint.io workspace;
+                the side panel only shows where it stands and reopens it. */}
+            {blueprint.qStatus !== 'idle' || blueprint.plan.status !== 'idle' ? (
+              <section className={styles.bpLauncher} data-bp-block aria-label="Blueprint.io discovery">
+                <div className={styles.bpLauncherHead}>
+                  <span>{blueprint.plan.status === 'ready' ? 'Plan ready' : blueprint.plan.status === 'analysing' ? 'Creating the plan…' : 'Discovery in progress'}</span>
+                  {blueprint.plan.status !== 'ready' && <b>{blueprint.assessment?.score ?? 0}%</b>}
+                </div>
+                {blueprint.plan.status !== 'ready' && (
+                  <span className={styles.bpLauncherMeter} aria-hidden="true">
+                    <span style={{ transform: `scaleX(${Math.min(1, (blueprint.assessment?.score ?? 0) / 100)})` }} />
+                  </span>
+                )}
+                <button type="button" className={styles.bpLauncherBtn} onClick={blueprint.plan.status === 'ready' ? onViewPlan : onOpenStudio} disabled={loading}>
+                  {blueprint.plan.status === 'ready' ? 'View the full plan' : 'Continue in Blueprint.io'} <ArrowRight size={14} aria-hidden="true" />
+                </button>
+              </section>
+            ) : null}
 
             {/* 3. Overview */}
             <section className={styles.planBlock} aria-labelledby="bp-overview" data-bp-block>
