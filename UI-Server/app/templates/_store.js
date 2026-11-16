@@ -4,11 +4,15 @@
 // you used (and how often), your own templates, and template requests.
 // Every read / write tolerates blocked storage (private windows etc.).
 
+import { accountKey, dropUnscoped } from '@/lib/account';
+
+// Per account (lib/account.js): a shared browser keeps each person's lists apart.
 const KEYS = { saved: 'aakaario:template-saves', recent: 'aakaario:template-recent', mine: 'aakaario:template-mine', requests: 'aakaario:template-requests' };
 
 function read(key, fallback) {
   try {
-    const v = JSON.parse(localStorage.getItem(KEYS[key]) || 'null');
+    dropUnscoped(KEYS[key]); // pre-account data: owner unknown
+    const v = JSON.parse(localStorage.getItem(accountKey(KEYS[key])) || 'null');
     return v ?? fallback;
   } catch {
     return fallback;
@@ -17,7 +21,7 @@ function read(key, fallback) {
 
 function write(key, value) {
   try {
-    localStorage.setItem(KEYS[key], JSON.stringify(value));
+    localStorage.setItem(accountKey(KEYS[key]), JSON.stringify(value));
   } catch {
     /* storage blocked — kept for this visit only */
   }

@@ -1,12 +1,18 @@
 // Recent descriptions, kept in this browser (localStorage) so people can
 // reuse something they asked for before. Nothing here is sent anywhere.
+// Each account has its own list (lib/account.js), so a shared browser never
+// shows one person's prompts to another.
 
-const KEY = 'aakaario:prompt-history';
+import { accountKey, dropUnscoped } from '@/lib/account';
+
+const BASE = 'aakaario:prompt-history';
 const LIMIT = 25;
+const key = () => accountKey(BASE);
 
 function read() {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    dropUnscoped(BASE); // pre-account list: owner unknown
+    const raw = window.localStorage.getItem(key());
     const list = raw ? JSON.parse(raw) : [];
     return Array.isArray(list) ? list : [];
   } catch {
@@ -16,7 +22,7 @@ function read() {
 
 function write(list) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(list));
+    window.localStorage.setItem(key(), JSON.stringify(list));
   } catch {
     /* storage full or blocked — history is a convenience, so ignore */
   }

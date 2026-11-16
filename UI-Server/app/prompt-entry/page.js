@@ -41,7 +41,8 @@ import HeroWordmark from './_components/HeroWordmark';
 import ShellGlyphs from './_components/ShellGlyphs';
 import BoltGuide from './_components/BoltGuide';
 import RotatingLede from './_components/RotatingLede';
-import { IDEAS, LEDES, MODES, NICHES, TEMPLATES, detectSections } from './_components/data';
+import { IDEAS, LEDES, MODES, NICHES, detectSections } from './_components/data';
+import { feedTemplates, trackTemplateUse, useTemplateFeed } from './_components/templateFeed';
 import {
   EASE,
   prefersReducedMotion,
@@ -129,7 +130,9 @@ export default function PromptEntry() {
   const router = useRouter();
 
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  // The chosen template (from the personal feed), or null for "from scratch".
+  const [template, setTemplate] = useState(null);
+  const selectedTemplate = template?.id || null;
   const [mode, setMode] = useState('frontend'); // 'frontend' | 'backend' | 'fullstack'
   const [backendNiche, setBackendNiche] = useState('REST CRUD API');
   const [isLoading, setIsLoading] = useState(false);
@@ -153,7 +156,7 @@ export default function PromptEntry() {
   const typeTween = useRef(null);
 
   const currentMode = MODES.find((m) => m.id === mode);
-  const template = TEMPLATES.find((t) => t.id === selectedTemplate) || null;
+  const templateFeed = useTemplateFeed(history);
   const needsNiche = mode !== 'frontend';
   const sections = useMemo(() => detectSections(prompt), [prompt]);
   const level = detailLevel(prompt, sections.length);
@@ -292,14 +295,16 @@ export default function PromptEntry() {
   const reuseHistory = (h) => {
     setMode(MODES.some((m) => m.id === h.mode) ? h.mode : 'frontend');
     if (h.niche && NICHES.some((n) => n.id === h.niche)) setBackendNiche(h.niche);
-    setSelectedTemplate(h.template && TEMPLATES.some((t) => t.id === h.template) ? h.template : null);
+    setTemplate((h.template && feedTemplates(templateFeed).find((t) => t.id === h.template)) || null);
     setError('');
     typeIn(h.prompt);
     showTextbox();
   };
 
   const handleTemplateSelect = (t) => {
-    setSelectedTemplate(t.id);
+    setTemplate(t);
+    // A catalog template knows what it is: a dashboard is a full app, a site is a website.
+    if (t.mode && MODES.some((m) => m.id === t.mode)) setMode(t.mode);
     setError('');
     typeIn(t.prompt);
     showTextbox();
@@ -308,12 +313,12 @@ export default function PromptEntry() {
   const startFromScratch = () => {
     typeTween.current?.kill();
     if (template && prompt === template.prompt) setPrompt('');
-    setSelectedTemplate(null);
+    setTemplate(null);
     textareaRef.current?.focus();
   };
 
   const pickIdea = (text) => {
-    setSelectedTemplate(null);
+    setTemplate(null);
     setError('');
     typeIn(text);
   };
@@ -321,7 +326,7 @@ export default function PromptEntry() {
   const clearPrompt = () => {
     typeTween.current?.kill();
     setPrompt('');
-    setSelectedTemplate(null);
+    setTemplate(null);
     setError('');
     textareaRef.current?.focus();
   };
@@ -386,6 +391,7 @@ export default function PromptEntry() {
     typeTween.current?.kill();
 
     setHistory(addToHistory({ prompt, mode, template: selectedTemplate, niche: needsNiche ? backendNiche : null }));
+    if (template && prompt === template.prompt) trackTemplateUse(template);
     // A new description starts a new project; re-sending the same one keeps
     // the plan, design and code already made from it.
     if (loadProject()?.prompt !== prompt) startProject(prompt, { mode, template: selectedTemplate, stage: 'blueprint' });
@@ -464,6 +470,7 @@ export default function PromptEntry() {
             onTabChange={setSideTab}
             selectedTemplate={selectedTemplate}
             onPickTemplate={handleTemplateSelect}
+            templateFeed={templateFeed}
             onScratch={startFromScratch}
             history={history}
             onReuse={reuseHistory}
@@ -542,7 +549,7 @@ export default function PromptEntry() {
                   onChange={(e) => {
                     typeTween.current?.kill();
                     setPrompt(e.target.value);
-                    setSelectedTemplate(null);
+                    setTemplate(null);
                     if (error) setError('');
                   }}
                   onKeyDown={handleKeyDown}

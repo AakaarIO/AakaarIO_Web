@@ -1,0 +1,68 @@
+# Actions tab > Deploy to production > Run workflow.
+# Tests the chosen branch's commit, then deploys exactly that commit to EC2.
+# Repo secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_KNOWN_HOSTS (ssh-keyscan output).
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: inputs.action == 'deploy'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Backend tests
+        working-directory: API-Server
+        run: uv run --frozen pytest -q -p no:cacheprovider
+      - name: DNS script tests
+        working-directory: deploy/ec2
+        run: python3 test_dns.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web app tests and build
+        working-directory: UI-Server
+        run: |
+          npm ci --no-audit --no-fund
+          npm run test:code
+          npm run test:editor
+          npm run test:discovery
+          cp .env.example .env.production
+          npm run build
+
+  deploy:
+    needs: test
+    if: always() && (needs.test.result == 'success' || inputs.action == 'rollback')
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 40
+    steps:
+      - name: Connect
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519
+      - name: Deploy
+        env:
+          TARGET: ${{ inputs.action == 'rollback' && '--rollback' || github.sha }}
+          HOST: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+        run: ssh "$HOST" "/opt/aakaario/deploy/ec2/deploy.sh $TARGET"

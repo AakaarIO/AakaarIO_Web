@@ -162,7 +162,8 @@ const handleCopy = () => {
       {/* Header */}
       <div className="border-b border-gray-800 px-6 py-4 flex items-center gap-4">
         <button
-          onClick={() => router.push('/')}
+          onClick={() => router.push(homeHref())}
+          aria-label="Back to Build"
           className="p-2 text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-all"
         >
           <ArrowLeft size={18} />

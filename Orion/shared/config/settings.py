@@ -107,6 +107,10 @@ class Settings(BaseSettings):
     # registers a HubSpot app and sets these two.
     hubspot_client_id: str | None = None
     hubspot_client_secret: SecretStr = SecretStr("")
+    # Google Calendar + Meet for the CRM calendar (the AakaarIO Google OAuth
+    # client). Unset -> the calendar works, but without Google sync or Meet.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr = SecretStr("")
 
     # ── monitoring (Phase 9) ─────────────────────────────────────────────
     # Unset -> a worker process does not start a standalone metrics HTTP

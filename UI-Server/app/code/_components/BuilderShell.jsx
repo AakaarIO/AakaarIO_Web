@@ -17,6 +17,7 @@
  */
 
 import Link from 'next/link';
+import { useHomeHref } from '@/lib/homeHref';
 import { ChevronDown, ChevronUp, FileText, GitBranch, LogIn, PanelRightOpen, Play } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import Architecture from './Architecture';
@@ -30,6 +31,7 @@ import { DatabaseView, DeployView } from './Views';
 import styles from '../code.module.css';
 
 export default function BuilderShell({ c, children }) {
+  const home = useHomeHref();
   const { ws, phase, view } = c;
   const crumb = view === 'code' ? (phase === 'architecture' ? 'architecture' : c.editorPath || '') : view;
 
@@ -39,7 +41,7 @@ export default function BuilderShell({ c, children }) {
 
       {/* ─── Top bar ─── */}
       <header className={styles.topbar}>
-        <Link href="/" className={styles.brand} aria-label="Aakaar.io home">
+        <Link href={home} className={styles.brand} aria-label="Aakaar.io home">
           <span className={styles.wordmark}>
             <LogoMark />
             <span>

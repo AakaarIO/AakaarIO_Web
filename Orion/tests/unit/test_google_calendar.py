@@ -1,0 +1,65 @@
+"""Google Calendar integration: signed OAuth state and the event payload."""
+
+from __future__ import annotations
+
+import time
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from shared.integrations import google_calendar as gc
+
+WS, USER, OTHER = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+REDIRECT = "https://aakaario.com/crm/calendar/google"
+
+
+def test_state_round_trip() -> None:
+    state = gc.make_state(WS, USER, REDIRECT)
+    assert gc.read_state(state, WS, USER, REDIRECT)
+
+
+@pytest.mark.parametrize(
+    ("ws", "user", "redirect"),
+    [(OTHER, USER, REDIRECT), (WS, OTHER, REDIRECT), (WS, USER, "https://evil.example/cb")],
+)
+def test_state_is_bound_to_workspace_user_and_redirect(ws, user, redirect) -> None:
+    state = gc.make_state(WS, USER, REDIRECT)
+    with pytest.raises(gc.GoogleError):
+        gc.read_state(state, ws, user, redirect)
+
+
+def test_tampered_state_is_rejected() -> None:
+    body, sig = gc.make_state(WS, USER, REDIRECT).rsplit(".", 1)
+    with pytest.raises(gc.GoogleError):
+        gc.read_state(body + "." + ("0" if sig[0] != "0" else "1") + sig[1:], WS, USER, REDIRECT)
+    with pytest.raises(gc.GoogleError):
+        gc.read_state("garbage", WS, USER, REDIRECT)
+
+
+def test_expired_state_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    state = gc.make_state(WS, USER, REDIRECT)
+    real = time.time
+    monkeypatch.setattr(gc.time, "time", lambda: real() + gc.STATE_TTL + 5)
+    with pytest.raises(gc.GoogleError):
+        gc.read_state(state, WS, USER, REDIRECT)
+
+
+def test_event_body_asks_for_a_meet_room_and_invites() -> None:
+    start = datetime(2026, 11, 17, 4, 0, tzinfo=UTC)
+    body = gc._body(title="Standup", start=start, end=start + timedelta(minutes=30), notes="daily",
+                    location="Google Meet", invitees=["a@x.com", "b@y.com"], with_meet=True)
+    assert body["conferenceData"]["createRequest"]["conferenceSolutionKey"] == {"type": "hangoutsMeet"}
+    assert [a["email"] for a in body["attendees"]] == ["a@x.com", "b@y.com"]
+    assert "location" not in body  # "Google Meet" is the Meet link itself
+    no_meet = gc._body(title="Call", start=start, end=start + timedelta(hours=1), notes=None,
+                       location="Office", invitees=[], with_meet=False)
+    assert "conferenceData" not in no_meet and no_meet["location"] == "Office"
+
+
+def test_meet_link_is_read_from_entry_points() -> None:
+    ev = {"conferenceData": {"entryPoints": [{"entryPointType": "phone", "uri": "tel:1"},
+                                             {"entryPointType": "video", "uri": "https://meet.google.com/abc"}]}}
+    assert gc._meet(ev) == "https://meet.google.com/abc"
+    assert gc._meet({"hangoutLink": "https://meet.google.com/xyz"}) == "https://meet.google.com/xyz"
+    assert gc._meet({}) is None
