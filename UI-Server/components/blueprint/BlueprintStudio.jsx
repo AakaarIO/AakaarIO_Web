@@ -96,12 +96,12 @@ export default function BlueprintStudio({ open, onClose, blueprint, typeInfo, on
             const on = s.id === current;
             const reachable = plan || s.id === 'questions';
             return (
-              <button key={s.id} type="button" className={styles.step} data-on={on || undefined} data-done={done || undefined} disabled={!reachable} aria-current={on ? 'step' : undefined} onClick={() => go(s.id)}>
+              <button key={s.id} type="button" className={styles.step} data-on={on || undefined} data-done={done || undefined} disabled={!reachable} aria-current={on ? 'step' : undefined} aria-label={`Step ${i + 1}: ${s.label}${done ? ' (done)' : ''}`} onClick={() => go(s.id)}>
                 <span className={styles.stepDot} aria-hidden="true">
                   {done ? <Check size={12} strokeWidth={3} /> : i + 1}
                 </span>
-                <s.Icon size={14} aria-hidden="true" />
-                {s.label}
+                <s.Icon size={14} aria-hidden="true" className={styles.stepIcon} />
+                <span className={styles.stepLabel}>{s.label}</span>
               </button>
             );
           })}

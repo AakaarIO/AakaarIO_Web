@@ -2314,6 +2314,32 @@ button {
 :root {
   --zvw: 1vw;
   --zvh: 1vh;
+  /* One interface scale for every zoomed page (.ui-zoom, .landing-zoom, the
+     console .root, pricing, login, Code, CRM). Phones and tablets: 1.
+     Laptops and desktops: the 75% look. Larger screens step back up so the
+     interface keeps the same visual size instead of shrinking to a strip in
+     the middle of a 1440p or 4K monitor. */
+  --page-zoom: 1;
+}
+@media (min-width: 1024px) {
+  :root {
+    --page-zoom: 0.75;
+  }
+}
+@media (min-width: 2200px) {
+  :root {
+    --page-zoom: 1;
+  }
+}
+@media (min-width: 2900px) {
+  :root {
+    --page-zoom: 1.25;
+  }
+}
+@media (min-width: 3500px) {
+  :root {
+    --page-zoom: 1.5;
+  }
 }
 /* App pages without a scale of their own (the console pages zoom .root in
    prompt-entry.module.css, pricing zooms .page): on desktop they're drawn as
@@ -2321,22 +2347,22 @@ button {
    inside a zoomed box is scaled with it. */
 @media (min-width: 1024px) {
   .ui-zoom {
-    zoom: 0.75;
+    zoom: var(--page-zoom);
   }
   .ui-zoom.min-h-screen,
   .ui-zoom .min-h-screen {
-    min-height: calc(100vh / 0.75);
+    min-height: calc(100vh / var(--page-zoom));
   }
   .ui-zoom.h-screen,
   .ui-zoom .h-screen,
   .ui-zoom .fixed.h-full {
-    height: calc(100vh / 0.75);
+    height: calc(100vh / var(--page-zoom));
   }
 }
 
 @media (min-width: 1024px) {
   .landing-zoom {
-    --landing-zoom: 0.75;
+    --landing-zoom: var(--page-zoom);
     zoom: var(--landing-zoom);
     --zvw: calc(1vw / var(--landing-zoom));
     --zvh: calc(1vh / var(--landing-zoom));

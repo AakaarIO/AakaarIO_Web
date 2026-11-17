@@ -606,6 +606,17 @@
     gap: 2px;
   }
 }
+/* Short screens (a phone on its side): use the whole height. */
+@media (max-height: 560px) {
+  .backdrop {
+    padding: 8px;
+  }
+  .sheet {
+    height: 100%;
+    border-radius: 12px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .backdrop,
   .sheet {

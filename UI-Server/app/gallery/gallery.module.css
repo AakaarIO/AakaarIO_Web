@@ -14,7 +14,7 @@
 @media (min-width: 1024px) {
   .page,
   .shell {
-    min-height: calc(100vh / 0.75);
+    min-height: calc(100vh / var(--page-zoom));
   }
 }
 .wrap {
@@ -555,7 +555,7 @@
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 22px;
   width: min(1240px, 100%);
-  max-height: calc(100vh / 0.75 - 50px);
+  max-height: calc(100vh / var(--page-zoom) - 50px);
   overflow: auto;
   padding: 20px;
   border: 1px solid var(--c-line-strong);
@@ -811,7 +811,7 @@
   flex-direction: column;
   gap: 12px;
   width: min(680px, 100%);
-  max-height: calc(100vh / 0.75 - 50px);
+  max-height: calc(100vh / var(--page-zoom) - 50px);
   overflow: auto;
   padding: 22px;
   border: 1px solid var(--c-line-strong);

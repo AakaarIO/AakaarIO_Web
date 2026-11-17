@@ -168,6 +168,11 @@
   border-color: var(--ps-line-strong);
 }
 
+/* ─── Responsive ───────────────────────────────────────────────────── */
+
+/* Phones: full-screen sheet (plan-sheet.module.css ≤760px), a step bar that
+   fits without scrolling (numbers, plus the current step's name), footer
+   actions that fill the row. */
 @media (max-width: 640px) {
   .stepper,
   .body,
@@ -175,7 +180,81 @@
     padding-left: 16px;
     padding-right: 16px;
   }
+  .stepper {
+    justify-content: space-between;
+    gap: 4px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
   .step {
-    padding-right: 10px;
+    padding: 0 6px;
+  }
+  .step:not([data-on]) .stepLabel,
+  .step:not([data-on]) .stepIcon {
+    display: none;
+  }
+  .step[data-on] {
+    padding-right: 12px;
+  }
+  .body {
+    padding-top: 16px;
+    padding-bottom: 20px;
+  }
+  .foot {
+    flex-wrap: wrap;
+    padding-top: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .footNote {
+    flex: 1 1 100%;
+    font-size: 12.5px;
+  }
+  .footActions {
+    flex: 1 1 100%;
+  }
+  .footActions > * {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* Short screens (a phone on its side, a small laptop window): the header
+   becomes one line so the questions get the room. */
+@media (max-height: 560px) {
+  .studio > header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    align-items: center;
+  }
+  .studio > header p {
+    display: none;
+  }
+  .studio > header h2 {
+    margin-top: 0 !important;
+    font-size: 17px;
+  }
+  .stepper {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .step {
+    height: 30px;
+  }
+  .body {
+    padding-top: 12px;
+  }
+  .foot {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .footNote {
+    display: none;
+  }
+}
+
+/* Large screens get the extra room as breathing space, not wider lines. */
+@media (min-width: 1600px) {
+  .body {
+    padding: 28px 36px 36px;
   }
 }

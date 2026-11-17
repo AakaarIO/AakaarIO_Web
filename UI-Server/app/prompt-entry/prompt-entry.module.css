@@ -3561,15 +3561,15 @@
    screen pixels; the 1280px layout breakpoint falls under 1024px here. */
 @media (min-width: 1024px) {
   .root {
-    zoom: 0.75;
-    min-height: calc(100vh / 0.75);
+    zoom: var(--page-zoom);
+    min-height: calc(100vh / var(--page-zoom));
   }
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(100vh / var(--page-zoom) - var(--header-h));
   }
   .side,
   .plan {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 24px);
   }
 }
 
