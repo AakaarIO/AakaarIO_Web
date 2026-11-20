@@ -18,7 +18,9 @@ from apps.crm_api.routers import (
     deals,
     leads,
     pipeline_stages,
+    syncup,
     tasks,
+    teams,
 )
 from shared.api import create_app
 
@@ -36,6 +38,8 @@ app: FastAPI = create_app(
         analytics.router,
         automation_store.router,
         calendar.router,
+        teams.router,
+        syncup.router,
     ],
     service="crm-api",
     port=8000,

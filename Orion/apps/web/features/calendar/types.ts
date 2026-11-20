@@ -17,6 +17,8 @@ export interface OrionCalendarEvent {
   startAt?: string;
   meetUrl?: string | null;
   googleLink?: string | null;
+  /** Set for a Sync-up meeting: it is changed in its room, not here. */
+  roomId?: string | null;
 }
 
 export interface CalendarEventDraft {

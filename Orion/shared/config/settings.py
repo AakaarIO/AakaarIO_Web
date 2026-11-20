@@ -111,6 +111,11 @@ class Settings(BaseSettings):
     # client). Unset -> the calendar works, but without Google sync or Meet.
     google_client_id: str | None = None
     google_client_secret: SecretStr = SecretStr("")
+    # Zoom meetings for Sync-up (a Zoom "General app" with OAuth, scopes
+    # meeting:write:meeting meeting:read:meeting meeting:delete:meeting
+    # user:read:user). Unset -> Sync-up offers Google Meet and pasted links only.
+    zoom_client_id: str | None = None
+    zoom_client_secret: SecretStr = SecretStr("")
 
     # ── monitoring (Phase 9) ─────────────────────────────────────────────
     # Unset -> a worker process does not start a standalone metrics HTTP
