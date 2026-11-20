@@ -8,11 +8,13 @@ edits and deletes reach Google too.
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.db.base import WorkspaceEntity
@@ -20,6 +22,12 @@ from shared.db.base import WorkspaceEntity
 
 class CalendarEvent(WorkspaceEntity):
     __tablename__ = "calendar_events"
+    __table_args__ = (
+        CheckConstraint(
+            "video IS NULL OR video IN ('google_meet', 'zoom', 'link')",
+            name="video",
+        ),
+    )
 
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     kind: Mapped[str] = mapped_column(String(16), nullable=False, server_default="meeting")
@@ -33,6 +41,18 @@ class CalendarEvent(WorkspaceEntity):
     meet_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     google_event_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     google_html_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # How people meet: "google_meet", "zoom" or "link" (pasted); None = in person.
+    # `meet_url` is the join link for all three.
+    video: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    zoom_meeting_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+    # Set for a Sync-up meeting: only people with access to the room see it.
+    room_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("sync_rooms.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
 
 
 __all__ = ["CalendarEvent"]

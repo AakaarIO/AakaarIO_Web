@@ -9,6 +9,7 @@ from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task, TaskStatus
+from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team, TeamMember
 
 __all__ = [
     "AutomationStore",
@@ -20,6 +21,10 @@ __all__ = [
     "Lead",
     "LeadStatus",
     "PipelineStage",
+    "SyncRoom",
+    "SyncRoomMember",
     "Task",
     "TaskStatus",
+    "Team",
+    "TeamMember",
 ]

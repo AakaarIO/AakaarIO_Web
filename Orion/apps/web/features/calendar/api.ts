@@ -14,6 +14,7 @@ export interface ApiCalendarEvent {
   meet_url: string | null;
   google_html_link: string | null;
   synced_to_google: boolean;
+  room_id?: string | null;
   warning?: string | null;
 }
 

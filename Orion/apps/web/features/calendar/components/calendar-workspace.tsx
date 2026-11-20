@@ -1,14 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import {
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type FormEvent,
-} from "react";
+import { useRouter } from "next/navigation";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CalendarOff,
   Check,
@@ -91,6 +85,7 @@ function toGridEvent(e: ApiCalendarEvent, weekStartLocal: Date): OrionCalendarEv
     startAt: e.start_at,
     meetUrl: e.meet_url,
     googleLink: e.google_html_link,
+    roomId: e.room_id ?? null,
   };
 }
 
@@ -831,9 +826,21 @@ export function CalendarWorkspace() {
   const [view, setView] = useState<CalendarView>("week");
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => (new Date().getDay() + 6) % 7);
-  const [dialogEvent, setDialogEvent] = useState<
+  const router = useRouter();
+  const [dialogEvent, openDialog] = useState<
     OrionCalendarEvent | null | undefined
   >(undefined);
+  // A Sync-up meeting opens in its capsule: details first, then Start.
+  const setDialogEvent = useCallback(
+    (event: OrionCalendarEvent | null | undefined) => {
+      if (event?.roomId) {
+        router.push(`/sync-up?capsule=${event.roomId}&meeting=${event.id}`);
+        return;
+      }
+      openDialog(event);
+    },
+    [router],
+  );
   const [draftSlot, setDraftSlot] = useState<{
     day: number;
     hour: number;

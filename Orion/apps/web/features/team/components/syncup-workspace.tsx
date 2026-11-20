@@ -1,0 +1,499 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Trash2, Users, Video, X } from "lucide-react";
+import { toast } from "sonner";
+
+import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { cn, getInitials } from "@/shared/lib/utils";
+import {
+  useMeetingMutations,
+  useMeetings,
+  useMeetingsBetween,
+  usePeople,
+  useRoomMutations,
+  useRooms,
+  useTeams,
+  useVideoApps,
+  type Meeting,
+  type Person,
+  type Room,
+  type RoomAccess,
+  type Team,
+} from "../api";
+import { MeetingLobby } from "./meeting-lobby";
+import { PeoplePicker } from "./people-picker";
+import { defaultVideo, VIDEO_LABEL, VideoAppsBar, VideoPicker, type VideoChoice } from "./video";
+
+const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+const DURATIONS = [15, 30, 45, 60, 90, 120];
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+function Dialog({ title, intro, onClose, onSubmit, saving, submitLabel, children }: {
+  title: string; intro: string; onClose: () => void; onSubmit: (e: FormEvent) => void; saving: boolean; submitLabel: string; children: ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="syncup-dialog-title">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <form onSubmit={onSubmit} className="neon-panel relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="syncup-dialog-title" className="text-base font-semibold text-foreground">{title}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{intro}</p>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>
+        </header>
+        <div className="mt-5 min-h-0 space-y-4 overflow-y-auto pr-1">{children}</div>
+        <footer className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
+          <button type="submit" disabled={saving} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">{saving ? "Saving…" : submitLabel}</button>
+        </footer>
+      </form>
+    </div>
+  );
+}
+
+function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
+  room: Room | null; teams: Team[]; people: Person[]; defaultTeamId: string | null; onClose: () => void; onSaved: (room: Room) => void;
+}) {
+  const { create, update } = useRoomMutations();
+  const [name, setName] = useState(room?.name ?? "");
+  const [description, setDescription] = useState(room?.description ?? "");
+  const [teamId, setTeamId] = useState<string>(room?.team?.id ?? defaultTeamId ?? "");
+  const [access, setAccess] = useState<RoomAccess>(room?.access ?? (defaultTeamId ? "team" : "members"));
+  const [members, setMembers] = useState<string[]>(room?.access === "members" ? room.members.map((m) => m.id) : []);
+  const team = teams.find((t) => t.id === teamId) ?? null;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return toast.error("Give the capsule a name");
+    if (access === "team" && !team) return toast.error("Pick the team this capsule is for");
+    if (access === "members" && members.length === 0) return toast.error("Pick at least one person");
+    const body = { name: name.trim(), description: description.trim() || null, team_id: team?.id ?? null, access, member_ids: access === "members" ? members : [] };
+    try {
+      const saved = room ? await update.mutateAsync({ id: room.id, ...body }) : await create.mutateAsync(body);
+      toast.success(room ? "Capsule updated" : "Capsule created");
+      onSaved(saved);
+    } catch (error) {
+      toast.error(errorText(error, "Couldn't save the capsule"));
+    }
+  }
+
+  return (
+    <Dialog title={room ? "Edit capsule" : "New Sync-up capsule"} intro="A capsule is where a group meets. Only people with access see it and its meetings."
+      onClose={onClose} onSubmit={submit} saving={create.isPending || update.isPending} submitLabel={room ? "Save changes" : "Create capsule"}>
+      <label className="block text-[10px] text-muted-foreground">Capsule name
+        <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales weekly" className={field} />
+      </label>
+      <label className="block text-[10px] text-muted-foreground">Purpose <span className="opacity-70">(optional)</span>
+        <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-16 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
+      </label>
+      <label className="block text-[10px] text-muted-foreground">Team <span className="opacity-70">(optional)</span>
+        <select value={teamId} onChange={(e) => { setTeamId(e.target.value); if (!e.target.value) setAccess("members"); }} className={field}>
+          <option value="">No team</option>
+          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </label>
+      <fieldset>
+        <legend className="text-[10px] text-muted-foreground">Who can join</legend>
+        <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+          {([["team", "Full team", team ? `Everyone in ${team.name}, now and later` : "Pick a team first"], ["members", "Selected people", "Only the people you choose"]] as const).map(([value, label, hint]) => (
+            <button key={value} type="button" role="radio" aria-checked={access === value} disabled={value === "team" && !team} onClick={() => setAccess(value)}
+              className={cn("orion-glass-control rounded-lg p-3 text-left disabled:cursor-not-allowed disabled:opacity-50", access === value && "border-primary/60 bg-primary/10")}>
+              <span className="flex items-center gap-2 text-xs font-medium text-foreground">{value === "team" ? <Users className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}{label}</span>
+              <span className="mt-1 block text-[10px] text-muted-foreground">{hint}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {access === "members" ? (
+        <div>
+          {team ? (
+            <button type="button" onClick={() => setMembers([...new Set([...members, ...team.members.map((m) => m.id)])])} className="mb-2 text-[10px] text-primary">
+              + Add the whole {team.name} team ({team.members.length})
+            </button>
+          ) : null}
+          <PeoplePicker people={people} selected={members} onChange={setMembers} label="Members" />
+        </div>
+      ) : null}
+    </Dialog>
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const clock = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+/** Where a new booking starts: the next whole hour today, 10:00 on a later day. */
+function localParts(iso?: string, day?: string) {
+  if (!iso && day && day !== dayKey(new Date())) return { date: day, time: "10:00" };
+  const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60 * 1000);
+  if (!iso) d.setMinutes(0, 0, 0);
+  return { date: dayKey(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+}
+
+function startOfWeek(d: Date) {
+  const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const longDay = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
+/** The capsule's week: one column a day, bookings in time order, a "+" to book. */
+function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: string) => void; onOpen: (meeting: Meeting) => void }) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const query = useMeetingsBetween(room.id, weekStart, addDays(weekStart, 7));
+  // "now" lives in state (ticking each minute) so rendering stays pure
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const today = dayKey(new Date(now));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const byDay = new Map<string, Meeting[]>();
+  for (const m of query.data ?? []) {
+    const key = dayKey(new Date(m.start_at));
+    byDay.set(key, [...(byDay.get(key) ?? []), m]);
+  }
+  const short = { day: "numeric", month: "short" } as const;
+  const label = `${weekStart.toLocaleDateString(undefined, short)} – ${addDays(weekStart, 6).toLocaleDateString(undefined, { ...short, year: "numeric" })}`;
+  const booked = (query.data ?? []).length;
+  const nav = "orion-glass-control grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-foreground";
+
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week" className={nav}><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => setWeekStart(startOfWeek(new Date()))} className="orion-glass-control h-7 rounded-lg px-3 text-[10px] text-foreground">This week</button>
+          <button type="button" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Next week" className={nav}><ChevronRight className="h-3.5 w-3.5" /></button>
+          <h3 className="ml-2 text-xs font-medium text-foreground" aria-live="polite">{label}</h3>
+        </div>
+        <p className="text-[10px] text-muted-foreground">{query.isLoading ? "Loading…" : `${booked} ${booked === 1 ? "booking" : "bookings"} · one meeting at a time`}</p>
+      </div>
+      {query.isError ? (
+        <p role="alert" className="mt-4 text-xs text-muted-foreground">{errorText(query.error, "Couldn't load the schedule.")}</p>
+      ) : (
+        <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7" aria-busy={query.isLoading}>
+          {days.map((day) => {
+            const key = dayKey(day);
+            const past = key < today;
+            const items = byDay.get(key) ?? [];
+            return (
+              <li key={key} className={cn("orion-glass-control flex min-h-36 flex-col rounded-xl p-2.5", key === today && "ring-1 ring-primary/60", past && "opacity-60")}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    {day.toLocaleDateString(undefined, { weekday: "short" })} <b className={cn("ml-0.5 text-xs", key === today ? "text-primary" : "text-foreground")}>{day.getDate()}</b>
+                  </span>
+                  {!past ? (
+                    <button type="button" onClick={() => onBook(key)} aria-label={`Book ${room.name} on ${longDay(day)}`}
+                      className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary"><Plus className="h-3.5 w-3.5" /></button>
+                  ) : null}
+                </div>
+                <ul className="mt-2 flex-1 space-y-1.5">
+                  {items.map((m) => (
+                    <li key={m.id}>
+                      <button type="button" onClick={() => onOpen(m)} disabled={!m.can_edit || +new Date(m.end_at) < now}
+                        className="w-full rounded-lg border border-primary/25 bg-primary/10 px-2 py-1.5 text-left transition enabled:hover:border-primary/60 disabled:cursor-default">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-primary">
+                          {clock(m.start_at)}–{clock(m.end_at)}
+                          {m.meet_url ? <Video className="h-3 w-3" aria-label="Has a Meet link" /> : null}
+                        </span>
+                        <span className="block truncate text-[11px] text-foreground">{m.title}</span>
+                        <span className="block text-[9px] text-muted-foreground">{m.invitees.length} invited</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {items.length === 0 ? <p className="mt-auto pt-2 text-center text-[10px] text-muted-foreground">{past ? "—" : "Free all day"}</p> : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: Meeting | null; day?: string; onClose: () => void }) {
+  const { schedule, reschedule } = useMeetingMutations(room.id);
+  const start = localParts(meeting?.start_at, day);
+  const [title, setTitle] = useState(meeting?.title ?? `${room.name} sync`);
+  const [agenda, setAgenda] = useState(meeting?.agenda ?? "");
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const [minutes, setMinutes] = useState(meeting ? Math.round((+new Date(meeting.end_at) - +new Date(meeting.start_at)) / 60000) : 30);
+  const invited = new Set(meeting?.invitees ?? []);
+  const everyoneInvited = !meeting || room.members.every((m) => invited.has(m.email.toLowerCase()));
+  const [everyone, setEveryone] = useState(everyoneInvited);
+  const [attendees, setAttendees] = useState<string[]>(everyoneInvited ? room.members.map((m) => m.id) : room.members.filter((m) => invited.has(m.email.toLowerCase())).map((m) => m.id));
+  const apps = useVideoApps();
+  const [video, setVideo] = useState<VideoChoice>(meeting ? meeting.video ?? "none" : defaultVideo(apps.zoom, apps.google));
+  const [videoUrl, setVideoUrl] = useState(meeting?.video === "link" ? meeting.meet_url ?? "" : "");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const begins = new Date(`${date}T${time}`);
+    if (Number.isNaN(+begins)) return toast.error("Pick a date and time");
+    if (!everyone && attendees.length === 0) return toast.error("Pick at least one attendee");
+    if (video === "link" && !/^https:\/\/\S+$/i.test(videoUrl.trim())) return toast.error("Paste the meeting's https:// link");
+    const body = {
+      title: title.trim() || `${room.name} sync`,
+      agenda: agenda.trim() || null,
+      start_at: begins.toISOString(),
+      end_at: new Date(+begins + minutes * 60000).toISOString(),
+      attendee_ids: everyone ? null : attendees,
+      video,
+      video_url: video === "link" ? videoUrl.trim() : null,
+    };
+    try {
+      const saved = meeting ? await reschedule.mutateAsync({ id: meeting.id, ...body }) : await schedule.mutateAsync(body);
+      if (saved.warning) toast.warning(saved.warning);
+      else toast.success(meeting ? "Meeting updated" : saved.meet_url && saved.video ? (saved.video === "link" ? "Meeting scheduled with your link" : `Meeting scheduled with a ${VIDEO_LABEL[saved.video]} link`) : "Meeting scheduled");
+      onClose();
+    } catch (error) {
+      toast.error(errorText(error, "Couldn't save the meeting"));
+    }
+  }
+
+  return (
+    <Dialog title={meeting ? "Edit meeting" : "Schedule a meeting"} intro={`In ${room.name}. Invites go to the people you pick from this capsule.`}
+      onClose={onClose} onSubmit={submit} saving={schedule.isPending || reschedule.isPending} submitLabel={meeting ? "Save changes" : "Schedule"}>
+      <label className="block text-[10px] text-muted-foreground">Title
+        <input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={field} />
+      </label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="block text-[10px] text-muted-foreground">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
+        <label className="block text-[10px] text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
+        <label className="block text-[10px] text-muted-foreground">Length
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={field}>
+            {[...new Set([...DURATIONS, minutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="block text-[10px] text-muted-foreground">Agenda <span className="opacity-70">(optional)</span>
+        <textarea value={agenda} maxLength={5000} onChange={(e) => setAgenda(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
+      </label>
+      <fieldset>
+        <legend className="text-[10px] text-muted-foreground">Attendees</legend>
+        <label className="mt-1.5 flex items-center gap-2 text-xs text-foreground">
+          <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="accent-[hsl(var(--primary))]" />
+          Everyone in the capsule ({room.members.length})
+        </label>
+        {!everyone ? <div className="mt-2"><PeoplePicker people={room.members} selected={attendees} onChange={setAttendees} label="Attendees" /></div> : null}
+      </fieldset>
+      <VideoPicker value={video} onChange={setVideo} url={videoUrl} onUrl={setVideoUrl} zoom={apps.zoom} google={apps.google} />
+    </Dialog>
+  );
+}
+
+function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meeting; past: boolean; onOpen: () => void; onEdit: () => void; onCancel: () => void }) {
+  return (
+    <li className="orion-glass-control flex flex-wrap items-center gap-3 rounded-xl p-3">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-medium text-foreground">{meeting.title}</span>
+        <span className="block text-[10px] text-muted-foreground">{when(meeting.start_at)} · {meeting.invitees.length} invited{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
+      </span>
+      <span className="flex items-center gap-1">
+        {!past ? (
+          <button type="button" onClick={onOpen} className="orion-add-widget flex h-7 items-center gap-1.5 rounded-lg px-3 text-[10px] font-semibold"><Play className="h-3.5 w-3.5" aria-hidden="true" />Start</button>
+        ) : null}
+        {meeting.google_html_link ? (
+          <a href={meeting.google_html_link} target="_blank" rel="noopener noreferrer" aria-label={`Open ${meeting.title} in Google Calendar`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-foreground"><ExternalLink className="h-3.5 w-3.5" /></a>
+        ) : null}
+        {meeting.can_edit && !past ? (
+          <>
+            <button type="button" onClick={onEdit} aria-label={`Edit ${meeting.title}`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
+            <button type="button" onClick={onCancel} aria-label={`Cancel ${meeting.title}`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
+          </>
+        ) : null}
+      </span>
+    </li>
+  );
+}
+
+function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
+  room: Room; focusId: string | null; onFocus: (meetingId: string | null) => void; onEdit: () => void; onDeleted: () => void;
+}) {
+  const [tab, setTab] = useState<"schedule" | "upcoming" | "past">("schedule");
+  const meetingsQuery = useMeetings(tab === "schedule" ? null : room.id, tab === "past" ? "past" : "upcoming");
+  const [bookDay, setBookDay] = useState<string | undefined>(undefined);
+  const focusQuery = useMeetings(focusId ? room.id : null, "upcoming");
+  const focused = focusId ? (focusQuery.data ?? []).find((m) => m.id === focusId) : undefined;
+  const { cancel } = useMeetingMutations(room.id);
+  const { remove } = useRoomMutations();
+  const [editing, setEditing] = useState<Meeting | null | undefined>(undefined);
+  const book = (day?: string) => {
+    setBookDay(day);
+    setEditing(null);
+  };
+
+  async function cancelMeeting(meeting: Meeting) {
+    if (!window.confirm(`Cancel “${meeting.title}”? Invitees are told on Google Calendar.`)) return;
+    try { await cancel.mutateAsync(meeting.id); toast.success("Meeting cancelled"); } catch (error) { toast.error(errorText(error, "Couldn't cancel the meeting")); }
+  }
+  async function deleteRoom() {
+    if (!window.confirm(`Delete “${room.name}”? Its meetings are cancelled.`)) return;
+    try { await remove.mutateAsync(room.id); toast.success("Capsule deleted"); onDeleted(); } catch (error) { toast.error(errorText(error, "Couldn't delete the capsule")); }
+  }
+
+  return (
+    <section className="neon-panel min-w-0 rounded-2xl p-4" aria-labelledby="room-title">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="room-title" className="truncate text-base font-semibold text-foreground">{room.name}</h2>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {room.access === "team" && room.team ? `Full team · ${room.team.name}` : `${room.members.length} selected ${room.members.length === 1 ? "person" : "people"}${room.team ? ` · ${room.team.name}` : ""}`}
+          </p>
+          {room.description ? <p className="mt-2 text-xs text-muted-foreground">{room.description}</p> : null}
+        </div>
+        <div className="flex gap-2">
+          {room.can_manage ? (
+            <>
+              <button type="button" onClick={onEdit} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-[10px]"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit capsule</button>
+              <button type="button" onClick={deleteRoom} aria-label={`Delete ${room.name}`} className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
+            </>
+          ) : null}
+          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold"><CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />Schedule meeting</button>
+        </div>
+      </header>
+
+      <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Capsule members">
+        {room.members.map((m) => (
+          <li key={m.id} className="flex items-center gap-1.5 rounded-full border border-border bg-foreground/[0.03] py-0.5 pl-0.5 pr-2.5">
+            <Avatar className="h-5 w-5"><AvatarFallback className="text-[7px]">{getInitials(m.name)}</AvatarFallback></Avatar>
+            <span className="text-[10px] text-foreground">{m.name}</span>
+          </li>
+        ))}
+      </ul>
+
+      {focusId ? (
+        focusQuery.isLoading ? (
+          <div className="orion-glass-control mt-4 h-48 animate-pulse rounded-2xl" aria-busy="true" />
+        ) : focused ? (
+          <MeetingLobby room={room} meeting={focused} onBack={() => onFocus(null)} onEdit={() => { setBookDay(undefined); setEditing(focused); }} />
+        ) : (
+          <div className="mt-4 rounded-2xl border border-border p-6 text-center">
+            <p className="text-xs text-foreground">This meeting has ended or was cancelled.</p>
+            <button type="button" onClick={() => onFocus(null)} className="mt-2 text-[11px] text-primary">Back to {room.name}</button>
+          </div>
+        )
+      ) : (
+      <>
+      <nav className="mt-5 flex border-b border-border" aria-label="Meetings">
+        {(["schedule", "upcoming", "past"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("border-b-2 px-3 py-2 text-[11px] capitalize", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{t}</button>
+        ))}
+      </nav>
+      {tab === "schedule" ? (
+        <WeekSchedule room={room} onBook={book} onOpen={(m) => onFocus(m.id)} />
+      ) : meetingsQuery.isLoading ? (
+        <div className="mt-3 space-y-2" aria-busy="true">{[0, 1].map((i) => <div key={i} className="orion-glass-control h-14 animate-pulse rounded-xl" />)}</div>
+      ) : meetingsQuery.isError ? (
+        <p role="alert" className="mt-4 text-xs text-muted-foreground">{errorText(meetingsQuery.error, "Couldn't load meetings.")}</p>
+      ) : (meetingsQuery.data ?? []).length === 0 ? (
+        <p className="mt-6 text-center text-xs text-muted-foreground">{tab === "upcoming" ? "Nothing scheduled. Schedule the first meeting for this capsule." : "No past meetings yet."}</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {(meetingsQuery.data ?? []).map((m) => <MeetingRow key={m.id} meeting={m} past={tab === "past"} onOpen={() => onFocus(m.id)} onEdit={() => setEditing(m)} onCancel={() => cancelMeeting(m)} />)}
+        </ul>
+      )}
+      </>
+      )}
+      {editing !== undefined ? <MeetingDialog room={room} meeting={editing} day={bookDay} onClose={() => { setEditing(undefined); setBookDay(undefined); }} /> : null}
+    </section>
+  );
+}
+
+export function SyncUpWorkspace() {
+  const params = useSearchParams();
+  const teamFilter = params.get("team");
+  const roomsQuery = useRooms();
+  const teams = useTeams().data ?? [];
+  const people = usePeople().data ?? [];
+  const router = useRouter();
+  const capsuleParam = params.get("capsule");
+  const meetingParam = params.get("meeting");
+  const apps = useVideoApps();
+  const [editing, setEditing] = useState<Room | null | undefined>(undefined);
+  // the URL is the selection, so a meeting can be linked to and started from anywhere
+  const go = (capsule: string | null, meeting?: string | null) => {
+    const q = new URLSearchParams();
+    if (teamFilter) q.set("team", teamFilter);
+    if (capsule) q.set("capsule", capsule);
+    if (meeting) q.set("meeting", meeting);
+    router.push(`/sync-up${q.size ? `?${q}` : ""}`);
+  };
+
+  const allRooms = roomsQuery.data ?? [];
+  const rooms = teamFilter ? allRooms.filter((r) => r.team?.id === teamFilter) : allRooms;
+  // a room that disappears (deleted, access removed) falls back to the first one
+  const selected = rooms.find((r) => r.id === capsuleParam) ?? rooms[0] ?? null;
+  const focusId = selected && selected.id === capsuleParam ? meetingParam : null;
+  const filteredTeam = teams.find((t) => t.id === teamFilter) ?? null;
+
+  return (
+    <div className="space-y-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Sync-up</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Meeting capsules for your teams. Each capsule decides who can join; only they see its meetings.</p>
+        </div>
+        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold"><Plus className="h-3.5 w-3.5" />New capsule</button>
+      </header>
+      <VideoAppsBar zoom={apps.zoom} google={apps.google} onChanged={apps.refetch} />
+      {filteredTeam ? (
+        <p className="text-[11px] text-muted-foreground">Showing capsules for <b className="text-foreground">{filteredTeam.name}</b> · <a href="?" className="text-primary">Show all capsules</a></p>
+      ) : null}
+
+      {roomsQuery.isLoading ? (
+        <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]" aria-busy="true">
+          <div className="neon-panel h-64 animate-pulse rounded-2xl" /><div className="neon-panel h-64 animate-pulse rounded-2xl" />
+        </div>
+      ) : roomsQuery.isError ? (
+        <div role="alert" className="neon-panel rounded-2xl p-6 text-center text-xs text-muted-foreground">
+          {errorText(roomsQuery.error, "Couldn't load capsules.")}
+          <button type="button" onClick={() => roomsQuery.refetch()} className="ml-2 text-primary">Try again</button>
+        </div>
+      ) : rooms.length === 0 ? (
+        <div className="neon-panel rounded-2xl p-10 text-center">
+          <Video className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+          <p className="mt-3 text-sm text-foreground">No capsules you can join yet.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Create a capsule for a team, or for a few people, and schedule meetings in it.</p>
+        </div>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <ul className="space-y-2" aria-label="Capsules">
+            {rooms.map((r) => (
+              <li key={r.id}>
+                <button type="button" aria-current={selected?.id === r.id} onClick={() => go(r.id)}
+                  className={cn("neon-panel w-full rounded-xl p-3 text-left transition", selected?.id === r.id ? "ring-1 ring-primary/60" : "hover:ring-1 hover:ring-border")}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-foreground">{r.name}</span>
+                    {r.access === "members" ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Selected people only" /> : <Users className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Full team" />}
+                  </span>
+                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">{r.team ? r.team.name : "No team"} · {r.members.length} {r.members.length === 1 ? "person" : "people"}</span>
+                  <span className="mt-1 block truncate text-[10px] text-primary/90">{r.next_meeting ? `Next: ${when(r.next_meeting.start_at)}` : "No meeting scheduled"}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {selected ? <RoomDetail key={selected.id} room={selected} focusId={focusId} onFocus={(id) => go(selected.id, id)} onEdit={() => setEditing(selected)} onDeleted={() => go(null)} /> : null}
+        </div>
+      )}
+
+      {editing !== undefined ? (
+        <RoomDialog room={editing} teams={teams} people={people} defaultTeamId={editing ? null : teamFilter}
+          onClose={() => setEditing(undefined)} onSaved={(room) => { setEditing(undefined); go(room.id); }} />
+      ) : null}
+    </div>
+  );
+}
