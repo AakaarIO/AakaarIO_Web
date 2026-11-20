@@ -104,9 +104,9 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: isMobile ? 36 : 28, alignItems: "start" }}>
         {/* Brand */}
         <Reveal delay={0.05}>
-          <a href="#top" aria-label="Aakaar.io" className="ju-logo" style={{ display: "inline-flex", alignItems: "center", gap: 2, textDecoration: "none", fontFamily: HEAD, fontWeight: 700, fontSize: 30, letterSpacing: "-0.04em", color: "#fff", marginBottom: 16 }}>
+          <a href="#top" aria-label="AakaarIO" className="ju-logo" style={{ display: "inline-flex", alignItems: "center", gap: 2, textDecoration: "none", fontFamily: HEAD, fontWeight: 700, fontSize: 30, letterSpacing: "-0.04em", color: "#fff", marginBottom: 16 }}>
             <LogoMark idPrefix="ju" />
-            <span>akaar<span style={{ color: ACCENT }}>.iO</span></span>
+            <span>akaar<span style={{ color: ACCENT }}>IO</span></span>
           </a>
           <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "rgba(255,255,255,0.6)", margin: "0 0 22px", maxWidth: 260 }}>
             Empowering builders with AI to turn ideas into real products.

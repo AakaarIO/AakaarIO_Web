@@ -6,7 +6,7 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Code — Aakaar.io',
+  title: 'Code — AakaarIO',
   description: 'The agents turn your Blueprint.io plan and Canvas.io design into a working app.',
 };
 

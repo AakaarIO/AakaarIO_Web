@@ -6,8 +6,8 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Deployer.io — Aakaar.io',
-  description: 'Publish your Aakaar.io project as a live website: preview, staging and production, with logs and one-click rollback.',
+  title: 'Deployer.io — AakaarIO',
+  description: 'Publish your AakaarIO project as a live website: preview, staging and production, with logs and one-click rollback.',
 };
 
 export default function DeployerLayout({ children }) {

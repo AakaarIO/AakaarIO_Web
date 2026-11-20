@@ -5,7 +5,7 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Gallery — Aakaar.io',
+  title: 'Gallery — AakaarIO',
   description: 'UI components, iOS-inspired screens, experimental designs and visual assets — preview them live, copy the code, add them to your project or open them in Canvas.',
 };
 

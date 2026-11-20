@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Sign up — Aakaar.io
+ * Sign up — AakaarIO
  * ------------------------------------------------------------------
  * Same centred card and 3D mascot line-up as the sign-in page, with the
  * mascots in a livelier, welcoming mood (they wave hello on arrival):
@@ -281,11 +281,11 @@ export default function SignUpPage() {
 
       <main className={styles.main}>
         <div ref={centerRef} className={styles.center} data-mascot-block>
-          <Link href="/" className={styles.logo} aria-label="Aakaar.io home">
+          <Link href="/" className={styles.logo} aria-label="AakaarIO home">
             <span className={styles.wordmark}>
               <LogoMark />
               <span>
-                akaar<span className={styles.io}>.io</span>
+                akaar<span className={styles.io}>IO</span>
               </span>
             </span>
           </Link>

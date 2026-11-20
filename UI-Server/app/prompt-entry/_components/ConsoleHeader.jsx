@@ -4,7 +4,7 @@
  * ConsoleHeader
  * ----------------------------------------
  * No bar — three floating glass capsules over the page:
- *  - Left:   the Aakaar.io logo.
+ *  - Left:   the AakaarIO logo.
  *  - Centre: a pill switcher between the main pages — Build (this page),
  *            Templates and Gallery. The highlight sits on the current page,
  *            glides to whichever item is hovered or focused (CSS transition), and
@@ -165,7 +165,7 @@ export default function ConsoleHeader({ showNav = true }) {
       <Link
         href={home}
         className={`${styles.brand} ${styles.brandCapsule} ${styles.glass}`}
-        aria-label="Aakaar.io home"
+        aria-label="AakaarIO home"
         onPointerMove={trackGlass}
         data-capsule
       >

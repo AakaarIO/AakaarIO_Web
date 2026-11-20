@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Sign in — Aakaar.io
+ * Sign in — AakaarIO
  * ------------------------------------------------------------------
  * A clean centred card, with ten 3D AakaarIO mascots living along the
  * bottom of the screen (components/login). The form stays the focus; the
@@ -259,11 +259,11 @@ export default function LoginPage() {
 
       <main className={styles.main}>
         <div ref={centerRef} className={styles.center} data-mascot-block>
-          <Link href="/" className={styles.logo} aria-label="Aakaar.io home">
+          <Link href="/" className={styles.logo} aria-label="AakaarIO home">
             <span className={styles.wordmark}>
               <LogoMark />
               <span>
-                akaar<span className={styles.io}>.io</span>
+                akaar<span className={styles.io}>IO</span>
               </span>
             </span>
           </Link>

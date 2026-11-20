@@ -368,7 +368,7 @@ export default function SettingsPage() {
                   </span>
                 </h1>
               </div>
-              <p className={pe.lede}>Choose how Aakaar.io looks and behaves for you. Changes apply straight away and are saved in this browser.</p>
+              <p className={pe.lede}>Choose how AakaarIO looks and behaves for you. Changes apply straight away and are saved in this browser.</p>
             </header>
 
             <div className={s.cards}>

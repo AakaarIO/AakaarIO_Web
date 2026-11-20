@@ -49,7 +49,7 @@ export function LoginToast({ showLoginToast, onClose }) {
             </span>
             <span className="flex-1 min-w-0">
               <span className="block text-[13.5px] font-semibold leading-tight">Signed in</span>
-              <span className="block mt-0.5 text-[12px] text-[var(--s-muted)] truncate">{email ? `Welcome back, ${email}` : 'Welcome to Aakaar.io — let’s build something.'}</span>
+              <span className="block mt-0.5 text-[12px] text-[var(--s-muted)] truncate">{email ? `Welcome back, ${email}` : 'Welcome to AakaarIO — let’s build something.'}</span>
             </span>
             <span className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 text-[var(--s-faint)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)]" aria-hidden="true">
               <X size={14} />

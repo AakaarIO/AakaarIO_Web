@@ -5,7 +5,7 @@
  * ----------------------------------------
  * The "A" logo mark, followed by "akaar.io" — the first letter of the
  * wordmark IS the logo, same idea as the landing page's closing
- * Aakaar.io wordmark (components/landing/sections/Footer.js). For places
+ * AakaarIO wordmark (components/landing/sections/Footer.js). For places
  * that need a compact mark: auth pages, empty states, anywhere a small
  * self-contained brand lockup is useful outside the main header/footer.
  *
@@ -33,7 +33,7 @@ export default function BrandBadge({ size = 44, showText = true, circle = true, 
       type="button"
       onClick={() => router.push(href)}
       className={`${styles.wrap} ${className}`}
-      aria-label="Aakaar.io home"
+      aria-label="AakaarIO home"
     >
       {circle ? (
         <span className={styles.circle} style={{ width: size, height: size }}>
@@ -48,7 +48,7 @@ export default function BrandBadge({ size = 44, showText = true, circle = true, 
       )}
       {showText && (
         <span className={styles.text} style={{ fontSize: size * 0.5 }}>
-          akaar<span className={styles.io}>.io</span>
+          akaar<span className={styles.io}>IO</span>
         </span>
       )}
     </button>
