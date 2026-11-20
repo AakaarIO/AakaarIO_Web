@@ -51,15 +51,15 @@ const CATEGORIES = [
 
 const FAQS = {
   general: [
-    { icon: I.cube, q: "What exactly is Aakaar.io?", a: "Aakaar.io is an AI-powered platform that helps you build, deploy, and manage production-ready software from idea to live. It generates the complete frontend, backend, database, authentication, and deployment setup using AI agents." },
-    { icon: I.code, q: "Do I need to know how to code?", a: "Not at all. If you can describe your business in a sentence, you can build with Aakaar.io. Developers can still open the generated code, edit it, and extend it whenever they want." },
-    { icon: I.rocket, q: "How is this different from other website builders?", a: "Most builders stop at a front page. Aakaar.io generates a real full-stack application — pages, APIs, database, auth, forms and analytics — and deploys it for you, all in one place." },
+    { icon: I.cube, q: "What exactly is AakaarIO?", a: "AakaarIO is an AI-powered platform that helps you build, deploy, and manage production-ready software from idea to live. It generates the complete frontend, backend, database, authentication, and deployment setup using AI agents." },
+    { icon: I.code, q: "Do I need to know how to code?", a: "Not at all. If you can describe your business in a sentence, you can build with AakaarIO. Developers can still open the generated code, edit it, and extend it whenever they want." },
+    { icon: I.rocket, q: "How is this different from other website builders?", a: "Most builders stop at a front page. AakaarIO generates a real full-stack application — pages, APIs, database, auth, forms and analytics — and deploys it for you, all in one place." },
     { icon: I.card, q: "Can I use my own domain name?", a: "Yes. Connect any custom domain in a couple of clicks and we provision and renew the SSL certificate automatically." },
     { icon: I.users, q: "What if I decide to leave the platform?", a: "You're never locked in. Export your full source code and all of your data at any time and host it wherever you like." },
     { icon: I.shield, q: "Is my data and code secure?", a: "Yes. Everything is encrypted in transit and at rest, projects are isolated from each other, and you control exactly who on your team can access what." },
   ],
   product: [
-    { icon: I.cube, q: "What can I build with Aakaar.io?", a: "Business websites, SaaS dashboards, internal tools, booking systems, portfolios, landing pages with forms — anything that needs a UI, a backend and a database." },
+    { icon: I.cube, q: "What can I build with AakaarIO?", a: "Business websites, SaaS dashboards, internal tools, booking systems, portfolios, landing pages with forms — anything that needs a UI, a backend and a database." },
     { icon: I.refresh, q: "Can I keep editing my app after it's generated?", a: "Absolutely. Describe changes in plain language, tweak the design visually, or edit the code directly. Every change is versioned so you can roll back." },
     { icon: I.db, q: "Does every app come with a database?", a: "Yes. A secure database is created automatically for each project, with tables generated from what your app needs." },
     { icon: I.globe, q: "Are the sites mobile friendly and fast?", a: "Every app is responsive by default and optimised for fast loading and good SEO out of the box." },
@@ -71,7 +71,7 @@ const FAQS = {
     { icon: I.users, q: "Do you offer discounts for startups or students?", a: "Yes — reach out to our team with a little about your project and we'll share the current programmes." },
   ],
   technical: [
-    { icon: I.code, q: "Which tech stack does Aakaar.io generate?", a: "Modern, widely used tools: React / Next.js with Tailwind on the frontend, Node.js or Python services on the backend, and Postgres, MongoDB or Redis for data." },
+    { icon: I.code, q: "Which tech stack does AakaarIO generate?", a: "Modern, widely used tools: React / Next.js with Tailwind on the frontend, Node.js or Python services on the backend, and Postgres, MongoDB or Redis for data." },
     { icon: I.globe, q: "Where are apps hosted?", a: "On managed cloud infrastructure with automatic scaling, SSL and CI/CD. You can also export and deploy to your own cloud." },
     { icon: I.db, q: "Can I connect third-party APIs and services?", a: "Yes. The Connect agent integrates payments, email, auth providers, GitHub, Slack and 100+ other services." },
     { icon: I.refresh, q: "Do you have version control?", a: "Every generation and edit is versioned. Sync to GitHub to use your usual branches and pull-request workflow." },
@@ -127,7 +127,7 @@ export default function FAQ({ isMobile, onContact }) {
           Frequently Asked <span style={{ color: ACCENT, transition: "color 0.6s ease" }}>Questions</span>
         </h2>
         <p style={{ color: "rgba(255,255,255,0.58)", fontSize: isMobile ? 14 : 15.5, lineHeight: 1.6, margin: 0 }}>
-          Find quick answers to common questions about Aakaar.io.<br />
+          Find quick answers to common questions about AakaarIO.<br />
           Can&rsquo;t find what you&rsquo;re looking for? We&rsquo;re here to help.
         </p>
       </Reveal>

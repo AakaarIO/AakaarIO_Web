@@ -3,7 +3,7 @@ import { Geist } from 'next/font/google';
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
 
 export const metadata = {
-  title: 'Sign in — Aakaar.io',
+  title: 'Sign in — AakaarIO',
   description: 'Sign in to continue building with AakaarIO.',
 };
 

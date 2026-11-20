@@ -97,6 +97,6 @@ ${children.map(el => {
     return {
       'GeneratedComponent.jsx': componentCode,
       'index.html': htmlTemplate,
-      'README.md': `# Exported Design\n\nThis design was generated using Aakaar.io AI Canvas.\n\n## Contents\n- \`GeneratedComponent.jsx\`: React component using Tailwind CSS.\n- \`index.html\`: Standalone HTML preview with Tailwind via CDN (ready to open in browser).`
+      'README.md': `# Exported Design\n\nThis design was generated using AakaarIO AI Canvas.\n\n## Contents\n- \`GeneratedComponent.jsx\`: React component using Tailwind CSS.\n- \`index.html\`: Standalone HTML preview with Tailwind via CDN (ready to open in browser).`
     };
   }

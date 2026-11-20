@@ -22,7 +22,7 @@ export default function BootSkeleton() {
   return (
     <>
       <div id="aakaar-boot" className={s.boot} suppressHydrationWarning>
-        <AllDotGridLayouts label="Loading Aakaar.io…" />
+        <AllDotGridLayouts label="Loading AakaarIO…" />
       </div>
       <script dangerouslySetInnerHTML={{ __html: PICK }} />
       <BootDone />

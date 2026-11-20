@@ -41,11 +41,11 @@ export default function BuilderShell({ c, children }) {
 
       {/* ─── Top bar ─── */}
       <header className={styles.topbar}>
-        <Link href={home} className={styles.brand} aria-label="Aakaar.io home">
+        <Link href={home} className={styles.brand} aria-label="AakaarIO home">
           <span className={styles.wordmark}>
             <LogoMark />
             <span>
-              akaar<span className={styles.io}>.io</span>
+              akaar<span className={styles.io}>IO</span>
             </span>
           </span>
         </Link>

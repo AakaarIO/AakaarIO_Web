@@ -196,7 +196,7 @@
   letter-spacing: -0.02em;
   border-radius: var(--radius-sm);
 }
-/* Aakaar.io wordmark — same setting as the landing footer's: Sora 700,
+/* AakaarIO wordmark — same setting as the landing footer's: Sora 700,
    -0.045em tracking, the mark at 0.86em with a 0.04em gap. */
 .wordmarkSmall {
   display: inline-flex;
@@ -2446,7 +2446,7 @@
 }
 
 /* ─── Hero wordmark: "Build.io" ─────────────────────────────────────
-   Set like the landing footer's Aakaar.io wordmark (Sora 700), with its
+   Set like the landing footer's AakaarIO wordmark (Sora 700), with its
    glyph spotlight behind and the same hover moves. */
 .heroMark {
   position: relative;

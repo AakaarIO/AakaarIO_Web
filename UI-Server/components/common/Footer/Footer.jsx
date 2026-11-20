@@ -3,7 +3,7 @@
 /**
  * Footer.jsx
  * ----------------------------------------
- * Global footer component for Aakaar.io.
+ * Global footer component for AakaarIO.
  * Includes branding, navigation links, and social media.
  */
 

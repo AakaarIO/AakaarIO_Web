@@ -6,8 +6,8 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'New project — Aakaar.io',
-  description: 'Describe what you want to build and Aakaar.io creates it for you.',
+  title: 'New project — AakaarIO',
+  description: 'Describe what you want to build and AakaarIO creates it for you.',
 };
 
 export default function PromptEntryLayout({ children }) {

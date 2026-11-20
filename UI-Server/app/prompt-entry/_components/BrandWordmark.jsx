@@ -3,7 +3,7 @@
 /**
  * BrandWordmark
  * ----------------------------------------
- * The Aakaar.io wordmark exactly as the landing page's closing footer sets
+ * The AakaarIO wordmark exactly as the landing page's closing footer sets
  * it (components/landing/sections/Footer.js): the "A" logo mark stands in
  * for the first letter, followed by "akaar" and ".io" in the brand colour —
  * Sora 700, tight tracking, same mark-to-text proportions. Only the size
@@ -18,7 +18,7 @@ export default function BrandWordmark({ className = '' }) {
     <span className={`${styles.wordmarkSmall} ${className}`} aria-hidden="true">
       <LogoMark />
       <span className={styles.brandText}>
-        akaar<span className={styles.wordmarkIo}>.io</span>
+        akaar<span className={styles.wordmarkIo}>IO</span>
       </span>
     </span>
   );

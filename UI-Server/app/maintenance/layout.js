@@ -5,7 +5,7 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Maintenance.io — Aakaar.io',
+  title: 'Maintenance.io — AakaarIO',
   description: 'Monitor your live applications: uptime, APIs, certificates, performance, frontend errors and store operations — with diagnosis, alerts and approved repairs.',
 };
 

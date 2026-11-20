@@ -78,7 +78,7 @@ export default function ProductPreview({ isMobile, isTablet }) {
             <div style={{ width: 220, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.08)', padding: '20px 14px', display: isTablet ? 'none' : 'flex', flexDirection: 'column', gap: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}>
                 <span style={{ color: 'var(--hero-orange)', fontWeight: 800, fontSize: 15 }}>A</span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--hero-text)' }}>aakaar<span style={{ color: 'var(--hero-orange)' }}>.io</span></span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--hero-text)' }}>aakaar<span style={{ color: 'var(--hero-orange)' }}>IO</span></span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

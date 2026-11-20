@@ -252,7 +252,7 @@ export default function FloatingNav({
         <button
           data-nav-part
           className="nav-logo"
-          aria-label="Aakaar.io, back to top"
+          aria-label="AakaarIO, back to top"
           onClick={onLogoClick}
           style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
         >
@@ -260,7 +260,7 @@ export default function FloatingNav({
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.04em', fontFamily: "'Sora', 'Plus Jakarta Sans', sans-serif", fontSize: isMobile ? 19 : 18, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.045em' }}>
             <span className="nav-logo-mark"><LogoMark /></span>
             <span style={{ color: 'var(--hero-text)' }}>
-              akaar<span style={{ color: 'var(--hero-orange)' }}>.io</span>
+              akaar<span style={{ color: 'var(--hero-orange)' }}>IO</span>
             </span>
           </span>
         </button>

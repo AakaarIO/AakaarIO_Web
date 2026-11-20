@@ -8,7 +8,7 @@ const FONTS_URL =
   '&family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap';
 
 export const metadata = {
-  title: 'Aakaar.io — Your entire startup, built in minutes',
+  title: 'AakaarIO — Your entire startup, built in minutes',
   description:
     'Stop paying for a dozen different tools. Aakaario builds your website, customer forms, and database all in one place.',
   // Favicon/tab icons come from Next's file-convention metadata instead of

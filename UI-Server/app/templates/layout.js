@@ -5,7 +5,7 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Templates — Aakaar.io',
+  title: 'Templates — AakaarIO',
   description: 'Production-ready app templates — SaaS, e-commerce, CRM, AI, portfolios and more. Customise in plain words, generate and deploy with AakaarIO.',
 };
 
