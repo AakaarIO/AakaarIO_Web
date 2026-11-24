@@ -1,0 +1,208 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { Pencil, Plus, Search, Star, Trash2, UserRound, Users, UsersRound, Video, X } from "lucide-react";
+import { toast } from "sonner";
+
+import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
+import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { getInitials } from "@/shared/lib/utils";
+import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
+import { PeoplePicker } from "./people-picker";
+
+const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+
+function TeamDialog({ team, people, onClose }: { team: Team | null; people: Person[]; onClose: () => void }) {
+  const { create, update } = useTeamMutations();
+  const [name, setName] = useState(team?.name ?? "");
+  const [description, setDescription] = useState(team?.description ?? "");
+  const [selected, setSelected] = useState<string[]>(team?.members.map((m) => m.id) ?? []);
+  const [roles, setRoles] = useState<Record<string, TeamRole>>(
+    Object.fromEntries((team?.members ?? []).map((m) => [m.id, m.role])),
+  );
+  const saving = create.isPending || update.isPending;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return toast.error("Give the team a name");
+    const body = {
+      name: name.trim(),
+      description: description.trim() || null,
+      members: selected.map((id) => ({ user_id: id, role: roles[id] ?? ("member" as TeamRole) })),
+    };
+    try {
+      if (team) await update.mutateAsync({ id: team.id, ...body });
+      else await create.mutateAsync(body);
+      toast.success(team ? "Team updated" : "Team created");
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't save the team");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="team-dialog-title">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      <form onSubmit={submit} className="neon-panel relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="team-dialog-title" className="text-base font-semibold text-foreground">{team ? "Edit team" : "New team"}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">Group people and choose who leads. Leads can manage the team and its Sync-up capsules.</p>
+          </div>
+          <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center text-muted-foreground">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+        <div className="mt-5 min-h-0 space-y-4 overflow-y-auto pr-1">
+          <label className="block text-[10px] text-muted-foreground">
+            Team name
+            <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales EMEA" className={field} />
+          </label>
+          <label className="block text-[10px] text-muted-foreground">
+            What the team does <span className="opacity-70">(optional)</span>
+            <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
+          </label>
+          <PeoplePicker people={people} selected={selected} onChange={setSelected} roles={roles} onRolesChange={setRoles} label="Members" />
+        </div>
+        <footer className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
+          <button type="submit" disabled={saving} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">
+            {saving ? "Saving…" : team ? "Save changes" : "Create team"}
+          </button>
+        </footer>
+      </form>
+    </div>
+  );
+}
+
+function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; onDelete: () => void }) {
+  const leads = team.members.filter((m) => m.role === "lead");
+  return (
+    <article className="neon-panel flex flex-col rounded-2xl p-4">
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold text-foreground">{team.name}</h2>
+          <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{team.description || "No description yet."}</p>
+        </div>
+        {team.can_manage ? (
+          <div className="flex shrink-0 gap-1">
+            <button type="button" onClick={onEdit} aria-label={`Edit ${team.name}`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <button type="button" onClick={onDelete} aria-label={`Delete ${team.name}`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-400">
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+      </header>
+      <p className="mt-3 text-[10px] text-muted-foreground">
+        {team.members.length} {team.members.length === 1 ? "member" : "members"}
+        {leads.length ? ` · led by ${leads.map((l) => l.name).join(", ")}` : " · no lead yet"}
+      </p>
+      <ul className="mt-3 flex-1 space-y-1.5" aria-label={`${team.name} members`}>
+        {team.members.slice(0, 6).map((m) => (
+          <li key={m.id} className="flex items-center gap-2">
+            <Avatar className="h-6 w-6">
+              <AvatarFallback className="text-[8px]">{getInitials(m.name)}</AvatarFallback>
+            </Avatar>
+            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{m.name}</span>
+            {m.role === "lead" ? (
+              <span className="flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] text-amber-400">
+                <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" /> Lead
+              </span>
+            ) : null}
+          </li>
+        ))}
+        {team.members.length > 6 ? <li className="text-[10px] text-muted-foreground">+{team.members.length - 6} more</li> : null}
+        {team.members.length === 0 ? <li className="text-[10px] text-muted-foreground">No members yet.</li> : null}
+      </ul>
+      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-[10px] text-foreground">
+        <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Sync-up capsules
+      </Link>
+    </article>
+  );
+}
+
+export function TeamWorkspace() {
+  const teamsQuery = useTeams();
+  const peopleQuery = usePeople();
+  const { remove } = useTeamMutations();
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<Team | null | undefined>(undefined); // undefined: closed, null: new
+
+  const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
+  const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
+  const stats = useMemo(() => {
+    const inTeams = new Set(teams.flatMap((t) => t.members.map((m) => m.id)));
+    return {
+      inTeams: inTeams.size,
+      leads: new Set(teams.flatMap((t) => t.members.filter((m) => m.role === "lead").map((m) => m.id))).size,
+      unassigned: people.filter((p) => !inTeams.has(p.id)).length,
+    };
+  }, [teams, people]);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return teams;
+    return teams.filter((t) => `${t.name} ${t.description ?? ""} ${t.members.map((m) => `${m.name} ${m.email}`).join(" ")}`.toLowerCase().includes(q));
+  }, [teams, query]);
+
+  async function confirmDelete(team: Team) {
+    if (!window.confirm(`Delete “${team.name}”? Its Sync-up capsules and their meetings are deleted too.`)) return;
+    try {
+      await remove.mutateAsync(team.id);
+      toast.success("Team deleted");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't delete the team");
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">Team</h1>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
+        </div>
+        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold">
+          <Plus className="h-3.5 w-3.5" /> New team
+        </button>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard label="Teams" value={teams.length.toLocaleString()} note="In this workspace" icon={UsersRound} color="#ff8f36" />
+        <KpiCard label="People in teams" value={stats.inTeams.toLocaleString()} note={`Of ${people.length} in the workspace`} icon={Users} color="#6aa9ff" />
+        <KpiCard label="Leads" value={stats.leads.toLocaleString()} note="Can manage their team" icon={Star} color="#f5b84a" />
+        <KpiCard label="Not in a team" value={stats.unassigned.toLocaleString()} note="Ready to be added" icon={UserRound} color="#9b6cff" />
+      </div>
+
+      <label className="orion-glass-control flex h-9 max-w-md items-center gap-2 rounded-lg px-3">
+        <Search className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search teams or people" aria-label="Search teams or people" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" />
+      </label>
+
+      {teamsQuery.isLoading ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="neon-panel h-56 animate-pulse rounded-2xl" />)}
+        </div>
+      ) : teamsQuery.isError ? (
+        <div role="alert" className="neon-panel rounded-2xl p-6 text-center text-xs text-muted-foreground">
+          {teamsQuery.error instanceof Error ? teamsQuery.error.message : "Couldn't load teams."}
+          <button type="button" onClick={() => teamsQuery.refetch()} className="ml-2 text-primary">Try again</button>
+        </div>
+      ) : shown.length === 0 ? (
+        <div className="neon-panel rounded-2xl p-10 text-center">
+          <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+          <p className="mt-3 text-sm text-foreground">{teams.length ? "No team matches your search." : "No teams yet."}</p>
+          {!teams.length ? <p className="mt-1 text-xs text-muted-foreground">Create your first team to group people and give it a lead.</p> : null}
+        </div>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((team) => <TeamCard key={team.id} team={team} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}
+        </div>
+      )}
+
+      {editing !== undefined ? <TeamDialog team={editing} people={people} onClose={() => setEditing(undefined)} /> : null}
+    </div>
+  );
+}

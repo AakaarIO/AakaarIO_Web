@@ -318,6 +318,10 @@ export default function SettingsPage() {
             <Link href="/editor" className={s.back} data-cursor="Canvas">
               <ArrowLeft size={15} aria-hidden="true" /> Back to Canvas
             </Link>
+            {/* Straight to plans and credit packs, without the landing page */}
+            <Link href="/pricing" className={s.back} data-cursor="Pricing">
+              <CreditCard size={15} aria-hidden="true" /> Plans &amp; pricing
+            </Link>
             <span className={s.sideLabel}>Settings</span>
             <nav className={s.nav}>
               {SECTIONS.map(({ id, label, Icon }) => (

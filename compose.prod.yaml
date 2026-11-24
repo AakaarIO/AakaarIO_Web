@@ -1,0 +1,19 @@
+# Production on one server: real domain, HTTPS, nothing but the gateway exposed.
+# Used through COMPOSE_FILE in ./.env (deploy/ec2/env.production.example), so
+# ./start.sh, ./stop.sh and every `docker compose` command pick it up.
+services:
+  gateway:
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    command: ["caddy", "run", "--config", "/etc/caddy/Prod.Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./deploy/ec2/Caddyfile:/etc/caddy/Prod.Caddyfile:ro
+      # Certificates survive rebuilds (Let's Encrypt rate-limits re-issuing).
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -18,6 +18,7 @@ dependencies = [
   "asyncpg>=0.30,<0.31",
   "alembic>=1.14,<1.15",
   "celery[redis]>=5.4,<5.5",
+  "kombu>=5.6,<5.7",  # 5.7 needs redis-py 6, and the line below keeps us on 5
   "redis>=5.2,<6",
   "pyjwt>=2.10,<3",
   "passlib[bcrypt]>=1.7.4,<1.8",

@@ -13,6 +13,8 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  UsersRound,
+  Video,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +35,8 @@ export interface NavItem {
 export const mainNavItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Leads", href: "/leads", icon: Target },
+  { label: "Team", href: "/team", icon: UsersRound },
+  { label: "Sync-up", href: "/sync-up", icon: Video },
   { label: "Deals", href: "/deals", icon: BarChart3 },
   { label: "Contacts & Companies", href: "/contacts", icon: Contact },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },

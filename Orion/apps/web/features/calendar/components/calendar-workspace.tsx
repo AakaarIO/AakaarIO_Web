@@ -1,14 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import {
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type FormEvent,
-} from "react";
+import { useRouter } from "next/navigation";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   CalendarOff,
   Check,
@@ -24,12 +18,9 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/shared/lib/utils";
 import { CompanyBrand } from "@/shared/components/company-brand";
-import {
-  calendarWeek,
-  eventKindMeta,
-  initialCalendarEvents,
-  teamInviteGroups,
-} from "../constants/events";
+import { eventKindMeta } from "../constants/events";
+import * as calendarApi from "../api";
+import type { ApiCalendarEvent, GoogleStatus } from "../api";
 import type {
   CalendarEventDraft,
   CalendarEventKind,
@@ -45,11 +36,57 @@ const CARD_BASE = "#0a1120";
 /** Chrome accent for this workspace: aligns calendar controls with Orion teal. */
 const ACCENT = "var(--c-main, #ff6b00)"; // AakaarIO brand accent (shared theme)
 const kinds = Object.keys(eventKindMeta) as CalendarEventKind[];
-const teamNames = Object.keys(teamInviteGroups) as Array<keyof typeof teamInviteGroups>;
+/** Named groups of emails that can be invited in one click (the workspace team). */
+type TeamGroups = Record<string, string[]>;
+type WeekDay = { label: string; date: number; month: string };
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function matchingTeam(value: string) {
+function matchingTeam(value: string, teams: TeamGroups) {
   const normalized = value.trim().toLocaleLowerCase();
-  return teamNames.find((team) => team.toLocaleLowerCase() === normalized);
+  return Object.keys(teams).find((team) => team.toLocaleLowerCase() === normalized);
+}
+
+/** Monday 00:00 (local) of the week containing `date`. */
+function mondayOf(date: Date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
+function addDays(date: Date, days: number) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+/** Local calendar date as a UTC-midnight Date — the display code formats in UTC. */
+function asUtcDay(date: Date) {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
+/** API event -> the grid's week-relative shape. */
+function toGridEvent(e: ApiCalendarEvent, weekStartLocal: Date): OrionCalendarEvent {
+  const start = new Date(e.start_at);
+  const end = new Date(e.end_at);
+  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  const dayIndex = Math.round((day.getTime() - weekStartLocal.getTime()) / 86_400_000);
+  return {
+    id: e.id,
+    title: e.title,
+    account: e.account ?? "Internal",
+    dayIndex,
+    startHour: start.getHours() + Math.round(start.getMinutes() / 30) / 2,
+    duration: Math.max(0.5, Math.round(((end.getTime() - start.getTime()) / 3_600_000) * 2) / 2),
+    kind: e.kind,
+    attendees: e.invitees.length,
+    invitees: e.invitees,
+    location: e.location ?? (e.meet_url ? "Google Meet" : ""),
+    notes: e.notes ?? "",
+    startAt: e.start_at,
+    meetUrl: e.meet_url,
+    googleLink: e.google_html_link,
+    roomId: e.room_id ?? null,
+  };
 }
 
 function timeLabel(hour: number) {
@@ -144,14 +181,20 @@ function dayHeading(
 function EventDialog({
   event,
   initial,
+  days,
+  teams,
+  googleConnected,
   onClose,
   onSave,
   onDelete,
 }: {
   event?: OrionCalendarEvent;
   initial?: Partial<CalendarEventDraft>;
+  days: WeekDay[];
+  teams: TeamGroups;
+  googleConnected: boolean;
   onClose: () => void;
-  onSave: (draft: CalendarEventDraft) => void;
+  onSave: (draft: CalendarEventDraft) => Promise<void>;
   onDelete?: () => void;
 }) {
   const [draft, setDraft] = useState<CalendarEventDraft>({
@@ -163,9 +206,11 @@ function EventDialog({
     kind: event?.kind ?? initial?.kind ?? "meeting",
     attendees: event?.attendees ?? 2,
     invitees: event?.invitees ?? [],
-    location: event?.location ?? "Google Meet",
+    location: event?.location ?? "",
     notes: event?.notes ?? "",
+    googleMeet: event ? Boolean(event.meetUrl) || event.kind === "meeting" || event.kind === "call" : true,
   });
+  const [saving, setSaving] = useState(false);
   const [inviteeInput, setInviteeInput] = useState("");
   const [kindOpen, setKindOpen] = useState(false);
   const field =
@@ -182,8 +227,8 @@ function EventDialog({
   const addInviteeInput = () => {
     const input = inviteeInput.trim();
     if (!input) return;
-    const team = matchingTeam(input);
-    if (team) addInvitees([...teamInviteGroups[team]], `${team} (${teamInviteGroups[team].length} members)`);
+    const team = matchingTeam(input, teams);
+    if (team) addInvitees([...teams[team]], `${team} (${teams[team].length} members)`);
     else {
       const emails = input.split(/[\s,;]+/).filter((value) => /^\S+@\S+\.\S+$/.test(value));
       if (!emails.length) return toast.error("Enter a valid email or select a team");
@@ -195,20 +240,26 @@ function EventDialog({
     const invitees = current.invitees.filter((invitee) => invitee !== email);
     return { ...current, invitees, attendees: invitees.length };
   });
-  const accountTeam = matchingTeam(draft.account);
-  function submit(e: FormEvent) {
+  const accountTeam = matchingTeam(draft.account, teams);
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (!draft.title.trim()) return toast.error("Event title is required");
-    const teamInvitees = accountTeam ? [...teamInviteGroups[accountTeam]] : [];
+    if (saving) return;
+    const teamInvitees = accountTeam ? [...teams[accountTeam]] : [];
     const invitees = [...new Set([...draft.invitees, ...teamInvitees])];
-    onSave({
-      ...draft,
-      title: draft.title.trim(),
-      account: draft.account.trim() || "Internal",
-      invitees,
-      attendees: invitees.length || draft.attendees,
-      notes: draft.notes.trim() || "No notes added.",
-    });
+    setSaving(true);
+    try {
+      await onSave({
+        ...draft,
+        title: draft.title.trim(),
+        account: draft.account.trim() || "Internal",
+        invitees,
+        attendees: invitees.length || draft.attendees,
+        notes: draft.notes.trim(),
+      });
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <div
@@ -268,8 +319,8 @@ function EventDialog({
                 setDraft((d) => ({ ...d, account: e.target.value }))
               }
               onBlur={() => {
-                const team = matchingTeam(draft.account);
-                if (team) addInvitees([...teamInviteGroups[team]], `${team} (${teamInviteGroups[team].length} members)`);
+                const team = matchingTeam(draft.account, teams);
+                if (team) addInvitees([...teams[team]], `${team} (${teams[team].length} members)`);
               }}
               className={field}
             />
@@ -283,9 +334,9 @@ function EventDialog({
               }
               className={field}
             >
-              {calendarWeek.map((day, index) => (
+              {days.map((day, index) => (
                 <option key={day.label} value={index}>
-                  {day.label}
+                  {day.label} {day.month} {day.date}
                 </option>
               ))}
             </select>
@@ -374,18 +425,39 @@ function EventDialog({
                   onChange={(e) => setInviteeInput(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addInviteeInput(); } }}
                   onBlur={addInviteeInput}
-                  placeholder="Add email or team name"
+                  placeholder="Add email, or a team name"
                   className="min-w-44 flex-1 bg-transparent px-1 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
                 />
               </div>
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {teamNames.map((team) => (
-                <button key={team} type="button" onClick={() => addInvitees([...teamInviteGroups[team]], `${team} (${teamInviteGroups[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-[9px] text-muted-foreground transition hover:border-primary/50 hover:text-primary">
-                  {team} · {teamInviteGroups[team].length}
+              {Object.keys(teams).map((team) => (
+                <button key={team} type="button" onClick={() => addInvitees([...teams[team]], `${team} (${teams[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-[9px] text-muted-foreground transition hover:border-primary/50 hover:text-primary">
+                  {team} · {teams[team].length}
                 </button>
               ))}
             </div>
+          </div>
+          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={draft.googleMeet}
+                onChange={(e) => setDraft((d) => ({ ...d, googleMeet: e.target.checked }))}
+              />
+              Add Google Meet video link
+            </label>
+            {event?.meetUrl ? (
+              <a href={event.meetUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary">
+                Join Google Meet ↗
+              </a>
+            ) : (
+              <span className="text-[10px] text-muted-foreground">
+                {googleConnected
+                  ? "Google emails the invite to everyone invited."
+                  : "Connect Google Calendar (right panel) to create Meet links."}
+              </span>
+            )}
           </div>
           <label className="text-[10px] text-muted-foreground">
             Location
@@ -431,9 +503,10 @@ function EventDialog({
             </button>
             <button
               type="submit"
-              className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold"
+              disabled={saving}
+              className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
             >
-              {event ? "Save changes" : "Create event"}
+              {saving ? "Saving…" : event ? "Save changes" : "Create event"}
             </button>
           </div>
         </footer>
@@ -745,13 +818,29 @@ function MiniMonth({
 }
 
 export function CalendarWorkspace() {
-  const [events, setEvents] = useState(initialCalendarEvents);
+  const [apiEvents, setApiEvents] = useState<ApiCalendarEvent[]>([]);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [team, setTeam] = useState<string[]>([]);
+  const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [view, setView] = useState<CalendarView>("week");
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedDay, setSelectedDay] = useState(3);
-  const [dialogEvent, setDialogEvent] = useState<
+  const [selectedDay, setSelectedDay] = useState(() => (new Date().getDay() + 6) % 7);
+  const router = useRouter();
+  const [dialogEvent, openDialog] = useState<
     OrionCalendarEvent | null | undefined
   >(undefined);
+  // A Sync-up meeting opens in its capsule: details first, then Start.
+  const setDialogEvent = useCallback(
+    (event: OrionCalendarEvent | null | undefined) => {
+      if (event?.roomId) {
+        router.push(`/sync-up?capsule=${event.roomId}&meeting=${event.id}`);
+        return;
+      }
+      openDialog(event);
+    },
+    [router],
+  );
   const [draftSlot, setDraftSlot] = useState<{
     day: number;
     hour: number;
@@ -761,18 +850,16 @@ export function CalendarWorkspace() {
   const [visibleKinds, setVisibleKinds] = useState<Set<CalendarEventKind>>(
     () => new Set(kinds),
   );
-  const [connected, setConnected] = useState({ google: true, outlook: true });
-  const weekStart = useMemo(() => {
-    const date = new Date(Date.UTC(2026, 7, 17 + weekOffset * 7));
-    return date;
-  }, [weekOffset]);
-  const weekDays = useMemo(
+  /** Monday of the shown week, local time. */
+  const weekStartLocal = useMemo(() => addDays(mondayOf(new Date()), weekOffset * 7), [weekOffset]);
+  const weekStart = useMemo(() => asUtcDay(weekStartLocal), [weekStartLocal]);
+  const weekDays = useMemo<WeekDay[]>(
     () =>
-      calendarWeek.map((day, index) => {
+      WEEKDAY_LABELS.map((label, index) => {
         const date = new Date(weekStart);
         date.setUTCDate(weekStart.getUTCDate() + index);
         return {
-          label: day.label,
+          label,
           date: date.getUTCDate(),
           month: date.toLocaleDateString("en-US", {
             month: "short",
@@ -782,9 +869,49 @@ export function CalendarWorkspace() {
       }),
     [weekStart],
   );
-  const weekEnd = useMemo(
-    () => new Date(Date.UTC(2026, 7, 23 + weekOffset * 7)),
-    [weekOffset],
+  const weekEnd = useMemo(() => asUtcDay(addDays(weekStartLocal, 6)), [weekStartLocal]);
+  // The month the view is anchored to: the month the shown week starts in.
+  const monthStartLocal = useMemo(
+    () => new Date(weekStartLocal.getFullYear(), weekStartLocal.getMonth(), 1),
+    [weekStartLocal],
+  );
+  // Load everything the week and month views can show in one request.
+  useEffect(() => {
+    let cancelled = false;
+    const from = addDays(mondayOf(monthStartLocal), -7);
+    const to = addDays(from, 7 * 8);
+    const key = `${weekStartLocal.toISOString()}|${reloadKey}`;
+    calendarApi
+      .listEvents(from < weekStartLocal ? from : weekStartLocal, to > addDays(weekStartLocal, 7) ? to : addDays(weekStartLocal, 7))
+      .then((rows) => {
+        if (!cancelled) setApiEvents(rows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) toast.error(err instanceof Error ? err.message : "Couldn't load the calendar");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(key);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [weekStartLocal, monthStartLocal, reloadKey]);
+  useEffect(() => {
+    calendarApi.listTeam().then((rows) => setTeam(rows.map((r) => r.email))).catch(() => setTeam([]));
+    calendarApi.googleStatus().then(setGoogle).catch(() => setGoogle(null));
+  }, []);
+  const loading = loadedKey !== `${weekStartLocal.toISOString()}|${reloadKey}`;
+  const teams = useMemo<TeamGroups>(() => {
+    const groups: TeamGroups = {};
+    if (team.length) groups["Whole team"] = team;
+    return groups;
+  }, [team]);
+  const events = useMemo(
+    () =>
+      apiEvents
+        .map((e) => toGridEvent(e, weekStartLocal))
+        .filter((e) => e.dayIndex >= 0 && e.dayIndex <= 6),
+    [apiEvents, weekStartLocal],
   );
   const filteredEvents = useMemo(
     () => events.filter((event) => visibleKinds.has(event.kind)),
@@ -798,23 +925,12 @@ export function CalendarWorkspace() {
   // week. The grid and the upcoming list both key off this, so they agree.
   const todayDate = useTodayDate();
   const todayIndex = useMemo(
-    () => weekDays.findIndex((day) => day.date === todayDate),
-    [weekDays, todayDate],
+    () => (weekOffset === 0 ? weekDays.findIndex((day) => day.date === todayDate) : -1),
+    [weekDays, todayDate, weekOffset],
   );
-  /**
-   * Upcoming = the next six events from today onward, grouped under a day
-   * heading. Paging to a week with nothing left falls back to the whole week
-   * so the panel is never an empty box.
-   */
-  // The header reads as whatever the active view actually shows: one day, the
-  // week span, or the month. A week range over a month grid is just wrong.
   const rangeLabel = useMemo(() => {
     if (view === "month")
-      return weekStart.toLocaleDateString("en-US", {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+      return monthStartLocal.toLocaleDateString("en-US", { month: "long", year: "numeric" });
     if (view === "day") {
       const day = new Date(weekStart);
       day.setUTCDate(weekStart.getUTCDate() + selectedDay);
@@ -827,21 +943,35 @@ export function CalendarWorkspace() {
       });
     }
     return `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
-  }, [view, weekStart, weekEnd, selectedDay]);
-  // August 2026 opens on a Saturday. Rather than leaving the six leading slots
-  // blank — which renders as a dead band across the top of the grid — they
-  // carry the tail of July, and the five trailing slots carry the start of
-  // September, the way a real month view does.
+  }, [view, weekStart, weekEnd, selectedDay, monthStartLocal]);
+  // Six weeks starting on the Monday on or before the 1st, like a real month view.
   const monthCells = useMemo(() => {
-    const cells: { date: number; inMonth: boolean }[] = [];
-    for (let date = 26; date <= 31; date += 1)
-      cells.push({ date, inMonth: false });
-    for (let date = 1; date <= 31; date += 1)
-      cells.push({ date, inMonth: true });
-    for (let date = 1; cells.length < 42; date += 1)
-      cells.push({ date, inMonth: false });
-    return cells;
-  }, []);
+    const first = mondayOf(monthStartLocal);
+    return Array.from({ length: 42 }, (_, index) => {
+      const day = addDays(first, index);
+      return { date: day.getDate(), inMonth: day.getMonth() === monthStartLocal.getMonth(), day };
+    });
+  }, [monthStartLocal]);
+  /** Every loaded event keyed by its local day, for the month grid. */
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, OrionCalendarEvent[]>();
+    for (const e of apiEvents) {
+      if (!visibleKinds.has(e.kind)) continue;
+      const start = new Date(e.start_at);
+      const key = start.toDateString();
+      const grid = toGridEvent(e, mondayOf(start));
+      const bucket = map.get(key);
+      if (bucket) bucket.push(grid);
+      else map.set(key, [grid]);
+    }
+    return map;
+  }, [apiEvents, visibleKinds]);
+  function openDate(day: Date) {
+    const offset = Math.round((mondayOf(day).getTime() - mondayOf(new Date()).getTime()) / (7 * 86_400_000));
+    setWeekOffset(offset);
+    setSelectedDay((day.getDay() + 6) % 7);
+    setView("day");
+  }
   const upcomingGroups = useMemo(() => {
     const sorted = [...filteredEvents].sort(
       (a, b) => a.dayIndex - b.dayIndex || a.startHour - b.startHour,
@@ -864,30 +994,66 @@ export function CalendarWorkspace() {
           kind: draftSlot.kind,
         }
       : null;
-  function saveEvent(draft: CalendarEventDraft) {
-    if (dialogEvent)
-      setEvents((current) =>
-        current.map((event) =>
-          event.id === dialogEvent.id ? { ...event, ...draft } : event,
-        ),
-      );
-    else
-      setEvents((current) => [
-        ...current,
-        { ...draft, id: `event-${Date.now()}` },
-      ]);
-    toast.success(dialogEvent ? "Event updated" : "Event created");
-    setDialogEvent(undefined);
-    setDraftSlot(null);
+  async function saveEvent(draft: CalendarEventDraft) {
+    const day = addDays(weekStartLocal, draft.dayIndex);
+    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(draft.startHour), (draft.startHour % 1) * 60);
+    const end = new Date(start.getTime() + draft.duration * 3_600_000);
+    const body = {
+      title: draft.title,
+      kind: draft.kind,
+      account: draft.account || null,
+      location: draft.location.trim() || null,
+      notes: draft.notes || null,
+      start_at: start.toISOString(),
+      end_at: end.toISOString(),
+      invitees: draft.invitees,
+      google_meet: draft.googleMeet,
+    };
+    try {
+      const saved = dialogEvent
+        ? await calendarApi.updateEvent(dialogEvent.id, body)
+        : await calendarApi.createEvent(body);
+      if (saved.warning) toast.warning(saved.warning);
+      else if (saved.meet_url && !dialogEvent?.meetUrl)
+        toast.success("Event created with a Google Meet link — invites sent");
+      else toast.success(dialogEvent ? "Event updated" : "Event created");
+      setDialogEvent(undefined);
+      setDraftSlot(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save the event");
+    }
   }
   function createAt(day = selectedDay, hour = 10, kind?: CalendarEventKind) {
     setDraftSlot({ day, hour, kind });
     setDialogEvent(null);
   }
-  function deleteEvent(id: string) {
-    setEvents((current) => current.filter((event) => event.id !== id));
-    setDialogEvent(undefined);
-    toast.success("Event deleted");
+  async function deleteEvent(id: string) {
+    try {
+      await calendarApi.deleteEvent(id);
+      setDialogEvent(undefined);
+      setReloadKey((k) => k + 1);
+      toast.success("Event deleted");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't delete the event");
+    }
+  }
+  async function connectGoogle() {
+    try {
+      const { url } = await calendarApi.googleAuthorize();
+      window.location.assign(url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't start the Google sign-in");
+    }
+  }
+  async function disconnectGoogle() {
+    try {
+      await calendarApi.googleDisconnect();
+      setGoogle((g) => (g ? { ...g, connected: false, account: null } : g));
+      toast.success("Google Calendar disconnected");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't disconnect");
+    }
   }
   function toggleKind(kind: CalendarEventKind) {
     setVisibleKinds((current) => {
@@ -1077,28 +1243,15 @@ export function CalendarWorkspace() {
                     </div>
                   ),
                 )}
-                {monthCells.map(({ date, inMonth }, index) => {
-                  // Only the loaded week carries events, so the month grid
-                  // links through to whichever days that week covers rather
-                  // than a hardcoded 17..23.
-                  const weekIndex = inMonth
-                    ? weekDays.findIndex((day) => day.date === date)
-                    : -1;
-                  const dayEvents =
-                    weekIndex >= 0
-                      ? filteredEvents
-                          .filter((event) => event.dayIndex === weekIndex)
-                          .sort((a, b) => a.startHour - b.startHour)
-                      : [];
+                {monthCells.map(({ date, inMonth, day }, index) => {
+                  const dayEvents = [...(eventsByDay.get(day.toDateString()) ?? [])].sort(
+                    (a, b) => a.startHour - b.startHour,
+                  );
+                  const isToday = day.toDateString() === new Date().toDateString();
                   // Three chips is what fits at 112px; the rest roll up into a
                   // "+N more" that opens the day.
                   const shown = dayEvents.slice(0, 3);
-                  const openDay = () => {
-                    if (weekIndex >= 0) {
-                      setSelectedDay(weekIndex);
-                      setView("day");
-                    }
-                  };
+                  const openDay = () => openDate(day);
                   return (
                     <div
                       key={index}
@@ -1110,12 +1263,11 @@ export function CalendarWorkspace() {
                       <button
                         type="button"
                         onClick={openDay}
-                        aria-label={`August ${date}`}
+                        aria-label={day.toDateString()}
                         className={cn(
                           "grid h-6 w-6 shrink-0 place-items-center self-start rounded-full text-[12px] transition hover:bg-foreground/[0.08]",
                           !inMonth && "text-muted-foreground/50",
-                          inMonth &&
-                            date === todayDate &&
+                          isToday &&
                             "bg-primary font-semibold text-primary-foreground hover:bg-primary",
                         )}
                       >
@@ -1125,7 +1277,7 @@ export function CalendarWorkspace() {
                         <button
                           key={event.id}
                           type="button"
-                          onClick={() => setDialogEvent(event)}
+                          onClick={openDay}
                           className="flex w-full items-center gap-1.5 rounded px-1 py-[3px] text-left transition hover:bg-foreground/[0.07]"
                         >
                           <span
@@ -1164,11 +1316,18 @@ export function CalendarWorkspace() {
                       a.dayIndex - b.dayIndex || a.startHour - b.startHour,
                   )
                   .map((event) => (
-                    <button
+                    <div
                       key={event.id}
-                      type="button"
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setDialogEvent(event)}
-                      className="flex w-full items-center gap-4 p-4 text-left hover:bg-foreground/[0.025]"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setDialogEvent(event);
+                        }
+                      }}
+                      className="flex w-full cursor-pointer items-center gap-4 p-4 text-left hover:bg-foreground/[0.025]"
                     >
                       <span className="w-16 text-[11px] text-muted-foreground">
                         {weekDays[event.dayIndex].label}{" "}
@@ -1193,10 +1352,21 @@ export function CalendarWorkspace() {
                           · {event.location}
                         </span>
                       </span>
+                      {event.meetUrl ? (
+                        <a
+                          href={event.meetUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="rounded-md bg-primary/12 px-2 py-1 text-[10px] font-semibold text-primary"
+                        >
+                          Join Meet
+                        </a>
+                      ) : null}
                       <span className="text-[11px] text-muted-foreground">
                         {timeLabel(event.startHour)} · {durationLabel(event.duration)}
                       </span>
-                    </button>
+                    </div>
                   ))}
               </div>
             ) : null}
@@ -1346,64 +1516,58 @@ export function CalendarWorkspace() {
               <h3 className="text-[13px] font-semibold text-foreground">
                 Connected Calendars
               </h3>
-              <button
-                type="button"
-                onClick={() => toast.info("Calendar connections opened")}
-                className="text-[11px] text-primary transition hover:text-primary/80"
-              >
-                Manage
-              </button>
+              {loading ? <span className="text-[10px] text-muted-foreground">Loading…</span> : null}
             </div>
             <div className="mt-3 space-y-2">
-              {[
-                ["google", "Google Calendar", "alex.morgan@orion.co"],
-                ["outlook", "Microsoft Outlook", "alex.morgan@orion.co"],
-              ].map(([id, label, email]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() =>
-                    setConnected((current) => ({
-                      ...current,
-                      [id]: !current[id as keyof typeof current],
-                    }))
-                  }
-                  className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1 text-left transition hover:bg-foreground/[0.05]"
+              <div className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] p-1.5">
+                  <Image src="/integrations/google.svg" alt="Google Calendar logo" width={20} height={20} className="h-full w-full object-contain" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[12px] text-foreground">Google Calendar + Meet</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">
+                    {google?.connected
+                      ? google.account ?? "Connected"
+                      : google && !google.configured
+                        ? "Not set up on this server"
+                        : "Meet links and email invites"}
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-1 text-[10px]",
+                    google?.connected && google.status !== "error"
+                      ? "bg-success/10 text-success"
+                      : "bg-foreground/5 text-muted-foreground",
+                  )}
                 >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] p-1.5">
-                    <Image src={`/integrations/${id}.svg`} alt={`${label} logo`} width={20} height={20} className="h-full w-full object-contain" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] text-foreground">
-                      {label}
-                    </span>
-                    <span className="block truncate text-[11px] text-muted-foreground">
-                      {email}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      "shrink-0 rounded-full px-2 py-1 text-[10px]",
-                      connected[id as keyof typeof connected]
-                        ? "bg-success/10 text-success"
-                        : "bg-foreground/5 text-muted-foreground",
-                    )}
-                  >
-                    {connected[id as keyof typeof connected]
-                      ? "Synced"
-                      : "Paused"}
-                  </span>
-                </button>
-              ))}
+                  {google?.connected ? (google.status === "error" ? "Reconnect" : "Synced") : "Off"}
+                </span>
+              </div>
+              {google?.connected && google.status === "error" && google.last_error ? (
+                <p className="px-1 text-[10px] text-destructive">{google.last_error}</p>
+              ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => toast.info("Choose a calendar provider")}
-              className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground transition hover:text-foreground"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Calendar
-            </button>
+            {google?.configured ? (
+              google.connected && google.status !== "error" ? (
+                <button
+                  type="button"
+                  onClick={disconnectGoogle}
+                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground transition hover:text-foreground"
+                >
+                  Disconnect Google Calendar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={connectGoogle}
+                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-[11px] font-semibold text-primary transition hover:text-primary/80"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Connect Google Calendar
+                </button>
+              )
+            ) : null}
           </section>
         </aside>
       </div>
@@ -1411,6 +1575,9 @@ export function CalendarWorkspace() {
         <EventDialog
           event={dialogEvent ?? undefined}
           initial={editingDraft ?? undefined}
+          days={weekDays}
+          teams={teams}
+          googleConnected={Boolean(google?.connected)}
           onClose={() => {
             setDialogEvent(undefined);
             setDraftSlot(null);

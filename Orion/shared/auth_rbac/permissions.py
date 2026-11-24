@@ -80,6 +80,11 @@ CATALOG: tuple[PermissionSpec, ...] = (
     PermissionSpec("workspace", "admin", "Rename the workspace and change members' roles"),
     PermissionSpec("ingest", "write", "Push integration events to the ingest edge"),
     PermissionSpec("integrations.aakaario", "read", "View the AakaarIO customer lifecycle"),
+    # Team & Sync-up
+    PermissionSpec("teams", "read", "View the workspace's teams and their members"),
+    PermissionSpec("teams", "write", "Create, rename and delete teams; change members and leads"),
+    PermissionSpec("syncup", "read", "Open the Sync-up rooms you can access and their meetings"),
+    PermissionSpec("syncup", "write", "Create Sync-up rooms and schedule meetings in them"),
 )
 
 

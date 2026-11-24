@@ -12,6 +12,7 @@
  */
 
 import Link from 'next/link';
+import { useHomeHref } from '@/lib/homeHref';
 import { Cloud, Command, FileText, GitBranch, Keyboard, Layers, LogIn, Palette, Minimize2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Play, Plus, Search, Settings, ChevronDown } from 'lucide-react';
 import { LogoMark } from '@/components/landing/sections/Footer';
 import { DropMenu } from './menus';
@@ -19,11 +20,12 @@ import PillNav from './PillNav';
 import styles from '../ide.module.css';
 
 export default function TopBar({ project, changes, mod, running, canRun, canDeploy, onPalette, onRun, onDeploy, onPlan, onDesign, onNewProject, onGit, onSignIn, onSettings, onShortcuts, onView, sidebarOpen, rightOpen, onToggleSidebar, onToggleRight, pill, onPill, onCollapse }) {
+  const home = useHomeHref();
   const initial = (project || 'P').trim().charAt(0).toUpperCase();
   return (
     <header className={styles.topbar}>
       <div className={styles.topLeft}>
-        <Link href="/" className={styles.brand} aria-label="Aakaar.io home">
+        <Link href={home} className={styles.brand} aria-label="Aakaar.io home">
           <span className={styles.wordmark}>
             <LogoMark />
             <span>

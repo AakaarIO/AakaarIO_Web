@@ -219,7 +219,7 @@ export default function LoginPage() {
       stage.current?.react('success');
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
-      router.push(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : takeNext('/prompt-entry'));
+      router.replace(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : takeNext('/prompt-entry'));
     } catch (err) {
       setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
       stage.current?.react('error');

@@ -4,9 +4,12 @@
  * Sidebar
  * ----------------------------------------
  * Left column with two tabs:
- *  - Templates: starting points that fill in the description.
+ *  - Templates: starting points that fill in the description, chosen for
+ *               this account (saved, recently used, then "For you";
+ *               see templateFeed.js).
  *  - History:   descriptions this person created before (kept in their
- *               browser), one click to reuse, with remove / clear all.
+ *               browser, per account), one click to reuse, with remove /
+ *               clear all.
  *
  * It collapses to a slim rail (the page animates the width); the rail keeps
  * one-click access to both tabs.
@@ -14,9 +17,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { Check, History, LayoutTemplate, PanelLeftClose, PanelLeftOpen, RotateCcw, X } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Check, History, LayoutTemplate, PanelLeftClose, PanelLeftOpen, RotateCcw, X } from 'lucide-react';
 import styles from '../prompt-entry.module.css';
-import { MODES, TEMPLATES } from './data';
+import { MODES } from './data';
+import { STARTER_FEED } from './templateFeed';
 import SideFooter from './SideFooter';
 import { timeAgo } from './history';
 import { EASE, prefersReducedMotion, trackSpotlight, useIsoLayoutEffect } from './motion';
@@ -33,6 +38,7 @@ export default function Sidebar({
   onTabChange,
   selectedTemplate,
   onPickTemplate,
+  templateFeed = STARTER_FEED,
   onScratch,
   history,
   onReuse,
@@ -235,32 +241,55 @@ export default function Sidebar({
                   )}
                 </button>
                 <div className={styles.sideDivider} />
-                {TEMPLATES.map((t) => {
-                  const on = selectedTemplate === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      className={`${styles.tpl} ${styles.spot}`}
-                      aria-pressed={on}
-                      onClick={() => onPickTemplate(t)}
-                      onPointerMove={trackSpotlight}
-                      data-cursor={on ? undefined : 'Use template'}
-                      data-item
-                      disabled={disabled}
-                    >
-                      <span className={styles.tplText}>
-                        <span className={styles.tplName}>{t.name}</span>
-                        <span className={styles.tplDesc}>{t.desc}</span>
+                {templateFeed.status === 'loading' ? (
+                  <div className={styles.tplLoading} aria-busy="true" aria-label="Loading your templates">
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <span key={i} className={styles.tplSkeleton} aria-hidden="true" />
+                    ))}
+                  </div>
+                ) : (
+                  templateFeed.groups.map((g) => (
+                    <div key={g.id} className={styles.tplGroup} role="group" aria-labelledby={`tpl-group-${g.id}`}>
+                      <span id={`tpl-group-${g.id}`} className={styles.tplGroupLabel} data-item>
+                        {g.label}
                       </span>
-                      {on && (
-                        <span className={styles.tplCheck} aria-hidden="true">
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                      {g.items.map((t) => {
+                        const on = selectedTemplate === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className={`${styles.tpl} ${styles.spot}`}
+                            aria-pressed={on}
+                            onClick={() => onPickTemplate(t)}
+                            onPointerMove={trackSpotlight}
+                            data-cursor={on ? undefined : 'Use template'}
+                            data-item
+                            disabled={disabled}
+                          >
+                            <span className={styles.tplText}>
+                              <span className={styles.tplName}>{t.name}</span>
+                              <span className={styles.tplDesc}>{t.desc}</span>
+                            </span>
+                            {on && (
+                              <span className={styles.tplCheck} aria-hidden="true">
+                                <Check size={12} strokeWidth={3} />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))
+                )}
+                {templateFeed.status === 'offline' && (
+                  <p className={styles.sideNote} data-item>
+                    Showing starter templates — your personal list loads when the server is reachable.
+                  </p>
+                )}
+                <Link href="/templates" className={styles.tplBrowse} data-item>
+                  Browse all templates <ArrowRight size={13} aria-hidden="true" />
+                </Link>
               </div>
             </>
           ) : history.length === 0 ? (

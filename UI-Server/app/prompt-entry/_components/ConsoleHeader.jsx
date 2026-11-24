@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useHomeHref } from '@/lib/homeHref';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
 import { useRouter } from '@/lib/navigate';
 import { Cloud, Code2, FileText, Image as ImageIcon, LogIn, LogOut, Settings, Sparkles, User, Wrench } from 'lucide-react';
@@ -113,6 +114,7 @@ function PillNav({ pathname }) {
 // account button keep their places.
 export default function ConsoleHeader({ showNav = true }) {
   const router = useRouter();
+  const home = useHomeHref();
   const pathname = usePathname();
   const headerRef = useRef(null);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -161,7 +163,7 @@ export default function ConsoleHeader({ showNav = true }) {
   return (
     <header ref={headerRef} className={styles.header}>
       <Link
-        href="/"
+        href={home}
         className={`${styles.brand} ${styles.brandCapsule} ${styles.glass}`}
         aria-label="Aakaar.io home"
         onPointerMove={trackGlass}
