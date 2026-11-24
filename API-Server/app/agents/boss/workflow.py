@@ -186,6 +186,16 @@ def _settle_credits(run: BossRun, why: str) -> None:
         log.exception("boss run %s: credit settlement failed", run.id)
 
 
+def _correction(attempt: int, limit: int, reason: str):
+    """Attempts 2..retry_limit are Boss's own quality-control corrections:
+    metered and absorbed (credit architecture §11). The first attempt is the
+    customer's work; an attempt the customer grants past the limit (BLOCKED →
+    RETRYING) is customer-approved work and is billed normally."""
+    import contextlib
+
+    return ace_metering.internal_retry(reason) if 1 < attempt <= limit else contextlib.nullcontext()
+
+
 def _budget_ok(run: BossRun) -> bool:
     """Between steps: stop at the approved budget and wait for the user."""
     t = ace.task_by_key(_ace_key(run.id))
@@ -482,7 +492,8 @@ async def _plan(run: BossRun) -> None:
     stages.start(run.id, "blueprint", "Blueprint agent designing")
     for attempt in range(len(bp_task["attempts"]) + 1, run.retry_limit + 1):
         try:
-            result, files, bp = await specialists.run_blueprint(f"{run.id}-bp-{attempt}", run.project_id, run.user_id, _agent_requirement(run), feedback)
+            with _correction(attempt, run.retry_limit, "boss_blueprint_correction"):
+                result, files, bp = await specialists.run_blueprint(f"{run.id}-bp-{attempt}", run.project_id, run.user_id, _agent_requirement(run), feedback)
         except Exception as e:  # noqa: BLE001
             bp_task["attempts"].append({"n": attempt, "error": f"{type(e).__name__}: {str(e)[:200]}", "at": _iso(_now())})
             tasks["blueprint"] = bp_task
@@ -564,10 +575,11 @@ async def _execute(run: BossRun) -> None:
         t = tasks[agent]
         n = len(t["attempts"]) + 1
         try:
-            if agent == "backend":
-                result, files = await specialists.run_backend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"))
-            else:
-                result, files = await specialists.run_frontend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"), (run.plan or {}).get("theme", "light"))
+            with _correction(n, run.retry_limit, f"boss_{agent}_correction"):
+                if agent == "backend":
+                    result, files = await specialists.run_backend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"))
+                else:
+                    result, files = await specialists.run_frontend(f"{run.id}-{agent}-{n}", bp, _agent_requirement(run), t.get("feedback_text"), (run.plan or {}).get("theme", "light"))
             res = result.model_dump(mode="json")
         except Exception as e:  # noqa: BLE001 — an agent failure is a result, not a crash
             files, res = {}, {"taskId": f"{run.id}-{agent}-{n}", "agent": agent, "status": "failed", "summary": f"{type(e).__name__}: {str(e)[:200]}", "changedFiles": [],

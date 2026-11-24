@@ -289,11 +289,18 @@ async def ai(incident: dict, checks: list[dict]) -> dict:
         "model": ARIX_MODEL, "temperature": 0.2, "max_tokens": 900, "reasoning": {"enabled": False},
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": "<evidence>\n" + json.dumps(evidence, default=str).replace("<", "\\u003c")[:12000] + "\n</evidence>"}],
     }
+    from app.ace import adapters as ace_adapters
+    from app.ace.models import now as ace_now
+
+    started = ace_now()
     try:
         async with httpx.AsyncClient(timeout=60) as c:
             r = await c.post("https://openrouter.ai/api/v1/chat/completions", json=payload, headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://aakaar.io", "X-Title": "AakaarIO Maintenance"})
     except httpx.HTTPError as e:
+        ace_adapters.report_openrouter(ARIX_MODEL, "maintenance", "", error=e, started_at=started)
         raise RuntimeError(f"Couldn't reach the AI model ({type(e).__name__}).") from None
+    # Metered against the diagnose request's credit task (api.diagnose).
+    ace_adapters.report_openrouter(ARIX_MODEL, "maintenance", json.dumps(payload["messages"])[:200000], response=r, started_at=started)
     if r.status_code == 429:
         raise RuntimeError("The AI model is rate-limited — try again in a minute.")
     if r.status_code >= 400:

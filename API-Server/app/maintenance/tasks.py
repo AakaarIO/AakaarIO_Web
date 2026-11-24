@@ -156,6 +156,10 @@ def transition(task_id: str, to: str, by: str, why: str = "", **fields) -> Maint
         s.expire_all()
         out = MaintTask.model_validate(s.get(MaintTask, task_id).model_dump())
     audit("MAINT_TASK_STATE", out.project_id, by, task_id=task_id, frm=frm, to=to, why=why[:300])
+    if to in TERMINAL:
+        from app.maintenance import credits
+
+        credits.settle(task_id, to, why)   # capture verified usage, release the rest
     return out
 
 

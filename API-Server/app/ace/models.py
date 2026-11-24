@@ -185,6 +185,19 @@ class Invocation(SQLModel, table=True):
     # tokens priced at the policy's reference profile (cost_basis = PROFILE).
     billed_usd_pico: int = Field(default=0, sa_column=_big(default=0))
     billable: bool = True
+    # What kind of usage this row is (credit architecture §4.3 / §12.1):
+    #   MODEL     tokens of a model call                         → credits
+    #   TOOL      a metered tool call (search, code run, …)      → credits
+    #   MEDIA     image / audio / video generation               → credits
+    #   EXTERNAL  a third-party API the agent paid for           → credits
+    #   INFRA     hosting, storage, domains, bandwidth (Type C)  → tracked and shown,
+    #             never inside AI credits
+    category: str = Field(default="MODEL", max_length=12)
+    # An internal retry (provider retry after a bad answer, an output-format
+    # re-prompt, a Boss / Bolt correction loop): recorded at full cost for
+    # FinOps, absorbed by AakaarIO — never billed to the customer (§11).
+    absorbed: bool = False
+    retry_reason: str = Field(default="", max_length=48)
     error: str = Field(default="", max_length=240)
     started_at: Optional[datetime] = None
     completed_at: datetime = Field(default_factory=now)

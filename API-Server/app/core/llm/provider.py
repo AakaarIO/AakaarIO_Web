@@ -6,6 +6,7 @@
 # structured (JSON) output parsing with retry, and per-agent cost tracking.
 
 import asyncio
+import contextlib
 import json
 import re
 import logging
@@ -430,11 +431,17 @@ class LLMProviderInterface:
         attempt_prompt = prompt
         last_err: Exception | None = None
 
+        from app.ace.metering import internal_retry
+
         for parse_attempt in range(max_parse_retries + 1):
-            response = await self.complete(
-                attempt_prompt, tier=tier, system_instruction=system_instruction,
-                temperature=temperature, agent=agent,
-            )
+            # A re-prompt after our own parse/validation rejected the answer is an
+            # internal retry: recorded, absorbed by AakaarIO, not billed.
+            ctx = internal_retry("output_format") if parse_attempt else contextlib.nullcontext()
+            with ctx:
+                response = await self.complete(
+                    attempt_prompt, tier=tier, system_instruction=system_instruction,
+                    temperature=temperature, agent=agent,
+                )
             try:
                 parsed = extract_json(response.text)
                 return validator(parsed) if validator else parsed

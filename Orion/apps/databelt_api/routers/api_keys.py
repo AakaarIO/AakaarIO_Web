@@ -15,6 +15,7 @@ from apps.databelt_api.schemas.api_key import ApiKeyCreate, ApiKeyCreated, ApiKe
 from shared.auth_rbac.api_key_service import ApiKeyService
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
+from shared.db.models.api_key import ApiKeyScope
 from shared.db.session import get_session
 
 router = APIRouter(prefix="/api/v1/api-keys", tags=["api-keys"])
@@ -26,6 +27,13 @@ async def create_api_key(
     session: Annotated[AsyncSession, Depends(get_session)],
     principal: Annotated[Principal, Depends(require_permission("api_keys", "write"))],
 ) -> ApiKeyCreated:
+    # A key must never carry more power than the person minting it: only a
+    # workspace admin may create an ADMIN-scope key.
+    if payload.scope == ApiKeyScope.ADMIN and not principal.has_permission("workspace", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only workspace admins can create ADMIN-scope API keys",
+        )
     created = await ApiKeyService(session, principal.workspace_id).create(
         name=payload.name,
         scope=payload.scope,
