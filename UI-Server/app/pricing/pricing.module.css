@@ -1242,7 +1242,7 @@
    and the breakpoints below are layout widths × 0.75 (1100 → 825, 860 → 645). ── */
 @media (min-width: 600px) {
   .page {
-    --pricing-zoom: 0.75;
+    --pricing-zoom: var(--page-zoom);
     zoom: var(--pricing-zoom);
     --pzvw: calc(1vw / var(--pricing-zoom));
     --pzvh: calc(1vh / var(--pricing-zoom));

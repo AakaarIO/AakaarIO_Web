@@ -205,7 +205,7 @@ export default function PricingPage() {
   return (
     <div className={s.page}>
       <header className={s.top}>
-        <Link href={signedIn ? APP_HOME : '/'} className={s.brand} aria-label="Aakaar.io home">
+        <Link href={signedIn ? APP_HOME : '/'} className={s.brand} aria-label="AakaarIO home">
           <BrandWordmark />
         </Link>
         <nav className={s.topNav} aria-label="Main">
@@ -329,7 +329,8 @@ export default function PricingPage() {
       {buying && (
         <PlanCheckout
           plan={buying}
-          payable={Boolean(plan(buying.id)?.buy_online)}
+          // Checkout always sells one month in INR, whatever the toggles show.
+          payable={Boolean(books?.['INR:month']?.plans.find((p) => p.id === buying.id)?.buy_online)}
           otherTerms={currency !== 'INR' || interval !== 'month'}
           onClose={() => setBuying(null)}
           onRequest={() => {

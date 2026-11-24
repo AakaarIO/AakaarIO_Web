@@ -3,7 +3,7 @@
 /**
  * HeroWordmark
  * ----------------------------------------
- * "Build.io" set like the landing page's closing Aakaar.io wordmark (Sora
+ * "Build.io" set like the landing page's closing AakaarIO wordmark (Sora
  * 700, tight tracking, ".io" in the brand colour) with the same hover
  * behaviour, adapted from components/landing/sections/Footer.js: the first
  * letter tilts with a brand-coloured glow (as the logo mark does) and the

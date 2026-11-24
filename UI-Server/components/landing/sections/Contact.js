@@ -59,7 +59,7 @@ const Contact = ({
         <nav style={{ borderRadius: 50, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '10px 18px' : '10px 12px 10px 20px', width: '100%', maxWidth: 900, background: navScrolled ? 'rgba(10, 10, 10, 0.75)' : 'rgba(10, 10, 10, 0.3)', backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', border: navScrolled ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,255,255,0.03)', boxShadow: navScrolled ? '0 24px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 8px 32px rgba(0,0,0,0.2)', transition: 'all 0.5s cubic-bezier(.22,1,.36,1)' }}>
           <a href="#" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
             <span style={{ fontSize: 18, fontWeight: 400, letterSpacing: '-0.02em', lineHeight: 1 }}>
-              <span style={{ color: 'var(--c-dark)' }}>Aakaar</span><span style={{ color: 'rgba(255,255,255,0.85)', fontWeight: 500, fontSize: 16 }}>.io</span>
+              <span style={{ color: 'var(--c-dark)' }}>Aakaar</span><span style={{ color: 'rgba(255,255,255,0.85)', fontWeight: 500, fontSize: 16 }}>IO</span>
             </span>
           </a>
           {!isMobile ? (

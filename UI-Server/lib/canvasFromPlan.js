@@ -39,7 +39,17 @@ const THEMES = {
   },
 };
 
-const ACCENT_BTN = 'bg-[#FF6B00] text-black rounded-lg text-sm font-semibold shadow-lg shadow-orange-500/20';
+// One literal class string per accent (design.js ACCENTS), so Tailwind
+// compiles each of them; the plan's chosen accent picks one.
+const ACCENT_BTNS = {
+  orange: 'bg-[#FF6B00] text-black rounded-lg text-sm font-semibold shadow-lg shadow-orange-500/20',
+  blue: 'bg-[#2563EB] text-white rounded-lg text-sm font-semibold shadow-lg shadow-blue-500/20',
+  violet: 'bg-[#7C3AED] text-white rounded-lg text-sm font-semibold shadow-lg shadow-violet-500/20',
+  green: 'bg-[#16A34A] text-white rounded-lg text-sm font-semibold shadow-lg shadow-green-500/20',
+  rose: 'bg-[#E11D48] text-white rounded-lg text-sm font-semibold shadow-lg shadow-rose-500/20',
+  teal: 'bg-[#0D9488] text-white rounded-lg text-sm font-semibold shadow-lg shadow-teal-500/20',
+};
+const accentBtn = (plan) => ACCENT_BTNS[plan.design?.accent] || ACCENT_BTNS.orange;
 
 function slug(s) {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'screen';
@@ -63,7 +73,7 @@ function appScreen(page, index, plan, ox, oy, t, add) {
   // Top bar
   kid({ type: 'text', x: 232, y: 24, width: 360, height: 40, content: page.name, style: `${t.text} text-2xl font-bold` });
   kid({ type: 'input', x: 610, y: 26, width: 210, height: 38, content: 'Search…', style: t.input });
-  kid({ type: 'button', x: 834, y: 26, width: 100, height: 38, content: 'New', style: ACCENT_BTN });
+  kid({ type: 'button', x: 834, y: 26, width: 100, height: 38, content: 'New', style: accentBtn(plan) });
 
   const isDashboard = index === 0 || /dashboard|home|overview/i.test(page.name);
   const isSettings = /settings|profile/i.test(page.name);
@@ -98,7 +108,7 @@ function appScreen(page, index, plan, ox, oy, t, add) {
       kid({ type: 'container', x: 232, y, width: 700, height: 146, style: t.card, content: '' });
       kid({ type: 'text', x: 252, y: y + 14, width: 300, height: 26, content: s, style: `${t.text} text-base font-semibold` });
       kid({ type: 'input', x: 252, y: y + 56, width: 320, height: 40, content: i === 0 ? 'Your name' : i === 1 ? 'Invite by email' : 'Plan: Pro', style: t.input });
-      kid({ type: 'button', x: 800, y: y + 56, width: 112, height: 40, content: 'Save', style: ACCENT_BTN });
+      kid({ type: 'button', x: 800, y: y + 56, width: 112, height: 40, content: 'Save', style: accentBtn(plan) });
     });
     return;
   }
@@ -123,7 +133,7 @@ function siteScreen(page, index, plan, ox, oy, t, add) {
   plan.pages.slice(0, 5).forEach((p, i) => kid({ type: 'text', x: 470 + i * 92, y: 24, width: 88, height: 28, content: p.name, style: p.name === page.name ? `${t.text} text-sm font-semibold` : `${t.muted} text-sm` }));
   kid({ type: 'text', x: 80, y: 130, width: 800, height: 120, content: index === 0 ? plan.overview.description.split(' — ')[0] : page.name, style: `${t.text} text-5xl font-extrabold text-center` });
   kid({ type: 'text', x: 180, y: 262, width: 600, height: 60, content: plan.overview.objective, style: `${t.muted} text-lg text-center` });
-  kid({ type: 'button', x: 400, y: 340, width: 160, height: 48, content: 'Get started', style: ACCENT_BTN });
+  kid({ type: 'button', x: 400, y: 340, width: 160, height: 48, content: 'Get started', style: accentBtn(plan) });
   (page.sections.length ? page.sections : ['Section', 'Section', 'Section']).slice(0, 3).forEach((s, i) => {
     kid({ type: 'container', x: 64 + i * 284, y: 430, width: 264, height: 150, style: t.card, content: '' });
     kid({ type: 'text', x: 84 + i * 284, y: 446, width: 224, height: 28, content: s, style: `${t.text} text-base font-semibold` });

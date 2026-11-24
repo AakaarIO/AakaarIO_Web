@@ -26,12 +26,12 @@ import { AlertCircle, ArrowRight, ArrowUp, Globe, Layers, LayoutTemplate, Lightb
 import { takeNavState } from '@/lib/navState';
 import { loadProject, saveProject, startProject } from '@/lib/project';
 import PlanSheet from '@/components/blueprint/PlanSheet';
+import BlueprintStudio from '@/components/blueprint/BlueprintStudio';
 import styles from './prompt-entry.module.css';
 import ConsoleHeader from './_components/ConsoleHeader';
 import EstimateChip from '@/components/credits/EstimateChip';
 import ConsoleFooter from './_components/ConsoleFooter';
-import BlueprintPanel from './_components/BlueprintPanel';
-import { featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
+import { PRODUCT_TYPES, featuresFor, guessProductType, useBlueprintSession } from './_components/blueprint';
 import Sidebar from './_components/Sidebar';
 import BackendPicker from './_components/BackendPicker';
 import { addToHistory, clearHistory, loadHistory, removeFromHistory } from './_components/history';
@@ -142,8 +142,9 @@ export default function PromptEntry() {
   const [prefs, setPrefs] = useState(DEFAULT_PREFS);
   const [sideTab, setSideTab] = useState('templates');
   const [handoffChips, setHandoffChips] = useState(null);
-  const [nextCue, setNextCue] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // The floating Blueprint.io workspace (questions → brand → stack → design).
+  const [studioOpen, setStudioOpen] = useState(false);
 
   const rootRef = useRef(null);
   const shellRef = useRef(null);
@@ -211,12 +212,6 @@ export default function PromptEntry() {
     expanded: 280,
     selector: '[data-anim="side"]',
   });
-  const [planCollapsed, togglePlan] = useCollapsiblePanel(shellRef, {
-    storageKey: 'aakaario:prompt-plan-collapsed',
-    cssVar: '--plan-w',
-    expanded: 360,
-    selector: '[data-anim="plan"]',
-  });
 
   useEffect(
     () => () => {
@@ -233,8 +228,7 @@ export default function PromptEntry() {
       tl.from('[data-anim="eyebrow"]', { y: 12, opacity: 0, duration: 0.5 }, 0.1)
         .from('[data-anim="letter"]', { yPercent: 110, duration: 0.8, stagger: 0.045 }, 0.15)
         .from('[data-anim="fade"]', { y: 16, opacity: 0, duration: 0.6, stagger: 0.06 }, 0.35)
-        .from('[data-anim="side"]', { x: -12, opacity: 0, duration: 0.5, stagger: 0.03 }, 0.2)
-        .from('[data-anim="plan"]', { x: 12, opacity: 0, duration: 0.6 }, 0.4);
+        .from('[data-anim="side"]', { x: -12, opacity: 0, duration: 0.5, stagger: 0.03 }, 0.2);
     }, rootRef);
     return () => ctx.revert();
   }, []);
@@ -360,7 +354,9 @@ export default function PromptEntry() {
     // The plan settles the mode: a "Website" that needs sign-in or payments
     // was planned as a complete app.
     const effectiveMode = plan.mode || mode;
-    const samePlan = loadProject()?.plan?.createdAt === plan.createdAt;
+    // A changed design (direction, theme, accent) counts as a new plan for Canvas.io.
+    const prev = loadProject()?.plan;
+    const samePlan = prev?.createdAt === plan.createdAt && (prev?.editedAt || 0) === (plan.editedAt || 0);
     saveProject({
       prompt,
       fullPrompt: blueprint.fullPrompt,
@@ -397,42 +393,17 @@ export default function PromptEntry() {
     if (loadProject()?.prompt !== prompt) startProject(prompt, { mode, template: selectedTemplate, stage: 'blueprint' });
     setIsLoading(true);
     setError('');
-    const type = blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode);
+    const type = blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode, template);
     setHandoffChips(requestChips({ prompt, template, type, features: featuresFor(type, blueprint.answers) }));
     blueprint.start();
   };
 
-  // After the prompt is accepted, move the user to the follow-up in Blueprint
-  // instead of dropping them back on the same description.
-  const jumpToFollowup = useCallback(() => {
-    const target = document.getElementById('blueprint-followup') || document.getElementById('plan-panel');
-    if (!target) return;
-    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
-    const answer = target.querySelector('button');
-    if (answer) answer.focus({ preventScroll: true });
-  }, []);
-
   const finishHandoff = () => {
     setHandoffChips(null);
     setIsLoading(false);
-    setNextCue(true);
-    const wasCollapsed = planCollapsed;
-    if (wasCollapsed) togglePlan();
-    window.setTimeout(jumpToFollowup, wasCollapsed ? 560 : 80);
-    window.setTimeout(jumpToFollowup, 1100);
+    // The whole discovery happens in the floating Blueprint.io workspace.
+    setStudioOpen(true);
   };
-
-  useEffect(() => {
-    if (blueprint.answers.length > 0) setNextCue(false);
-  }, [blueprint.answers.length]);
-
-  // When the follow-up appears (or is still loading), bring it into view.
-  useEffect(() => {
-    if (!nextCue) return;
-    if (blueprint.qStatus !== 'loading' && blueprint.qStatus !== 'ready') return;
-    const id = window.setTimeout(jumpToFollowup, 80);
-    return () => window.clearTimeout(id);
-  }, [nextCue, blueprint.qStatus, blueprint.current?.topic, jumpToFollowup]);
 
   const handleKeyDown = (e) => {
     // Ctrl+Enter / Cmd+Enter submits; Shift+Enter or Enter adds a new line.
@@ -626,13 +597,40 @@ export default function PromptEntry() {
               </div>
 
 
-              {nextCue && (
-                <button type="button" className={styles.nextCue} onClick={jumpToFollowup}>
-                  <span>
-                    <strong>Prompt received.</strong> Next, answer the follow-up in Blueprint.
+              {/* Blueprint.io lives in the floating workspace; this bar shows
+                  where it stands and opens it, the plan or Canvas.io. */}
+              {!handoffChips && (blueprint.qStatus !== 'idle' || blueprint.plan.status !== 'idle') && (
+                <div className={styles.bpBar} role="status">
+                  <span className={styles.bpBarText}>
+                    <strong>Blueprint.io</strong>
+                    <span>
+                      {blueprint.plan.status === 'ready'
+                        ? `Plan ready · ${blueprint.plan.data.name}`
+                        : blueprint.plan.status === 'analysing'
+                          ? 'Creating your plan…'
+                          : `Discovery ${blueprint.assessment?.score ?? 0}% complete`}
+                    </span>
                   </span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
+                  <span className={styles.bpBarActions}>
+                    {blueprint.plan.status === 'ready' ? (
+                      <>
+                        <button type="button" className={styles.bpBarGhost} onClick={() => setStudioOpen(true)}>
+                          Edit
+                        </button>
+                        <button type="button" className={styles.bpBarGhost} onClick={() => setPlanOpen(true)}>
+                          View plan
+                        </button>
+                        <button type="button" className={styles.bpBarBtn} onClick={openCanvas}>
+                          Open Canvas.io <ArrowRight size={14} aria-hidden="true" />
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className={styles.bpBarBtn} onClick={() => setStudioOpen(true)}>
+                        Continue in Blueprint.io <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </span>
+                </div>
               )}
 
               {error && (
@@ -666,29 +664,6 @@ export default function PromptEntry() {
           </form>
         </main>
 
-        {/* ── Plan ──────────────────────────────────────────────────── */}
-        <aside
-          className={`${styles.plan} ${styles.glass} ${styles.glassDeep}`}
-          onPointerMove={trackGlass}
-          aria-label="Blueprint.io"
-          data-collapsed={planCollapsed ? 'true' : 'false'}
-          data-anim="plan"
-        >
-          <BlueprintPanel
-            collapsed={planCollapsed}
-            onToggleCollapse={togglePlan}
-            mode={currentMode}
-            template={template}
-            sections={sections}
-            prompt={prompt}
-            hasPrompt={hasPrompt}
-            loading={isLoading}
-            blueprint={blueprint}
-            onOpenCanvas={openCanvas}
-            onViewPlan={() => setPlanOpen(true)}
-            spotlight={nextCue}
-          />
-        </aside>
 
         <ConsoleFooter />
       </div>
@@ -697,11 +672,23 @@ export default function PromptEntry() {
         <span ref={curtainTextRef} className={styles.curtainText}>Opening Canvas.io…</span>
       </div>
 
+      <BlueprintStudio
+        open={studioOpen}
+        onClose={() => setStudioOpen(false)}
+        blueprint={blueprint}
+        typeInfo={PRODUCT_TYPES[blueprint.plan.data?.type || (blueprint.data && !blueprint.stale ? blueprint.data.type : guessProductType(prompt, mode, template))] || PRODUCT_TYPES.OTHER}
+        onFinalise={() => {
+          setStudioOpen(false);
+          setPlanOpen(true);
+        }}
+      />
+
       <PlanSheet
         plan={blueprint.plan.data}
         open={planOpen && !!blueprint.plan.data}
         onClose={() => setPlanOpen(false)}
         action={blueprint.plan.status === 'ready' ? { label: 'Open Canvas.io', onClick: openCanvas } : null}
+        onDesignChange={blueprint.plan.status === 'ready' ? blueprint.updateDesign : undefined}
       />
     </div>
   );

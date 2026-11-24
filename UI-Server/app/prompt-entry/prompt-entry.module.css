@@ -196,7 +196,7 @@
   letter-spacing: -0.02em;
   border-radius: var(--radius-sm);
 }
-/* Aakaar.io wordmark — same setting as the landing footer's: Sora 700,
+/* AakaarIO wordmark — same setting as the landing footer's: Sora 700,
    -0.045em tracking, the mark at 0.86em with a 0.04em gap. */
 .wordmarkSmall {
   display: inline-flex;
@@ -386,11 +386,13 @@
   margin-top: calc(-1 * var(--header-h));
   padding-top: var(--header-h);
   display: grid;
-  grid-template-columns: var(--side-w, 280px) minmax(0, 1fr) var(--plan-w, 360px);
+  /* Blueprint.io is a floating workspace now, not a third column */
+  --plan-w: 0px;
+  grid-template-columns: var(--side-w, 280px) minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   grid-template-areas:
-    'side main plan'
-    'side foot plan';
+    'side main'
+    'side foot';
   min-height: calc(100vh - var(--header-h));
 }
 
@@ -969,6 +971,139 @@
   border: 1px solid var(--c-line-strong);
   background: rgba(255, 255, 255, 0.035);
 }
+/* In the floating Blueprint.io workspace (variant="studio"): no card of its
+   own (the workspace is the frame), the conversation on the left and
+   "What I know so far" beside it, options in a grid. */
+.dcCard[data-variant='studio'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  column-gap: 28px;
+  row-gap: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.dcCard[data-variant='studio'] > * {
+  grid-column: 1;
+}
+.dcCard[data-variant='studio'] > .dcBrief {
+  grid-column: 2;
+  grid-row: 1 / span 12;
+  position: sticky;
+  top: 0;
+}
+.dcCard[data-variant='studio'] .dcHead {
+  font-size: 11.5px;
+}
+.dcCard[data-variant='studio'] .dcStages {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.dcCard[data-variant='studio'] .dcStages li {
+  justify-content: center;
+  padding: 7px 8px;
+  font-size: 12px;
+}
+.dcCard[data-variant='studio'] .dcThread {
+  max-height: none;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+  gap: 16px;
+}
+.dcCard[data-variant='studio'] .dcBubbleAi {
+  padding: 14px 16px;
+  border-radius: 4px 14px 14px 14px;
+}
+.dcCard[data-variant='studio'] .dcOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.dcCard[data-variant='studio'] .dcOption {
+  min-height: 46px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+@media (max-width: 860px) {
+  .dcCard[data-variant='studio'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dcCard[data-variant='studio'] > .dcBrief {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+  }
+  .dcCard[data-variant='studio'] .dcStages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dcCard[data-variant='studio'] .dcOptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Side panel: where discovery stands, and a way back into the workspace */
+.bpLauncher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.035);
+}
+.bpLauncherHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+.bpLauncherHead b {
+  font-weight: 500;
+  color: var(--c-ink);
+}
+.bpLauncherMeter {
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.bpLauncherMeter span {
+  display: block;
+  height: 100%;
+  background: var(--c-accent);
+  transform-origin: left;
+  transition: transform 0.5s var(--ease-out-expo);
+}
+.bpLauncherBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--c-accent);
+  color: #000;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bpLauncherBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.bpLauncherBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .dcHead {
   display: flex;
   align-items: center;
@@ -2311,7 +2446,7 @@
 }
 
 /* ─── Hero wordmark: "Build.io" ─────────────────────────────────────
-   Set like the landing footer's Aakaar.io wordmark (Sora 700), with its
+   Set like the landing footer's AakaarIO wordmark (Sora 700), with its
    glyph spotlight behind and the same hover moves. */
 .heroMark {
   position: relative;
@@ -3087,6 +3222,79 @@
 .nextCue strong {
   font-weight: 650;
 }
+
+/* Blueprint.io status bar under the prompt: where discovery stands, and the
+   way into the floating workspace, the plan and Canvas.io. */
+.bpBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.4);
+  border-radius: 12px;
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.08);
+}
+.bpBarText {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--c-ink, #ededed);
+}
+.bpBarText strong {
+  font-weight: 650;
+  color: var(--c-ink-strong, #fff);
+}
+.bpBarText span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bpBarActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bpBarBtn,
+.bpBarGhost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bpBarBtn {
+  border: 0;
+  background: var(--c-accent, #ff6b00);
+  color: #000;
+}
+.bpBarBtn:hover {
+  filter: brightness(1.08);
+}
+.bpBarGhost {
+  border: 1px solid var(--c-line-strong, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--c-ink, #ededed);
+}
+.bpBarGhost:hover {
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.55);
+}
+.bpBarBtn:focus-visible,
+.bpBarGhost:focus-visible {
+  outline: 2px solid var(--c-accent, #ff6b00);
+  outline-offset: 2px;
+}
 .nextBanner {
   margin: 0 0 10px;
   padding: 10px 12px;
@@ -3353,15 +3561,15 @@
    screen pixels; the 1280px layout breakpoint falls under 1024px here. */
 @media (min-width: 1024px) {
   .root {
-    zoom: 0.75;
-    min-height: calc(100vh / 0.75);
+    zoom: var(--page-zoom);
+    min-height: calc(100vh / var(--page-zoom));
   }
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(100vh / var(--page-zoom) - var(--header-h));
   }
   .side,
   .plan {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 24px);
   }
 }
 
@@ -3373,11 +3581,10 @@
     grid-template-rows: auto;
     grid-template-areas:
       'side main'
-      'side plan'
       'side foot';
   }
   .side {
-    grid-row: 1 / span 3;
+    grid-row: 1 / span 2;
   }
   .plan {
     position: static;
@@ -3426,7 +3633,6 @@
     grid-template-areas:
       'main'
       'side'
-      'plan'
       'foot';
   }
   .side {

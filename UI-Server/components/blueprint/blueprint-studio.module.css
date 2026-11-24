@@ -1,0 +1,260 @@
+/* Floating Blueprint.io workspace — shares the plan sheet's shell and
+   --ps-* tokens (plan-sheet.module.css), adds a stepper and a footer. */
+
+.studio {
+  width: min(1120px, 100%);
+}
+.typeIcon {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -2px;
+  color: var(--ps-accent);
+}
+
+.stepper {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 12px 26px;
+  border-bottom: 1px solid var(--ps-line);
+  overflow-x: auto;
+}
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px 0 6px;
+  border: 1px solid var(--ps-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--ps-muted);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.step:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.step[data-on] {
+  border-color: var(--ps-accent);
+  background: rgba(var(--ps-rgb), 0.1);
+  color: var(--ps-strong);
+}
+.step[data-done] {
+  color: var(--ps-ink);
+}
+.step:focus-visible {
+  outline: 2px solid var(--ps-accent);
+  outline-offset: 2px;
+}
+.stepDot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  font-family: var(--ps-mono);
+  font-size: 11px;
+}
+.step[data-on] .stepDot,
+.step[data-done] .stepDot {
+  background: var(--ps-accent);
+  color: #000;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 26px 28px;
+}
+/* the discovery fills the workspace (its studio layout is two columns) */
+.questions {
+  max-width: 900px;
+  margin: 0 auto;
+}
+.pane {
+  max-width: 860px;
+  margin: 0 auto;
+}
+.h {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ps-strong);
+}
+.lead {
+  margin: 6px 0 16px !important;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ps-muted);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.stackGroup {
+  padding: 14px;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: var(--ps-surface);
+}
+.stackLabel {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--ps-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ps-accent);
+}
+.stackGroup ul {
+  display: grid;
+  gap: 8px;
+}
+.stackGroup li {
+  display: grid;
+  gap: 2px;
+}
+.stackGroup b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ps-strong);
+}
+.stackGroup span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ps-muted);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 26px;
+  border-top: 1px solid var(--ps-line);
+}
+.footNote {
+  font-size: 13px;
+  color: var(--ps-muted);
+}
+.footActions {
+  display: flex;
+  gap: 8px;
+}
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--ps-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ps-ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ghost:hover {
+  border-color: var(--ps-line-strong);
+}
+
+/* ─── Responsive ───────────────────────────────────────────────────── */
+
+/* Phones: full-screen sheet (plan-sheet.module.css ≤760px), a step bar that
+   fits without scrolling (numbers, plus the current step's name), footer
+   actions that fill the row. */
+@media (max-width: 640px) {
+  .stepper,
+  .body,
+  .foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .stepper {
+    justify-content: space-between;
+    gap: 4px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .step {
+    padding: 0 6px;
+  }
+  .step:not([data-on]) .stepLabel,
+  .step:not([data-on]) .stepIcon {
+    display: none;
+  }
+  .step[data-on] {
+    padding-right: 12px;
+  }
+  .body {
+    padding-top: 16px;
+    padding-bottom: 20px;
+  }
+  .foot {
+    flex-wrap: wrap;
+    padding-top: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .footNote {
+    flex: 1 1 100%;
+    font-size: 12.5px;
+  }
+  .footActions {
+    flex: 1 1 100%;
+  }
+  .footActions > * {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* Short screens (a phone on its side, a small laptop window): the header
+   becomes one line so the questions get the room. */
+@media (max-height: 560px) {
+  .studio > header {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    align-items: center;
+  }
+  .studio > header p {
+    display: none;
+  }
+  .studio > header h2 {
+    margin-top: 0 !important;
+    font-size: 17px;
+  }
+  .stepper {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .step {
+    height: 30px;
+  }
+  .body {
+    padding-top: 12px;
+  }
+  .foot {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .footNote {
+    display: none;
+  }
+}
+
+/* Large screens get the extra room as breathing space, not wider lines. */
+@media (min-width: 1600px) {
+  .body {
+    padding: 28px 36px 36px;
+  }
+}

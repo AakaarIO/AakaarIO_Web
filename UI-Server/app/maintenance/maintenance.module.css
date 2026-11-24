@@ -2234,24 +2234,24 @@ button.metric:hover {
    Deployer.io. Projects on the left, components on the right, both sticky. */
 @media (min-width: 1024px) {
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(100vh / var(--page-zoom) - var(--header-h));
   }
   .side,
   .rail {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 24px);
   }
   /* Bolt and Remy sit on the panels' top edges: room above, nothing clipped */
   .side {
     z-index: 2; /* Bolt's speech bubble opens over the content */
     top: calc(var(--header-h) + var(--miso-room));
     margin-top: var(--miso-room);
-    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 12px - var(--miso-room));
     overflow: visible;
   }
   .rail {
     top: calc(var(--header-h) + var(--miso-room));
     margin-top: var(--miso-room);
-    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 12px - var(--miso-room));
     overflow: visible;
   }
 }

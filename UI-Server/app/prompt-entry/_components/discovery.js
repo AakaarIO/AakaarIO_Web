@@ -430,9 +430,11 @@ export function discoveryContext({ prompt, mode, type, answers }) {
     analytics: /analytic|charts?|metrics|reports?/,
     payments: /payments?|checkout|stripe|billing/,
     search_filters: /search|filters?/,
-    email: /emails?/,
+    // sending email, not a form's email field ("name, email and message")
+    email: /(send|sends|sending|transactional|welcome|reminder|confirmation) emails?|emails? (notifications?|reminders?|alerts?|confirmations?)|email sign-?ups?|newsletters?/,
     notifications: /notification|alerts?/,
-    messaging: /chat|messag/,
+    // people messaging each other, not a contact form's message field
+    messaging: /chat|messaging|direct messages?|in-app messages?/,
     file_uploads: /uploads?|photos?|images?/,
     roles_permissions: /roles?|permissions?|admin/,
     realtime_updates: /real[- ]?time|live updates?/,

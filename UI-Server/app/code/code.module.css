@@ -2127,8 +2127,8 @@
    of the layout width they stand for (e.g. 1125px ≈ 1500px of layout). */
 @media (min-width: 1024px) {
   .root {
-    zoom: 0.75;
-    height: calc(100vh / 0.75);
+    zoom: var(--page-zoom);
+    height: calc(100vh / var(--page-zoom));
   }
 }
 

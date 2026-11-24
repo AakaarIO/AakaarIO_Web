@@ -595,7 +595,7 @@
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 22px;
   width: min(980px, 100%);
-  max-height: calc(100vh / 0.75 - 60px);
+  max-height: calc(100vh / var(--page-zoom) - 60px);
   overflow: auto;
   padding: 22px;
   border: 1px solid var(--c-line-strong);
@@ -1126,7 +1126,7 @@
 }
 @media (min-width: 1024px) {
   .shell {
-    min-height: calc(100vh / 0.75);
+    min-height: calc(100vh / var(--page-zoom));
   }
 }
 
@@ -1643,7 +1643,7 @@
 /* Build.io draws pages at 75% on desktop (prompt-entry .root zoom): fill the viewport */
 @media (min-width: 1024px) {
   .page {
-    min-height: calc(100vh / 0.75);
+    min-height: calc(100vh / var(--page-zoom));
   }
 }
 

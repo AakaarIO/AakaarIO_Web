@@ -306,7 +306,7 @@ function Review({ session, disabled, onClose }) {
   );
 }
 
-export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false }) {
+export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight = false, viewPlanLabel = 'View the full plan', variant = 'panel' }) {
   const { current, qStatus, answers, canFinish, plan, assessment, inferred, spec, approval, dropped } = session;
   const threadRef = useRef(null);
   const [reviewing, setReviewing] = useState(false);
@@ -318,17 +318,19 @@ export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight
     const el = threadRef.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
+    // in the floating workspace the page scrolls, not the thread
+    if (variant === 'studio') el.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     const fresh = el.querySelectorAll('[data-dc-new]');
     if (!fresh.length || prefersReducedMotion()) return;
     gsap.fromTo(fresh, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: EASE.outQuart });
-  }, [current?.topic, current?.editing, qStatus, answers.length, reviewing]);
+  }, [current?.topic, current?.editing, qStatus, answers.length, reviewing, variant]);
 
   if (qStatus === 'idle' && plan.status === 'idle') return null;
 
   // ─── Final analysis ───
   if (plan.status === 'analysing') {
     return (
-      <section className={styles.dcCard} aria-live="polite" data-bp-block>
+      <section className={styles.dcCard} data-variant={variant} aria-live="polite" data-bp-block>
         <div className={styles.dcHead}>
           <Sparkles size={15} aria-hidden="true" />
           <span>Analysing your project</span>
@@ -356,7 +358,7 @@ export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight
   if (plan.status === 'ready' || plan.status === 'stale') {
     const p = plan.data;
     return (
-      <section className={styles.dcCard} data-bp-block>
+      <section className={styles.dcCard} data-variant={variant} data-bp-block>
         <div className={styles.dcHead}>
           {plan.status === 'ready' ? <Check size={15} aria-hidden="true" /> : <RefreshCw size={15} aria-hidden="true" />}
           <span>{plan.status === 'ready' ? 'Project plan ready' : 'Your answers changed'}</span>
@@ -384,7 +386,7 @@ export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight
         )}
         <div className={styles.dcPlanActions}>
           <button type="button" className={styles.dcContinue} onClick={onViewPlan}>
-            <FileText size={14} aria-hidden="true" /> View the full plan
+            <FileText size={14} aria-hidden="true" /> {viewPlanLabel}
           </button>
           {plan.status === 'stale' && (
             <button type="button" className={styles.bpLink} onClick={session.finish}>
@@ -434,7 +436,7 @@ export default function DiscoveryChat({ session, disabled, onViewPlan, spotlight
   return (
     <section
       id="blueprint-followup"
-      className={styles.dcCard}
+      className={styles.dcCard} data-variant={variant}
       data-spotlight={spotlight ? 'true' : undefined}
       aria-label="Blueprint discovery"
       data-bp-block

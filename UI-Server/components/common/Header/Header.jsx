@@ -4,7 +4,7 @@
 /**
  * Header.jsx
  * ----------------------------------------
- * Shared navigation header for Aakaar.io.
+ * Shared navigation header for AakaarIO.
  * Includes logo, desktop navigation, and mobile menu.
  */
 

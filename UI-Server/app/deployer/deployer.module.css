@@ -830,11 +830,11 @@
    full-height panels corrected for it ── */
 @media (min-width: 1024px) {
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(100vh / var(--page-zoom) - var(--header-h));
   }
   .side,
   .summary {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(100vh / var(--page-zoom) - var(--header-h) - 24px);
   }
 }
 

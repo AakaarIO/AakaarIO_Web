@@ -12,6 +12,7 @@
 
 import { PRODUCT_TYPES } from './blueprint';
 import { entityIdeas } from './discovery';
+import { applyDesign, designFromTemplate } from './design';
 
 const title = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
 const singular = (s) => s.replace(/ies$/, 'y').replace(/(ss)$/, '$1').replace(/s$/, '');
@@ -265,23 +266,22 @@ export function buildPlan({ prompt, mode, type, template, answers, features, sta
     ...(jobs.includes('jobs') ? ['jobs'] : []),
   ];
 
-  const colors = dark
-    ? [
-        { name: 'Background', hex: '#0A0A0B' },
-        { name: 'Surface', hex: '#131418' },
-        { name: 'Border', hex: '#26272C' },
-        { name: 'Text', hex: '#EDEDED' },
-        { name: 'Muted', hex: '#A0A0A8' },
-        { name: 'Accent', hex: '#FF6B00' },
-      ]
-    : [
-        { name: 'Background', hex: '#FFFFFF' },
-        { name: 'Surface', hex: '#F6F6F7' },
-        { name: 'Border', hex: '#E4E4E7' },
-        { name: 'Text', hex: '#111113' },
-        { name: 'Muted', hex: '#6B6B73' },
-        { name: 'Accent', hex: '#FF6B00' },
-      ];
+  // Structured design (design.js): the person can change the direction,
+  // theme, accent and type on the plan; colours follow from those.
+  const baseDesign = applyDesign(
+    {
+      direction: designFeel,
+      baseDirection: designFeel,
+      layout: type === 'CONTENT_SITE' ? 'Top navigation, full-width sections' : 'Sidebar app shell with a top bar and a 12-column content grid',
+      components,
+      responsive: a('technical') || 'Both, equally',
+      template: null,
+      origin: 'scratch',
+    },
+    { theme: dark ? 'dark' : 'light', accent: 'orange', font: 'geist' }
+  );
+  // A catalog template picked on Build is the starting design direction.
+  const design = template?.source === 'catalog' ? designFromTemplate(baseDesign, template, 'catalog') : baseDesign;
 
   const coreEntities = entities.filter((e) => e.name !== 'User');
   return {
@@ -362,15 +362,7 @@ export function buildPlan({ prompt, mode, type, template, answers, features, sta
       dependencies: stack.map((s) => s.name),
     },
 
-    design: {
-      direction: designFeel,
-      theme: dark ? 'dark' : 'light',
-      layout: type === 'CONTENT_SITE' ? 'Top navigation, full-width sections' : 'Sidebar app shell with a top bar and a 12-column content grid',
-      components,
-      typography: 'Geist for interface text, Geist Mono for numbers and code',
-      colors,
-      responsive: a('technical') || 'Both, equally',
-    },
+    design,
 
     roadmap: [
       {
