@@ -42,7 +42,7 @@ export function projectText(p) {
   if (p.open_incidents) bits.push(`${plural(p.open_incidents, 'open incident')}`);
   if (p.approvals_pending) bits.push(`${plural(p.approvals_pending, 'repair')} waiting for approval`);
   bits.push(p.components ? `${plural(p.components, 'component')} watching it` : 'nothing monitoring it yet');
-  return `${bits.join(' · ')}.${p.source === 'deployer' ? ' It’s deployed with Deployer.io, so I can build fixes for it on a preview.' : ' It’s hosted elsewhere — I can advise, but I can’t change its code.'}`;
+  return `${bits.join(' · ')}.${p.source === 'deployer' ? ' It’s deployed with DeployerIO, so I can build fixes for it on a preview.' : ' It’s hosted elsewhere — I can advise, but I can’t change its code.'}`;
 }
 
 export const TAB_TEXT = {
@@ -70,7 +70,7 @@ export const WIDGET_TEXT = {
   components: 'Component status: how many of your monitoring components pass, fail or haven’t run yet.',
   api_spend: 'API spend & budget: today and this month — reported where providers send costs, estimated from tokens otherwise.',
   api_traffic: 'API requests & errors: calls to your AI and API providers over 24 hours; red is failed calls.',
-  releases: 'Releases from Deployer.io: incidents that started right after a release are linked to it.',
+  releases: 'Releases from DeployerIO: incidents that started right after a release are linked to it.',
   infrastructure: 'Hosting usage & cost: measured usage, bills you recorded, and labelled estimates — never mixed up.',
   store: 'Store alerts: low stock, missing prices and checkout failures from your store.',
   jobs: 'Job heartbeats: your cron jobs and workers check in — I tell you when one stops.',

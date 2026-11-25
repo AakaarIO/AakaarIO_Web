@@ -1,4 +1,4 @@
-/* Maintenance.io — on Build.io's tokens (prompt-entry.module.css): projects
+/* MaintenanceIO — on BuildIO's tokens (prompt-entry.module.css): projects
    on the left, the selected project's sections in the middle. */
 
 .page {
@@ -2229,9 +2229,9 @@ button.metric:hover {
   outline-offset: 2px;
 }
 
-/* Desktop: Build.io draws the page at 75% (prompt-entry.module.css zooms .root),
+/* Desktop: BuildIO draws the page at 75% (prompt-entry.module.css zooms .root),
    so full-height side panels are corrected for the zoom — the same as
-   Deployer.io. Projects on the left, components on the right, both sticky. */
+   DeployerIO. Projects on the left, components on the right, both sticky. */
 @media (min-width: 1024px) {
   .shell {
     min-height: calc(100vh / 0.75 - var(--header-h));

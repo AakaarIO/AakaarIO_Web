@@ -72,7 +72,7 @@ export default function Editor() {
 
 const [editorNavState] = React.useState(() => readNavState('editor'));
 
-// Canvas.io in the workflow: a Blueprint.io plan (lib/project.js) is the
+// CanvasIO in the workflow: a BlueprintIO plan (lib/project.js) is the
 // starting point unless a generation for this same prompt was handed over.
 // Read after mount, so the server and first client render agree.
 const [project, setProject] = useState(null);

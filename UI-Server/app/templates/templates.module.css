@@ -1,4 +1,4 @@
-/* Templates — on Build.io's tokens (prompt-entry.module.css .root). */
+/* Templates — on BuildIO's tokens (prompt-entry.module.css .root). */
 
 .page {
   min-height: 100vh;
@@ -1640,7 +1640,7 @@
   }
 }
 
-/* Build.io draws pages at 75% on desktop (prompt-entry .root zoom): fill the viewport */
+/* BuildIO draws pages at 75% on desktop (prompt-entry .root zoom): fill the viewport */
 @media (min-width: 1024px) {
   .page {
     min-height: calc(100vh / 0.75);

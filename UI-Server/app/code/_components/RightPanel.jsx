@@ -8,7 +8,7 @@
  *    adds pages, explains the open file, runs the tests, shows the schema
  *    or the API — through the page's `onAsk`.
  *  - Context: everything the code was built from, in order — the prompt,
- *    the Blueprint.io answers, the plan, the Canvas.io screens and the final
+ *    the BlueprintIO answers, the plan, the CanvasIO screens and the final
  *    requirements — with links back to the plan and the canvas.
  */
 
@@ -107,7 +107,7 @@ function Context({ ws, onOpenPlan, onOpenCanvas }) {
         <blockquote>{prompt}</blockquote>
       </li>
       <li>
-        <span className={styles.chainStep}>2 · Blueprint.io</span>
+        <span className={styles.chainStep}>2 · BlueprintIO</span>
         {plan.answers.length ? (
           <dl className={styles.chainAnswers}>
             {plan.answers.map((a) => (
@@ -131,7 +131,7 @@ function Context({ ws, onOpenPlan, onOpenCanvas }) {
         </button>
       </li>
       <li>
-        <span className={styles.chainStep}>4 · Canvas.io</span>
+        <span className={styles.chainStep}>4 · CanvasIO</span>
         {canvas?.screens?.length ? (
           <ul className={styles.chainScreens}>
             {canvas.screens.map((s) => (
@@ -145,7 +145,7 @@ function Context({ ws, onOpenPlan, onOpenCanvas }) {
           <p className={styles.chainDim}>No canvas design yet — screens follow the plan.</p>
         )}
         <button type="button" className={styles.linkBtn} onClick={onOpenCanvas}>
-          <Layout size={12} /> Back to Canvas.io
+          <Layout size={12} /> Back to CanvasIO
         </button>
       </li>
       <li>

@@ -340,7 +340,7 @@ export default function SettingsPage() {
         {/* ── middle: the settings ── */}
         <main id="settings-main" className={s.main}>
           <div className={s.mainInner}>
-            {/* Hero, set like the builder's "Build.io": the same eyebrow with a
+            {/* Hero, set like the builder's "BuildIO": the same eyebrow with a
                 live dot, and a Sora wordmark whose lead letter tilts with a
                 glow and whose "i" dot bounces on hover. */}
             <header className={s.pageHead}>
@@ -349,7 +349,7 @@ export default function SettingsPage() {
                 Preferences
               </div>
               <div className={`${pe.heroMark} ${s.heroMark}`}>
-                <h1 className={pe.wordmark} aria-label="Settings.io">
+                <h1 className={pe.wordmark} aria-label="SettingsIO">
                   <span className={pe.wordLine} aria-hidden="true">
                     <span className={pe.letter}>
                       <span className={pe.letterLead}>S</span>
@@ -364,7 +364,7 @@ export default function SettingsPage() {
                     <span className={pe.letter}>n</span>
                     <span className={pe.letter}>g</span>
                     <span className={pe.letter}>s</span>
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>.io</span>
+                    <span className={`${pe.letter} ${pe.letterAccent}`}>IO</span>
                   </span>
                 </h1>
               </div>
@@ -383,8 +383,8 @@ export default function SettingsPage() {
                   <Switch label="Bolt's idle activities" checked={settings.boltRoutine} disabled={!settings.bolt} onChange={(v) => set({ boltRoutine: v })} />
                 </Row>
 
-                <Row icon={Bird} title="Pip on Deployer.io" desc="The penguin on the deploy box who explains each step and cheers when your site goes live.">
-                  <Switch label="Pip on Deployer.io" checked={settings.pip} onChange={(v) => set({ pip: v })} />
+                <Row icon={Bird} title="Pip on DeployerIO" desc="The penguin on the deploy box who explains each step and cheers when your site goes live.">
+                  <Switch label="Pip on DeployerIO" checked={settings.pip} onChange={(v) => set({ pip: v })} />
                 </Row>
                 <Row sub disabled={!settings.pip} title="Explains what you hover" desc="A one-line explanation of sources, environments, domains and more — once each.">
                   <Switch label="Pip explains what you hover" checked={settings.pipExplain} disabled={!settings.pip} onChange={(v) => set({ pipExplain: v })} />
@@ -393,18 +393,18 @@ export default function SettingsPage() {
                   <Switch label="Pip's idle activities" checked={settings.pipRoutine} disabled={!settings.pip} onChange={(v) => set({ pipRoutine: v })} />
                 </Row>
 
-                <Row icon={Bot} title="Bolt on Maintenance.io" desc="Bolt on the Projects panel, keeping watch over all your projects — he speaks up when one goes critical.">
-                  <Switch label="Bolt on Maintenance.io" checked={settings.boltMaint} onChange={(v) => set({ boltMaint: v })} />
+                <Row icon={Bot} title="Bolt on MaintenanceIO" desc="Bolt on the Projects panel, keeping watch over all your projects — he speaks up when one goes critical.">
+                  <Switch label="Bolt on MaintenanceIO" checked={settings.boltMaint} onChange={(v) => set({ boltMaint: v })} />
                 </Row>
                 <Row sub disabled={!settings.boltMaint} title="Explains what you hover" desc="Projects, the Fix Center and Bolt & Remy tasks — and he talks with Remy about what's happening.">
-                  <Switch label="Bolt explains what you hover on Maintenance.io" checked={settings.boltMaintExplain} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintExplain: v })} />
+                  <Switch label="Bolt explains what you hover on MaintenanceIO" checked={settings.boltMaintExplain} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintExplain: v })} />
                 </Row>
                 <Row sub disabled={!settings.boltMaint} title="Idle activities" desc="Strolls along the panel, works on his laptop, skates, does jumping jacks and listens to music while all is well.">
-                  <Switch label="Bolt's idle activities on Maintenance.io" checked={settings.boltMaintRoutine} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintRoutine: v })} />
+                  <Switch label="Bolt's idle activities on MaintenanceIO" checked={settings.boltMaintRoutine} disabled={!settings.boltMaint} onChange={(v) => set({ boltMaintRoutine: v })} />
                 </Row>
 
-                <Row icon={PawPrint} title="Remy on Maintenance.io" desc="The cat on the monitoring panel who tells you what needs attention and cheers when incidents are resolved.">
-                  <Switch label="Remy on Maintenance.io" checked={settings.miso} onChange={(v) => set({ miso: v })} />
+                <Row icon={PawPrint} title="Remy on MaintenanceIO" desc="The cat on the monitoring panel who tells you what needs attention and cheers when incidents are resolved.">
+                  <Switch label="Remy on MaintenanceIO" checked={settings.miso} onChange={(v) => set({ miso: v })} />
                 </Row>
                 <Row sub disabled={!settings.miso} title="Explains what you hover" desc="Monitoring components, health metrics, incidents and costs — with their real status.">
                   <Switch label="Remy explains what you hover" checked={settings.misoExplain} disabled={!settings.miso} onChange={(v) => set({ misoExplain: v })} />

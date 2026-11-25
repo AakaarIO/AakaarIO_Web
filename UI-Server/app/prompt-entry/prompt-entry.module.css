@@ -386,7 +386,7 @@
   margin-top: calc(-1 * var(--header-h));
   padding-top: var(--header-h);
   display: grid;
-  /* Blueprint.io is a floating workspace now, not a third column */
+  /* BlueprintIO is a floating workspace now, not a third column */
   --plan-w: 0px;
   grid-template-columns: var(--side-w, 280px) minmax(0, 1fr);
   grid-template-rows: 1fr auto;
@@ -569,7 +569,7 @@
   font-weight: 500;
 }
 
-/* ─── Blueprint.io panel ─────────────────────────────────────────── */
+/* ─── BlueprintIO panel ─────────────────────────────────────────── */
 .bpTitle {
   margin: 0;
 }
@@ -961,7 +961,7 @@
 }
 
 /* ─── Follow-up questions (FollowUpCard) ─────────────────────────── */
-/* ─── Discovery chat (Blueprint.io) ──────────────────────────────────── */
+/* ─── Discovery chat (BlueprintIO) ──────────────────────────────────── */
 .dcCard {
   padding: 14px;
   display: flex;
@@ -971,7 +971,7 @@
   border: 1px solid var(--c-line-strong);
   background: rgba(255, 255, 255, 0.035);
 }
-/* In the floating Blueprint.io workspace (variant="studio"): no card of its
+/* In the floating BlueprintIO workspace (variant="studio"): no card of its
    own (the workspace is the frame), the conversation on the left and
    "What I know so far" beside it, options in a grid. */
 .dcCard[data-variant='studio'] {
@@ -2445,7 +2445,7 @@
     radial-gradient(900px circle at var(--fx, 50%) var(--fy, 30%), rgba(var(--accent-rgb), 0.05), transparent 70%);
 }
 
-/* ─── Hero wordmark: "Build.io" ─────────────────────────────────────
+/* ─── Hero wordmark: "BuildIO" ─────────────────────────────────────
    Set like the landing footer's AakaarIO wordmark (Sora 700), with its
    glyph spotlight behind and the same hover moves. */
 .heroMark {
@@ -2509,25 +2509,6 @@
   35% { transform: translateY(-0.3em) scale(1.08); }
   65% { transform: translateY(0.04em) scale(0.96, 1.04); }
   100% { transform: translateY(0); }
-}
-/* The dot of ".io"'s i hops on its own every few seconds (Build.io,
-   Deployer.io): a quick jump with squash on landing, then a rest. Hovering
-   the wordmark still plays dotBounce (.heroMark:hover .iDot is more
-   specific). The jump stays within .wordLine's 0.35em headroom. */
-.ioDot {
-  animation: ioDotHop 3.4s cubic-bezier(0.34, 1.56, 0.64, 1) 1.2s infinite;
-  transform-origin: 50% 100%;
-}
-@keyframes ioDotHop {
-  0%, 100% { transform: translateY(0); }
-  4% { transform: translateY(0.02em) scale(1.12, 0.86); }
-  14% { transform: translateY(-0.3em) scale(0.94, 1.08); }
-  24% { transform: translateY(0.03em) scale(1.14, 0.84); }
-  30% { transform: translateY(-0.07em) scale(0.98, 1.02); }
-  36%, 99% { transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ioDot { animation: none; }
 }
 
 .lede {
@@ -3223,8 +3204,8 @@
   font-weight: 650;
 }
 
-/* Blueprint.io status bar under the prompt: where discovery stands, and the
-   way into the floating workspace, the plan and Canvas.io. */
+/* BlueprintIO status bar under the prompt: where discovery stands, and the
+   way into the floating workspace, the plan and CanvasIO. */
 .bpBar {
   display: flex;
   align-items: center;

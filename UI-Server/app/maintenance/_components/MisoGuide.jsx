@@ -1,7 +1,7 @@
 'use client';
 
-// Maintenance.io's two mascots, sitting on the top edge of its side panels
-// the way Bolt sits on the builder's prompt box and Pip on Deployer.io's
+// MaintenanceIO's two mascots, sitting on the top edge of its side panels
+// the way Bolt sits on the builder's prompt box and Pip on DeployerIO's
 // deploy box (same 3D stage, boltStage.js):
 //
 //   Bolt  the robot — Lead Developer — on the Projects panel (left): keeps
@@ -62,7 +62,7 @@ const MISO_TIPS = [
 ];
 const BOLT_TIPS = [
   'Tip: I never publish a fix that failed my checks — and production always waits for an admin’s approval.',
-  'Tip: every app you deploy to production with Deployer.io shows up here automatically.',
+  'Tip: every app you deploy to production with DeployerIO shows up here automatically.',
   'Tip: the switch next to a project pauses or resumes all of its checks at once.',
   'Tip: the coloured dot is each project’s health — red means a critical incident is open.',
   'Tip: “Not monitored yet” lists your other apps — activate one and I’ll start watching it.',
@@ -556,7 +556,7 @@ function BoltOnProjects({ projects, selected, fatal, hidden, latest, routineOn, 
   if (f) candidates.push(f);
   if (event) candidates.push(event);
   if (projects && !fatal) {
-    if (!list.length) candidates.push({ id: 'none', text: 'No projects yet — add a website, or deploy one with Deployer.io and it shows up here.' });
+    if (!list.length) candidates.push({ id: 'none', text: 'No projects yet — add a website, or deploy one with DeployerIO and it shows up here.' });
     else if (critical.length) candidates.push({ id: `crit-${critical.map((p) => p.id).join()}`, text: `${critical.length === 1 ? `${critical[0].name} is` : `${critical.length} projects are`} critical: ${names(critical)}. I’d look there first.` });
     else if (approvals) candidates.push({ id: `appr-${approvals}`, text: `${plural(approvals, 'repair')} across your projects ${approvals === 1 ? 'is' : 'are'} waiting for approval.` });
     else if (warning.length) candidates.push({ id: `warn-${warning.map((p) => p.id).join()}`, text: `${plural(warning.length, 'project')} with warnings: ${names(warning)}. Nothing’s down.` });

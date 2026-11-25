@@ -3,9 +3,9 @@
 /**
  * PlanSheet
  * ----------------------------------------
- * Blueprint.io's final project plan, laid out to scan: section links on
- * the left, the plan on the right. Used on Build.io (with the "Open
- * Canvas" action), and from Canvas.io and Code so the requirements stay
+ * BlueprintIO's final project plan, laid out to scan: section links on
+ * the left, the plan on the right. Used on BuildIO (with the "Open
+ * Canvas" action), and from CanvasIO and Code so the requirements stay
  * one click away. Self-contained styles, so it looks the same on every
  * page.
  *
@@ -96,7 +96,7 @@ export default function PlanSheet({ plan, open, onClose, action, onDesignChange 
         <header className={styles.head}>
           <div>
             <p className={styles.kicker}>
-              Blueprint<span>.io</span> · Project plan
+              Blueprint<span>IO</span> · Project plan
             </p>
             <h2 id="plan-sheet-title" className={styles.title}>
               {plan.name}
@@ -151,7 +151,7 @@ export default function PlanSheet({ plan, open, onClose, action, onDesignChange 
               </div>
               {plan.answers.length > 0 && (
                 <details className={styles.answers}>
-                  <summary>What you told Blueprint.io ({plan.answers.length})</summary>
+                  <summary>What you told BlueprintIO ({plan.answers.length})</summary>
                   <dl>
                     {plan.answers.map((a) => (
                       <div key={a.topic}>
@@ -292,7 +292,7 @@ export default function PlanSheet({ plan, open, onClose, action, onDesignChange 
             {/* 6 */}
             <section id="plan-design" className={styles.section}>
               <h3 className={styles.h}>Design system</h3>
-              {/* Build.io: choose the direction and brand; elsewhere the plan is read-only */}
+              {/* BuildIO: choose the direction and brand; elsewhere the plan is read-only */}
               {onDesignChange && <DesignStudio plan={plan} onChange={onDesignChange} />}
               <div className={styles.grid3}>
                 <div className={styles.stat}>

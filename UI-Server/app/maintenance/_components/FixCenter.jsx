@@ -121,7 +121,7 @@ export default function FixCenter({ projectId, role, onOpenIncident }) {
         <button type="button" role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>History</button>
       </div>
       <p className={s.hint}>
-        Maintenance IO can explain, propose and — with approval — roll back a Deployer.io release, re-run checks or snooze a noisy component. It doesn’t edit your code, database or inventory.
+        Maintenance IO can explain, propose and — with approval — roll back a DeployerIO release, re-run checks or snooze a noisy component. It doesn’t edit your code, database or inventory.
       </p>
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data ? (

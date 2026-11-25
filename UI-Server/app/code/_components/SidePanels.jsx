@@ -59,7 +59,7 @@ export function AgentsPanel({ ws, agentState, phase, deploy }) {
           ['Requirements understood', `Prompt + ${plan.answers.length} answers → ${plan.requirements.coreFeatures.length} features`],
           ['Architecture created', plan.system.services.map((s) => s.name).join(' · ')],
           ['Database schema planned', plan.dev.entities.map((e) => e.name).slice(0, 3).join(' · ')],
-          ['Canvas design received', ws.canvas?.screens?.length ? `${ws.canvas.screens.length} screens from Canvas.io` : 'Screens from the plan'],
+          ['Canvas design received', ws.canvas?.screens?.length ? `${ws.canvas.screens.length} screens from CanvasIO` : 'Screens from the plan'],
         ].map(([t, s]) => (
           <li key={t} className={styles.agent}>
             <StatusDot done />
@@ -198,7 +198,7 @@ export function DeployPanel({ deploy, ready, onDeploy }) {
   return (
     <>
       <Head title="Deploy">
-        <span className={styles.count}>Deployer.io</span>
+        <span className={styles.count}>DeployerIO</span>
       </Head>
       <p className={styles.sideSub}>
         {!ready ? 'Waiting for the build to finish' : running ? `Deploying to ${deploy.env}…` : deploy.status === 'live' ? `Live on ${deploy.env}` : deploy.error ? deploy.error.message : 'Ready to deploy'}

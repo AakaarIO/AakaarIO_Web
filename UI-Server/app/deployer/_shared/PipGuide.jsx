@@ -1,6 +1,6 @@
 'use client';
 
-// Pip — the AakaarIO penguin, sitting on the top-right corner of Deployer.io's
+// Pip — the AakaarIO penguin, sitting on the top-right corner of DeployerIO's
 // deploy box the way Bolt sits on the builder's prompt box (same 3D stage,
 // boltStage.js, with the penguin mascot).
 //
@@ -62,7 +62,7 @@ const RUNNING = {
   ROLLING_BACK: 'Rolling back — re-checking that release before it goes live again…',
 };
 const EMPTY = {
-  canvas: 'No canvas design here yet — design a page in Canvas.io, or switch to “Upload folder”.',
+  canvas: 'No canvas design here yet — design a page in CanvasIO, or switch to “Upload folder”.',
   code: 'No code workspace for this project yet — build one in Code, or upload a folder.',
   folder: 'Drop a folder on the box, or pick one. Or import a .zip or GitHub repo from the sidebar.',
 };

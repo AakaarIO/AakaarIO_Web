@@ -1,15 +1,15 @@
 'use client';
 
 /**
- * BlueprintStudio — the floating Blueprint.io workspace that opens over
- * Build.io once a prompt is sent. One guided journey, in place:
+ * BlueprintStudio — the floating BlueprintIO workspace that opens over
+ * BuildIO once a prompt is sent. One guided journey, in place:
  *
  *   1 Questions   the adaptive discovery (DiscoveryChat — same session as
  *                 the side panel), ending with the approved requirements
  *   2 Brand       light / dark, accent, type pairing → the palette
  *   3 Tech stack  what the plan will be built with, and why
  *   4 Design      six suggested designs, browse more templates, or scratch
- *   → Finalise    hands over to the full plan (PlanSheet), then Canvas.io
+ *   → Finalise    hands over to the full plan (PlanSheet), then CanvasIO
  *
  * Steps 2–4 change the ready plan's design in place (blueprint.updateDesign),
  * so nothing is regenerated. Closing keeps everything: reopen from the
@@ -73,7 +73,7 @@ export default function BlueprintStudio({ open, onClose, blueprint, typeInfo, on
         <header className={ps.head}>
           <div>
             <p className={ps.kicker}>
-              Blueprint<span>.io</span> · Discovery
+              Blueprint<span>IO</span> · Discovery
             </p>
             <h2 className={ps.title} id="bs-title">
               {plan?.name || 'Shape your product'}
@@ -84,7 +84,7 @@ export default function BlueprintStudio({ open, onClose, blueprint, typeInfo, on
             </p>
           </div>
           <div className={ps.headActions}>
-            <button type="button" className={ps.close} onClick={onClose} aria-label="Close Blueprint.io (your answers are kept)">
+            <button type="button" className={ps.close} onClick={onClose} aria-label="Close BlueprintIO (your answers are kept)">
               <X size={16} />
             </button>
           </div>
@@ -119,7 +119,7 @@ export default function BlueprintStudio({ open, onClose, blueprint, typeInfo, on
               <h3 className={styles.h} id="bs-brand">
                 Brand & palette
               </h3>
-              <p className={styles.lead}>Pick the feel. The palette, Canvas.io screens and the generated code all follow it.</p>
+              <p className={styles.lead}>Pick the feel. The palette, CanvasIO screens and the generated code all follow it.</p>
               <BrandControls plan={plan} onChange={blueprint.updateDesign} heading={false} />
             </section>
           )}

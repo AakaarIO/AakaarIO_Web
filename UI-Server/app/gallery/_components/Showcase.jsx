@@ -224,7 +224,7 @@ export default function Showcase({ q, setQ }) {
                 {mine.length ? <div className={g.grid}>{mine.filter((m) => !reported.includes(m.id)).map((p) => card(p))}</div> : (
                   <div className={g.empty}>
                     <b>Be the first to share</b>
-                    <p>Publish an app you built with AakaarIO — pick one of your live Deployer.io apps or add a link.</p>
+                    <p>Publish an app you built with AakaarIO — pick one of your live DeployerIO apps or add a link.</p>
                     <button type="button" className={g.ghost} onClick={() => setPublishing(true)}><Plus size={14} /> Publish a project</button>
                   </div>
                 )}
@@ -318,7 +318,7 @@ function ProjectDetail({ p, saved, onSave, onClose, onInspire, onReport, onUnpub
   );
 }
 
-// ── publish: from a live Deployer.io app or a link ──────────────────────────
+// ── publish: from a live DeployerIO app or a link ──────────────────────────
 function Publish({ onClose, onPublish }) {
   const [apps, setApps] = useState(null);
   const [form, setForm] = useState({ name: '', desc: '', type: 'Websites', industry: 'Productivity', style: 'Minimal', url: '', stack: '', visibility: 'unlisted', preview: 'dashboard', tone: 'dark' });

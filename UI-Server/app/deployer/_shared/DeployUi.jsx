@@ -1,6 +1,6 @@
 'use client';
 
-// Deployment widgets shared by Deployer.io and the Code section's Deploy tab:
+// Deployment widgets shared by DeployerIO and the Code section's Deploy tab:
 // status pill, pipeline steps, build log, pre-flight check, run card and a
 // confirm dialog. Styled with deployUi.module.css on the shared design tokens
 // (--c-ink, --c-line, --c-accent, …) that both pages define.

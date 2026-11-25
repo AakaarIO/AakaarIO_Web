@@ -1,6 +1,6 @@
 'use client';
 
-// Starting and following one deployment — shared by Deployer.io and the Code
+// Starting and following one deployment — shared by DeployerIO and the Code
 // section's Deploy tab.
 //
 //   const run = useDeployRun({ onSettled, onError })

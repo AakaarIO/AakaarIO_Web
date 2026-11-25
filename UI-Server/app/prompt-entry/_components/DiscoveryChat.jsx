@@ -3,7 +3,7 @@
 /**
  * DiscoveryChat
  * ----------------------------------------
- * Blueprint.io's discovery conversation, inside the Blueprint.io panel (the
+ * BlueprintIO's discovery conversation, inside the BlueprintIO panel (the
  * Build page's right side). Reads like a chat with a product architect:
  *
  *   stages      Business · Audience · Design · Features · Technical · Review —

@@ -1,6 +1,6 @@
-/* Deployer.io — design-kit/08-THEME-DARK-DEVTOOL.md + 06-PRODUCT-UI.md.
+/* DeployerIO — design-kit/08-THEME-DARK-DEVTOOL.md + 06-PRODUCT-UI.md.
    Tokens, base styles, the glow / dot grid / glyph field, the console tabs,
-   the composer card and the .glass panels come from Build.io
+   the composer card and the .glass panels come from BuildIO
    (prompt-entry.module.css); this file is the page's own layout: projects
    on the left, deploying in the middle, environments + history on the right. */
 
@@ -826,7 +826,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* ── desktop: Build.io's 75% scale (prompt-entry.module.css zooms .root);
+/* ── desktop: BuildIO's 75% scale (prompt-entry.module.css zooms .root);
    full-height panels corrected for it ── */
 @media (min-width: 1024px) {
   .shell {

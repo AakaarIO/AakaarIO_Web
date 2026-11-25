@@ -1,5 +1,5 @@
 // pipExplain.js — what (if anything) Pip says about the thing under the
-// pointer on Deployer.io. Same contract as the builder's boltExplain.js:
+// pointer on DeployerIO. Same contract as the builder's boltExplain.js:
 //
 // explain(target, ctx) walks up from the hovered element and returns
 // { id, text } for the innermost part worth explaining, or null.
@@ -10,14 +10,14 @@
 // KIND of thing (+ situation) so the caller explains each kind once per visit.
 //
 // Parts are recognised by the page's own CSS-module classes (ctx.s = Deployer
-// styles, ctx.pe = Build.io styles, ctx.d = domains panel styles) and ARIA.
+// styles, ctx.pe = BuildIO styles, ctx.d = domains panel styles) and ARIA.
 //
 // ctx: { s, pe, d, env, hasFiles, analysisOk }
 
 const clean = (str) => String(str || '').replace(/\s+/g, ' ').trim();
 
 const SOURCES = {
-  'Canvas design': 'Deploys the page you designed in Canvas.io — I turn it into HTML and CSS.',
+  'Canvas design': 'Deploys the page you designed in CanvasIO — I turn it into HTML and CSS.',
   'Code workspace': 'Deploys the files Code generated for this project.',
   'Upload folder': 'Deploy any folder from your computer — plain HTML, or a site you’ve already built.',
 };

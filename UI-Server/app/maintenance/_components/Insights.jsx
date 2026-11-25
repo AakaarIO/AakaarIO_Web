@@ -223,7 +223,7 @@ export function Infrastructure({ projectId, role }) {
       <div className={s.metrics}>
         {d.usage && (
           <>
-            <div className={s.metric}><span>Requests (30 days)</span><b>{num(d.usage.requests_30d)}</b><small>served by Deployer.io</small></div>
+            <div className={s.metric}><span>Requests (30 days)</span><b>{num(d.usage.requests_30d)}</b><small>served by DeployerIO</small></div>
             <div className={s.metric}><span>Bandwidth (30 days)</span><b>{gb(d.usage.bandwidth_gb_30d)}</b><small>measured</small></div>
             <div className={s.metric}><span>Storage</span><b>{gb(d.usage.storage_gb)}</b><small>live + rollback releases</small></div>
             <div className={s.metric}><span>Build minutes (30 days)</span><b>{d.usage.build_minutes_30d}</b><small>measured</small></div>
@@ -331,7 +331,7 @@ export function Reports({ projectId, role }) {
         <div className={s.metric}><span>Mean time to resolve</span><b>{inc.mttr_min == null ? '—' : `${inc.mttr_min} min`}</b><small>resolved this period</small></div>
         <div className={s.metric}><span>Repairs</span><b>{d.repairs.succeeded}/{d.repairs.proposed}</b><small>verified fixed · {d.repairs.failed} failed</small></div>
         <div className={s.metric}><span>API spend</span><b>{d.api ? usd(d.api.spend_reported + d.api.spend_estimated) : '—'}</b><small>{d.api ? `${num(d.api.requests)} calls` : 'no usage data'}</small></div>
-        <div className={s.metric}><span>Releases</span><b>{d.releases ? d.releases.total : '—'}</b><small>{d.releases ? `${d.releases.failed} failed` : 'none / not Deployer.io'}</small></div>
+        <div className={s.metric}><span>Releases</span><b>{d.releases ? d.releases.total : '—'}</b><small>{d.releases ? `${d.releases.failed} failed` : 'none / not DeployerIO'}</small></div>
       </div>
       <Section title="Report" actions={<CopyBtn text={d.text} />}>
         <pre className={s.code}>{d.text}</pre>

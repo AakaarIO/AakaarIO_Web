@@ -2,7 +2,7 @@
 
 // The Code section's view of this project's real deployments (Site Host
 // engine, lib/sitehost.js): what's live in each environment and the recent
-// history. Deploying itself happens in Deployer.io — the Deploy buttons hand
+// history. Deploying itself happens in DeployerIO — the Deploy buttons hand
 // the workspace over (see runDeploy in page.js).
 //
 // Polls every 3 s while something is deploying, otherwise once a minute and

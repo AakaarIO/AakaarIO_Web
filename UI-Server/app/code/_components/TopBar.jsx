@@ -6,7 +6,7 @@
  *  brand · project switcher · branch  |  search / command palette (Ctrl K)  |
  *  edit design · Run · Deploy · account
  *
- * The project menu reaches the plan, the Canvas.io design and a fresh
+ * The project menu reaches the plan, the CanvasIO design and a fresh
  * Blueprint; the branch menu the source-control panel; the avatar menu
  * settings, shortcuts and sign-in.
  */
@@ -47,7 +47,7 @@ export default function TopBar({ project, changes, mod, running, canRun, canDepl
           }
           items={[
             { label: 'Blueprint plan', icon: FileText, onClick: onPlan },
-            { label: 'Design in Canvas.io', icon: Palette, onClick: onDesign },
+            { label: 'Design in CanvasIO', icon: Palette, onClick: onDesign },
             { divider: true },
             { label: 'Database', onClick: () => onView('database') },
             { label: 'Build & deploy', icon: Cloud, onClick: () => onView('deploy') },
@@ -95,7 +95,7 @@ export default function TopBar({ project, changes, mod, running, canRun, canDepl
           {rightOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
         </button>
         <span className={styles.topSep} aria-hidden="true" />
-        <button type="button" className={styles.iconTop} onClick={onDesign} title="Edit the design in Canvas.io" aria-label="Edit the design in Canvas.io">
+        <button type="button" className={styles.iconTop} onClick={onDesign} title="Edit the design in CanvasIO" aria-label="Edit the design in CanvasIO">
           <Pencil size={16} />
         </button>
         <button type="button" className={styles.topBtn} onClick={onRun} disabled={!canRun} title={running ? 'Services are running — click to restart them (npm run dev)' : 'Start the dev servers (npm run dev)'}>

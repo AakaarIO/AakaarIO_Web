@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Blueprint.io panel (right side)
+ * BlueprintIO panel (right side)
  * ----------------------------------------
  * Reads the description and explains what will be built, in plain words:
  *  1. Product type — what kind of product this is (marketplace, store, …).
@@ -12,7 +12,7 @@
  *  4. Features — recommended for this type, adjusted by the answers.
  *  5. Tech stack — what those features need, with logos (SVG).
  *  6. Full blueprint — pages, data, API routes and database tables.
- *  7. Canvas.io — opens the canvas with the plan; locked until the plan
+ *  7. CanvasIO — opens the canvas with the plan; locked until the plan
  *     is ready.
  *
  * The Blueprint AI starts by itself once the description is written; until
@@ -47,7 +47,7 @@ function Wordmark({ name }) {
   return (
     <span className={styles.bpWordmark}>
       {name}
-      <span className={styles.wordmarkIo}>.io</span>
+      <span className={styles.wordmarkIo}>IO</span>
     </span>
   );
 }
@@ -166,13 +166,13 @@ export default function BlueprintPanel({
           type="button"
           className={styles.railBtn}
           onClick={onToggleCollapse}
-          aria-label="Show Blueprint.io"
+          aria-label="Show BlueprintIO"
           aria-expanded="false"
           aria-controls="plan-panel"
-          data-cursor="Blueprint.io"
+          data-cursor="BlueprintIO"
         >
           <PanelRightOpen size={18} aria-hidden="true" />
-          <span className={styles.railText} aria-hidden="true">Blueprint.io</span>
+          <span className={styles.railText} aria-hidden="true">BlueprintIO</span>
         </button>
         <span className={styles.railDivider} aria-hidden="true" />
         {hasPrompt && (
@@ -199,7 +199,7 @@ export default function BlueprintPanel({
           type="button"
           className={styles.iconBtn}
           onClick={onToggleCollapse}
-          aria-label="Hide Blueprint.io"
+          aria-label="Hide BlueprintIO"
           aria-expanded="true"
           aria-controls="plan-panel"
         >
@@ -215,7 +215,7 @@ export default function BlueprintPanel({
         {phase === 'empty' && (
           <>
             <p className={styles.planEmpty} data-bp-block>
-              Describe your idea and Blueprint.io will work out what kind of product it is, the
+              Describe your idea and BlueprintIO will work out what kind of product it is, the
               technology it needs, and a plan of its pages and data.
             </p>
             <section className={styles.planBlock} aria-labelledby="plan-tips" data-bp-block>
@@ -248,10 +248,10 @@ export default function BlueprintPanel({
               </span>
             </section>
 
-            {/* 2. Discovery happens in the floating Blueprint.io workspace;
+            {/* 2. Discovery happens in the floating BlueprintIO workspace;
                 the side panel only shows where it stands and reopens it. */}
             {blueprint.qStatus !== 'idle' || blueprint.plan.status !== 'idle' ? (
-              <section className={styles.bpLauncher} data-bp-block aria-label="Blueprint.io discovery">
+              <section className={styles.bpLauncher} data-bp-block aria-label="BlueprintIO discovery">
                 <div className={styles.bpLauncherHead}>
                   <span>{blueprint.plan.status === 'ready' ? 'Plan ready' : blueprint.plan.status === 'analysing' ? 'Creating the plan…' : 'Discovery in progress'}</span>
                   {blueprint.plan.status !== 'ready' && <b>{blueprint.assessment?.score ?? 0}%</b>}
@@ -262,7 +262,7 @@ export default function BlueprintPanel({
                   </span>
                 )}
                 <button type="button" className={styles.bpLauncherBtn} onClick={blueprint.plan.status === 'ready' ? onViewPlan : onOpenStudio} disabled={loading}>
-                  {blueprint.plan.status === 'ready' ? 'View the full plan' : 'Continue in Blueprint.io'} <ArrowRight size={14} aria-hidden="true" />
+                  {blueprint.plan.status === 'ready' ? 'View the full plan' : 'Continue in BlueprintIO'} <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </section>
             ) : null}
@@ -339,7 +339,7 @@ export default function BlueprintPanel({
                     <span className={styles.miniSpinner} aria-hidden="true" />
                     <span>
                       Reading your idea…
-                      <small>Blueprint.io will ask a few questions before it plans anything.</small>
+                      <small>BlueprintIO will ask a few questions before it plans anything.</small>
                     </span>
                   </div>
                 ) : (
@@ -348,7 +348,7 @@ export default function BlueprintPanel({
                       <Sparkles size={16} aria-hidden="true" />
                       Start Blueprint discovery
                     </button>
-                    <p className={styles.bpHint}>Blueprint.io asks about your goals, users, data and design, then writes the full plan.</p>
+                    <p className={styles.bpHint}>BlueprintIO asks about your goals, users, data and design, then writes the full plan.</p>
                   </>
                 )}
               </section>
@@ -417,7 +417,7 @@ export default function BlueprintPanel({
               </section>
             )}
 
-            {/* 7. Canvas.io — only once the plan is ready */}
+            {/* 7. CanvasIO — only once the plan is ready */}
             <section className={styles.bpCanvas} data-bp-block>
               <button
                 type="button"
@@ -436,7 +436,7 @@ export default function BlueprintPanel({
                   ? `Opens the canvas with the ${blueprint.plan.data.name} plan${template ? ` · ${template.name} template` : ''}.`
                   : blueprint.plan.status === 'stale'
                     ? 'Your answers changed — update the plan to open the canvas.'
-                    : 'Unlocks once Blueprint.io has finished the plan.'}
+                    : 'Unlocks once BlueprintIO has finished the plan.'}
               </p>
             </section>
           </>

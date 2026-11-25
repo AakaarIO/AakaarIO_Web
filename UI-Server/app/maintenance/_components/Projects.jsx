@@ -16,9 +16,9 @@ import { ActionButton, ErrorBox, HealthBadge, Skeleton } from './ui';
 // Every project you have, in one list:
 //   monitored   -> health + an Active / Paused switch
 //   deployed    -> "Activate" (connects it with default monitoring)
-//   not live    -> "Deploy to monitor" (Deployer.io)
-// Deployed projects come from Deployer.io (Site Host); projects you have only
-// built so far come from this browser (the same list Deployer.io shows).
+//   not live    -> "Deploy to monitor" (DeployerIO)
+// Deployed projects come from DeployerIO (Site Host); projects you have only
+// built so far come from this browser (the same list DeployerIO shows).
 function localProjects() {
   const read = (k) => {
     try {
@@ -101,7 +101,7 @@ export function ProjectSelector({ projects, loading, selected, onSelect, onCreat
               <button type="button" className={s.projectItem} aria-current={p.id === selected ? 'true' : undefined} onClick={() => onSelect(p.id)}>
                 <span className={s.projectTop}>
                   <span className={s.projectName}>{p.name}</span>
-                  {p.source === 'deployer' && <Rocket size={12} aria-label="Deployed with Deployer.io" />}
+                  {p.source === 'deployer' && <Rocket size={12} aria-label="Deployed with DeployerIO" />}
                 </span>
                 <span className={s.projectMeta}>
                   <HealthBadge health={p.active === false && p.components > 0 ? 'paused' : p.health} size="sm" />
@@ -139,7 +139,7 @@ export function ProjectSelector({ projects, loading, selected, onSelect, onCreat
       ) : (
         <ul className={s.projectList}>
           {others.map((o) => (
-            <li key={o.key} className={s.otherItem} {...explain('bolt', `other-${o.key}`, o.kind === 'deployed' ? `${o.name} is live but not monitored. Press Activate and Remy starts uptime, performance, release and SSL checks right away.` : `${o.name} isn’t in production yet — deploy it with Deployer.io, and it can be monitored.`)}>
+            <li key={o.key} className={s.otherItem} {...explain('bolt', `other-${o.key}`, o.kind === 'deployed' ? `${o.name} is live but not monitored. Press Activate and Remy starts uptime, performance, release and SSL checks right away.` : `${o.name} isn’t in production yet — deploy it with DeployerIO, and it can be monitored.`)}>
               <div>
                 <span className={s.projectName}>{o.name}</span>
                 <small className={s.projectUrl}>{o.kind === 'deployed' ? o.url.replace(/^https?:\/\//, '') : o.kind === 'staged' ? 'deployed, not in production yet' : 'not deployed yet'}</small>
@@ -168,9 +168,9 @@ export function ProjectSelector({ projects, loading, selected, onSelect, onCreat
           ))}
         </ul>
       )}
-      {!loading && !loadingOthers && !mine.length && !others.length && <p className={s.sideEmpty}>No projects yet. Build one in Build.io, deploy it with Deployer.io, or add any website with +.</p>}
+      {!loading && !loadingOthers && !mine.length && !others.length && <p className={s.sideEmpty}>No projects yet. Build one in BuildIO, deploy it with DeployerIO, or add any website with +.</p>}
       <p className={s.sideNote}>
-        Production releases from <Link href="/deployer">Deployer.io</Link> are monitored automatically.
+        Production releases from <Link href="/deployer">DeployerIO</Link> are monitored automatically.
       </p>
     </div>
   );
@@ -233,7 +233,7 @@ export function ProjectSetup({ onClose, onCreated }) {
         </header>
         <div className={s.segmented} role="tablist">
           <button type="button" role="tab" aria-selected={tab === 'deployer'} onClick={() => setTab('deployer')}>
-            <Rocket size={14} /> Deployed with Deployer.io
+            <Rocket size={14} /> Deployed with DeployerIO
           </button>
           <button type="button" role="tab" aria-selected={tab === 'external'} onClick={() => setTab('external')}>
             <Globe size={14} /> Existing website
@@ -245,7 +245,7 @@ export function ProjectSetup({ onClose, onCreated }) {
             <Skeleton lines={3} />
           ) : !deployable.length ? (
             <p className={s.hint}>
-              You haven’t deployed anything yet. <Link href="/deployer">Deploy with Deployer.io</Link> — production releases are added here automatically.
+              You haven’t deployed anything yet. <Link href="/deployer">Deploy with DeployerIO</Link> — production releases are added here automatically.
             </p>
           ) : (
             <ul className={s.pickList}>

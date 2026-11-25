@@ -500,7 +500,7 @@ export function useStudioActions(ctx) {
       undo, redo, canUndo: history.length > 0, canRedo,
       setPlanOpen, setShowLivePreview, setShowResponsive, showOnlyDisplay, setShowOnlyDisplay, setShowShareModal, handleExportCode, prepareDeployment, continueToCode,
       // Publish this page's design: the same standalone index.html as
-      // "Download code", handed to Deployer.io to review and deploy.
+      // "Download code", handed to DeployerIO to review and deploy.
       deployCanvas: () => {
         const doc = store.getState().doc;
         const files = generateExportFiles(elements, variablesCss(doc.variables, doc.modes));

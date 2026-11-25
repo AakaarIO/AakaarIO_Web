@@ -26,5 +26,5 @@ export function layoutFor(path) {
   return hit ? hit[1] : 'generic';
 }
 
-// Canvas.io is the only light page.
+// CanvasIO is the only light page.
 export const toneFor = (layout) => (layout === 'editor' ? 'light' : 'dark');

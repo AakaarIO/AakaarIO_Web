@@ -260,7 +260,7 @@
   margin: 4px 0 2px;
 }
 .heroMark h1 {
-  /* "Settings.io" is longer than "Build.io": a slightly smaller step */
+  /* "SettingsIO" is longer than "BuildIO": a slightly smaller step */
   font-size: clamp(3.25rem, 1.8rem + 5vw, 7rem);
 }
 .cards {

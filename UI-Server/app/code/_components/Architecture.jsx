@@ -6,7 +6,7 @@
  * The first thing the agents show: the project and the four parts they are
  * about to build — Frontend (screens), Backend (API modules), Database
  * (tables) and Integrations — joined by curved branches that draw in.
- * Everything comes from the Blueprint.io plan.
+ * Everything comes from the BlueprintIO plan.
  */
 
 import styles from '../code.module.css';

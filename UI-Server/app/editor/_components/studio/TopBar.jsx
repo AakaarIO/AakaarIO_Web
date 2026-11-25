@@ -60,7 +60,7 @@ export function TopBar() {
     { divider: true },
     { label: 'Download code (.zip)', description: 'React + Tailwind, one file per frame', icon: <Download size={16} />, onClick: a.handleExportCode },
     { label: 'Continue to Code', icon: <ArrowRight size={16} />, onClick: a.continueToCode },
-    { label: 'Deploy with Deployer.io', description: 'Publish this design as a live website', icon: <Rocket size={16} />, onClick: a.deployCanvas },
+    { label: 'Deploy with DeployerIO', description: 'Publish this design as a live website', icon: <Rocket size={16} />, onClick: a.deployCanvas },
     { label: 'Deploy HTML preview', description: 'Prepare this canvas export for a verified release', icon: <Cloud size={16} />, onClick: a.prepareDeployment },
     { label: 'Deployment dashboard', icon: <Monitor size={16} />, onClick: () => a.router.push('/deployments') },
     { divider: true },

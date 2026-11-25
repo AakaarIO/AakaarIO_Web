@@ -22,13 +22,13 @@ export const DEFAULT_SETTINGS = {
   bolt: true, // Bolt, the robot guide on the builder page
   boltExplain: true, // …explains things you hover
   boltRoutine: true, // …walks, works on his laptop, listens to music when idle
-  pip: true, // Pip, the penguin guide on Deployer.io
+  pip: true, // Pip, the penguin guide on DeployerIO
   pipExplain: true, // …explains things you hover
   pipRoutine: true, // …strolls, works on the laptop, listens to music when idle
-  boltMaint: true, // Bolt on Maintenance.io's Projects panel, watching all projects
+  boltMaint: true, // Bolt on MaintenanceIO's Projects panel, watching all projects
   boltMaintExplain: true, // …explains projects, fixes and tasks you hover
   boltMaintRoutine: true, // …strolls, works on the laptop, listens to music when idle
-  miso: true, // Remy, the cat guide on Maintenance.io
+  miso: true, // Remy, the cat guide on MaintenanceIO
   misoExplain: true, // …explains monitoring, health and costs you hover
   misoRoutine: true, // …strolls, works on the laptop, listens to music when idle
   arix: true, // Arix, the fox agent in the Canvas editor

@@ -1,6 +1,6 @@
 'use client';
 
-// The selected project's workspace on Deployer.io — everything beyond "deploy
+// The selected project's workspace on DeployerIO — everything beyond "deploy
 // these files", each tab backed by the Site Host engine's API:
 //
 //   Domains      custom domains, DNS records, Cloudflare automation, domain search
@@ -513,7 +513,7 @@ function MonitorTab({ projectId }) {
       <p className={w.warnBox} style={{ borderColor: 'rgba(var(--accent-rgb), 0.35)', background: 'rgba(var(--accent-rgb), 0.05)' }}>
         <Activity size={14} aria-hidden="true" />
         <span>
-          Production releases are monitored in <a href="/maintenance" style={{ color: 'inherit', textDecoration: 'underline' }}>Maintenance.io</a> — incidents with diagnosis, alerts by email / Slack, and approved rollbacks.
+          Production releases are monitored in <a href="/maintenance" style={{ color: 'inherit', textDecoration: 'underline' }}>MaintenanceIO</a> — incidents with diagnosis, alerts by email / Slack, and approved rollbacks.
         </span>
       </p>
       <div className={w.row}>

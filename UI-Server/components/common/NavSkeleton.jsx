@@ -12,7 +12,7 @@
  *
  * Deliberately not an app/loading.js: that wraps every page in a Suspense
  * boundary, and React then drops state that a page sets while it first loads
- * (e.g. Build.io's description handed over by "Use Template"). This sits
+ * (e.g. BuildIO's description handed over by "Use Template"). This sits
  * beside the page instead and never touches its rendering.
  */
 

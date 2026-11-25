@@ -96,7 +96,7 @@ export const DEPLOY_ENVS = [
 ];
 
 // The Deploy tab: this workspace's real deployments, deployed straight from
-// here through the Site Host engine (the same pieces as Deployer.io):
+// here through the Site Host engine (the same pieces as DeployerIO):
 // a pre-flight check of the workspace, one button per environment, the live
 // pipeline + build log, and history with open / roll back.
 export function DeployView({ deploy, run, files, ready, onDeploy, onRollback, onCancel }) {
@@ -136,7 +136,7 @@ export function DeployView({ deploy, run, files, ready, onDeploy, onRollback, on
           <p>Every release is checked before it goes live; the previous one stays one click away.</p>
         </div>
         <Link href="/deployer" className={styles.smallBtn}>
-          Open Deployer.io <ExternalLink size={11} />
+          Open DeployerIO <ExternalLink size={11} />
         </Link>
       </div>
 

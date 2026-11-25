@@ -3,7 +3,7 @@
 /**
  * BuilderShell — the Code stage as the agents' build page
  * ----------------------------------------
- * What opens right after "Continue with Code" in Canvas.io:
+ * What opens right after "Continue with Code" in CanvasIO:
  *
  *   1. the architecture the plan describes, drawn branch by branch
  *   2. the agents write the project — the file tabs and the code on the left,
@@ -53,7 +53,7 @@ export default function BuilderShell({ c, children }) {
         <PillNav active={c.activePill} onPick={c.onPill} />
 
         <div className={styles.topRight}>
-          <button type="button" className={styles.topBtn} onClick={c.onPlan} title="The Blueprint.io plan">
+          <button type="button" className={styles.topBtn} onClick={c.onPlan} title="The BlueprintIO plan">
             <FileText size={14} /> Plan
           </button>
           <span className={styles.branch}>

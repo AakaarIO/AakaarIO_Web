@@ -84,7 +84,7 @@
   color: var(--c-subtle);
 }
 
-/* Settles in with a small zoom, following Canvas.io. */
+/* Settles in with a small zoom, following CanvasIO. */
 .topbar,
 .shell {
   animation: arrive 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;

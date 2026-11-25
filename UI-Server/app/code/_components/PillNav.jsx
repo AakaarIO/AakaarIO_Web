@@ -5,7 +5,7 @@
  * ----------------------------------------
  * The pill in the top bar that moves through the workflow:
  *
- *   Design   back to Canvas.io
+ *   Design   back to CanvasIO
  *   Code     the Builder: the architecture, then the agents writing the
  *            project beside its live preview
  *   IDE      the full editor: explorer, tabs, find, diff, terminal …
@@ -38,7 +38,7 @@ export default function PillNav({ active, onPick, variant = 'builder' }) {
             className={b ? `${styles.tab} ${on ? styles.tabActive : ''}` : `${ide.pillItem} ${on ? ide.pillActive : ''}`}
             aria-current={on ? 'page' : undefined}
             onClick={() => onPick(id)}
-            title={id === 'design' ? 'Back to Canvas.io' : id === 'ide' ? 'The full code editor' : undefined}
+            title={id === 'design' ? 'Back to CanvasIO' : id === 'ide' ? 'The full code editor' : undefined}
           >
             {label}
           </button>

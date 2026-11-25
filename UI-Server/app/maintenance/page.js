@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Maintenance.io — the layer after Deployer.io: monitor live applications,
+ * MaintenanceIO — the layer after DeployerIO: monitor live applications,
  * understand problems, alert the right people, and repair safely.
  *
  *   left    monitored projects with their health (create / connect), with
@@ -272,7 +272,7 @@ export default function MaintenancePage() {
                 After you ship
               </div>
               <div className={`${pe.heroMark} ${s.heroMark}`}>
-                <h1 className={pe.wordmark} aria-label="Maintenance.io">
+                <h1 className={pe.wordmark} aria-label="MaintenanceIO">
                   <span className={pe.wordLine} aria-hidden="true">
                     <span className={pe.letter}>
                       <span className={pe.letterLead}>M</span>
@@ -282,12 +282,8 @@ export default function MaintenancePage() {
                         {c}
                       </span>
                     ))}
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>.</span>
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>
-                      {'ı'}
-                      <span className={`${pe.iDot} ${pe.ioDot}`} />
-                    </span>
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>o</span>
+                    <span className={`${pe.letter} ${pe.letterAccent}`}>I</span>
+                    <span className={`${pe.letter} ${pe.letterAccent}`}>O</span>
                   </span>
                 </h1>
               </div>
@@ -324,10 +320,10 @@ export default function MaintenancePage() {
             ) : !projects.length ? (
               <section className={s.welcome}>
                 <h2>Start monitoring</h2>
-                <p>Connect an application you deployed with Deployer.io — its live address, releases and rollback are linked automatically — or add any website you run.</p>
+                <p>Connect an application you deployed with DeployerIO — its live address, releases and rollback are linked automatically — or add any website you run.</p>
                 <div className={s.rowActions}>
                   <button type="button" className={s.btnPrimary} onClick={() => setSetup(true)}><Globe size={14} /> Add a project</button>
-                  <Link href="/deployer" className={s.btnGhost}>Deploy with Deployer.io</Link>
+                  <Link href="/deployer" className={s.btnGhost}>Deploy with DeployerIO</Link>
                 </div>
               </section>
             ) : !project || !current ? (
@@ -339,7 +335,7 @@ export default function MaintenancePage() {
                     <h2>{project.name}</h2>
                     <p>
                       {project.url ? <a href={project.url} target="_blank" rel="noopener noreferrer">{project.url.replace(/^https?:\/\//, '')}</a> : 'No address yet'}
-                      {' · '}{project.environment} · {project.project_type}{project.source === 'deployer' ? ' · Deployer.io' : ''} · you’re {project.role}
+                      {' · '}{project.environment} · {project.project_type}{project.source === 'deployer' ? ' · DeployerIO' : ''} · you’re {project.role}
                     </p>
                   </div>
                   <HealthBadge health={current.health} />

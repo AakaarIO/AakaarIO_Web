@@ -3,7 +3,7 @@
 /**
  * usePresence
  * ----------------------------------------
- * Real-time collaboration for Canvas.io: one WebSocket per project id,
+ * Real-time collaboration for CanvasIO: one WebSocket per project id,
  * broadcasting cursor position, selection, and (debounced, by the caller)
  * canvas edits to everyone else looking at the same project. Last-write-wins
  * on the canvas payload — no CRDT/operational-transform — which is fine for

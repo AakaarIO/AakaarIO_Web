@@ -37,7 +37,7 @@ export function SectionDivider({
     // unconditional useEffect that reset those same CSS variables to theme
     // 0 (default orange) on every mount — including every time you
     // navigated back to "/" from elsewhere in the app, which is what made
-    // the colour "snap back" after visiting Build.io. Don't re-add a
+    // the colour "snap back" after visiting BuildIO. Don't re-add a
     // second writer here; BrandGenerator is the single source of truth.
 
     const stats = [

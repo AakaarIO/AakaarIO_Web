@@ -46,7 +46,7 @@ export function ActivityTimeline({ projectId }) {
 function Verification({ projectId, overview, onVerified, role }) {
   const [err, setErr] = useState(null);
   const v = overview?.verification;
-  if (!v) return <p className={s.okText}><ShieldCheck size={14} /> Deployed by you with Deployer.io — ownership is known.</p>;
+  if (!v) return <p className={s.okText}><ShieldCheck size={14} /> Deployed by you with DeployerIO — ownership is known.</p>;
   if (v.verified) return <p className={s.okText}><CheckCircle2 size={14} /> Ownership verified.</p>;
   return (
     <div className={s.stack}>
@@ -81,13 +81,13 @@ export default function MaintenanceProjectSettings({ project, role, onChange, on
       <Section title="Project">
         <form className={s.formGrid} onSubmit={async (e) => { e.preventDefault(); setErr(null); try { onChange(await mio.updateProject(pid, form)); setSaved(true); setTimeout(() => setSaved(false), 2000); } catch (x) { setErr(x); } }}>
           <label className={s.field}><span>Name</span><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={!can(role, 'manage_components')} /></label>
-          <label className={s.field}><span>Website address</span><input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} disabled={!can(role, 'manage_components') || project.source === 'deployer'} /><small>{project.source === 'deployer' ? 'Comes from Deployer.io.' : 'Changing it requires verifying ownership again.'}</small></label>
+          <label className={s.field}><span>Website address</span><input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} disabled={!can(role, 'manage_components') || project.source === 'deployer'} /><small>{project.source === 'deployer' ? 'Comes from DeployerIO.' : 'Changing it requires verifying ownership again.'}</small></label>
           <label className={s.field}><span>Type</span><select value={form.project_type} onChange={(e) => setForm({ ...form, project_type: e.target.value })} disabled={!can(role, 'manage_components')}>{['ecommerce', 'saas', 'business', 'api', 'fullstack', 'custom'].map((v) => <option key={v}>{v}</option>)}</select></label>
           <label className={s.field}><span>Environment</span><select value={form.environment} onChange={(e) => setForm({ ...form, environment: e.target.value })} disabled={!can(role, 'manage_components')}>{['production', 'staging', 'preview', 'development'].map((v) => <option key={v}>{v}</option>)}</select></label>
           <label className={`${s.field} ${s.wide}`}><span>Description</span><input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} disabled={!can(role, 'manage_components')} /></label>
           {can(role, 'manage_components') && <div className={s.dialogActions}>{saved && <span className={s.okText}>Saved</span>}<button type="submit" className={s.btnPrimary}>Save</button></div>}
         </form>
-        {project.source === 'deployer' && <p className={s.hint}>Deployments, domains and rollbacks live in <Link href="/deployer">Deployer.io <ExternalLink size={11} /></Link>.</p>}
+        {project.source === 'deployer' && <p className={s.hint}>Deployments, domains and rollbacks live in <Link href="/deployer">DeployerIO <ExternalLink size={11} /></Link>.</p>}
       </Section>
 
       <Section title="Ownership">

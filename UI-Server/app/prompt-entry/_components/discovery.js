@@ -1,7 +1,7 @@
 /**
- * Blueprint.io discovery
+ * BlueprintIO discovery
  * ----------------------------------------
- * The questions Blueprint.io asks before it plans anything, grouped into
+ * The questions BlueprintIO asks before it plans anything, grouped into
  * the topics a product architect would cover. One question at a time: the
  * next topic, its wording and its options all depend on the description
  * and on what was already answered (a team tool gets asked about roles, a

@@ -1,4 +1,4 @@
-/* Custom domains panel (Domains.jsx) — on the Deployer.io / Build.io tokens. */
+/* Custom domains panel (Domains.jsx) — on the DeployerIO / BuildIO tokens. */
 
 .panel {
   --ok: var(--c-signal, var(--c-ok, #3ddc97));

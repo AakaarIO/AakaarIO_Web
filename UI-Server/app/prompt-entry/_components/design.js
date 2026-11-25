@@ -2,13 +2,13 @@
 //
 // plan.design keeps what the person chose, not only a sentence about it:
 //   theme       'light' | 'dark'
-//   accent      an ACCENTS id (each has a fixed hex Canvas.io can render)
+//   accent      an ACCENTS id (each has a fixed hex CanvasIO can render)
 //   font        a FONTS id
 //   colors      the palette derived from theme + accent
 //   template    the catalog template it follows ({ id, name, style, … }) or null
 //   origin      'recommended' | 'catalog' | 'scratch'
 //
-// Pure functions only (no I/O), so the plan, the plan sheet and Canvas.io
+// Pure functions only (no I/O), so the plan, the plan sheet and CanvasIO
 // agree and it can be tested on its own.
 
 export const ACCENTS = [

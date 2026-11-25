@@ -4,7 +4,7 @@
 //
 //   api.*            authenticated calls to /api/v1/app/sitehost
 //   readFolder()     files picked with <input webkitdirectory> → {path: text | {b64}}
-//   setDraft/takeDraft   hand files from Canvas.io / Code to Deployer.io
+//   setDraft/takeDraft   hand files from CanvasIO / Code to DeployerIO
 //
 // Everything here reports what the server says. Nothing is simulated: a
 // deployment's status, stage, logs and URL all come from the engine.
@@ -241,7 +241,7 @@ export async function readGitHub(input, limits, { signal, onProgress } = {}) {
   return { ...out, root: sub ? sub.split('/').pop() : repo, repo: `${owner}/${repo}${sub ? `/${sub}` : ''}@${branch}` };
 }
 
-// ── hand-off from Canvas.io / Code ───────────────────────────────────────────
+// ── hand-off from CanvasIO / Code ───────────────────────────────────────────
 // { source: 'canvas' | 'code', name, projectId, files, env? } — sessionStorage,
 // so it lives only in this tab and is read once.
 export function setDraft(draft) {

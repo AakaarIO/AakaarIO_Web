@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Blueprint.io logic
+ * BlueprintIO logic
  * ----------------------------------------
- * Feeds the Blueprint.io panel:
+ * Feeds the BlueprintIO panel:
  *
  *  1. Quick preview (instant, in the browser, free): guesses the product
  *     type from keywords, recommends features and a stack as you type.
@@ -506,7 +506,7 @@ export function activeInferred(prompt, mode, type, answers) {
 /**
  * useBlueprintSession(prompt, mode, template)
  * ----------------------------------------
- * The whole Blueprint.io conversation:
+ * The whole BlueprintIO conversation:
  *  1. Analyse once the description is written (or on demand).
  *  2. Discovery — one question at a time across the architect's topics
  *     (business, users, features, flows, auth, roles, data, frontend,
@@ -514,7 +514,7 @@ export function activeInferred(prompt, mode, type, answers) {
  *     constraints). The Blueprint Agent writes each question when the API
  *     is up; the built-in engine otherwise. Features update per answer.
  *  3. Final analysis — re-runs the agent with every answer, then builds the
- *     structured plan. Only a ready plan unlocks Canvas.io.
+ *     structured plan. Only a ready plan unlocks CanvasIO.
  */
 export function useBlueprintSession(prompt, mode, template = null) {
   const [bp, setBp] = useState({ status: 'idle', data: null, error: '', forPrompt: '' });
@@ -785,7 +785,7 @@ export function useBlueprintSession(prompt, mode, template = null) {
     if (qStatusRef.current === 'idle') analyse();
   }, [analyse]);
 
-  // Coming back to Build.io from Canvas.io or Code: pick the conversation
+  // Coming back to BuildIO from CanvasIO or Code: pick the conversation
   // and the plan up where they were.
   const restore = useCallback(
     (saved) => {

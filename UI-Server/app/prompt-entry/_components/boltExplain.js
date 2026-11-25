@@ -75,14 +75,14 @@ function rules(s) {
     ],
     ['history', (el) => has(el, s.histMain), () => 'Something you described before — click to bring it back.'],
 
-    // ── Blueprint.io ──
-    ['canvas', (el) => has(el, s.bpCanvasBtn), (el) => (el.disabled ? 'Unlocks once your plan is ready — start the project first.' : 'Your plan is ready — this opens it in Canvas.io to design every screen.')],
+    // ── BlueprintIO ──
+    ['canvas', (el) => has(el, s.bpCanvasBtn), (el) => (el.disabled ? 'Unlocks once your plan is ready — start the project first.' : 'Your plan is ready — this opens it in CanvasIO to design every screen.')],
     ['analyse', (el) => has(el, s.bpAnalyseBtn), () => 'Has the AI read your description and fill in the full plan.'],
     ['questions', (el) => has(el, s.dcCard), () => 'A few quick questions that sharpen the plan — answer the ones you care about.'],
     ['tech', (el) => has(el, s.bpTech), (el) => (clean(el.getAttribute('title')) ? `In the tech stack: ${noStop(el.getAttribute('title'))}.` : null)],
     ['ptype', (el) => has(el, s.bpType), () => 'The kind of product I think you’re building — it shapes the pages, data and tech in the plan.'],
     ['details', (el) => has(el, s.bpDetails) || has(el, s.bpDetailsGroup), () => 'The technical plan — pages, data, API routes and database tables.'],
-    ['blueprint', (el) => aria(el) === 'Blueprint.io', (el, c) => (c.hasPrompt ? 'Blueprint.io — the live plan of what I’ll build. It updates as you write.' : 'Blueprint.io — once you start writing, the plan of what I’ll build appears here.')],
+    ['blueprint', (el) => aria(el) === 'BlueprintIO', (el, c) => (c.hasPrompt ? 'BlueprintIO — the live plan of what I’ll build. It updates as you write.' : 'BlueprintIO — once you start writing, the plan of what I’ll build appears here.')],
 
     // ── header ──
     ['pages', (el) => has(el, s.pillLink) && el.getAttribute('aria-current') !== 'page', (el) => ({ Templates: 'Templates — browse ready-made starting points.', Gallery: 'Gallery — see what others have built.' })[clean(el.textContent)] || null],

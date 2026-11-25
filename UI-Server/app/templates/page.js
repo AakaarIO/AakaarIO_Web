@@ -40,7 +40,7 @@ const STEPS = [
   ['Pick a template', 'Start from an app that’s close to what you want.'],
   ['Make it yours', 'Customise it here, or change anything in plain words in the builder.'],
   ['Generate', 'Bolt plans it with the Blueprint agent and the specialists build the backend and UI.'],
-  ['Deploy & maintain', 'Ship with Deployer.io; Maintenance.io keeps it healthy.'],
+  ['Deploy & maintain', 'Ship with DeployerIO; MaintenanceIO keeps it healthy.'],
 ];
 const DEVICE_ICON = { desktop: Monitor, tablet: Tablet, mobile: Smartphone };
 

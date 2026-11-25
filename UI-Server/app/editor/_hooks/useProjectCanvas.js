@@ -30,7 +30,7 @@ export function useProjectCanvas({
   setHandingOff,
 }) {
   // --- 6. Initialization ---
-  // From the Blueprint.io plan: the saved canvas if coming back from Code,
+  // From the BlueprintIO plan: the saved canvas if coming back from Code,
   // otherwise one frame per planned screen.
   useEffect(() => {
     if (!fromPlan) return;
@@ -48,7 +48,7 @@ export function useProjectCanvas({
       { role: 'user', content: project.prompt },
       {
         role: 'ai',
-        content: `Here is a first layout of ${plan.name} from the Blueprint.io plan — ${Math.min(plan.pages.length, 9)} screens. Move, resize or restyle anything, add sections from the library, then press "Continue to Code" when the design is ready.`,
+        content: `Here is a first layout of ${plan.name} from the BlueprintIO plan — ${Math.min(plan.pages.length, 9)} screens. Move, resize or restyle anything, add sections from the library, then press "Continue to Code" when the design is ready.`,
       },
     ]);
   }, [fromPlan]);

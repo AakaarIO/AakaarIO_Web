@@ -1,4 +1,4 @@
-/* Deployment widgets shared by Deployer.io and the Code section's Deploy tab
+/* Deployment widgets shared by DeployerIO and the Code section's Deploy tab
    (DeployUi.jsx): status pill, steps, build log, pre-flight check, run card,
    confirm dialog. Built on the design tokens both pages define (--c-ink,
    --c-line, --c-accent, --accent-rgb, --font-mono …), with fallbacks where the

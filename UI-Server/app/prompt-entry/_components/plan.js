@@ -1,10 +1,10 @@
 /**
- * Blueprint.io final plan
+ * BlueprintIO final plan
  * ----------------------------------------
- * Turns everything Blueprint.io learned — the description, the discovery
+ * Turns everything BlueprintIO learned — the description, the discovery
  * answers, the features and stack, and the Blueprint Agent's analysis when
  * the API is up (pages, entities, endpoints, tables) — into one structured
- * implementation plan. Canvas.io lays its screens out from `pages`, and the
+ * implementation plan. CanvasIO lays its screens out from `pages`, and the
  * Code section generates files from `dev`.
  *
  * Pure: same input, same plan. No network.

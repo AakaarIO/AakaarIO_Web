@@ -1,5 +1,5 @@
-/* Project workspace on Deployer.io (ProjectWorkspace.jsx, Accounts.jsx):
-   tabbed card under the deploy box. Build.io tokens, like domains.module.css. */
+/* Project workspace on DeployerIO (ProjectWorkspace.jsx, Accounts.jsx):
+   tabbed card under the deploy box. BuildIO tokens, like domains.module.css. */
 
 .workspace {
   --ok: var(--c-signal, var(--c-ok, #3ddc97));

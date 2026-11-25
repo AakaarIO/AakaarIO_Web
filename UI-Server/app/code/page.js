@@ -3,13 +3,13 @@
 /**
  * Code — the last stage of the workflow, and a developer environment.
  * ----------------------------------------
- * Landing → Build.io → Blueprint.io (questions → analysis → plan)
- *   → Canvas.io (visual design) → Code
+ * Landing → BuildIO → BlueprintIO (questions → analysis → plan)
+ *   → CanvasIO (visual design) → Code
  *
  * Opens on the project context (lib/project.js), never on an empty state, in
  * the Builder (BuilderShell): the architecture the plan describes, then the
  * agents write the project — frontend, backend, database schema and tests —
- * file by file, shaped by the plan and the Canvas.io screens, beside a live
+ * file by file, shaped by the plan and the CanvasIO screens, beside a live
  * preview. The IDE pill in the top bar opens the full editor on that code:
  *
  *   top bar       brand · project · branch · search / command palette (Ctrl K)
@@ -25,7 +25,7 @@
  *
  * Panels resize by dragging their edges; sizes and editor preferences are
  * remembered. Edits, commits, env vars, the migration and deploys are saved
- * back into the project, so leaving for Canvas.io and coming back resumes here.
+ * back into the project, so leaving for CanvasIO and coming back resumes here.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -140,7 +140,7 @@ function buildCommands(mod) {
     c('deploy.production', 'Deploy to Production', 'Deploy'),
     c('ai.explain', 'Ask AI to Explain This File', 'AI'),
     c('project.plan', 'Open Blueprint Plan', 'Project'),
-    c('project.design', 'Edit Design in Canvas.io', 'Project'),
+    c('project.design', 'Edit Design in CanvasIO', 'Project'),
     c('help.settings', 'Preferences: Open Settings', 'Help', { shortcut: `${mod} ,` }),
     c('help.shortcuts', 'Help: Keyboard Shortcuts', 'Help', { shortcut: `${mod} ⇧ /` }),
   ];
@@ -206,7 +206,7 @@ export default function CodePage() {
   const [services, setServices] = useState([]);
   const [migrated, setMigrated] = useState(false);
   const [migrating, setMigrating] = useState(false);
-  // Real deployments of this project (Site Host engine); deploying itself runs in Deployer.io.
+  // Real deployments of this project (Site Host engine); deploying itself runs in DeployerIO.
   const deploy = useProjectDeploys();
   const [confirmDeploy, setConfirmDeploy] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -512,7 +512,7 @@ export default function CodePage() {
     setMigrated(true);
     addLog('validate', `${w.files.filter((f) => f.agent === 'validation').length * 14} tests passed`, 'types ok · a11y ok');
     const all = Object.fromEntries(w.files.map((f) => [f.path, f.content]));
-    const first = { id: hash(), message: 'Initial commit — Blueprint.io plan + Canvas.io design', files: w.files.length, when: now() };
+    const first = { id: hash(), message: 'Initial commit — BlueprintIO plan + CanvasIO design', files: w.files.length, when: now() };
     setContents(all);
     setSaved(all);
     setCommitted(all);
@@ -543,7 +543,7 @@ export default function CodePage() {
     if (window.innerWidth < 1420) updatePrefs({ previewOpen: false });
     const intro = {
       role: 'ai',
-      text: `I have the full context for ${w.plan.name}: your prompt, ${w.plan.answers.length} Blueprint.io answers, the plan${w.canvas?.screens?.length ? ` and ${w.canvas.screens.length} Canvas.io screens` : ''}. Ask me for changes — for example “Add a Deals page” — or to explain any file.`,
+      text: `I have the full context for ${w.plan.name}: your prompt, ${w.plan.answers.length} BlueprintIO answers, the plan${w.canvas?.screens?.length ? ` and ${w.canvas.screens.length} CanvasIO screens` : ''}. Ask me for changes — for example “Add a Deals page” — or to explain any file.`,
     };
     setMessages([intro]);
     print([`Aakaar workspace · ${w.slug}`, 'Type "help" for commands.'], 'dim');
@@ -570,7 +570,7 @@ export default function CodePage() {
         setLog((l) => [...l, { who: 'canvas', verb: 'changed', what: `${w.canvas.screens?.length || 0} screens — ask the assistant to sync` }]);
         setMessages((m) => [
           ...m,
-          { role: 'ai', text: 'Your Canvas.io design changed since the code was written. Say “Sync the canvas” and I’ll update the navigation and project context to match.' },
+          { role: 'ai', text: 'Your CanvasIO design changed since the code was written. Say “Sync the canvas” and I’ll update the navigation and project context to match.' },
         ]);
       }
       return;
@@ -960,7 +960,7 @@ export default function CodePage() {
       });
       generatedAt.current = Date.now();
       addLog('canvas', 'sync', synced.join(', '));
-      reply = `Synced with Canvas.io: ${fresh.canvas?.screens?.length || 0} screens. Updated ${synced.join(', ')} — review the diff under Source control.`;
+      reply = `Synced with CanvasIO: ${fresh.canvas?.screens?.length || 0} screens. Updated ${synced.join(', ')} — review the diff under Source control.`;
     } else if (/explain|what does|this file/.test(t)) {
       const f = ws.files.find((x) => x.path === active);
       reply = active
@@ -970,7 +970,7 @@ export default function CodePage() {
               : /server\/routes/.test(active)
                 ? 'It holds the API handlers for this module; each checks the session, validates input and talks to the database through Prisma.'
                 : /page\.tsx/.test(active)
-                  ? 'It is a screen from the plan, laid out the way the Canvas.io design shows it.'
+                  ? 'It is a screen from the plan, laid out the way the CanvasIO design shows it.'
                   : /test/.test(active)
                     ? 'It tests the API routes for this record type.'
                     : 'It is part of the project set-up.'

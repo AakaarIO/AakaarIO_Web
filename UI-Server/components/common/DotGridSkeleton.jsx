@@ -65,7 +65,7 @@ const ConsoleHead = () => (
     <B w={80} h={32} r={999} />
   </div>
 );
-// Page title block: eyebrow · big "Name.io" · lede.
+// Page title block: eyebrow · big "NameIO" · lede.
 const Title = ({ w = 340, lede = 2 }) => (
   <div className={s.titleBlock}>
     <B w={78} h={9} r={4} />

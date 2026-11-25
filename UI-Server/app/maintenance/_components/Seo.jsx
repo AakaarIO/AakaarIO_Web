@@ -650,7 +650,7 @@ function Rules({ projectId, ov, reload, onError }) {
 
       <Section title="Triggers and alerts" sub={canPolicy ? 'Admins change these.' : 'Only admins can change these.'}>
         <div className={x.toggles}>
-          <Toggle label="Audit after each production deployment" note="Deployer.io projects: one audit per new live release." checked={rules.on_deploy} disabled={!canPolicy} onChange={(v) => saveRule({ on_deploy: v }).catch(onError)} />
+          <Toggle label="Audit after each production deployment" note="DeployerIO projects: one audit per new live release." checked={rules.on_deploy} disabled={!canPolicy} onChange={(v) => saveRule({ on_deploy: v }).catch(onError)} />
           <Toggle label="Alert on new critical issues" checked={rules.notify_new_critical} disabled={!canPolicy} onChange={(v) => saveRule({ notify_new_critical: v }).catch(onError)} />
           <Toggle label="Alert when a fixed issue comes back" checked={rules.notify_regressions} disabled={!canPolicy} onChange={(v) => saveRule({ notify_regressions: v }).catch(onError)} />
           <label className={x.inline}>

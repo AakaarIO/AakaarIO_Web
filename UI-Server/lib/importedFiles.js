@@ -1,6 +1,6 @@
 // lib/importedFiles.js
 //
-// Files of projects imported into Deployer.io (folder, .zip, GitHub), kept in
+// Files of projects imported into DeployerIO (folder, .zip, GitHub), kept in
 // this browser's IndexedDB so an imported project can be redeployed after a
 // reload. Too big for localStorage; never sent anywhere except a deploy.
 //

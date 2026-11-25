@@ -1,7 +1,7 @@
 // lib/canvasFromPlan.js
 //
-// Canvas.io's starting point: one editable frame per screen in the
-// Blueprint.io plan, laid out in a grid, built from the canvas's own
+// CanvasIO's starting point: one editable frame per screen in the
+// BlueprintIO plan, laid out in a grid, built from the canvas's own
 // element types (container, text, button, input, logo) so every part can be
 // moved, resized, restyled or deleted like anything else on the canvas.
 //

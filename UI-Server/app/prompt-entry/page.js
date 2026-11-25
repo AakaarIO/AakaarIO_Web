@@ -15,7 +15,7 @@
  * Motion (GSAP): intro timeline with masked headline lines, sliding mode
  * highlight, template text typing itself in, detail meter, section chips
  * popping into the plan, magnetic Create button, target-lock cursor, and a
- * "User request" read-back in the box, and a curtain wipe into Canvas.io. All of it is skipped under
+ * "User request" read-back in the box, and a curtain wipe into CanvasIO. All of it is skipped under
  * prefers-reduced-motion.
  */
 
@@ -143,7 +143,7 @@ export default function PromptEntry() {
   const [sideTab, setSideTab] = useState('templates');
   const [handoffChips, setHandoffChips] = useState(null);
   const [planOpen, setPlanOpen] = useState(false);
-  // The floating Blueprint.io workspace (questions → brand → stack → design).
+  // The floating BlueprintIO workspace (questions → brand → stack → design).
   const [studioOpen, setStudioOpen] = useState(false);
 
   const rootRef = useRef(null);
@@ -177,7 +177,7 @@ export default function PromptEntry() {
       setMode(guessed);
       startProject(stashed.prompt, { mode: guessed });
     } else {
-      // Coming back from Canvas.io or Code: pick the project up again.
+      // Coming back from CanvasIO or Code: pick the project up again.
       const project = loadProject();
       if (project?.prompt) {
         setPrompt(project.prompt);
@@ -325,8 +325,8 @@ export default function PromptEntry() {
     textareaRef.current?.focus();
   };
 
-  // ─── Hand-off to Canvas.io ─────────────────────────────────────────
-  // Everything Blueprint.io decided travels on in the project context
+  // ─── Hand-off to CanvasIO ─────────────────────────────────────────
+  // Everything BlueprintIO decided travels on in the project context
   // (lib/project.js): the prompt, the answers, the features and the plan.
   const playExit = () =>
     new Promise((resolve) => {
@@ -354,7 +354,7 @@ export default function PromptEntry() {
     // The plan settles the mode: a "Website" that needs sign-in or payments
     // was planned as a complete app.
     const effectiveMode = plan.mode || mode;
-    // A changed design (direction, theme, accent) counts as a new plan for Canvas.io.
+    // A changed design (direction, theme, accent) counts as a new plan for CanvasIO.
     const prev = loadProject()?.plan;
     const samePlan = prev?.createdAt === plan.createdAt && (prev?.editedAt || 0) === (plan.editedAt || 0);
     saveProject({
@@ -370,7 +370,7 @@ export default function PromptEntry() {
       // the reviewed requirements (with what's assumed vs. confirmed) travel with the project
       spec: blueprint.spec,
       specText: blueprint.specText,
-      // Same plan as before (coming back from Canvas.io or Code): keep the
+      // Same plan as before (coming back from CanvasIO or Code): keep the
       // design and the code. A new plan starts them afresh.
       ...(samePlan ? {} : { canvas: null, code: null }),
       stage: 'plan',
@@ -401,7 +401,7 @@ export default function PromptEntry() {
   const finishHandoff = () => {
     setHandoffChips(null);
     setIsLoading(false);
-    // The whole discovery happens in the floating Blueprint.io workspace.
+    // The whole discovery happens in the floating BlueprintIO workspace.
     setStudioOpen(true);
   };
 
@@ -597,12 +597,12 @@ export default function PromptEntry() {
               </div>
 
 
-              {/* Blueprint.io lives in the floating workspace; this bar shows
-                  where it stands and opens it, the plan or Canvas.io. */}
+              {/* BlueprintIO lives in the floating workspace; this bar shows
+                  where it stands and opens it, the plan or CanvasIO. */}
               {!handoffChips && (blueprint.qStatus !== 'idle' || blueprint.plan.status !== 'idle') && (
                 <div className={styles.bpBar} role="status">
                   <span className={styles.bpBarText}>
-                    <strong>Blueprint.io</strong>
+                    <strong>BlueprintIO</strong>
                     <span>
                       {blueprint.plan.status === 'ready'
                         ? `Plan ready · ${blueprint.plan.data.name}`
@@ -621,12 +621,12 @@ export default function PromptEntry() {
                           View plan
                         </button>
                         <button type="button" className={styles.bpBarBtn} onClick={openCanvas}>
-                          Open Canvas.io <ArrowRight size={14} aria-hidden="true" />
+                          Open CanvasIO <ArrowRight size={14} aria-hidden="true" />
                         </button>
                       </>
                     ) : (
                       <button type="button" className={styles.bpBarBtn} onClick={() => setStudioOpen(true)}>
-                        Continue in Blueprint.io <ArrowRight size={14} aria-hidden="true" />
+                        Continue in BlueprintIO <ArrowRight size={14} aria-hidden="true" />
                       </button>
                     )}
                   </span>
@@ -669,7 +669,7 @@ export default function PromptEntry() {
       </div>
 
       <div ref={curtainRef} className={styles.curtain} aria-hidden="true">
-        <span ref={curtainTextRef} className={styles.curtainText}>Opening Canvas.io…</span>
+        <span ref={curtainTextRef} className={styles.curtainText}>Opening CanvasIO…</span>
       </div>
 
       <BlueprintStudio
@@ -687,7 +687,7 @@ export default function PromptEntry() {
         plan={blueprint.plan.data}
         open={planOpen && !!blueprint.plan.data}
         onClose={() => setPlanOpen(false)}
-        action={blueprint.plan.status === 'ready' ? { label: 'Open Canvas.io', onClick: openCanvas } : null}
+        action={blueprint.plan.status === 'ready' ? { label: 'Open CanvasIO', onClick: openCanvas } : null}
         onDesignChange={blueprint.plan.status === 'ready' ? blueprint.updateDesign : undefined}
       />
     </div>

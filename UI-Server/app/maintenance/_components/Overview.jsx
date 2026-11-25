@@ -248,7 +248,7 @@ export default function MaintenanceOverview({ projectId, role, hasUrl, range, on
         return <Widget key={w.key} w={w}>{comps.data ? <ComponentLines comps={comps.data.components} kinds={['frontend']} empty="No frontend monitoring." /> : <Skeleton lines={2} />}</Widget>;
       case 'releases':
         return (
-          <Widget key={w.key} w={w} actions={<Link className={s.linkBtn} href="/deployer">Open Deployer.io <ExternalLink size={11} /></Link>}>
+          <Widget key={w.key} w={w} actions={<Link className={s.linkBtn} href="/deployer">Open DeployerIO <ExternalLink size={11} /></Link>}>
             {o.deployments.length ? (
               <ul className={s.miniList}>
                 {o.deployments.map((d) => (

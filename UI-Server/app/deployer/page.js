@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Deployer.io — publish a project as a live website.
+ * DeployerIO — publish a project as a live website.
  * --------------------------------------------------
- * Designed like Build.io (design-kit/08-THEME-DARK-DEVTOOL.md + 06-PRODUCT-UI.md):
+ * Designed like BuildIO (design-kit/08-THEME-DARK-DEVTOOL.md + 06-PRODUCT-UI.md):
  * the same header, glow, dot grid, glyph field and glass side panels.
  *
  *   left    your projects, with what's live in each environment
@@ -57,7 +57,7 @@ function newProjectId() {
 }
 
 // Projects this browser knows about, so the sidebar lists them before their
-// first deploy: ones added with "+", the project open in Build.io / Canvas.io /
+// first deploy: ones added with "+", the project open in BuildIO / CanvasIO /
 // Code, and the canvases the Team panel has seen. Deployed projects come from
 // the server and are merged in on top (live dots, status).
 const LOCAL_PROJECTS_KEY = 'aakaario:deployer:projects';
@@ -204,7 +204,7 @@ export default function DeployerPage() {
       if (draft?.files) {
         const label = draft.name || 'Handed over';
         next[draft.source === 'code' ? 'code' : 'canvas'] = {
-          files: draft.files, label, detail: `${Object.keys(draft.files).length} file${Object.keys(draft.files).length === 1 ? '' : 's'} from ${draft.source === 'code' ? 'Code' : 'Canvas.io'}`,
+          files: draft.files, label, detail: `${Object.keys(draft.files).length} file${Object.keys(draft.files).length === 1 ? '' : 's'} from ${draft.source === 'code' ? 'Code' : 'CanvasIO'}`,
         };
       }
       if (cancelled) return;
@@ -576,7 +576,7 @@ export default function DeployerPage() {
               </form>
             )}
             {allProjects.length === 0 ? (
-              <p className={s.sideEmpty}>No projects yet. Press + to add one, import one from your computer or GitHub, or build something in Build.io — it shows up here.</p>
+              <p className={s.sideEmpty}>No projects yet. Press + to add one, import one from your computer or GitHub, or build something in BuildIO — it shows up here.</p>
             ) : (
               <ul className={s.projectList}>
                 {allProjects.map((p) => (
@@ -615,7 +615,7 @@ export default function DeployerPage() {
                 Ship it
               </div>
               <div className={`${pe.heroMark} ${s.heroMark}`}>
-                <h1 className={pe.wordmark} aria-label="Deployer.io">
+                <h1 className={pe.wordmark} aria-label="DeployerIO">
                   <span className={pe.wordLine} aria-hidden="true">
                     <span className={pe.letter}>
                       <span className={pe.letterLead}>D</span>
@@ -625,13 +625,8 @@ export default function DeployerPage() {
                         {c}
                       </span>
                     ))}
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>.</span>
-                    {/* dotless ı + its own dot, which hops every few seconds (and on hover, like Build.io) */}
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>
-                      {'ı'}
-                      <span className={`${pe.iDot} ${pe.ioDot}`} />
-                    </span>
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>o</span>
+                    <span className={`${pe.letter} ${pe.letterAccent}`}>I</span>
+                    <span className={`${pe.letter} ${pe.letterAccent}`}>O</span>
                   </span>
                 </h1>
               </div>
@@ -683,7 +678,7 @@ export default function DeployerPage() {
               </section>
             ) : (
               <>
-                {/* Source: tabs joined to the card, like Build.io's console */}
+                {/* Source: tabs joined to the card, like BuildIO's console */}
                 <div className={pe.console}>
                   <div className={pe.consoleTabs} role="radiogroup" aria-label="What to deploy">
                     {SOURCES.map(({ id, label, Icon }) => (
@@ -752,14 +747,14 @@ export default function DeployerPage() {
                             <>
                               <b>No canvas design in this project yet</b>
                               <small>
-                                Design a page in <Link href="/editor">Canvas.io</Link>, then use File → Deploy with Deployer.io — or upload a folder instead.
+                                Design a page in <Link href="/editor">CanvasIO</Link>, then use File → Deploy with DeployerIO — or upload a folder instead.
                               </small>
                             </>
                           ) : (
                             <>
                               <b>No code workspace in this project yet</b>
                               <small>
-                                Start a project in <Link href="/prompt-entry">Build.io</Link> to generate one — or upload a folder instead.
+                                Start a project in <Link href="/prompt-entry">BuildIO</Link> to generate one — or upload a folder instead.
                               </small>
                             </>
                           )}

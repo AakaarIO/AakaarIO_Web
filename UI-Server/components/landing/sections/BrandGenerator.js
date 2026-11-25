@@ -558,7 +558,7 @@ function LogoCanvas({ accent, style, format, bg, animKey, generating }) {
       <>
         <g transform="translate(62,58) scale(0.52)">{mark}</g>
         <text x="182" y="124" className="bi-word" fontFamily={UI} fontSize="42" fontWeight="800" letterSpacing="-1.5" fill={isLight ? "#0B0B0D" : "#fff"}>
-          aakaar<tspan fill={c.base}>.</tspan>
+          aakaar<tspan fill={c.base}>IO</tspan>
         </text>
       </>
     ) : format === "Icon" ? (

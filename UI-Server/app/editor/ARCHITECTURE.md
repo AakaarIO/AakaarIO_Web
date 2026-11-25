@@ -1,6 +1,6 @@
-# Canvas.io Studio — UI/UX Revamp Architecture
+# CanvasIO Studio — UI/UX Revamp Architecture
 
-> Status: proposal · Scope: `/editor` (Canvas.io) in UI-Server, plus the supporting
+> Status: proposal · Scope: `/editor` (CanvasIO) in UI-Server, plus the supporting
 > endpoints in API-Server · Date: 2026-10-08
 
 The goal is one editor that feels like **Canva** to a first-time user (big
@@ -86,7 +86,7 @@ Layers panel is pinned at the top of the Flyout.
 
 | Section | Contents | Source |
 |---|---|---|
-| **Templates** | Whole screens and pages (landing, dashboard, auth, pricing) | Our library (section 5.2) plus Blueprint.io plan screens |
+| **Templates** | Whole screens and pages (landing, dashboard, auth, pricing) | Our library (section 5.2) plus BlueprintIO plan screens |
 | **Elements** | Shapes, lines, **connectors**, stickies, sections, icons, illustrations, UI components (nav, card, form, footer…), charts, frames and device mockups | Our library (section 5.2) |
 | **Text** | Heading / subheading / body presets, font pairings, text effects | Brand kit plus defaults |
 | **Brand** | Colours, fonts, logo, the user's own components | Brand kit (section 4.4) |

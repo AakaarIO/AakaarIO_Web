@@ -1,6 +1,6 @@
 // Canvas → standalone files: a React component, a self-contained index.html
 // (Tailwind from the CDN) and a README. Shared by the editor's "Download code"
-// and Deployer.io, which publishes the index.html.
+// and DeployerIO, which publishes the index.html.
 //
 // tokensCss: the colour-variable CSS (variablesCss(...)) to inline, or ''.
 

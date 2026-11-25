@@ -1,5 +1,5 @@
 // GSAP loads on the first animation played, so pages that only need
-// effectsToStyle (export, Deployer.io) don't carry it.
+// effectsToStyle (export, DeployerIO) don't carry it.
 let gsapPromise = null;
 const loadGsap = () => (gsapPromise ||= import('gsap').then((m) => m.default || m.gsap));
 // --- Effects & textures ---------------------------------------------

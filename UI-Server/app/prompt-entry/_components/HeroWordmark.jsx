@@ -3,7 +3,7 @@
 /**
  * HeroWordmark
  * ----------------------------------------
- * "Build.io" set like the landing page's closing AakaarIO wordmark (Sora
+ * "BuildIO" set like the landing page's closing AakaarIO wordmark (Sora
  * 700, tight tracking, ".io" in the brand colour) with the same hover
  * behaviour, adapted from components/landing/sections/Footer.js: the first
  * letter tilts with a brand-coloured glow (as the logo mark does) and the
@@ -20,7 +20,7 @@ import styles from '../prompt-entry.module.css';
 export default function HeroWordmark() {
   return (
     <div className={styles.heroMark}>
-      <h1 className={styles.wordmark} aria-label="Build.io">
+      <h1 className={styles.wordmark} aria-label="BuildIO">
         <span className={styles.wordLine} aria-hidden="true">
           <span className={styles.letter} data-anim="letter">
             <span className={styles.letterLead}>B</span>
@@ -32,13 +32,8 @@ export default function HeroWordmark() {
           </span>
           <span className={styles.letter} data-anim="letter">l</span>
           <span className={styles.letter} data-anim="letter">d</span>
-          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">.</span>
-          {/* dotless ı + its own dot, which hops every few seconds */}
-          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">
-            {'ı'}
-            <span className={`${styles.iDot} ${styles.ioDot}`} />
-          </span>
-          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">o</span>
+          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">I</span>
+          <span className={`${styles.letter} ${styles.letterAccent}`} data-anim="letter">O</span>
         </span>
       </h1>
     </div>

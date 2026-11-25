@@ -2,8 +2,8 @@
 //
 // The one project context that travels through the whole workflow:
 //
-//   Landing prompt → Build.io → Blueprint.io (questions → analysis → plan)
-//     → Canvas.io (visual design) → Code
+//   Landing prompt → BuildIO → BlueprintIO (questions → analysis → plan)
+//     → CanvasIO (visual design) → Code
 //
 // Each stage reads what the earlier stages decided and adds its own part,
 // so no stage starts from nothing. Stored with the nav-state helpers
@@ -14,7 +14,7 @@
 //     prompt, mode, template, niche,            // what was asked
 //     productType, features: [id], answers: [], // Blueprint discovery
 //     plan,                                     // Blueprint final plan (lib: prompt-entry/_components/plan.js)
-//     canvas: { elements, screens, updatedAt }, // Canvas.io final state
+//     canvas: { elements, screens, updatedAt }, // CanvasIO final state
 //     stage: 'prompt' | 'blueprint' | 'plan' | 'canvas' | 'code',
 //     updatedAt,
 //   }
@@ -41,7 +41,7 @@ export function startProject(prompt, extra = {}) {
   return saveProject({ prompt, stage: 'prompt', ...extra });
 }
 
-// A stable id for real-time collaboration (Canvas.io's WebSocket presence
+// A stable id for real-time collaboration (CanvasIO's WebSocket presence
 // room and server-persisted canvas) — separate from the slug, which is
 // derived from the name and can repeat across projects. Assigned once and
 // kept for the life of the project; older projects get one lazily the

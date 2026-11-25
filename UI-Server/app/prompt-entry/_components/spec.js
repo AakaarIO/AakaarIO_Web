@@ -1,5 +1,5 @@
 /**
- * Blueprint.io project specification
+ * BlueprintIO project specification
  * ----------------------------------------
  * The reviewable requirements the discovery produced, before (or alongside)
  * the plan. Every line says where it came from, so an assumption is never

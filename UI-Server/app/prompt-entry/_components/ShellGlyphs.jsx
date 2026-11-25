@@ -8,7 +8,7 @@
  * light moves seamlessly between areas instead of stopping at their edges.
  *
  * Where it shows (soft CSS masks, so every edge fades out):
- *  - a band across the top, behind the Build.io hero — fades away as the
+ *  - a band across the top, behind the BuildIO hero — fades away as the
  *    page scrolls down;
  *  - the left panel (templates / history) and the right panel (what we'll
  *    build), which together with the top band cover the corners.

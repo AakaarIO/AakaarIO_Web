@@ -4,7 +4,7 @@
  * CodeHandoff
  * ----------------------------------------
  * Full-screen bridge shown between clicking "Continue to Code" in
- * Canvas.io and the /code IDE mounting, so the handoff reads as one
+ * CanvasIO and the /code IDE mounting, so the handoff reads as one
  * continuous move (agents picking up the plan) instead of a blank jump
  * cut on route change.
  */

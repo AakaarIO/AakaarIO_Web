@@ -1,6 +1,6 @@
 'use client';
 
-// crewBus — how Bolt and Remy talk on the Maintenance.io page: to each other
+// crewBus — how Bolt and Remy talk on the MaintenanceIO page: to each other
 // ("Remy → Bolt") and to you. A line is said by one mascot (shown in its
 // bubble, labelled with who it's for); the one it's addressed to turns toward
 // the speaker. Lines only describe what's actually on the page / in the API —

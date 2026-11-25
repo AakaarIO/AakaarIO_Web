@@ -33,7 +33,7 @@
 // right edge; onFrame(px) — his x in canvas px every frame (for the click
 // area and notes); onActivity(id | null) — 'stroll' / 'laptop' / 'music' /
 // 'rest' while he's free to do his own thing, null otherwise; species — which
-// mascot sits there ('robot' = Bolt; Deployer.io uses 'penguin' = Pip);
+// mascot sits there ('robot' = Bolt; DeployerIO uses 'penguin' = Pip);
 // routine — the idle activities in order (default: Bolt's; 'jacks' and
 // 'skate' can be added); viewTop — the top of the view in world units
 // (default VIEW_TOP); raise it, with a taller canvas, for headroom when the

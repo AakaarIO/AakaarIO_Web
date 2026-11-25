@@ -47,8 +47,8 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
   const sentRef = useRef('');
   const [chips, setChips] = useState(null);
 
-  // An empty box goes straight to Build.io; a written request plays the
-  // "User request" read-back in the box, then opens Build.io with it.
+  // An empty box goes straight to BuildIO; a written request plays the
+  // "User request" read-back in the box, then opens BuildIO with it.
   const submit = () => {
     if (chips) return;
     const text = inputRef.current ? inputRef.current.value.trim() : '';
