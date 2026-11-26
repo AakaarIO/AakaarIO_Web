@@ -181,7 +181,7 @@ function PaletteBody() {
   return (
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 bg-surface-overlay backdrop-blur-sm" onClick={close} />
-      <div className="relative mx-auto mt-[15vh] max-w-xl px-4">
+      <div className="relative mx-auto mt-[15dvh] max-w-xl px-4">
         <Command label="Command palette" className="overflow-hidden rounded-xl border border-border bg-card shadow-floating">
           <Command.Input
             autoFocus
@@ -190,7 +190,7 @@ function PaletteBody() {
             placeholder="Search pages, records and actions…"
             className="h-12 w-full border-b border-border bg-transparent px-4 text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-          <Command.List className="max-h-[60vh] overflow-y-auto p-2">
+          <Command.List className="max-h-[60dvh] overflow-y-auto p-2">
             <Command.Empty className="py-8 text-center text-sm text-muted-foreground">No results found.</Command.Empty>
 
             <Command.Group heading="Actions" className={groupClass}>

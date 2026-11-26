@@ -281,7 +281,7 @@ export function StorageWorkspace() {
             {tables.data ? <span className="ml-auto text-xs text-muted-foreground">{tables.data.total} tables</span> : null}
           </div>
           {tables.isPending ? <SkeletonCard className="min-h-[300px] flex-1" lines={6} /> : tables.isError ? <ErrorNote error={tables.error} /> :
-            tables.data.items.length === 0 ? <Centered icon={HardDrive} title="No tables match" body="Create lakehouse tables in the Lakehouse; they appear here with their footprint." /> : (
+            tables.data.items.length === 0 ? <Centered icon={HardDrive} title="No tables match" body="Create lakehouse tables in the Lakehouse; they appear here with their footprint." action={{ label: "Open Lakehouse", href: dataBeltHref("lakehouse") }} /> : (
               <div className="orion-panel overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">

@@ -71,7 +71,7 @@ export function InsertNodeDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-start justify-center p-4 pt-[14vh]"
+      className="fixed inset-0 z-50 grid place-items-start justify-center p-4 pt-[14dvh]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="insert-node-title"
@@ -111,7 +111,7 @@ export function InsertNodeDialog({
           </kbd>
         </div>
 
-        <ul ref={listRef} className="max-h-[42vh] overflow-y-auto p-1.5">
+        <ul ref={listRef} className="max-h-[42dvh] overflow-y-auto p-1.5">
           {items.map(({ item, group }, position) => {
             const Icon = item.icon;
             return (

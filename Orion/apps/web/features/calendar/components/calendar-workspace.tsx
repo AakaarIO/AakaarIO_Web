@@ -30,6 +30,10 @@ import type {
   OrionCalendarEvent,
 } from "../types";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
@@ -181,6 +185,8 @@ function dayHeading(
   return `${name}, ${month} ${date}`;
 }
 
+const EVENT_RULES = { title: rules(required("a title for the event"), maxLength(200, "The title")) };
+
 function EventDialog({
   event,
   initial,
@@ -244,9 +250,10 @@ function EventDialog({
     return { ...current, invitees, attendees: invitees.length };
   });
   const accountTeam = matchingTeam(draft.account, teams);
+  const v = useFormValidation(draft, EVENT_RULES, "event");
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!draft.title.trim()) return toast.error("Event title is required");
+    if (!v.validateAll()) return;
     if (saving) return;
     const teamInvitees = accountTeam ? [...teams[accountTeam]] : [];
     const invitees = [...new Set([...draft.invitees, ...teamInvitees])];
@@ -311,8 +318,10 @@ function EventDialog({
               onChange={(e) =>
                 setDraft((d) => ({ ...d, title: e.target.value }))
               }
-              className={field}
+              {...v.field("title")}
+              className={`${field} aria-[invalid]:border-destructive/60`}
             />
+            <FieldError id={v.errorId("title")} message={v.error("title")} />
           </label>
           <label className="text-xs text-muted-foreground">
             Account or team
@@ -1430,6 +1439,15 @@ export function CalendarWorkspace() {
               </button>
             </div>
             <div className="mt-3 space-y-3">
+              {!loading && upcomingGroups.length === 0 ? (
+                <EmptyState
+                  variant="inline"
+                  icon={CalendarOff}
+                  title="Nothing on this week"
+                  description="Add a call, meeting or follow-up, or connect Google Calendar to bring your events in."
+                  action={{ label: "New event", onClick: () => createAt() }}
+                />
+              ) : null}
               {upcomingGroups.map(([dayIndex, dayEvents]) => (
                 <div key={dayIndex}>
                   <p className="text-xs text-muted-foreground">

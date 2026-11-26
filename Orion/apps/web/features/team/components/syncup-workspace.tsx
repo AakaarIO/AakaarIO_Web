@@ -26,8 +26,13 @@ import { MeetingLobby } from "./meeting-lobby";
 import { PeoplePicker } from "./people-picker";
 import { defaultVideo, VIDEO_LABEL, VideoAppsBar, VideoPicker, type VideoChoice } from "./video";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
-const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60";
+const CAPSULE_RULES = { name: rules(required("a name for the capsule"), maxLength(80, "The name")) };
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 const when = (iso: string) =>
@@ -40,7 +45,7 @@ function Dialog({ title, intro, onClose, onSubmit, saving, submitLabel, children
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="syncup-dialog-title">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <form onSubmit={onSubmit} className="neon-panel relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
+      <form onSubmit={onSubmit} className="neon-panel relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 id="syncup-dialog-title" className="text-base font-semibold text-foreground">{title}</h2>
@@ -68,10 +73,11 @@ function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
   const [access, setAccess] = useState<RoomAccess>(room?.access ?? (defaultTeamId ? "team" : "members"));
   const [members, setMembers] = useState<string[]>(room?.access === "members" ? room.members.map((m) => m.id) : []);
   const team = teams.find((t) => t.id === teamId) ?? null;
+  const v = useFormValidation({ name }, CAPSULE_RULES, "capsule");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return toast.error("Give the capsule a name");
+    if (!v.validateAll()) return;
     if (access === "team" && !team) return toast.error("Pick the team this capsule is for");
     if (access === "members" && members.length === 0) return toast.error("Pick at least one person");
     const body = { name: name.trim(), description: description.trim() || null, team_id: team?.id ?? null, access, member_ids: access === "members" ? members : [] };
@@ -94,7 +100,8 @@ function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
     <Dialog title={room ? "Edit capsule" : "New Sync-up capsule"} intro="A capsule is where a group meets. Only people with access see it and its meetings."
       onClose={onClose} onSubmit={submit} saving={create.isPending || update.isPending} submitLabel={room ? "Save changes" : "Create capsule"}>
       <label className="block text-xs text-muted-foreground">Capsule name
-        <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales weekly" className={field} />
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} {...v.field("name")} placeholder="e.g. Sales weekly" className={field} />
+        <FieldError id={v.errorId("name")} message={v.error("name")} />
       </label>
       <label className="block text-xs text-muted-foreground">Purpose <span className="opacity-70">(optional)</span>
         <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-16 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
@@ -417,7 +424,9 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
       ) : meetingsQuery.isError ? (
         <p role="alert" className="mt-4 text-xs text-muted-foreground">{errorText(meetingsQuery.error, "Couldn't load meetings.")}</p>
       ) : (meetingsQuery.data ?? []).length === 0 ? (
-        <p className="mt-6 text-center text-xs text-muted-foreground">{tab === "upcoming" ? "Nothing scheduled. Schedule the first meeting for this capsule." : "No past meetings yet."}</p>
+        <EmptyState variant="inline" icon={CalendarPlus} title={tab === "upcoming" ? "Nothing scheduled" : "No past meetings yet"}
+          description={tab === "upcoming" ? "Schedule the first meeting for this capsule." : "Meetings show up here once they have happened."}
+          action={tab === "upcoming" ? { label: "Schedule meeting", icon: CalendarPlus, onClick: () => setEditing(null) } : { label: "See the week", onClick: () => setTab("schedule") }} />
       ) : (
         <ul className="mt-3 space-y-2">
           {(meetingsQuery.data ?? []).map((m) => <MeetingRow key={m.id} meeting={m} past={tab === "past"} onOpen={() => onFocus(m.id)} onEdit={() => setEditing(m)} onCancel={() => cancelMeeting(m)} />)}
@@ -481,11 +490,8 @@ export function SyncUpWorkspace() {
           <button type="button" onClick={() => roomsQuery.refetch()} className="ml-2 text-primary">Try again</button>
         </div>
       ) : rooms.length === 0 ? (
-        <div className="neon-panel rounded-2xl p-5 text-center">
-          <Video className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 text-sm text-foreground">No capsules you can join yet.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Create a capsule for a team, or for a few people, and schedule meetings in it.</p>
-        </div>
+        <EmptyState icon={Video} title="No capsules you can join yet" description="Create a capsule for a team, or for a few people, and schedule meetings in it."
+          action={{ label: "New capsule", onClick: () => setEditing(null) }} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
           <ul className="space-y-2" aria-label="Capsules">

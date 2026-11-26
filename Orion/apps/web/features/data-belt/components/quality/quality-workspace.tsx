@@ -32,6 +32,8 @@ import { useBackendSession, usePipelines } from "../../hooks";
 import { BeltPageFrame, StepPath } from "../belt-page-frame";
 import { Centered } from "../shell";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { dataBeltHref } from "@/features/data-belt/constants/sections";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 const keys = { rules: ["data-belt", "quality", "rules"] as const, types: ["data-belt", "quality", "types"] as const };
 
@@ -320,11 +322,11 @@ export function QualityWorkspace() {
     >
       {form && types.data && <RuleForm key={form === "new" ? "new" : form.id} types={types.data} rule={form === "new" ? undefined : form} onDone={done} />}
       {rules.isError ? (
-        <Centered icon={AlertTriangle} title="Could not load quality rules" body={rules.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load quality rules" body={friendlyError(rules.error)} />
       ) : rules.isPending ? (
         <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : groups.length === 0 ? (
-        <Centered icon={ShieldCheck} title="No quality rules yet" body="Add a rule to a pipeline's quality-check step — for example, “email is present” or “amount is between 0 and 10,000”." />
+        <Centered icon={ShieldCheck} title="No quality rules yet" body="Add a rule to a pipeline's quality-check step — for example, “email is present” or “amount is between 0 and 10,000”." action={{ label: "Open pipelines", href: dataBeltHref("pipelines") }} />
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map((g) => (

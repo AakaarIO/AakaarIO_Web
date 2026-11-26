@@ -23,6 +23,7 @@ import { cn } from "@/shared/lib/utils";
 import { brandLogoMap } from "./brand-logos";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
@@ -228,11 +229,8 @@ export function McpServersPanel() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="neon-panel flex h-56 flex-col items-center justify-center rounded-3xl text-center">
-          <Search className="h-9 w-9 text-muted-foreground/40" />
-          <p className="mt-3 text-sm font-medium">No MCP servers found</p>
-          <p className="text-xs text-muted-foreground">Try another search or transport.</p>
-        </div>
+        <EmptyState icon={Search} title="No MCP servers match" description="Try another search or transport."
+          action={{ label: "Clear filters", onClick: () => { setSearch(""); setTransport("all"); } }} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((s) => {

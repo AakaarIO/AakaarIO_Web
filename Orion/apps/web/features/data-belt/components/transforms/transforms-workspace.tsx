@@ -18,6 +18,8 @@ import { fetchTransforms, updateTransform, type TransformEngine, type TransformS
 import { useBackendSession, useRunPipeline } from "../../hooks";
 import { BeltPageFrame, StepPath } from "../belt-page-frame";
 import { Centered } from "../shell";
+import { dataBeltHref } from "@/features/data-belt/constants/sections";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 export const transformKeys = { list: ["data-belt", "transforms"] as const };
 
@@ -153,11 +155,11 @@ export function TransformsWorkspace() {
   return (
     <BeltPageFrame title="Transformations" subtitle="Every transform step in your pipelines — SQL, Polars, Python or dbt. Edit it here; it runs in the pipeline worker when the pipeline runs.">
       {list.isError ? (
-        <Centered icon={AlertTriangle} title="Could not load transformations" body={list.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load transformations" body={friendlyError(list.error)} />
       ) : list.isPending ? (
         <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : items.length === 0 ? (
-        <Centered icon={ArrowLeftRight} title="No transform steps yet" body="Add a Transform step to a pipeline on the Pipelines canvas; it will appear here to edit." />
+        <Centered icon={ArrowLeftRight} title="No transform steps yet" body="Add a Transform step to a pipeline on the Pipelines canvas; it will appear here to edit." action={{ label: "Open pipelines", href: dataBeltHref("pipelines") }} />
       ) : (
         <>
           <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">

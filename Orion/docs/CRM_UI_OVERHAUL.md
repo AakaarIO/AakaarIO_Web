@@ -22,43 +22,43 @@ Scope: `Orion/apps/web`, all 23 dashboard pages. Each phase ships on its own: me
 
 Improves every page at once.
 
-- [ ] Readable text sizes; no text below 12 px
-- [ ] Larger buttons and tap targets (at least 40 px tall on touch)
-- [ ] Remove decorative gradients
-- [ ] Tighter, consistent padding
-- [ ] Press animation on buttons
-- [ ] Block double submission (buttons disable while saving)
-- [ ] Friendly error messages instead of raw API errors
-- [ ] Custom 404 page
-- [ ] Error-recovery screen with "Try again", instead of a blank page
-- [ ] Text scales correctly with browser zoom and font size
+- [x] Readable text sizes; no text below 12 px
+- [x] Larger buttons and tap targets (at least 40 px tall on touch)
+- [x] Remove decorative gradients
+- [x] Tighter, consistent padding
+- [x] Press animation on buttons
+- [x] Block double submission (buttons disable while saving)
+- [x] Friendly error messages instead of raw API errors
+- [x] Custom 404 page
+- [x] Error-recovery screen with "Try again", instead of a blank page
+- [x] Text scales correctly with browser zoom and font size
 
 ## Phase 2: speed
 
-- [ ] Skeleton loaders instead of spinners
-- [ ] Instant ("optimistic") updates on create, edit and delete, rolled back if the save fails
-- [ ] Debounced search inputs; throttled scroll and resize handlers
-- [ ] Remembered user preferences (view, filters, sidebar, theme), so they are never wiped
-- [ ] Better caching per page
+- [x] Skeleton loaders instead of spinners
+- [x] Instant ("optimistic") updates on create, edit and delete, rolled back if the save fails
+- [x] Debounced search inputs; throttled scroll and resize handlers
+- [x] Remembered user preferences (view, filters, sidebar, theme), so they are never wiped
+- [x] Better caching per page
 
 ## Phase 3: power features
 
-- [ ] One shared data table for Leads, Deals, Contacts, Companies and Tasks
-- [ ] Advanced filtering and sorting
-- [ ] Bulk select and bulk actions (assign, change status, delete)
-- [ ] Destructive-action protection: confirm, or undo, before anything is deleted
-- [ ] Keyboard shortcuts (with a `?` help sheet) and keyboard navigation in lists
-- [ ] Upgraded command palette (`Ctrl/Cmd + K`): jump to any page, record or action
-- [ ] Persistent sidebar navigation that stays open or closed as the user left it
+- [x] One shared data table for Leads, Deals, Contacts, Companies and Tasks
+- [x] Advanced filtering and sorting
+- [x] Bulk select and bulk actions (assign, change status, delete)
+- [x] Destructive-action protection: confirm, or undo, before anything is deleted
+- [x] Keyboard shortcuts (with a `?` help sheet) and keyboard navigation in lists
+- [x] Upgraded command palette (`Ctrl/Cmd + K`): jump to any page, record or action
+- [x] Persistent sidebar navigation that stays open or closed as the user left it
 
 ## Phase 4: first-time experience and mobile
 
-- [ ] Helpful empty states with a clear next step, so new users never land on a blank page
-- [ ] Short onboarding questionnaire (company, team size, what they sell)
-- [ ] Phone-friendly layouts
-- [ ] On-screen keyboard never covers the field being typed in
-- [ ] Autosave on long forms
-- [ ] Smart form validation: inline, while typing, in plain words
+- [x] Helpful empty states with a clear next step, so new users never land on a blank page
+- [x] Short onboarding questionnaire (company, team size, what they sell)
+- [x] Phone-friendly layouts
+- [x] On-screen keyboard never covers the field being typed in
+- [x] Autosave on long forms
+- [x] Smart form validation: inline, while typing, in plain words
 
 ## Rules for every change
 

@@ -21,6 +21,7 @@ import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
 import Link from "next/link";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 /** Which connectors each ORION plan includes (pricing sheet, Sep 2026). */
 function PlanConnectorNotice() {
@@ -287,11 +288,8 @@ export default function ConnectorsPage() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="neon-panel flex h-56 flex-col items-center justify-center rounded-3xl text-center">
-          <Search className="h-9 w-9 text-muted-foreground/40" />
-          <p className="mt-3 text-sm font-medium">No connectors found</p>
-          <p className="text-xs text-muted-foreground">Try another search or category.</p>
-        </div>
+        <EmptyState icon={Search} title="No connectors match" description="Try another search or category."
+          action={{ label: "Clear filters", onClick: () => { setSearch(""); setCategory("all"); } }} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((c) => {

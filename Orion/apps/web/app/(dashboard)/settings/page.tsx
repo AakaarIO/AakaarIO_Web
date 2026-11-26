@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { ProfileCard } from "@/features/settings/components/profile-card";
+import { WorkspaceProfileCard } from "@/features/settings/components/workspace-profile-card";
+import { SHORTCUTS } from "@/shared/components/layout/keyboard-shortcuts";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 
 const tabs = [
   { id: "profile", label: "Profile", icon: User },
@@ -53,8 +57,13 @@ const notificationSettings = [
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("profile");
-  const [selectedTheme, setSelectedTheme] = useState("dark");
-  const [selectedAccent, setSelectedAccent] = useState("indigo");
+  // remembered on this device; each change is saved the moment it's made
+  const [selectedTheme, setSelectedTheme] = usePersistedState("orion:settings:theme", "dark");
+  const [selectedAccent, setSelectedAccent] = usePersistedState("orion:settings:accent", "indigo");
+  const [notify, setNotify] = usePersistedState<Record<string, boolean>>(
+    "orion:settings:notifications",
+    Object.fromEntries(notificationSettings.map((n) => [n.label, n.enabled])),
+  );
 
   return (
     <div className="space-y-6">
@@ -108,7 +117,12 @@ export default function SettingsPage() {
                 transition={{ duration: 0.18, ease: "easeOut" }}
                 className="space-y-6"
               >
-                {activeTab === "profile" && <ProfileCard />}
+                {activeTab === "profile" && (
+                  <>
+                    <ProfileCard />
+                    <WorkspaceProfileCard />
+                  </>
+                )}
 
                 {activeTab === "appearance" && (
                   <>
@@ -176,7 +190,7 @@ export default function SettingsPage() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Notifications</CardTitle>
-                      <CardDescription>Choose what you want to be notified about</CardDescription>
+                      <CardDescription>Choose what you want to be notified about. Changes save as you go.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       {notificationSettings.map((setting) => (
@@ -190,16 +204,19 @@ export default function SettingsPage() {
                           </div>
                           <button
                             type="button"
-                            aria-label={`Toggle ${setting.label}`}
+                            role="switch"
+                            aria-checked={notify[setting.label] ?? setting.enabled}
+                            aria-label={setting.label}
+                            onClick={() => setNotify((current) => ({ ...current, [setting.label]: !(current[setting.label] ?? setting.enabled) }))}
                             className={cn(
                               "flex h-6 w-11 cursor-pointer items-center rounded-full px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                              setting.enabled ? "bg-primary" : "bg-muted"
+                              (notify[setting.label] ?? setting.enabled) ? "bg-primary" : "bg-muted"
                             )}
                           >
                             <span
                               className={cn(
                                 "h-5 w-5 rounded-full bg-white transition-transform",
-                                setting.enabled && "translate-x-5"
+                                (notify[setting.label] ?? setting.enabled) && "translate-x-5"
                               )}
                             />
                           </button>
@@ -209,17 +226,41 @@ export default function SettingsPage() {
                   </Card>
                 )}
 
-                {activeTab !== "profile" &&
-                  activeTab !== "appearance" &&
-                  activeTab !== "notifications" && (
-                    <Card>
-                      <CardContent className="flex h-48 flex-col items-center justify-center text-center">
-                        <p className="text-sm text-muted-foreground">
-                          This section will be available in Phase 2.
-                        </p>
-                      </CardContent>
-                    </Card>
-                  )}
+                {activeTab === "shortcuts" && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Keyboard shortcuts</CardTitle>
+                      <CardDescription>Press ? anywhere to see these.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="divide-y divide-border">
+                        {SHORTCUTS.map((shortcut) => (
+                          <li key={shortcut.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                            <span>{shortcut.label}</span>
+                            <span className="flex gap-1">
+                              {shortcut.keys.map((k) => (
+                                <kbd key={k} className="rounded border border-border bg-foreground/[0.04] px-1.5 py-0.5 font-mono text-xs">{k}</kbd>
+                              ))}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {(activeTab === "security" || activeTab === "language") && (
+                  <EmptyState
+                    icon={activeTab === "security" ? Shield : Globe}
+                    title={activeTab === "security" ? "Sign-in and security live in your AakaarIO account" : "Orion is in English for now"}
+                    description={
+                      activeTab === "security"
+                        ? "Change your password and sign-in methods there; Orion uses the same account."
+                        : "More languages are on the way. Your date and number formats follow your browser."
+                    }
+                    action={{ label: "Back to profile", icon: User, onClick: () => setActiveTab("profile") }}
+                  />
+                )}
               </motion.div>
             </AnimatePresence>
           </div>

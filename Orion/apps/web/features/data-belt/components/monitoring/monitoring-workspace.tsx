@@ -29,6 +29,7 @@ import {
 import type { Run, RunState } from "../../types";
 import { BeltHeader, Centered } from "../shell";
 import { MonitoringOverview, type OverviewTab } from "./monitoring-overview";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 /**
  * Every run in the workspace, whatever produced it — a pipeline, an
@@ -112,7 +113,7 @@ export function MonitoringWorkspace() {
   if (runs.isError) {
     return (
       <Shell>
-        <Centered icon={AlertTriangle} title="Could not load runs" body={runs.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load runs" body={friendlyError(runs.error)} />
       </Shell>
     );
   }
@@ -158,6 +159,7 @@ export function MonitoringWorkspace() {
           icon={CheckCircle2}
           title={filter === "ALL" ? "No runs yet" : `No ${filter.toLowerCase()} runs`}
           body="Trigger a pipeline or an ingestion, and it will appear here as it happens."
+          action={{ label: "Open pipelines", href: dataBeltHref("pipelines") }}
         />
       ) : (
         <div className="orion-panel overflow-x-auto">

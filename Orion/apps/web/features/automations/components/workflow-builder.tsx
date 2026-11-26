@@ -1367,7 +1367,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
   if (loading)
     return (
-      <div role="status" aria-label="Loading workflow" className="flex h-[calc(100vh-76px)] min-h-[650px] flex-col gap-3">
+      <div role="status" aria-label="Loading workflow" className="flex h-[calc(100dvh-76px)] min-h-[650px] flex-col gap-3">
         <div className="flex items-center gap-3">
           <Skeleton className="h-9 w-9" />
           <Skeleton className="h-6 w-56" />
@@ -1381,7 +1381,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       </div>
     );
   return (
-    <div className="-mx-3 -mb-3 -mt-1 flex h-[calc(100vh-76px)] min-h-[650px] flex-col overflow-hidden sm:-mx-4">
+    <div className="-mx-3 -mb-3 -mt-1 flex h-[calc(100dvh-76px)] min-h-[650px] flex-col overflow-hidden sm:-mx-4">
       <header className="flex flex-wrap items-center gap-3 border-b border-border bg-[#0a0c0c]/90 px-4 py-3 backdrop-blur-xl">
         <Link
           href="/automations"
@@ -1562,7 +1562,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
           <div
             ref={canvasRef}
-            className="relative min-w-0 flex-1 overflow-hidden bg-[#070809] fullscreen:h-screen fullscreen:w-screen"
+            className="relative min-w-0 flex-1 overflow-hidden bg-[#070809] fullscreen:h-dvh fullscreen:w-screen"
           >
             <div className="absolute left-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-border bg-[#0d0f0f]/92 p-1 shadow-xl backdrop-blur-xl">
               <button
@@ -1878,7 +1878,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 if (event.target === event.currentTarget) setNodePicker(null);
               }}
             >
-              <section className="orion-panel flex max-h-[76vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
+              <section className="orion-panel flex max-h-[76dvh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
                 <header className="flex items-start gap-4 border-b border-border p-4">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
                     <Plus className="h-5 w-5" />
@@ -2540,7 +2540,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       ) : null}
       {testOpen && lastRun ? (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-          <section className="orion-panel max-h-[85vh] w-full max-w-lg overflow-y-auto p-5">
+          <section className="orion-panel max-h-[85dvh] w-full max-w-lg overflow-y-auto p-5">
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs uppercase tracking-[.16em] text-primary">

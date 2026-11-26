@@ -19,7 +19,7 @@ export function ModulePlaceholder({
   phase: string;
 }) {
   return (
-    <div className="flex min-h-[calc(100vh-140px)] items-center justify-center px-4">
+    <div className="flex min-h-[calc(100dvh-140px)] items-center justify-center px-4">
       <div className="orion-panel max-w-md p-5 text-center">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-primary/25 bg-primary/10 text-primary">
           <Icon className="h-6 w-6" />

@@ -1,6 +1,7 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import { EmptyState, type EmptyStateAction } from "@/shared/components/ui/empty-state";
 
 /**
  * The page furniture every Data Belt surface shares — header block and the
@@ -42,18 +43,7 @@ export function Centered({
   icon: LucideIcon;
   title: string;
   body: string;
-  action?: React.ReactNode;
+  action?: EmptyStateAction | React.ReactNode;
 }) {
-  return (
-    <section className="orion-panel grid min-h-[300px] flex-1 place-items-center p-5 text-center">
-      <div className="flex max-w-md flex-col items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/12 text-primary">
-          <Icon className="h-5 w-5" />
-        </span>
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
-        {action}
-      </div>
-    </section>
-  );
+  return <EmptyState icon={Icon} title={title} description={body} action={action} />;
 }

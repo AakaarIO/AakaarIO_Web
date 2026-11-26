@@ -28,6 +28,7 @@ import {
 import { BeltPageFrame } from "../belt-page-frame";
 import { LineageFlow } from "../lineage-flow";
 import { Centered } from "../shell";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 const TYPES: ColumnType[] = ["string", "integer", "float", "boolean", "datetime"];
 const POLICIES: { value: CompatibilityPolicy; hint: string }[] = [
@@ -380,7 +381,7 @@ function SchemaDetailPanel({ id }: { id: string }) {
   const impact = useQuery({ queryKey: [...keys.one(id), "impact"], queryFn: () => fetchSchemaImpact(id), enabled: tab === "impact" });
   const changed = () => { qc.invalidateQueries({ queryKey: keys.list }); qc.invalidateQueries({ queryKey: keys.one(id) }); };
   if (detail.isPending) return <SkeletonCard className="min-h-[300px] flex-1" lines={6} />;
-  if (detail.isError) return <Centered icon={AlertTriangle} title="Could not load this schema" body={detail.error.message} />;
+  if (detail.isError) return <Centered icon={AlertTriangle} title="Could not load this schema" body={friendlyError(detail.error)} />;
   const s = detail.data;
   return (
     <section className="orion-panel flex min-w-0 flex-col gap-3 p-4">
@@ -443,7 +444,7 @@ export function SchemaRegistryWorkspace() {
       {list.isPending ? (
         <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : list.isError ? (
-        <Centered icon={AlertTriangle} title="Could not load schemas" body={list.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load schemas" body={friendlyError(list.error)} />
       ) : list.data.length === 0 && !creating ? (
         <Centered icon={Layers} title="No schemas yet" body="Register a dataset's columns and contract. Lakehouse tables validate every row they ingest against it."
           action={<button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"><Plus className="h-4 w-4" /> Register schema</button>} />

@@ -17,6 +17,8 @@ import { useBackendSession } from "../../hooks";
 import { BeltPageFrame, StepPath } from "../belt-page-frame";
 import { Centered } from "../shell";
 import { StepEditor } from "./transforms-workspace";
+import { dataBeltHref } from "@/features/data-belt/constants/sections";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 function Check({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
   return (
@@ -38,7 +40,7 @@ export function DbtWorkspace() {
   return (
     <BeltPageFrame title="dbt" subtitle="dbt models as pipeline steps. Each step runs `dbt run --select …` in its project, inside the pipeline worker, against the warehouse.">
       {status.isError ? (
-        <Centered icon={AlertTriangle} title="Could not check dbt" body={status.error.message} />
+        <Centered icon={AlertTriangle} title="Could not check dbt" body={friendlyError(status.error)} />
       ) : status.isPending || !s ? (
         <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : (
@@ -69,7 +71,7 @@ export function DbtWorkspace() {
           </section>
 
           {s.steps.length === 0 ? (
-            <Centered icon={Braces} title="No dbt steps yet" body="On the Pipelines canvas, add a Transform step and choose the dbt engine. It will appear here to configure." />
+            <Centered icon={Braces} title="No dbt steps yet" body="On the Pipelines canvas, add a Transform step and choose the dbt engine. It will appear here to configure." action={{ label: "Open pipelines", href: dataBeltHref("pipelines") }} />
           ) : (
             <section className="orion-panel overflow-hidden" aria-label="dbt steps">
               <div className="border-b border-border px-4 py-2.5 text-xs text-muted-foreground">{s.steps.length} dbt step{s.steps.length === 1 ? "" : "s"}</div>

@@ -12,8 +12,13 @@ import { usePeople, useTeamMutations, useTeams, type Person, type Team, type Tea
 import { PeoplePicker } from "./people-picker";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
-const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60";
+const NAME_RULES = { name: rules(required("a name for the team"), maxLength(80, "The name")) };
 
 function TeamDialog({ team, people, onClose }: { team: Team | null; people: Person[]; onClose: () => void }) {
   const { create, update } = useTeamMutations();
@@ -24,10 +29,11 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
     Object.fromEntries((team?.members ?? []).map((m) => [m.id, m.role])),
   );
   const saving = create.isPending || update.isPending;
+  const v = useFormValidation({ name }, NAME_RULES, "team");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return toast.error("Give the team a name");
+    if (!v.validateAll()) return;
     const body = {
       name: name.trim(),
       description: description.trim() || null,
@@ -42,7 +48,7 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="team-dialog-title">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <form onSubmit={submit} className="neon-panel relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
+      <form onSubmit={submit} noValidate className="neon-panel relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 id="team-dialog-title" className="text-base font-semibold text-foreground">{team ? "Edit team" : "New team"}</h2>
@@ -55,7 +61,8 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
         <div className="mt-5 min-h-0 space-y-4 overflow-y-auto pr-1">
           <label className="block text-xs text-muted-foreground">
             Team name
-            <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales EMEA" className={field} />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} {...v.field("name")} placeholder="e.g. Sales EMEA" className={field} />
+            <FieldError id={v.errorId("name")} message={v.error("name")} />
           </label>
           <label className="block text-xs text-muted-foreground">
             What the team does <span className="opacity-70">(optional)</span>
@@ -186,11 +193,13 @@ export function TeamWorkspace() {
           <button type="button" onClick={() => teamsQuery.refetch()} className="ml-2 text-primary">Try again</button>
         </div>
       ) : shown.length === 0 ? (
-        <div className="neon-panel rounded-2xl p-5 text-center">
-          <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 text-sm text-foreground">{teams.length ? "No team matches your search." : "No teams yet."}</p>
-          {!teams.length ? <p className="mt-1 text-xs text-muted-foreground">Create your first team to group people and give it a lead.</p> : null}
-        </div>
+        teams.length ? (
+          <EmptyState icon={UsersRound} title="No team matches your search" description="Try another name, or clear the search."
+            action={{ label: "Clear search", icon: X, onClick: () => setQuery("") }} />
+        ) : (
+          <EmptyState icon={UsersRound} title="No teams yet" description="Create your first team to group people and give it a lead."
+            action={{ label: "Create team", onClick: () => setEditing(null) }} />
+        )
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((team) => <TeamCard key={team.id} team={team} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}

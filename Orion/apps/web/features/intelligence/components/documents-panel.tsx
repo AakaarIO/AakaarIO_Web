@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -18,6 +18,7 @@ import { useIntelligenceStore } from "../store/intelligence-store";
 import { ingestFile } from "../services/ingest";
 import { docTypeMeta, formatBytes, pill, RiskBadge, statusMeta } from "./meta";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 const statusFilters = [
   { key: "all", label: "All" },
@@ -47,6 +48,7 @@ export function DocumentsPanel() {
   const debouncedSearch = useDebouncedValue(search);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(
     () =>
@@ -117,6 +119,7 @@ export function DocumentsPanel() {
         )}
       >
         <input
+          ref={fileRef}
           type="file"
           multiple
           className="hidden"
@@ -173,11 +176,13 @@ export function DocumentsPanel() {
       {/* List */}
       <div className="flex flex-col gap-2.5">
         {filtered.length === 0 ? (
-          <div className="neon-panel flex h-44 flex-col items-center justify-center rounded-3xl text-center">
-            <Search className="h-8 w-8 text-muted-foreground/40" />
-            <p className="mt-3 text-sm font-medium">No documents found</p>
-            <p className="text-xs text-muted-foreground">Adjust the filter or upload a document.</p>
-          </div>
+          documents.length === 0 ? (
+            <EmptyState icon={UploadCloud} title="No documents yet" description="Upload contracts, proposals or notes, and Nova can answer questions about them."
+              action={{ label: "Upload a document", icon: UploadCloud, onClick: () => fileRef.current?.click() }} />
+          ) : (
+            <EmptyState icon={Search} title="No documents match" description="Try another search or status."
+              action={{ label: "Clear filters", onClick: () => { setSearch(""); setFilter("all"); } }} />
+          )
         ) : (
           filtered.map((d) => {
             const type = docTypeMeta[d.docType];

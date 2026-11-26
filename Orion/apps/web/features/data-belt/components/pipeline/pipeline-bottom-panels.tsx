@@ -22,6 +22,7 @@ import {
 } from "../../hooks";
 import type { PipelineRunStatus } from "../../constants/pipeline";
 import type { Run } from "../../types";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 /**
  * The panels under the canvas. Every one of them reads from the Data Belt
@@ -226,7 +227,7 @@ export function LogsPanel({ runId }: { runId: string | null }) {
 
   if (logs.isPending) return <Loading label="Loading logs…" />;
   if (logs.isError) {
-    return <Empty icon={AlertTriangle} title="Could not load logs" body={logs.error.message} />;
+    return <Empty icon={AlertTriangle} title="Could not load logs" body={friendlyError(logs.error)} />;
   }
 
   const items = logs.data ?? [];

@@ -7,14 +7,17 @@ import { NotificationPanel } from "@/shared/components/layout/notification-panel
 import { AssistantOrb } from "@/shared/components/layout/assistant-orb";
 import { KeyboardShortcuts } from "@/shared/components/layout/keyboard-shortcuts";
 import { ConfirmProvider } from "@/shared/components/ui/confirm-dialog";
+import { OnboardingDialog } from "@/features/onboarding/onboarding-dialog";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { selectIsSignedIn, useAuthStore } from "@/store/auth-store";
+import { useVisualViewport } from "@/shared/hooks/use-visual-viewport";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useAuthStore((state) => state.hydrated);
   const signedIn = useAuthStore(selectIsSignedIn);
+  useVisualViewport();
 
   // The CRM belongs to a signed-in (Premium) AakaarIO account. Data endpoints
   // enforce this server-side; this just keeps signed-out visitors from seeing
@@ -25,7 +28,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (!hydrated || !signedIn) {
     return (
-      <div className="orion-space orion-dashboard flex h-screen items-center justify-center text-sm text-muted-foreground">
+      <div className="orion-space orion-dashboard flex h-dvh items-center justify-center text-sm text-muted-foreground">
         Loading your workspace…
       </div>
     );
@@ -36,12 +39,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
        standard canvas — no glyph field, glow or custom cursor behind the work. */
     <ConfirmProvider>
       <KeyboardShortcuts>
-        <div className="orion-space orion-dashboard relative flex h-screen overflow-hidden">
+        <div className="orion-space orion-dashboard relative flex h-dvh overflow-hidden">
           <Sidebar />
 
           <div className="orion-dashboard-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <Header />
-            <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-[72px] sm:px-4">
+            <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[4.5rem] sm:px-4">
               {children}
             </main>
           </div>
@@ -51,6 +54,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Global assistant. Lives in the shell so Nova is reachable from every
           page, not only /ai. */}
           <AssistantOrb />
+          <OnboardingDialog />
         </div>
       </KeyboardShortcuts>
     </ConfirmProvider>

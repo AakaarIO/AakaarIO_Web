@@ -42,6 +42,11 @@ import { crmApi } from "@/shared/lib/api-client";
 import type { CompanyDraft, CompanyRecord, ContactDraft, ContactRecord, ContactStatus, RelationshipView } from "../types";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
+import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useAutosave } from "@/shared/hooks/use-autosave";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { email, maxLength, phone, required, rules, url } from "@/shared/lib/validators";
 
 const owners = ["Alex Morgan", "Priya Shah"];
 const statuses: ContactStatus[] = ["customer", "prospect", "partner"];
@@ -64,25 +69,49 @@ function StatusBadge({ status }: { status: ContactStatus }) {
   return <span className={cn("rounded-full border px-2 py-0.5 text-xs capitalize", statusStyle[status])}>{status}</span>;
 }
 
-function RecordDialog({ kind, companies, contact, company, onClose, onSave }: { kind: RelationshipView; companies: CompanyRecord[]; contact?: ContactRecord; company?: CompanyRecord; onClose: () => void; onSave: (draft: ContactDraft | CompanyDraft) => void }) {
+const CONTACT_RULES = {
+  name: rules(required("the person's name"), maxLength(120, "The name")),
+  email: rules(required("an email address"), email),
+  phone,
+};
+const COMPANY_RULES = {
+  name: rules(required("the company name"), maxLength(120, "The company name")),
+  website: url,
+  phone,
+};
+
+function RecordDialog({ kind, companies, contact, company, onClose, onSave, onAutosave }: {
+  kind: RelationshipView; companies: CompanyRecord[]; contact?: ContactRecord; company?: CompanyRecord; onClose: () => void; onSave: (draft: ContactDraft | CompanyDraft) => void;
+  /** Editing an existing record: changes save by themselves. */
+  onAutosave?: (draft: ContactDraft | CompanyDraft) => Promise<unknown>;
+}) {
   const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: contact?.name ?? "", title: contact?.title ?? "", email: contact?.email ?? "", phone: contact?.phone ?? "", companyId: contact?.companyId ?? companies[0]?.id ?? "", owner: contact?.owner ?? owners[0], status: contact?.status ?? "prospect" });
   const [companyDraft, setCompanyDraft] = useState<CompanyDraft>({ name: company?.name ?? "", industry: company?.industry ?? "", size: company?.size ?? "51–200", website: company?.website ?? "", phone: company?.phone ?? "", headquarters: company?.headquarters ?? "", owner: company?.owner ?? owners[0], status: company?.status ?? "prospect" });
 
+  const cv = useFormValidation(contactDraft, CONTACT_RULES, "contact");
+  const kv = useFormValidation(companyDraft, COMPANY_RULES, "company");
+  const v = kind === "contacts" ? cv : kv;
+  const autosave = useAutosave<ContactDraft | CompanyDraft>({
+    value: kind === "contacts" ? contactDraft : companyDraft,
+    enabled: Boolean(onAutosave) && v.isValid,
+    save: (value) => onAutosave?.(value) ?? Promise.resolve(),
+    toastOnError: false,
+  });
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    const draft = kind === "contacts" ? contactDraft : companyDraft;
-    if (!draft.name.trim()) return toast.error(`${kind === "contacts" ? "Contact" : "Company"} name is required`);
-    if (kind === "contacts" && !(draft as ContactDraft).email.includes("@")) return toast.error("Enter a valid email address");
-    onSave(draft);
+    if (!v.validateAll()) return;
+    if (onAutosave) onClose();
+    else onSave(kind === "contacts" ? contactDraft : companyDraft);
   }
 
-  return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="record-dialog-title"><button type="button" aria-label="Close record dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} /><form onSubmit={submit} className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating"><header className="flex items-start justify-between"><div><h2 id="record-dialog-title" className="text-base font-semibold text-foreground">{contact || company ? "Edit" : "Add"} {kind === "contacts" ? "contact" : "company"}</h2><p className="mt-1 text-xs text-muted-foreground">Keep relationship data accurate and actionable for the whole team.</p></div><button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06]"><X className="h-4 w-4" /></button></header>
-    {kind === "contacts" ? <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Full name"><input autoFocus value={contactDraft.name} onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))} className="field" /></Field><Field label="Job title"><input value={contactDraft.title} onChange={(e) => setContactDraft((d) => ({ ...d, title: e.target.value }))} className="field" /></Field><Field label="Email"><input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))} className="field" /></Field><Field label="Phone"><input value={contactDraft.phone} onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))} className="field" /></Field><Field label="Company"><select value={contactDraft.companyId} onChange={(e) => setContactDraft((d) => ({ ...d, companyId: e.target.value }))} className="field">{companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label="Owner"><select value={contactDraft.owner} onChange={(e) => setContactDraft((d) => ({ ...d, owner: e.target.value }))} className="field">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></Field><Field label="Relationship"><select value={contactDraft.status} onChange={(e) => setContactDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div> : <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Company name"><input autoFocus value={companyDraft.name} onChange={(e) => setCompanyDraft((d) => ({ ...d, name: e.target.value }))} className="field" /></Field><Field label="Industry"><input value={companyDraft.industry} onChange={(e) => setCompanyDraft((d) => ({ ...d, industry: e.target.value }))} className="field" /></Field><Field label="Company size"><select value={companyDraft.size} onChange={(e) => setCompanyDraft((d) => ({ ...d, size: e.target.value }))} className="field">{["1–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,000+"].map((size) => <option key={size}>{size}</option>)}</select></Field><Field label="Website"><input value={companyDraft.website} onChange={(e) => setCompanyDraft((d) => ({ ...d, website: e.target.value }))} className="field" /></Field><Field label="Phone"><input value={companyDraft.phone} onChange={(e) => setCompanyDraft((d) => ({ ...d, phone: e.target.value }))} className="field" /></Field><Field label="Headquarters"><input value={companyDraft.headquarters} onChange={(e) => setCompanyDraft((d) => ({ ...d, headquarters: e.target.value }))} className="field" /></Field><Field label="Owner"><select value={companyDraft.owner} onChange={(e) => setCompanyDraft((d) => ({ ...d, owner: e.target.value }))} className="field">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></Field><Field label="Relationship"><select value={companyDraft.status} onChange={(e) => setCompanyDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div>}
-    <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold">{contact || company ? "Save changes" : `Add ${kind === "contacts" ? "contact" : "company"}`}</button></footer></form></div>;
+  return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="record-dialog-title"><button type="button" aria-label="Close record dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} /><form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating"><header className="flex items-start justify-between"><div><h2 id="record-dialog-title" className="text-base font-semibold text-foreground">{contact || company ? "Edit" : "Add"} {kind === "contacts" ? "contact" : "company"}</h2><p className="mt-1 text-xs text-muted-foreground">Keep relationship data accurate and actionable for the whole team.</p></div><button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06]"><X className="h-4 w-4" /></button></header>
+    {kind === "contacts" ? <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Full name"><input autoFocus value={contactDraft.name} onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))} {...cv.field("name")} className="field" /><FieldError id={cv.errorId("name")} message={cv.error("name")} /></Field><Field label="Job title"><input value={contactDraft.title} onChange={(e) => setContactDraft((d) => ({ ...d, title: e.target.value }))} className="field" /></Field><Field label="Email"><input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))} {...cv.field("email")} className="field" /><FieldError id={cv.errorId("email")} message={cv.error("email")} /></Field><Field label="Phone"><input type="tel" value={contactDraft.phone} onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))} {...cv.field("phone")} className="field" /><FieldError id={cv.errorId("phone")} message={cv.error("phone")} /></Field><Field label="Company"><select value={contactDraft.companyId} onChange={(e) => setContactDraft((d) => ({ ...d, companyId: e.target.value }))} className="field">{companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label="Owner"><select value={contactDraft.owner} onChange={(e) => setContactDraft((d) => ({ ...d, owner: e.target.value }))} className="field">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></Field><Field label="Relationship"><select value={contactDraft.status} onChange={(e) => setContactDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div> : <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Company name"><input autoFocus value={companyDraft.name} onChange={(e) => setCompanyDraft((d) => ({ ...d, name: e.target.value }))} {...kv.field("name")} className="field" /><FieldError id={kv.errorId("name")} message={kv.error("name")} /></Field><Field label="Industry"><input value={companyDraft.industry} onChange={(e) => setCompanyDraft((d) => ({ ...d, industry: e.target.value }))} className="field" /></Field><Field label="Company size"><select value={companyDraft.size} onChange={(e) => setCompanyDraft((d) => ({ ...d, size: e.target.value }))} className="field">{["1–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,000+"].map((size) => <option key={size}>{size}</option>)}</select></Field><Field label="Website"><input value={companyDraft.website} onChange={(e) => setCompanyDraft((d) => ({ ...d, website: e.target.value }))} {...kv.field("website")} placeholder="example.com" className="field" /><FieldError id={kv.errorId("website")} message={kv.error("website")} /></Field><Field label="Phone"><input type="tel" value={companyDraft.phone} onChange={(e) => setCompanyDraft((d) => ({ ...d, phone: e.target.value }))} {...kv.field("phone")} className="field" /><FieldError id={kv.errorId("phone")} message={kv.error("phone")} /></Field><Field label="Headquarters"><input value={companyDraft.headquarters} onChange={(e) => setCompanyDraft((d) => ({ ...d, headquarters: e.target.value }))} className="field" /></Field><Field label="Owner"><select value={companyDraft.owner} onChange={(e) => setCompanyDraft((d) => ({ ...d, owner: e.target.value }))} className="field">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></Field><Field label="Relationship"><select value={companyDraft.status} onChange={(e) => setCompanyDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div>}
+    {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold">{`Add ${kind === "contacts" ? "contact" : "company"}`}</button></footer>}</form></div>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
-  return <label className="text-xs font-medium text-muted-foreground">{label}<span className="mt-1.5 block [&_.field]:h-10 [&_.field]:w-full [&_.field]:rounded-lg [&_.field]:border [&_.field]:border-border [&_.field]:bg-black/10 [&_.field]:px-3 [&_.field]:text-sm [&_.field]:text-foreground [&_.field]:outline-none">{children}</span></label>;
+  return <label className="text-xs font-medium text-muted-foreground">{label}<span className="mt-1.5 block [&_.field]:h-10 [&_.field]:w-full [&_.field]:rounded-lg [&_.field]:border [&_.field]:border-border [&_.field]:bg-black/10 [&_.field]:px-3 [&_.field]:text-sm [&_.field]:text-foreground [&_.field]:outline-none [&_.field[aria-invalid]]:border-destructive/60">{children}</span></label>;
 }
 
 function ContactProfilePanel({ contact, company, onClose, onEdit, onDelete, onCompany, onAddNote, onStatusChange }: { contact: ContactRecord; company?: CompanyRecord; onClose: () => void; onEdit: () => void; onDelete: () => void; onCompany: () => void; onAddNote: (note: string) => void; onStatusChange: (status: ContactStatus) => void }) {
@@ -265,9 +294,11 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   async function persist(write: () => Promise<unknown>) {
     try {
       await write();
+      return true;
     } catch (error) {
       // the refetch below puts the list back the way the server has it
       toast.error(friendlyError(error, "Couldn't save that change. Please try again."));
+      return false;
     } finally {
       await Promise.all([contactsQuery.refetch(), companiesQuery.refetch()]);
     }
@@ -363,6 +394,20 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       },
     });
   }
+  /** Quiet save from the edit dialog: the list updates at once, the server follows. */
+  async function autosaveRecord(kind: RelationshipView, id: string, draft: ContactDraft | CompanyDraft) {
+    if (kind === "contacts") {
+      const value = draft as ContactDraft;
+      setContacts((current) => current.map((item) => (item.id === id ? { ...item, ...value } : item)));
+      const body = { ...splitName(value.name), title: value.title || null, email: value.email.trim() || null, phone: value.phone.trim() || null, company_id: value.companyId || null };
+      if (!(await persist(() => crmApi(`/api/v1/contacts/${id}`, { method: "PATCH", body })))) throw new Error("not saved");
+    } else {
+      const value = draft as CompanyDraft;
+      const name = value.name.trim();
+      setCompanies((current) => current.map((item) => (item.id === id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item)));
+      if (!(await persist(() => crmApi(`/api/v1/companies/${id}`, { method: "PATCH", body: { name, industry: value.industry || null, domain: value.website.trim() || null } })))) throw new Error("not saved");
+    }
+  }
   function deleteSelection() {
     if (selection) deleteRecords(selection.kind, [selection.id]);
   }
@@ -431,5 +476,5 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     bulkActions={bulkBar("companies")}
   />}</section>
   {selection ? <DetailsPanel selection={selection} contacts={contacts} companies={companies} followed={followed} onFollow={() => setFollowed((current) => { const next = new Set(current); if (next.has(selection.id)) next.delete(selection.id); else next.add(selection.id); return next; })} onClose={() => setSelection(null)} onEdit={() => setDialog(selection)} onDelete={deleteSelection} onSelect={setSelection} onAddNote={addNote} onStatusChange={(nextStatus) => { if (selection.kind !== "contacts") return; setContacts((current) => current.map((item) => item.id === selection.id ? { ...item, status: nextStatus } : item)); toast.success("Contact status updated"); }} /> : null}
-  {dialog ? <RecordDialog kind={dialog.kind} companies={companies} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} /> : null}</div>;
+  {dialog ? <RecordDialog kind={dialog.kind} companies={companies} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} onAutosave={dialog.id ? (draft) => autosaveRecord(dialog.kind, dialog.id!, draft) : undefined} /> : null}</div>;
 }

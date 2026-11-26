@@ -32,6 +32,7 @@ import {
 } from "../../hooks";
 import type { DataSource, Run } from "../../types";
 import { BeltHeader, Centered } from "../shell";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 /**
  * Batch ingestion: pull a registered source into the lakehouse's Bronze
@@ -104,7 +105,7 @@ export function IngestionWorkspace() {
   if (sources.isError) {
     return (
       <Shell>
-        <Centered icon={AlertTriangle} title="Could not load sources" body={sources.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load sources" body={friendlyError(sources.error)} />
       </Shell>
     );
   }

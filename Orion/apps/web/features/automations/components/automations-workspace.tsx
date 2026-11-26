@@ -15,6 +15,7 @@ import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { cn } from "@/shared/lib/utils";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 type FilterStatus = "All" | AutomationStatus;
 
@@ -316,7 +317,7 @@ export function AutomationsWorkspace() {
         {stats.map(({ label, value, note, icon, tone, filter }) => <KpiCard key={label} label={label} value={String(value)} note={note} icon={icon} tone={tone} active={status === filter && filter !== "All"} onClick={() => setStatus(filter)} />)}
       </section>
 
-      <div className="grid min-h-[460px] items-stretch gap-3 xl:min-h-[calc(100vh-315px)] xl:grid-cols-[minmax(0,1fr)_286px]">
+      <div className="grid min-h-[460px] items-stretch gap-3 xl:min-h-[calc(100dvh-315px)] xl:grid-cols-[minmax(0,1fr)_286px]">
         <main className="orion-panel flex h-full min-w-0 flex-col self-stretch overflow-visible">
           <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
             <nav className="mr-auto flex" aria-label="Automation status filters">{(["All", "Active", "Paused", "Draft", "Error"] as const).map((tab) => <button key={tab} onClick={() => setStatus(tab)} className={cn("border-b-2 px-3 py-2 text-xs", status === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{tab === "All" ? "All Automations" : tab}</button>)}</nav>
@@ -329,7 +330,11 @@ export function AutomationsWorkspace() {
               <tbody>{visible.map((automation) => <tr key={automation.id} className="border-b border-border/60 hover:bg-foreground/[.025]"><td className="px-4 py-3"><button onClick={() => router.push(`/automations/${automation.id}`)} className="flex w-full min-w-0 items-center gap-2 text-left"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Workflow className="h-3.5 w-3.5" /></span><span className="min-w-0"><b className="block truncate font-medium">{automation.name}</b><span className="block truncate text-xs text-muted-foreground">{automation.description}</span></span></button></td><td className="truncate pr-2 text-muted-foreground">{automation.trigger}</td><td>{automation.nodes.filter((node) => node.category === "action").length}</td><td><span className={cn("inline-flex rounded-md border px-2 py-1 text-xs", statusStyle[automation.status])}>{automation.status}</span></td><td className="text-muted-foreground"><span className="block truncate">{formatRelative(automation.lastRun)}</span><span className="text-xs">{automation.lastRun ? "Completed" : "—"}</span></td><td><div className="flex items-center gap-2 pr-2"><span className="shrink-0">{automation.successRate}%</span><span className="h-1 flex-1 rounded-full bg-muted"><i className={cn("block h-full rounded-full", automation.successRate < 90 ? "bg-destructive" : "bg-success")} style={{ width: `${automation.successRate}%` }} /></span></div></td><td className="overflow-hidden pr-2"><span className="flex min-w-0 items-center gap-2"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-primary/20 bg-primary/10 text-xs font-semibold text-primary">{automation.createdBy.split(" ").map((part) => part[0]).join("")}</span><span className="truncate text-xs text-muted-foreground">{automation.createdBy}</span></span></td><td><RowMenu automation={automation} onRefresh={refresh} /></td></tr>)}</tbody>
             </table></div>
             <div className="space-y-2 p-3 lg:hidden">{visible.map((automation) => <article key={automation.id} className="rounded-xl border border-border bg-foreground/[.02] p-3"><div className="flex items-start gap-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Workflow className="h-4 w-4" /></span><button onClick={() => router.push(`/automations/${automation.id}`)} className="min-w-0 flex-1 text-left"><b className="block truncate text-xs">{automation.name}</b><span className="text-xs text-muted-foreground">{automation.trigger}</span></button><RowMenu automation={automation} onRefresh={refresh} /></div><div className="mt-3 flex items-center justify-between"><span className={cn("rounded-md border px-2 py-1 text-xs", statusStyle[automation.status])}>{automation.status}</span><span className="text-xs text-muted-foreground">{automation.successRate}% success</span></div></article>)}</div>
-          </> : <div className="grid min-h-72 place-items-center p-5 text-center"><div><Workflow className="mx-auto h-8 w-8 text-muted-foreground" /><h3 className="mt-3 text-sm font-semibold">No automations found</h3><p className="mt-1 text-xs text-muted-foreground">Adjust the filters or create a new workflow.</p><button onClick={() => router.push("/automations/new")} className="mt-4 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Create Automation</button></div></div>}
+          </> : automations.length === 0
+            ? <EmptyState variant="inline" icon={Workflow} title="No automations yet" description="Automations do routine work for you, like following up on a new lead. Start from scratch or from a template."
+                action={{ label: "Create automation", href: "/automations/new" }} secondary={{ label: "Browse templates", href: "/automations/templates" }} />
+            : <EmptyState variant="inline" icon={Workflow} title="No automations match these filters" description="Try another search or status, or reset the filters."
+                action={{ label: "Reset filters", onClick: () => { setQuery(""); setStatus("All"); setCategory("All"); } }} />}
           {!loading && visible.length > 0 && visible.length < 10 ? (
             <AutomationOperationsFill
               automations={automations}

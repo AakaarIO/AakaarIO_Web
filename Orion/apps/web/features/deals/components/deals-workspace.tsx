@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BarChart3,
@@ -24,6 +24,11 @@ import { UNKNOWN_STAGE, useDealMutations, useDealStages, useDeals } from "@/feat
 import type { Deal, DealDraft, DealStage } from "../types";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
+import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useAutosave } from "@/shared/hooks/use-autosave";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
 const owners = ["Me", "Unassigned"] as const;
 
@@ -36,7 +41,19 @@ function formatCurrency(value: number, compact = false) {
   }).format(value);
 }
 
-function DealDialog({ deal, onClose, onSave }: { deal: Deal | null; onClose: () => void; onSave: (draft: DealDraft) => void }) {
+const DEAL_RULES = {
+  name: rules(required("a name for the deal"), maxLength(160, "The deal name")),
+  company: rules(required("the company name"), maxLength(120, "The company name")),
+  value: (value: number) => (!value || value <= 0 ? "Enter a deal value above zero." : value > 1e12 ? "That value looks too large. Check the number of zeros." : null),
+};
+
+const trimDeal = (draft: DealDraft): DealDraft => ({ ...draft, name: draft.name.trim(), company: draft.company.trim(), description: draft.description.trim() || "New opportunity" });
+
+function DealDialog({ deal, onClose, onSave, onAutosave }: {
+  deal: Deal | null; onClose: () => void; onSave: (draft: DealDraft) => void;
+  /** Editing an existing deal: changes save by themselves. */
+  onAutosave?: (draft: DealDraft) => Promise<unknown>;
+}) {
   const { dealStageOrder, dealStageMeta } = useDealStages();
   const [draft, setDraft] = useState<DealDraft>(() => ({
     name: deal?.name ?? "",
@@ -56,33 +73,35 @@ function DealDialog({ deal, onClose, onSave }: { deal: Deal | null; onClose: () 
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
+  const v = useFormValidation(draft, DEAL_RULES, "deal");
+  const autosave = useAutosave({
+    value: draft,
+    enabled: Boolean(onAutosave) && v.isValid,
+    save: (value) => onAutosave?.(trimDeal(value)) ?? Promise.resolve(),
+    toastOnError: false,
+  });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.company.trim()) {
-      toast.error("Deal name and company are required");
-      return;
-    }
-    if (draft.value <= 0) {
-      toast.error("Deal value must be greater than zero");
-      return;
-    }
-    onSave({ ...draft, name: draft.name.trim(), company: draft.company.trim(), description: draft.description.trim() || "New opportunity" });
+    if (!v.validateAll()) return;
+    if (onAutosave) onClose();
+    else onSave(trimDeal(draft));
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="deal-dialog-title">
     <button type="button" aria-label="Close deal dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-    <form onSubmit={submit} className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating">
+    <form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating">
       <header className="flex items-start justify-between gap-4"><div><h2 id="deal-dialog-title" className="text-base font-semibold text-foreground">{deal ? "Edit deal" : "Create new deal"}</h2><p className="mt-1 text-xs text-muted-foreground">Capture the commercial details your team needs to forecast accurately.</p></div><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><X className="h-4 w-4" /></button></header>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label className="text-xs font-medium text-muted-foreground">Deal name<input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Enterprise expansion" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" /></label>
-        <label className="text-xs font-medium text-muted-foreground">Company<input value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} placeholder="Apple" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" /></label>
+        <label className="text-xs font-medium text-muted-foreground">Deal name<input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} {...v.field("name")} placeholder="Enterprise expansion" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("name")} message={v.error("name")} /></label>
+        <label className="text-xs font-medium text-muted-foreground">Company<input value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} {...v.field("company")} placeholder="Apple" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("company")} message={v.error("company")} /></label>
         <label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What is included in this opportunity?" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" /></label>
         <label className="text-xs font-medium text-muted-foreground">Stage<select value={draft.stage} onChange={(event) => setDraft((current) => ({ ...current, stage: event.target.value as DealStage }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none">{dealStageOrder.map((stage) => <option key={stage} value={stage}>{dealStageMeta[stage].label}</option>)}</select></label>
-        <label className="text-xs font-medium text-muted-foreground">Deal value<input type="number" min="100" step="100" value={draft.value} onChange={(event) => setDraft((current) => ({ ...current, value: Number(event.target.value) }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
+        <label className="text-xs font-medium text-muted-foreground">Deal value<input type="number" min="100" step="100" value={draft.value} onChange={(event) => setDraft((current) => ({ ...current, value: Number(event.target.value) }))} {...v.field("value")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("value")} message={v.error("value")} /></label>
         <label className="text-xs font-medium text-muted-foreground">Expected close date<input type="date" value={draft.closeDate} onChange={(event) => setDraft((current) => ({ ...current, closeDate: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
         <label className="text-xs font-medium text-muted-foreground">Owner<select value={draft.owner} onChange={(event) => setDraft((current) => ({ ...current, owner: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></label>
       </div>
-      <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">{deal ? "Save changes" : "Create deal"}</button></footer>
+      {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Create deal</button></footer>}
     </form>
   </div>;
 }
@@ -196,6 +215,18 @@ export function DealsWorkspace() {
   function setStage(stage: DealStage | "all") { setStageFilter(stage); }
 
   // saves show at once; a failed save rolls back with its own toast
+  // the stage each open deal was last saved with, so autosave only moves it once
+  const savedStage = useRef<Record<string, string>>({});
+  /** Quiet save from the edit dialog; failures roll back with the mutation's own toast. */
+  async function autosaveDeal(deal: Deal, draft: DealDraft) {
+    await mutations.update.mutateAsync({ id: deal.id, name: draft.name, amount: draft.value });
+    const from = savedStage.current[deal.id] ?? deal.stage;
+    if (draft.stage && draft.stage !== from) {
+      await mutations.transition.mutateAsync({ id: deal.id, stage_id: draft.stage, lost_reason: dealStageMeta[draft.stage].isLost ? "Marked lost" : undefined });
+      savedStage.current[deal.id] = draft.stage;
+    }
+  }
+
   function saveDeal(draft: DealDraft) {
     if (editingDeal) {
       const moved = Boolean(draft.stage && draft.stage !== editingDeal.stage);
@@ -293,7 +324,7 @@ export function DealsWorkspace() {
       />
     </section>
 
-    {editingDeal !== undefined ? <DealDialog deal={editingDeal} onClose={() => setEditingDeal(undefined)} onSave={saveDeal} /> : null}
+    {editingDeal !== undefined ? <DealDialog deal={editingDeal} onClose={() => setEditingDeal(undefined)} onSave={saveDeal} onAutosave={editingDeal ? (draft) => autosaveDeal(editingDeal, draft) : undefined} /> : null}
     {detailDeal ? <DealDetails deal={detailDeal} onClose={() => setDetailDeal(null)} onEdit={() => { setEditingDeal(detailDeal); setDetailDeal(null); }} onWon={() => { void changeStage([detailDeal.id], wonStageId); setDetailDeal((current) => current ? { ...current, stage: wonStageId } : null); }} /> : null}
   </div>;
 }

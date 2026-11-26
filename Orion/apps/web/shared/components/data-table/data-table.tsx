@@ -14,6 +14,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3,
 import { Skeleton } from "@/shared/components/ui/skeleton";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 export interface DataTableColumn<T> {
   id: string;
@@ -302,6 +303,25 @@ function DataTableInner<T>({
           </label>
         ))}
         {toolbar}
+        {columns.some((c) => c.sortValue) ? (
+          <label className="contents sm:hidden">
+            <span className="sr-only">Sort by</span>
+            <select
+              value={sort ? `${sort.id}:${sort.direction}` : ""}
+              onChange={(event) => {
+                const [sortId, direction] = event.target.value.split(":");
+                setSort(sortId ? { id: sortId, direction: direction as "asc" | "desc" } : null);
+              }}
+              className={cn(control, "sm:hidden")}
+            >
+              <option value="">Sort: default</option>
+              {columns.filter((c) => c.sortValue).flatMap((c) => [
+                <option key={`${c.id}:asc`} value={`${c.id}:asc`}>{c.header} ↑</option>,
+                <option key={`${c.id}:desc`} value={`${c.id}:desc`}>{c.header} ↓</option>,
+              ])}
+            </select>
+          </label>
+        ) : null}
         {activeFilterCount ? (
           <button
             type="button"
@@ -356,7 +376,7 @@ function DataTableInner<T>({
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-sm" style={{ minWidth }} aria-label={label} aria-busy={loading || undefined}>
+        <table className="w-full border-collapse text-left text-sm max-sm:hidden" style={{ minWidth }} aria-label={label} aria-busy={loading || undefined}>
           <thead>
             <tr className="border-b border-border bg-foreground/[0.025] text-xs font-medium text-muted-foreground">
               {hasSelection ? (
@@ -462,6 +482,61 @@ function DataTableInner<T>({
           </tbody>
         </table>
 
+        {/* Phones: one card per row instead of a wide table. */}
+        <ul className="divide-y divide-border sm:hidden" aria-label={label} aria-busy={loading || undefined}>
+          {loading
+            ? Array.from({ length: 4 }, (_, i) => (
+                <li key={i} className="space-y-2 p-4">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="h-3.5 w-1/3" />
+                </li>
+              ))
+            : pageRows.map((row) => {
+                const rowId = getRowId(row);
+                const isSelected = selected.has(rowId);
+                const [first, ...rest] = visibleColumns;
+                return (
+                  <li key={rowId} className={cn("relative flex gap-3 p-4", isSelected && "bg-primary/[0.05]")}>
+                    {hasSelection ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${getRowLabel?.(row) ?? "row"}`}
+                        checked={isSelected}
+                        onChange={() => toggleRow(rowId)}
+                        className="mt-1 h-5 w-5 shrink-0 accent-primary"
+                      />
+                    ) : null}
+                    <div
+                      className={cn("min-w-0 flex-1", onOpen && "cursor-pointer")}
+                      role={onOpen ? "button" : undefined}
+                      tabIndex={onOpen ? 0 : undefined}
+                      onClick={(event) => {
+                        if (!onOpen || (event.target as HTMLElement).closest("button, a, input, select, label")) return;
+                        onOpen(row);
+                      }}
+                      onKeyDown={(event) => {
+                        if (onOpen && event.target === event.currentTarget && event.key === "Enter") onOpen(row);
+                      }}
+                    >
+                      {first ? <div className="text-sm">{first.cell(row)}</div> : null}
+                      {rest.length ? (
+                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+                          {rest.map((column) => (
+                            <div key={column.id} className="contents">
+                              <dt className="text-muted-foreground">{column.header}</dt>
+                              <dd className="min-w-0 break-words">{column.cell(row)}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : null}
+                    </div>
+                    {rowActions ? <div className="relative shrink-0">{rowActions(row)}</div> : null}
+                  </li>
+                );
+              })}
+        </ul>
+
         {!loading && error ? (
           <div role="alert" className="grid min-h-52 place-items-center p-5 text-center">
             <div>
@@ -478,34 +553,25 @@ function DataTableInner<T>({
         ) : null}
 
         {!loading && !error && pageRows.length === 0 ? (
-          <div className="grid min-h-52 place-items-center p-5 text-center">
-            <div>
-              <Search className="mx-auto h-7 w-7 text-muted-foreground" aria-hidden="true" />
-              {rows.length === 0 ? (
-                <>
-                  <p className="mt-3 text-sm font-medium text-foreground">{empty?.title ?? `No ${noun} yet`}</p>
-                  {empty?.body ? <p className="mt-1 max-w-sm text-sm text-muted-foreground">{empty.body}</p> : null}
-                  {empty?.action ? <div className="mt-4 flex justify-center">{empty.action}</div> : null}
-                </>
-              ) : (
-                <>
-                  <p className="mt-3 text-sm font-medium text-foreground">No {noun} match these filters</p>
-                  <p className="mt-1 text-sm text-muted-foreground">Try a different search, or clear the filters.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      setFilters({});
-                      goToPage(1);
-                    }}
-                    className="mt-4 h-10 rounded-lg border border-border px-4 text-sm font-medium text-foreground transition hover:bg-foreground/[0.05] active:scale-[0.98]"
-                  >
-                    Clear filters
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+          rows.length === 0 ? (
+            <EmptyState variant="inline" title={empty?.title ?? `No ${noun} yet`} description={empty?.body} action={empty?.action} />
+          ) : (
+            <EmptyState
+              variant="inline"
+              icon={Search}
+              title={`No ${noun} match these filters`}
+              description="Try a different search, or clear the filters."
+              action={{
+                label: "Clear filters",
+                icon: X,
+                onClick: () => {
+                  setQuery("");
+                  setFilters({});
+                  goToPage(1);
+                },
+              }}
+            />
+          )
         ) : null}
       </div>
 
@@ -551,7 +617,7 @@ function DataTableInner<T>({
         <div
           role="toolbar"
           aria-label={`Actions for ${selectedCount} selected ${noun}`}
-          className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-border bg-popover px-3 py-2 shadow-floating"
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] left-1/2 z-40 flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center gap-2 rounded-xl border border-border bg-popover px-3 py-2 shadow-floating"
         >
           <span className="px-1 text-sm font-medium text-foreground">{selectedCount} selected</span>
           <span className="h-5 w-px bg-border" aria-hidden="true" />

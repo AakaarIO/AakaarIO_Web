@@ -26,6 +26,8 @@ import { createDataSource, deleteDataSource, discoverSchema, testDataSource, upl
 import { beltKeys, formatDateTime, useBackendSession, useDataSources } from "../../hooks";
 import type { ConnectorType, DataSource, SchemaColumn } from "../../types";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState, type EmptyStateAction } from "@/shared/components/ui/empty-state";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 /**
  * The registry of systems this workspace reads from — the real one, served
@@ -167,7 +169,7 @@ export function DataSourcesWorkspace() {
   if (sources.isError) {
     return (
       <Shell>
-        <Centered icon={AlertTriangle} title="Could not load data sources" body={sources.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load data sources" body={friendlyError(sources.error)} />
       </Shell>
     );
   }
@@ -203,6 +205,7 @@ export function DataSourcesWorkspace() {
           icon={Database}
           title="No data sources yet"
           body="Register one to start. An HTTP source needs nothing but a public CSV URL, which is the fastest way to see the belt working."
+          action={formOpen ? undefined : { label: "New source", onClick: () => setFormOpen(true) }}
         />
       ) : (
         <div className="orion-panel overflow-x-auto">
@@ -292,20 +295,9 @@ function Centered({
   icon: typeof Database;
   title: string;
   body: string;
-  action?: React.ReactNode;
+  action?: EmptyStateAction | React.ReactNode;
 }) {
-  return (
-    <section className="orion-panel grid min-h-[300px] flex-1 place-items-center p-5 text-center">
-      <div className="flex max-w-md flex-col items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/12 text-primary">
-          <Icon className="h-5 w-5" />
-        </span>
-        <p className="text-sm font-semibold text-foreground">{title}</p>
-        <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
-        {action}
-      </div>
-    </section>
-  );
+  return <EmptyState icon={Icon} title={title} description={body} action={action} />;
 }
 
 function SourceRow({
@@ -669,7 +661,7 @@ function SchemaSheet({
         <p className="mt-0.5 text-xs text-muted-foreground">
           {columns.length} column{columns.length === 1 ? "" : "s"}, read live from the source.
         </p>
-        <ul className="mt-3 max-h-[50vh] overflow-y-auto">
+        <ul className="mt-3 max-h-[50dvh] overflow-y-auto">
           {columns.map((column) => (
             <li
               key={column.name}

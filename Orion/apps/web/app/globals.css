@@ -758,24 +758,89 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
     --orion-zoom: 0.85;
     zoom: var(--orion-zoom);
   }
-  .h-screen {
-    height: calc(100vh / var(--orion-zoom));
+  /* dvh (not vh) so full-height layouts shrink when an on-screen keyboard opens */
+  .h-dvh {
+    height: calc(100dvh / var(--orion-zoom));
   }
-  .min-h-screen {
-    min-height: calc(100vh / var(--orion-zoom));
+  .min-h-dvh {
+    min-height: calc(100dvh / var(--orion-zoom));
   }
-  .h-\[calc\(100vh-76px\)\] {
-    height: calc(100vh / var(--orion-zoom) - 76px);
+  .h-\[calc\(100dvh-76px\)\] {
+    height: calc(100dvh / var(--orion-zoom) - 76px);
   }
-  .min-h-\[calc\(100vh-140px\)\] {
-    min-height: calc(100vh / var(--orion-zoom) - 140px);
+  .min-h-\[calc\(100dvh-140px\)\] {
+    min-height: calc(100dvh / var(--orion-zoom) - 140px);
   }
   .h-\[clamp\(300px\,calc\(100dvh-320px\)\,700px\)\] {
     height: clamp(300px, calc(100dvh / var(--orion-zoom) - 320px), 700px);
   }
 }
 @media (min-width: 1280px) {
-  .xl\:min-h-\[calc\(100vh-315px\)\] {
-    min-height: calc(100vh / var(--orion-zoom) - 315px);
+  .xl\:min-h-\[calc\(100dvh-315px\)\] {
+    min-height: calc(100dvh / var(--orion-zoom) - 315px);
+  }
+}
+
+/* ============================================================================
+   Phones and touch screens
+   ========================================================================= */
+
+/* Height of the on-screen keyboard (set by useVisualViewport); bottom-fixed
+   bars add it so they ride above the keyboard instead of under it. */
+:root {
+  --keyboard-inset: 0px;
+}
+
+/* Fingers need 40px targets. Checkboxes and range sliders keep their size but
+   get a larger hit area through their label/padding. */
+@media (pointer: coarse) {
+  .orion-dashboard :is(button, [role="button"], select, a.inline-flex),
+  .orion-dashboard input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) {
+    min-height: 2.5rem;
+  }
+  .orion-dashboard button[aria-label] {
+    min-width: 2.5rem;
+  }
+  .orion-dashboard input[type="checkbox"],
+  .orion-dashboard input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  /* 16px+ stops iOS from zooming the page when a field gets focus */
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Dialogs and side panels become full-height sheets on phones. */
+@media (max-width: 639px) {
+  /* Any centred modal overlay (role="dialog", or a grid that centres a
+     max-width panel). The small confirm dialog stays a centred card. */
+  .fixed.inset-0:is([role="dialog"], .place-items-center):not(:has(> [role="alertdialog"])) {
+    padding: 0 !important;
+    place-items: stretch !important;
+    align-items: stretch !important;
+  }
+  .fixed.inset-0:is([role="dialog"], .place-items-center):not(:has(> [role="alertdialog"])) > :is(form, div, section):is(.neon-panel, .orion-panel, [class*="max-w-"]):not(button) {
+    width: 100% !important;
+    max-width: none !important;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0 !important;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom) + var(--keyboard-inset));
+  }
+  .fixed.inset-0 > aside.neon-panel.absolute {
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    border-radius: 0 !important;
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--keyboard-inset));
+  }
+  .orion-event-dialog {
+    transform: none;
   }
 }

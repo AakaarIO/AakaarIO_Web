@@ -19,7 +19,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body className="font-sans antialiased">
-        <main className="orion-space flex min-h-screen items-center justify-center p-4 text-foreground">
+        <main className="orion-space flex min-h-dvh items-center justify-center p-4 text-foreground">
           <div role="alert" className="orion-panel w-full max-w-md p-5 text-center">
             <h1 className="text-xl font-semibold">Something went wrong</h1>
             <p className="mt-2 text-sm text-muted-foreground">

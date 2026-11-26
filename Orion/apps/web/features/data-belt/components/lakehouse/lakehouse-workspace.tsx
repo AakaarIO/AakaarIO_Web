@@ -29,6 +29,7 @@ import { dataBeltHref } from "../../constants/sections";
 import { BeltPageFrame } from "../belt-page-frame";
 import { LineageFlow } from "../lineage-flow";
 import { Centered } from "../shell";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 const keys = { list: ["data-belt", "lakehouse"] as const, one: (id: string) => ["data-belt", "lakehouse", id] as const };
 const field = "orion-glass-control rounded-md px-2 py-1.5 text-xs text-foreground outline-none";
@@ -358,7 +359,7 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
     onError: (e: Error) => toast.error("Optimize failed", { description: e.message }),
   });
   if (detail.isPending) return <SkeletonCard className="min-h-[300px] flex-1" lines={6} />;
-  if (detail.isError) return <Centered icon={AlertTriangle} title="Could not load this table" body={detail.error.message} />;
+  if (detail.isError) return <Centered icon={AlertTriangle} title="Could not load this table" body={friendlyError(detail.error)} />;
   const t = detail.data;
   const tabs = TABS.filter((x) => (x.id === "promote" ? NEXT[t.layer] !== null : x.id === "ingest" ? t.layer === "bronze" : true));
   return (
@@ -452,7 +453,7 @@ export function LakehouseWorkspace() {
     >
       {creating ? <NewTableForm onDone={(id) => { setCreating(false); if (id) { qc.invalidateQueries({ queryKey: keys.list }); pick(id); } }} /> : null}
       {list.isPending ? <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
-        : list.isError ? <Centered icon={AlertTriangle} title="Could not load the lakehouse" body={list.error.message} />
+        : list.isError ? <Centered icon={AlertTriangle} title="Could not load the lakehouse" body={friendlyError(list.error)} />
           : list.data.length === 0 && !creating ? (
             <Centered icon={Boxes} title="No lakehouse tables yet" body="Create a bronze table from a registered schema, ingest a batch, then promote it to silver and gold."
               action={<div className="flex gap-2">

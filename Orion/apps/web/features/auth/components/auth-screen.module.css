@@ -31,19 +31,19 @@
 }
 .brand img { width: 200px; height: auto; }
 .brand div { padding-left: 66px; margin-top: -4px; }
-.brand strong { display: block; font-size: 16px; letter-spacing: -0.01em; }
-.brand span { display: block; font-size: 12px; color: #a1a1aa; }
+.brand strong { display: block; font-size: 1rem; letter-spacing: -0.01em; }
+.brand span { display: block; font-size: 0.75rem; color: #a1a1aa; }
 
 .header h1 {
   margin: 0 0 8px;
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .header p {
   margin: 0 0 24px;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.55;
   color: #a1a1aa;
   text-wrap: pretty;
@@ -56,9 +56,9 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 44px;
+  min-height: 2.75rem;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -82,7 +82,7 @@
 
 .hint {
   margin: 12px 0 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #a1a1aa;
   text-align: center;
 }
@@ -102,7 +102,7 @@
   border-top: 1px solid rgba(255, 255, 255, 0.075);
   background: none;
   color: #70707a;
-  font-size: 12px;
+  font-size: 0.75rem;
   cursor: pointer;
 }
 .adminToggle svg { width: 14px; height: 14px; transition: transform 150ms ease; }
@@ -113,12 +113,12 @@
   gap: 12px;
   margin-top: 14px;
 }
-.form label { display: grid; gap: 6px; font-size: 12px; color: #a1a1aa; }
+.form label { display: grid; gap: 6px; font-size: 0.75rem; color: #a1a1aa; }
 .input {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  min-height: 2.5rem;
   padding: 0 12px;
   border-radius: 12px;
   background: #08080a;
@@ -133,20 +133,20 @@
   border: 0;
   outline: none;
   color: #e6e6ea;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .error {
   margin: 0;
   padding: 8px 10px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #ff8a8f;
   background: rgba(255, 99, 105, 0.08);
   border: 1px solid rgba(255, 99, 105, 0.25);
 }
 
-.footer { margin: 0; font-size: 13px; }
+.footer { margin: 0; font-size: 0.8125rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .primary, .secondary, .adminToggle svg { transition: none; }

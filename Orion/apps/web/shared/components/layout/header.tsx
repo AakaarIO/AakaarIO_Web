@@ -21,11 +21,12 @@ export function Header() {
     useAppStore();
 
   return (
-    <div className="orion-floating-controls pointer-events-none absolute inset-x-3 top-2 z-30 flex h-[52px] items-center gap-3 sm:inset-x-4">
+    <div className="orion-floating-controls pointer-events-none absolute inset-x-3 top-2 z-30 flex min-h-[3.25rem] items-center gap-3 sm:inset-x-4">
       <button
         type="button"
         onClick={toggleSidebar}
         aria-label="Open navigation"
+        aria-controls="orion-sidebar"
         className="pointer-events-auto grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-background/40 text-foreground backdrop-blur-sm transition hover:bg-foreground/[0.09] lg:hidden"
       >
         <Menu className="h-4 w-4" />

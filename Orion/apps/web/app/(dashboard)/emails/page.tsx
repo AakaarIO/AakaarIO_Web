@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn, getInitials, formatRelativeTime } from "@/shared/lib/utils";
 import { undoToast } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 type Folder = "Inbox" | "Sent" | "Drafts" | "Archive" | "Trash";
 
@@ -289,10 +290,9 @@ export default function EmailsPage() {
           <Card>
             <CardContent className="divide-y divide-border p-0">
               {filteredEmails.length === 0 ? (
-                <div className="flex h-64 flex-col items-center justify-center text-center">
-                  <MailOpen className="h-10 w-10 text-muted-foreground/30" />
-                  <p className="mt-3 text-sm text-muted-foreground">No emails in {activeFolder}</p>
-                </div>
+                <EmptyState variant="inline" icon={MailOpen} title={searchQuery ? "No emails match your search" : `No emails in ${activeFolder}`}
+                  description={searchQuery ? "Try other words, or clear the search." : "When mail lands here you'll see it in this list."}
+                  action={searchQuery ? { label: "Clear search", onClick: () => setSearchQuery("") } : { label: "Write an email", onClick: () => setComposeOpen(true) }} />
               ) : (
                 filteredEmails.map((email) => (
                   <button

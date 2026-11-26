@@ -6,6 +6,7 @@ import { Button } from "@/shared/components/ui/button";
 import { Badge } from "@/shared/components/ui/badge";
 import { AlertCircle, AlertTriangle, Bell, CheckCircle, Info, MailCheck } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 const notifications = [
   { id: "1", title: "Task completed", message: "Design review has been marked as done", type: "success", read: false, time: "5m ago" },
@@ -57,6 +58,11 @@ export default function NotificationsPage() {
             <CardDescription>Mock notification center for Phase 1.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
+            {notifications.length === 0 ? (
+              <EmptyState variant="inline" icon={Bell} title="You're all caught up"
+                description="Updates about your tasks, email, calendar and workspace will show up here."
+                action={{ label: "Open tasks", href: "/tasks" }} />
+            ) : null}
             {notifications.map((item) => {
               const Icon = iconMap[item.type as keyof typeof iconMap];
               const isRead = readIds.has(item.id);

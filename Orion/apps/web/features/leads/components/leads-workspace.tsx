@@ -37,6 +37,11 @@ import type {
 import { useAuthStore } from "@/store/auth-store";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
+import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useAutosave } from "@/shared/hooks/use-autosave";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { email, maxLength, required, rules } from "@/shared/lib/validators";
 
 const PAGE_SIZE = 8;
 
@@ -87,7 +92,19 @@ function scoreMeta(score: number) {
   return { label: "Low", className: "bg-destructive/10 text-destructive" };
 }
 
-function LeadDialog({ lead, onClose, onSave }: { lead: Lead | null; onClose: () => void; onSave: (draft: LeadDraft) => void }) {
+const LEAD_RULES = {
+  name: rules(required("the lead's name"), maxLength(120, "The name")),
+  email: rules(required("an email address"), email),
+  company: rules(required("the company name"), maxLength(120, "The company name")),
+};
+
+const trimLead = (draft: LeadDraft): LeadDraft => ({ ...draft, name: draft.name.trim(), email: draft.email.trim(), company: draft.company.trim() });
+
+function LeadDialog({ lead, onClose, onSave, onAutosave }: {
+  lead: Lead | null; onClose: () => void; onSave: (draft: LeadDraft) => void;
+  /** Editing an existing lead: changes save by themselves. */
+  onAutosave?: (draft: LeadDraft) => Promise<unknown>;
+}) {
   const [draft, setDraft] = useState<LeadDraft>(() => ({
     name: lead?.name ?? "",
     email: lead?.email ?? "",
@@ -105,23 +122,25 @@ function LeadDialog({ lead, onClose, onSave }: { lead: Lead | null; onClose: () 
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
+  const v = useFormValidation(draft, LEAD_RULES, "lead");
+  const autosave = useAutosave({
+    value: draft,
+    enabled: Boolean(onAutosave) && v.isValid,
+    save: (value) => onAutosave?.(trimLead(value)) ?? Promise.resolve(),
+    toastOnError: false,
+  });
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.company.trim()) {
-      toast.error("Name and company are required");
-      return;
-    }
-    if (!/^\S+@\S+\.\S+$/.test(draft.email.trim())) {
-      toast.error("Enter a valid email address");
-      return;
-    }
-    onSave({ ...draft, name: draft.name.trim(), email: draft.email.trim(), company: draft.company.trim() });
+    if (!v.validateAll()) return;
+    if (onAutosave) onClose();
+    else onSave(trimLead(draft));
   }
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="lead-dialog-title">
       <button type="button" aria-label="Close lead dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <form onSubmit={submit} className="neon-panel relative z-10 w-full max-w-xl rounded-2xl p-5 shadow-floating">
+      <form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-xl rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-4">
           <div>
             <h2 id="lead-dialog-title" className="text-base font-semibold text-foreground">{lead ? "Edit lead" : "Add new lead"}</h2>
@@ -134,13 +153,16 @@ function LeadDialog({ lead, onClose, onSave }: { lead: Lead | null; onClose: () 
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-muted-foreground">Full name
-            <input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" placeholder="Jane Smith" />
+            <input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} {...v.field("name")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" placeholder="Jane Smith" />
+            <FieldError id={v.errorId("name")} message={v.error("name")} />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Work email
-            <input type="email" value={draft.email} onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" placeholder="jane@company.com" />
+            <input type="email" value={draft.email} onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))} {...v.field("email")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" placeholder="jane@company.com" />
+            <FieldError id={v.errorId("email")} message={v.error("email")} />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Company
-            <input value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" placeholder="Apple" />
+            <input value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} {...v.field("company")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" placeholder="Apple" />
+            <FieldError id={v.errorId("company")} message={v.error("company")} />
           </label>
           <label className="text-xs font-medium text-muted-foreground">Source
             <select value={draft.source} onChange={(event) => setDraft((current) => ({ ...current, source: event.target.value as LeadSource }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50">
@@ -157,10 +179,17 @@ function LeadDialog({ lead, onClose, onSave }: { lead: Lead | null; onClose: () 
           </label>
         </div>
 
-        <footer className="mt-6 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground transition hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button>
-          <button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110">{lead ? "Save changes" : "Create lead"}</button>
-        </footer>
+        {onAutosave ? (
+          <footer className="mt-6 flex items-center justify-between gap-2">
+            <AutosaveIndicator status={v.isValid ? autosave.status : "idle"} />
+            <button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110">Done</button>
+          </footer>
+        ) : (
+          <footer className="mt-6 flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground transition hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button>
+            <button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110">Create lead</button>
+          </footer>
+        )}
       </form>
     </div>
   );
@@ -301,6 +330,19 @@ export function LeadsWorkspace() {
     setEditingLead(undefined);
   }
 
+  /** Quiet save from the edit dialog; a failure rolls back with the mutation's own toast. */
+  function autosaveLead(id: string, draft: LeadDraft) {
+    return mutations.update.mutateAsync({
+      id,
+      ...splitName(draft.name),
+      email: draft.email || null,
+      company_name: draft.company || null,
+      score: draft.score,
+      source: draft.source === "AakaarIO" ? "aakaario" : draft.source,
+      status: leadStatusToApi(draft.status),
+    });
+  }
+
   function deleteLeads(ids: string[]) {
     setRowMenuId(null);
     setDetailLead(null);
@@ -390,7 +432,7 @@ export function LeadsWorkspace() {
         />
       </section>
 
-      {editingLead !== undefined ? <LeadDialog lead={editingLead} onClose={() => setEditingLead(undefined)} onSave={saveLead} /> : null}
+      {editingLead !== undefined ? <LeadDialog lead={editingLead} onClose={() => setEditingLead(undefined)} onSave={saveLead} onAutosave={editingLead ? (draft) => autosaveLead(editingLead.id, draft) : undefined} /> : null}
       {detailLead ? <LeadDetails lead={detailLead} onClose={() => setDetailLead(null)} onEdit={() => { setEditingLead(detailLead); setDetailLead(null); }} /> : null}
     </div>
   );

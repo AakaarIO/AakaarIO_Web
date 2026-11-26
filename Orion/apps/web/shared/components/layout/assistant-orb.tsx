@@ -192,7 +192,7 @@ export function AssistantOrb() {
           ref={panelRef}
           role="dialog"
           aria-label="Nova assistant"
-          className="neon-panel fixed bottom-24 right-5 z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating"
+          className="neon-panel fixed bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 max-h-[calc(100dvh-8rem-var(--keyboard-inset))] overflow-y-auto z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating"
         >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -294,7 +294,7 @@ export function AssistantOrb() {
         aria-expanded={open}
         title="Nova assistant (Ctrl+J)"
         className={cn(
-          "fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full border border-primary/40 bg-background/80 shadow-floating backdrop-blur-xl transition hover:scale-105 active:scale-95",
+          "fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 z-50 grid h-14 w-14 place-items-center rounded-full border border-primary/40 bg-background/80 shadow-floating backdrop-blur-xl transition hover:scale-105 active:scale-95",
           open && "ring-2 ring-primary/60",
         )}
       >
