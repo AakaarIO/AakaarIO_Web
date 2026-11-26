@@ -90,7 +90,7 @@ export function RandomAnimatedButton({ onClick }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: "0.875rem",
+            fontSize: "calc(0.875rem / var(--landing-zoom, 1))",
             position: 'relative',
             background: 'var(--c-main)',
             color: '#fff'

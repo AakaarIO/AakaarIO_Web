@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Reveal } from '../ui/Reveal';
 import TrustedLogos from './TrustedLogos';
+import ProductPreview from './ProductPreview';
 import RequestHandoff, { requestChips } from '@/app/prompt-entry/_components/RequestHandoff';
 import { featuresFor, guessProductType } from '@/app/prompt-entry/_components/blueprint';
 
@@ -11,8 +12,6 @@ import { featuresFor, guessProductType } from '@/app/prompt-entry/_components/bl
 // whole class of problems the flat-plate approach had — nav collisions,
 // letterbox gutters, and type that scaled with the artwork instead of with
 // the reader.
-const BG = '/assets/hero-space-bg.jpg';
-const DASHBOARD = '/assets/dashboard-preview.webp';
 
 const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,7 +65,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
 
   const iconBtn = (label, path) => (
     <button type="button" className="prompt-v2-icon-btn" title={label} aria-label={label}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">{path}</svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">{path}</svg>
     </button>
   );
 
@@ -83,54 +82,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
         paddingBottom: 0,
       }}
     >
-      {/* Earth plate. Sized to the full section WIDTH rather than cover,
-          which does two things: the whole frame stays visible (cover was
-          cropping ~24% of the width and losing the moon), and the horizon
-          rises from 60% of the section to ~42%, so the logo row sits on the
-          earth below it instead of floating above it in empty space — the
-          arrangement in the reference. The section runs taller than the
-          image, and the overlay below fades that remainder into the page. */}
-      <div
-        className="hero-bg-plate"
-        style={{
-          position: 'absolute',
-          // Lifted by a width-scaled amount. The plate's height tracks
-          // viewport WIDTH (it's sized to full width at 3:2) while the
-          // content stack is clamp-limited and nearly constant, so a fixed
-          // percentage would let the horizon sink below the logo row on wide
-          // screens. At 20vw the horizon clears the logo row by 10-150px
-          // across 1280-2560, including after the content was raised.
-          top: isMobile ? 0 : 'calc(120px - calc(20 * var(--zvw)))',
-          left: 0,
-          right: 0,
-          // Box matches the plate's own aspect, so the mask below fades
-          // exactly at the image's lower edge rather than mid-artwork.
-          height: isMobile ? '100%' : 'calc(calc(100 * var(--zvw)) / 1.5)',
-          backgroundImage: `url(${BG})`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center top',
-          backgroundRepeat: 'no-repeat',
-          // Dissolve the bottom edge so the earth falls into shadow instead
-          // of stopping on a hard horizontal line.
-          maskImage: isMobile ? 'none' : 'linear-gradient(180deg, #000 84%, transparent 100%)',
-          WebkitMaskImage: isMobile ? 'none' : 'linear-gradient(180deg, #000 84%, transparent 100%)',
-          zIndex: 0,
-        }}
-      />
-      {/* Legibility: darken the top so the nav and headline hold contrast,
-          dissolve the bottom into the page colour. The sunrise band through
-          the middle is deliberately left alone. */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'transparent',
-          pointerEvents: 'none',
-          zIndex: 1,
-        }}
-      />
-
+      {/* Plain dark background: no photo, glow or decoration behind the prompt. */}
       <div
         className="hero-entrance"
         style={{
@@ -161,7 +113,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
             }}
           >
             Skip the build queue.<br />
-            <span className="hero-title-gradient">Ship it live.</span>
+            <span style={{ color: 'var(--c-main)' }}>Ship it live.</span>
           </h1>
         </Reveal>
 
@@ -192,7 +144,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
               placeholder="Describe what you want to build..."
               readOnly={!!chips}
               aria-label="Describe what you want to build"
-              style={{ fontSize: isMobile ? 13.5 : 'clamp(12.5px, min(calc(0.95 * var(--zvw)), calc(1.7 * var(--zvh))), 15px)', height: isMobile ? 38 : 'min(26px, calc(3.9 * var(--zvh)))' }}
+              style={{ fontSize: isMobile ? '1rem' : 'calc(1rem / var(--landing-zoom, 1))', lineHeight: 1.5, minHeight: isMobile ? 48 : 'calc(28px / var(--landing-zoom, 1))', height: 'auto' }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -225,7 +177,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
                 type="button"
                 className="prompt-v2-cta"
                 onClick={submit}
-                style={{ padding: isMobile ? '10px 15px' : 'min(10px, calc(1.6 * var(--zvh))) min(18px, calc(1.4 * var(--zvw)))', fontSize: isMobile ? 12.5 : 'clamp(11.5px, min(calc(0.85 * var(--zvw)), calc(1.5 * var(--zvh))), 13.5px)' }}
+                style={{ padding: isMobile ? '0 18px' : '0 calc(18px / var(--landing-zoom, 1))', minHeight: isMobile ? 44 : 'calc(42px / var(--landing-zoom, 1))', fontSize: isMobile ? '0.9375rem' : 'calc(0.9375rem / var(--landing-zoom, 1))' }}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                   <path d="M10 3l1.8 5.4L17 10l-5.2 1.6L10 17l-1.8-5.4L3 10l5.2-1.6L10 3z" />
@@ -242,51 +194,15 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           </div>
         </Reveal>
 
-        {/* Trusted by */}
+        {/* Works with: real integrations, not customer logos */}
         <Reveal delay={0.2} style={{ width: '100%', marginTop: isMobile ? 26 : 'clamp(14px, min(calc(1.8 * var(--zvw)), calc(3 * var(--zvh))), 42px)' }}>
           <TrustedLogos isMobile={isMobile} />
         </Reveal>
 
       </div>
 
-      {/* Dashboard preview — the supplied asset, kept transparent (PNG →
-          WebP, 1199 KB → 157 KB) so its orange glow bleeds into the artwork
-          rather than sitting on a visible box. Sits outside the padded
-          content column so it can run to ~94% of the viewport, matching the
-          reference's ~85%+ span. Capped at the asset's native 1974px so it
-          never upscales into softness. */}
-      <Reveal
-        delay={0.27}
-        style={{
-          position: 'relative',
-          zIndex: 2,
-          width: '100%',
-          marginTop: isMobile ? 2 : 'max(-46px, -3.4dvh)',
-          // The fade ends at 90.5% of the image, so everything below that is
-          // already fully transparent and safe to trim: 0.095 x (94vw/2.477)
-          // = 3.6vw. Unlike the earlier attempt, the clip line sits at zero
-          // opacity rather than 91%, so there's nothing to cut through.
-          marginBottom: isMobile ? -14 : '-3.6vw',
-        }}
-      >
-        <img
-          className="hero-focus-fade brand-tinted"
-          src={DASHBOARD}
-          alt="The AakaarIO workspace: describe your app, AI designs and builds it, review and customise, then deploy."
-          style={{
-            display: 'block',
-            width: isMobile ? '100%' : 'min(1974px, calc(98 * var(--zvw)), calc(235 * var(--zvh)))',
-            maxWidth: isMobile ? '100%' : 'none',
-            height: 'auto',
-            margin: '0 auto',
-            paddingLeft: isMobile ? 16 : 0,
-            paddingRight: isMobile ? 16 : 0,
-            boxSizing: 'border-box',
-            maskImage: 'linear-gradient(180deg, #000 0%, #000 84%, rgba(0,0,0,0.5) 87.5%, transparent 90.5%)',
-            WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 84%, rgba(0,0,0,0.5) 87.5%, transparent 90.5%)',
-          }}
-        />
-      </Reveal>
+      {/* Product window, drawn as real UI (no baked-in glow image). */}
+      <ProductPreview isMobile={isMobile} />
     </section>
   );
 };

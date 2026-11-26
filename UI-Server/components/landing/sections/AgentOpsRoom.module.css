@@ -23,10 +23,10 @@
   padding: 6px 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: calc(0.75rem / var(--landing-zoom, 1));
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  letter-spacing: normal;
+  text-transform: none;
   color: rgba(255, 255, 255, 0.55);
 }
 .eyebrow i {

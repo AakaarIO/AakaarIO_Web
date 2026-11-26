@@ -66,7 +66,7 @@ export function AnimatedBars() {
 						transform: animated ? 'scaleY(1)' : 'scaleY(0)',
 						transition: animated ? `transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) ${i * 0.05}s, filter 0.3s ease` : 'none',
 					}}
-					onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.5) drop-shadow(0 0 16px rgba(var(--c-main-rgb),0.6))'; }}
+					onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.15)'; }}
 					onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; }}
 				/>
 			))}
@@ -111,7 +111,7 @@ export function AnimatedCircle({ score, label, color, delay = 0, valueSize = 22,
 						style={{
 							strokeDashoffset: circumference - (animatedScore / 100) * circumference,
 							transition: animatedScore === 0 ? 'none' : 'stroke-dashoffset 1.5s cubic-bezier(0.22, 1, 0.36, 1)',
-							filter: `drop-shadow(0 0 ${isHovered ? '8px' : '4px'} ${color}66)`,
+							filter: "none",
 						}}
 					/>
 				</svg>

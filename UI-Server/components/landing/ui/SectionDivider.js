@@ -14,8 +14,8 @@ export function SectionDivider({ type = 'valley', glow = false }) {
                     position: 'absolute',
                     inset: 0,
                     background: isValley
-                        ? 'radial-gradient(ellipse 60% 50% at 50% 0%, rgba(255, 100, 0, 0.2) 0%, rgba(255, 60, 0, 0.05) 40%, transparent 70%)'
-                        : 'radial-gradient(ellipse 60% 50% at 50% 100%, rgba(255, 100, 0, 0.2) 0%, rgba(255, 60, 0, 0.05) 40%, transparent 70%)',
+                        ? 'transparent'
+                        : 'transparent',
                     pointerEvents: 'none',
                     zIndex: 1
                 }} />
@@ -39,7 +39,7 @@ export function SectionDivider({ type = 'valley', glow = false }) {
                                 fill="none"
                                 stroke="url(#glowBase)"
                                 strokeWidth="6"
-                                style={{ filter: 'drop-shadow(0px 12px 24px rgba(255, 80, 0, 0.9)) drop-shadow(0px 24px 48px rgba(255, 120, 0, 0.6))' }}
+                                style={{ filter: "none" }}
                             />
                         )}
                         <path d="M0,0 Q720,100 1440,0 Z" fill="#09090b" />
@@ -54,7 +54,7 @@ export function SectionDivider({ type = 'valley', glow = false }) {
                                 fill="none"
                                 stroke="url(#glowBase)"
                                 strokeWidth="6"
-                                style={{ filter: 'drop-shadow(0px -12px 24px rgba(255, 80, 0, 0.9)) drop-shadow(0px -24px 48px rgba(255, 120, 0, 0.6))' }}
+                                style={{ filter: "none" }}
                             />
                         )}
                         <path d="M0,100 Q720,0 1440,100 Z" fill="#09090b" />

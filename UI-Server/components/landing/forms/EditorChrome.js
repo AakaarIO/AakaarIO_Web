@@ -18,12 +18,12 @@ export function EditorTitleBar({ navRight, publishLabel = 'Publish' }) {
         <div style={{ width: 9, height: 9, borderRadius: '50%', background: '#27C93F' }} />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, minWidth: 0 }}>
-        <span style={{ color: 'var(--c-main)', fontWeight: 800, fontSize: "0.875rem", flexShrink: 0 }}>A</span>
-        <span style={{ fontSize: "0.75rem", fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Aakaar Studio</span>
+        <span style={{ color: 'var(--c-main)', fontWeight: 800, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", flexShrink: 0 }}>A</span>
+        <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Aakaar Studio</span>
       </div>
       <div style={{ flex: 1, minWidth: 4 }} />
       {navRight}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: "0.75rem", color: 'rgba(255,255,255,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }}>
         <span>Home</span>
         <span>Contact</span>
       </div>
@@ -37,7 +37,7 @@ export function EditorTitleBar({ navRight, publishLabel = 'Publish' }) {
       <button type="button" tabIndex={-1} aria-label="Preview" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, borderRadius: 6, color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.05)', border: 'none', cursor: 'default', flexShrink: 0 }}>
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
       </button>
-      <button type="button" tabIndex={-1} style={{ padding: '5px 10px', borderRadius: 6, fontSize: "0.75rem", fontWeight: 600, color: '#fff', background: 'var(--c-main)', border: 'none', flexShrink: 0, cursor: 'default', whiteSpace: 'nowrap' }}>{publishLabel}</button>
+      <button type="button" tabIndex={-1} style={{ padding: '5px 10px', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff', background: 'var(--c-main)', border: 'none', flexShrink: 0, cursor: 'default', whiteSpace: 'nowrap' }}>{publishLabel}</button>
     </div>
   );
 }
@@ -53,13 +53,13 @@ export function EditorSidebar({ items, active, onSelect, enabled }) {
             onClick={() => enabled && onSelect(item.key)}
             style={{
               display: 'flex', alignItems: 'center', gap: 6, padding: '6px 7px', borderRadius: 7,
-              fontSize: "0.75rem", fontWeight: 500, cursor: enabled ? 'pointer' : 'default',
+              fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, cursor: enabled ? 'pointer' : 'default',
               color: isActive ? 'var(--c-main)' : 'rgba(255,255,255,0.45)',
               background: isActive ? 'rgba(var(--c-main-rgb),0.13)' : 'transparent',
               transition: 'all 0.25s ease',
             }}
           >
-            <span style={{ fontSize: "0.75rem", width: 11, textAlign: 'center', opacity: isActive ? 1 : 0.65, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>{item.icon}</span>
+            <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", width: 11, textAlign: 'center', opacity: isActive ? 1 : 0.65, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>{item.icon}</span>
             {item.label}
           </div>
         );
@@ -71,7 +71,7 @@ export function EditorSidebar({ items, active, onSelect, enabled }) {
 export function Panel({ title, children }) {
   return (
     <div style={{ width: 118, flexShrink: 0, borderLeft: '1px solid rgba(255,255,255,0.06)', background: '#0d0d10', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 11, overflowY: 'auto' }}>
-      <div style={{ fontSize: "0.75rem", fontWeight: 600, color: '#fff' }}>{title}</div>
+      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff' }}>{title}</div>
       {children}
     </div>
   );
@@ -80,7 +80,7 @@ export function Panel({ title, children }) {
 export function Field({ label, children }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <label style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.4)', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase' }}>{label}</label>
+      <label style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>{label}</label>
       {children}
     </div>
   );
@@ -92,7 +92,7 @@ export function MiniSelect({ value, onChange, options, disabled }) {
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
-      style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#fff', fontSize: "0.75rem", padding: '5px 6px', outline: 'none', cursor: disabled ? 'default' : 'pointer' }}
+      style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#fff', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", padding: '5px 6px', outline: 'none', cursor: disabled ? 'default' : 'pointer' }}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value} style={{ background: '#18181c' }}>{o.label}</option>

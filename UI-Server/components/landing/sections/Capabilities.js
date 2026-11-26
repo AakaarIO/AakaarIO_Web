@@ -103,12 +103,12 @@ const Capabilities = ({ isMobile }) => {
         <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 34 : 48, padding: isMobile ? '0 16px' : '0 24px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(0,0,0,0.1)', borderRadius: 999, padding: '6px 16px', marginBottom: 22 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
-            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(0,0,0,0.5)' }}>Under the hood</span>
+            <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'rgba(0,0,0,0.5)' }}>Under the hood</span>
           </div>
           <h2 style={{ fontSize: isMobile ? 'clamp(30px,calc(8 * var(--zvw)),38px)' : 'clamp(42px,calc(4.6 * var(--zvw)),56px)', fontWeight: 800, letterSpacing: '-0.035em', color: '#121212', margin: '0 0 16px' }}>
             One platform. <span style={{ color: 'var(--c-main)' }}>Zero headaches.</span>
           </h2>
-          <p style={{ color: 'rgba(0,0,0,0.55)', fontSize: isMobile ? 14 : 16, lineHeight: 1.55, maxWidth: 620, margin: '0 auto' }}>
+          <p style={{ color: 'rgba(0,0,0,0.55)', fontSize: isMobile ? "calc(0.875rem / var(--landing-zoom, 1))" : 16, lineHeight: 1.55, maxWidth: 620, margin: '0 auto' }}>
             We built Aakaario so you don&apos;t have to hire expensive developers or pay for multiple monthly subscriptions.
           </p>
         </Reveal>
@@ -170,7 +170,7 @@ const Capabilities = ({ isMobile }) => {
                       transform: isTarget ? 'translateY(-6px) scale(1.055)' : 'translateY(0) scale(1)',
                       transformOrigin: 'center top',
                       opacity: isDimmed ? 0.55 : 1,
-                      filter: isDimmed ? 'blur(2px)' : 'blur(0px)',
+                      filter: 'none',
                       zIndex: isTarget ? 20 : 1,
                       background: '#fff', border: '1px solid rgba(0,0,0,0.07)', borderRadius: 18,
                       padding: isMobile ? '22px 20px' : '26px 24px', boxSizing: 'border-box',
@@ -186,11 +186,11 @@ const Capabilities = ({ isMobile }) => {
                       <div style={{ width: 42, height: 42, borderRadius: 12, background: 'rgba(var(--c-main-rgb), 0.10)', border: '1px solid rgba(var(--c-main-rgb), 0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <img loading="lazy" decoding="async" src={CARD_ICONS[cap.icon] || CARD_ICONS.Lightning} alt="" aria-hidden="true" style={{ width: 22, height: 22, objectFit: 'contain', display: 'block' }} />
                       </div>
-                      <span style={{ fontSize: "0.8125rem", fontWeight: 500, color: 'rgba(0,0,0,0.3)', fontVariantNumeric: 'tabular-nums' }}>{String(originalIdx + 1).padStart(2, '0')}</span>
+                      <span style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 500, color: 'rgba(0,0,0,0.3)', fontVariantNumeric: 'tabular-nums' }}>{String(originalIdx + 1).padStart(2, '0')}</span>
                     </div>
 
                     <h3 style={{ fontSize: isMobile ? 19 : 21, fontWeight: 700, color: '#121212', letterSpacing: '-0.02em', lineHeight: 1.2, margin: '18px 0 8px' }}>{cap.title}</h3>
-                    <p style={{ fontSize: "0.84375rem", lineHeight: 1.5, color: 'rgba(0,0,0,0.52)', margin: 0 }}>{cap.desc}</p>
+                    <p style={{ fontSize: "calc(0.84375rem / var(--landing-zoom, 1))", lineHeight: 1.5, color: 'rgba(0,0,0,0.52)', margin: 0 }}>{cap.desc}</p>
 
                     <div style={{
                       opacity: isTarget ? 1 : 0, marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(0,0,0,0.06)',
@@ -198,13 +198,13 @@ const Capabilities = ({ isMobile }) => {
                     }}>
                       <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {bullets.map((b) => (
-                          <li key={b} style={{ display: 'flex', alignItems: 'flex-start', gap: 7, fontSize: "0.78125rem", color: 'rgba(0,0,0,0.6)', lineHeight: 1.4 }}>
+                          <li key={b} style={{ display: 'flex', alignItems: 'flex-start', gap: 7, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", color: 'rgba(0,0,0,0.6)', lineHeight: 1.4 }}>
                             <span style={{ width: 4, height: 4, borderRadius: '50%', background: 'var(--c-main)', marginTop: 6, flexShrink: 0 }} />
                             {b}
                           </li>
                         ))}
                       </ul>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: "0.78125rem", fontWeight: 600, color: 'var(--c-main)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'var(--c-main)' }}>
                         Learn more
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                       </span>

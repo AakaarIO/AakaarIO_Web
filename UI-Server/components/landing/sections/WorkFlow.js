@@ -183,7 +183,7 @@ export default function GenerationWorkflow() {
         <div style={{ textAlign: "center", marginBottom: "clamp(36px, calc(4.5 * var(--zvw)), 56px)" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "9px 20px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
             <span className="wf-pulse-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />
-            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
+            <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
           </div>
           <h2 style={{ fontSize: "clamp(32px, calc(4.2 * var(--zvw)), 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
             Generation <span style={{ color: ORANGE }}>Workflow.</span>
@@ -241,7 +241,7 @@ export default function GenerationWorkflow() {
             </div>
             <div style={{ textAlign: "center", marginTop: -21, marginBottom: "clamp(36px, calc(4 * var(--zvw)), 48px)" }}>
               <MaintainPill glowing={looping} />
-              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8125rem", margin: "10px 0 0", fontFamily: UI }}>
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", margin: "10px 0 0", fontFamily: UI }}>
                 AI agents monitor, fix issues and optimize performance.
               </p>
             </div>
@@ -261,7 +261,7 @@ export default function GenerationWorkflow() {
             </div>
             <div style={{ textAlign: "center", marginBottom: 36 }}>
               <MaintainPill glowing={looping} />
-              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8125rem", margin: "10px 0 0", fontFamily: UI }}>
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", margin: "10px 0 0", fontFamily: UI }}>
                 AI agents monitor, fix issues and optimize performance.
               </p>
             </div>
@@ -287,8 +287,8 @@ export default function GenerationWorkflow() {
                     <Icon size={22} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: "0.9375rem", fontWeight: 600, color: "#fff", marginBottom: 4, fontFamily: UI }}>{f.title}</div>
-                    <div style={{ fontSize: "0.78125rem", color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{f.desc}</div>
+                    <div style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 600, color: "#fff", marginBottom: 4, fontFamily: UI }}>{f.title}</div>
+                    <div style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{f.desc}</div>
                   </div>
                 </div>
               );
@@ -312,7 +312,7 @@ export default function GenerationWorkflow() {
               <React.Fragment key={g.label}>
                 {stackRow && <VDivider />}
                 <div style={{ flexShrink: 0 }}>
-                  <div style={{ fontSize: "0.78125rem", fontWeight: 500, color: "rgba(255,255,255,0.75)", marginBottom: 10, fontFamily: UI }}>{g.label}</div>
+                  <div style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontWeight: 500, color: "rgba(255,255,255,0.75)", marginBottom: 10, fontFamily: UI }}>{g.label}</div>
                   <div style={{ display: "flex", gap: 8 }}>
                     {g.items.map((Logo, i) => (
                       <div key={i} className="wf-stack-icon" style={{ width: 42, height: 42, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: "#17181c", border: "1px solid rgba(255,255,255,0.09)" }}>
@@ -324,7 +324,7 @@ export default function GenerationWorkflow() {
               </React.Fragment>
             ))}
             {stackRow && <VDivider />}
-            <div style={{ fontSize: "0.8125rem", color: "rgba(255,255,255,0.6)", fontFamily: UI, flexShrink: 0, alignSelf: stackRow ? "center" : "end" }}>and 100+ more</div>
+            <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", color: "rgba(255,255,255,0.6)", fontFamily: UI, flexShrink: 0, alignSelf: stackRow ? "center" : "end" }}>and 100+ more</div>
           </div>
         </div>
       </div>
@@ -386,7 +386,7 @@ function MaintainPill({ glowing }) {
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={ORANGE} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={glowing ? "wf-spin" : undefined} aria-hidden="true">
         <path d="M20 12a8 8 0 11-2.34-5.66M20 4v4.5h-4.5" />
       </svg>
-      <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "#fff", fontFamily: UI }}>Maintain &amp; Improve</span>
+      <span style={{ fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, color: "#fff", fontFamily: UI }}>Maintain &amp; Improve</span>
     </div>
   );
 }
@@ -415,7 +415,7 @@ function StepCard({ step, state }) {
       }}
     >
       {/* Step number punched into the top border */}
-      <span style={{ position: "absolute", top: -9, left: 14, fontSize: "0.75rem", fontWeight: 500, lineHeight: "18px", color: lit || state === "done" ? ORANGE : "rgba(255,255,255,0.85)", background: BG, padding: "0 6px", fontFamily: UI, transition: "color 0.4s ease" }}>{step.n}</span>
+      <span style={{ position: "absolute", top: -9, left: 14, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, lineHeight: "18px", color: lit || state === "done" ? ORANGE : "rgba(255,255,255,0.85)", background: BG, padding: "0 6px", fontFamily: UI, transition: "color 0.4s ease" }}>{step.n}</span>
       <span
         style={{
           ...tileStyle,
@@ -423,7 +423,7 @@ function StepCard({ step, state }) {
           ...(lit && {
             background: "rgba(var(--c-main-rgb), 0.3)",
             border: "1px solid rgba(255,138,51,0.5)",
-            boxShadow: isActive ? "0 0 18px rgba(var(--c-main-rgb), 0.45)" : tileStyle.boxShadow,
+            boxShadow: tileStyle.boxShadow,
           }),
           color: lit || step.accent || state === "done" ? ORANGE : "#fff",
         }}

@@ -268,7 +268,7 @@ export default function BrandGenerator({ isMobile }) {
         <Reveal style={{ textAlign: "center", marginBottom: isMobile ? 32 : 40 }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 14, marginBottom: 14 }}>
             <span style={{ width: 36, height: 1, background: "rgba(0,0,0,0.25)" }} />
-            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.2em", color: "rgba(0,0,0,0.5)" }}>BRAND IDENTITY</span>
+            <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: "rgba(0,0,0,0.5)" }}>BRAND IDENTITY</span>
             <span style={{ width: 36, height: 1, background: "rgba(0,0,0,0.25)" }} />
           </div>
           <SplitReveal
@@ -277,7 +277,7 @@ export default function BrandGenerator({ isMobile }) {
             style={{ fontSize: isMobile ? "clamp(32px,calc(8.5 * var(--zvw)),44px)" : "clamp(40px,calc(4.6 * var(--zvw)),58px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#0B0B0D", justifyContent: "center", margin: "0 0 14px", fontFamily: UI }}
             delay={0.05}
           />
-          <p style={{ fontSize: isMobile ? 14.5 : 16, color: "rgba(0,0,0,0.55)", lineHeight: 1.55, margin: "0 auto", maxWidth: 440 }}>
+          <p style={{ fontSize: isMobile ? "calc(0.90625rem / var(--landing-zoom, 1))" : 16, color: "rgba(0,0,0,0.55)", lineHeight: 1.55, margin: "0 auto", maxWidth: 440 }}>
             Create a unique brand palette and generate a modern geometric logo with the power of AI.
           </p>
         </Reveal>
@@ -291,8 +291,8 @@ export default function BrandGenerator({ isMobile }) {
                   <IPalette size={22} />
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: "0.9375rem", fontWeight: 700, color: "#111" }}>Brand Palette</div>
-                  <div style={{ fontSize: "0.75rem", color: "rgba(0,0,0,0.5)", marginTop: 2 }}>Choose colors or generate with AI</div>
+                  <div style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, color: "#111" }}>Brand Palette</div>
+                  <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: "rgba(0,0,0,0.5)", marginTop: 2 }}>Choose colors or generate with AI</div>
                 </div>
                 <Dropdown
                   light
@@ -311,7 +311,7 @@ export default function BrandGenerator({ isMobile }) {
 
               <div style={rowHead}>
                 <span style={label}>Primary Colors</span>
-                <button type="button" onClick={generatePalette} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: "none", padding: 0, cursor: "pointer", color: ORANGE, fontSize: "0.78125rem", fontWeight: 600, fontFamily: UI }}>
+                <button type="button" onClick={generatePalette} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: "none", padding: 0, cursor: "pointer", color: ORANGE, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI }}>
                   <ISparkle size={12} /> Generate with AI
                 </button>
               </div>
@@ -341,7 +341,7 @@ export default function BrandGenerator({ isMobile }) {
                       type="button"
                       onClick={() => setHarmony(name)}
                       className="bi-chip"
-                      style={{ flex: "1 1 auto", justifyContent: "center", display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 999, fontSize: "0.75rem", whiteSpace: "nowrap", fontWeight: 500, fontFamily: UI, cursor: "pointer", background: on ? "rgba(var(--c-main-rgb), 0.1)" : "#F6F6F7", color: on ? "var(--c-deep)" : "rgba(0,0,0,0.72)", border: `1px solid ${on ? "rgba(var(--c-main-rgb), 0.45)" : "rgba(0,0,0,0.06)"}` }}
+                      style={{ flex: "1 1 auto", justifyContent: "center", display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 10px", borderRadius: 999, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", whiteSpace: "nowrap", fontWeight: 500, fontFamily: UI, cursor: "pointer", background: on ? "rgba(var(--c-main-rgb), 0.1)" : "#F6F6F7", color: on ? "var(--c-deep)" : "rgba(0,0,0,0.72)", border: `1px solid ${on ? "rgba(var(--c-main-rgb), 0.45)" : "rgba(0,0,0,0.06)"}` }}
                     >
                       <Icon size={14} /> {name}
                     </button>
@@ -353,7 +353,7 @@ export default function BrandGenerator({ isMobile }) {
                 type="button"
                 onClick={generatePalette}
                 className="bi-cta"
-                style={{ marginTop: "auto", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, position: "relative", overflow: "hidden", padding: "15px 22px", borderRadius: 14, border: "none", cursor: "pointer", color: "#fff", fontSize: "0.90625rem", fontWeight: 600, fontFamily: UI, background: "var(--c-soft)", boxShadow: "0 10px 24px -8px rgba(var(--c-main-rgb), 0.6), inset 0 1px 0 rgba(255,255,255,0.25)" }}
+                style={{ marginTop: "auto", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, position: "relative", overflow: "hidden", padding: "15px 22px", borderRadius: 14, border: "none", cursor: "pointer", color: "#fff", fontSize: "calc(0.90625rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI, background: "var(--c-soft)", boxShadow: "0 10px 24px -8px rgba(var(--c-main-rgb), 0.6), inset 0 1px 0 rgba(255,255,255,0.25)" }}
               >
                 {genPalette ? <span className="bi-spinner" /> : <ISparkle size={15} />}
                 {genPalette ? "Generating palette…" : "Generate Brand Palette"}
@@ -369,8 +369,8 @@ export default function BrandGenerator({ isMobile }) {
                 <span style={{ width: 34, height: 34, borderRadius: 10, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.85)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <IPencil size={15} />
                 </span>
-                <span style={{ flex: 1, fontSize: "0.875rem", fontWeight: 600, color: "#fff" }}>Describe your logo</span>
-                <button type="button" onClick={surprise} className="bi-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: "0.78125rem", fontWeight: 500, fontFamily: UI, cursor: "pointer" }}>
+                <span style={{ flex: 1, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, color: "#fff" }}>Describe your logo</span>
+                <button type="button" onClick={surprise} className="bi-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "8px 14px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontWeight: 500, fontFamily: UI, cursor: "pointer" }}>
                   <ICube size={14} /> Surprise me
                 </button>
               </div>
@@ -385,7 +385,7 @@ export default function BrandGenerator({ isMobile }) {
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!genLogo) generateLogo(); } }}
                   rows={2}
                   aria-label="Describe your logo"
-                  style={{ flex: 1, resize: "none", background: "transparent", border: "none", outline: "none", color: "rgba(255,255,255,0.72)", fontSize: "0.8125rem", lineHeight: 1.5, fontFamily: UI }}
+                  style={{ flex: 1, resize: "none", background: "transparent", border: "none", outline: "none", color: "rgba(255,255,255,0.72)", fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", lineHeight: 1.5, fontFamily: UI }}
                 />
                 <button type="submit" aria-label="Generate logo" className="bi-send" style={{ width: 40, height: 40, borderRadius: "50%", border: "none", flexShrink: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: `var(--c-soft)`, boxShadow: "none" }}>
                   {genLogo ? <span className="bi-spinner" /> : <IArrow size={17} />}
@@ -408,7 +408,7 @@ export default function BrandGenerator({ isMobile }) {
 }
 
 const rowHead = { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 };
-const label = { fontSize: "0.8125rem", fontWeight: 700, color: "#111" };
+const label = { fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, color: "#111" };
 
 function useWidth() {
   const ref = useRef(null);
@@ -485,7 +485,7 @@ function Dropdown({ icon: Icon, label, value, options, swatches, onSelect, light
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: light ? "9px 12px" : "10px 12px", borderRadius: 11, background: theme.bg, border: `1px solid ${theme.border}`, color: theme.text, fontSize: "0.78125rem", fontWeight: 500, fontFamily: UI, cursor: "pointer", boxShadow: light ? "0 1px 2px rgba(0,0,0,0.05)" : "none" }}
+        style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: light ? "9px 12px" : "10px 12px", borderRadius: 11, background: theme.bg, border: `1px solid ${theme.border}`, color: theme.text, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontWeight: 500, fontFamily: UI, cursor: "pointer", boxShadow: light ? "0 1px 2px rgba(0,0,0,0.05)" : "none" }}
       >
         <Icon size={15} />
         <span style={{ flex: 1, textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label || value}</span>
@@ -499,7 +499,7 @@ function Dropdown({ icon: Icon, label, value, options, swatches, onSelect, light
               type="button"
               onClick={() => { onSelect(o); setOpen(false); }}
               className="bi-menu-item"
-              style={{ "--bi-hover": theme.hover, width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "8px 10px", borderRadius: 8, border: "none", background: o === value ? theme.hover : "transparent", color: theme.text, fontSize: "0.78125rem", fontFamily: UI, cursor: "pointer", whiteSpace: "nowrap", textAlign: "left" }}
+              style={{ "--bi-hover": theme.hover, width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "8px 10px", borderRadius: 8, border: "none", background: o === value ? theme.hover : "transparent", color: theme.text, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", fontFamily: UI, cursor: "pointer", whiteSpace: "nowrap", textAlign: "left" }}
             >
               {swatches && <span style={{ width: 12, height: 12, borderRadius: 4, background: swatches[i], flexShrink: 0 }} />}
               <span style={{ flex: 1 }}>{o}</span>
@@ -515,7 +515,7 @@ function Dropdown({ icon: Icon, label, value, options, swatches, onSelect, light
 function Field({ label, children }) {
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: "0.75rem", fontWeight: 600, color: "rgba(255,255,255,0.85)", marginBottom: 8 }}>{label}</div>
+      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: "rgba(255,255,255,0.85)", marginBottom: 8 }}>{label}</div>
       {children}
     </div>
   );
@@ -619,7 +619,7 @@ function LogoCanvas({ accent, style, format, bg, animKey, generating }) {
 
         {/* The mark — pieces assemble on every generation, then float */}
         <g className="bi-float">
-          <g key={`mark-${animKey}-${style}-${format}`} style={{ filter: `drop-shadow(0 10px 24px ${accent}55)` }}>
+          <g key={`mark-${animKey}-${style}-${format}`} style={{ filter: "none" }}>
             {markEl}
           </g>
         </g>
@@ -629,7 +629,7 @@ function LogoCanvas({ accent, style, format, bg, animKey, generating }) {
       {generating && (
         <>
           <div className="bi-scan" aria-hidden="true" style={{ background: `linear-gradient(90deg, transparent, ${accent}33 45%, ${accent}88 50%, ${accent}33 55%, transparent)` }} />
-          <div style={{ position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 11px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", fontSize: "0.75rem", fontFamily: UI,}}>
+          <div style={{ position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 11px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontFamily: UI,}}>
             <span className="bi-spinner" style={{ width: 10, height: 10 }} /> Generating logo…
           </div>
         </>

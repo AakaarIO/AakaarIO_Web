@@ -227,9 +227,9 @@ export default function FloatingNav({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: isMobile ? '5px 5px 5px 14px' : '5px 5px 5px 18px',
+          padding: isMobile ? '5px 5px 5px 14px' : 'calc(5px / var(--landing-zoom, 1)) calc(6px / var(--landing-zoom, 1)) calc(5px / var(--landing-zoom, 1)) calc(18px / var(--landing-zoom, 1))',
           width: '100%',
-          height: isMobile ? 42 : 44,
+          height: isMobile ? 52 : 'calc(52px / var(--landing-zoom, 1))',
           boxSizing: 'border-box',
         }}
       >
@@ -293,9 +293,9 @@ export default function FloatingNav({
                 Sign in
               </button>
               <span data-nav-part style={{ display: 'inline-flex' }}>
-                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: "0.75rem", padding: '7px 15px', whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
+                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", padding: '0 calc(18px / var(--landing-zoom, 1))', minHeight: 'calc(40px / var(--landing-zoom, 1))', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
                   Get Started
-                  <svg className="nav-cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                  <svg className="nav-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </RippleBtn>
               </span>
             </div>
@@ -328,8 +328,8 @@ export default function FloatingNav({
               </button>
             ))}
             <div className="nav-mobile-actions" style={{ animationDelay: `${60 + links.length * 45}ms` }}>
-              <button onClick={onSignIn} className="nav-signin" style={{ flex: 1, fontSize: "0.875rem", padding: '12px 0' }}>Sign in</button>
-              <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: "0.875rem", padding: '12px 0', justifyContent: 'center' }} onClick={onGetStarted}>Get Started</RippleBtn>
+              <button onClick={onSignIn} className="nav-signin" style={{ flex: 1, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", padding: '12px 0' }}>Sign in</button>
+              <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", padding: '12px 0', justifyContent: 'center' }} onClick={onGetStarted}>Get Started</RippleBtn>
             </div>
           </div>
         </div>

@@ -41,7 +41,7 @@ export default function Footer() {
         </a>
       </div>
 
-      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, calc(4 * var(--zvw)), 48px) clamp(16px, calc(3 * var(--zvw)), 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: "0.84375rem", color: "rgba(255,255,255,0.55)" }}>
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, calc(4 * var(--zvw)), 48px) clamp(16px, calc(3 * var(--zvw)), 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: "calc(0.84375rem / var(--landing-zoom, 1))", color: "rgba(255,255,255,0.55)" }}>
         <span>Built in India, for builders everywhere.</span>
         <a href="#top" className="ft-top" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", textDecoration: "none" }}>
           Back to top

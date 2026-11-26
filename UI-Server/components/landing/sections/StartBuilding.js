@@ -77,7 +77,7 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
       {/* ── Copy ───────────────────────────────────────────────────── */}
       <div style={{ position: "relative", zIndex: 2, maxWidth: 720, margin: "0 auto", padding: isMobile ? "64px 16px 0" : "96px 24px 0", textAlign: "center" }}>
         <Reveal>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "9px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)", fontSize: "0.8125rem", color: "rgba(255,255,255,0.85)", marginBottom: isMobile ? 26 : 32 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "9px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)", fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", color: "rgba(255,255,255,0.85)", marginBottom: isMobile ? 26 : 32 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5l8.5 6 8.5-6" /></svg>
             Still not answered? We read every email.
           </div>
@@ -89,17 +89,17 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
           </h2>
         </Reveal>
         <Reveal delay={0.2}>
-          <p style={{ fontSize: isMobile ? 14.5 : 16, lineHeight: 1.65, color: "rgba(255,255,255,0.6)", maxWidth: 520, margin: "0 auto 34px" }}>
+          <p style={{ fontSize: isMobile ? "calc(0.90625rem / var(--landing-zoom, 1))" : 16, lineHeight: 1.65, color: "rgba(255,255,255,0.6)", maxWidth: 520, margin: "0 auto 34px" }}>
             Your next software product starts with one sentence. Aakaario handles the backend, the database, the deployment, and the security while you focus on what only you can build.
           </p>
         </Reveal>
         <Reveal delay={0.3}>
           <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap" }}>
-            <button type="button" onClick={onEarlyAccess} className="sb-primary" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 999, border: "none", cursor: "pointer", color: "#fff", fontSize: "0.875rem", fontWeight: 600, fontFamily: UI, background: "var(--c-soft)", boxShadow: `0 12px 30px -8px ${tint(0.7)}, inset 0 1px 0 rgba(255,255,255,0.25)`, position: "relative", overflow: "hidden" }}>
+            <button type="button" onClick={onEarlyAccess} className="sb-primary" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 999, border: "none", cursor: "pointer", color: "#fff", fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI, background: "var(--c-soft)", boxShadow: `0 12px 30px -8px ${tint(0.7)}, inset 0 1px 0 rgba(255,255,255,0.25)`, position: "relative", overflow: "hidden" }}>
               Get Early Access
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </button>
-            <button type="button" onClick={onSeeBuilds || onEarlyAccess} className="sb-ghost" style={{ padding: "15px 30px", borderRadius: 999, cursor: "pointer", color: "#fff", fontSize: "0.875rem", fontWeight: 600, fontFamily: UI, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.18)" }}>
+            <button type="button" onClick={onSeeBuilds || onEarlyAccess} className="sb-ghost" style={{ padding: "15px 30px", borderRadius: 999, cursor: "pointer", color: "#fff", fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.18)" }}>
               See What It Builds
             </button>
           </div>
@@ -120,34 +120,16 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
         <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: sceneH }}>
         <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible" }}>
           <defs>
-            <linearGradient id="sb-rim" x1="0" x2="1">
-              <stop offset="0" style={{ stopColor: "var(--c-main)", stopOpacity: 0 }} />
-              <stop offset="0.5" style={{ stopColor: "var(--c-light)", stopOpacity: 1 }} />
-              <stop offset="1" style={{ stopColor: "var(--c-main)", stopOpacity: 0 }} />
-            </linearGradient>
             <linearGradient id="sb-orbit" x1="0" x2="1">
               <stop offset="0" style={{ stopColor: "var(--c-main)", stopOpacity: 0.05 }} />
               <stop offset="0.5" style={{ stopColor: "#ffffff", stopOpacity: 0.1 }} />
               <stop offset="1" style={{ stopColor: "var(--c-main)", stopOpacity: 0.05 }} />
             </linearGradient>
-            <linearGradient id="sb-planet" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-              <stop offset="0" stopColor="#15110E" />
-              <stop offset="1" stopColor="#0B0C0E" />
-            </linearGradient>
-            <filter id="sb-blur" x="-20%" y="-200%" width="140%" height="500%"><feGaussianBlur stdDeviation="8" /></filter>
           </defs>
 
           {/* Orbit arc */}
           <path d={curvePath(orbitY)} fill="none" stroke="url(#sb-orbit)" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-
-          {/* Planet body and glowing rim */}
-          <path d={`${curvePath(horizonY, 0, VB_W)} L${VB_W} ${VB_H + 140} L0 ${VB_H + 140} Z`} fill="url(#sb-planet)" />
-          <path className="sb-breathe" d={curvePath(horizonY, 60, 940)} fill="none" stroke="url(#sb-rim)" strokeWidth="14" filter="url(#sb-blur)" />
-          <path d={curvePath(horizonY, 60, 940)} fill="none" stroke="url(#sb-rim)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
-
-        {/* Atmosphere glow above the rim */}
-        <div className="sb-breathe" style={{ position: "absolute", left: "15%", right: "15%", top: `${(170 / VB_H) * 100}%`, height: "60%", borderRadius: "50%", background: `transparent`,}} />
 
         {/* Waypoints: dot on the orbit, stem up to a label pill */}
         {WAYPOINTS.map((w, i) => {
@@ -159,7 +141,7 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
             <div key={w.label} style={{ position: "absolute", ...pct(w.x, y), transform: "translate(-50%, -50%)" }}>
               {!hideLabel && (
                 <div style={{ position: "absolute", left: "50%", bottom: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span style={{ padding: "5px 12px", borderRadius: 999, whiteSpace: "nowrap", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: current ? "#fff" : on ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.6)", background: current ? tint(0.18) : "rgba(12,12,14,0.9)", border: `1px solid ${current ? tint(0.7) : "rgba(255,255,255,0.14)"}`, boxShadow: current ? `0 0 18px ${tint(0.4)}` : "none", transition: "all 0.4s ease" }}>{w.label}</span>
+                  <span style={{ padding: "5px 12px", borderRadius: 999, whiteSpace: "nowrap", fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: current ? "#fff" : on ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.6)", background: current ? tint(0.18) : "rgba(12,12,14,0.9)", border: `1px solid ${current ? tint(0.7) : "rgba(255,255,255,0.14)"}`, boxShadow: current ? `0 0 18px ${tint(0.4)}` : "none", transition: "all 0.4s ease" }}>{w.label}</span>
                   <span style={{ width: 1, height: isMobile ? 22 : 34, background: `rgba(255,255,255,0.25)`, transition: "background 0.4s ease" }} />
                 </div>
               )}

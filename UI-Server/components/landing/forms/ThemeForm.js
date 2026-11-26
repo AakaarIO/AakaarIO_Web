@@ -234,13 +234,13 @@ function ThemeForm() {
               <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
                 {selected && (
                   <div style={{ position: 'absolute', top: -32, left: '50%', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 3, background: '#1c1c22', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 7, padding: '4px 5px', boxShadow: '0 8px 20px rgba(0,0,0,0.4)', whiteSpace: 'nowrap', zIndex: 2 }}>
-                    <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.55)', padding: '0 3px' }}>{FONTS[font].label}</span>
-                    <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.55)', padding: '0 3px' }}>{headingSize}</span>
+                    <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.55)', padding: '0 3px' }}>{FONTS[font].label}</span>
+                    <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.55)', padding: '0 3px' }}>{headingSize}</span>
                     <span style={{ width: 1, height: 12, background: 'rgba(255,255,255,0.12)' }} />
                     {['B', 'I', '🔗'].map((g) => (
-                      <span key={g} style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "0.75rem", fontWeight: g === 'B' ? 700 : 400, fontStyle: g === 'I' ? 'italic' : 'normal', color: 'rgba(255,255,255,0.7)', borderRadius: 4 }}>{g}</span>
+                      <span key={g} style={{ width: 16, height: 16, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: g === 'B' ? 700 : 400, fontStyle: g === 'I' ? 'italic' : 'normal', color: 'rgba(255,255,255,0.7)', borderRadius: 4 }}>{g}</span>
                     ))}
-                    <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.5)' }}>⋯</span>
+                    <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.5)' }}>⋯</span>
                   </div>
                 )}
                 <div
@@ -266,11 +266,11 @@ function ThemeForm() {
               <p style={{ margin: 0, fontSize: Math.max(10, headingSize * 0.36), color: bodyColor, maxWidth: 220, lineHeight: 1.4, transition: 'color 0.4s ease' }}>{subtitle}</p>
 
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4, flexWrap: 'wrap', justifyContent: itemsAlign === 'flex-start' ? 'flex-start' : itemsAlign === 'flex-end' ? 'flex-end' : 'center' }}>
-                <button type="button" tabIndex={-1} style={{ padding: '8px 18px', borderRadius: radius, fontSize: "0.75rem", fontWeight: 600, color: btnColor, background: btnBg, border: btnBorder, cursor: 'default', transition: 'all 0.4s ease', boxShadow: btnShadow }}>
+                <button type="button" tabIndex={-1} style={{ padding: '8px 18px', borderRadius: radius, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: btnColor, background: btnBg, border: btnBorder, cursor: 'default', transition: 'all 0.4s ease', boxShadow: btnShadow }}>
                   {ctaText}
                 </button>
                 {showSecondary && (
-                  <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: radius, fontSize: "0.75rem", fontWeight: 600, color: dark ? '#fff' : '#141418', background: 'transparent', border: `1.5px solid ${dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)'}`, cursor: 'default', transition: 'all 0.35s ease' }}>
+                  <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: radius, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: dark ? '#fff' : '#141418', background: 'transparent', border: `1.5px solid ${dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)'}`, cursor: 'default', transition: 'all 0.35s ease' }}>
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
                     Watch Demo
                   </button>
@@ -295,10 +295,10 @@ function ThemeForm() {
           {activeTab === 'text' && (
             <>
               <Field label="Heading">
-                <input type="text" value={text} disabled={!isHovered} onChange={(e) => setText(e.target.value)} style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "0.75rem", outline: 'none', boxSizing: 'border-box' }} />
+                <input type="text" value={text} disabled={!isHovered} onChange={(e) => setText(e.target.value)} style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", outline: 'none', boxSizing: 'border-box' }} />
               </Field>
               <Field label="Subtitle">
-                <textarea rows={2} value={subtitle} disabled={!isHovered} onChange={(e) => setSubtitle(e.target.value)} style={{ width: '100%', resize: 'none', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "0.75rem", outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+                <textarea rows={2} value={subtitle} disabled={!isHovered} onChange={(e) => setSubtitle(e.target.value)} style={{ width: '100%', resize: 'none', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }} />
               </Field>
               <Field label="Font">
                 <MiniSelect value={font} disabled={!isHovered} onChange={setFont} options={Object.entries(FONTS).map(([k, f]) => ({ value: k, label: f.label }))} />
@@ -312,7 +312,7 @@ function ThemeForm() {
               <Field label="Color">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ width: 16, height: 16, borderRadius: 4, background: resolvedAccent, flexShrink: 0 }} />
-                  <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.5)' }}>{resolvedAccent.toUpperCase()}</span>
+                  <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.5)' }}>{resolvedAccent.toUpperCase()}</span>
                 </div>
               </Field>
               <Field label="Text shadow">
@@ -346,7 +346,7 @@ function ThemeForm() {
             <Field label="Align">
               <div style={{ display: 'flex', gap: 4 }}>
                 {['left', 'center', 'right'].map((a) => (
-                  <button key={a} type="button" onClick={() => isHovered && setAlign(a)} style={{ flex: 1, padding: '5px 0', borderRadius: 6, fontSize: "0.75rem", fontWeight: 500, textTransform: 'capitalize', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: align === a ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: align === a ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
+                  <button key={a} type="button" onClick={() => isHovered && setAlign(a)} style={{ flex: 1, padding: '5px 0', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, textTransform: 'capitalize', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: align === a ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: align === a ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
                     {a[0].toUpperCase()}
                   </button>
                 ))}
@@ -362,7 +362,7 @@ function ThemeForm() {
               <Field label="Backdrop">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {BG_PATTERNS.map((p) => (
-                    <button key={p} type="button" onClick={() => isHovered && setBgPattern(p)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: "0.75rem", fontWeight: 500, textTransform: 'capitalize', textAlign: 'left', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: bgPattern === p ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: bgPattern === p ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
+                    <button key={p} type="button" onClick={() => isHovered && setBgPattern(p)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, textTransform: 'capitalize', textAlign: 'left', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: bgPattern === p ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: bgPattern === p ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
                       {p}
                     </button>
                   ))}
@@ -375,8 +375,8 @@ function ThemeForm() {
             <Field label="Page outline">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {sections.map((s) => (
-                  <button key={s.key} type="button" onClick={() => isHovered && setSections((prev) => prev.map((p) => p.key === s.key ? { ...p, visible: !p.visible } : p))} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '4px 7px', borderRadius: 6, fontSize: "0.75rem", fontWeight: 500, border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: s.visible ? 'rgba(255,255,255,0.05)' : 'rgba(255,95,86,0.1)', color: s.visible ? 'rgba(255,255,255,0.6)' : 'rgba(255,120,110,0.8)', textDecoration: s.visible ? 'none' : 'line-through' }}>
-                    <span style={{ fontSize: "0.75rem" }}>{s.visible ? '👁' : '⊘'}</span>{s.label}
+                  <button key={s.key} type="button" onClick={() => isHovered && setSections((prev) => prev.map((p) => p.key === s.key ? { ...p, visible: !p.visible } : p))} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '4px 7px', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: s.visible ? 'rgba(255,255,255,0.05)' : 'rgba(255,95,86,0.1)', color: s.visible ? 'rgba(255,255,255,0.6)' : 'rgba(255,120,110,0.8)', textDecoration: s.visible ? 'none' : 'line-through' }}>
+                    <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))" }}>{s.visible ? '👁' : '⊘'}</span>{s.label}
                   </button>
                 ))}
               </div>
@@ -388,7 +388,7 @@ function ThemeForm() {
               <Field label="Button">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {BUTTON_STYLES.map((b) => (
-                    <button key={b} type="button" onClick={() => isHovered && setButtonStyle(b)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: "0.75rem", fontWeight: 500, textTransform: 'capitalize', textAlign: 'left', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: buttonStyle === b ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: buttonStyle === b ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
+                    <button key={b} type="button" onClick={() => isHovered && setButtonStyle(b)} style={{ padding: '5px 8px', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, textTransform: 'capitalize', textAlign: 'left', border: 'none', cursor: isHovered ? 'pointer' : 'default', transition: 'all 0.25s ease', background: buttonStyle === b ? 'rgba(var(--c-main-rgb),0.18)' : 'rgba(255,255,255,0.05)', color: buttonStyle === b ? 'var(--c-main)' : 'rgba(255,255,255,0.5)' }}>
                       {b}
                     </button>
                   ))}
@@ -415,7 +415,7 @@ function ThemeForm() {
                 <input type="range" min="0" max="28" value={radius} disabled={!isHovered} onChange={(e) => setRadius(Number(e.target.value))} style={{ width: '100%', accentColor: 'var(--c-main)', height: 4 }} />
               </Field>
               <Field label="Theme">
-                <button type="button" onClick={() => isHovered && setDark((v) => !v)} style={{ padding: '5px 10px', borderRadius: 6, fontSize: "0.75rem", fontWeight: 500, border: 'none', cursor: isHovered ? 'pointer' : 'default', background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)', transition: 'all 0.25s ease' }}>
+                <button type="button" onClick={() => isHovered && setDark((v) => !v)} style={{ padding: '5px 10px', borderRadius: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, border: 'none', cursor: isHovered ? 'pointer' : 'default', background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)', transition: 'all 0.25s ease' }}>
                   {dark ? '🌙 Dark' : '☀ Light'}
                 </button>
               </Field>

@@ -59,13 +59,13 @@ export default function ProductPreview({ isMobile, isTablet }) {
         zIndex: 5,
         width: '100%',
         padding: isMobile ? '0 16px 80px' : '0 32px 120px',
-        marginTop: isMobile ? -20 : 'clamp(-90px, -7vw, -40px)',
+        marginTop: isMobile ? 32 : 'calc(48px / var(--landing-zoom, 1))',
         boxSizing: 'border-box',
       }}
     >
       <Reveal delay={0} style={{ maxWidth: 1180, margin: '0 auto' }}>
         <div
-          className="product-preview-card float-anim"
+          className="product-preview-card"
           style={{
             borderRadius: isMobile ? 18 : 28,
             overflow: 'hidden',
@@ -77,13 +77,13 @@ export default function ProductPreview({ isMobile, isTablet }) {
           {!isMobile && (
             <div style={{ width: 220, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.08)', padding: '20px 14px', display: isTablet ? 'none' : 'flex', flexDirection: 'column', gap: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}>
-                <span style={{ color: 'var(--hero-orange)', fontWeight: 800, fontSize: "0.9375rem" }}>A</span>
-                <span style={{ fontSize: "0.875rem", fontWeight: 600, color: 'var(--hero-text)' }}>aakaar<span style={{ color: 'var(--hero-orange)' }}>IO</span></span>
+                <span style={{ color: 'var(--hero-orange)', fontWeight: 800, fontSize: "calc(0.9375rem / var(--landing-zoom, 1))" }}>A</span>
+                <span style={{ fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'var(--hero-text)' }}>aakaar<span style={{ color: 'var(--hero-orange)' }}>IO</span></span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {SIDEBAR_MAIN.map((item) => (
-                  <div key={item.label} className={`pp-sidebar-item${item.active ? ' active' : ''}`} style={{ padding: '9px 10px', fontSize: "0.8125rem" }}>
+                  <div key={item.label} className={`pp-sidebar-item${item.active ? ' active' : ''}`} style={{ padding: '9px 10px', fontSize: "calc(0.8125rem / var(--landing-zoom, 1))" }}>
                     {item.icon}
                     {item.label}
                   </div>
@@ -91,10 +91,10 @@ export default function ProductPreview({ isMobile, isTablet }) {
               </div>
 
               <div>
-                <div style={{ fontSize: "0.75rem", letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--hero-text-muted)', padding: '0 10px', marginBottom: 8 }}>Workspace</div>
+                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', padding: '0 10px', marginBottom: 8 }}>Workspace</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                   {SIDEBAR_WORKSPACE.map((item) => (
-                    <div key={item.label} className="pp-sidebar-item" style={{ padding: '9px 10px', fontSize: "0.8125rem" }}>
+                    <div key={item.label} className="pp-sidebar-item" style={{ padding: '9px 10px', fontSize: "calc(0.8125rem / var(--landing-zoom, 1))" }}>
                       {item.icon}
                       {item.label}
                     </div>
@@ -109,17 +109,17 @@ export default function ProductPreview({ isMobile, isTablet }) {
             {/* Top bar */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isMobile ? 18 : 26, flexWrap: 'wrap', gap: 12 }}>
               <div>
-                <div style={{ fontSize: "0.75rem", color: 'var(--hero-text-muted)', marginBottom: 4 }}>Welcome back,</div>
-                <div style={{ fontSize: isMobile ? 17 : 19, fontWeight: 600, color: 'var(--hero-text)' }}>
-                  Let&rsquo;s build something <span style={{ color: 'var(--hero-orange)' }}>amazing.</span>
+                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', marginBottom: 4 }}>Welcome back,</div>
+                <div style={{ fontSize: isMobile ? '1.0625rem' : 'calc(1.1875rem / var(--landing-zoom, 1))', fontWeight: 600, color: 'var(--hero-text)' }}>
+                  Let&rsquo;s build something amazing.
                 </div>
               </div>
               {!isMobile && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: "0.75rem", color: 'var(--hero-text-muted)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '7px 12px' }}>
+                  <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '7px 12px' }}>
                     Search projects...
                   </div>
-                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(var(--c-main-rgb), 0.15)', border: '1px solid rgba(var(--c-main-rgb), 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "0.75rem", fontWeight: 700, color: 'var(--hero-orange-light)' }}>P</div>
+                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(var(--c-main-rgb), 0.15)', border: '1px solid rgba(var(--c-main-rgb), 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: 'var(--hero-orange-light)' }}>P</div>
                 </div>
               )}
             </div>
@@ -129,8 +129,8 @@ export default function ProductPreview({ isMobile, isTablet }) {
               {WORKFLOW_STEPS.map((step) => (
                 <div key={step.title} className="pp-workflow-card" style={{ borderRadius: 14, padding: isMobile ? '14px 12px' : '16px 16px' }}>
                   <div style={{ color: 'var(--hero-orange-light)', marginBottom: 10 }}>{step.icon}</div>
-                  <div style={{ fontSize: isMobile ? 12.5 : 13.5, fontWeight: 600, color: 'var(--hero-text)', marginBottom: 4 }}>{step.title}</div>
-                  {!isMobile && <div style={{ fontSize: "0.75rem", color: 'var(--hero-text-muted)', lineHeight: 1.4 }}>{step.desc}</div>}
+                  <div style={{ fontSize: isMobile ? "calc(0.78125rem / var(--landing-zoom, 1))" : "calc(0.84375rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'var(--hero-text)', marginBottom: 4 }}>{step.title}</div>
+                  {!isMobile && <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', lineHeight: 1.4 }}>{step.desc}</div>}
                 </div>
               ))}
             </div>
@@ -139,17 +139,17 @@ export default function ProductPreview({ isMobile, isTablet }) {
             <div style={{ background: 'var(--hero-surface-2)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16, padding: isMobile ? '14px 16px' : '18px 22px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
                 <div style={{ display: 'flex', gap: 18 }}>
-                  <span className="pp-tab active" style={{ fontSize: "0.78125rem" }}>Preview</span>
-                  <span className="pp-tab" style={{ fontSize: "0.78125rem" }}>Code</span>
-                  <span className="pp-tab" style={{ fontSize: "0.78125rem" }}>Deploy</span>
+                  <span className="pp-tab active" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Preview</span>
+                  <span className="pp-tab" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Code</span>
+                  <span className="pp-tab" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Deploy</span>
                 </div>
-                <span className="pp-live-badge" style={{ padding: '4px 10px', fontSize: "0.75rem", fontWeight: 600 }}>
+                <span className="pp-live-badge" style={{ padding: '4px 10px', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600 }}>
                   <span className="pp-live-dot" />
                   Live
                 </span>
               </div>
-              <div style={{ fontSize: isMobile ? 15 : 17, fontWeight: 600, color: 'var(--hero-text)', lineHeight: 1.35 }}>
-                From idea to <span style={{ color: 'var(--hero-orange)' }}>live application.</span><br />
+              <div style={{ fontSize: isMobile ? '0.9375rem' : 'calc(1.0625rem / var(--landing-zoom, 1))', fontWeight: 600, color: 'var(--hero-text)', lineHeight: 1.35 }}>
+                From idea to live application.<br />
                 Faster than ever.
               </div>
             </div>

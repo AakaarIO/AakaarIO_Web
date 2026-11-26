@@ -106,7 +106,7 @@ function TrendBadge({ dir, pct, size = 'md' }) {
   const up = dir === 'up';
   const sm = size === 'sm';
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: sm ? 12 : 12, fontWeight: 700, color: '#4ADE80', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.22)', borderRadius: 999, padding: sm ? '2px 6px' : '4px 9px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: sm ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#4ADE80', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.22)', borderRadius: 999, padding: sm ? '2px 6px' : '4px 9px', flexShrink: 0, whiteSpace: 'nowrap' }}>
       <svg width={sm ? 8 : 9} height={sm ? 8 : 9} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: up ? 'none' : 'scaleY(-1)' }}><path d="M18 15l-6-6-6 6" /></svg>
       {pct}
     </span>
@@ -257,7 +257,7 @@ function PerformanceChart({ isMobile }) {
     <div ref={wrapRef} style={{ display: 'flex', gap: 10 }}>
       {/* Y axis outside the SVG: the chart uses preserveAspectRatio="none",
           which would stretch any <text> inside it out of shape. */}
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: chartH, fontSize: "0.75rem", color: 'rgba(255,255,255,0.3)', textAlign: 'right', flexShrink: 0, paddingBottom: 1 }} aria-hidden="true">
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: chartH, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.3)', textAlign: 'right', flexShrink: 0, paddingBottom: 1 }} aria-hidden="true">
         {Y_TICKS.map((t) => <span key={t}>{t ? `${t / 1000}K` : '0'}</span>)}
       </div>
 
@@ -288,12 +288,12 @@ function PerformanceChart({ isMobile }) {
 
         <div style={{ position: 'absolute', top: 4, left: `${(px / CHART_W) * 100}%`, transform: `translate(${tipLeft ? '-100%' : '0%'}, 0)`, pointerEvents: 'none' }}>
           <div style={{ marginLeft: tipLeft ? -10 : 10, background: '#16191f', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '6px 10px', boxShadow: '0 10px 24px rgba(0,0,0,0.5)', whiteSpace: 'nowrap' }}>
-            <div style={{ fontSize: "0.75rem", fontWeight: 700, color: '#fff' }}>{point.v.toLocaleString('en-US')}</div>
-            <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.45)' }}>Page Views</div>
+            <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff' }}>{point.v.toLocaleString('en-US')}</div>
+            <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.45)' }}>Page Views</div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 9, fontSize: "0.75rem", color: 'rgba(255,255,255,0.3)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 9, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.3)' }}>
           {series.filter((_, i) => !isMobile || i % 2 === 0).map((p) => <span key={p.d}>{p.d}</span>)}
         </div>
       </div>
@@ -547,12 +547,12 @@ const Stats = ({ isMobile, setModalOpen }) => {
         <div ref={headerRef} style={{ textAlign: 'center', marginBottom: isMobile ? 28 : 38 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 999, padding: '6px 16px', marginBottom: 16 }}>
             <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
-            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)' }}>AI Code &amp; UI Generation</span>
+            <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>AI Code &amp; UI Generation</span>
           </div>
           <h2 style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),38px)' : 'clamp(34px,calc(3.6 * var(--zvw)),46px)', fontWeight: 800, letterSpacing: '-0.03em', color: '#fff', margin: '0 0 10px' }}>
             Grow without <span style={{ color: 'var(--c-main)' }}>limits</span>
           </h2>
-          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: isMobile ? 13 : 14.5, margin: 0 }}>Build, deploy and run your app from one workspace.</p>
+          <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: isMobile ? "calc(0.8125rem / var(--landing-zoom, 1))" : "calc(0.90625rem / var(--landing-zoom, 1))", margin: 0 }}>Build, deploy and run your app from one workspace.</p>
         </div>
 
         {/* Metric cards — icon in its own left column, the number and trend
@@ -575,9 +575,9 @@ const Stats = ({ isMobile, setModalOpen }) => {
                   </span>
                   <TrendBadge dir={STAT_CARDS[i].trendDir} pct={STAT_CARDS[i].trendPct} size="sm" />
                 </div>
-                <div style={{ color: 'rgba(255,255,255,0.46)', fontSize: "0.75rem", fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', marginTop: 6 }}>{s.label}</div>
+                <div style={{ color: 'rgba(255,255,255,0.46)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, marginTop: 6 }}>{s.label}</div>
                 <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
-                  <div style={{ color: 'rgba(255,255,255,0.32)', fontSize: "0.75rem", lineHeight: 1.4, flex: 1, minWidth: 0 }}>{STAT_DESCS[i]}</div>
+                  <div style={{ color: 'rgba(255,255,255,0.32)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", lineHeight: 1.4, flex: 1, minWidth: 0 }}>{STAT_DESCS[i]}</div>
                   <MiniSparkline />
                 </div>
               </div>
@@ -593,16 +593,16 @@ const Stats = ({ isMobile, setModalOpen }) => {
                 <IconTile id="bars" size={40} icon={18} />
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ color: '#fff', fontSize: "0.9375rem", fontWeight: 700, letterSpacing: '-0.01em' }}>Website Performance</span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: "0.75rem", fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#4ADE80', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 999, padding: '2px 6px' }}>
+                    <span style={{ color: '#fff', fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.01em' }}>Website Performance</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#4ADE80', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 999, padding: '2px 6px' }}>
                       <span style={{ width: 4, height: 4, borderRadius: '50%', background: '#4ADE80', animation: 'pulseGlow 2s ease infinite' }} />
                       Live
                     </span>
                   </div>
-                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "0.75rem", marginTop: 2 }}>Visitors across all of your apps.</div>
+                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", marginTop: 2 }}>Visitors across all of your apps.</div>
                 </div>
               </div>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "0.75rem", color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap' }}>
                 Last 30 days
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
               </span>
@@ -624,9 +624,9 @@ const Stats = ({ isMobile, setModalOpen }) => {
                       <Icon id={m.icon} size={13} />
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.42)', marginBottom: 2, whiteSpace: 'nowrap' }}>{m.label}</div>
+                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.42)', marginBottom: 2, whiteSpace: 'nowrap' }}>{m.label}</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: "0.9375rem", fontWeight: 700, color: '#fff', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{liveVal}</span>
+                        <span style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{liveVal}</span>
                         <TrendBadge dir={m.trendDir} pct={m.trendPct} size="sm" />
                       </div>
                     </div>
@@ -643,11 +643,11 @@ const Stats = ({ isMobile, setModalOpen }) => {
               <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
                 <GoogleG size={isMobile ? 24 : 28} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ color: '#fff', fontSize: "0.9375rem", fontWeight: 700, letterSpacing: '-0.01em' }}>Google Lighthouse</div>
-                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "0.75rem", marginTop: 2 }}>Lighthouse scores for your live app.</div>
+                  <div style={{ color: '#fff', fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.01em' }}>Google Lighthouse</div>
+                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", marginTop: 2 }}>Lighthouse scores for your live app.</div>
                 </div>
               </div>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "0.75rem", color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 600 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 600 }}>
                 View Report
                 <Icon id="arrow" size={11} />
               </span>
@@ -658,7 +658,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
               {LIGHTHOUSE_SCORES.map((l, i) => (
                 <div key={l.label} style={{ textAlign: 'center' }}>
                   <AnimatedCircle score={l.score} label={l.label} color={l.color} delay={i * 0.15} valueSize={15} labelSize={10} />
-                  {!isMobile && <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.33)', lineHeight: 1.35, marginTop: 5 }}>{l.desc}</div>}
+                  {!isMobile && <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.33)', lineHeight: 1.35, marginTop: 5 }}>{l.desc}</div>}
                 </div>
               ))}
             </div>
@@ -670,8 +670,8 @@ const Stats = ({ isMobile, setModalOpen }) => {
                     <Icon id={f.icon} size={12} />
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: "0.75rem", fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.title}</div>
-                    <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.36)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.desc}</div>
+                    <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.title}</div>
+                    <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.36)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.desc}</div>
                   </div>
                   <span style={{ color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}><Icon id="chevron" size={11} /></span>
                 </div>
@@ -700,8 +700,8 @@ const Stats = ({ isMobile, setModalOpen }) => {
                 <Icon id="layers" size={18} />
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "0.8125rem", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Popular Stack</div>
-                <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>People building with AakaarIO.</div>
+                <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Popular Stack</div>
+                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>People building with AakaarIO.</div>
               </div>
               {/* "Best tools" rather than the mockup's "Built with best
                   tools": the longer label makes the pill 148px, which leaves
@@ -741,8 +741,8 @@ const Stats = ({ isMobile, setModalOpen }) => {
                 <Icon id="pulse" size={18} />
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "0.8125rem", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Recent Activity</div>
-                <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>Live updates from your workspace.</div>
+                <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Recent Activity</div>
+                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>Live updates from your workspace.</div>
               </div>
               <button type="button" className="stats-pill stats-pill--sm" style={{ flexShrink: 0 }}>
                 View all activity
@@ -763,8 +763,8 @@ const Stats = ({ isMobile, setModalOpen }) => {
                       <Icon id={a.badge} size={15} fill={a.badge !== 'check'} sw={2.9} />
                     </span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: "0.75rem", fontWeight: 600, color: '#fff', letterSpacing: '-0.005em', lineHeight: 1.25 }}>{a.text}</div>
-                      <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.42)', marginTop: 2 }}>{relTime(a.mins)}</div>
+                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff', letterSpacing: '-0.005em', lineHeight: 1.25 }}>{a.text}</div>
+                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.42)', marginTop: 2 }}>{relTime(a.mins)}</div>
                     </div>
                     {/* The newest event's trailing check picks up its state
                         colour; the older ones stay muted, as in the
@@ -794,8 +794,8 @@ const Stats = ({ isMobile, setModalOpen }) => {
               <Icon id="sparkle" size={19} fill />
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: "0.8125rem", fontWeight: 700, letterSpacing: '-0.015em' }}>Join 100+ beta users</div>
-              <div style={{ fontSize: "0.75rem", opacity: 0.9, marginTop: 2, lineHeight: 1.3 }}>Start a new project from a prompt.</div>
+              <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.015em' }}>Join 100+ beta users</div>
+              <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", opacity: 0.9, marginTop: 2, lineHeight: 1.3 }}>Start a new project from a prompt.</div>
             </span>
             {/* Dark disc with a glowing rim, as in the reference — not another
                 translucent white circle. */}
@@ -807,7 +807,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
 
         <Reveal delay={0.1}>
           <div style={{ textAlign: 'center', marginTop: isMobile ? 20 : 30 }}>
-            <p style={{ color: 'var(--c-main)', fontSize: "1rem", fontWeight: 400, letterSpacing: '0em', textTransform: 'uppercase', marginBottom: 20 }}>AI Code & UI Generation</p>
+            <p style={{ color: 'var(--c-main)', fontSize: "1rem", fontWeight: 400, letterSpacing: '0em', marginBottom: 20 }}>AI Code & UI Generation</p>
             <SplitReveal text="Prompt it. See it built." highlight={['built']} style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),42px)' : 'clamp(36px,calc(4.5 * var(--zvw)),60px)', fontWeight: 400, color: '#fff', justifyContent: 'center' }} delay={0.05} />
           </div>
           <AICanvasSimulator onOpenModal={() => setModalOpen(true)} />
