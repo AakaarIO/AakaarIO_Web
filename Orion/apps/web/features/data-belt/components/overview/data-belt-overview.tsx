@@ -57,7 +57,7 @@ function MetricCard({ metric }: { metric: OverviewMetric }) {
       className="orion-panel orion-panel-hover block p-3"
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="truncate text-[11px] text-muted-foreground">{metric.label}</p>
+        <p className="truncate text-xs text-muted-foreground">{metric.label}</p>
         <span
           className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
           style={{ backgroundColor: `${metric.tone}1f`, color: metric.tone }}
@@ -72,7 +72,7 @@ function MetricCard({ metric }: { metric: OverviewMetric }) {
         </span>
         <span
           className={cn(
-            "flex items-center gap-0.5 text-[10px] font-medium",
+            "flex items-center gap-0.5 text-xs font-medium",
             metric.trend === "up" ? "text-success" : "text-destructive",
           )}
         >
@@ -81,7 +81,7 @@ function MetricCard({ metric }: { metric: OverviewMetric }) {
         </span>
       </p>
 
-      <p className="mt-1.5 truncate text-[10px] text-muted-foreground">
+      <p className="mt-1.5 truncate text-xs text-muted-foreground">
         {metric.detail}
       </p>
     </Link>
@@ -241,7 +241,7 @@ function FlowDiagram() {
           {columns.map(({ stage, x, boxes }) => (
             <div key={stage.key}>
               <p
-                className="absolute text-center text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                className="absolute text-center text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
                 style={{ left: x, top: 0, width: FLOW.cardW }}
               >
                 {stage.title}
@@ -265,11 +265,11 @@ function FlowDiagram() {
                       <NodeIcon className="h-3 w-3" />
                     </span>
                     <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate text-[11px] font-medium text-foreground">
+                      <span className="block truncate text-xs font-medium text-foreground">
                         {node.label}
                       </span>
                       {node.caption ? (
-                        <span className="block truncate text-[9px] text-muted-foreground">
+                        <span className="block truncate text-xs text-muted-foreground">
                           {node.caption}
                         </span>
                       ) : null}
@@ -324,7 +324,7 @@ function VolumeChart({ series }: { series: VolumeBar[] }) {
         {/* Gutter is sized to the widest tick ("750 GB" at 9px is ~32px), not
             padded out — extra width here just pushes the plot right and leaves
             a gap between the labels and the first bar. */}
-        <div className="flex h-full w-9 shrink-0 flex-col justify-between whitespace-nowrap text-right text-[9px] leading-none text-muted-foreground">
+        <div className="flex h-full w-9 shrink-0 flex-col justify-between whitespace-nowrap text-right text-xs leading-none text-muted-foreground">
           {ticks.map((tick) => (
             <span key={tick}>{formatVolume(tick)}</span>
           ))}
@@ -377,7 +377,7 @@ function VolumeChart({ series }: { series: VolumeBar[] }) {
         {series.map((bar) => (
           <span
             key={bar.day}
-            className="min-w-0 flex-1 truncate text-center text-[9px] text-muted-foreground"
+            className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
           >
             {bar.day}
           </span>
@@ -423,7 +423,7 @@ function QualityDonut() {
           <span className="block text-[20px] font-semibold leading-none text-foreground">
             {score}
           </span>
-          <span className="text-[9px] text-muted-foreground">/ 100</span>
+          <span className="text-xs text-muted-foreground">/ 100</span>
         </span>
       </div>
 
@@ -434,7 +434,7 @@ function QualityDonut() {
           { label: "Warnings", value: warnings, color: "#f59e0b" },
           { label: "Total Checks", value: total, color: "#64748b" },
         ].map((row) => (
-          <li key={row.label} className="text-[12px]">
+          <li key={row.label} className="text-sm">
             <Link
               href={dataBeltHref("data-quality")}
               className="-mx-1 flex items-center gap-2.5 rounded-lg px-1 py-0.5 transition hover:bg-foreground/[0.06]"
@@ -446,7 +446,7 @@ function QualityDonut() {
             <span className="flex-1 truncate text-muted-foreground">
               {row.label}
             </span>
-            <span className="text-[13px] font-semibold text-foreground">
+            <span className="text-sm font-semibold text-foreground">
               {row.value}
             </span>
             </Link>
@@ -522,7 +522,7 @@ export function DataBeltOverview() {
       {/* ── header ────────────────────────────────────────────────────── */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <nav className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <nav className="flex items-center gap-1 text-xs text-muted-foreground">
             <Link href={dataBeltHref("overview")} className="hover:text-foreground">
               Data Belt
             </Link>
@@ -532,7 +532,7 @@ export function DataBeltOverview() {
           <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">
             Data Belt
           </h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Unify your data. From ingestion to insights — built for modern teams.
           </p>
         </div>
@@ -543,7 +543,7 @@ export function DataBeltOverview() {
               type="button"
               aria-expanded={rangeOpen}
               onClick={() => setRangeOpen((open) => !open)}
-              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground"
+              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
             >
               {range.label}
               <ChevronDown
@@ -568,7 +568,7 @@ export function DataBeltOverview() {
                       type="button"
                       onClick={() => pickRange(option)}
                       className={cn(
-                        "block w-full rounded-lg px-2.5 py-2 text-left text-[12px] transition hover:bg-foreground/[0.06]",
+                        "block w-full rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-foreground/[0.06]",
                         option.id === range.id
                           ? "text-primary"
                           : "text-muted-foreground hover:text-foreground",
@@ -590,7 +590,7 @@ export function DataBeltOverview() {
               });
               router.push(dataBeltHref("pipelines"));
             }}
-            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold transition hover:brightness-110 active:scale-[0.98]"
+            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
           >
             <Plus className="h-4 w-4" />
             Create Pipeline
@@ -629,10 +629,10 @@ export function DataBeltOverview() {
               >
                 <Icon className="h-[18px] w-[18px]" />
               </span>
-              <span className="w-full truncate text-[11px] font-semibold text-foreground">
+              <span className="w-full truncate text-xs font-semibold text-foreground">
                 {shortcut.label}
               </span>
-              <span className="w-full truncate text-[9px] text-muted-foreground">
+              <span className="w-full truncate text-xs text-muted-foreground">
                 {shortcut.caption}
               </span>
             </Link>
@@ -645,16 +645,16 @@ export function DataBeltOverview() {
         <div className="orion-panel min-w-0 p-4">
           <header className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <h2 className="text-[13px] font-semibold text-foreground">
+              <h2 className="text-sm font-semibold text-foreground">
                 End-to-End Data Pipeline
               </h2>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 From source to insights — orchestrated by Orion.
               </p>
             </div>
             <Link
               href={dataBeltHref("pipelines")}
-              className="orion-glass-control flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11px] text-foreground"
+              className="orion-glass-control flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs text-foreground"
             >
               View Pipeline Templates
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -667,18 +667,18 @@ export function DataBeltOverview() {
 
         <div className="orion-panel flex min-w-0 flex-col p-4">
           <header className="flex items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Platform Health
             </h2>
             <Link
               href={dataBeltHref("monitoring")}
-              className="text-[11px] text-primary transition hover:text-primary/80"
+              className="text-xs text-primary transition hover:text-primary/80"
             >
               View details
             </Link>
           </header>
 
-          <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-success">
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-success">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
@@ -706,10 +706,10 @@ export function DataBeltOverview() {
                     >
                       <Icon className="h-3.5 w-3.5" />
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">
+                    <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                       {service.name}
                     </span>
-                    <span className="shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-[9px] font-medium text-success">
+                    <span className="shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-xs font-medium text-success">
                       Healthy
                     </span>
                     <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -728,7 +728,7 @@ export function DataBeltOverview() {
             dead space under the day labels. */}
         <div className="orion-panel flex min-w-0 flex-col p-4">
           <header className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Data Volume Over Time
             </h2>
             <div className="relative">
@@ -736,7 +736,7 @@ export function DataBeltOverview() {
                 type="button"
                 aria-expanded={grainOpen}
                 onClick={() => setGrainOpen((open) => !open)}
-                className="orion-glass-control flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[10px] text-foreground"
+                className="orion-glass-control flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-foreground"
               >
                 {
                   granularityOptions.find((o) => o.id === granularity)?.label
@@ -772,7 +772,7 @@ export function DataBeltOverview() {
                             setGrainOpen(false);
                           }}
                           className={cn(
-                            "block w-full rounded-lg px-2.5 py-1.5 text-left text-[11px] transition hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-40",
+                            "block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-40",
                             option.id === granularity
                               ? "text-primary"
                               : "text-muted-foreground hover:text-foreground",
@@ -791,7 +791,7 @@ export function DataBeltOverview() {
             {volumeLegend.map((series) => (
               <span
                 key={series.key}
-                className="flex items-center gap-1.5 text-[10px] text-muted-foreground"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <span
                   className="h-2 w-2 rounded-full"
@@ -809,23 +809,23 @@ export function DataBeltOverview() {
             sit at the bottom instead of the content bunching at the top. */}
         <div className="orion-panel flex min-w-0 flex-col p-4">
           <header className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Data Quality Overview
             </h2>
             <Link
               href={dataBeltHref("data-quality")}
-              className="text-[11px] text-primary transition hover:text-primary/80"
+              className="text-xs text-primary transition hover:text-primary/80"
             >
               View full report
             </Link>
           </header>
           <QualityDonut />
           <div className="mt-3 shrink-0 border-t border-border pt-3">
-            <p className="flex items-center gap-1 text-[10px] text-success">
+            <p className="flex items-center gap-1 text-xs text-success">
               <TrendingUp className="h-3 w-3" />
               {qualityBreakdown.delta}
             </p>
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {qualityBreakdown.note}
             </p>
           </div>
@@ -833,12 +833,12 @@ export function DataBeltOverview() {
 
         <div className="orion-panel min-w-0 p-4">
           <header className="flex items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-foreground">
+            <h2 className="text-sm font-semibold text-foreground">
               Recent Pipeline Runs
             </h2>
             <Link
               href={dataBeltHref("pipelines")}
-              className="text-[11px] text-primary transition hover:text-primary/80"
+              className="text-xs text-primary transition hover:text-primary/80"
             >
               View all
             </Link>
@@ -846,7 +846,7 @@ export function DataBeltOverview() {
 
           {/* Header columns line up with the boxed rows below, so the panel
               reads as a table rather than a list with a caption. */}
-          <div className="mt-2 grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] gap-2 px-2.5 pb-1.5 text-[9px] uppercase tracking-wider text-muted-foreground">
+          <div className="mt-2 grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] gap-2 px-2.5 pb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
             <span>Pipeline</span>
             <span>Status</span>
             <span>Duration</span>
@@ -854,7 +854,7 @@ export function DataBeltOverview() {
           </div>
 
           {runs.length === 0 ? (
-            <p className="mt-4 text-[11px] text-muted-foreground">
+            <p className="mt-4 text-xs text-muted-foreground">
               No pipeline runs started in this window.
             </p>
           ) : null}
@@ -866,15 +866,15 @@ export function DataBeltOverview() {
                 <li key={run.id}>
                   <Link
                     href={dataBeltHref("pipelines")}
-                    className="grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] items-center gap-2 rounded-xl border border-border bg-foreground/[0.03] px-2.5 py-2 text-[11px] transition hover:border-primary/30 hover:bg-foreground/[0.07]"
+                    className="grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] items-center gap-2 rounded-xl border border-border bg-foreground/[0.03] px-2.5 py-2 text-xs transition hover:border-primary/30 hover:bg-foreground/[0.07]"
                   >
-                  <span className="truncate font-mono text-[10px] text-foreground">
+                  <span className="truncate font-mono text-xs text-foreground">
                     {run.pipeline}
                   </span>
                   <span>
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium",
+                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
                         meta.className,
                       )}
                     >
@@ -909,10 +909,10 @@ export function DataBeltOverview() {
           <Sparkles className="h-4 w-4" />
         </span>
         <div className="min-w-[200px] flex-1">
-          <p className="text-[12px] font-semibold text-foreground">
+          <p className="text-sm font-semibold text-foreground">
             Turn your data into intelligence with Nova
           </p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Ask questions, compare pipelines, or get insights from your data — in
             natural language.
           </p>
@@ -929,7 +929,7 @@ export function DataBeltOverview() {
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder="Ask Nova... e.g. 'Show me last month's sales by region'"
-            className="min-w-0 flex-1 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
             type="submit"
@@ -948,7 +948,7 @@ export function DataBeltOverview() {
               "Generate a data pipeline for me. Ask me what sources and destinations I need.",
             )
           }
-          className="orion-add-widget flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold transition hover:brightness-110 active:scale-[0.98]"
+          className="orion-add-widget flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
         >
           <Sparkles className="h-4 w-4" />
           Generate Pipeline with AI
@@ -957,7 +957,7 @@ export function DataBeltOverview() {
 
       {/* The page is populated with sample telemetry; say so once, quietly,
           rather than letting the numbers imply a live platform. */}
-      <p className="px-1 pb-1 text-[10px] text-muted-foreground">
+      <p className="px-1 pb-1 text-xs text-muted-foreground">
         Sample data — the Data Belt is not connected to a live platform yet.
       </p>
     </div>

@@ -10,14 +10,14 @@ export function AiInsights() {
           <Sparkles className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[13px] font-semibold text-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             Orion AI Insights
           </h2>
-          <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Your conversion rate is{" "}
             <span className="font-medium text-success">up 5.1%</span> this month.
           </p>
-          <p className="text-[10px] leading-relaxed text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Keep up the great work!
           </p>
         </div>

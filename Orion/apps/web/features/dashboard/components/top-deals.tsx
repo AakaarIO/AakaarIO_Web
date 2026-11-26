@@ -16,12 +16,12 @@ export function TopDeals() {
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">Top Deals</h2>
+        <h2 className="text-sm font-semibold text-foreground">Top Deals</h2>
         <button
           type="button"
           onClick={() => router.push("/deals")}
           aria-label="View all deals"
-          className="text-[10px] text-primary transition hover:text-primary/80"
+          className="text-xs text-primary transition hover:text-primary/80"
         >
           View all
         </button>
@@ -40,14 +40,14 @@ export function TopDeals() {
                 amount or stage badge are allowed to compress. */}
             <CompanyBrand
               company={deal.company}
-              className="min-w-0 flex-1 basis-0 gap-2 text-[11px] text-foreground"
+              className="min-w-0 flex-1 basis-0 gap-2 text-xs text-foreground"
               iconClassName="h-5 w-5 rounded"
             />
-            <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-foreground">
+            <span className="shrink-0 whitespace-nowrap text-xs font-medium text-foreground">
               {deal.amount}
             </span>
             <span
-              className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[9px] font-medium leading-[1.35] ${STAGE_STYLES[deal.stage]}`}
+              className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-medium leading-[1.35] ${STAGE_STYLES[deal.stage]}`}
             >
               {deal.stage}
             </span>

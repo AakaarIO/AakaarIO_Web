@@ -47,19 +47,19 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+      <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
         {label}
       </span>
       {children}
-      {hint ? <span className="text-[9px] leading-relaxed text-muted-foreground">{hint}</span> : null}
+      {hint ? <span className="text-xs leading-relaxed text-muted-foreground">{hint}</span> : null}
     </label>
   );
 }
 
 const inputClass =
-  "orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none";
+  "orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none";
 const areaClass =
-  "orion-glass-control rounded-lg px-2.5 py-2 font-mono text-[11px] leading-relaxed text-foreground outline-none";
+  "orion-glass-control rounded-lg px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground outline-none";
 
 /* ── per-type forms ──────────────────────────────────────────────────── */
 
@@ -101,7 +101,7 @@ function SourceForm({
         />
       </Field>
 
-      <label className="flex items-center gap-2 text-[11px] text-foreground">
+      <label className="flex items-center gap-2 text-xs text-foreground">
         <input
           type="checkbox"
           checked={Boolean(config.land_bronze)}
@@ -109,7 +109,7 @@ function SourceForm({
           className="h-3.5 w-3.5 accent-[#35dadd]"
         />
         Land rows in Bronze
-        <span className="text-[9px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           — off means schema check only, no data written
         </span>
       </label>
@@ -154,7 +154,7 @@ function TransformForm({ config, set }: { config: Config; set: (k: string, v: un
               type="button"
               onClick={() => set("engine", option.id)}
               className={cn(
-                "rounded-lg border px-2 py-1.5 text-left text-[11px] transition",
+                "rounded-lg border px-2 py-1.5 text-left text-xs transition",
                 option.id === engine
                   ? "border-primary/60 bg-primary/10 text-foreground"
                   : "border-border text-muted-foreground hover:text-foreground",
@@ -163,10 +163,10 @@ function TransformForm({ config, set }: { config: Config; set: (k: string, v: un
               <span className="flex items-center gap-1 font-medium">
                 {option.label}
                 {!option.ready ? (
-                  <span className="text-[8px] uppercase text-warning">extra setup</span>
+                  <span className="text-xs uppercase text-warning">extra setup</span>
                 ) : null}
               </span>
-              <span className="block text-[9px] leading-tight text-muted-foreground">
+              <span className="block text-xs leading-tight text-muted-foreground">
                 {option.hint}
               </span>
             </button>
@@ -212,7 +212,7 @@ function TransformForm({ config, set }: { config: Config; set: (k: string, v: un
               className={inputClass}
             />
           </Field>
-          <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-2 text-[10px] leading-relaxed text-muted-foreground">
+          <p className="flex gap-2 rounded-lg border border-warning/40 bg-warning/5 p-2 text-xs leading-relaxed text-muted-foreground">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warning" />
             dbt reads and writes warehouse tables itself, so it needs{" "}
             <code className="font-mono">dbt-core</code> and{" "}
@@ -284,7 +284,7 @@ function QualityForm({
         />
       </Field>
 
-      <p className="rounded-lg border border-border p-2 text-[10px] leading-relaxed text-muted-foreground">
+      <p className="rounded-lg border border-border p-2 text-xs leading-relaxed text-muted-foreground">
         The rules themselves (not-null, unique, accepted values, custom SQL) are attached to this
         node through the quality-rules API. A rule with a FAIL policy stops the run and blocks
         every node downstream.
@@ -404,10 +404,10 @@ export function NodeInspector({
           <Icon className="h-3.5 w-3.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[12px] font-semibold text-foreground">
+          <span className="block truncate text-sm font-semibold text-foreground">
             {node.label}
           </span>
-          <span className="block truncate text-[9px] uppercase tracking-wider text-muted-foreground">
+          <span className="block truncate text-xs uppercase tracking-wider text-muted-foreground">
             {nodeType.replace("_", " ")} · {node.id}
           </span>
         </span>
@@ -441,7 +441,7 @@ export function NodeInspector({
               />
             </Field>
             {rawError ? (
-              <p className="rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-[10px] text-destructive">
+              <p className="rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive">
                 {rawError}
               </p>
             ) : null}
@@ -449,14 +449,14 @@ export function NodeInspector({
               <button
                 type="button"
                 onClick={applyRaw}
-                className="orion-glass-control h-8 flex-1 rounded-lg text-[11px] text-foreground"
+                className="orion-glass-control h-8 flex-1 rounded-lg text-xs text-foreground"
               >
                 Apply
               </button>
               <button
                 type="button"
                 onClick={() => setRawOpen(false)}
-                className="orion-glass-control h-8 flex-1 rounded-lg text-[11px] text-muted-foreground"
+                className="orion-glass-control h-8 flex-1 rounded-lg text-xs text-muted-foreground"
               >
                 Cancel
               </button>
@@ -473,7 +473,7 @@ export function NodeInspector({
             ) : null}
             {nodeType === "WAREHOUSE_LOAD" ? <WarehouseForm config={config} set={set} /> : null}
             {nodeType === "CUSTOM" ? (
-              <p className="rounded-lg border border-border p-2 text-[10px] leading-relaxed text-muted-foreground">
+              <p className="rounded-lg border border-border p-2 text-xs leading-relaxed text-muted-foreground">
                 A custom node runs as a no-op today — the executor has no handler for it. Use the
                 JSON editor to prepare its configuration, or pick a different node type.
               </p>
@@ -486,7 +486,7 @@ export function NodeInspector({
         <button
           type="button"
           onClick={onClose}
-          className="orion-glass-control h-9 flex-1 rounded-lg text-[12px] text-muted-foreground"
+          className="orion-glass-control h-9 flex-1 rounded-lg text-sm text-muted-foreground"
         >
           Close
         </button>
@@ -494,7 +494,7 @@ export function NodeInspector({
           type="button"
           disabled={saving || rawOpen}
           onClick={() => onSave(config)}
-          className="orion-add-widget flex h-9 flex-[1.4] items-center justify-center gap-2 rounded-lg text-[12px] font-semibold disabled:opacity-60"
+          className="orion-add-widget flex h-9 flex-[1.4] items-center justify-center gap-2 rounded-lg text-sm font-semibold disabled:opacity-60"
         >
           {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           Save configuration

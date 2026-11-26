@@ -71,13 +71,23 @@ export function TargetCursor() {
         gsap.to(label, { opacity: 0, scale: 0.9, duration: 0.15, ease: EASE });
       }
     };
-    const update = (x: number, y: number) => {
+    // The CRM draws <html> at `zoom: 0.85` on desktop (globals.css). Pointer
+    // and getBoundingClientRect() coordinates are in screen pixels, but these
+    // fixed layers are laid out inside the zoomed page, so every position is
+    // divided by the zoom — otherwise the cursor drifts further from the
+    // pointer the further it is from the top-left corner.
+    const zoom = () => parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const update = (px: number, py: number) => {
+      const z = zoom();
+      const x = px / z;
+      const y = py / z;
       dotX(x);
       dotY(y);
       labX(x + 16);
       labY(y + 18);
       if (target) {
-        const r = target.getBoundingClientRect();
+        const b = target.getBoundingClientRect();
+        const r = { left: b.left / z, top: b.top / z, width: b.width / z, height: b.height / z };
         const lx = (x - (r.left + r.width / 2)) * 0.08;
         const ly = (y - (r.top + r.height / 2)) * 0.08;
         boxX(r.left - PAD + lx);
@@ -102,6 +112,7 @@ export function TargetCursor() {
         target = next;
         if (target) {
           const r = target.getBoundingClientRect();
+          r.height /= zoom();
           const disabled = target.matches(':disabled, [aria-disabled="true"]');
           gsap.to(box, { "--r": `${radiusOf(target, r.height + PAD * 2)}px`, opacity: disabled ? 0.35 : 1, duration: 0.3, ease: EASE });
           gsap.to(dot, { scale: 0, duration: 0.2 });
@@ -154,7 +165,7 @@ export function TargetCursor() {
       <div ref={dotRef} aria-hidden="true"
         className="pointer-events-none fixed left-0 top-0 z-[9999] -ml-0.5 -mt-0.5 h-1 w-1 rounded-full bg-[var(--c-main,#ff6b00)] opacity-0" />
       <div ref={labelRef} aria-hidden="true"
-        className="pointer-events-none fixed left-0 top-0 z-[9999] whitespace-nowrap rounded bg-[var(--c-main,#ff6b00)] px-2 py-0.5 font-mono text-[11px] leading-4 text-black opacity-0" />
+        className="pointer-events-none fixed left-0 top-0 z-[9999] whitespace-nowrap rounded bg-[var(--c-main,#ff6b00)] px-2 py-0.5 font-mono text-xs leading-4 text-black opacity-0" />
     </>
   );
 }

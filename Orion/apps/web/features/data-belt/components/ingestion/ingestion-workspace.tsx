@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -75,7 +76,7 @@ export function IngestionWorkspace() {
   if (!hydrated) {
     return (
       <Shell>
-        <Centered icon={Loader2} title="Loading" body="Restoring your session." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       </Shell>
     );
   }
@@ -90,7 +91,7 @@ export function IngestionWorkspace() {
           action={
             <Link
               href="/login"
-              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
             >
               Sign in
             </Link>
@@ -114,7 +115,7 @@ export function IngestionWorkspace() {
     <Shell>
       <section className="orion-panel flex flex-wrap items-end gap-3 p-3">
         <label className="flex min-w-[140px] flex-col gap-1">
-          <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
             Chunk size
           </span>
           <input
@@ -123,17 +124,17 @@ export function IngestionWorkspace() {
             max={100000}
             value={chunkSize}
             onChange={(event) => setChunkSize(Math.max(1, Number(event.target.value) || 1))}
-            className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+            className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
           />
         </label>
-        <p className="max-w-lg flex-1 text-[10px] leading-relaxed text-muted-foreground">
+        <p className="max-w-lg flex-1 text-xs leading-relaxed text-muted-foreground">
           Rows are read and written in batches of this size, and each batch is checkpointed — an
           interrupted ingestion resumes from the last one rather than starting over.
         </p>
       </section>
 
       {sources.isPending ? (
-        <Centered icon={Loader2} title="Loading" body="Fetching registered sources." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : items.length === 0 ? (
         <Centered
           icon={Database}
@@ -142,7 +143,7 @@ export function IngestionWorkspace() {
           action={
             <Link
               href={dataBeltHref("data-sources")}
-              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
             >
               Go to Data Sources
             </Link>
@@ -163,24 +164,24 @@ export function IngestionWorkspace() {
 
       <section className="orion-panel overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <p className="text-[12px] font-semibold text-foreground">Ingestion runs</p>
+          <p className="text-sm font-semibold text-foreground">Ingestion runs</p>
           <Link
             href={dataBeltHref("monitoring")}
-            className="text-[11px] text-primary transition hover:text-primary/80"
+            className="text-xs text-primary transition hover:text-primary/80"
           >
             All runs
           </Link>
         </div>
 
         {ingestionRuns.length === 0 ? (
-          <p className="p-6 text-center text-[11px] text-muted-foreground">
+          <p className="p-6 text-center text-xs text-muted-foreground">
             No ingestion has run yet. Pick a source above.
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left">
               <thead>
-                <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                <tr className="text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-3 py-2 font-medium">Run</th>
                   <th className="px-3 py-2 font-medium">Source</th>
                   <th className="px-3 py-2 font-medium">State</th>
@@ -192,8 +193,8 @@ export function IngestionWorkspace() {
               </thead>
               <tbody>
                 {ingestionRuns.map((run) => (
-                  <tr key={run.id} className="border-t border-border text-[11px]">
-                    <td className="px-3 py-2 font-mono text-[10px] text-primary">
+                  <tr key={run.id} className="border-t border-border text-xs">
+                    <td className="px-3 py-2 font-mono text-xs text-primary">
                       #{run.id.slice(0, 8).toUpperCase()}
                     </td>
                     <td className="px-3 py-2 text-foreground">
@@ -202,7 +203,7 @@ export function IngestionWorkspace() {
                     <td className="px-3 py-2">
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium",
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
                           run.state === "SUCCESS"
                             ? "bg-success/12 text-success"
                             : run.state === "FAILED"
@@ -269,8 +270,8 @@ function SourceCard({
           <Plug className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12px] font-semibold text-foreground">{source.name}</p>
-          <p className="truncate text-[9px] text-muted-foreground">{source.connector_type}</p>
+          <p className="truncate text-sm font-semibold text-foreground">{source.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{source.connector_type}</p>
         </div>
         {source.last_test_ok === true ? (
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
@@ -280,7 +281,7 @@ function SourceCard({
       </div>
 
       {target ? (
-        <p className="truncate font-mono text-[9px] text-muted-foreground" title={target}>
+        <p className="truncate font-mono text-xs text-muted-foreground" title={target}>
           {target}
         </p>
       ) : null}
@@ -289,7 +290,7 @@ function SourceCard({
         type="button"
         onClick={onRun}
         disabled={busy}
-        className="orion-glass-control mt-auto flex h-8 items-center justify-center gap-2 rounded-lg text-[11px] text-foreground disabled:opacity-60"
+        className="orion-glass-control mt-auto flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-foreground disabled:opacity-60"
       >
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
         Ingest now

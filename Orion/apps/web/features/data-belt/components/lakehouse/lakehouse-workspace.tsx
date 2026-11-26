@@ -8,6 +8,7 @@
  * double-click or a retried request commits once.
  */
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -30,8 +31,8 @@ import { LineageFlow } from "../lineage-flow";
 import { Centered } from "../shell";
 
 const keys = { list: ["data-belt", "lakehouse"] as const, one: (id: string) => ["data-belt", "lakehouse", id] as const };
-const field = "orion-glass-control rounded-md px-2 py-1.5 text-[11.5px] text-foreground outline-none";
-const label = "text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground";
+const field = "orion-glass-control rounded-md px-2 py-1.5 text-xs text-foreground outline-none";
+const label = "text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground";
 const LAYER: Record<Layer, { tone: string; hint: string }> = {
   bronze: { tone: "border-amber-600/40 bg-amber-600/10 text-amber-200", hint: "Raw, validated batches" },
   silver: { tone: "border-slate-300/35 bg-slate-300/10 text-slate-100", hint: "Cleaned and deduplicated" },
@@ -41,7 +42,7 @@ const NEXT: Record<Layer, Layer | null> = { bronze: "silver", silver: "gold", go
 const FNS = ["sum", "count", "avg", "min", "max", "count_distinct"];
 
 function LayerBadge({ layer }: { layer: Layer }) {
-  return <span className={cn("rounded-full border px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide", LAYER[layer].tone)}>{layer}</span>;
+  return <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide", LAYER[layer].tone)}>{layer}</span>;
 }
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
@@ -83,15 +84,15 @@ function NewTableForm({ onDone }: { onDone: (id?: string) => void }) {
         <input value={name} onChange={(e) => setName(e.target.value.toLowerCase())} placeholder="orders" className={cn(field, "font-mono")} />
       </label>
       <div className="flex gap-2">
-        <button type="button" onClick={() => onDone()} className="h-8 rounded-lg px-3 text-[12px] text-muted-foreground hover:text-foreground">Cancel</button>
-        <button type="submit" disabled={!ok} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+        <button type="button" onClick={() => onDone()} className="h-8 rounded-lg px-3 text-sm text-muted-foreground hover:text-foreground">Cancel</button>
+        <button type="submit" disabled={!ok} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
           {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Create bronze table
         </button>
       </div>
       <label className="flex flex-col gap-1 md:col-span-4"><span className={label}>Description (optional)</span>
         <input value={description} onChange={(e) => setDescription(e.target.value)} className={field} />
       </label>
-      <p className="text-[10px] text-muted-foreground md:col-span-4">Lowercase letters, digits and underscores; start with a letter. Stored as a Delta table.</p>
+      <p className="text-xs text-muted-foreground md:col-span-4">Lowercase letters, digits and underscores; start with a letter. Stored as a Delta table.</p>
     </form>
   );
 }
@@ -133,7 +134,7 @@ function IngestPanel({ table, onDone }: { table: LakehouseTableDetail; onDone: (
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className={label}>Batch — CSV with a header, or a JSON array</span>
-          <label className="flex cursor-pointer items-center gap-1 text-[11px] text-primary hover:text-primary/80">
+          <label className="flex cursor-pointer items-center gap-1 text-xs text-primary hover:text-primary/80">
             <FileUp className="h-3.5 w-3.5" /> Choose file
             <input type="file" accept=".csv,.json,text/csv,application/json" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
@@ -153,13 +154,13 @@ function IngestPanel({ table, onDone }: { table: LakehouseTableDetail; onDone: (
           </label>
         </div>
         <button type="button" onClick={() => run.mutate()} disabled={!text.trim() || run.isPending}
-          className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+          className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
           {run.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Validate & commit
         </button>
-        <p className="text-[10px] text-muted-foreground">Rows failing {table.schema ? <span className="font-mono">{table.schema.dataset_key} v{table.schema.version}</span> : "the schema"} or its contract are rejected and listed; the rest are committed in one Delta transaction.</p>
-        {run.isError && run.error instanceof Error ? <p className="text-[11px] text-destructive">{run.error.message}</p> : null}
+        <p className="text-xs text-muted-foreground">Rows failing {table.schema ? <span className="font-mono">{table.schema.dataset_key} v{table.schema.version}</span> : "the schema"} or its contract are rejected and listed; the rest are committed in one Delta transaction.</p>
+        {run.isError && run.error instanceof Error ? <p className="text-xs text-destructive">{run.error.message}</p> : null}
         {result?.validation ? (
-          <div className="rounded-lg border border-border p-2.5 text-[11px]">
+          <div className="rounded-lg border border-border p-2.5 text-xs">
             <p className="text-foreground"><span className="text-emerald-300">{result.validation.valid} committed</span> · <span className={result.validation.rejected ? "text-red-300" : "text-muted-foreground"}>{result.validation.rejected} rejected</span> of {result.validation.total}</p>
             <ul className="mt-1 flex max-h-40 flex-col gap-0.5 overflow-y-auto text-red-200">
               {result.validation.errors.map((e) => <li key={e.row}>Row {e.row + 1}: {e.errors.join("; ")}</li>)}
@@ -179,7 +180,7 @@ function Chips({ options, value, onChange }: { options: string[]; value: string[
         const on = value.includes(o);
         return (
           <button key={o} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-            className={cn("rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] transition", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
+            className={cn("rounded-md border px-1.5 py-0.5 font-mono text-xs transition", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground")}>
             {o}
           </button>
         );
@@ -215,7 +216,7 @@ function PromotePanel({ table, onDone }: { table: LakehouseTableDetail; onDone: 
   const metricsOk = metrics.every((m) => m.fn === "count" || m.column);
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Rebuilds <span className="font-mono text-foreground">{targetName || table.name}</span> in <LayerBadge layer={target} /> from the whole {table.layer} table ({table.row_count} rows). {LAYER[target].hint}.
       </p>
       <div className="grid gap-3 lg:grid-cols-2">
@@ -250,15 +251,15 @@ function PromotePanel({ table, onDone }: { table: LakehouseTableDetail; onDone: 
                 <button type="button" aria-label="Remove metric" onClick={() => setMetrics(metrics.filter((_, j) => j !== i))} className="flex items-center justify-center text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             ))}
-            <button type="button" onClick={() => setMetrics([...metrics, { fn: "sum", column: "", as: "" }])} className="flex w-fit items-center gap-1 text-[11px] text-primary"><Plus className="h-3.5 w-3.5" /> Add metric</button>
+            <button type="button" onClick={() => setMetrics([...metrics, { fn: "sum", column: "", as: "" }])} className="flex w-fit items-center gap-1 text-xs text-primary"><Plus className="h-3.5 w-3.5" /> Add metric</button>
           </div>
         </div>
       ) : null}
       <button type="button" onClick={() => run.mutate()} disabled={run.isPending || !metricsOk || (aggregating && !metrics.length) || table.row_count === 0}
-        className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+        className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
         {run.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />} Promote to {target}
       </button>
-      {aggregating && !metrics.length ? <p className="text-[10px] text-amber-300">Add at least one metric to aggregate.</p> : null}
+      {aggregating && !metrics.length ? <p className="text-xs text-amber-300">Add at least one metric to aggregate.</p> : null}
     </div>
   );
 }
@@ -267,11 +268,11 @@ function PromotePanel({ table, onDone }: { table: LakehouseTableDetail; onDone: 
 function DataTab({ table }: { table: LakehouseTableDetail }) {
   const [version, setVersion] = useState<number | null>(null);
   const data = useQuery({ queryKey: [...keys.one(table.id), "preview", version, table.table_version], queryFn: () => previewLakehouseTable(table.id, version), enabled: table.delta.exists });
-  if (!table.delta.exists) return <p className="text-[11px] text-muted-foreground">No data yet — ingest a batch{table.layer !== "bronze" ? " or promote into this layer" : ""}.</p>;
+  if (!table.delta.exists) return <p className="text-xs text-muted-foreground">No data yet — ingest a batch{table.layer !== "bronze" ? " or promote into this layer" : ""}.</p>;
   const versions = Array.from({ length: (table.delta.version ?? 0) + 1 }, (_, i) => i).reverse();
   return (
     <div className="flex flex-col gap-2">
-      <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <History className="h-3.5 w-3.5" /> Time travel
         <select value={version ?? ""} onChange={(e) => setVersion(e.target.value === "" ? null : Number(e.target.value))} className={field} aria-label="Table version">
           <option value="">Latest (v{table.delta.version})</option>
@@ -279,15 +280,15 @@ function DataTab({ table }: { table: LakehouseTableDetail }) {
         </select>
         {data.data ? <span className="ml-auto">{data.data.row_count} row{data.data.row_count === 1 ? "" : "s"} shown (first 100)</span> : null}
       </label>
-      {data.isPending ? <p className="text-[11px] text-muted-foreground">Reading the table…</p>
-        : data.isError ? <p className="text-[11px] text-destructive">{data.error.message}</p>
+      {data.isPending ? <p className="text-xs text-muted-foreground">Reading the table…</p>
+        : data.isError ? <p className="text-xs text-destructive">{data.error.message}</p>
           : (
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left">
-                <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{data.data.columns.map((c) => <th key={c} className="whitespace-nowrap px-3 py-2 font-medium">{c}</th>)}</tr></thead>
+                <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{data.data.columns.map((c) => <th key={c} className="whitespace-nowrap px-3 py-2 font-medium">{c}</th>)}</tr></thead>
                 <tbody>
                   {data.data.rows.map((row, i) => (
-                    <tr key={i} className="border-t border-border text-[11px]">
+                    <tr key={i} className="border-t border-border text-xs">
                       {row.map((cell, j) => <td key={j} className="whitespace-nowrap px-3 py-1.5 text-foreground">{cell === null ? <span className="text-muted-foreground">null</span> : String(cell)}</td>)}
                     </tr>
                   ))}
@@ -301,14 +302,14 @@ function DataTab({ table }: { table: LakehouseTableDetail }) {
 
 function HistoryTab({ table }: { table: LakehouseTableDetail }) {
   const h = useQuery({ queryKey: [...keys.one(table.id), "history", table.table_version], queryFn: () => fetchLakehouseHistory(table.id) });
-  if (h.isPending) return <p className="text-[11px] text-muted-foreground">Reading the Delta log…</p>;
-  if (h.isError) return <p className="text-[11px] text-destructive">{h.error.message}</p>;
-  if (!h.data.length) return <p className="text-[11px] text-muted-foreground">No commits yet.</p>;
+  if (h.isPending) return <p className="text-xs text-muted-foreground">Reading the Delta log…</p>;
+  if (h.isError) return <p className="text-xs text-destructive">{h.error.message}</p>;
+  if (!h.data.length) return <p className="text-xs text-muted-foreground">No commits yet.</p>;
   const runFor = new Map(table.commits.map((c) => [c.idempotency_key, c]));
   return (
     <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-left text-[11px]">
-        <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+      <table className="w-full text-left text-xs">
+        <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">
           {["Version", "Operation", "When", "Rows added", "Files +/−", "Rejected", "Idempotency key"].map((x) => <th key={x} className="whitespace-nowrap px-3 py-2 font-medium">{x}</th>)}
         </tr></thead>
         <tbody>
@@ -322,7 +323,7 @@ function HistoryTab({ table }: { table: LakehouseTableDetail }) {
                 <td className="px-3 py-1.5 text-foreground">{e.rows_added ?? "—"}</td>
                 <td className="px-3 py-1.5 text-muted-foreground">{e.files_added ?? 0} / {e.files_removed ?? 0}</td>
                 <td className={cn("px-3 py-1.5", c?.rows_rejected ? "text-red-300" : "text-muted-foreground")}>{c ? c.rows_rejected : "—"}</td>
-                <td className="max-w-[220px] truncate px-3 py-1.5 font-mono text-[10px] text-muted-foreground" title={e.idempotency_key ?? ""}>{e.idempotency_key ?? "—"}</td>
+                <td className="max-w-[220px] truncate px-3 py-1.5 font-mono text-xs text-muted-foreground" title={e.idempotency_key ?? ""}>{e.idempotency_key ?? "—"}</td>
               </tr>
             );
           })}
@@ -356,7 +357,7 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
     onSuccess: (r) => { toast.success(`Compacted ${r.files_before} → ${r.files_after} files, ${r.rows} rows unchanged`); refresh(); },
     onError: (e: Error) => toast.error("Optimize failed", { description: e.message }),
   });
-  if (detail.isPending) return <Centered icon={Loader2} title="Loading table" body="" />;
+  if (detail.isPending) return <SkeletonCard className="min-h-[300px] flex-1" lines={6} />;
   if (detail.isError) return <Centered icon={AlertTriangle} title="Could not load this table" body={detail.error.message} />;
   const t = detail.data;
   const tabs = TABS.filter((x) => (x.id === "promote" ? NEXT[t.layer] !== null : x.id === "ingest" ? t.layer === "bronze" : true));
@@ -365,7 +366,7 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 font-mono text-[15px] font-semibold text-foreground">{t.fqn} <LayerBadge layer={t.layer} /></h2>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t.description ?? LAYER[t.layer].hint}
             {t.schema ? <> · schema <Link className="font-mono text-primary hover:underline" href={`${dataBeltHref("schema-registry")}?schema=${t.schema.id}`}>{t.schema.dataset_key} v{t.schema.version}</Link></> : null}
           </p>
@@ -373,13 +374,13 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {t.layer === "gold" ? (
             <button type="button" onClick={() => publish.mutate()} disabled={publish.isPending || !t.delta.exists}
-              className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+              className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
               {publish.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Database className="h-3.5 w-3.5" />} {t.warehouse_relation ? "Republish" : "Publish to warehouse"}
             </button>
           ) : null}
           <button type="button" onClick={() => optimize.mutate()} disabled={optimize.isPending || !t.delta.exists || t.delta.files < 2}
             title={t.delta.files < 2 ? "Nothing to compact" : "Merge small files"}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[12px] text-foreground hover:border-primary disabled:opacity-50">
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-sm text-foreground hover:border-primary disabled:opacity-50">
             {optimize.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Boxes className="h-3.5 w-3.5" />} Optimize
           </button>
         </div>
@@ -394,9 +395,9 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
         ].map(([k, v]) => (
           <div key={String(k)} className="rounded-lg border border-border px-2.5 py-1.5">
             <dt className={label}>{k}</dt>
-            <dd className="truncate text-[12px] text-foreground" title={String(v)}>
+            <dd className="truncate text-sm text-foreground" title={String(v)}>
               {k === "Warehouse" && t.warehouse_relation ? (
-                <Link href={`${dataBeltHref("warehouse")}?relation=${encodeURIComponent(t.warehouse_relation)}`} className="flex items-center gap-1 font-mono text-[11px] text-primary hover:underline">{v}<ArrowUpRight className="h-3 w-3" /></Link>
+                <Link href={`${dataBeltHref("warehouse")}?relation=${encodeURIComponent(t.warehouse_relation)}`} className="flex items-center gap-1 font-mono text-xs text-primary hover:underline">{v}<ArrowUpRight className="h-3 w-3" /></Link>
               ) : v}
             </dd>
           </div>
@@ -405,7 +406,7 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
       <nav className="flex flex-wrap gap-1 border-b border-border pb-1.5" role="tablist">
         {tabs.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}
-            className={cn("flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] transition", tab === x.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+            className={cn("flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition", tab === x.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
             <x.icon className="h-3.5 w-3.5" /> {x.id === "promote" ? `Promote to ${NEXT[t.layer]}` : x.label}
           </button>
         ))}
@@ -417,8 +418,8 @@ function TableDetail({ id, onSelect }: { id: string; onSelect: (id: string) => v
               : tab === "columns" ? (
                 <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
                   {t.delta.columns.length ? t.delta.columns.map((c) => (
-                    <li key={c.name} className="flex justify-between rounded-md border border-border px-2.5 py-1.5 font-mono text-[11px]"><span className="text-foreground">{c.name}</span><span className="text-muted-foreground">{c.data_type}</span></li>
-                  )) : <li className="text-[11px] text-muted-foreground">Columns appear after the first commit.</li>}
+                    <li key={c.name} className="flex justify-between rounded-md border border-border px-2.5 py-1.5 font-mono text-xs"><span className="text-foreground">{c.name}</span><span className="text-muted-foreground">{c.data_type}</span></li>
+                  )) : <li className="text-xs text-muted-foreground">Columns appear after the first commit.</li>}
                 </ul>
               ) : <LineageFlow graph={t.lineage} />}
     </section>
@@ -444,19 +445,19 @@ export function LakehouseWorkspace() {
       title="Lakehouse"
       subtitle="Delta tables in bronze, silver and gold. Every batch is validated against its registered schema, committed once, and traceable to the warehouse."
       action={
-        <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold">
+        <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold">
           <Plus className="h-4 w-4" /> New table
         </button>
       }
     >
       {creating ? <NewTableForm onDone={(id) => { setCreating(false); if (id) { qc.invalidateQueries({ queryKey: keys.list }); pick(id); } }} /> : null}
-      {list.isPending ? <Centered icon={Loader2} title="Loading the catalog" body="" />
+      {list.isPending ? <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
         : list.isError ? <Centered icon={AlertTriangle} title="Could not load the lakehouse" body={list.error.message} />
           : list.data.length === 0 && !creating ? (
             <Centered icon={Boxes} title="No lakehouse tables yet" body="Create a bronze table from a registered schema, ingest a batch, then promote it to silver and gold."
               action={<div className="flex gap-2">
-                <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"><Plus className="h-4 w-4" /> New table</button>
-                <Link href={dataBeltHref("schema-registry")} className="flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-[12px] text-foreground"><Layers className="h-4 w-4" /> Schemas</Link>
+                <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"><Plus className="h-4 w-4" /> New table</button>
+                <Link href={dataBeltHref("schema-registry")} className="flex h-9 items-center gap-2 rounded-lg border border-border px-3.5 text-sm text-foreground"><Layers className="h-4 w-4" /> Schemas</Link>
               </div>} />
           ) : list.data.length ? (
             <div className="grid min-h-0 gap-3 lg:grid-cols-[270px_1fr]">
@@ -468,8 +469,8 @@ export function LakehouseWorkspace() {
                       <button key={t.id} type="button" onClick={() => pick(t.id)}
                         className={cn("flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition", t.id === selected ? "bg-primary/12 ring-1 ring-primary/40" : "hover:bg-foreground/[0.04]")}>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-mono text-[11.5px] text-foreground">{t.name}</span>
-                          <span className="block text-[10px] text-muted-foreground">{t.row_count.toLocaleString()} rows · v{t.table_version ?? "—"}{t.warehouse_relation ? " · served" : ""}</span>
+                          <span className="block truncate font-mono text-xs text-foreground">{t.name}</span>
+                          <span className="block text-xs text-muted-foreground">{t.row_count.toLocaleString()} rows · v{t.table_version ?? "—"}{t.warehouse_relation ? " · served" : ""}</span>
                         </span>
                         <LayerBadge layer={t.layer} />
                       </button>

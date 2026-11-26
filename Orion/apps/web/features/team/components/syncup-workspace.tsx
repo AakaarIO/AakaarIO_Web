@@ -86,26 +86,26 @@ function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
   return (
     <Dialog title={room ? "Edit capsule" : "New Sync-up capsule"} intro="A capsule is where a group meets. Only people with access see it and its meetings."
       onClose={onClose} onSubmit={submit} saving={create.isPending || update.isPending} submitLabel={room ? "Save changes" : "Create capsule"}>
-      <label className="block text-[10px] text-muted-foreground">Capsule name
+      <label className="block text-xs text-muted-foreground">Capsule name
         <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales weekly" className={field} />
       </label>
-      <label className="block text-[10px] text-muted-foreground">Purpose <span className="opacity-70">(optional)</span>
+      <label className="block text-xs text-muted-foreground">Purpose <span className="opacity-70">(optional)</span>
         <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-16 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
       </label>
-      <label className="block text-[10px] text-muted-foreground">Team <span className="opacity-70">(optional)</span>
+      <label className="block text-xs text-muted-foreground">Team <span className="opacity-70">(optional)</span>
         <select value={teamId} onChange={(e) => { setTeamId(e.target.value); if (!e.target.value) setAccess("members"); }} className={field}>
           <option value="">No team</option>
           {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
       </label>
       <fieldset>
-        <legend className="text-[10px] text-muted-foreground">Who can join</legend>
+        <legend className="text-xs text-muted-foreground">Who can join</legend>
         <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
           {([["team", "Full team", team ? `Everyone in ${team.name}, now and later` : "Pick a team first"], ["members", "Selected people", "Only the people you choose"]] as const).map(([value, label, hint]) => (
             <button key={value} type="button" role="radio" aria-checked={access === value} disabled={value === "team" && !team} onClick={() => setAccess(value)}
               className={cn("orion-glass-control rounded-lg p-3 text-left disabled:cursor-not-allowed disabled:opacity-50", access === value && "border-primary/60 bg-primary/10")}>
               <span className="flex items-center gap-2 text-xs font-medium text-foreground">{value === "team" ? <Users className="h-3.5 w-3.5" aria-hidden="true" /> : <Lock className="h-3.5 w-3.5" aria-hidden="true" />}{label}</span>
-              <span className="mt-1 block text-[10px] text-muted-foreground">{hint}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
             </button>
           ))}
         </div>
@@ -113,7 +113,7 @@ function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
       {access === "members" ? (
         <div>
           {team ? (
-            <button type="button" onClick={() => setMembers([...new Set([...members, ...team.members.map((m) => m.id)])])} className="mb-2 text-[10px] text-primary">
+            <button type="button" onClick={() => setMembers([...new Set([...members, ...team.members.map((m) => m.id)])])} className="mb-2 text-xs text-primary">
               + Add the whole {team.name} team ({team.members.length})
             </button>
           ) : null}
@@ -172,11 +172,11 @@ function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: stri
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week" className={nav}><ChevronLeft className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={() => setWeekStart(startOfWeek(new Date()))} className="orion-glass-control h-7 rounded-lg px-3 text-[10px] text-foreground">This week</button>
+          <button type="button" onClick={() => setWeekStart(startOfWeek(new Date()))} className="orion-glass-control h-7 rounded-lg px-3 text-xs text-foreground">This week</button>
           <button type="button" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Next week" className={nav}><ChevronRight className="h-3.5 w-3.5" /></button>
           <h3 className="ml-2 text-xs font-medium text-foreground" aria-live="polite">{label}</h3>
         </div>
-        <p className="text-[10px] text-muted-foreground">{query.isLoading ? "Loading…" : `${booked} ${booked === 1 ? "booking" : "bookings"} · one meeting at a time`}</p>
+        <p className="text-xs text-muted-foreground">{query.isLoading ? "Loading…" : `${booked} ${booked === 1 ? "booking" : "bookings"} · one meeting at a time`}</p>
       </div>
       {query.isError ? (
         <p role="alert" className="mt-4 text-xs text-muted-foreground">{errorText(query.error, "Couldn't load the schedule.")}</p>
@@ -189,7 +189,7 @@ function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: stri
             return (
               <li key={key} className={cn("orion-glass-control flex min-h-36 flex-col rounded-xl p-2.5", key === today && "ring-1 ring-primary/60", past && "opacity-60")}>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <span className="text-xs uppercase tracking-wide text-muted-foreground">
                     {day.toLocaleDateString(undefined, { weekday: "short" })} <b className={cn("ml-0.5 text-xs", key === today ? "text-primary" : "text-foreground")}>{day.getDate()}</b>
                   </span>
                   {!past ? (
@@ -202,17 +202,17 @@ function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: stri
                     <li key={m.id}>
                       <button type="button" onClick={() => onOpen(m)} disabled={!m.can_edit || +new Date(m.end_at) < now}
                         className="w-full rounded-lg border border-primary/25 bg-primary/10 px-2 py-1.5 text-left transition enabled:hover:border-primary/60 disabled:cursor-default">
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-primary">
+                        <span className="flex items-center gap-1 text-xs font-semibold text-primary">
                           {clock(m.start_at)}–{clock(m.end_at)}
                           {m.meet_url ? <Video className="h-3 w-3" aria-label="Has a Meet link" /> : null}
                         </span>
-                        <span className="block truncate text-[11px] text-foreground">{m.title}</span>
-                        <span className="block text-[9px] text-muted-foreground">{m.invitees.length} invited</span>
+                        <span className="block truncate text-xs text-foreground">{m.title}</span>
+                        <span className="block text-xs text-muted-foreground">{m.invitees.length} invited</span>
                       </button>
                     </li>
                   ))}
                 </ul>
-                {items.length === 0 ? <p className="mt-auto pt-2 text-center text-[10px] text-muted-foreground">{past ? "—" : "Free all day"}</p> : null}
+                {items.length === 0 ? <p className="mt-auto pt-2 text-center text-xs text-muted-foreground">{past ? "—" : "Free all day"}</p> : null}
               </li>
             );
           })}
@@ -266,23 +266,23 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
   return (
     <Dialog title={meeting ? "Edit meeting" : "Schedule a meeting"} intro={`In ${room.name}. Invites go to the people you pick from this capsule.`}
       onClose={onClose} onSubmit={submit} saving={schedule.isPending || reschedule.isPending} submitLabel={meeting ? "Save changes" : "Schedule"}>
-      <label className="block text-[10px] text-muted-foreground">Title
+      <label className="block text-xs text-muted-foreground">Title
         <input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={field} />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-[10px] text-muted-foreground">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
-        <label className="block text-[10px] text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
-        <label className="block text-[10px] text-muted-foreground">Length
+        <label className="block text-xs text-muted-foreground">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
+        <label className="block text-xs text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
+        <label className="block text-xs text-muted-foreground">Length
           <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={field}>
             {[...new Set([...DURATIONS, minutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
           </select>
         </label>
       </div>
-      <label className="block text-[10px] text-muted-foreground">Agenda <span className="opacity-70">(optional)</span>
+      <label className="block text-xs text-muted-foreground">Agenda <span className="opacity-70">(optional)</span>
         <textarea value={agenda} maxLength={5000} onChange={(e) => setAgenda(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
       </label>
       <fieldset>
-        <legend className="text-[10px] text-muted-foreground">Attendees</legend>
+        <legend className="text-xs text-muted-foreground">Attendees</legend>
         <label className="mt-1.5 flex items-center gap-2 text-xs text-foreground">
           <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} className="accent-[hsl(var(--primary))]" />
           Everyone in the capsule ({room.members.length})
@@ -300,11 +300,11 @@ function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meet
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-medium text-foreground">{meeting.title}</span>
-        <span className="block text-[10px] text-muted-foreground">{when(meeting.start_at)} · {meeting.invitees.length} invited{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
+        <span className="block text-xs text-muted-foreground">{when(meeting.start_at)} · {meeting.invitees.length} invited{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
       </span>
       <span className="flex items-center gap-1">
         {!past ? (
-          <button type="button" onClick={onOpen} className="orion-add-widget flex h-7 items-center gap-1.5 rounded-lg px-3 text-[10px] font-semibold"><Play className="h-3.5 w-3.5" aria-hidden="true" />Start</button>
+          <button type="button" onClick={onOpen} className="orion-add-widget flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold"><Play className="h-3.5 w-3.5" aria-hidden="true" />Start</button>
         ) : null}
         {meeting.google_html_link ? (
           <a href={meeting.google_html_link} target="_blank" rel="noopener noreferrer" aria-label={`Open ${meeting.title} in Google Calendar`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-foreground"><ExternalLink className="h-3.5 w-3.5" /></a>
@@ -350,7 +350,7 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="room-title" className="truncate text-base font-semibold text-foreground">{room.name}</h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {room.access === "team" && room.team ? `Full team · ${room.team.name}` : `${room.members.length} selected ${room.members.length === 1 ? "person" : "people"}${room.team ? ` · ${room.team.name}` : ""}`}
           </p>
           {room.description ? <p className="mt-2 text-xs text-muted-foreground">{room.description}</p> : null}
@@ -358,19 +358,19 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
         <div className="flex gap-2">
           {room.can_manage ? (
             <>
-              <button type="button" onClick={onEdit} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-[10px]"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit capsule</button>
+              <button type="button" onClick={onEdit} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit capsule</button>
               <button type="button" onClick={deleteRoom} aria-label={`Delete ${room.name}`} className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:text-red-400"><Trash2 className="h-3.5 w-3.5" /></button>
             </>
           ) : null}
-          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold"><CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />Schedule meeting</button>
+          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />Schedule meeting</button>
         </div>
       </header>
 
       <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Capsule members">
         {room.members.map((m) => (
           <li key={m.id} className="flex items-center gap-1.5 rounded-full border border-border bg-foreground/[0.03] py-0.5 pl-0.5 pr-2.5">
-            <Avatar className="h-5 w-5"><AvatarFallback className="text-[7px]">{getInitials(m.name)}</AvatarFallback></Avatar>
-            <span className="text-[10px] text-foreground">{m.name}</span>
+            <Avatar className="h-5 w-5"><AvatarFallback className="text-xs">{getInitials(m.name)}</AvatarFallback></Avatar>
+            <span className="text-xs text-foreground">{m.name}</span>
           </li>
         ))}
       </ul>
@@ -381,16 +381,16 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
         ) : focused ? (
           <MeetingLobby room={room} meeting={focused} onBack={() => onFocus(null)} onEdit={() => { setBookDay(undefined); setEditing(focused); }} />
         ) : (
-          <div className="mt-4 rounded-2xl border border-border p-6 text-center">
+          <div className="mt-4 rounded-2xl border border-border p-4 text-center">
             <p className="text-xs text-foreground">This meeting has ended or was cancelled.</p>
-            <button type="button" onClick={() => onFocus(null)} className="mt-2 text-[11px] text-primary">Back to {room.name}</button>
+            <button type="button" onClick={() => onFocus(null)} className="mt-2 text-xs text-primary">Back to {room.name}</button>
           </div>
         )
       ) : (
       <>
       <nav className="mt-5 flex border-b border-border" aria-label="Meetings">
         {(["schedule", "upcoming", "past"] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("border-b-2 px-3 py-2 text-[11px] capitalize", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{t}</button>
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("border-b-2 px-3 py-2 text-xs capitalize", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{t}</button>
         ))}
       </nav>
       {tab === "schedule" ? (
@@ -445,13 +445,13 @@ export function SyncUpWorkspace() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Sync-up</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Meeting capsules for your teams. Each capsule decides who can join; only they see its meetings.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Meeting capsules for your teams. Each capsule decides who can join; only they see its meetings.</p>
         </div>
-        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold"><Plus className="h-3.5 w-3.5" />New capsule</button>
+        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New capsule</button>
       </header>
       <VideoAppsBar zoom={apps.zoom} google={apps.google} onChanged={apps.refetch} />
       {filteredTeam ? (
-        <p className="text-[11px] text-muted-foreground">Showing capsules for <b className="text-foreground">{filteredTeam.name}</b> · <a href="?" className="text-primary">Show all capsules</a></p>
+        <p className="text-xs text-muted-foreground">Showing capsules for <b className="text-foreground">{filteredTeam.name}</b> · <a href="?" className="text-primary">Show all capsules</a></p>
       ) : null}
 
       {roomsQuery.isLoading ? (
@@ -459,12 +459,12 @@ export function SyncUpWorkspace() {
           <div className="neon-panel h-64 animate-pulse rounded-2xl" /><div className="neon-panel h-64 animate-pulse rounded-2xl" />
         </div>
       ) : roomsQuery.isError ? (
-        <div role="alert" className="neon-panel rounded-2xl p-6 text-center text-xs text-muted-foreground">
+        <div role="alert" className="neon-panel rounded-2xl p-4 text-center text-xs text-muted-foreground">
           {errorText(roomsQuery.error, "Couldn't load capsules.")}
           <button type="button" onClick={() => roomsQuery.refetch()} className="ml-2 text-primary">Try again</button>
         </div>
       ) : rooms.length === 0 ? (
-        <div className="neon-panel rounded-2xl p-10 text-center">
+        <div className="neon-panel rounded-2xl p-5 text-center">
           <Video className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 text-sm text-foreground">No capsules you can join yet.</p>
           <p className="mt-1 text-xs text-muted-foreground">Create a capsule for a team, or for a few people, and schedule meetings in it.</p>
@@ -480,8 +480,8 @@ export function SyncUpWorkspace() {
                     <span className="truncate text-xs font-semibold text-foreground">{r.name}</span>
                     {r.access === "members" ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Selected people only" /> : <Users className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Full team" />}
                   </span>
-                  <span className="mt-1 block truncate text-[10px] text-muted-foreground">{r.team ? r.team.name : "No team"} · {r.members.length} {r.members.length === 1 ? "person" : "people"}</span>
-                  <span className="mt-1 block truncate text-[10px] text-primary/90">{r.next_meeting ? `Next: ${when(r.next_meeting.start_at)}` : "No meeting scheduled"}</span>
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">{r.team ? r.team.name : "No team"} · {r.members.length} {r.members.length === 1 ? "person" : "people"}</span>
+                  <span className="mt-1 block truncate text-xs text-primary/90">{r.next_meeting ? `Next: ${when(r.next_meeting.start_at)}` : "No meeting scheduled"}</span>
                 </button>
               </li>
             ))}

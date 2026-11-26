@@ -37,11 +37,11 @@ function ChunkCard({ parent, children: kids }: { parent: DocChunk; children: Doc
           <span className={cn(pill, "shrink-0 bg-violet-500/10 text-violet-300 ring-violet-500/25")}>
             Parent
           </span>
-          <p className="truncate font-mono text-[11px] text-muted-foreground">
+          <p className="truncate font-mono text-xs text-muted-foreground">
             p.{parent.page} · {parent.sectionPath}
           </p>
         </div>
-        <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+        <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {parent.tokenCount} tok
         </span>
       </div>
@@ -60,11 +60,11 @@ function ChunkCard({ parent, children: kids }: { parent: DocChunk; children: Doc
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                     Embedded
                   </span>
-                  <p className="truncate font-mono text-[10px] text-muted-foreground">
+                  <p className="truncate font-mono text-xs text-muted-foreground">
                     p.{c.page} · {c.sectionPath}
                   </p>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                <span className="shrink-0 font-mono text-xs text-muted-foreground">
                   {c.tokenCount} tok
                 </span>
               </div>
@@ -149,7 +149,7 @@ export function DocumentDetailPage({ id }: { id: string }) {
                 `/intelligence?tab=ask&seed=${encodeURIComponent(`Summarize the key risks and deadlines in "${doc.name}"`)}`
               )
             }
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90 disabled:opacity-40"
+            className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Ask about this doc
@@ -298,7 +298,7 @@ export function DocumentDetailPage({ id }: { id: string }) {
                       <CalendarClock className="h-3.5 w-3.5 text-amber-300" />
                       {d.label}
                     </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">{d.date}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{d.date}</span>
                   </li>
                 ))}
               </ul>
@@ -315,8 +315,8 @@ export function DocumentDetailPage({ id }: { id: string }) {
                   <li key={e.id} className="flex items-center justify-between gap-2 text-xs">
                     <span className="truncate text-foreground/90">{e.value}</span>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-[10px] text-muted-foreground">{entityTypeLabel[e.type]}</span>
-                      <span className="font-mono text-[10px] text-muted-foreground/70">
+                      <span className="text-xs text-muted-foreground">{entityTypeLabel[e.type]}</span>
+                      <span className="font-mono text-xs text-muted-foreground/70">
                         {Math.round(e.confidence * 100)}%
                       </span>
                     </span>

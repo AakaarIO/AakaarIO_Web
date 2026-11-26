@@ -65,7 +65,7 @@ export function ShareDialog({
           <h2 id="share-dialog-title" className="text-[14px] font-semibold text-foreground">
             Share pipeline
           </h2>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{pipelineName}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{pipelineName}</p>
         </div>
         <button
           type="button"
@@ -84,7 +84,7 @@ export function ShareDialog({
             type="button"
             onClick={() => setAccess(option)}
             className={cn(
-              "flex-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium capitalize transition",
+              "flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize transition",
               access === option
                 ? "border-primary/50 bg-primary/10 text-primary"
                 : "border-border text-muted-foreground hover:text-foreground",
@@ -100,13 +100,13 @@ export function ShareDialog({
           readOnly
           value={link}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-w-0 flex-1 truncate bg-transparent text-[11px] text-foreground outline-none"
+          className="min-w-0 flex-1 truncate bg-transparent text-xs text-foreground outline-none"
         />
         <button
           type="button"
           onClick={copyLink}
           className={cn(
-            "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold transition",
+            "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition",
             copied
               ? "bg-success/15 text-success"
               : "bg-primary text-primary-foreground hover:brightness-110",
@@ -117,7 +117,7 @@ export function ShareDialog({
         </button>
       </div>
 
-      <p className="mt-3 text-[10px] text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">
         Anyone in your workspace with this link can {access === "edit" ? "edit" : "view"} the
         pipeline.
       </p>
@@ -159,7 +159,7 @@ export function DeployDialog({
               <h2 id="deploy-dialog-title" className="text-[14px] font-semibold text-foreground">
                 Deploy pipeline
               </h2>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {pipelineName} · {version}
               </p>
             </div>
@@ -172,7 +172,7 @@ export function DeployDialog({
               <X className="h-4 w-4" />
             </button>
           </header>
-          <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             This replaces the currently active version with{" "}
             <span className="text-foreground">{version}</span> and applies to the next
             scheduled run. This cannot be undone from here.
@@ -181,14 +181,14 @@ export function DeployDialog({
             <button
               type="button"
               onClick={onClose}
-              className="h-9 flex-1 rounded-lg border border-border text-[12px] font-medium text-foreground transition hover:bg-foreground/[0.06]"
+              className="h-9 flex-1 rounded-lg border border-border text-sm font-medium text-foreground transition hover:bg-foreground/[0.06]"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={deploy}
-              className="flex h-9 flex-[1.3] items-center justify-center gap-1.5 rounded-lg bg-primary text-[12px] font-semibold text-primary-foreground transition hover:brightness-110"
+              className="flex h-9 flex-[1.3] items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:brightness-110"
             >
               <Rocket className="h-3.5 w-3.5" />
               Deploy
@@ -200,7 +200,7 @@ export function DeployDialog({
       {step === "deploying" ? (
         <div className="flex flex-col items-center gap-3 py-6 text-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-[12px] text-muted-foreground">Deploying {version}…</p>
+          <p className="text-sm text-muted-foreground">Deploying {version}…</p>
         </div>
       ) : null}
 
@@ -210,15 +210,15 @@ export function DeployDialog({
             <Check className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-[13px] font-semibold text-foreground">Deployed successfully</p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="text-sm font-semibold text-foreground">Deployed successfully</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {version} is now live for {pipelineName}.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="mt-1 h-9 w-full rounded-lg bg-primary text-[12px] font-semibold text-primary-foreground transition hover:brightness-110"
+            className="mt-1 h-9 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:brightness-110"
           >
             Done
           </button>

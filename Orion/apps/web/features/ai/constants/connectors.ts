@@ -23,7 +23,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Channels", "Threads", "Mentions", "Decisions"],
     permissions: ["Read messages", "Draft replies", "Create reminders"],
     automations: ["Daily standup summary", "Escalate blocked work", "Create tasks from decisions"],
-    gradient: "from-violet-500/30 via-fuchsia-500/20 to-sky-500/20",
+    gradient: "bg-violet-500",
   },
   {
     id: "jira",
@@ -36,7 +36,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Issues", "Epics", "Sprints", "Blockers"],
     permissions: ["Read issues", "Create issues", "Update status"],
     automations: ["Sprint risk brief", "Auto-create bugs", "Blocker triage"],
-    gradient: "from-blue-500/30 via-indigo-500/20 to-cyan-500/20",
+    gradient: "bg-blue-500",
   },
   {
     id: "github",
@@ -49,7 +49,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Repos", "PRs", "Issues", "Commits"],
     permissions: ["Read repos", "Read PRs", "Draft review notes"],
     automations: ["PR digest", "Release notes", "Code-to-ticket linking"],
-    gradient: "from-zinc-500/30 via-slate-500/20 to-indigo-500/20",
+    gradient: "bg-zinc-500",
   },
   {
     id: "google-calendar",
@@ -62,7 +62,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Events", "Attendees", "Availability", "Focus blocks"],
     permissions: ["Read calendar", "Create events", "Update events"],
     automations: ["Focus block planning", "Meeting prep", "Conflict detection"],
-    gradient: "from-emerald-500/30 via-sky-500/20 to-blue-500/20",
+    gradient: "bg-emerald-500",
   },
   {
     id: "google-meet",
@@ -75,7 +75,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Meetings", "Transcripts", "Action items", "Participants"],
     permissions: ["Read transcripts", "Create summaries", "Share notes"],
     automations: ["Call summaries", "Follow-up emails", "Action item routing"],
-    gradient: "from-green-500/30 via-teal-500/20 to-cyan-500/20",
+    gradient: "bg-green-500",
   },
   {
     id: "gmail",
@@ -88,7 +88,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Inbox", "Threads", "Labels", "Contacts"],
     permissions: ["Read email", "Draft email", "Create labels"],
     automations: ["Inbox briefing", "Reply drafts", "Follow-up detection"],
-    gradient: "from-rose-500/30 via-orange-500/20 to-amber-500/20",
+    gradient: "bg-rose-500",
   },
   {
     id: "notion",
@@ -101,7 +101,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Pages", "Databases", "Docs", "Decisions"],
     permissions: ["Read pages", "Create pages", "Update databases"],
     automations: ["Decision log", "Project status page", "Meeting notes"],
-    gradient: "from-neutral-500/30 via-zinc-500/20 to-slate-500/20",
+    gradient: "bg-neutral-500",
   },
   {
     id: "salesforce",
@@ -114,7 +114,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Accounts", "Contacts", "Opportunities", "Activities"],
     permissions: ["Read CRM", "Create tasks", "Draft notes"],
     automations: ["Deal briefing", "Account research", "Next-best action"],
-    gradient: "from-sky-500/30 via-blue-500/20 to-indigo-500/20",
+    gradient: "bg-sky-500",
   },
   {
     id: "hubspot",
@@ -127,7 +127,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Contacts", "Companies", "Deals", "Conversations"],
     permissions: ["Read CRM", "Create notes", "Create tasks"],
     automations: ["Lead summary", "Pipeline hygiene", "Follow-up drafting"],
-    gradient: "from-orange-500/30 via-amber-500/20 to-red-500/20",
+    gradient: "bg-orange-500",
   },
   {
     id: "google-drive",
@@ -140,7 +140,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Docs", "Sheets", "Slides", "Folders"],
     permissions: ["Read files", "Create docs", "Attach summaries"],
     automations: ["Doc search", "Brief generation", "Meeting packet"],
-    gradient: "from-yellow-500/30 via-green-500/20 to-blue-500/20",
+    gradient: "bg-yellow-500",
   },
   {
     id: "linear",
@@ -153,7 +153,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Issues", "Projects", "Cycles", "Roadmaps"],
     permissions: ["Read issues", "Create issues", "Update status"],
     automations: ["Cycle summary", "Roadmap briefing", "Bug triage"],
-    gradient: "from-indigo-500/30 via-violet-500/20 to-purple-500/20",
+    gradient: "bg-indigo-500",
   },
   {
     id: "microsoft-teams",
@@ -166,7 +166,7 @@ export const aiConnectors: AIConnector[] = [
     objects: ["Chats", "Channels", "Calls", "Mentions"],
     permissions: ["Read messages", "Draft replies", "Create tasks"],
     automations: ["Channel digest", "Meeting recap", "Action item capture"],
-    gradient: "from-purple-500/30 via-indigo-500/20 to-blue-500/20",
+    gradient: "bg-purple-500",
   },
 ];
 

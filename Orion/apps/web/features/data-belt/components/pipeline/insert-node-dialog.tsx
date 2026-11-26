@@ -84,10 +84,10 @@ export function InsertNodeDialog({
       />
       <div className="neon-panel relative z-10 flex w-full max-w-md flex-col overflow-hidden rounded-2xl">
         <div className="border-b border-border px-4 pb-2.5 pt-3.5">
-          <p id="insert-node-title" className="text-[13px] font-semibold text-foreground">
+          <p id="insert-node-title" className="text-sm font-semibold text-foreground">
             {title}
           </p>
-          <p className="mt-0.5 text-[10px] text-muted-foreground">{subtitle}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
@@ -103,9 +103,9 @@ export function InsertNodeDialog({
             onKeyDown={onKeyDown}
             placeholder="Search for a step…"
             aria-label="Search for a step"
-            className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
-          <kbd className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[9px] text-muted-foreground">
+          <kbd className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-xs text-muted-foreground">
             <CornerDownLeft className="h-2.5 w-2.5" />
             add
           </kbd>
@@ -133,15 +133,15 @@ export function InsertNodeDialog({
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12px] text-foreground">{item.label}</span>
-                    <span className="block truncate text-[9px] text-muted-foreground">{group}</span>
+                    <span className="block truncate text-sm text-foreground">{item.label}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{group}</span>
                   </span>
                 </button>
               </li>
             );
           })}
           {items.length === 0 ? (
-            <li className="px-2 py-6 text-center text-[11px] text-muted-foreground">
+            <li className="px-2 py-6 text-center text-xs text-muted-foreground">
               No step matches “{query}”.
             </li>
           ) : null}

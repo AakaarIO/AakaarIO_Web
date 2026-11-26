@@ -7,7 +7,8 @@
  * pipeline worker when its pipeline runs.
  */
 
-import { AlertTriangle, Braces, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
+import { AlertTriangle, Braces, CheckCircle2, XCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/shared/lib/utils";
@@ -22,8 +23,8 @@ function Check({ ok, label, detail }: { ok: boolean; label: string; detail: stri
     <li className="flex items-start gap-2.5">
       {ok ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />}
       <span>
-        <span className="block text-[12.5px] font-medium text-foreground">{label}</span>
-        <span className="block text-[11px] text-muted-foreground">{detail}</span>
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        <span className="block text-xs text-muted-foreground">{detail}</span>
       </span>
     </li>
   );
@@ -39,12 +40,12 @@ export function DbtWorkspace() {
       {status.isError ? (
         <Centered icon={AlertTriangle} title="Could not check dbt" body={status.error.message} />
       ) : status.isPending || !s ? (
-        <Centered icon={Loader2} title="Loading" body="Checking the dbt setup." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : (
         <>
           <section className="orion-panel grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]" aria-label="dbt setup">
             <div>
-              <p className={cn("flex items-center gap-2 text-[13px] font-semibold", s.ready ? "text-emerald-300" : "text-amber-300")}>
+              <p className={cn("flex items-center gap-2 text-sm font-semibold", s.ready ? "text-emerald-300" : "text-amber-300")}>
                 {s.ready ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
                 {s.ready ? "dbt is ready to run" : "dbt isn't installed where pipelines run"}
               </p>
@@ -53,14 +54,14 @@ export function DbtWorkspace() {
                 <Check ok={s.clickhouse_adapter} label="dbt-clickhouse adapter" detail={s.clickhouse_adapter ? "Installed — models build in the ClickHouse warehouse" : "Not installed"} />
               </ul>
             </div>
-            <div className="rounded-lg border border-border bg-foreground/[0.02] p-3 text-[11.5px] text-muted-foreground">
+            <div className="rounded-lg border border-border bg-foreground/[0.02] p-3 text-xs text-muted-foreground">
               {s.ready ? (
                 <p>dbt steps run when their pipeline runs. Add a Transform step with the dbt engine on the Pipelines canvas, then set its project and selection below.</p>
               ) : (
                 <>
                   <p className="font-medium text-foreground">To enable dbt</p>
                   <p className="mt-1">Install it in the pipeline worker&apos;s environment:</p>
-                  <code className="mt-1.5 block rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-[11.5px] text-foreground">{s.install_hint}</code>
+                  <code className="mt-1.5 block rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground">{s.install_hint}</code>
                   <p className="mt-1.5">Until then, dbt steps can be configured but a run will fail with a clear “dbt isn&apos;t installed” error on the run.</p>
                 </>
               )}
@@ -71,7 +72,7 @@ export function DbtWorkspace() {
             <Centered icon={Braces} title="No dbt steps yet" body="On the Pipelines canvas, add a Transform step and choose the dbt engine. It will appear here to configure." />
           ) : (
             <section className="orion-panel overflow-hidden" aria-label="dbt steps">
-              <div className="border-b border-border px-4 py-2.5 text-[11px] text-muted-foreground">{s.steps.length} dbt step{s.steps.length === 1 ? "" : "s"}</div>
+              <div className="border-b border-border px-4 py-2.5 text-xs text-muted-foreground">{s.steps.length} dbt step{s.steps.length === 1 ? "" : "s"}</div>
               <div className="divide-y divide-border/60">
                 {s.steps.map((step) => (
                   <div key={`${step.node_id}:${step.updated_at}`}>

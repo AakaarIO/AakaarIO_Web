@@ -32,10 +32,10 @@ export function WorkspaceStatusStrip() {
     return (
       <Shell>
         <LogIn className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <p className="min-w-0 flex-1 text-[11px] text-muted-foreground">
+        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
           Sign in to see this workspace&apos;s real sources, pipelines and runs.
         </p>
-        <Link href="/login" className="text-[11px] font-medium text-primary hover:text-primary/80">
+        <Link href="/login" className="text-xs font-medium text-primary hover:text-primary/80">
           Sign in
         </Link>
       </Shell>
@@ -46,7 +46,7 @@ export function WorkspaceStatusStrip() {
     return (
       <Shell tone="warn">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-warning" />
-        <p className="min-w-0 flex-1 truncate text-[11px] text-foreground">
+        <p className="min-w-0 flex-1 truncate text-xs text-foreground">
           {overview.error.message}
         </p>
       </Shell>
@@ -57,7 +57,7 @@ export function WorkspaceStatusStrip() {
     return (
       <Shell>
         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
-        <p className="text-[11px] text-muted-foreground">Loading workspace status…</p>
+        <p className="text-xs text-muted-foreground">Loading workspace status…</p>
       </Shell>
     );
   }
@@ -97,7 +97,7 @@ export function WorkspaceStatusStrip() {
 
   return (
     <Shell>
-      <span className="flex shrink-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-success">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-success">
         <span className="h-1.5 w-1.5 rounded-full bg-success" />
         Live
       </span>
@@ -117,10 +117,10 @@ export function WorkspaceStatusStrip() {
                 )}
               />
               <span className="min-w-0">
-                <span className="block text-[13px] font-semibold leading-tight text-foreground">
+                <span className="block text-sm font-semibold leading-tight text-foreground">
                   {stat.value}
                 </span>
-                <span className="block truncate text-[10px] text-muted-foreground">
+                <span className="block truncate text-xs text-muted-foreground">
                   {stat.label} · {stat.detail}
                 </span>
               </span>

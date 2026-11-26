@@ -40,11 +40,11 @@ function Empty({
   body: string;
 }) {
   return (
-    <div className="grid min-h-[140px] place-items-center p-6 text-center">
+    <div className="grid min-h-[140px] place-items-center p-4 text-center">
       <div className="flex max-w-sm flex-col items-center gap-2">
         <Icon className="h-5 w-5 text-muted-foreground" />
-        <p className="text-[12px] font-medium text-foreground">{title}</p>
-        <p className="text-[10px] leading-relaxed text-muted-foreground">{body}</p>
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
       </div>
     </div>
   );
@@ -52,7 +52,7 @@ function Empty({
 
 function Loading({ label }: { label: string }) {
   return (
-    <div className="flex min-h-[140px] items-center justify-center gap-2 p-6 text-[11px] text-muted-foreground">
+    <div className="flex min-h-[140px] items-center justify-center gap-2 p-4 text-xs text-muted-foreground">
       <Loader2 className="h-3.5 w-3.5 animate-spin" />
       {label}
     </div>
@@ -129,7 +129,7 @@ export function RunHistoryPanel({
         <button
           type="button"
           onClick={() => downloadCsv(runs, pipelineName)}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[10px] text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"
         >
           <Download className="h-3 w-3" />
           Export CSV
@@ -137,7 +137,7 @@ export function RunHistoryPanel({
       </div>
       <table className="w-full min-w-[560px] text-left">
         <thead>
-          <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+          <tr className="text-xs uppercase tracking-wider text-muted-foreground">
             <th className="px-2 pb-1.5 font-medium">Run ID</th>
             <th className="px-2 pb-1.5 font-medium">Status</th>
             <th className="px-2 pb-1.5 font-medium">Started At</th>
@@ -162,7 +162,7 @@ export function RunHistoryPanel({
               <tr
                 key={run.id}
                 className={cn(
-                  "text-[11px] transition hover:bg-foreground/[0.04]",
+                  "text-xs transition hover:bg-foreground/[0.04]",
                   run.id === selectedRunId && "bg-primary/[0.06]",
                 )}
               >
@@ -170,7 +170,7 @@ export function RunHistoryPanel({
                   <button
                     type="button"
                     onClick={() => onSelectRun(run.id)}
-                    className="font-mono text-[10px] text-primary transition hover:text-primary/80"
+                    className="font-mono text-xs text-primary transition hover:text-primary/80"
                   >
                     #{run.id.slice(0, 8).toUpperCase()}
                   </button>
@@ -178,7 +178,7 @@ export function RunHistoryPanel({
                 <td className="px-2 py-1.5">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium",
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
                       meta.className,
                     )}
                   >
@@ -246,7 +246,7 @@ export function LogsPanel({ runId }: { runId: string | null }) {
 
   return (
     <div className="p-2.5">
-      <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-[#080d18] p-2.5 font-mono text-[10.5px] leading-relaxed">
+      <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-[#080d18] p-2.5 font-mono text-xs leading-relaxed">
         {items.map((entry) => (
           <p key={entry.id} className="flex gap-2">
             <span className="shrink-0 text-muted-foreground">
@@ -297,10 +297,10 @@ export function DataPreviewPanel({ table }: { table: string | null }) {
   const { columns, rows } = preview.data;
   return (
     <div className="overflow-x-auto p-2">
-      <p className="px-2 pb-1.5 font-mono text-[9px] text-muted-foreground">{sql}</p>
+      <p className="px-2 pb-1.5 font-mono text-xs text-muted-foreground">{sql}</p>
       <table className="w-full min-w-[560px] text-left">
         <thead>
-          <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+          <tr className="text-xs uppercase tracking-wider text-muted-foreground">
             {columns.map((column) => (
               <th key={column} className="px-2 pb-1.5 font-medium">
                 {column}
@@ -310,7 +310,7 @@ export function DataPreviewPanel({ table }: { table: string | null }) {
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={index} className="text-[11px] transition hover:bg-foreground/[0.04]">
+            <tr key={index} className="text-xs transition hover:bg-foreground/[0.04]">
               {row.map((cell, cellIndex) => (
                 <td key={cellIndex} className="px-2 py-1.5 text-foreground">
                   {cell === null ? <span className="text-muted-foreground">null</span> : String(cell)}
@@ -351,7 +351,7 @@ export function MetricsPanel({ runs }: { runs: Run[] }) {
       <div className="grid grid-cols-3 gap-2">
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-lg border border-border px-2.5 py-2">
-            <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{tile.label}</p>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">{tile.label}</p>
             <p className="mt-0.5 text-[15px] font-semibold text-foreground">{tile.value}</p>
           </div>
         ))}
@@ -359,7 +359,7 @@ export function MetricsPanel({ runs }: { runs: Run[] }) {
 
       {metrics.durationsMinutes.length > 0 ? (
         <div>
-          <p className="mb-1.5 text-[9px] uppercase tracking-wider text-muted-foreground">
+          <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
             Run duration, last {metrics.durationsMinutes.length} successful runs
           </p>
           <div className="flex h-16 items-end gap-1">

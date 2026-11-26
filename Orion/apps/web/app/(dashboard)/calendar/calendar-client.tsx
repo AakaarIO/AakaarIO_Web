@@ -148,7 +148,7 @@ export function CalendarClient() {
           return (
             <div key={day.label} className="space-y-2">
               <div className="text-center">
-                <p className="text-[10px] font-medium uppercase text-muted-foreground">{day.label}</p>
+                <p className="text-xs font-medium uppercase text-muted-foreground">{day.label}</p>
                 <p className={cn("mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold", i === 4 ? "bg-primary text-primary-foreground" : "text-foreground")}>
                   {day.day}
                 </p>
@@ -166,8 +166,8 @@ export function CalendarClient() {
                   >
                     <div className="mb-1.5 h-1 w-8 rounded-full" style={{ backgroundColor: event.color }} />
                     <p className="text-xs font-medium leading-tight">{event.title}</p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">{event.time} - {event.duration}</p>
-                    <div className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">{event.time} - {event.duration}</p>
+                    <div className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
                       <Users className="h-3 w-3" />
                       {event.attendees}
                     </div>
@@ -175,7 +175,7 @@ export function CalendarClient() {
                 ))}
                 {dayEvents.length === 0 && (
                   <div className="rounded-lg border border-dashed border-border p-4 text-center">
-                    <p className="text-[10px] text-muted-foreground">No events</p>
+                    <p className="text-xs text-muted-foreground">No events</p>
                   </div>
                 )}
               </div>
@@ -200,7 +200,7 @@ export function CalendarClient() {
                   <p className="text-sm font-medium">{event.title}</p>
                   <p className="text-xs text-muted-foreground">{event.time} - {event.duration}</p>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-secondary-foreground">
+                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs text-secondary-foreground">
                   <Users className="h-3 w-3" />
                   {event.attendees}
                 </span>

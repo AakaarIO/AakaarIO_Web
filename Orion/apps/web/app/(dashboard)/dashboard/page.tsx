@@ -73,7 +73,7 @@ export default function DashboardPage() {
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-foreground">
             {greeting()}, {firstName} <span aria-hidden="true">👋</span>
           </h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Here&apos;s what&apos;s happening with your business today.
           </p>
         </div>
@@ -82,7 +82,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => router.push("/calendar")}
-            className="orion-glass-control flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-foreground transition hover:bg-foreground/[0.09]"
+            className="orion-glass-control flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-foreground transition hover:bg-foreground/[0.09]"
             aria-label={`Open calendar for ${today}`}
           >
             {today}
@@ -91,7 +91,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setWidgetPickerOpen(true)}
-            className="orion-add-widget flex items-center gap-2 rounded-lg px-3.5 py-2 text-[11px] font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"
+            className="orion-add-widget flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"
           >
             <Plus className="h-4 w-4" />
             Add Widget
@@ -158,9 +158,9 @@ export default function DashboardPage() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-foreground">{widget.title}</span>
-                      <span className="block text-[11px] text-muted-foreground">{widget.description}</span>
+                      <span className="block text-xs text-muted-foreground">{widget.description}</span>
                     </span>
-                    <span className="text-[10px] font-medium text-primary">{added ? "Added" : "Add"}</span>
+                    <span className="text-xs font-medium text-primary">{added ? "Added" : "Add"}</span>
                   </button>
                 );
               })}

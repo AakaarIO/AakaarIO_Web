@@ -17,12 +17,12 @@ export function ActivityFeed() {
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">Recent Activity</h2>
+        <h2 className="text-sm font-semibold text-foreground">Recent Activity</h2>
         <button
           type="button"
           onClick={() => router.push("/notifications")}
           aria-label="View all activity"
-          className="text-[10px] text-primary transition hover:text-primary/80"
+          className="text-xs text-primary transition hover:text-primary/80"
         >
           View all
         </button>
@@ -42,10 +42,10 @@ export function ActivityFeed() {
                 <Icon className="h-3.5 w-3.5" />
               </span>
               {/* basis-0 so the title yields before the timestamp compresses. */}
-              <p className="min-w-0 flex-1 basis-0 truncate text-[11px] text-foreground">
+              <p className="min-w-0 flex-1 basis-0 truncate text-xs text-foreground">
                 {item.title}
               </p>
-              <span className="shrink-0 whitespace-nowrap text-[9px] text-muted-foreground">
+              <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                 {item.time}
               </span>
             </li>

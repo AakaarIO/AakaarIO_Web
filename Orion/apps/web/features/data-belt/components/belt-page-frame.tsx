@@ -1,7 +1,8 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import Link from "next/link";
-import { ChevronRight, Loader2, LogIn } from "lucide-react";
+import { ChevronRight, LogIn } from "lucide-react";
 
 import { dataBeltHref } from "../constants/sections";
 import { useBackendSession } from "../hooks";
@@ -28,7 +29,7 @@ export function BeltPageFrame({
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <nav className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <nav className="flex items-center gap-1 text-xs text-muted-foreground">
             <Link href={dataBeltHref("overview")} className="hover:text-foreground">
               Data Belt
             </Link>
@@ -36,19 +37,19 @@ export function BeltPageFrame({
             <span className="text-foreground">{title}</span>
           </nav>
           <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">{title}</h1>
-          <p className="mt-0.5 max-w-2xl text-[11px] text-muted-foreground">{subtitle}</p>
+          <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">{subtitle}</p>
         </div>
         {hydrated && signedIn ? action : null}
       </header>
       {!hydrated ? (
-        <Centered icon={Loader2} title="Loading" body="Restoring your session." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : !signedIn ? (
         <Centered
           icon={LogIn}
           title={`Sign in to use ${title}`}
           body="This page reads and writes your workspace on the Data Belt API."
           action={
-            <Link href="/login" className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold">
+            <Link href="/login" className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold">
               Sign in
             </Link>
           }
@@ -63,7 +64,7 @@ export function BeltPageFrame({
 /** "QA orders › checks" — where a step lives. */
 export function StepPath({ pipeline, step, pipelineId }: { pipeline: string; step: string; pipelineId: string }) {
   return (
-    <span className="flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground">
+    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
       <Link href={`${dataBeltHref("pipelines")}/${pipelineId}`} className="truncate hover:text-foreground">
         {pipeline}
       </Link>

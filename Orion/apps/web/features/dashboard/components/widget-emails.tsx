@@ -24,7 +24,7 @@ export function WidgetEmails() {
             )}
           >
             <Avatar className="mt-0.5 h-7 w-7">
-              <AvatarFallback className="text-[10px]">
+              <AvatarFallback className="text-xs">
                 {getInitials(email.from.name)}
               </AvatarFallback>
             </Avatar>
@@ -33,7 +33,7 @@ export function WidgetEmails() {
                 <p className="truncate text-sm font-medium">
                   {email.from.name}
                 </p>
-                <span className="shrink-0 text-[10px] text-muted-foreground">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {formatRelativeTime(email.date)}
                 </span>
               </div>

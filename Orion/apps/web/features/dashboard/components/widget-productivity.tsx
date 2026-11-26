@@ -17,7 +17,7 @@ export function WidgetProductivity() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-end gap-2">
-          <span className="text-4xl font-bold tracking-tight gradient-text">
+          <span className="text-4xl font-bold tracking-tight text-primary">
             {productivityScore}
           </span>
           <span className="mb-1 text-sm text-muted-foreground">/ 100</span>
@@ -34,7 +34,7 @@ export function WidgetProductivity() {
               className="rounded-lg bg-muted/50 p-2 text-center"
             >
               <p className="text-sm font-semibold">{stat.value}</p>
-              <p className="text-[10px] text-muted-foreground">{stat.label}</p>
+              <p className="text-xs text-muted-foreground">{stat.label}</p>
             </div>
           ))}
         </div>

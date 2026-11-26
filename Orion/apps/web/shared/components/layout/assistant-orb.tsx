@@ -196,11 +196,11 @@ export function AssistantOrb() {
         >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <Sparkles className="h-4 w-4 text-primary" />
                 Nova
               </p>
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
                 {liveCount} sources live · viewing {context.label}
               </p>
             </div>
@@ -241,7 +241,7 @@ export function AssistantOrb() {
                 key={prompt}
                 type="button"
                 onClick={() => ask(prompt)}
-                className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground/[0.03] px-3 py-2 text-left text-[11px] text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
+                className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground/[0.03] px-3 py-2 text-left text-xs text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
                 <span className="truncate">{prompt}</span>
@@ -261,7 +261,7 @@ export function AssistantOrb() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder={`Ask about ${context.label.toLowerCase()}...`}
-              className="min-w-0 flex-1 bg-transparent text-[12px] text-foreground outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
             <button
               type="submit"
@@ -279,7 +279,7 @@ export function AssistantOrb() {
               setOpen(false);
               router.push("/ai");
             }}
-            className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-[11px] text-primary transition hover:text-primary/80"
+            className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-primary transition hover:text-primary/80"
           >
             Open full assistant
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -301,7 +301,7 @@ export function AssistantOrb() {
         <span className="absolute inset-0 rounded-full bg-primary/15 blur-md" />
         <Sparkles className="relative h-6 w-6 text-primary" />
         {liveCount > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+          <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
             {liveCount}
           </span>
         ) : null}

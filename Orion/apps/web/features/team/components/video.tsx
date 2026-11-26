@@ -4,6 +4,7 @@ import { Link2, MapPin, Video as VideoIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/shared/lib/utils";
+import { googleAuthorize } from "@/features/calendar/api";
 import { startMeeting, zoomAuthorize, zoomDisconnect, type AppStatus, type Meeting, type Video } from "../api";
 
 export type VideoChoice = Video | "none";
@@ -16,6 +17,16 @@ export const VIDEO_LABEL: Record<VideoChoice, string> = {
 };
 
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+/** Start Google's sign-in straight away; Google returns to /calendar/google. */
+async function connectGoogle() {
+  try {
+    const { url } = await googleAuthorize();
+    window.location.assign(url);
+  } catch (error) {
+    toast.error(errorText(error, "Couldn't start the Google sign-in"));
+  }
+}
 
 export function VideoMark({ video, className }: { video: VideoChoice; className?: string }) {
   const Icon = video === "link" ? Link2 : video === "none" ? MapPin : VideoIcon;
@@ -51,13 +62,13 @@ export function VideoPicker({ value, onChange, url, onUrl, zoom, google }: {
   ];
   return (
     <fieldset>
-      <legend className="text-[10px] text-muted-foreground">Where you meet</legend>
+      <legend className="text-xs text-muted-foreground">Where you meet</legend>
       <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Where you meet">
         {options.map(([v, hint]) => (
           <button key={v} type="button" role="radio" aria-checked={value === v} disabled={v === "zoom" && zoomOff} onClick={() => onChange(v)}
             className={cn("orion-glass-control rounded-lg p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-50", value === v && "border-primary/60 bg-primary/10")}>
             <span className="flex items-center gap-1.5 text-xs font-medium text-foreground"><VideoMark video={v} />{VIDEO_LABEL[v]}</span>
-            <span className="mt-0.5 block truncate text-[9px] text-muted-foreground">{hint}</span>
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">{hint}</span>
           </button>
         ))}
       </div>
@@ -66,15 +77,15 @@ export function VideoPicker({ value, onChange, url, onUrl, zoom, google }: {
           aria-label="Meeting link" className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" />
       ) : null}
       {value === "zoom" && zoom && zoom.configured && !zoom.connected ? (
-        <p className="mt-2 text-[10px] text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           Zoom isn&apos;t connected, so this saves without a Zoom link.{" "}
           <button type="button" onClick={connectZoom} className="font-semibold text-primary">Connect Zoom</button>
         </p>
       ) : null}
       {value === "google_meet" && google && !google.connected ? (
-        <p className="mt-2 text-[10px] text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           Google Calendar isn&apos;t connected, so this saves without a Meet link.{" "}
-          <a href="/calendar" className="font-semibold text-primary">Connect it on Calendar</a>
+          <button type="button" onClick={connectGoogle} className="font-semibold text-primary">Connect Google</button>
         </p>
       ) : null}
     </fieldset>
@@ -93,27 +104,27 @@ export function VideoAppsBar({ zoom, google, onChanged }: { zoom: AppStatus | nu
       toast.error(errorText(error, "Couldn't disconnect Zoom"));
     }
   }
-  const pill = (on: boolean) => cn("rounded-full px-2 py-0.5 text-[9px] font-semibold", on ? "bg-success/10 text-success" : "bg-foreground/5 text-muted-foreground");
+  const pill = (on: boolean) => cn("rounded-full px-2 py-0.5 text-xs font-semibold", on ? "bg-success/10 text-success" : "bg-foreground/5 text-muted-foreground");
   return (
-    <div className="neon-panel flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-2 text-[11px]" aria-label="Video apps">
-      <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Video apps</span>
+    <div className="neon-panel flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-2 text-xs" aria-label="Video apps">
+      <span className="text-xs uppercase tracking-wide text-muted-foreground">Video apps</span>
       <span className="flex items-center gap-1.5 text-foreground">
         <VideoMark video="google_meet" />Google Meet
         <span className={pill(Boolean(google?.connected))}>{google?.connected ? "Connected" : "Off"}</span>
-        {!google?.connected ? <a href="/calendar" className="text-[10px] text-primary">Connect on Calendar</a> : null}
+        {!google?.connected ? <button type="button" onClick={connectGoogle} className="text-xs font-semibold text-primary">Connect Google</button> : null}
       </span>
       <span className="flex items-center gap-1.5 text-foreground">
         <VideoMark video="zoom" />Zoom
         <span className={pill(Boolean(zoom?.connected))}>{zoom?.connected ? zoom.account ?? "Connected" : zoom && !zoom.configured ? "Not set up" : "Off"}</span>
         {zoom?.configured ? (
           zoom.connected ? (
-            <button type="button" onClick={disconnect} className="text-[10px] text-muted-foreground hover:text-foreground">Disconnect</button>
+            <button type="button" onClick={disconnect} className="text-xs text-muted-foreground hover:text-foreground">Disconnect</button>
           ) : (
-            <button type="button" onClick={connectZoom} className="text-[10px] font-semibold text-primary">Connect Zoom</button>
+            <button type="button" onClick={connectZoom} className="text-xs font-semibold text-primary">Connect Zoom</button>
           )
         ) : null}
       </span>
-      <span className="ml-auto text-[10px] text-muted-foreground">Any other app: paste its link when you schedule.</span>
+      <span className="ml-auto text-xs text-muted-foreground">Any other app: paste its link when you schedule.</span>
     </div>
   );
 }

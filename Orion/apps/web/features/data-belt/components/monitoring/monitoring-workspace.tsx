@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -83,7 +84,7 @@ export function MonitoringWorkspace() {
   if (!hydrated) {
     return (
       <Shell>
-        <Centered icon={Loader2} title="Loading" body="Restoring your session." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       </Shell>
     );
   }
@@ -98,7 +99,7 @@ export function MonitoringWorkspace() {
           action={
             <Link
               href="/login"
-              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
             >
               Sign in
             </Link>
@@ -122,7 +123,7 @@ export function MonitoringWorkspace() {
         <button
           type="button"
           onClick={() => void runs.refetch()}
-          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground"
+          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
         >
           <RefreshCw className={cn("h-3.5 w-3.5", runs.isFetching && "animate-spin")} />
           Refresh
@@ -138,20 +139,20 @@ export function MonitoringWorkspace() {
             type="button"
             onClick={() => setFilter(state)}
             className={cn(
-              "rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition",
+              "rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
               state === filter
                 ? "bg-primary/12 text-primary"
                 : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
             )}
           >
             {state === "ALL" ? "All runs" : state}
-            <span className="ml-1.5 text-[10px] text-muted-foreground">{counts[state] ?? 0}</span>
+            <span className="ml-1.5 text-xs text-muted-foreground">{counts[state] ?? 0}</span>
           </button>
         ))}
       </nav>
 
       {runs.isPending ? (
-        <Centered icon={Loader2} title="Loading" body="Fetching run history." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : items.length === 0 ? (
         <Centered
           icon={CheckCircle2}
@@ -162,7 +163,7 @@ export function MonitoringWorkspace() {
         <div className="orion-panel overflow-x-auto">
           <table className="w-full min-w-[840px] text-left">
             <thead>
-              <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+              <tr className="text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Run</th>
                 <th className="px-3 py-2 font-medium">State</th>
                 <th className="px-3 py-2 font-medium">Target</th>
@@ -215,18 +216,18 @@ function RunRow({
     <>
       <tr
         className={cn(
-          "cursor-pointer border-t border-border text-[11px] transition hover:bg-foreground/[0.04]",
+          "cursor-pointer border-t border-border text-xs transition hover:bg-foreground/[0.04]",
           open && "bg-foreground/[0.04]",
         )}
         onClick={onToggle}
       >
-        <td className="px-3 py-2 font-mono text-[10px] text-primary">
+        <td className="px-3 py-2 font-mono text-xs text-primary">
           #{run.id.slice(0, 8).toUpperCase()}
         </td>
         <td className="px-3 py-2">
           <span
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium",
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
               meta.className,
             )}
           >
@@ -242,7 +243,7 @@ function RunRow({
         <td className="px-3 py-2">
           <span className="text-foreground">{run.run_type}</span>
           {targetName ? (
-            <span className="block truncate text-[9px] text-muted-foreground">{targetName}</span>
+            <span className="block truncate text-xs text-muted-foreground">{targetName}</span>
           ) : null}
         </td>
         <td className="px-3 py-2 text-muted-foreground">
@@ -259,12 +260,12 @@ function RunRow({
           <td colSpan={7} className="p-3">
             {Object.keys(nodeErrors).length > 0 ? (
               <div className="mb-3">
-                <p className="mb-1 text-[9px] font-semibold uppercase tracking-[.12em] text-destructive">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-destructive">
                   Node failures
                 </p>
                 <ul className="flex flex-col gap-1">
                   {Object.entries(nodeErrors).map(([key, message]) => (
-                    <li key={key} className="font-mono text-[10px] text-destructive">
+                    <li key={key} className="font-mono text-xs text-destructive">
                       {key}: {message}
                     </li>
                   ))}
@@ -284,20 +285,20 @@ function RunLogs({ runId }: { runId: string }) {
 
   if (logs.isPending) {
     return (
-      <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="h-3 w-3 animate-spin" />
         Loading logs…
       </p>
     );
   }
   if (logs.isError) {
-    return <p className="text-[11px] text-destructive">{logs.error.message}</p>;
+    return <p className="text-xs text-destructive">{logs.error.message}</p>;
   }
 
   const items = logs.data ?? [];
   if (items.length === 0) {
     return (
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         This run wrote no log lines. Workers log as they execute each node.
       </p>
     );
@@ -305,10 +306,10 @@ function RunLogs({ runId }: { runId: string }) {
 
   return (
     <>
-      <p className="mb-1 text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+      <p className="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
         {items.length} log line{items.length === 1 ? "" : "s"}
       </p>
-      <div className="max-h-56 overflow-y-auto font-mono text-[10.5px] leading-relaxed">
+      <div className="max-h-56 overflow-y-auto font-mono text-xs leading-relaxed">
         {items.map((entry) => (
           <p key={entry.id} className="flex gap-2">
             <span className="shrink-0 text-muted-foreground">

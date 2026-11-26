@@ -58,11 +58,11 @@ export function TasksPanel() {
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">Tasks</h2>
+        <h2 className="text-sm font-semibold text-foreground">Tasks</h2>
         <button
           type="button"
           onClick={() => setComposerOpen(true)}
-          className="flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 text-[10px] font-medium text-primary transition hover:bg-primary/16"
+          className="flex items-center gap-1 rounded-lg border border-primary/25 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition hover:bg-primary/16"
         >
           <Plus className="h-3.5 w-3.5" />
           New Task
@@ -90,7 +90,7 @@ export function TasksPanel() {
               </span>
               <span
                 className={cn(
-                  "min-w-0 flex-1 truncate text-[11px] transition",
+                  "min-w-0 flex-1 truncate text-xs transition",
                   task.done
                     ? "text-muted-foreground line-through"
                     : "text-foreground"
@@ -98,7 +98,7 @@ export function TasksPanel() {
               >
                 {task.title}
               </span>
-              <span className="shrink-0 text-[9px] text-muted-foreground">
+              <span className="shrink-0 text-xs text-muted-foreground">
                 {task.due}
               </span>
             </button>
@@ -127,7 +127,7 @@ export function TasksPanel() {
               </button>
             </header>
 
-            <label className="mt-4 block text-[11px] font-medium text-muted-foreground" htmlFor="dashboard-task-title">Task title</label>
+            <label className="mt-4 block text-xs font-medium text-muted-foreground" htmlFor="dashboard-task-title">Task title</label>
             <input
               id="dashboard-task-title"
               autoFocus
@@ -137,7 +137,7 @@ export function TasksPanel() {
               className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary/50"
             />
 
-            <label className="mt-4 block text-[11px] font-medium text-muted-foreground" htmlFor="dashboard-task-due">Due date</label>
+            <label className="mt-4 block text-xs font-medium text-muted-foreground" htmlFor="dashboard-task-due">Due date</label>
             <input
               id="dashboard-task-due"
               type="date"

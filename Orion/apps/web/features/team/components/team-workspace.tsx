@@ -55,11 +55,11 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
           </button>
         </header>
         <div className="mt-5 min-h-0 space-y-4 overflow-y-auto pr-1">
-          <label className="block text-[10px] text-muted-foreground">
+          <label className="block text-xs text-muted-foreground">
             Team name
             <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales EMEA" className={field} />
           </label>
-          <label className="block text-[10px] text-muted-foreground">
+          <label className="block text-xs text-muted-foreground">
             What the team does <span className="opacity-70">(optional)</span>
             <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
           </label>
@@ -83,7 +83,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-foreground">{team.name}</h2>
-          <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{team.description || "No description yet."}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{team.description || "No description yet."}</p>
         </div>
         {team.can_manage ? (
           <div className="flex shrink-0 gap-1">
@@ -96,7 +96,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
           </div>
         ) : null}
       </header>
-      <p className="mt-3 text-[10px] text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">
         {team.members.length} {team.members.length === 1 ? "member" : "members"}
         {leads.length ? ` · led by ${leads.map((l) => l.name).join(", ")}` : " · no lead yet"}
       </p>
@@ -104,20 +104,20 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
         {team.members.slice(0, 6).map((m) => (
           <li key={m.id} className="flex items-center gap-2">
             <Avatar className="h-6 w-6">
-              <AvatarFallback className="text-[8px]">{getInitials(m.name)}</AvatarFallback>
+              <AvatarFallback className="text-xs">{getInitials(m.name)}</AvatarFallback>
             </Avatar>
-            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{m.name}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-foreground">{m.name}</span>
             {m.role === "lead" ? (
-              <span className="flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] text-amber-400">
+              <span className="flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-400">
                 <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" /> Lead
               </span>
             ) : null}
           </li>
         ))}
-        {team.members.length > 6 ? <li className="text-[10px] text-muted-foreground">+{team.members.length - 6} more</li> : null}
-        {team.members.length === 0 ? <li className="text-[10px] text-muted-foreground">No members yet.</li> : null}
+        {team.members.length > 6 ? <li className="text-xs text-muted-foreground">+{team.members.length - 6} more</li> : null}
+        {team.members.length === 0 ? <li className="text-xs text-muted-foreground">No members yet.</li> : null}
       </ul>
-      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-[10px] text-foreground">
+      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-foreground">
         <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Sync-up capsules
       </Link>
     </article>
@@ -162,9 +162,9 @@ export function TeamWorkspace() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Team</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
         </div>
-        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold">
+        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold">
           <Plus className="h-3.5 w-3.5" /> New team
         </button>
       </header>
@@ -186,12 +186,12 @@ export function TeamWorkspace() {
           {[0, 1, 2].map((i) => <div key={i} className="neon-panel h-56 animate-pulse rounded-2xl" />)}
         </div>
       ) : teamsQuery.isError ? (
-        <div role="alert" className="neon-panel rounded-2xl p-6 text-center text-xs text-muted-foreground">
+        <div role="alert" className="neon-panel rounded-2xl p-4 text-center text-xs text-muted-foreground">
           {teamsQuery.error instanceof Error ? teamsQuery.error.message : "Couldn't load teams."}
           <button type="button" onClick={() => teamsQuery.refetch()} className="ml-2 text-primary">Try again</button>
         </div>
       ) : shown.length === 0 ? (
-        <div className="neon-panel rounded-2xl p-10 text-center">
+        <div className="neon-panel rounded-2xl p-5 text-center">
           <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="mt-3 text-sm text-foreground">{teams.length ? "No team matches your search." : "No teams yet."}</p>
           {!teams.length ? <p className="mt-1 text-xs text-muted-foreground">Create your first team to group people and give it a lead.</p> : null}

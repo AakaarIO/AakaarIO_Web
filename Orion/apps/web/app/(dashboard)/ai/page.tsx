@@ -379,7 +379,7 @@ export default function AIPage() {
 
       <div className="grid gap-6 2xl:grid-cols-12">
         <div className="space-y-6 2xl:col-span-7">
-          <Card className="connector-orbit overflow-hidden border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card">
+          <Card className="connector-orbit overflow-hidden border-primary/20 bg-card">
             <CardContent className="p-5">
               <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                 <div className="max-w-2xl">
@@ -433,7 +433,7 @@ export default function AIPage() {
                     <Avatar className="h-7 w-7 shrink-0">
                       <AvatarFallback
                         className={cn(
-                          "text-[10px]",
+                          "text-xs",
                           msg.role === "assistant" &&
                             "bg-primary/10 text-primary",
                         )}
@@ -458,8 +458,8 @@ export default function AIPage() {
                           {line}
                         </p>
                       ))}
-                      {msg.role === "assistant" && msg.sources?.length ? <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/60 pt-3">{msg.sources.map((source) => <Badge key={source} variant="secondary" className="text-[9px]">{source}</Badge>)}</div> : null}
-                      {msg.role === "assistant" && msg.action ? <Button variant="outline" size="sm" onClick={() => applyAction(msg.action!)} className="mt-3 h-8 text-[10px]">{msg.action.label}<ArrowUpRight className="h-3 w-3" /></Button> : null}
+                      {msg.role === "assistant" && msg.sources?.length ? <div className="mt-3 flex flex-wrap gap-1.5 border-t border-border/60 pt-3">{msg.sources.map((source) => <Badge key={source} variant="secondary" className="text-xs">{source}</Badge>)}</div> : null}
+                      {msg.role === "assistant" && msg.action ? <Button variant="outline" size="sm" onClick={() => applyAction(msg.action!)} className="mt-3 h-8 text-xs">{msg.action.label}<ArrowUpRight className="h-3 w-3" /></Button> : null}
                     </div>
                   </div>
                 ))}
@@ -500,7 +500,7 @@ export default function AIPage() {
                     <Send className="h-4 w-4" />
                   </Button>
                 </div>
-                <p className="mt-2 text-center text-[10px] text-muted-foreground">
+                <p className="mt-2 text-center text-xs text-muted-foreground">
                   Nova uses only the connector access currently enabled in this workspace.
                 </p>
               </div>
@@ -598,7 +598,7 @@ export default function AIPage() {
                             </p>
                             <span
                               className={cn(
-                                "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                                "rounded-full border px-2 py-0.5 text-xs font-medium",
                                 statusClass[connector.status],
                               )}
                             >
@@ -613,7 +613,7 @@ export default function AIPage() {
                               <Badge
                                 key={object}
                                 variant="secondary"
-                                className="text-[10px]"
+                                className="text-xs"
                               >
                                 {object}
                               </Badge>
@@ -622,7 +622,7 @@ export default function AIPage() {
                         </div>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                        <span className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />
                           {connector.lastSynced}
                         </span>
@@ -717,7 +717,7 @@ export default function AIPage() {
                     <Badge
                       key={connector}
                       variant="secondary"
-                      className="text-[10px]"
+                      className="text-xs"
                     >
                       {connector}
                     </Badge>

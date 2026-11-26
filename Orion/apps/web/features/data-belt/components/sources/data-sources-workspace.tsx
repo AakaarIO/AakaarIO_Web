@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -139,7 +140,7 @@ export function DataSourcesWorkspace() {
     onError: (error: Error) => toast.error("Could not remove", { description: error.message }),
   });
 
-  if (!hydrated) return <Shell><Centered icon={Loader2} title="Loading" body="Restoring your session." /></Shell>;
+  if (!hydrated) return <Shell><SkeletonCard className="min-h-[300px] flex-1" lines={6} /></Shell>;
 
   if (!signedIn) {
     return (
@@ -151,7 +152,7 @@ export function DataSourcesWorkspace() {
           action={
             <Link
               href="/login"
-              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
             >
               Sign in
             </Link>
@@ -177,7 +178,7 @@ export function DataSourcesWorkspace() {
         <button
           type="button"
           onClick={() => setFormOpen((open) => !open)}
-          className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+          className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
         >
           <Plus className="h-4 w-4" />
           {formOpen ? "Close" : "New source"}
@@ -194,7 +195,7 @@ export function DataSourcesWorkspace() {
       ) : null}
 
       {sources.isPending ? (
-        <Centered icon={Loader2} title="Loading" body="Fetching registered sources." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : items.length === 0 ? (
         <Centered
           icon={Database}
@@ -205,7 +206,7 @@ export function DataSourcesWorkspace() {
         <div className="orion-panel overflow-x-auto">
           <table className="w-full min-w-[720px] text-left">
             <thead>
-              <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+              <tr className="text-xs uppercase tracking-wider text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Name</th>
                 <th className="px-3 py-2 font-medium">Type</th>
                 <th className="px-3 py-2 font-medium">Last test</th>
@@ -256,7 +257,7 @@ function Shell({ children, action }: { children: React.ReactNode; action?: React
     <div className="flex min-h-full flex-col gap-3">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <nav className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <nav className="flex items-center gap-1 text-xs text-muted-foreground">
             <Link href={dataBeltHref("overview")} className="hover:text-foreground">
               Data Belt
             </Link>
@@ -266,7 +267,7 @@ function Shell({ children, action }: { children: React.ReactNode; action?: React
           <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">
             Data Sources
           </h1>
-          <p className="mt-0.5 max-w-2xl text-[11px] text-muted-foreground">
+          <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
             Systems this workspace reads from. Test a connection or read its schema without leaving
             the page.
           </p>
@@ -290,13 +291,13 @@ function Centered({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="orion-panel grid min-h-[300px] flex-1 place-items-center p-8 text-center">
+    <section className="orion-panel grid min-h-[300px] flex-1 place-items-center p-5 text-center">
       <div className="flex max-w-md flex-col items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/12 text-primary">
           <Icon className="h-5 w-5" />
         </span>
-        <p className="text-[13px] font-semibold text-foreground">{title}</p>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{body}</p>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
         {action}
       </div>
     </section>
@@ -326,18 +327,18 @@ function SourceRow({
     "";
 
   return (
-    <tr className="border-t border-border text-[11px]">
+    <tr className="border-t border-border text-xs">
       <td className="px-3 py-2">
         <span className="font-medium text-foreground">{source.name}</span>
         {target ? (
-          <span className="block max-w-[280px] truncate font-mono text-[9px] text-muted-foreground">
+          <span className="block max-w-[280px] truncate font-mono text-xs text-muted-foreground">
             {target}
           </span>
         ) : null}
       </td>
       <td className="px-3 py-2">
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium"
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
           style={{ backgroundColor: `${meta.tone}1f`, color: meta.tone }}
         >
           <Plug className="h-2.5 w-2.5" />
@@ -471,14 +472,14 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
               setValues({});
             }}
             className={cn(
-              "rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition",
+              "rounded-lg border px-2.5 py-1.5 text-left text-xs transition",
               option === type
                 ? "border-primary/60 bg-primary/10 text-foreground"
                 : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
             <span className="block font-medium">{connectorMeta[option].label}</span>
-            <span className="block text-[9px] text-muted-foreground">
+            <span className="block text-xs text-muted-foreground">
               {connectorMeta[option].hint}
             </span>
           </button>
@@ -487,7 +488,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
 
       {type === "API" ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
             Start from
           </span>
           {API_PRESETS.map((preset) => (
@@ -495,7 +496,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
               key={preset.label}
               type="button"
               onClick={() => applyPreset(preset)}
-              className="rounded-md border border-dashed border-border px-2 py-1 text-[10px] text-muted-foreground transition hover:border-primary hover:text-primary"
+              className="rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary hover:text-primary"
             >
               {preset.label}
             </button>
@@ -504,7 +505,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
       ) : null}
 
       <label className="flex flex-col gap-1">
-        <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+        <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
           Name
         </span>
         <input
@@ -512,14 +513,14 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Supermarket sales"
-          className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+          className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
         />
       </label>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map((field) => (
           <label key={field.key} className="flex flex-col gap-1">
-            <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
               {field.label}
             </span>
             <input
@@ -528,14 +529,14 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
                 setValues((current) => ({ ...current, [field.key]: event.target.value }))
               }
               placeholder={field.placeholder}
-              className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+              className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
             />
           </label>
         ))}
 
         {type === "CSV" ? (
           <label className="flex flex-col gap-1 sm:col-span-2">
-            <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">CSV file (up to 50 MB)</span>
+            <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">CSV file (up to 50 MB)</span>
             <input
               type="file"
               accept=".csv,text/csv"
@@ -551,22 +552,22 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
                   toast.error("Upload failed", { description: (error as Error).message });
                 }
               }}
-              className="text-[12px] text-foreground file:mr-2 file:rounded-md file:border-0 file:bg-primary/15 file:px-2 file:py-1 file:text-primary"
+              className="text-sm text-foreground file:mr-2 file:rounded-md file:border-0 file:bg-primary/15 file:px-2 file:py-1 file:text-primary"
             />
-            {values.file_path ? <span className="text-[10.5px] text-muted-foreground">Stored as {values.file_path}</span> : null}
+            {values.file_path ? <span className="text-xs text-muted-foreground">Stored as {values.file_path}</span> : null}
           </label>
         ) : null}
 
         {type === "API" ? (
           <>
             <label className="flex flex-col gap-1">
-              <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
                 Where does the key go?
               </span>
               <select
                 value={authType}
                 onChange={(event) => setAuthType(event.target.value)}
-                className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+                className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
               >
                 {AUTH_TYPES.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -578,20 +579,20 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
 
             {authType === "header" || authType === "query" ? (
               <label className="flex flex-col gap-1">
-                <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
                   {authType === "header" ? "Header name" : "Parameter name"}
                 </span>
                 <input
                   value={authName}
                   onChange={(event) => setAuthName(event.target.value)}
                   placeholder={authType === "header" ? "X-API-Key" : "api_key"}
-                  className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+                  className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
                 />
               </label>
             ) : null}
 
             <label className="flex flex-col gap-1 sm:col-span-2">
-              <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
                 Extra query parameters — one `key=value` per line
               </span>
               <textarea
@@ -599,7 +600,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
                 value={paramText}
                 onChange={(event) => setParamText(event.target.value)}
                 placeholder={"format=json\ndate=2022"}
-                className="orion-glass-control rounded-lg px-2.5 py-2 font-mono text-[11px] text-foreground outline-none"
+                className="orion-glass-control rounded-lg px-2.5 py-2 font-mono text-xs text-foreground outline-none"
               />
             </label>
           </>
@@ -607,7 +608,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
 
         {needsCredential.includes(type) && !(type === "API" && authType === "none") ? (
           <label className="flex flex-col gap-1">
-            <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
               {type === "KAGGLE"
                 ? "Kaggle API key"
                 : type === "API"
@@ -619,7 +620,7 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
               value={credential}
               onChange={(event) => setCredential(event.target.value)}
               placeholder="Stored encrypted; never returned by the API"
-              className="orion-glass-control h-8 rounded-lg px-2.5 text-[12px] text-foreground outline-none"
+              className="orion-glass-control h-8 rounded-lg px-2.5 text-sm text-foreground outline-none"
             />
           </label>
         ) : null}
@@ -629,12 +630,12 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
         <button
           type="submit"
           disabled={create.isPending || !name.trim()}
-          className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60"
+          className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-60"
         >
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
           Register source
         </button>
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           Credentials are encrypted at rest and never echoed back.
         </span>
       </div>
@@ -660,15 +661,15 @@ function SchemaSheet({
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
       />
       <div className="neon-panel relative z-10 w-full max-w-md rounded-2xl p-4">
-        <p className="text-[13px] font-semibold text-foreground">{name}</p>
-        <p className="mt-0.5 text-[10px] text-muted-foreground">
+        <p className="text-sm font-semibold text-foreground">{name}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
           {columns.length} column{columns.length === 1 ? "" : "s"}, read live from the source.
         </p>
         <ul className="mt-3 max-h-[50vh] overflow-y-auto">
           {columns.map((column) => (
             <li
               key={column.name}
-              className="flex items-center justify-between gap-3 border-b border-border py-1.5 text-[11px] last:border-0"
+              className="flex items-center justify-between gap-3 border-b border-border py-1.5 text-xs last:border-0"
             >
               <span className="truncate font-mono text-foreground">{column.name}</span>
               <span className="shrink-0 text-muted-foreground">

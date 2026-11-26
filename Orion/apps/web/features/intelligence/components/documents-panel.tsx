@@ -124,13 +124,13 @@ export function DocumentsPanel() {
             e.target.value = "";
           }}
         />
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-glow">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-glow">
           <UploadCloud className="h-5 w-5" />
         </span>
         <p className="text-sm font-medium">
           Drop documents here or <span className="text-primary">browse</span>
         </p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           PDF, DOCX, XLSX, CSV, TXT, EML, images — scanned, chunked, and indexed automatically
         </p>
       </label>
@@ -191,7 +191,7 @@ export function DocumentsPanel() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{d.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-xs text-muted-foreground">
                     {type.label} · {d.pages} pages · {formatBytes(d.sizeBytes)} · {d.uploadedAt}
                   </p>
                 </div>

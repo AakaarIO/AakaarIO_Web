@@ -43,7 +43,7 @@ export function PeoplePicker({
 
   return (
     <fieldset className="min-w-0">
-      <legend className="flex w-full items-center justify-between text-[10px] text-muted-foreground">
+      <legend className="flex w-full items-center justify-between text-xs text-muted-foreground">
         <span>{label}</span>
         <span>{selected.length} selected</span>
       </legend>
@@ -58,7 +58,7 @@ export function PeoplePicker({
         />
       </label>
       <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1" aria-label={label}>
-        {shown.length === 0 ? <li className="px-2 py-3 text-center text-[10px] text-muted-foreground">No one matches.</li> : null}
+        {shown.length === 0 ? <li className="px-2 py-3 text-center text-xs text-muted-foreground">No one matches.</li> : null}
         {shown.map((person) => {
           const on = picked.has(person.id);
           const lead = roles?.[person.id] === "lead";
@@ -75,11 +75,11 @@ export function PeoplePicker({
                   {on ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
                 </span>
                 <Avatar className="h-6 w-6">
-                  <AvatarFallback className="text-[8px]">{getInitials(person.name)}</AvatarFallback>
+                  <AvatarFallback className="text-xs">{getInitials(person.name)}</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0">
-                  <span className="block truncate text-[11px] text-foreground">{person.name}</span>
-                  <span className="block truncate text-[9px] text-muted-foreground">{person.email}</span>
+                  <span className="block truncate text-xs text-foreground">{person.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
                 </span>
               </button>
               {roles ? (
@@ -89,7 +89,7 @@ export function PeoplePicker({
                   aria-label={lead ? `${person.name} is a lead` : `Make ${person.name} a lead`}
                   onClick={() => toggleLead(person.id)}
                   className={cn(
-                    "flex h-6 items-center gap-1 rounded-md border px-2 text-[9px]",
+                    "flex h-6 items-center gap-1 rounded-md border px-2 text-xs",
                     lead ? "border-amber-500/30 bg-amber-500/10 text-amber-400" : "border-border text-muted-foreground",
                   )}
                 >

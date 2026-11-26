@@ -64,16 +64,16 @@ export function PipelineFlowColumns({
               <div key={category} className="flex items-stretch gap-3">
                 <div className="flex w-[196px] shrink-0 flex-col">
                   <div className="flex items-center gap-2 px-0.5 pb-2">
-                    <h3 className="text-[12px] font-semibold text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {categoryMeta[category].label}
                     </h3>
-                    <span className="rounded-full bg-foreground/[0.08] px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
+                    <span className="rounded-full bg-foreground/[0.08] px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                       {columnNodes.length}
                     </span>
                     <button
                       type="button"
                       onClick={() => onAddToCategory(category)}
-                      className="ml-auto flex items-center gap-1 rounded-md border border-dashed border-border px-1.5 py-1 text-[9px] text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
+                      className="ml-auto flex items-center gap-1 rounded-md border border-dashed border-border px-1.5 py-1 text-xs text-muted-foreground transition hover:border-primary/40 hover:text-foreground"
                     >
                       <Plus className="h-2.5 w-2.5" />
                       Add
@@ -104,16 +104,16 @@ export function PipelineFlowColumns({
                               <Icon className="h-3 w-3" />
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[11px] font-semibold text-foreground">
+                              <span className="block truncate text-xs font-semibold text-foreground">
                                 {node.label}
                               </span>
-                              <span className="block truncate text-[9px] text-muted-foreground">
+                              <span className="block truncate text-xs text-muted-foreground">
                                 {node.subtitle}
                               </span>
                             </span>
                             <span
                               className={cn(
-                                "flex shrink-0 items-center gap-1 text-[9px]",
+                                "flex shrink-0 items-center gap-1 text-xs",
                                 state.textClass,
                               )}
                             >
@@ -122,7 +122,7 @@ export function PipelineFlowColumns({
                           </span>
 
                           {(showVolume && volume) || (showLatency && latency) ? (
-                            <span className="flex items-center gap-1.5 truncate pl-8 text-[9px] text-muted-foreground">
+                            <span className="flex items-center gap-1.5 truncate pl-8 text-xs text-muted-foreground">
                               {showVolume && volume ? <span>{volume}</span> : null}
                               {showVolume && volume && showLatency && latency ? (
                                 <span>·</span>
@@ -167,7 +167,7 @@ export function PipelineFlowColumns({
                                     setMenuFor(null);
                                     onConfigure(node.id);
                                   }}
-                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-foreground transition hover:bg-foreground/[0.08]"
+                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition hover:bg-foreground/[0.08]"
                                 >
                                   <Settings2 className="h-3 w-3" />
                                   Configure
@@ -179,7 +179,7 @@ export function PipelineFlowColumns({
                                     setMenuFor(null);
                                     onDuplicate(node.id);
                                   }}
-                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-foreground transition hover:bg-foreground/[0.08]"
+                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-foreground transition hover:bg-foreground/[0.08]"
                                 >
                                   <Copy className="h-3 w-3" />
                                   Duplicate
@@ -191,7 +191,7 @@ export function PipelineFlowColumns({
                                     setMenuFor(null);
                                     onDelete(node.id);
                                   }}
-                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-destructive transition hover:bg-destructive/10"
+                                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-destructive transition hover:bg-destructive/10"
                                 >
                                   <Trash2 className="h-3 w-3" />
                                   Delete
@@ -203,7 +203,7 @@ export function PipelineFlowColumns({
                       );
                     })}
                     {columnNodes.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-border p-3 text-center text-[10px] text-muted-foreground">
+                      <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
                         No nodes yet
                       </p>
                     ) : null}
@@ -228,7 +228,7 @@ export function PipelineFlowColumns({
         <PipelineLegend present={presentSet} className="flex flex-wrap gap-3" />
 
         <div className="ml-auto flex items-center gap-4">
-          <label className="flex cursor-pointer items-center gap-2 text-[10px] text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <span
               role="switch"
               aria-checked={showVolume}
@@ -247,7 +247,7 @@ export function PipelineFlowColumns({
             </span>
             Show data volume
           </label>
-          <label className="flex cursor-pointer items-center gap-2 text-[10px] text-muted-foreground">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <span
               role="switch"
               aria-checked={showLatency}

@@ -31,13 +31,13 @@ function Secret({ title, value, onDone }: { title: string; value: string; onDone
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-amber-400/40 bg-amber-400/5 p-3" role="alert">
-      <p className="text-[12px] font-semibold text-amber-200">{title}</p>
-      <p className="text-[10.5px] text-muted-foreground">Copy it now — it is never shown again. Store it in your secret manager, not in code.</p>
+      <p className="text-sm font-semibold text-amber-200">{title}</p>
+      <p className="text-xs text-muted-foreground">Copy it now — it is never shown again. Store it in your secret manager, not in code.</p>
       <div className="flex gap-2">
-        <code className="min-w-0 flex-1 truncate rounded bg-black/30 px-2 py-1.5 font-mono text-[11px] text-foreground">{value}</code>
+        <code className="min-w-0 flex-1 truncate rounded bg-black/30 px-2 py-1.5 font-mono text-xs text-foreground">{value}</code>
         <button type="button" onClick={async () => { await navigator.clipboard.writeText(value); setCopied(true); }}
-          className="flex items-center gap-1 rounded-md border border-border px-2 text-[11px]">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}</button>
-        <button type="button" onClick={onDone} className="rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground">Done</button>
+          className="flex items-center gap-1 rounded-md border border-border px-2 text-xs">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? "Copied" : "Copy"}</button>
+        <button type="button" onClick={onDone} className="rounded-md px-2 text-xs text-muted-foreground hover:text-foreground">Done</button>
       </div>
     </div>
   );
@@ -65,7 +65,7 @@ function Connections() {
     onError: (e: Error) => toast.error("Check failed", { description: e.message }) });
   const [disconnecting, setDisconnecting] = useState(false);
   const disc = useMutation({ mutationFn: disconnectHubspot, onSuccess: () => { toast.success("HubSpot disconnected"); setDisconnecting(false); qc.invalidateQueries({ queryKey: keys.cat }); } });
-  if (cat.isPending) return <p className="text-[11px] text-muted-foreground">Loading connections…</p>;
+  if (cat.isPending) return <p className="text-xs text-muted-foreground">Loading connections…</p>;
   if (cat.isError) return <ErrorNote error={cat.error} />;
   const c = cat.data;
   const hub = c.providers[0];
@@ -80,14 +80,14 @@ function Connections() {
       </div>
       <section className="orion-panel flex flex-col gap-2 p-3" aria-label="HubSpot">
         <div className="flex flex-wrap items-center gap-2">
-          <Plug className="h-4 w-4 text-primary" /><span className="text-[13px] font-semibold text-foreground">{hub.name}</span>
+          <Plug className="h-4 w-4 text-primary" /><span className="text-sm font-semibold text-foreground">{hub.name}</span>
           <Pill status={hub.connection?.status ?? (hub.configured ? "unknown" : "unconfigured")}>{hub.connection?.status ?? (hub.configured ? "not connected" : "not available")}</Pill>
-          <a href={hub.docs} target="_blank" rel="noreferrer" className="ml-auto text-[10.5px] text-primary hover:underline">HubSpot OAuth docs</a>
+          <a href={hub.docs} target="_blank" rel="noreferrer" className="ml-auto text-xs text-primary hover:underline">HubSpot OAuth docs</a>
         </div>
-        <p className="text-[11px] text-muted-foreground">Reads contacts and deals ({hub.scopes.join(", ")}). Tokens are stored encrypted on the server and never sent to the browser.</p>
+        <p className="text-xs text-muted-foreground">Reads contacts and deals ({hub.scopes.join(", ")}). Tokens are stored encrypted on the server and never sent to the browser.</p>
         {!hub.configured ? <Unavailable>This server has no HubSpot app configured (ORION_HUBSPOT_CLIENT_ID / _SECRET). An administrator registers the app with HubSpot first.</Unavailable>
           : hub.connection ? (
-            <div className="flex flex-wrap items-center gap-3 text-[11px]">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
               <span>Account <b className="font-mono">{hub.connection.external_account ?? "—"}</b></span>
               <span className="text-muted-foreground">connected {when(hub.connection.connected_at)}</span>
               <span className={hub.connection.last_check_ok ? "text-emerald-300" : "text-red-300"}>last check {ago(hub.connection.last_check_at)}{hub.connection.last_error ? ` — ${hub.connection.last_error}` : ""}</span>
@@ -95,7 +95,7 @@ function Connections() {
               <button type="button" onClick={() => setDisconnecting(true)} className="flex h-7 items-center rounded-md border border-red-400/30 px-2 text-red-200">Disconnect</button>
             </div>
           ) : (
-            <button type="button" onClick={() => start.mutate()} disabled={start.isPending || finish.isPending} className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+            <button type="button" onClick={() => start.mutate()} disabled={start.isPending || finish.isPending} className="orion-add-widget flex h-8 w-fit items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
               {start.isPending || finish.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Connect HubSpot
             </button>
           )}
@@ -104,14 +104,14 @@ function Connections() {
         <span className={label}>Data source connectors</span>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {c.connectors.map((x) => (
-            <li key={x.type} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-[11px]">
+            <li key={x.type} className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs">
               <span className="font-mono font-semibold text-foreground">{x.type}</span>
               <span className="text-muted-foreground">{x.sources} source{x.sources === 1 ? "" : "s"}{x.last_test_at ? ` · tested ${ago(x.last_test_at)}` : ""}</span>
               {x.failing ? <Pill status="failed">{x.failing} failing</Pill> : x.sources ? <Pill status="ok" /> : null}
             </li>
           ))}
         </ul>
-        <Link href={dataBeltHref("data-sources")} className="w-fit text-[11px] text-primary hover:underline">Manage data sources →</Link>
+        <Link href={dataBeltHref("data-sources")} className="w-fit text-xs text-primary hover:underline">Manage data sources →</Link>
       </section>
       <ConfirmTyped open={disconnecting} title="Disconnect HubSpot?" phrase="hubspot" action="Disconnect" busy={disc.isPending}
         body="The stored tokens are deleted. Anything that reads HubSpot through ORION stops until it's connected again." onConfirm={() => disc.mutate()} onClose={() => setDisconnecting(false)} />
@@ -140,15 +140,15 @@ function ApiKeys() {
         <label className="flex flex-col gap-1"><span className={label}>Scope</span><select value={scope} onChange={(e) => setScope(e.target.value as ApiKeyScope)} className={field}>
           {(["READ", "WRITE", "DELETE", "ADMIN"] as const).map((s) => <option key={s}>{s}</option>)}</select></label>
         <label className="flex flex-col gap-1"><span className={label}>Requests / min</span><input type="number" min={1} max={10000} value={rate} onChange={(e) => setRate(Number(e.target.value))} className={field} /></label>
-        <button type="submit" disabled={!name.trim() || create.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-50">
+        <button type="submit" disabled={!name.trim() || create.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-50">
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Create key
         </button>
       </form>
-      {list.isPending ? <p className="text-[11px] text-muted-foreground">Loading keys…</p> : list.isError ? <ErrorNote error={list.error} /> :
+      {list.isPending ? <p className="text-xs text-muted-foreground">Loading keys…</p> : list.isError ? <ErrorNote error={list.error} /> :
         list.data.length === 0 ? <Unavailable>No API keys. Keys authenticate machine callers (MCP clients, scripts) with the X-API-Key header.</Unavailable> : (
           <div className="orion-panel overflow-x-auto">
-            <table className="w-full text-left text-[11px]">
-              <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{["Name", "Key", "Scope", "Limit", "Last used", "Status", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <table className="w-full text-left text-xs">
+              <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{["Name", "Key", "Scope", "Limit", "Last used", "Status", ""].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
               <tbody>{list.data.map((k) => (
                 <tr key={k.id} className="border-t border-border">
                   <td className="px-3 py-1.5 text-foreground">{k.name}</td><td className="px-3 py-1.5 font-mono">{k.key_prefix}…</td><td className="px-3 py-1.5">{k.scope}</td>
@@ -186,21 +186,21 @@ function Webhooks() {
       <form className="orion-panel grid gap-2 p-3 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); if (url.trim()) create.mutate(); }}>
         <label className="flex flex-col gap-1"><span className={label}>Endpoint URL (https)</span><input value={url} onChange={(e) => setUrl(e.target.value)} className={field} placeholder="https://example.com/orion-events" /></label>
         <label className="flex flex-col gap-1"><span className={label}>Events (comma separated, empty = all)</span><input value={events} onChange={(e) => setEvents(e.target.value)} className={field} placeholder="deal.won, lead.created" /></label>
-        <button type="submit" disabled={!url.trim() || create.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-50">
+        <button type="submit" disabled={!url.trim() || create.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-50">
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Add webhook
         </button>
       </form>
-      <p className="text-[10.5px] text-muted-foreground">Each delivery carries <span className="font-mono">X-Orion-Signature</span> = HMAC-SHA256 of <span className="font-mono">timestamp.body</span> with the signing secret, and <span className="font-mono">X-Orion-Timestamp</span> — verify both and reject old timestamps. Private and non-https addresses are refused.</p>
-      {list.isPending ? <p className="text-[11px] text-muted-foreground">Loading webhooks…</p> : list.isError ? <ErrorNote error={list.error} /> :
+      <p className="text-xs text-muted-foreground">Each delivery carries <span className="font-mono">X-Orion-Signature</span> = HMAC-SHA256 of <span className="font-mono">timestamp.body</span> with the signing secret, and <span className="font-mono">X-Orion-Timestamp</span> — verify both and reject old timestamps. Private and non-https addresses are refused.</p>
+      {list.isPending ? <p className="text-xs text-muted-foreground">Loading webhooks…</p> : list.isError ? <ErrorNote error={list.error} /> :
         list.data.length === 0 ? <Unavailable>No webhooks yet.</Unavailable> : (
           <ul className="flex flex-col gap-2">
             {list.data.map((w) => (
-              <li key={w.id} className="orion-panel flex flex-wrap items-center gap-2 p-3 text-[11px]">
+              <li key={w.id} className="orion-panel flex flex-wrap items-center gap-2 p-3 text-xs">
                 <Webhook className="h-3.5 w-3.5 text-primary" />
                 <span className="min-w-0 max-w-[420px] truncate font-mono text-foreground" title={w.url}>{w.url}</span>
                 {w.is_active ? <Pill status="ok">active</Pill> : <Pill status="unknown">paused</Pill>}
                 <span className="text-muted-foreground">{w.event_types.length ? w.event_types.join(", ") : "all events"}</span>
-                <span className={cn("text-[10.5px]", w.last_test ? (w.last_test.ok ? "text-emerald-300" : "text-red-300") : "text-muted-foreground")}>
+                <span className={cn("text-xs", w.last_test ? (w.last_test.ok ? "text-emerald-300" : "text-red-300") : "text-muted-foreground")}>
                   {w.last_test ? `test ${w.last_test.ok ? "passed" : "failed"} ${ago(w.last_test.at)}${w.last_test.error ? ` — ${w.last_test.error}` : ""}` : "never tested"}
                 </span>
                 <span className="ml-auto flex gap-1.5">
@@ -246,13 +246,13 @@ function Reference() {
         <select value={svc} onChange={(e) => setSvc(e.target.value as "databelt" | "crm")} className={field} aria-label="Service">
           <option value="databelt">Data Belt API</option><option value="crm">CRM API</option></select>
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter endpoints" className={cn(field, "w-56")} aria-label="Filter endpoints" />
-        {doc.data ? <span className="text-[10.5px] text-muted-foreground">{doc.data.info.title} {doc.data.info.version} · {ops.length} operations · <a className="text-primary hover:underline" href={`${base}/openapi.json`} target="_blank" rel="noreferrer">openapi.json</a></span> : null}
+        {doc.data ? <span className="text-xs text-muted-foreground">{doc.data.info.title} {doc.data.info.version} · {ops.length} operations · <a className="text-primary hover:underline" href={`${base}/openapi.json`} target="_blank" rel="noreferrer">openapi.json</a></span> : null}
       </div>
-      <p className="text-[10.5px] text-muted-foreground">Authenticate with <span className="font-mono">Authorization: Bearer &lt;token&gt;</span> (people) or <span className="font-mono">X-API-Key</span> (machines, where an endpoint accepts keys). Errors are <span className="font-mono">{"{\"detail\": …}"}</span> with the HTTP status; 429 means the rate limit was hit.</p>
-      {doc.isPending ? <p className="text-[11px] text-muted-foreground">Reading the live OpenAPI document…</p> : doc.isError ? <ErrorNote error={doc.error} /> : (
+      <p className="text-xs text-muted-foreground">Authenticate with <span className="font-mono">Authorization: Bearer &lt;token&gt;</span> (people) or <span className="font-mono">X-API-Key</span> (machines, where an endpoint accepts keys). Errors are <span className="font-mono">{"{\"detail\": …}"}</span> with the HTTP status; 429 means the rate limit was hit.</p>
+      {doc.isPending ? <p className="text-xs text-muted-foreground">Reading the live OpenAPI document…</p> : doc.isError ? <ErrorNote error={doc.error} /> : (
         <div className="orion-panel overflow-x-auto">
-          <table className="w-full text-left text-[11px]">
-            <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{["Method", "Path", "Purpose", "Parameters", "Responses"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <table className="w-full text-left text-xs">
+            <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{["Method", "Path", "Purpose", "Parameters", "Responses"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{ops.map((o) => (
               <tr key={`${o.method} ${o.path}`} className="border-t border-border align-top">
                 <td className="px-3 py-1.5 font-mono font-semibold text-primary">{o.method}</td><td className="px-3 py-1.5 font-mono text-foreground">{o.path}</td>

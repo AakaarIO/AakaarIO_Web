@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowUp, ChevronDown } from "lucide-react";
 import { closeArea, smoothLine, toPoints } from "@/shared/lib/chart-path";
 import { revenueSeries } from "../constants/crm-data";
@@ -15,7 +15,6 @@ const ranges = [
 type RevenueRange = (typeof ranges)[number]["id"];
 
 export function RevenueChart() {
-  const gid = useId().replace(/:/g, "");
   const [range, setRange] = useState<RevenueRange>("month");
   const [menuOpen, setMenuOpen] = useState(false);
   const visibleSeries = useMemo(
@@ -52,14 +51,14 @@ export function RevenueChart() {
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-start justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">Revenue Overview</h2>
+        <h2 className="text-sm font-semibold text-foreground">Revenue Overview</h2>
         <div className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
-            className="orion-glass-control flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"
+            className="orion-glass-control flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"
           >
             {rangeLabel}
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menuOpen ? "rotate-180" : ""}`} />
@@ -73,7 +72,7 @@ export function RevenueChart() {
                   role="menuitemradio"
                   aria-checked={range === item.id}
                   onClick={() => selectRange(item.id)}
-                  className="block w-full rounded-md px-2.5 py-1.5 text-left text-[10px] text-muted-foreground transition hover:bg-primary/10 hover:text-foreground aria-checked:text-primary"
+                  className="block w-full rounded-md px-2.5 py-1.5 text-left text-xs text-muted-foreground transition hover:bg-primary/10 hover:text-foreground aria-checked:text-primary"
                 >
                   {item.label}
                 </button>
@@ -86,7 +85,7 @@ export function RevenueChart() {
       <p className="mt-2 text-[21px] font-semibold leading-none tracking-tight text-foreground">
         $24,890.50
       </p>
-      <p className="mt-1.5 flex items-center gap-1 text-[10px]">
+      <p className="mt-1.5 flex items-center gap-1 text-xs">
         <ArrowUp className="h-3.5 w-3.5 text-success" />
         <span className="text-success">12.5%</span>
         <span className="text-muted-foreground">{range === "7d" ? "vs prior 7 days" : "vs last month"}</span>
@@ -94,7 +93,7 @@ export function RevenueChart() {
 
       <div className="relative mt-2.5 flex-1">
         {/* Y axis labels sit outside the SVG so they stay crisp at any width. */}
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex w-10 flex-col justify-between py-[6px] text-[10px] text-muted-foreground">
+        <div className="pointer-events-none absolute inset-y-0 left-0 flex w-10 flex-col justify-between py-[6px] text-xs text-muted-foreground">
           {Y_TICKS.map((t) => (
             <span key={t}>{t === 0 ? "$0" : `$${t / 1000}K`}</span>
           ))}
@@ -109,14 +108,6 @@ export function RevenueChart() {
             aria-label="Revenue over the last 20 days, trending up 12.5 percent"
             onMouseLeave={() => setActive(visibleSeries.length - 1)}
           >
-            <defs>
-              <linearGradient id={`rev-${gid}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2ee6c5" stopOpacity="0.34" />
-                <stop offset="65%" stopColor="#2ee6c5" stopOpacity="0.07" />
-                <stop offset="100%" stopColor="#2ee6c5" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-
             {Y_TICKS.map((t) => {
               const y = 6 + (H - 12) * (1 - t / 30000);
               return (
@@ -133,7 +124,7 @@ export function RevenueChart() {
               );
             })}
 
-            <path d={area} fill={`url(#rev-${gid})`} />
+            <path d={area} fill="#2ee6c5" fillOpacity={0.12} />
             <path
               d={line}
               fill="none"
@@ -190,16 +181,16 @@ export function RevenueChart() {
                 top: `${(activePoint.y / H) * 118 - 8}px`,
               }}
             >
-              <p className="text-[10px] leading-tight text-muted-foreground">
+              <p className="text-xs leading-tight text-muted-foreground">
                 {activeDatum.label}
               </p>
-              <p className="text-[12px] font-semibold leading-tight text-foreground">
+              <p className="text-sm font-semibold leading-tight text-foreground">
                 ${activeDatum.value.toLocaleString()}
               </p>
             </div>
           )}
 
-          <div className="mt-2 flex justify-between text-[10px] text-muted-foreground">
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground">
             {labelIndices.map((i) => (
               <span key={i}>{visibleSeries[i].label}</span>
             ))}

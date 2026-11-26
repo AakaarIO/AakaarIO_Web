@@ -12,12 +12,12 @@ export function IntegrationsRow() {
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 className="text-[13px] font-semibold text-foreground">Integrations</h2>
+        <h2 className="text-sm font-semibold text-foreground">Integrations</h2>
         <button
           type="button"
           onClick={() => router.push("/connectors")}
           aria-label="View all integrations"
-          className="text-[10px] text-primary transition hover:text-primary/80"
+          className="text-xs text-primary transition hover:text-primary/80"
         >
           View all
         </button>

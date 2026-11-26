@@ -87,7 +87,7 @@ export function SearchPanel() {
         <button
           type="submit"
           disabled={searching}
-          className="absolute right-1.5 top-1/2 flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 shadow-glow px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="absolute right-1.5 top-1/2 flex h-9 -translate-y-1/2 items-center gap-1.5 rounded-full bg-blue-600 shadow-glow px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
           Search
@@ -147,7 +147,7 @@ export function SearchPanel() {
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold">{hit.documentName}</p>
-                      <p className="truncate font-mono text-[10px] text-muted-foreground">
+                      <p className="truncate font-mono text-xs text-muted-foreground">
                         p.{hit.page} · {hit.sectionPath}
                       </p>
                     </div>
@@ -155,11 +155,11 @@ export function SearchPanel() {
                   <div className="flex shrink-0 items-center gap-2">
                     <div className="h-1 w-16 overflow-hidden rounded-full bg-foreground/10">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                        className="h-full rounded-full bg-emerald-400"
                         style={{ width: `${Math.round(hit.score * 100)}%` }}
                       />
                     </div>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {hit.score.toFixed(2)}
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/40 transition-colors group-hover:text-foreground" />

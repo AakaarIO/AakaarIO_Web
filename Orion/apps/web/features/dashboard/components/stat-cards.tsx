@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { closeArea, smoothLine, toPoints } from "@/shared/lib/chart-path";
@@ -10,9 +9,6 @@ const W = 150;
 const H = 40;
 
 function Sparkline({ values, tone }: { values: number[]; tone: string }) {
-  // useId keeps gradient ids unique per instance — duplicate ids would make
-  // every card render the first card's gradient.
-  const gid = useId().replace(/:/g, "");
   const points = toPoints(values, W, H, 3);
   const line = smoothLine(points);
 
@@ -23,13 +19,7 @@ function Sparkline({ values, tone }: { values: number[]; tone: string }) {
       className="h-8 w-full"
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={`fill-${gid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={tone} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={tone} stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={closeArea(line, points, H)} fill={`url(#fill-${gid})`} />
+      <path d={closeArea(line, points, H)} fill={tone} fillOpacity={0.12} />
       <path
         d={line}
         fill="none"
@@ -52,7 +42,7 @@ function Card({ card }: { card: StatCard }) {
     <article className="orion-panel orion-panel-hover relative overflow-hidden p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium text-muted-foreground">
+          <p className="truncate text-xs font-medium text-muted-foreground">
             {card.label}
           </p>
           <p className="mt-1.5 text-[22px] font-semibold leading-none tracking-tight text-foreground">
@@ -71,7 +61,7 @@ function Card({ card }: { card: StatCard }) {
         </span>
       </div>
 
-      <div className="mt-2.5 flex items-center gap-1 text-[10px]">
+      <div className="mt-2.5 flex items-center gap-1 text-xs">
         <Arrow
           className={cn(
             "h-3.5 w-3.5",

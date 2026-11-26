@@ -91,7 +91,7 @@ export function NotificationPanel() {
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
           <div>
             <h2 className="text-sm font-semibold">Notifications</h2>
-            <p className="text-[10px] text-muted-foreground">{unreadCount} unread</p>
+            <p className="text-xs text-muted-foreground">{unreadCount} unread</p>
           </div>
           <div className="flex gap-1">
             <Button

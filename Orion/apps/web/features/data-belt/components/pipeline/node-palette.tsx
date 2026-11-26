@@ -84,7 +84,7 @@ export function NodePalette({
   return (
     <aside className="orion-panel flex h-full w-[184px] shrink-0 flex-col self-stretch overflow-hidden">
       <div className="flex shrink-0 items-center gap-1 border-b border-border px-2.5 py-2">
-        <p className="flex-1 text-[12px] font-semibold text-foreground">Nodes</p>
+        <p className="flex-1 text-sm font-semibold text-foreground">Nodes</p>
         <button
           type="button"
           onClick={onToggleCollapsed}
@@ -104,7 +104,7 @@ export function NodePalette({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search nodes"
             aria-label="Search nodes"
-            className="min-w-0 flex-1 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
           />
           {query ? (
             <button
@@ -132,7 +132,7 @@ export function NodePalette({
                 onClick={() =>
                   setClosedGroups((current) => ({ ...current, [group.id]: !current[group.id] }))
                 }
-                className="flex w-full items-center gap-1 px-0.5 pb-1.5 text-[11px] font-semibold text-foreground transition hover:text-primary"
+                className="flex w-full items-center gap-1 px-0.5 pb-1.5 text-xs font-semibold text-foreground transition hover:text-primary"
               >
                 {group.label}
                 <ChevronUp
@@ -165,7 +165,7 @@ export function NodePalette({
                           >
                             <Icon className="h-3 w-3" />
                           </span>
-                          <span className="min-w-0 flex-1 truncate text-[11.5px] text-foreground">
+                          <span className="min-w-0 flex-1 truncate text-xs text-foreground">
                             {item.label}
                           </span>
                         </button>
@@ -179,13 +179,13 @@ export function NodePalette({
         })}
 
         {groups.length === 0 ? (
-          <p className="px-1 py-6 text-center text-[11px] text-muted-foreground">
+          <p className="px-1 py-6 text-center text-xs text-muted-foreground">
             No node matches “{query}”.
           </p>
         ) : null}
       </div>
 
-      <p className="shrink-0 border-t border-border px-2.5 py-2 text-[9px] leading-relaxed text-muted-foreground">
+      <p className="shrink-0 border-t border-border px-2.5 py-2 text-xs leading-relaxed text-muted-foreground">
         Drag onto the canvas to place it, or click to add it at the end.
       </p>
     </aside>

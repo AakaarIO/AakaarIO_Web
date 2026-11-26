@@ -79,7 +79,7 @@ export default function NotificationsPage() {
                     </span>
                     <span className="mt-1 block text-xs text-muted-foreground">{item.message}</span>
                   </span>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">{item.time}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{item.time}</span>
                 </button>
               );
             })}

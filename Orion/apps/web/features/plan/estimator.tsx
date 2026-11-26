@@ -21,7 +21,7 @@ function Stepper({ label, value, set, min = 0, max = 99, hint }: { label: string
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="min-w-0">
-        <span className="block text-[12px] text-foreground">{label}</span>
+        <span className="block text-sm text-foreground">{label}</span>
         {hint && <span className="block text-[10.5px] text-muted-foreground">{hint}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-1.5">
@@ -29,7 +29,7 @@ function Stepper({ label, value, set, min = 0, max = 99, hint }: { label: string
           className="grid h-7 w-7 place-items-center rounded-md border border-border text-foreground transition hover:bg-foreground/[0.06] disabled:opacity-40">
           <Minus className="h-3.5 w-3.5" />
         </button>
-        <span className="w-8 text-center text-[13px] font-semibold tabular-nums text-foreground" aria-live="polite">{value}</span>
+        <span className="w-8 text-center text-sm font-semibold tabular-nums text-foreground" aria-live="polite">{value}</span>
         <button type="button" aria-label={`More: ${label}`} onClick={() => set(Math.min(max, value + 1))} disabled={value >= max}
           className="grid h-7 w-7 place-items-center rounded-md border border-border text-foreground transition hover:bg-foreground/[0.06] disabled:opacity-40">
           <Plus className="h-3.5 w-3.5" />
@@ -43,13 +43,13 @@ function Choice({ label, options, value, set, hint }: { label: string; options: 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="min-w-0">
-        <span className="block text-[12px] text-foreground">{label}</span>
+        <span className="block text-sm text-foreground">{label}</span>
         {hint && <span className="block text-[10.5px] text-muted-foreground">{hint}</span>}
       </span>
       <span className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => set(o)}
-            className={cn("rounded-md px-2.5 py-1 text-[11px] font-medium transition", value === o ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+            className={cn("rounded-md px-2.5 py-1 text-xs font-medium transition", value === o ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
             {o}
           </button>
         ))}
@@ -178,7 +178,7 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
         <Choice label="Storage optimisation" options={storageOptions} value={storagePick} set={touch(setStorage)} hint="₹599 / ₹999 / ₹1,799" />
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <span>
-            <span className="block text-[12px] text-foreground">WhatsApp Business</span>
+            <span className="block text-sm text-foreground">WhatsApp Business</span>
             <span className="block text-[10.5px] text-muted-foreground">₹999 · Meta message fees on top at cost +15%</span>
           </span>
           <input type="checkbox" checked={whatsapp} onChange={(e) => touch(setWhatsapp)(e.target.checked)} className="h-4 w-4 accent-[var(--color-primary)]" />
@@ -190,13 +190,13 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
       </div>
 
       <div className="flex flex-col rounded-xl border border-border bg-foreground/[0.02] p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Price build · per month</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Price build · per month</p>
 
         <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Plan</p>
         <ul className="mt-1.5 flex flex-col gap-1.5">
-          <li className="flex justify-between gap-3 text-[12px]"><span className="text-muted-foreground">{plan.name} ({plan.usersIncluded} users)</span><span className="tabular-nums text-foreground">{inr(plan.base)}</span></li>
-          {extraUsers > 0 && <li className="flex justify-between gap-3 text-[12px]"><span className="text-muted-foreground">Extra users × {extraUsers}</span><span className="tabular-nums text-foreground">{inr(extraUsers * plan.extraUser)}</span></li>}
-          {annual && <li className="flex justify-between gap-3 text-[12px]"><span className="text-muted-foreground">Annual billing −20%</span><span className="tabular-nums text-primary">−{inr(planMonthly - planBilled)}</span></li>}
+          <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">{plan.name} ({plan.usersIncluded} users)</span><span className="tabular-nums text-foreground">{inr(plan.base)}</span></li>
+          {extraUsers > 0 && <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Extra users × {extraUsers}</span><span className="tabular-nums text-foreground">{inr(extraUsers * plan.extraUser)}</span></li>}
+          {annual && <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Annual billing −20%</span><span className="tabular-nums text-primary">−{inr(planMonthly - planBilled)}</span></li>}
         </ul>
 
         <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Add-ons</p>
@@ -207,7 +207,7 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
             {addons.map(([id, q]) => {
               const st = addonStatus(addonById[id], current);
               return (
-                <li key={id} className="flex justify-between gap-3 text-[12px]">
+                <li key={id} className="flex justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">
                     {addonById[id].name}{q > 1 ? ` × ${q}` : ""}
                     {!st.ok && <span className="ml-1.5 text-[10.5px] text-amber-400">· {st.text}</span>}
@@ -223,7 +223,7 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
           <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Plan</span><span className="tabular-nums">{inr(planBilled)}</span></div>
           <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Add-ons</span><span className="tabular-nums">{inr(addonsMonthly)}</span></div>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-[12px] text-foreground">Total, ex-GST</span>
+            <span className="text-sm text-foreground">Total, ex-GST</span>
             <span className="text-2xl font-semibold tabular-nums text-foreground" aria-live="polite">{inr(total)}</span>
           </div>
           <div className="mt-1 flex justify-between text-[11.5px] text-muted-foreground"><span>GST 18%</span><span className="tabular-nums">{inr(gst)}</span></div>
@@ -236,10 +236,10 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
 
         <div className="mt-4 flex flex-col gap-2">
           <button type="button" onClick={addToCart} disabled={!addons.length}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-primary/50 text-[12px] font-semibold text-foreground transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+            className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-primary/50 text-sm font-semibold text-foreground transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" /> Add these add-ons to cart
           </button>
-          <a href={aakaarioUrl("/pricing#orion")} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary text-[12px] font-semibold text-primary-foreground transition hover:brightness-110">
+          <a href={aakaarioUrl("/pricing#orion")} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:brightness-110">
             {current && current !== estPlan ? `Change to ${planLabel(estPlan)}` : `Continue with ${plan.name}`} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>

@@ -7,6 +7,7 @@
  * FAIL is reported as "would stop the pipeline" instead of stopping).
  */
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, FlaskConical, Loader2, Pencil, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -100,7 +101,7 @@ function parseRows(text: string): Record<string, unknown>[] {
 
 function PolicyBadge({ policy }: { policy: QualityPolicy }) {
   const m = POLICY_META[policy];
-  return <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold", m.tone)}>{m.label}</span>;
+  return <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", m.tone)}>{m.label}</span>;
 }
 
 /* ── rule form (new / edit) ─────────────────────────────────────────── */
@@ -143,68 +144,68 @@ function RuleForm({ types, rule, onDone }: { types: QualityRuleTypeInfo[]; rule?
         if (canSave) save.mutate();
       }}
     >
-      <p className="text-[13px] font-semibold text-foreground md:col-span-2">{editing ? `Edit “${rule!.name}”` : "New quality rule"}</p>
+      <p className="text-sm font-semibold text-foreground md:col-span-2">{editing ? `Edit “${rule!.name}”` : "New quality rule"}</p>
       {!editing && (
         <>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Pipeline
-            <select value={pipelineId} onChange={(e) => { setPipelineId(e.target.value); setNodeId(""); }} className="h-9 rounded-lg border border-border bg-background px-2 text-[12px] text-foreground">
+            <select value={pipelineId} onChange={(e) => { setPipelineId(e.target.value); setNodeId(""); }} className="h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground">
               <option value="">Choose a pipeline…</option>
               {(pipelines.data?.items ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             Quality-check step
-            <select value={nodeId} onChange={(e) => setNodeId(e.target.value)} disabled={!pipelineId} className="h-9 rounded-lg border border-border bg-background px-2 text-[12px] text-foreground disabled:opacity-50">
+            <select value={nodeId} onChange={(e) => setNodeId(e.target.value)} disabled={!pipelineId} className="h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground disabled:opacity-50">
               <option value="">{!pipelineId ? "Pick a pipeline first" : detail.isPending ? "Loading…" : steps.length ? "Choose a step…" : "This pipeline has no quality-check step"}</option>
               {steps.map((n) => <option key={n.id} value={n.id}>{n.key}</option>)}
             </select>
           </label>
         </>
       )}
-      <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Rule name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder="Email is present" className="h-9 rounded-lg border border-border bg-background px-2.5 text-[12px] text-foreground" />
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} placeholder="Email is present" className="h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground" />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         Check
-        <select value={ruleType} disabled={editing} onChange={(e) => { setRuleType(e.target.value as QualityRuleType); setValues({}); }} className="h-9 rounded-lg border border-border bg-background px-2 text-[12px] text-foreground disabled:opacity-60">
+        <select value={ruleType} disabled={editing} onChange={(e) => { setRuleType(e.target.value as QualityRuleType); setValues({}); }} className="h-9 rounded-lg border border-border bg-background px-2 text-sm text-foreground disabled:opacity-60">
           {types.map((t) => <option key={t.type} value={t.type}>{t.type.replaceAll("_", " ").toLowerCase()}</option>)}
         </select>
-        <span className="text-[10.5px]">{type.description}</span>
+        <span className="text-xs">{type.description}</span>
       </label>
       {fields.map((f) => (
-        <label key={f} className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+        <label key={f} className="flex flex-col gap-1 text-xs text-muted-foreground">
           {f.replaceAll("_", " ")}{type.required.includes(f) ? " *" : " (optional)"}
           <input value={values[f] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))} placeholder={FIELD_HINT[f] ?? ""}
-            className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-[12px] text-foreground" />
+            className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-sm text-foreground" />
         </label>
       ))}
       <div className="flex flex-col gap-1 md:col-span-2">
-        <span className="text-[11px] text-muted-foreground">When rows fail</span>
+        <span className="text-xs text-muted-foreground">When rows fail</span>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="When rows fail">
           {(Object.keys(POLICY_META) as QualityPolicy[]).map((p) => {
             const allowed = policies.includes(p);
             return (
               <button key={p} type="button" role="radio" aria-checked={policyOk === p} disabled={!allowed} onClick={() => setPolicy(p)}
                 title={allowed ? POLICY_META[p].hint : `${POLICY_META[p].label} isn't available for this check`}
-                className={cn("rounded-lg border px-3 py-1.5 text-left text-[11px] transition disabled:opacity-35",
+                className={cn("rounded-lg border px-3 py-1.5 text-left text-xs transition disabled:opacity-35",
                   policyOk === p ? "border-primary/60 bg-primary/12 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
                 <span className="block font-semibold">{POLICY_META[p].label}</span>
-                <span className="block text-[10px] opacity-80">{POLICY_META[p].hint}</span>
+                <span className="block text-xs opacity-80">{POLICY_META[p].hint}</span>
               </button>
             );
           })}
         </div>
       </div>
-      {!type.dry_run && <p className="text-[10.5px] text-amber-300 md:col-span-2">Custom SQL runs only inside the pipeline worker — trigger the pipeline to test it.</p>}
+      {!type.dry_run && <p className="text-xs text-amber-300 md:col-span-2">Custom SQL runs only inside the pipeline worker — trigger the pipeline to test it.</p>}
       <div className="flex items-center gap-2 md:col-span-2">
-        <button type="submit" disabled={!canSave} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-50">
+        <button type="submit" disabled={!canSave} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50">
           {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
           {editing ? "Save rule" : "Add rule"}
         </button>
-        <button type="button" onClick={onDone} className="h-9 rounded-lg border border-border px-3 text-[12px] text-muted-foreground hover:text-foreground">Cancel</button>
-        {missing.length > 0 && <span className="text-[10.5px] text-muted-foreground">Needs: {missing.join(", ")}</span>}
+        <button type="button" onClick={onDone} className="h-9 rounded-lg border border-border px-3 text-sm text-muted-foreground hover:text-foreground">Cancel</button>
+        {missing.length > 0 && <span className="text-xs text-muted-foreground">Needs: {missing.join(", ")}</span>}
       </div>
     </form>
   );
@@ -227,21 +228,21 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
     <section className="orion-panel flex flex-col gap-3 p-4" aria-labelledby="try-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 id="try-title" className="flex items-center gap-2 text-[13px] font-semibold text-foreground"><FlaskConical className="h-4 w-4 text-primary" /> Try your rules</h2>
-          <p className="text-[11px] text-muted-foreground">Paste sample rows (JSON array or CSV with a header). Nothing is stored.</p>
+          <h2 id="try-title" className="flex items-center gap-2 text-sm font-semibold text-foreground"><FlaskConical className="h-4 w-4 text-primary" /> Try your rules</h2>
+          <p className="text-xs text-muted-foreground">Paste sample rows (JSON array or CSV with a header). Nothing is stored.</p>
         </div>
-        <button type="button" disabled={!chosen.length || run.isPending} onClick={() => run.mutate()} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-50">
+        <button type="button" disabled={!chosen.length || run.isPending} onClick={() => run.mutate()} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50">
           {run.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FlaskConical className="h-4 w-4" />} Run check
         </button>
       </div>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
         <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} rows={8} aria-label="Sample rows"
-          className="min-h-[160px] rounded-lg border border-border bg-background p-3 font-mono text-[11.5px] text-foreground" />
+          className="min-h-[160px] rounded-lg border border-border bg-background p-3 font-mono text-xs text-foreground" />
         <fieldset className="flex max-h-[200px] flex-col gap-1 overflow-y-auto rounded-lg border border-border p-2.5">
-          <legend className="px-1 text-[10.5px] text-muted-foreground">Rules to run</legend>
-          {runnable.length === 0 && <span className="text-[11px] text-muted-foreground">Add a rule first.</span>}
+          <legend className="px-1 text-xs text-muted-foreground">Rules to run</legend>
+          {runnable.length === 0 && <span className="text-xs text-muted-foreground">Add a rule first.</span>}
           {runnable.map((r) => (
-            <label key={r.id} className="flex items-center gap-2 text-[11.5px] text-foreground">
+            <label key={r.id} className="flex items-center gap-2 text-xs text-foreground">
               <input type="checkbox" checked={chosen.includes(r.id)} onChange={(e) => setPicked(e.target.checked ? [...chosen, r.id] : chosen.filter((x) => x !== r.id))} className="h-3.5 w-3.5 accent-[var(--color-primary)]" />
               <span className="truncate">{r.name}</span>
             </label>
@@ -251,7 +252,7 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
 
       {result && (
         <div className="flex flex-col gap-3" aria-live="polite">
-          <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-[12px]",
+          <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-sm",
             result.stops_pipeline ? "border-red-400/40 bg-red-400/10 text-red-200" : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200")}>
             {result.stops_pipeline ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
             <span className="font-semibold">{result.stops_pipeline ? `“${result.stops_pipeline}” would stop the pipeline` : "The pipeline would continue"}</span>
@@ -261,13 +262,13 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
           </div>
           <div className="flex flex-wrap gap-2">
             {Object.entries(result.score).map(([dim, v]) => (
-              <span key={dim} className="rounded-lg border border-border px-2.5 py-1 text-[11px] text-muted-foreground">
+              <span key={dim} className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground">
                 {dim} <b className="ml-1 text-foreground">{(v * 100).toFixed(0)}%</b>
               </span>
             ))}
           </div>
-          <table className="w-full text-left text-[11.5px]">
-            <thead><tr className="border-b border-border text-[10.5px] uppercase tracking-wider text-muted-foreground"><th className="py-1.5">Rule</th><th>Passed</th><th>Failed</th><th>Failing rows</th><th>Result</th></tr></thead>
+          <table className="w-full text-left text-xs">
+            <thead><tr className="border-b border-border text-xs uppercase tracking-wider text-muted-foreground"><th className="py-1.5">Rule</th><th>Passed</th><th>Failed</th><th>Failing rows</th><th>Result</th></tr></thead>
             <tbody>
               {result.outcomes.map((o) => (
                 <tr key={o.name} className="border-b border-border/50">
@@ -310,7 +311,7 @@ export function QualityWorkspace() {
       title="Data Quality"
       subtitle="Rules on each pipeline's quality-check step. They run on every pipeline run; try them here on sample rows first."
       action={
-        <button type="button" onClick={() => setForm(form ? null : "new")} disabled={!types.data} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-50">
+        <button type="button" onClick={() => setForm(form ? null : "new")} disabled={!types.data} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50">
           <Plus className="h-4 w-4" /> {form ? "Close" : "New rule"}
         </button>
       }
@@ -319,7 +320,7 @@ export function QualityWorkspace() {
       {rules.isError ? (
         <Centered icon={AlertTriangle} title="Could not load quality rules" body={rules.error.message} />
       ) : rules.isPending ? (
-        <Centered icon={Loader2} title="Loading" body="Fetching quality rules." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : groups.length === 0 ? (
         <Centered icon={ShieldCheck} title="No quality rules yet" body="Add a rule to a pipeline's quality-check step — for example, “email is present” or “amount is between 0 and 10,000”." />
       ) : (
@@ -328,14 +329,14 @@ export function QualityWorkspace() {
             <section key={g[0].dag_node_id} className="orion-panel overflow-hidden">
               <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
                 <StepPath pipeline={g[0].pipeline_name} step={g[0].node_key} pipelineId={g[0].pipeline_id} />
-                <span className="text-[10.5px] text-muted-foreground">{g.length} rule{g.length === 1 ? "" : "s"}</span>
+                <span className="text-xs text-muted-foreground">{g.length} rule{g.length === 1 ? "" : "s"}</span>
               </div>
               <ul>
                 {g.map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/50 px-4 py-2.5 last:border-0">
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2 text-[12.5px] font-medium text-foreground">{r.name} <PolicyBadge policy={r.policy} /></span>
-                      <span className="block truncate font-mono text-[10.5px] text-muted-foreground">
+                      <span className="flex items-center gap-2 text-sm font-medium text-foreground">{r.name} <PolicyBadge policy={r.policy} /></span>
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
                         {r.rule_type.toLowerCase()} · {Object.entries(r.config).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("|") : String(v)}`).join(" · ")} · {r.dimension}
                       </span>
                     </span>

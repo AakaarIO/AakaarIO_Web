@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
@@ -45,8 +46,8 @@ function NavLink({
       title={collapsed ? item.label : undefined}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200",
-        nested && "gap-2.5 py-1.5 text-[12px]",
+        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-200",
+        nested && "gap-2.5 py-1.5 text-sm",
         isActive
           ? item.href === "/analytics" ? "orion-nav-active-analytics" : "orion-nav-active"
           : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground",
@@ -60,7 +61,7 @@ function NavLink({
         <>
           <span className="truncate">{item.label}</span>
           {item.badge && (
-            <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+            <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
               {item.badge}
             </span>
           )}
@@ -75,6 +76,22 @@ export function Sidebar() {
   const accountEmail = useAuthStore((state) => state.user?.email);
   const { sidebarOpen, sidebarCollapsed, toggleSidebarCollapse, setSidebarOpen } =
     useAppStore();
+
+  // Remember collapsed/expanded across reloads. The store stays the source the
+  // rest of the shell reads; this only restores it and saves its changes.
+  const [savedCollapsed, setSavedCollapsed] = usePersistedState("orion:sidebar-collapsed", false);
+  useEffect(() => {
+    if (useAppStore.getState().sidebarCollapsed !== savedCollapsed) {
+      useAppStore.setState({ sidebarCollapsed: savedCollapsed });
+    }
+  }, [savedCollapsed]);
+  useEffect(
+    () =>
+      useAppStore.subscribe((state, prev) => {
+        if (state.sidebarCollapsed !== prev.sidebarCollapsed) setSavedCollapsed(state.sidebarCollapsed);
+      }),
+    [setSavedCollapsed],
+  );
 
   const [toolsOpen, setToolsOpen] = useState(() =>
     secondaryNavItems.some(
@@ -170,7 +187,7 @@ export function Sidebar() {
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-expanded={toolsOpen}
-                className="flex w-full items-center gap-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70 transition hover:text-foreground"
+                className="flex w-full items-center gap-1 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground/70 transition hover:text-foreground"
               >
                 Workspace
                 <ChevronDown
@@ -210,7 +227,7 @@ export function Sidebar() {
                 onClick={() => setBeltOverride({ path: pathname, open: !beltOpen })}
                 aria-expanded={beltOpen}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition",
+                  "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                   beltActive
                     ? "orion-nav-active"
                     : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground"
@@ -218,7 +235,7 @@ export function Sidebar() {
               >
                 <Database className="h-[18px] w-[18px] shrink-0" />
                 Data Belt
-                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-bold text-primary">
+                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-xs font-bold text-primary">
                   NEW
                 </span>
                 <ChevronDown
@@ -266,8 +283,8 @@ export function Sidebar() {
             {!sidebarCollapsed && (
               <>
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block text-[10px] text-muted-foreground">Back to builder</span>
-                  <span className="block truncate text-[12px] font-medium text-foreground">
+                  <span className="block text-xs text-muted-foreground">Back to builder</span>
+                  <span className="block truncate text-sm font-medium text-foreground">
                     {accountEmail ?? "AakaarIO"}
                   </span>
                 </span>
@@ -278,7 +295,7 @@ export function Sidebar() {
 
           <div className="mt-2 flex items-center justify-between gap-2">
             {!sidebarCollapsed && (
-              <p className="truncate pl-1 text-[10px] text-muted-foreground/70">
+              <p className="truncate pl-1 text-xs text-muted-foreground/70">
                 © 2026 AakaarIO
               </p>
             )}

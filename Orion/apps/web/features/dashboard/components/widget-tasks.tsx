@@ -42,7 +42,7 @@ export function WidgetTasks() {
               />
               <span className="min-w-0 flex-1 truncate text-sm">{task.title}</span>
               {task.tags[0] && (
-                <Badge variant="secondary" className="shrink-0 text-[10px]">
+                <Badge variant="secondary" className="shrink-0 text-xs">
                   {task.tags[0]}
                 </Badge>
               )}

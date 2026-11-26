@@ -22,7 +22,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { brandLogoMap } from "./brand-logos";
 
-const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1";
+const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 const transportMeta: Record<
   McpTransport,
@@ -215,7 +215,7 @@ export function McpServersPanel() {
         <button
           type="button"
           onClick={addServer}
-          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 px-5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
+          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" />
           Add MCP server
@@ -247,7 +247,7 @@ export function McpServersPanel() {
                     <McpLogo id={s.id} name={s.name} fallbackIcon={TransportIcon} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{s.name}</p>
-                      <span className={cn("mt-1 inline-flex items-center gap-1 text-[11px]", auth.cls)}>
+                      <span className={cn("mt-1 inline-flex items-center gap-1 text-xs", auth.cls)}>
                         <auth.icon className="h-3 w-3" />
                         {auth.label}
                       </span>
@@ -276,20 +276,20 @@ export function McpServersPanel() {
                     >
                       <cap.icon className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="mt-1 text-sm font-bold">{cap.value}</span>
-                      <span className="text-[10px] text-muted-foreground">{cap.label}</span>
+                      <span className="text-xs text-muted-foreground">{cap.label}</span>
                     </div>
                   ))}
                 </div>
 
                 {/* Endpoint */}
-                <p className="truncate rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground ring-1 ring-foreground/10">
+                <p className="truncate rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-xs text-muted-foreground ring-1 ring-foreground/10">
                   {s.endpoint}
                 </p>
 
                 <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
                   <span
                     className={cn(
-                      "flex items-center gap-1.5 text-[11px]",
+                      "flex items-center gap-1.5 text-xs",
                       isConnected ? "text-emerald-300" : "text-muted-foreground"
                     )}
                   >
@@ -324,7 +324,7 @@ export function McpServersPanel() {
                     <button
                       type="button"
                       onClick={() => toggle(s.id)}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
+                      className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Connect
