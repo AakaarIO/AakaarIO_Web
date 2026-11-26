@@ -16,6 +16,8 @@ import { Activity, AlertTriangle, BarChart3, Coins, History, Layers, ListChecks,
 import { ACTION_LABEL, TYPE_LABEL, creditsApi } from '@/lib/credits';
 import c from './credits.module.css';
 import s from './settings.module.css';
+import { SkeletonText } from '@/components/kit/Skeleton';
+import { friendlyError } from '@/lib/friendlyError';
 
 const num = (n) => Number(n || 0).toLocaleString('en-IN');
 const day = (iso) => (iso ? new Date(iso.endsWith('Z') ? iso : `${iso}Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -83,7 +85,7 @@ function ReceiptPanel({ id, onClose }) {
   const [err, setErr] = useState(null);
   useEffect(() => {
     let live = true;
-    creditsApi.task(id).then((x) => live && setR(x), (e) => live && setErr(e.message));
+    creditsApi.task(id).then((x) => live && setR(x), (e) => live && setErr(friendlyError(e)));
     return () => {
       live = false;
     };
@@ -94,7 +96,7 @@ function ReceiptPanel({ id, onClose }) {
         <X size={14} />
       </button>
       {err && <p className={c.empty}>{err}</p>}
-      {!r && !err && <p className={c.empty}>Loading…</p>}
+      {!r && !err && <SkeletonText lines={4} />}
       {r && (
         <>
           <h4>{ACTION_LABEL[r.action] || r.action}</h4>
@@ -141,7 +143,7 @@ export default function CreditsCard({ signedIn }) {
       setData({ summary, usage, ledger: ledger.items, tasks: tasks.items });
       setError(null);
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }, []);
 

@@ -37,6 +37,7 @@ import BillingCard from './BillingCard';
 import CreditsCard from './CreditsCard';
 import PasswordCard from './PasswordCard';
 import s from './settings.module.css';
+import { confirmAction } from '@/components/kit/store';
 
 // The custom cursor (GSAP) is decoration: it loads after the page, not with it.
 const TargetCursor = dynamic(() => import('../prompt-entry/_components/TargetCursor'), { ssr: false });
@@ -233,7 +234,8 @@ export default function SettingsPage() {
     writeJson(EDITOR_THEMES_KEY, next);
     saved();
   };
-  const signOut = () => {
+  const signOut = async () => {
+    if (!(await confirmAction({ title: 'Sign out on this device?', text: 'You can sign back in any time.', confirmLabel: 'Sign out', destructive: false }))) return;
     try {
       localStorage.removeItem('authToken');
     } catch {
@@ -242,12 +244,14 @@ export default function SettingsPage() {
     setAccount(null);
     saved('Signed out');
   };
-  const clearPrompts = () => {
+  const clearPrompts = async () => {
+    if (!(await confirmAction({ title: 'Clear your prompt history?', text: `${historyCount} saved prompt${historyCount === 1 ? '' : 's'} on this device will be removed. Projects aren’t affected.`, confirmLabel: 'Clear history' }))) return;
     clearHistory();
     setHistoryCount(0);
     saved('History cleared');
   };
-  const clearIcons = () => {
+  const clearIcons = async () => {
+    if (!(await confirmAction({ title: 'Clear recent icons?', text: 'The editor’s recently used icons list starts empty again.', confirmLabel: 'Clear' }))) return;
     try {
       localStorage.removeItem(RECENT_ICONS_KEY);
     } catch {
@@ -256,12 +260,11 @@ export default function SettingsPage() {
     setRecentIcons(0);
     saved('Recent icons cleared');
   };
-  const resetAll = () => {
-    if (!confirmReset) {
-      setConfirmReset(true);
-      setTimeout(() => setConfirmReset(false), 4000);
-      return;
-    }
+  const resetAll = async () => {
+    setConfirmReset(true);
+    const ok = await confirmAction({ title: 'Reset every setting?', text: 'Assistants, motion, editor themes and builder preferences go back to their defaults. Your account and projects aren’t touched.', confirmLabel: 'Reset settings' });
+    setConfirmReset(false);
+    if (!ok) return;
     resetSettings();
     [ARIX_TIPS_KEY, BUILDER_PREFS_KEY, EDITOR_THEMES_KEY].forEach((k) => {
       try {
@@ -501,7 +504,7 @@ export default function SettingsPage() {
                 </Row>
                 <Row icon={RotateCcw} title="Reset all settings" desc="Everything on this page back to default.">
                   <button type="button" className={confirmReset ? s.btnDanger : s.btn} onClick={resetAll} disabled={isDefault}>
-                    {confirmReset ? 'Click again' : 'Reset'}
+                    Reset
                   </button>
                 </Row>
               </Card>

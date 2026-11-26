@@ -48,7 +48,7 @@ export function ContextMenu({
             >
               <Copy size={14} />
               Duplicate
-              <span className="ml-auto text-[10px] opacity-50">Ctrl+D</span>
+              <span className="ml-auto text-xs opacity-50">Ctrl+D</span>
             </button>
             <button 
               onClick={() => {
@@ -101,7 +101,7 @@ export function ContextMenu({
                 >
                   <Group size={14} />
                   Group
-                  <span className="ml-auto text-[10px] opacity-50">⌘⇧G</span>
+                  <span className="ml-auto text-xs opacity-50">⌘⇧G</span>
                 </button>
               </>
             )}
@@ -112,7 +112,7 @@ export function ContextMenu({
               >
                 <Ungroup size={14} />
                 Ungroup
-                <span className="ml-auto text-[10px] opacity-50">⌘⇧G</span>
+                <span className="ml-auto text-xs opacity-50">⌘⇧G</span>
               </button>
             )}
             <div className="my-1 border-t border-gray-800" />
@@ -125,7 +125,7 @@ export function ContextMenu({
             >
               <Trash2 size={14} />
               Delete
-              <span className="ml-auto text-[10px] opacity-50">Del</span>
+              <span className="ml-auto text-xs opacity-50">Del</span>
             </button>
           </motion.div>
         )}

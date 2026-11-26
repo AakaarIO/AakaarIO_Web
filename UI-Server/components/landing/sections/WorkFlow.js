@@ -37,19 +37,19 @@ const IconArrow = (p) => <Svg {...p}><path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"
 const STEPS = [
   { n: "01", icon: IconBulb, title: "Idea & Input", desc: "Describe your idea in natural language.", accent: true },
   { n: "02", icon: IconBlueprint, title: "Plan & Blueprint", desc: "Generates requirements, architecture and roadmap." },
-  { n: "03", icon: IconCode, title: "Frontend Agent", desc: "Creates modern, responsive UI.", accent: true },
+  { n: "03", icon: IconCode, title: "Frontend Agent", desc: "Builds pages that work on phones and desktops.", accent: true },
   { n: "04", icon: IconStack, title: "Backend Agent", desc: "Builds APIs, database and core logic." },
   { n: "05", icon: IconLink, title: "Connect Agent", desc: "Integrates APIs, services and third-party tools.", accent: true },
   { n: "06", icon: IconCloudUp, title: "Deploy Agent", desc: "Deploys, configures domain, SSL and CI/CD." },
-  { n: "07", icon: IconCube, title: "Live Product", desc: "Your app is ready to scale.", live: true },
+  { n: "07", icon: IconCube, title: "Live Product", desc: "Your app is live at its own web address.", live: true },
 ];
 
 const FEATURES = [
   { icon: IconBolt, title: "Fast", desc: "From idea to deployed app in 60 seconds." },
-  { icon: IconBars, title: "Scalable", desc: "Built for individual builders to large teams." },
-  { icon: IconShield, title: "Secure", desc: "SSO, RBAC and enterprise-grade security." },
+  { icon: IconBars, title: "Scalable", desc: "Works for one person or a whole team." },
+  { icon: IconShield, title: "Secure", desc: "Single sign-on and role-based access control." },
   { icon: IconUsers, title: "Collaborative", desc: "Teams, access control and versioning." },
-  { icon: IconSparkle, title: "All-in-One", desc: "Replace multiple tools with a single platform." },
+  { icon: IconSparkle, title: "All-in-One", desc: "Planning, code, hosting and CRM in one place." },
 ];
 
 // Simplified brand-colour stand-ins, same approach as the tech marks used
@@ -183,7 +183,7 @@ export default function GenerationWorkflow() {
         <div style={{ textAlign: "center", marginBottom: "clamp(36px, calc(4.5 * var(--zvw)), 56px)" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "9px 20px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
             <span className="wf-pulse-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
           </div>
           <h2 style={{ fontSize: "clamp(32px, calc(4.2 * var(--zvw)), 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>
             Generation <span style={{ color: ORANGE }}>Workflow.</span>
@@ -241,7 +241,7 @@ export default function GenerationWorkflow() {
             </div>
             <div style={{ textAlign: "center", marginTop: -21, marginBottom: "clamp(36px, calc(4 * var(--zvw)), 48px)" }}>
               <MaintainPill glowing={looping} />
-              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "10px 0 0", fontFamily: UI }}>
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8125rem", margin: "10px 0 0", fontFamily: UI }}>
                 AI agents monitor, fix issues and optimize performance.
               </p>
             </div>
@@ -261,7 +261,7 @@ export default function GenerationWorkflow() {
             </div>
             <div style={{ textAlign: "center", marginBottom: 36 }}>
               <MaintainPill glowing={looping} />
-              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "10px 0 0", fontFamily: UI }}>
+              <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8125rem", margin: "10px 0 0", fontFamily: UI }}>
                 AI agents monitor, fix issues and optimize performance.
               </p>
             </div>
@@ -287,8 +287,8 @@ export default function GenerationWorkflow() {
                     <Icon size={22} />
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: "#fff", marginBottom: 4, fontFamily: UI }}>{f.title}</div>
-                    <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{f.desc}</div>
+                    <div style={{ fontSize: "0.9375rem", fontWeight: 600, color: "#fff", marginBottom: 4, fontFamily: UI }}>{f.title}</div>
+                    <div style={{ fontSize: "0.78125rem", color: "rgba(255,255,255,0.6)", lineHeight: 1.5, fontFamily: UI }}>{f.desc}</div>
                   </div>
                 </div>
               );
@@ -305,17 +305,17 @@ export default function GenerationWorkflow() {
                 : { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(156px, 1fr))", gap: 20 }
             }
           >
-            <div style={{ fontSize: 16, fontWeight: 600, color: "#fff", lineHeight: 1.4, flexShrink: 0, fontFamily: UI, gridColumn: stackRow ? undefined : "1 / -1" }}>
+            <div style={{ fontSize: "1rem", fontWeight: 600, color: "#fff", lineHeight: 1.4, flexShrink: 0, fontFamily: UI, gridColumn: stackRow ? undefined : "1 / -1" }}>
               Powered by a{stackRow ? <br /> : " "}Modern Stack
             </div>
             {STACK_GROUPS.map((g) => (
               <React.Fragment key={g.label}>
                 {stackRow && <VDivider />}
                 <div style={{ flexShrink: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 500, color: "rgba(255,255,255,0.75)", marginBottom: 10, fontFamily: UI }}>{g.label}</div>
+                  <div style={{ fontSize: "0.78125rem", fontWeight: 500, color: "rgba(255,255,255,0.75)", marginBottom: 10, fontFamily: UI }}>{g.label}</div>
                   <div style={{ display: "flex", gap: 8 }}>
                     {g.items.map((Logo, i) => (
-                      <div key={i} className="wf-stack-icon" style={{ width: 42, height: 42, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(160deg, #17181c, #0f1013)", border: "1px solid rgba(255,255,255,0.09)" }}>
+                      <div key={i} className="wf-stack-icon" style={{ width: 42, height: 42, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", background: "#17181c", border: "1px solid rgba(255,255,255,0.09)" }}>
                         <span style={{ display: "flex", transform: "scale(1.3)" }}><Logo /></span>
                       </div>
                     ))}
@@ -324,7 +324,7 @@ export default function GenerationWorkflow() {
               </React.Fragment>
             ))}
             {stackRow && <VDivider />}
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", fontFamily: UI, flexShrink: 0, alignSelf: stackRow ? "center" : "end" }}>and 100+ more</div>
+            <div style={{ fontSize: "0.8125rem", color: "rgba(255,255,255,0.6)", fontFamily: UI, flexShrink: 0, alignSelf: stackRow ? "center" : "end" }}>and 100+ more</div>
           </div>
         </div>
       </div>
@@ -350,13 +350,13 @@ function revealStyle(revealed, i) {
 
 const dotStyle = {
   position: "absolute", top: -4, width: 8, height: 8, borderRadius: "50%",
-  background: ORANGE, boxShadow: "0 0 8px rgba(var(--c-main-rgb), 0.9)",
+  background: ORANGE, boxShadow: "none",
 };
 
 const stripStyle = {
   border: `1px solid ${DIVIDER}`,
   borderRadius: 16,
-  background: "linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0.008))",
+  background: "transparent",
 };
 
 // Dark icon tile with a faint inner highlight, used by step cards and the
@@ -367,7 +367,7 @@ const tileStyle = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  background: "linear-gradient(150deg, #1d1e22, #121316)",
+  background: "#1d1e22",
   border: "1px solid rgba(255,255,255,0.08)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06), 0 6px 18px rgba(0,0,0,0.35)",
   transition: "background 0.4s ease, border-color 0.4s ease, color 0.4s ease, box-shadow 0.4s ease",
@@ -381,12 +381,12 @@ function MaintainPill({ glowing }) {
   return (
     <div
       className={glowing ? "wf-pill-glow" : undefined}
-      style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 22px", borderRadius: 999, background: "linear-gradient(180deg, #3a1a06, #1e0e04)", border: "1px solid rgba(var(--c-main-rgb), 0.8)", boxShadow: "0 0 20px rgba(var(--c-main-rgb), 0.22)", whiteSpace: "nowrap" }}
+      style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: 8, padding: "9px 22px", borderRadius: 999, background: "#3a1a06", border: "1px solid rgba(var(--c-main-rgb), 0.8)", boxShadow: "none", whiteSpace: "nowrap" }}
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={ORANGE} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={glowing ? "wf-spin" : undefined} aria-hidden="true">
         <path d="M20 12a8 8 0 11-2.34-5.66M20 4v4.5h-4.5" />
       </svg>
-      <span style={{ fontSize: 14, fontWeight: 600, color: "#fff", fontFamily: UI }}>Maintain &amp; Improve</span>
+      <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "#fff", fontFamily: UI }}>Maintain &amp; Improve</span>
     </div>
   );
 }
@@ -404,8 +404,8 @@ function StepCard({ step, state }) {
         padding: "22px clamp(12px, calc(1.2 * var(--zvw)), 18px) 20px", borderRadius: 14,
         border: `1px solid ${isActive ? ORANGE : live ? "rgba(var(--c-main-rgb), 0.7)" : "rgba(255,255,255,0.09)"}`,
         background: lit
-          ? "linear-gradient(170deg, rgba(var(--c-main-rgb), 0.2), rgba(120,40,0,0.1) 70%)"
-          : "linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.012))",
+          ? "rgba(var(--c-main-rgb), 0.14)"
+          : "rgba(255,255,255,0.03)",
         boxShadow: isActive
           ? "0 0 36px rgba(var(--c-main-rgb), 0.28), inset 0 0 24px rgba(var(--c-main-rgb), 0.1)"
           : live ? "0 0 28px rgba(var(--c-main-rgb), 0.12)" : "none",
@@ -415,13 +415,13 @@ function StepCard({ step, state }) {
       }}
     >
       {/* Step number punched into the top border */}
-      <span style={{ position: "absolute", top: -9, left: 14, fontSize: 12, fontWeight: 500, lineHeight: "18px", color: lit || state === "done" ? ORANGE : "rgba(255,255,255,0.85)", background: BG, padding: "0 6px", fontFamily: UI, transition: "color 0.4s ease" }}>{step.n}</span>
+      <span style={{ position: "absolute", top: -9, left: 14, fontSize: "0.75rem", fontWeight: 500, lineHeight: "18px", color: lit || state === "done" ? ORANGE : "rgba(255,255,255,0.85)", background: BG, padding: "0 6px", fontFamily: UI, transition: "color 0.4s ease" }}>{step.n}</span>
       <span
         style={{
           ...tileStyle,
           width: 48, height: 48, marginBottom: 16,
           ...(lit && {
-            background: "linear-gradient(150deg, rgba(var(--c-main-rgb), 0.3), rgba(var(--c-main-rgb), 0.12))",
+            background: "rgba(var(--c-main-rgb), 0.3)",
             border: "1px solid rgba(255,138,51,0.5)",
             boxShadow: isActive ? "0 0 18px rgba(var(--c-main-rgb), 0.45)" : tileStyle.boxShadow,
           }),

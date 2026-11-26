@@ -146,14 +146,14 @@ export default function FAQ({ isMobile, onContact }) {
             onChange={(e) => onSearch(e.target.value)}
             placeholder="Search questions, topics or keywords..."
             aria-label="Search questions"
-            style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: "#fff", fontSize: 13.5, fontFamily: UI }}
+            style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: "#fff", fontSize: "0.84375rem", fontFamily: UI }}
           />
           {query && (
             <button type="button" onClick={() => onSearch("")} aria-label="Clear search" style={{ background: "none", border: "none", color: "rgba(255,255,255,0.5)", cursor: "pointer", display: "flex", padding: 4 }}>
               <I.x size={15} />
             </button>
           )}
-          <button type="submit" aria-label="Search" className="faq-send" style={{ width: 36, height: 36, borderRadius: "50%", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: `linear-gradient(145deg, var(--c-soft), ${ACCENT})`, boxShadow: `0 0 20px ${tint(0.45)}`, flexShrink: 0 }}>
+          <button type="submit" aria-label="Search" className="faq-send" style={{ width: 36, height: 36, borderRadius: "50%", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: `var(--c-soft)`, boxShadow: `0 0 20px ${tint(0.45)}`, flexShrink: 0 }}>
             <I.arrow size={16} />
           </button>
         </form>
@@ -171,7 +171,7 @@ export default function FAQ({ isMobile, onContact }) {
                 onClick={() => selectCat(id)}
                 aria-pressed={on}
                 className="faq-tab"
-                style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 9, padding: "10px 22px", minWidth: isMobile ? 0 : 118, justifyContent: "center", borderRadius: 12, cursor: "pointer", fontSize: 13, fontWeight: 500, fontFamily: UI, color: on ? "#fff" : "rgba(255,255,255,0.75)", background: on ? tint(0.14) : "rgba(255,255,255,0.03)", border: `1px solid ${on ? tint(0.7) : "rgba(255,255,255,0.08)"}`, boxShadow: on ? `0 0 22px ${tint(0.22)}, inset 0 0 12px ${tint(0.12)}` : "none" }}
+                style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 9, padding: "10px 22px", minWidth: isMobile ? 0 : 118, justifyContent: "center", borderRadius: 12, cursor: "pointer", fontSize: "0.8125rem", fontWeight: 500, fontFamily: UI, color: on ? "#fff" : "rgba(255,255,255,0.75)", background: on ? tint(0.14) : "rgba(255,255,255,0.03)", border: `1px solid ${on ? tint(0.7) : "rgba(255,255,255,0.08)"}`, boxShadow: on ? `0 0 22px ${tint(0.22)}, inset 0 0 12px ${tint(0.12)}` : "none" }}
               >
                 <span style={{ color: on ? ACCENT : "currentColor", display: "flex" }}><Icon size={16} /></span>
                 {label}
@@ -189,7 +189,7 @@ export default function FAQ({ isMobile, onContact }) {
 
         <div>
           {q && (
-            <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>
+            <div style={{ fontSize: "0.78125rem", color: "rgba(255,255,255,0.55)", marginBottom: 10 }}>
               {items.length ? `${items.length} result${items.length > 1 ? "s" : ""} for “${query.trim()}”` : `No results for “${query.trim()}”`}
             </div>
           )}
@@ -198,7 +198,7 @@ export default function FAQ({ isMobile, onContact }) {
               <FaqItem key={it.q} item={it} index={i} open={open === i} onToggle={() => toggle(i)} query={q} category={q ? CATEGORIES.find((c) => c.id === it.cat)?.label : null} />
             ))}
             {!items.length && (
-              <div style={{ padding: "26px 20px", borderRadius: 14, border: "1px dashed rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.6)", fontSize: 13.5, textAlign: "center" }}>
+              <div style={{ padding: "26px 20px", borderRadius: 14, border: "1px dashed rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.6)", fontSize: "0.84375rem", textAlign: "center" }}>
                 We couldn&rsquo;t find that one. Try another keyword, or ask our team directly below.
               </div>
             )}
@@ -208,15 +208,15 @@ export default function FAQ({ isMobile, onContact }) {
 
       {/* ── Support bar ────────────────────────────────────────────── */}
       <Reveal delay={0.1}>
-        <div style={{ marginTop: isMobile ? 28 : 36, display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: 16, padding: isMobile ? "18px 18px" : "18px 22px", borderRadius: 18, background: "linear-gradient(90deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015))", border: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ marginTop: isMobile ? 28 : 36, display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", gap: 16, padding: isMobile ? "18px 18px" : "18px 22px", borderRadius: 18, background: "transparent", border: "1px solid rgba(255,255,255,0.08)" }}>
           <span className="faq-support-icon" style={{ width: 46, height: 46, borderRadius: 14, display: "flex", alignItems: "center", justifyContent: "center", color: ACCENT, background: tint(0.12), border: `1px solid ${tint(0.3)}`, flexShrink: 0 }}>
             <I.headset size={22} />
           </span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 600, color: "#fff" }}>Still have questions?</div>
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.55)", marginTop: 3 }}>Our support team is here to help you 24/7.</div>
+            <div style={{ fontSize: "0.9375rem", fontWeight: 600, color: "#fff" }}>Still have questions?</div>
+            <div style={{ fontSize: "0.8125rem", color: "rgba(255,255,255,0.55)", marginTop: 3 }}>Our support team is here to help you 24/7.</div>
           </div>
-          <button type="button" onClick={contact} className="faq-cta" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 24px", borderRadius: 12, border: "none", cursor: "pointer", color: "#fff", fontSize: 14, fontWeight: 600, fontFamily: UI, background: `linear-gradient(180deg, var(--c-soft), var(--c-deep))`, boxShadow: `0 10px 26px -8px ${tint(0.65)}` }}>
+          <button type="button" onClick={contact} className="faq-cta" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 24px", borderRadius: 12, border: "none", cursor: "pointer", color: "#fff", fontSize: "0.875rem", fontWeight: 600, fontFamily: UI, background: `var(--c-soft)`, boxShadow: `0 10px 26px -8px ${tint(0.65)}` }}>
             Contact Support <I.arrow size={16} />
           </button>
         </div>
@@ -251,7 +251,7 @@ function FaqItem({ item, index, open, onToggle, query, category }) {
   return (
     <div
       className="faq-item"
-      style={{ animationDelay: `${index * 55}ms`, borderRadius: 14, background: open ? `linear-gradient(180deg, ${tint(0.07)}, rgba(255,255,255,0.02))` : "rgba(255,255,255,0.025)", border: `1px solid ${open ? tint(0.35) : "rgba(255,255,255,0.08)"}`, boxShadow: open ? `0 10px 30px -12px ${tint(0.35)}` : "none", transition: "background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease" }}
+      style={{ animationDelay: `${index * 55}ms`, borderRadius: 14, background: open ? tint(0.07) : "rgba(255,255,255,0.025)", border: `1px solid ${open ? tint(0.35) : "rgba(255,255,255,0.08)"}`, boxShadow: open ? `0 10px 30px -12px ${tint(0.35)}` : "none", transition: "background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease" }}
     >
       <button
         type="button"
@@ -264,8 +264,8 @@ function FaqItem({ item, index, open, onToggle, query, category }) {
           <Icon size={16} />
         </span>
         <span style={{ flex: 1, minWidth: 0 }}>
-          {category && <span style={{ display: "block", fontSize: 10.5, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: ACCENT, marginBottom: 2 }}>{category}</span>}
-          <span style={{ fontSize: 14, fontWeight: 500 }}><Highlight text={item.q} query={query} /></span>
+          {category && <span style={{ display: "block", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: ACCENT, marginBottom: 2 }}>{category}</span>}
+          <span style={{ fontSize: "0.875rem", fontWeight: 500 }}><Highlight text={item.q} query={query} /></span>
         </span>
         <span style={{ display: "flex", color: open ? ACCENT : "rgba(255,255,255,0.7)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.35s ease, color 0.35s ease" }}>
           <I.chev size={18} />
@@ -273,7 +273,7 @@ function FaqItem({ item, index, open, onToggle, query, category }) {
       </button>
       <div id={id} role="region" style={{ display: "grid", gridTemplateRows: open ? "1fr" : "0fr", transition: "grid-template-rows 0.4s cubic-bezier(0.22, 1, 0.36, 1)" }}>
         <div style={{ overflow: "hidden" }}>
-          <p style={{ margin: 0, padding: "2px 18px 16px 64px", fontSize: 13.5, lineHeight: 1.65, color: "rgba(255,255,255,0.62)", opacity: open ? 1 : 0, transform: open ? "none" : "translateY(-4px)", transition: "opacity 0.35s ease 0.05s, transform 0.35s ease 0.05s" }}>
+          <p style={{ margin: 0, padding: "2px 18px 16px 64px", fontSize: "0.84375rem", lineHeight: 1.65, color: "rgba(255,255,255,0.62)", opacity: open ? 1 : 0, transform: open ? "none" : "translateY(-4px)", transition: "opacity 0.35s ease 0.05s, transform 0.35s ease 0.05s" }}>
             <Highlight text={item.a} query={query} />
           </p>
         </div>
@@ -414,7 +414,7 @@ function FaqIllustration({ text, hold, bumpKey, compact }) {
   const glow = (x, y, size, alpha, cls, extra = {}) => (
     <span
       className={cls}
-      style={{ position: "absolute", ...at(x, y), width: `${size}%`, aspectRatio: "1", transform: "translate(-50%, -50%)", borderRadius: "50%", background: `radial-gradient(closest-side, ${alpha}, transparent)`, mixBlendMode: "screen", pointerEvents: "none", ...extra }}
+      style={{ position: "absolute", ...at(x, y), width: `${size}%`, aspectRatio: "1", transform: "translate(-50%, -50%)", borderRadius: "50%", background: `transparent`, mixBlendMode: "screen", pointerEvents: "none", ...extra }}
     />
   );
 
@@ -429,14 +429,14 @@ function FaqIllustration({ text, hold, bumpKey, compact }) {
       style={{ position: "relative", width: "100%", maxWidth: compact ? 520 : "none", margin: "0 auto", perspective: 1000 }}
     >
       {/* Brand-coloured floor glow behind the scene */}
-      <div style={{ position: "absolute", left: "12%", right: "12%", top: "30%", bottom: "0%", borderRadius: "50%", background: `radial-gradient(closest-side, ${tint(0.22)}, transparent)`, filter: "blur(24px)" }} />
+      <div style={{ position: "absolute", left: "12%", right: "12%", top: "30%", bottom: "0%", borderRadius: "50%", background: `transparent`,}} />
 
       <div
         style={{ position: "relative", transform: `rotateX(${-tilt.y * 4}deg) rotateY(${tilt.x * 5}deg)`, transition: "transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)", transformStyle: "preserve-3d" }}
       >
         <div className="faq-img-float" style={{ position: "relative", aspectRatio: `${IMG_W} / ${IMG_H}`, containerType: "inline-size" }}>
-          <img src={IMG} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", userSelect: "none" }} />
-          <img src={IMG_ACCENT} alt="" draggable={false} className="brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", userSelect: "none" }} />
+          <img loading="lazy" decoding="async" src={IMG} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", userSelect: "none" }} />
+          <img loading="lazy" decoding="async" src={IMG_ACCENT} alt="" draggable={false} className="brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", userSelect: "none" }} />
 
           {/* Light comets racing along the orbit ring */}
           <OrbitComets />
@@ -447,7 +447,7 @@ function FaqIllustration({ text, hold, bumpKey, compact }) {
           {glow(855, 610, 15, tint(0.45), "faq-pulse", { animationDelay: "-1.6s" })}
 
           {/* "?" bubble flashes on every new question */}
-          <span key={`q-${bumpKey}`} className="faq-flash" style={{ position: "absolute", ...at(1255, 258), width: "18%", aspectRatio: "1", transform: "translate(-50%, -50%)", borderRadius: "50%", background: `radial-gradient(closest-side, ${tint(0.7)}, transparent)`, mixBlendMode: "screen", pointerEvents: "none" }} />
+          <span key={`q-${bumpKey}`} className="faq-flash" style={{ position: "absolute", ...at(1255, 258), width: "18%", aspectRatio: "1", transform: "translate(-50%, -50%)", borderRadius: "50%", background: `transparent`, mixBlendMode: "screen", pointerEvents: "none" }} />
 
           {/* Twinkling stars on top of the painted ones */}
           {[[420, 404, 0], [1057, 590, 0.7], [1342, 500, 1.4], [240, 150, 2], [1450, 330, 0.4]].map(([x, y, d], i) => (

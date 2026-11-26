@@ -35,7 +35,7 @@ const Footer = () => {
           </p>
           <Link 
             href="/prompt-entry"
-            className="inline-block px-8 py-4 text-base font-semibold text-white bg-gradient-to-r from-blue-600 to-cyan-500 rounded-full transition-all duration-300 hover:scale-105 hover:shadow-xl"
+            className="inline-block px-8 py-4 text-base font-semibold text-white bg-blue-600 rounded-full transition-all duration-300 hover:scale-105 hover:shadow-xl"
           >
             Start Building Free
           </Link>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { deploymentRequest as api } from "@/lib/deployer";
 import s from "./deployments.module.css";
+import { friendlyError } from '@/lib/friendlyError';
 
 export default function DNSPanel({ appId, domains, encryption, action, confirm, busy }) {
   const [state, setState] = useState(null);
@@ -18,7 +19,7 @@ export default function DNSPanel({ appId, domains, encryption, action, confirm, 
       try {
         const value = await api(base, { signal: controller.signal });
         if (!controller.signal.aborted) { setState(value); setError(""); }
-      } catch (e) { if (e.name !== "AbortError") setError(e.message); }
+      } catch (e) { if (e.name !== "AbortError") setError(friendlyError(e)); }
       if (!controller.signal.aborted) timer = setTimeout(poll, 4000);
     };
     poll();

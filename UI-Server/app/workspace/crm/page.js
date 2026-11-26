@@ -22,6 +22,7 @@ import { CRM_PATH, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
 import { EMAIL_RE, POLICY, POLICY_TEXT, strength, strengthLabel, strengthTone } from '@/lib/password';
 import s from './crm.module.css';
 import { useSingleFlight } from '@/lib/singleFlight';
+import { friendlyError } from '@/lib/friendlyError';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait on
@@ -216,7 +217,7 @@ function AccountForm({ onSignedIn }) {
       else await aakaarioAccount.signIn(email.trim(), password);
       await onSignedIn();
     } catch (err) {
-      setError(err.message);
+      setError(friendlyError(err));
       setBusy(false);
     }
   };
@@ -527,7 +528,7 @@ export default function OrionLauncher() {
         setSt(null);
         setPhase('signin');
       } else {
-        setProblem(e.message);
+        setProblem(friendlyError(e));
         setPhase('unavailable');
       }
     } finally {
@@ -617,7 +618,7 @@ export default function OrionLauncher() {
         return;
       }
       setSteps((cur) => cur.map((x) => (x.state === 'active' ? { ...x, state: 'failed' } : x)));
-      setFailed(e.message);
+      setFailed(friendlyError(e));
     }
   };
 

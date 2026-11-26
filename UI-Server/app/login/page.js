@@ -28,6 +28,8 @@ import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
 import { useSingleFlight } from '@/lib/singleFlight';
+import { friendlyError } from '@/lib/friendlyError';
+import FieldError from '@/components/kit/FieldError';
 
 // Why a Google sign-in bounced back here (the API sets ?error=<code>).
 const OAUTH_ERRORS = {
@@ -74,6 +76,14 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const [invalid, setInvalid] = useState([]);
+  // inline messages: shown once a field has been left or the form submitted
+  const [shown, setShown] = useState({});
+  const fieldMsg = (f) =>
+    f === 'email'
+      ? !email.trim() ? 'Please enter your email address.' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? null : 'That doesn’t look like an email address. Check for a missing @ or dot.'
+      : password ? null : 'Please enter your password.';
+  const shownMsg = (f) => (shown[f] ? fieldMsg(f) : null);
+  const isBad = (f) => Boolean(shownMsg(f) || invalid.includes(f));
   const [loading, setLoading] = useState(false);
   const [touched, setTouched] = useState(0);
   const [ghTouched, setGhTouched] = useState(0);
@@ -189,6 +199,7 @@ export default function LoginPage() {
     if (!password) missing.push('password');
     if (missing.length) {
       setInvalid(missing);
+      setShown({ email: true, password: true });
       (missing[0] === 'email' ? emailRef : passwordRef).current?.focus();
       return;
     }
@@ -211,7 +222,7 @@ export default function LoginPage() {
         // an unknown email gets the same answer as a wrong password (no account probing)
         if (response.status === 401 || response.status === 404) throw new Error('That email and password don’t match.');
         if (response.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
-        throw new Error(`Sign-in failed (${response.status}). Please try again.`);
+        throw Object.assign(new Error('sign-in failed'), { status: response.status, body });
       }
       const data = await response.json();
       if (data.token) localStorage.setItem('authToken', data.token);
@@ -221,7 +232,7 @@ export default function LoginPage() {
       await new Promise((r) => setTimeout(r, reduced ? 0 : 1100));
       router.replace(data.role === 'admin' || data.isAdmin ? '/admin/dashboard' : takeNext('/prompt-entry'));
     } catch (err) {
-      setError(/fetch/i.test(err.message) ? 'We couldn’t reach the server. Check your connection and try again.' : err.message);
+      setError(friendlyError(err, 'Sign-in didn’t work. Please try again.'));
       stage.current?.react('error');
     } finally {
       setLoading(false);
@@ -312,7 +323,7 @@ export default function LoginPage() {
               <label className={styles.label} htmlFor="login-email">
                 Email
               </label>
-              <div className={styles.field} data-invalid={invalid.includes('email') ? 'true' : undefined}>
+              <div className={styles.field} data-invalid={isBad('email') ? 'true' : undefined}>
                 <Mail size={15} aria-hidden="true" />
                 <input
                   id="login-email"
@@ -323,16 +334,18 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => onType('email', e.target.value)}
                   onFocus={() => focusField('email')}
-                  onBlur={blurField}
+                  onBlur={() => { blurField(); if (email || password) setShown((c) => ({ ...c, email: true })); }}
                   onSelect={() => emailRef.current && stage.current?.setTarget('caret', caretRect(emailRef.current))}
-                  aria-invalid={invalid.includes('email') || undefined}
+                  aria-invalid={isBad('email') || undefined}
+                  aria-describedby={shownMsg('email') ? 'login-email-error' : undefined}
                 />
               </div>
+              <FieldError id="login-email-error" message={shownMsg('email')} />
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-password">
                 Password
               </label>
-              <div className={styles.field} data-invalid={invalid.includes('password') ? 'true' : undefined}>
+              <div className={styles.field} data-invalid={isBad('password') ? 'true' : undefined}>
                 <Lock size={15} aria-hidden="true" />
                 <input
                   id="login-password"
@@ -343,8 +356,9 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => onType('password', e.target.value)}
                   onFocus={() => focusField('password')}
-                  onBlur={blurField}
-                  aria-invalid={invalid.includes('password') || undefined}
+                  onBlur={() => { blurField(); if (email || password) setShown((c) => ({ ...c, password: true })); }}
+                  aria-invalid={isBad('password') || undefined}
+                  aria-describedby={shownMsg('password') ? 'login-password-error' : undefined}
                 />
                 <button
                   type="button"
@@ -355,6 +369,7 @@ export default function LoginPage() {
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              <FieldError id="login-password-error" message={shownMsg('password')} />
               {needTotp && (
                 <>
                   <label className={`${styles.label} ${styles.labelGap}`} htmlFor="login-totp">

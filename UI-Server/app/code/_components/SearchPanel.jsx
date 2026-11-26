@@ -15,9 +15,11 @@ import { baseName, dirName, findInFiles, replaceInText } from '../_lib/editor';
 import { includeFilter } from '../_lib/glob';
 import { FileIcon } from './icons';
 import styles from '../ide.module.css';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 export default function SearchPanel({ contents, onOpen, onReplace, onNotify, seed }) {
   const [q, setQ] = useState('');
+  const dq = useDebouncedValue(q, 250); // search all files after a pause in typing
   const [repl, setRepl] = useState('');
   const [showRepl, setShowRepl] = useState(false);
   const [opts, setOpts] = useState({ caseSensitive: false, wholeWord: false, regex: false });
@@ -34,11 +36,11 @@ export default function SearchPanel({ contents, onOpen, onReplace, onNotify, see
   }, [seed?.n]);
 
   const results = useMemo(() => {
-    if (!q) return [];
+    if (!dq) return [];
     const keep = includeFilter(include);
     const pool = Object.fromEntries(Object.entries(contents).filter(([p]) => keep(p)));
-    return findInFiles(pool, q, opts);
-  }, [q, opts, include, contents]);
+    return findInFiles(pool, dq, opts);
+  }, [dq, opts, include, contents]);
 
   const total = results.reduce((n, r) => n + r.matches.length, 0);
   const toggle = (k) => setOpts((o) => ({ ...o, [k]: !o[k] }));
@@ -48,7 +50,7 @@ export default function SearchPanel({ contents, onOpen, onReplace, onNotify, see
     let count = 0;
     const changes = {};
     for (const r of results) {
-      const { text, count: c } = replaceInText(contents[r.path], q, repl, opts);
+      const { text, count: c } = replaceInText(contents[r.path], dq, repl, opts);
       if (c) {
         changes[r.path] = text;
         count += c;

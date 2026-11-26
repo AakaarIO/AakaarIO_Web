@@ -153,7 +153,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Features</span>
                 </Link>
               </motion.div>
@@ -174,7 +174,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative flex items-center gap-2">
                     Tools
                     <motion.div
@@ -193,7 +193,7 @@ const FloatingHeader = () => {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -248,7 +248,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative flex items-center gap-2">
                     Templates
                     <motion.div
@@ -267,7 +267,7 @@ const FloatingHeader = () => {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 10 }}
-                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                      className="absolute left-0 w-56 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl bg-gray-900/95 border-gray-700/50"
                     >
                       <div className="py-3">
                         <motion.button
@@ -319,7 +319,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Pricing</span>
                 </Link>
               </motion.div>
@@ -337,7 +337,7 @@ const FloatingHeader = () => {
                       : ''
                   )}
                 >
-                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-gradient-to-r from-cyan-400/0 via-cyan-400/20 to-cyan-400/0 group-hover:opacity-100" />
+                  <span className="absolute inset-0 transition-opacity duration-500 opacity-0 bg-cyan-400/0 group-hover:opacity-100" />
                   <span className="relative">Gallery</span>
                 </Link>
               </motion.div>
@@ -368,7 +368,7 @@ const FloatingHeader = () => {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
-                        className="absolute right-0 w-48 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl backdrop-blur-xl bg-gray-900/95 border-gray-700/50"
+                        className="absolute right-0 w-48 mt-3 overflow-hidden border shadow-2xl top-full rounded-xl bg-gray-900/95 border-gray-700/50"
                       >
                         <div className="py-2">
                           <motion.button

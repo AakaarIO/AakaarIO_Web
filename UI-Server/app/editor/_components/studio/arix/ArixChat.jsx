@@ -68,7 +68,7 @@ function PageProgress() {
               {state === 'done' ? <Check size={11} strokeWidth={3} /> : <Icon size={11} className={state === 'active' ? 'animate-pulse' : ''} />}
             </span>
             {label}
-            {state === 'active' && <span className="ml-auto tabular-nums text-[11px] text-[var(--s-faint)]">{seconds}s</span>}
+            {state === 'active' && <span className="ml-auto tabular-nums text-xs text-[var(--s-faint)]">{seconds}s</span>}
           </li>
         );
       })}
@@ -102,7 +102,7 @@ function WorkLog({ done, undoSteps, undone, onUndo }) {
         ))}
       </span>
       {done.some((d) => d.detail?.length) && (
-        <ul className="mt-1.5 ml-[18px] space-y-0.5 list-disc text-[11.5px] text-[var(--s-faint)]">
+        <ul className="mt-1.5 ml-[18px] space-y-0.5 list-disc text-xs text-[var(--s-faint)]">
           {done.flatMap((d) => d.detail || []).slice(0, 8).map((line, i) => (
             <li key={i}>{line}</li>
           ))}
@@ -113,7 +113,7 @@ function WorkLog({ done, undoSteps, undone, onUndo }) {
           type="button"
           disabled={undone}
           onClick={onUndo}
-          className="inline-flex items-center gap-1 mt-2 px-2 py-1 rounded-lg text-[11.5px] font-semibold border border-[var(--s-border)] hover:bg-[var(--s-hover)] disabled:opacity-50 disabled:hover:bg-transparent"
+          className="inline-flex items-center gap-1 mt-2 px-2 py-1 rounded-lg text-xs font-semibold border border-[var(--s-border)] hover:bg-[var(--s-hover)] disabled:opacity-50 disabled:hover:bg-transparent"
         >
           <Undo2 size={12} /> {undone ? 'Undone' : 'Undo'}
         </button>
@@ -128,7 +128,7 @@ const RADIUS_NAME = { sharp: 'Sharp corners', soft: 'Soft corners', round: 'Roun
 const MOTION_NAME = { none: 'No motion', subtle: 'Subtle motion', lively: 'Lively motion' };
 
 function Chip({ children }) {
-  return <span className="px-1.5 py-0.5 rounded-md text-[11px] bg-[var(--s-hover)] text-[var(--s-text)] whitespace-nowrap">{children}</span>;
+  return <span className="px-1.5 py-0.5 rounded-md text-xs bg-[var(--s-hover)] text-[var(--s-text)] whitespace-nowrap">{children}</span>;
 }
 
 function DirectionCard({ direction }) {
@@ -140,11 +140,11 @@ function DirectionCard({ direction }) {
   ].filter(Boolean);
   return (
     <span className="block mt-2.5 pt-2 border-t border-[var(--s-border)]">
-      <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--s-text)]">
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--s-text)]">
         <Palette size={12} className="text-[var(--s-accent)]" /> Design direction
       </span>
       {facts.length > 0 && (
-        <span className="block mt-1 space-y-0.5 text-[11.5px] text-[var(--s-muted)]">
+        <span className="block mt-1 space-y-0.5 text-xs text-[var(--s-muted)]">
           {facts.map(([k, v]) => (
             <span key={k} className="block">
               <span className="text-[var(--s-faint)]">{k}:</span> {v}
@@ -167,7 +167,7 @@ function DirectionCard({ direction }) {
           </span>
         )}
       </span>
-      {rationale && <span className="block mt-1.5 text-[11.5px] italic text-[var(--s-muted)]">{rationale}</span>}
+      {rationale && <span className="block mt-1.5 text-xs italic text-[var(--s-muted)]">{rationale}</span>}
     </span>
   );
 }
@@ -176,19 +176,19 @@ function QAReport({ qa }) {
   const clean = !qa.remaining?.length;
   return (
     <span className="block mt-2.5 pt-2 border-t border-[var(--s-border)]">
-      <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--s-text)]">
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--s-text)]">
         <ShieldCheck size={12} className={clean ? 'text-[#22c55e]' : 'text-[#f59e0b]'} />
         {clean ? 'Design check passed' : 'Design check'}
         {qa.fixed > 0 && <span className="font-normal text-[var(--s-muted)]">· fixed {qa.fixed}</span>}
       </span>
       {!clean && (
-        <ul className="mt-1 ml-[18px] space-y-0.5 list-disc text-[11.5px] text-[var(--s-muted)]">
+        <ul className="mt-1 ml-[18px] space-y-0.5 list-disc text-xs text-[var(--s-muted)]">
           {qa.remaining.map((line, i) => (
             <li key={i}>{line}</li>
           ))}
         </ul>
       )}
-      <span className="block mt-1 text-[10.5px] text-[var(--s-faint)]">
+      <span className="block mt-1 text-xs text-[var(--s-faint)]">
         Checked contrast, text fit, frame bounds, overlaps and button sizes from the design data — not a visual review of the rendered page.
       </span>
     </span>
@@ -252,7 +252,7 @@ export function ArixChat({ style, onClose, tipsOn, onToggleTips }) {
         </span>
         <div className="flex-1 min-w-0">
           <div className="text-[14px] font-semibold leading-tight">Arix</div>
-          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--s-muted)]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--s-muted)]">
             <span className={cx('w-1.5 h-1.5 rounded-full', isTyping ? 'bg-[var(--s-accent)] animate-pulse' : 'bg-[#22c55e]')} />
             {isTyping ? (isTyping === 'page' ? 'Building your page…' : 'Working…') : 'Frontend agent · ready'}
           </div>
@@ -329,7 +329,7 @@ export function ArixChat({ style, onClose, tipsOn, onToggleTips }) {
               key={s}
               type="button"
               onClick={() => use(s)}
-              className="px-2.5 py-1 text-[11.5px] whitespace-nowrap rounded-full border border-[var(--s-border)] text-[var(--s-muted)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)] shrink-0"
+              className="px-2.5 py-1 text-xs whitespace-nowrap rounded-full border border-[var(--s-border)] text-[var(--s-muted)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)] shrink-0"
             >
               {s}
             </button>
@@ -339,7 +339,7 @@ export function ArixChat({ style, onClose, tipsOn, onToggleTips }) {
 
       <div className="p-2.5 border-t border-[var(--s-border)] shrink-0">
         {selection?.length > 0 && (
-          <div className="mb-1.5 px-1 text-[11px] text-[var(--s-faint)]">
+          <div className="mb-1.5 px-1 text-xs text-[var(--s-faint)]">
             Working on: {selection.length === 1 ? `the selected ${selection[0].type}` : `${selection.length} selected items`}
           </div>
         )}

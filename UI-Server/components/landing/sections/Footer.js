@@ -23,25 +23,25 @@ export default function Footer() {
   useGlyphField(rootRef, canvasRef, hazeRef);
 
   return (
-    <footer ref={rootRef} className="site-footer" style={{ position: "relative", overflow: "hidden", background: "linear-gradient(180deg, #0B0C0E 0%, #050506 45%)", fontFamily: UI, isolation: "isolate" }}>
+    <footer ref={rootRef} className="site-footer" style={{ position: "relative", overflow: "hidden", background: "#0B0C0E", fontFamily: UI, isolation: "isolate" }}>
       {/* Soft coloured haze under the glyphs, tracking the spotlight */}
       <div
         ref={hazeRef}
         aria-hidden="true"
-        style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, #000 45%)", maskImage: "linear-gradient(180deg, transparent 0%, #000 45%)", background: "radial-gradient(520px circle at var(--fx, 50%) var(--fy, 45%), rgba(var(--c-main-rgb), 0.22), transparent 70%), radial-gradient(1100px circle at var(--fx, 50%) var(--fy, 45%), rgba(var(--c-dark-rgb), 0.12), transparent 70%)" }}
+        style={{ position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, #000 45%)", maskImage: "linear-gradient(180deg, transparent 0%, #000 45%)", background: "transparent" }}
       />
       <canvas ref={canvasRef} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 1, pointerEvents: "none", WebkitMaskImage: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 18%, #000 42%)", maskImage: "linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.35) 18%, #000 42%)" }} />
 
       <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(56px, calc(8 * var(--zvw)), 110px) clamp(16px, calc(3 * var(--zvw)), 40px) 0" }}>
         <a href="#top" aria-label="AakaarIO — back to top" className="ft-word" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "0.04em", textDecoration: "none", fontFamily: WORD, fontWeight: 700, fontSize: "clamp(64px, calc(15.5 * var(--zvw)), 236px)", lineHeight: 1, letterSpacing: "-0.045em", color: "#fff", userSelect: "none", whiteSpace: "nowrap" }}>
           <LogoMark />
-          <span style={{ textShadow: "0 10px 60px rgba(0,0,0,0.55)" }}>
+          <span style={{}}>
             akaar<span style={{ color: "var(--c-main)" }}>IO</span>
           </span>
         </a>
       </div>
 
-      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, calc(4 * var(--zvw)), 48px) clamp(16px, calc(3 * var(--zvw)), 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: 13.5, color: "rgba(255,255,255,0.55)" }}>
+      <div style={{ position: "relative", zIndex: 2, maxWidth: 1480, margin: "0 auto", padding: "clamp(28px, calc(4 * var(--zvw)), 48px) clamp(16px, calc(3 * var(--zvw)), 40px) 28px", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, fontSize: "0.84375rem", color: "rgba(255,255,255,0.55)" }}>
         <span>Built in India, for builders everywhere.</span>
         <a href="#top" className="ft-top" style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "rgba(255,255,255,0.75)", textDecoration: "none" }}>
           Back to top
@@ -67,8 +67,8 @@ export default function Footer() {
 export function LogoMark({ idPrefix = "ft" }) {
   return (
     <span className="ft-mark" style={{ position: "relative", display: "inline-block", height: "0.86em", aspectRatio: "1 / 1", flexShrink: 0, marginRight: "-0.02em" }} aria-hidden="true">
-      <img src="/assets/aakaar-mark-base.png" alt="" draggable={false} className="brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
-      <img src="/assets/aakaar-mark-dot.png" alt="" draggable={false} className="ft-dot brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
+      <img loading="lazy" decoding="async" src="/assets/aakaar-mark-base.png" alt="" draggable={false} className="brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
+      <img loading="lazy" decoding="async" src="/assets/aakaar-mark-dot.png" alt="" draggable={false} className="ft-dot brand-tinted" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", userSelect: "none" }} />
     </span>
   );
 }

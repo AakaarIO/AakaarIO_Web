@@ -5,6 +5,8 @@ import Link from "next/link";
 import { deploymentRequest as api, readSourceFolder } from "@/lib/deployer";
 import s from "./deployments.module.css";
 import DNSPanel from "./DNSPanel";
+import { SkeletonList } from '@/components/kit/Skeleton';
+import { friendlyError } from '@/lib/friendlyError';
 
 const terminal = new Set(["live", "retired", "failed", "cancelled", "expired"]);
 const stages = [
@@ -202,7 +204,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
     const controller = new AbortController();
     load(controller.signal)
       .catch((e) => {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name !== "AbortError") setError(friendlyError(e));
       })
       .finally(() => setLoading(false));
     try {
@@ -225,7 +227,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
     const controller = new AbortController();
     api(`/applications/${appId}/build-settings`, { signal: controller.signal }).then((value) => {
       if (!controller.signal.aborted) { setConfig(value); requestKey.current = null; }
-    }).catch((e) => { if (e.name !== "AbortError") setError(e.message); });
+    }).catch((e) => { if (e.name !== "AbortError") setError(friendlyError(e)); });
     return () => controller.abort();
   }, [appId]);
 
@@ -263,7 +265,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
             : history[0]?.id || "",
         );
       } catch (e) {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name !== "AbortError") setError(friendlyError(e));
       }
       if (!controller.signal.aborted) timer = setTimeout(poll, 4000);
     };
@@ -297,7 +299,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
         }
         setRuntime(sample);
       } catch (e) {
-        if (e.name !== "AbortError") setError(e.message);
+        if (e.name !== "AbortError") setError(friendlyError(e));
       }
       if (!controller.signal.aborted) timer = setTimeout(poll, 3000);
     };
@@ -315,7 +317,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
     try {
       await work();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -425,7 +427,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
         <aside className={s.sidebar}>
           <p className={s.label}>APPLICATIONS</p>
           {loading ? (
-            <p>Loading applications…</p>
+            <SkeletonList rows={3} label="Loading applications" />
           ) : apps.length ? (
             apps.map((item) => (
               <button
@@ -441,7 +443,7 @@ export default function DeploymentWorkspace({ embedded = false, workspaceFiles, 
               </button>
             ))
           ) : (
-            <p className={s.muted}>No applications yet.</p>
+            <p className={s.muted}>No applications yet. Name your first one below and press Create — it’s where releases, domains and secrets live.</p>
           )}
           <form
             onSubmit={(e) => {

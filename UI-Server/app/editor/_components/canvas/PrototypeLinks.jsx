@@ -36,7 +36,7 @@ export function PrototypeLinks({ elements, selectedIds, showAll, zoom }) {
       })}
       {start && (
         <foreignObject x={start.x} y={start.y - 30 / zoom} width={200 / zoom} height={26 / zoom} style={{ overflow: 'visible' }}>
-          <div style={{ transform: `scale(${1 / zoom})`, transformOrigin: '0 0' }} className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-white rounded bg-[#0d99ff] whitespace-nowrap">
+          <div style={{ transform: `scale(${1 / zoom})`, transformOrigin: '0 0' }} className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold text-white rounded bg-[#0d99ff] whitespace-nowrap">
             <Play size={10} /> Flow start
           </div>
         </foreignObject>

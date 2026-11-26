@@ -30,7 +30,7 @@ const LOGOS = [
     name: 'aws',
     icon: null,
     text: 'aws',
-    textStyle: { fontSize: 18, fontWeight: 700, letterSpacing: '-0.02em', fontStyle: 'italic' },
+    textStyle: { fontSize: "1.125rem", fontWeight: 700, letterSpacing: '-0.02em', fontStyle: 'italic' },
   },
   {
     name: 'Vercel',
@@ -74,19 +74,18 @@ export default function TrustedLogos({ isMobile }) {
           transform: 'translateX(-50%)',
           width: 'min(1100px, 96%)',
           height: '128%',
-          background: 'radial-gradient(ellipse 60% 52% at 50% 50%, rgba(3,6,11,0.72) 0%, rgba(3,6,11,0.42) 55%, transparent 100%)',
+          background: 'transparent',
           pointerEvents: 'none',
           zIndex: -1,
         }}
       />
       <p style={{
-        fontSize: 9.5,
+        fontSize: "0.75rem",
         letterSpacing: '0.2em',
         textTransform: 'uppercase',
         color: 'rgba(255,255,255,0.58)',
         marginBottom: isMobile ? 14 : 18,
         fontWeight: 600,
-        textShadow: '0 1px 10px rgba(0,0,0,0.9), 0 0 3px rgba(0,0,0,0.8)',
       }}>
         Trusted by builders worldwide
       </p>
@@ -100,7 +99,7 @@ export default function TrustedLogos({ isMobile }) {
         margin: '0 auto',
       }}>
         {LOGOS.map((logo) => (
-          <span key={logo.name} className="trusted-logo" style={{ fontSize: isMobile ? 11.5 : 12.5, fontWeight: 500 }}>
+          <span key={logo.name} className="trusted-logo" style={{ fontSize: isMobile ? 12 : 12.5, fontWeight: 500 }}>
             {logo.icon}
             <span style={logo.textStyle}>{logo.text || logo.name}</span>
           </span>

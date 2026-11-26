@@ -139,7 +139,7 @@ const LaunchSimulator = () => {
         {/* Canvas */}
         <div style={{ flex: 1, minWidth: 0, background: '#0a0a0c', padding: '18px 20px', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#1E1E1E', padding: '8px 14px', borderRadius: 8, marginBottom: 16, border: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ flex: 1, textAlign: 'center', fontSize: 11.5, color: live ? '#4ADE80' : 'rgba(255,255,255,0.4)', fontWeight: 400, transition: 'color 0.4s', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
+            <div style={{ flex: 1, textAlign: 'center', fontSize: "0.75rem", color: live ? '#4ADE80' : 'rgba(255,255,255,0.4)', fontWeight: 400, transition: 'color 0.4s', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6 }}>
               {live && <StepIcon id="lock" size={10} />}
               {live ? `https://${url}` : 'Deploying...'}
             </div>
@@ -155,20 +155,20 @@ const LaunchSimulator = () => {
                     <div style={{ width: 26, height: 26, borderRadius: 8, background: isDone ? 'rgba(74,222,128,0.1)' : isActive ? 'rgba(var(--c-main-rgb),0.1)' : 'rgba(255,255,255,0.03)', color: isDone ? '#4ADE80' : isActive ? 'var(--c-main)' : 'rgba(255,255,255,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }}>
                       <StepIcon id={t.icon} size={12} />
                     </div>
-                    <span style={{ fontSize: 12, color: isDone || isActive ? '#fff' : 'rgba(255,255,255,0.4)', fontWeight: 400, transition: 'all 0.3s' }}>{t.label}</span>
+                    <span style={{ fontSize: "0.75rem", color: isDone || isActive ? '#fff' : 'rgba(255,255,255,0.4)', fontWeight: 400, transition: 'all 0.3s' }}>{t.label}</span>
                   </div>
                   {isDone ? (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, color: '#4ADE80', fontWeight: 500 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: "0.75rem", color: '#4ADE80', fontWeight: 500 }}>
                       <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#4ADE80', flexShrink: 0 }} />
                       {t.doneText}
                     </span>
                   ) : isActive ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                      <span style={{ fontSize: 10.5, color: 'var(--c-main)', fontWeight: 600 }}>In Progress</span>
+                      <span style={{ fontSize: "0.75rem", color: 'var(--c-main)', fontWeight: 600 }}>In Progress</span>
                       <div style={{ width: 12, height: 12, borderRadius: '50%', border: '2px solid rgba(var(--c-main-rgb),0.3)', borderTopColor: 'var(--c-main)', animation: 'rotate360 1s linear infinite' }} />
                     </div>
                   ) : (
-                    <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.2)' }}>Waiting</span>
+                    <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.2)' }}>Waiting</span>
                   )}
                 </div>
               );
@@ -192,7 +192,7 @@ const LaunchSimulator = () => {
               // own CTA buttons — this is a button announcing an in-progress
               // action, not a glass surface. Live: the translucent
               // liquid-glass look (blur + masked rim) established above.
-              background: live ? 'rgba(18, 14, 8, 0.55)' : 'linear-gradient(135deg, var(--c-main), #d9540a)',
+              background: live ? 'rgba(18, 14, 8, 0.55)' : 'var(--c-main)',
               backdropFilter: live ? 'blur(14px)' : 'none',
               WebkitBackdropFilter: live ? 'blur(14px)' : 'none',
               border: '1px solid transparent',
@@ -205,12 +205,12 @@ const LaunchSimulator = () => {
             {live && (
               <div aria-hidden="true" style={{
                 position: 'absolute', inset: -1, borderRadius: 'inherit', padding: 1,
-                background: 'linear-gradient(135deg, rgba(255,176,100,0.55) 0%, rgba(255,255,255,0.10) 45%, rgba(255,170,95,0.30) 100%)',
+                background: 'rgba(255,176,100,0.55)',
                 WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
                 WebkitMaskComposite: 'xor', maskComposite: 'exclude', pointerEvents: 'none',
               }} />
             )}
-            <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, letterSpacing: '0.02em', color: live ? 'var(--c-main)' : '#fff', transition: 'color 0.4s ease' }}>
+            <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: "0.78125rem", fontWeight: 600, letterSpacing: '0.02em', color: live ? 'var(--c-main)' : '#fff', transition: 'color 0.4s ease' }}>
               {live ? (<><SparkleIcon size={12} />Website is Live!</>) : 'Initializing Deployment...'}
             </span>
             {live && (
@@ -227,7 +227,7 @@ const LaunchSimulator = () => {
               <Field label="URL">
                 <input
                   type="text" value={url} disabled={!isHovered} onChange={(e) => setUrl(e.target.value)}
-                  style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: 10.5, outline: 'none', boxSizing: 'border-box' }}
+                  style={{ width: '100%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "0.75rem", outline: 'none', boxSizing: 'border-box' }}
                 />
               </Field>
               <Field label="Environment">
@@ -242,7 +242,7 @@ const LaunchSimulator = () => {
           {activeTab === 'ssl' && (
             <>
               <Field label="Certificate">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: step >= 3 ? '#4ADE80' : 'rgba(255,255,255,0.45)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "0.75rem", color: step >= 3 ? '#4ADE80' : 'rgba(255,255,255,0.45)' }}>
                   <span style={{ width: 5, height: 5, borderRadius: '50%', background: step >= 3 ? '#4ADE80' : 'rgba(255,255,255,0.3)', flexShrink: 0 }} />
                   {step >= 3 ? 'Secured (TLS 1.3)' : 'Generating...'}
                 </div>
@@ -268,7 +268,7 @@ const LaunchSimulator = () => {
                 <Toggle on={compression} disabled={!isHovered} onClick={() => isHovered && setCompression((v) => !v)} />
               </Field>
               <Field label="Edge nodes">
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{region === 'Global' ? '38 active' : '6 active'}</div>
+                <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.55)' }}>{region === 'Global' ? '38 active' : '6 active'}</div>
               </Field>
             </>
           )}
@@ -284,7 +284,7 @@ const LaunchSimulator = () => {
               <Field label="Variables">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   {['NODE_ENV', 'API_KEY', 'DATABASE_URL'].map((v) => (
-                    <div key={v} style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.45)', fontFamily: 'monospace', display: 'flex', justifyContent: 'space-between' }}>
+                    <div key={v} style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.45)', fontFamily: 'monospace', display: 'flex', justifyContent: 'space-between' }}>
                       <span>{v}</span><span>••••</span>
                     </div>
                   ))}
@@ -296,9 +296,9 @@ const LaunchSimulator = () => {
           {activeTab === 'logs' && (
             <Field label="Deploy log">
               <div ref={logRef} style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 210, overflowY: 'auto', fontFamily: 'monospace' }}>
-                {logs.length === 0 && <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.3)' }}>Waiting for deploy...</div>}
+                {logs.length === 0 && <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.3)' }}>Waiting for deploy...</div>}
                 {logs.map((l, i) => (
-                  <div key={i} style={{ fontSize: 9, lineHeight: 1.5, color: l.includes('✓') ? '#4ADE80' : 'rgba(255,255,255,0.5)', wordBreak: 'break-word' }}>{l}</div>
+                  <div key={i} style={{ fontSize: "0.75rem", lineHeight: 1.5, color: l.includes('✓') ? '#4ADE80' : 'rgba(255,255,255,0.5)', wordBreak: 'break-word' }}>{l}</div>
                 ))}
               </div>
             </Field>

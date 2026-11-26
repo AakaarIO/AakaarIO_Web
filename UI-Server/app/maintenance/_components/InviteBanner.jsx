@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { MailCheck } from 'lucide-react';
 import { useSingleFlight } from '@/lib/singleFlight';
 import s from '../maintenance.module.css';
+import { friendlyError } from '@/lib/friendlyError';
 
 const AUTH = `${(process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')}/api/v1/app/user/auth`;
 
@@ -39,7 +40,7 @@ export default function InviteBanner({ invites, onJoined }) {
     try {
       await fn();
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }

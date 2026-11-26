@@ -19,6 +19,8 @@ import { api, timeAgo } from '@/lib/sitehost';
 import { ConnectAccount, useAccounts } from './Accounts';
 import u from './domains.module.css';
 import { DotGridLines } from '@/components/common/DotGridSkeleton';
+import { confirmAction } from '@/components/kit/store';
+import { friendlyError } from '@/lib/friendlyError';
 
 const FEATURES = [
   ['whois_privacy', 'WHOIS privacy'],
@@ -63,7 +65,7 @@ function AutoDns({ d, accounts, onDone }) {
   const [result, setResult] = useState(null);
   const [err, setErr] = useState('');
   const run = async (replace = false) => {
-    if (replace && !window.confirm(`Replace the existing record(s) at ${d.hostname}? Only records at that exact name are changed.`)) return;
+    if (replace && !(await confirmAction({ title: `Replace the DNS records at ${d.hostname}?`, text: 'Only records at that exact name are changed.', confirmLabel: 'Replace records' }))) return;
     setBusy(true);
     setErr('');
     try {
@@ -71,7 +73,7 @@ function AutoDns({ d, accounts, onDone }) {
       setResult(res);
       onDone?.(res.domain);
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy(false);
     }
@@ -247,7 +249,7 @@ function Finder({ onConnect }) {
       setData(res);
       setPick(res.results.find((r) => r.available) || res.results[0] || null);
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy(false);
     }
@@ -394,7 +396,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
       setDomains(res.domains);
       setError('');
     } catch (err) {
-      setError(err.message);
+      setError(friendlyError(err));
     } finally {
       setLoading(false);
     }
@@ -415,7 +417,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
       const next = await api.checkDomain(d.id);
       setDomains((list) => list.map((x) => (x.id === d.id ? next : x)));
     } catch (err) {
-      setError(err.message);
+      setError(friendlyError(err));
     } finally {
       setChecking((c) => ({ ...c, [d.id]: false }));
     }
@@ -445,7 +447,7 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
       setHost('');
       setTab('connect');
     } catch (err) {
-      setError(err.message);
+      setError(friendlyError(err));
       if (err.extra?.takeover) setTakeover({ host: value, ...err.extra.takeover });
     } finally {
       setAdding(false);
@@ -453,11 +455,18 @@ export default function DomainsPanel({ projectId, caps, productionLive, embedded
   };
 
   const remove = async (d) => {
+    if (!(await confirmAction({ title: `Remove ${d.hostname}?`, text: 'It stops pointing at this project. DNS records at your registrar aren’t changed.', confirmLabel: 'Remove domain' }))) return;
+    // gone at once; put back if the server says no
+    let before = null;
+    setDomains((list) => {
+      before = list;
+      return list.filter((x) => x.id !== d.id);
+    });
     try {
       await api.removeDomain(d.id);
-      setDomains((list) => list.filter((x) => x.id !== d.id));
     } catch (err) {
-      setError(err.message);
+      if (before) setDomains(before);
+      setError(friendlyError(err));
     }
   };
 

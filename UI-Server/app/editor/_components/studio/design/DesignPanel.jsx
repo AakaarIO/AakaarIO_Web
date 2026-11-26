@@ -46,7 +46,7 @@ function Block({ title, action, children }) {
     <section className="px-4 py-3 border-b border-[var(--s-border)] space-y-2">
       {(title || action) && (
         <div className="flex items-center justify-between h-6">
-          <h3 className="text-[11px] font-semibold text-[var(--s-text)]">{title}</h3>
+          <h3 className="text-xs font-semibold text-[var(--s-text)]">{title}</h3>
           {action}
         </div>
       )}
@@ -68,7 +68,7 @@ function Num({ label, value, onChange, step = 1, min, suffix, title, mixed }) {
   };
   return (
     <label title={title} className="flex items-center h-7 gap-1 px-1.5 rounded border border-transparent bg-[var(--s-raised)] hover:border-[var(--s-border)] focus-within:border-[var(--s-accent)]">
-      <span className="w-4 text-[11px] text-center text-[var(--s-faint)] shrink-0">{label}</span>
+      <span className="w-4 text-xs text-center text-[var(--s-faint)] shrink-0">{label}</span>
       <input
         value={shown}
         placeholder={mixed ? 'Mixed' : ''}
@@ -85,7 +85,7 @@ function Num({ label, value, onChange, step = 1, min, suffix, title, mixed }) {
         }}
         className="w-full min-w-0 text-[12px] bg-transparent outline-none tabular-nums text-[var(--s-text)] placeholder:text-[var(--s-faint)]"
       />
-      {suffix && <span className="text-[11px] text-[var(--s-faint)]">{suffix}</span>}
+      {suffix && <span className="text-xs text-[var(--s-faint)]">{suffix}</span>}
     </label>
   );
 }
@@ -115,7 +115,7 @@ function Segmented({ value, onChange, options }) {
           type="button"
           title={o.title || o.label}
           onClick={() => onChange(o.value)}
-          className={cx('flex-1 flex items-center justify-center h-6 gap-1 rounded text-[11px] font-medium', value === o.value ? 'bg-[var(--s-panel)] shadow-sm text-[var(--s-text)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
+          className={cx('flex-1 flex items-center justify-center h-6 gap-1 rounded text-xs font-medium', value === o.value ? 'bg-[var(--s-panel)] shadow-sm text-[var(--s-text)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
         >
           {o.icon}
           {o.label && !o.iconOnly && <span>{o.label}</span>}
@@ -230,7 +230,7 @@ function FrameBlock({ a, el, parent }) {
         <Num label="W" value={el.width} min={1} onChange={(v) => a.updateElement(el.id, { width: v }, false)} />
         <Num label="H" value={el.height} min={1} onChange={(v) => a.updateElement(el.id, { height: v }, false)} />
       </div>
-      {kidOfLayout && <p className="text-[11px] text-[var(--s-muted)]">Position is set by the frame’s auto layout. Drag to reorder.</p>}
+      {kidOfLayout && <p className="text-xs text-[var(--s-muted)]">Position is set by the frame’s auto layout. Drag to reorder.</p>}
       {isFrame && (
         <label className="flex items-center gap-2 text-[12px] text-[var(--s-text)]">
           <input type="checkbox" checked={clip} onChange={(e) => a.applyCss({ overflow: e.target.checked ? 'hidden' : 'visible' })} className="accent-[var(--s-accent)]" />
@@ -254,7 +254,7 @@ function AutoLayoutBlock({ a, el }) {
           </button>
         }
       >
-        <p className="text-[11px] text-[var(--s-muted)]">Stack the contents in a row or column with even spacing. Shift+A.</p>
+        <p className="text-xs text-[var(--s-muted)]">Stack the contents in a row or column with even spacing. Shift+A.</p>
       </Block>
     );
   }
@@ -294,7 +294,7 @@ function AutoLayoutBlock({ a, el }) {
           <button
             type="button"
             onClick={() => set({ justify: L.justify === 'between' ? 'start' : 'between' })}
-            className={cx('w-full h-7 rounded text-[11px] font-medium', L.justify === 'between' ? 'bg-[var(--s-active)] text-[var(--s-text)]' : 'bg-[var(--s-raised)] text-[var(--s-muted)] hover:text-[var(--s-text)]')}
+            className={cx('w-full h-7 rounded text-xs font-medium', L.justify === 'between' ? 'bg-[var(--s-active)] text-[var(--s-text)]' : 'bg-[var(--s-raised)] text-[var(--s-muted)] hover:text-[var(--s-text)]')}
           >
             Space between
           </button>
@@ -388,7 +388,7 @@ function ConstraintsBlock({ a, el }) {
           />
         </div>
       </div>
-      {!el.constraints && <p className="text-[11px] text-[var(--s-muted)]">Not set: stays where it is when the frame is resized.</p>}
+      {!el.constraints && <p className="text-xs text-[var(--s-muted)]">Not set: stays where it is when the frame is resized.</p>}
     </Block>
   );
 }
@@ -598,9 +598,9 @@ function ClassesBlock({ a, el }) {
         rows={3}
         spellCheck={false}
         placeholder="e.g. rounded-xl shadow-lg"
-        className="w-full p-1.5 text-[11px] font-mono rounded bg-[var(--s-raised)] text-[var(--s-text)] outline-none border border-transparent focus:border-[var(--s-accent)] resize-none"
+        className="w-full p-1.5 text-xs font-mono rounded bg-[var(--s-raised)] text-[var(--s-text)] outline-none border border-transparent focus:border-[var(--s-accent)] resize-none"
       />
-      <p className="text-[11px] text-[var(--s-muted)]">Only classes already used somewhere in the app's source get CSS, so new arbitrary values (like bg-[#123456]) won't show. Use the controls above for those.</p>
+      <p className="text-xs text-[var(--s-muted)]">Only classes already used somewhere in the app's source get CSS, so new arbitrary values (like bg-[#123456]) won't show. Use the controls above for those.</p>
     </Block>
   );
 }
@@ -647,7 +647,7 @@ function CollapsedDesignPill({ onOpen, count }) {
     >
       <PanelRightOpen size={16} />
       Design
-      {count > 0 && <span className="px-1.5 rounded-full text-[10.5px] bg-[var(--s-active)] text-[var(--s-accent)]">{count}</span>}
+      {count > 0 && <span className="px-1.5 rounded-full text-xs bg-[var(--s-active)] text-[var(--s-accent)]">{count}</span>}
     </button>
   );
 }
@@ -731,7 +731,7 @@ export function DesignPanel() {
           </button>
         ))}
         <span className="flex-1" />
-        {sel.length > 1 && <span className="pr-1 text-[11px] text-[var(--s-muted)] whitespace-nowrap">{sel.length} selected</span>}
+        {sel.length > 1 && <span className="pr-1 text-xs text-[var(--s-muted)] whitespace-nowrap">{sel.length} selected</span>}
         <button
           type="button"
           title="Hide Design panel"

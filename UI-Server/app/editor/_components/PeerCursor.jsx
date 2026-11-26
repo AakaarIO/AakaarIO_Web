@@ -17,7 +17,7 @@ export function PeerCursor({ peer, zoom }) {
         <path d="M4 2L4 18L8.5 14.5L11 21L13.5 20L11 13.5L17 13.5Z" fill={peer.color} stroke="white" strokeWidth="1.2" />
       </svg>
       <span
-        className="inline-block px-2 py-0.5 -mt-1 ml-3 text-[10px] font-semibold text-white rounded-full shadow whitespace-nowrap"
+        className="inline-block px-2 py-0.5 -mt-1 ml-3 text-xs font-semibold text-white rounded-full shadow whitespace-nowrap"
         style={{ background: peer.color }}
       >
         {peer.name}

@@ -76,7 +76,7 @@ export function SectionDivider({
                 // Same near-black as the other dark sections, with a soft glow
                 // in the live brand colour instead of the old photo backdrop.
                 backgroundColor: '#0B0C0E',
-                backgroundImage: 'radial-gradient(60% 40% at 25% 38%, rgba(var(--c-main-rgb), 0.10), transparent 70%), radial-gradient(45% 25% at 82% 62%, rgba(var(--c-main-rgb), 0.06), transparent 70%)',
+                backgroundImage: 'none',
                 backgroundRepeat: 'no-repeat',
                 padding: 0,
                 overflow: 'hidden',

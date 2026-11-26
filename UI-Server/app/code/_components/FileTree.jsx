@@ -20,6 +20,7 @@ import { baseName, dirName, fuzzy } from '../_lib/editor';
 import { FileIcon, FolderIcon } from './icons';
 import { ContextMenu } from './menus';
 import styles from '../ide.module.css';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 const cmp = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
@@ -107,18 +108,19 @@ export default function FileTree({
   const dragPath = useRef(null);
 
   const q = query.trim();
+  const fq = useDebouncedValue(q, 200); // filter the tree after a pause
   const filter = useMemo(() => {
-    if (!q) return null;
+    if (!fq) return null;
     const keep = new Set();
     for (const p of paths) {
       const name = baseName(p);
-      if (name.toLowerCase().includes(q.toLowerCase()) || fuzzy(q, p)) {
+      if (name.toLowerCase().includes(fq.toLowerCase()) || fuzzy(fq, p)) {
         keep.add(p);
         for (let d = dirName(p); d; d = dirName(d)) keep.add(d);
       }
     }
     return keep;
-  }, [q, paths]);
+  }, [fq, paths]);
 
   const isOpen = (path, depth) => {
     if (filter) return true;

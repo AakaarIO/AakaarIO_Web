@@ -81,7 +81,7 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
           <SplitReveal text="Join us now !" tag="div" style={{ fontFamily: HEAD, fontWeight: 700, fontSize: isMobile ? "clamp(32px, calc(9 * var(--zvw)), 44px)" : "clamp(40px, calc(4.6 * var(--zvw)), 60px)", letterSpacing: "-0.035em", lineHeight: 1.1, color: "#fff", margin: 0 }} delay={0.2} />
         </div>
         <Reveal delay={0.3}>
-          <div aria-label="Ideas, build, deploy, scale" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 11.5, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", paddingBottom: stacked ? 0 : 14, flexWrap: "wrap" }}>
+          <div aria-label="Ideas, build, deploy, scale" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", paddingBottom: stacked ? 0 : 14, flexWrap: "wrap" }}>
             {STAGES.map((s, i) => (
               <React.Fragment key={s}>
                 <span style={{ color: i === stage ? ACCENT : "rgba(255,255,255,0.55)", textShadow: i === stage ? "0 0 14px rgba(var(--c-main-rgb), 0.6)" : "none", transition: "color 0.4s ease, text-shadow 0.4s ease" }}>{s}</span>
@@ -97,18 +97,18 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
       {/* Divider with a light sweeping along it */}
       <div className="ju-rule" style={{ position: "relative", height: 1, margin: isMobile ? "28px 0 36px" : "34px 0 44px", background: "rgba(255,255,255,0.1)", overflow: "hidden" }}>
         <span style={{ position: "absolute", left: 0, top: 0, width: 54, height: 1, background: ACCENT }} />
-        <span className="ju-sweep" style={{ position: "absolute", top: 0, width: 160, height: 1, background: "linear-gradient(90deg, transparent, rgba(var(--c-main-rgb), 0.9), transparent)" }} />
+        <span className="ju-sweep" style={{ position: "absolute", top: 0, width: 160, height: 1, background: "transparent" }} />
       </div>
 
       {/* ── Columns ────────────────────────────────────────────────── */}
       <div style={{ display: "grid", gridTemplateColumns: cols, gap: isMobile ? 36 : 28, alignItems: "start" }}>
         {/* Brand */}
         <Reveal delay={0.05}>
-          <a href="#top" aria-label="AakaarIO" className="ju-logo" style={{ display: "inline-flex", alignItems: "center", gap: 2, textDecoration: "none", fontFamily: HEAD, fontWeight: 700, fontSize: 30, letterSpacing: "-0.04em", color: "#fff", marginBottom: 16 }}>
+          <a href="#top" aria-label="AakaarIO" className="ju-logo" style={{ display: "inline-flex", alignItems: "center", gap: 2, textDecoration: "none", fontFamily: HEAD, fontWeight: 700, fontSize: "1.875rem", letterSpacing: "-0.04em", color: "#fff", marginBottom: 16 }}>
             <LogoMark idPrefix="ju" />
             <span>akaar<span style={{ color: ACCENT }}>IO</span></span>
           </a>
-          <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "rgba(255,255,255,0.6)", margin: "0 0 22px", maxWidth: 260 }}>
+          <p style={{ fontSize: "0.84375rem", lineHeight: 1.6, color: "rgba(255,255,255,0.6)", margin: "0 0 22px", maxWidth: 260 }}>
             Empowering builders with AI to turn ideas into real products.
           </p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -125,11 +125,11 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
           {COLUMNS.map((c, ci) => (
             <Reveal key={c.title} delay={0.08 + ci * 0.06}>
               <div className="ju-col">
-                <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#fff" }}>{c.title}</div>
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#fff" }}>{c.title}</div>
                 <span className="ju-col-dash" style={{ display: "block", width: 16, height: 2, borderRadius: 2, background: ACCENT, margin: "10px 0 18px" }} />
                 <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 11 }}>
                   {c.links.map((l) => (
-                    <li key={l}><a href="#" className="ju-link" style={{ fontSize: 13.5, color: "rgba(255,255,255,0.62)", textDecoration: "none" }}>{l}</a></li>
+                    <li key={l}><a href="#" className="ju-link" style={{ fontSize: "0.84375rem", color: "rgba(255,255,255,0.62)", textDecoration: "none" }}>{l}</a></li>
                   ))}
                 </ul>
               </div>
@@ -140,8 +140,8 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
         {/* Newsletter */}
         <Reveal delay={0.3}>
           <div style={{ borderLeft: stacked ? "none" : "1px solid rgba(255,255,255,0.1)", paddingLeft: stacked ? 0 : 30, maxWidth: stacked ? 460 : "none" }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#fff", marginBottom: 16 }}>Stay updated</div>
-            <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "rgba(255,255,255,0.62)", margin: "0 0 20px" }}>
+            <div style={{ fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: "#fff", marginBottom: 16 }}>Stay updated</div>
+            <p style={{ fontSize: "0.84375rem", lineHeight: 1.6, color: "rgba(255,255,255,0.62)", margin: "0 0 20px" }}>
               Get the latest updates, features and community news from AakaarIO.
             </p>
             <form onSubmit={subscribe} noValidate style={{ display: "flex", gap: 8 }}>
@@ -153,14 +153,14 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
                   onChange={(e) => { setEmail(e.target.value); if (status !== "idle") setStatus("idle"); }}
                   placeholder="Enter your email"
                   aria-label="Email address"
-                  style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: "#fff", fontSize: 13.5, fontFamily: UI }}
+                  style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: "#fff", fontSize: "0.84375rem", fontFamily: UI }}
                 />
               </label>
-              <button type="submit" aria-label="Subscribe" className="ju-submit" style={{ width: 46, height: 46, borderRadius: 12, border: "none", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: "linear-gradient(145deg, var(--c-soft), var(--c-main))", boxShadow: "0 8px 22px -6px rgba(var(--c-main-rgb), 0.7)" }}>
+              <button type="submit" aria-label="Subscribe" className="ju-submit" style={{ width: 46, height: 46, borderRadius: 12, border: "none", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: "var(--c-soft)", boxShadow: "0 8px 22px -6px rgba(var(--c-main-rgb), 0.7)" }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </button>
             </form>
-            <div role="status" aria-live="polite" style={{ minHeight: 20, marginTop: 8, fontSize: 12.5, color: status === "error" ? "#F87171" : ACCENT }}>
+            <div role="status" aria-live="polite" style={{ minHeight: 20, marginTop: 8, fontSize: "0.78125rem", color: status === "error" ? "#F87171" : ACCENT }}>
               {status === "error" && "Please enter a valid email address."}
               {status === "done" && "Thanks! You’re on the list."}
             </div>
@@ -169,7 +169,7 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
       </div>
 
       {/* ── Legal bar ──────────────────────────────────────────────── */}
-      <div style={{ marginTop: isMobile ? 36 : 44, paddingTop: 22, borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", justifyContent: "space-between", gap: 14, fontSize: 12.5, color: "rgba(255,255,255,0.55)" }}>
+      <div style={{ marginTop: isMobile ? 36 : 44, paddingTop: 22, borderTop: "1px solid rgba(255,255,255,0.08)", display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "flex-start" : "center", justifyContent: "space-between", gap: 14, fontSize: "0.78125rem", color: "rgba(255,255,255,0.55)" }}>
         <span>© {new Date().getFullYear()} <span style={{ color: ACCENT, fontWeight: 600 }}>AakaarIO</span>. All rights reserved.</span>
         <nav aria-label="Legal" style={{ display: "flex", flexWrap: "wrap", alignItems: "center" }}>
           {LEGAL_BAR.map((l, i) => (

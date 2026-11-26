@@ -68,7 +68,7 @@ export function TextPanel() {
               <span className="text-[19px] leading-tight text-[var(--s-text)] truncate" style={{ fontFamily: fontStack(c.heading), fontWeight: 700 }}>
                 {c.title}
               </span>
-              <span className="text-[11px] text-[var(--s-muted)] line-clamp-2" style={{ fontFamily: fontStack(c.body) }}>
+              <span className="text-xs text-[var(--s-muted)] line-clamp-2" style={{ fontFamily: fontStack(c.body) }}>
                 {c.sub}
               </span>
             </Draggable>

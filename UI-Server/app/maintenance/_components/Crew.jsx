@@ -18,6 +18,7 @@ import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { explain } from './crewExplain';
 import { ActionButton, Empty, ErrorBox, Section, Skeleton, useLoad } from './ui';
+import { confirmAction } from '@/components/kit/store';
 
 export const TASK_STATUS = {
   NEW: 'New', ANALYZING: 'Bolt is reviewing', APPROACH_PROPOSED: 'Approach proposed', AWAITING_APPROVAL: 'Awaiting approval',
@@ -130,14 +131,14 @@ export function TaskDetail({ projectId, taskId, role, onBack, onOpenIncident, on
           {t.status === 'AWAITING_APPROVAL' && (
             <>
               <ActionButton className={s.btnPrimary} disabled={!admin} title={admin ? 'Publish the quality-gated change to production' : `Publishing needs ${needs('approve_repair')}`} onError={setErr}
-                onClick={() => window.confirm('Publish Bolt’s change to production? The live site changes.') && act(() => mio.publishTask(projectId, t.id))}>
+                onClick={async () => (await confirmAction({ title: 'Publish Bolt’s change to production?', text: 'The live site changes for every visitor.', confirmLabel: 'Publish', destructive: false })) && act(() => mio.publishTask(projectId, t.id))}>
                 <Rocket size={13} /> Publish to production
               </ActionButton>
               <ActionButton className={s.btnGhost} disabled={!admin} onError={setErr} onClick={() => act(() => mio.declineTask(projectId, t.id))}>Keep on preview</ActionButton>
             </>
           )}
           {!['COMPLETE', 'BLOCKED', 'PARTIALLY_COMPLETE', 'AWAITING_APPROVAL'].includes(t.status) && dev && (
-            <ActionButton className={s.btnGhost} onError={setErr} onClick={() => window.confirm('Cancel this task?') && act(() => mio.cancelTask(projectId, t.id))}>Cancel</ActionButton>
+            <ActionButton className={s.btnGhost} onError={setErr} onClick={async () => (await confirmAction({ title: 'Cancel this task?', text: 'Work in progress on it stops.', confirmLabel: 'Cancel task', cancelLabel: 'Keep it' })) && act(() => mio.cancelTask(projectId, t.id))}>Cancel</ActionButton>
           )}
         </div>
       </header>

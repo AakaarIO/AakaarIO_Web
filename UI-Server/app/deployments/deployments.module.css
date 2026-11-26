@@ -88,7 +88,7 @@
   color: #ff6b00;
 }
 .brand small {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 2px;
   border-left: 1px solid #353537;
@@ -116,7 +116,7 @@
 }
 .eyebrow,
 .label {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 1.5px;
   font-weight: 700;
   color: #85858e !important;
@@ -130,7 +130,7 @@
 .provider small {
   display: block;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: #8b8b94;
 }
 .online,
@@ -195,7 +195,7 @@
   overflow-wrap: anywhere;
 }
 .summary p:not(.label) {
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 9px;
 }
 .summary select {
@@ -297,7 +297,7 @@
   margin-top: 23px;
 }
 .deployFooter p {
-  font-size: 11px;
+  font-size: 12px;
 }
 .shell .primary {
   background: #ff6b00;
@@ -340,7 +340,7 @@
 }
 .history small,
 .history code {
-  font-size: 10px;
+  font-size: 12px;
   color: #94949c;
 }
 .status {
@@ -352,7 +352,7 @@
   border-radius: 20px;
   padding: 3px 10px;
   color: #c7c7ce;
-  font-size: 10px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -418,7 +418,7 @@
   margin-right: auto;
 }
 .actions button {
-  font-size: 11px;
+  font-size: 12px;
 }
 .error,
 .notice,
@@ -497,7 +497,7 @@
 .shell table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 12px;
   text-align: left;
 }
 .shell th,
@@ -518,7 +518,7 @@
 }
 .secret button {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
 }
 .backdrop {
   position: fixed;
@@ -642,7 +642,7 @@
 .heading { padding: 16px 4px 20px; }
 .heading h1 { font-size: 25px; letter-spacing: -.7px; }
 .layout { grid-template-columns: 230px minmax(0, 1fr) 270px; gap: 14px; align-items: start; }
-.sidebar, .content, .inspector { border: 1px solid #242427; border-radius: 12px; background: linear-gradient(150deg, #0e0f11, #08090b); padding: 16px; }
+.sidebar, .content, .inspector { border: 1px solid #242427; border-radius: 12px; background: #08090b; padding: 16px; }
 .sidebar, .inspector { position: sticky; top: 14px; }
 .inspector { display: grid; gap: 14px; min-height: 480px; align-content: start; }
 .inspector p { font-size: 12px; }
@@ -675,7 +675,7 @@
 @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } .sidebar { position: static; } .environmentCards { grid-template-columns: minmax(0, 1fr); } .header { height: auto; min-height: 68px; flex-wrap: wrap; gap: 12px; padding: 12px 0; } .header nav { gap: 4px; padding: 6px; flex-wrap: wrap; } .header nav a { padding: 3px 6px; } .heading { align-items: start; flex-wrap: wrap; } .tabs { gap: 16px; } }
 
 .pipeline { flex-wrap: wrap; gap: 6px; }
-.pipeline span { flex: 0 1 auto; height: auto; border: 1px solid #303033; border-radius: 20px; background: #111113; color: #9999a1; padding: 5px 10px; font-size: 10px; text-transform: capitalize; }
+.pipeline span { flex: 0 1 auto; height: auto; border: 1px solid #303033; border-radius: 20px; background: #111113; color: #9999a1; padding: 5px 10px; font-size: 12px; text-transform: capitalize; }
 .pipeline span[data-complete="true"] { background: #201309; border-color: #783900; color: #ffab67; }
 .shell pre { background: #060708; border-color: #252527; color: #ceced2; }
 .actions a { color: #34d399; }

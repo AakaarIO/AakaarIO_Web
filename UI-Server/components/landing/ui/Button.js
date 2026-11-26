@@ -34,8 +34,8 @@ export function SpotlightCard({ children, style, className, theme = 'dark' }) {
                 boxShadow: isHovered ? (isLight ? '0 24px 48px rgba(0,0,0,0.08)' : '0 24px 48px rgba(0,0,0,0.6)') : (isLight ? '0 4px 20px rgba(0,0,0,0.03)' : '0 4px 20px rgba(0,0,0,0.3)'),
                 transform: isHovered ? 'translateY(-6px)' : 'translateY(0)', ...style
             }}>
-            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `radial-gradient(circle 350px at ${mousePos.x}px ${mousePos.y}px, ${isLight ? 'rgba(var(--c-main-rgb),0.05)' : 'rgba(var(--c-main-rgb),0.06)'}, transparent 60%)`, opacity: isHovered ? 1 : 0, transition: 'opacity 0.4s ease' }} />
-            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', padding: '1px', borderRadius: '24px', background: `radial-gradient(circle 250px at ${mousePos.x}px ${mousePos.y}px, ${isLight ? 'rgba(var(--c-main-rgb),0.3)' : 'rgba(var(--c-main-rgb),0.5)'}, transparent 50%)`, WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude', opacity: isHovered ? 1 : 0, transition: 'opacity 0.4s ease' }} />
+            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', background: `transparent`, opacity: isHovered ? 1 : 0, transition: 'opacity 0.4s ease' }} />
+            <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', padding: '1px', borderRadius: '24px', background: `transparent`, WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude', opacity: isHovered ? 1 : 0, transition: 'opacity 0.4s ease' }} />
             <div style={{ position: 'relative', zIndex: 2, height: '100%', color: isLight ? '#000' : '#fff' }}>{children}</div>
         </div>
     );
@@ -90,7 +90,7 @@ export function RandomAnimatedButton({ onClick }) {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            fontSize: 14,
+            fontSize: "0.875rem",
             position: 'relative',
             background: 'var(--c-main)',
             color: '#fff'

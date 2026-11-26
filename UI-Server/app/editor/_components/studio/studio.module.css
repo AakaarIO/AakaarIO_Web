@@ -139,7 +139,7 @@
    tile, a semibold label and a short accent bar on the rail's left edge. */
 .railItem {
   color: var(--s-muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
   transition: color 0.2s ease;
@@ -190,7 +190,7 @@
 .railItem:hover .railIcon.railIconActive {
   opacity: 1;
   color: var(--s-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--s-accent) 20%, transparent), color-mix(in srgb, var(--s-accent) 10%, transparent));
+  background: color-mix(in srgb, var(--s-accent) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s-accent) 32%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--s-accent) 70%, transparent);
   transform: none;
 }

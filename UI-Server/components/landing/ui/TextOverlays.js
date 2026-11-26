@@ -21,7 +21,7 @@ export function Marquee({ items, reverse }) {
         <div style={{ overflow: 'hidden', whiteSpace: 'nowrap', padding: '16px 0', borderTop: '1px solid rgba(var(--c-main-rgb),0.08)', borderBottom: '1px solid rgba(var(--c-main-rgb),0.08)', background: 'rgba(var(--c-main-rgb),0.015)' }}>
             <div style={{ display: 'inline-flex', animation: (reverse ? 'marqueeScrollR' : 'marqueeScroll') + ' 28s linear infinite' }}>
                 {items.concat(items).map((item, i) => (
-                    <span key={i} style={{ fontSize: 11, fontFamily: "'Plus Jakarta Sans', sans-serif", color: 'rgba(var(--c-main-rgb),0.45)', letterSpacing: '0.15em', textTransform: 'uppercase', padding: '0 48px', fontWeight: 600 }}>
+                    <span key={i} style={{ fontSize: "0.75rem", fontFamily: "'Plus Jakarta Sans', sans-serif", color: 'rgba(var(--c-main-rgb),0.45)', letterSpacing: '0.15em', textTransform: 'uppercase', padding: '0 48px', fontWeight: 600 }}>
                         {item} <span style={{ color: 'rgba(var(--c-main-rgb),0.2)' }}>◆</span>
                     </span>
                 ))}

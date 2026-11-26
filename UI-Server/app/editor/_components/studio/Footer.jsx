@@ -44,7 +44,7 @@ function PageStrip({ a }) {
             title={p.name}
           >
             <MiniCanvas elements={a.pageElements[p.id] || []} width={128} height={76} background="var(--s-app)" padding={6} />
-            <span className="absolute left-1 bottom-1 px-1.5 py-0.5 text-[11px] font-semibold rounded bg-[var(--s-pop)]/90 text-[var(--s-text)] max-w-[110px] truncate">
+            <span className="absolute left-1 bottom-1 px-1.5 py-0.5 text-xs font-semibold rounded bg-[var(--s-pop)]/90 text-[var(--s-text)] max-w-[110px] truncate">
               {i + 1} - {p.name}
             </span>
           </button>

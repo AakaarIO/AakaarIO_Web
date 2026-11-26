@@ -11,6 +11,7 @@ import { PanelBody, SearchBox, TileSection, matches } from './common';
 import { LibraryBrowser } from './LibraryBrowser';
 import { WebImport } from './WebImport';
 import { IconLibrary } from './IconLibrary';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 // A main component: click inserts an instance, drag drops one.
 function ComponentTile({ c }) {
@@ -40,14 +41,15 @@ const ALL_SHAPES = [...SHAPES, ...MORE_SHAPES];
 export function ElementsPanel() {
   const a = useEditorActions();
   const [q, setQ] = useState('');
-  const comps = a.components.filter((c) => matches(q, c.name, c.variant, 'component'));
-  const board = WHITEBOARD.filter((i) => matches(q, i.name, 'sticky note whiteboard section'));
-  const shapes = ALL_SHAPES.filter((i) => matches(q, i.name, 'shape'));
-  const lines = LINES.filter((i) => matches(q, i.name, 'line arrow divider'));
-  const gradients = GRADIENTS.filter((i) => matches(q, i.name, 'gradient background'));
-  const controls = UI_CONTROLS.filter((i) => matches(q, i.name, 'ui control component'));
-  const ui = UI_ITEMS.filter((i) => matches(q, i.name, 'button form input'));
-  const frames = FRAMES.filter((i) => matches(q, i.name, i.note, 'frame'));
+  const dq = useDebouncedValue(q, 200); // filter after a pause; the box stays instant
+  const comps = a.components.filter((c) => matches(dq, c.name, c.variant, 'component'));
+  const board = WHITEBOARD.filter((i) => matches(dq, i.name, 'sticky note whiteboard section'));
+  const shapes = ALL_SHAPES.filter((i) => matches(dq, i.name, 'shape'));
+  const lines = LINES.filter((i) => matches(dq, i.name, 'line arrow divider'));
+  const gradients = GRADIENTS.filter((i) => matches(dq, i.name, 'gradient background'));
+  const controls = UI_CONTROLS.filter((i) => matches(dq, i.name, 'ui control component'));
+  const ui = UI_ITEMS.filter((i) => matches(dq, i.name, 'button form input'));
+  const frames = FRAMES.filter((i) => matches(dq, i.name, i.note, 'frame'));
 
   return (
     <PanelBody>

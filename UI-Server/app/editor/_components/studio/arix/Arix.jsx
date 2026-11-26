@@ -68,7 +68,7 @@ function Rich({ text }) {
     .split(/(\[[^\]]+\])/)
     .map((part, i) =>
       /^\[[^\]]+\]$/.test(part) ? (
-        <kbd key={i} className="inline-block min-w-[18px] px-1 mx-px text-center text-[10.5px] font-semibold leading-[16px] rounded border border-[var(--s-border)] border-b-2 bg-[var(--s-raised)] text-[var(--s-text)] font-sans">
+        <kbd key={i} className="inline-block min-w-[18px] px-1 mx-px text-center text-xs font-semibold leading-[16px] rounded border border-[var(--s-border)] border-b-2 bg-[var(--s-raised)] text-[var(--s-text)] font-sans">
           {part.slice(1, -1)}
         </kbd>
       ) : (
@@ -325,8 +325,8 @@ function ArixMascot({ routineOn, calm }) {
                 <span className={cx('flex items-center justify-center w-[18px] h-[18px] rounded-md', bubble.kind === 'insight' ? 'bg-[var(--s-active)] text-[var(--s-accent)]' : bubble.kind === 'done' ? 'bg-[color-mix(in_srgb,#22c55e_14%,transparent)] text-[#16a34a]' : 'bg-[var(--s-hover)] text-[var(--s-muted)]')}>
                   <kind.Icon size={11} strokeWidth={2.4} className={kind.spin ? 'animate-spin' : ''} />
                 </span>
-                <span className="text-[11px] font-bold text-[var(--s-text)]">Arix</span>
-                <span className="text-[10.5px] text-[var(--s-faint)]">· {kind.label}</span>
+                <span className="text-xs font-bold text-[var(--s-text)]">Arix</span>
+                <span className="text-xs text-[var(--s-faint)]">· {kind.label}</span>
                 <button type="button" title="Dismiss" onClick={() => setBubble(null)} className="ml-auto -mr-1 p-0.5 rounded text-[var(--s-faint)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)]">
                   <X size={13} />
                 </button>
@@ -336,11 +336,11 @@ function ArixMascot({ routineOn, calm }) {
               </p>
               {bubble.action && ACTION_LABEL[bubble.action] && (
                 <div className="flex items-center gap-1.5 mt-2.5">
-                  <button type="button" onClick={() => runAction(bubble)} className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold bg-[var(--s-accent)] text-white hover:brightness-105 active:scale-[0.97] transition">
+                  <button type="button" onClick={() => runAction(bubble)} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--s-accent)] text-white hover:brightness-105 active:scale-[0.97] transition">
                     {ACTION_LABEL[bubble.action]}
                   </button>
                   {bubble.kind !== 'done' && (
-                    <button type="button" onClick={() => setBubble(null)} className="px-2 py-1 rounded-lg text-[11.5px] font-medium text-[var(--s-muted)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)]">
+                    <button type="button" onClick={() => setBubble(null)} className="px-2 py-1 rounded-lg text-xs font-medium text-[var(--s-muted)] hover:text-[var(--s-text)] hover:bg-[var(--s-hover)]">
                       Not now
                     </button>
                   )}

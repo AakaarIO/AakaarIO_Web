@@ -149,7 +149,7 @@ function UrlImport() {
         {busy ? <Loader2 size={14} className="animate-spin" /> : null} Import image
       </button>
       {error && <p className="text-[12px] text-[#ef4444]">{error}</p>}
-      <p className="text-[11.5px] text-[var(--s-faint)]">Only import images you have the right to use.</p>
+      <p className="text-xs text-[var(--s-faint)]">Only import images you have the right to use.</p>
     </form>
   );
 }
@@ -194,7 +194,7 @@ export function WebImport() {
             return <ResultTile key={p.id} item={imageItem(p.url, w, h, credit)} thumb={p.thumbnail || p.url} title={credit} />;
           })}
         </div>
-        {photos.length > 0 && <p className="mt-2 text-[11px] text-[var(--s-faint)]">Openly licensed via Openverse — hover a photo for its creator and licence. Some licences require credit.</p>}
+        {photos.length > 0 && <p className="mt-2 text-xs text-[var(--s-faint)]">Openly licensed via Openverse — hover a photo for its creator and licence. Some licences require credit.</p>}
       </>
     );
   }

@@ -10,6 +10,7 @@ import { AlertTriangle, Github, Globe, Loader2, Lock } from 'lucide-react';
 import { api } from '@/lib/sitehost';
 import d from './domains.module.css';
 import w from './workspace.module.css';
+import { friendlyError } from '@/lib/friendlyError';
 
 function Err({ text }) {
   if (!text) return null;
@@ -65,7 +66,7 @@ export function ConnectAccount({ provider, onAdded }) {
           setOpen(false);
           onAdded?.(acc);
         } catch (error) {
-          setErr(error.message);
+          setErr(friendlyError(error));
         } finally {
           setBusy(false);
         }

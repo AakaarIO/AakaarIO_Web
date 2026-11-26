@@ -86,8 +86,8 @@ export default function FloatingNav({
         )
         .fromTo(
           parts,
-          { opacity: 0, y: -8, filter: 'blur(4px)' },
-          { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out', stagger: 0.05, clearProps: 'filter' },
+          { opacity: 0, y: -8,},
+          { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out', stagger: 0.05, clearProps: 'filter' },
           0.25
         );
     }, wrapRef);
@@ -233,15 +233,6 @@ export default function FloatingNav({
           boxSizing: 'border-box',
         }}
       >
-        {/* Distortion sheen — a soft diagonal gradient bent through the SVG
-            filter, blended over the glass. This is what reads as "liquid"
-            rather than flat frosted glass. */}
-        <div
-          aria-hidden="true"
-          className="liquid-nav-distort"
-          style={{ filter: `url(#${filterId})` }}
-        />
-
         {/* GSAP cursor sheen: a soft light that tracks the pointer across
             the glass surface. */}
         <div ref={sheenRef} aria-hidden="true" className="liquid-nav-sheen" />
@@ -302,7 +293,7 @@ export default function FloatingNav({
                 Sign in
               </button>
               <span data-nav-part style={{ display: 'inline-flex' }}>
-                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: 11.5, padding: '7px 15px', whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
+                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: "0.75rem", padding: '7px 15px', whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
                   Get Started
                   <svg className="nav-cta-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </RippleBtn>
@@ -337,8 +328,8 @@ export default function FloatingNav({
               </button>
             ))}
             <div className="nav-mobile-actions" style={{ animationDelay: `${60 + links.length * 45}ms` }}>
-              <button onClick={onSignIn} className="nav-signin" style={{ flex: 1, fontSize: 14, padding: '12px 0' }}>Sign in</button>
-              <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: 14, padding: '12px 0', justifyContent: 'center' }} onClick={onGetStarted}>Get Started</RippleBtn>
+              <button onClick={onSignIn} className="nav-signin" style={{ flex: 1, fontSize: "0.875rem", padding: '12px 0' }}>Sign in</button>
+              <RippleBtn className="prompt-v2-cta" style={{ flex: 1, fontSize: "0.875rem", padding: '12px 0', justifyContent: 'center' }} onClick={onGetStarted}>Get Started</RippleBtn>
             </div>
           </div>
         </div>

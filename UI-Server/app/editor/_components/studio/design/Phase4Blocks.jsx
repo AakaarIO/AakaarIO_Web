@@ -20,7 +20,7 @@ export function Block({ title, action, children }) {
     <section className="px-4 py-3 border-b border-[var(--s-border)] space-y-2">
       {(title || action) && (
         <div className="flex items-center justify-between h-6">
-          <h3 className="text-[11px] font-semibold">{title}</h3>
+          <h3 className="text-xs font-semibold">{title}</h3>
           {action}
         </div>
       )}
@@ -71,7 +71,7 @@ export function ComponentBlock({ a, el }) {
           </button>
         }
       >
-        <p className="text-[11px] text-[var(--s-muted)]">Make this reusable: copies (instances) update when you edit it. Ctrl+Alt+K.</p>
+        <p className="text-xs text-[var(--s-muted)]">Make this reusable: copies (instances) update when you edit it. Ctrl+Alt+K.</p>
       </Block>
     );
   }
@@ -91,7 +91,7 @@ export function ComponentBlock({ a, el }) {
             <Diamond size={13} /> Instance
           </button>
         </div>
-        <p className="text-[11px] text-[var(--s-muted)]">
+        <p className="text-xs text-[var(--s-muted)]">
           {instances} instance{instances === 1 ? '' : 's'}
           {siblings.length > 1 ? ` · ${siblings.length} variants` : ''}. Edits here update every instance except values changed there.
         </p>
@@ -137,18 +137,18 @@ export function ConnectorBlock({ a, el }) {
             key={r}
             type="button"
             onClick={() => set({ route: r })}
-            className={cx('flex-1 h-6 rounded text-[11px] font-medium capitalize', (el.route || 'elbow') === r ? 'bg-[var(--s-panel)] shadow-sm' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
+            className={cx('flex-1 h-6 rounded text-xs font-medium capitalize', (el.route || 'elbow') === r ? 'bg-[var(--s-panel)] shadow-sm' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
           >
             {r}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-1.5">
-        <label className="space-y-1 text-[11px] text-[var(--s-muted)]">
+        <label className="space-y-1 text-xs text-[var(--s-muted)]">
           Start
           <Pick value={el.startCap || 'none'} onChange={(v) => set({ startCap: v })} options={caps} />
         </label>
-        <label className="space-y-1 text-[11px] text-[var(--s-muted)]">
+        <label className="space-y-1 text-xs text-[var(--s-muted)]">
           End
           <Pick value={el.endCap || 'arrow'} onChange={(v) => set({ endCap: v })} options={caps} />
         </label>
@@ -158,12 +158,12 @@ export function ConnectorBlock({ a, el }) {
           <input type="color" value={/^#[0-9a-f]{6}$/i.test(css.color || '') ? css.color : '#64748b'} onChange={(e) => set({ css: { ...css, color: e.target.value } })} className="absolute inset-0 opacity-0 cursor-pointer" />
         </label>
         <Pick value={String(css.strokeWidth || 2)} onChange={(v) => set({ css: { ...css, strokeWidth: Number(v) } })} options={[1, 2, 3, 4, 6].map((w) => ({ value: String(w), label: `${w}px` }))} />
-        <label className="flex items-center gap-1 text-[11px] text-[var(--s-muted)] shrink-0">
+        <label className="flex items-center gap-1 text-xs text-[var(--s-muted)] shrink-0">
           <input type="checkbox" checked={!!css.dashed} onChange={(e) => set({ css: { ...css, dashed: e.target.checked } })} className="accent-[var(--s-accent)]" /> Dashed
         </label>
       </div>
       <TextField value={el.content} placeholder="Label" onCommit={(content) => set({ content })} />
-      <p className="text-[11px] text-[var(--s-muted)]">
+      <p className="text-xs text-[var(--s-muted)]">
         {el.from?.id && el.to?.id ? 'Attached at both ends — it follows the shapes.' : 'A free end stays where it is; drag the line to move it.'}
       </p>
     </Block>
@@ -188,7 +188,7 @@ export function PrototypeTab({ a, el }) {
     return (
       <>
         <Block title="Flow">
-          <p className="text-[11px] text-[var(--s-muted)]">
+          <p className="text-xs text-[var(--s-muted)]">
             {linked ? `${linked} interaction${linked === 1 ? '' : 's'} on this page.` : 'Select a button or any element, then choose a frame for it to open.'}
           </p>
           <button type="button" className={cx(button, 'w-full bg-[var(--s-accent)] text-[var(--s-on-accent)] hover:brightness-105 hover:bg-[var(--s-accent)]')} disabled={!a.frames.length} onClick={() => present()}>
@@ -237,7 +237,7 @@ export function PrototypeTab({ a, el }) {
           )
         }
       >
-        {!link && <p className="text-[11px] text-[var(--s-muted)]">{targets.length ? 'Add an interaction to open another frame when this is clicked.' : 'Add another frame to link to.'}</p>}
+        {!link && <p className="text-xs text-[var(--s-muted)]">{targets.length ? 'Add an interaction to open another frame when this is clicked.' : 'Add another frame to link to.'}</p>}
         {!isTopFrame && (
           <button type="button" className={cx(button, 'w-full')} onClick={() => present(topFrameOf(a.elements, el)?.id)}>
             <Play size={13} /> Present from here
@@ -245,7 +245,7 @@ export function PrototypeTab({ a, el }) {
         )}
         {link && (
           <div className="space-y-1.5">
-            <div className="grid grid-cols-[56px_1fr] items-center gap-1.5 text-[11px] text-[var(--s-muted)]">
+            <div className="grid grid-cols-[56px_1fr] items-center gap-1.5 text-xs text-[var(--s-muted)]">
               <span>On</span>
               <Pick value={link.trigger || 'click'} onChange={(trigger) => a.setLink(el.id, { ...link, trigger })} options={[{ value: 'click', label: 'Click' }, { value: 'hover', label: 'Hover' }]} />
               <span>Navigate to</span>
@@ -325,7 +325,7 @@ export function InspectTab({ a, el }) {
   return (
     <>
       <Block title="CSS" action={<CopyButton text={cssText} />}>
-        <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 text-[11px] font-mono">
+        <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 text-xs font-mono">
           {rows.map(([k, v]) => (
             <React.Fragment key={k}>
               <dt className="text-[var(--s-muted)]">{k}</dt>
@@ -337,7 +337,7 @@ export function InspectTab({ a, el }) {
         </dl>
       </Block>
       <Block title="React + Tailwind" action={<CopyButton text={code} />}>
-        <pre className="p-2 overflow-auto text-[10.5px] leading-relaxed font-mono rounded bg-[var(--s-raised)] max-h-[360px] whitespace-pre">{code}</pre>
+        <pre className="p-2 overflow-auto text-xs leading-relaxed font-mono rounded bg-[var(--s-raised)] max-h-[360px] whitespace-pre">{code}</pre>
       </Block>
     </>
   );

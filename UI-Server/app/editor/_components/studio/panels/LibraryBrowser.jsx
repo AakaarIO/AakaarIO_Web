@@ -112,7 +112,7 @@ export function LibraryBrowser({ q = '' }) {
     <nav aria-label="Library" className="rounded-xl border border-[var(--s-border)] bg-[var(--s-raised)] p-1.5">
       <div className="flex items-center gap-2 px-2 pt-1 pb-2 text-[13px] font-semibold text-[var(--s-text)]">
         <LayoutTemplate size={16} className="text-[var(--s-muted)]" /> Library
-        <span className="ml-auto text-[11px] font-medium tabular-nums text-[var(--s-faint)]">{total}</span>
+        <span className="ml-auto text-xs font-medium tabular-nums text-[var(--s-faint)]">{total}</span>
       </div>
       <button
         type="button"
@@ -141,7 +141,7 @@ export function LibraryBrowser({ q = '' }) {
                 >
                   <Icon size={15} className={on ? '' : 'text-[var(--s-muted)]'} />
                   {c.label}
-                  <span className="ml-auto text-[11px] tabular-nums text-[var(--s-faint)]">{c.items.length}</span>
+                  <span className="ml-auto text-xs tabular-nums text-[var(--s-faint)]">{c.items.length}</span>
                   <ChevronDown size={13} className={cx('shrink-0 transition-transform', on ? 'text-[var(--s-accent)]' : '-rotate-90 text-[var(--s-faint)]')} />
                 </button>
 
@@ -153,9 +153,9 @@ export function LibraryBrowser({ q = '' }) {
                         {categories.map((cat) => (
                           <div key={cat.id} className="space-y-2">
                             <div className="flex items-center justify-between px-0.5">
-                              <span className="text-[11.5px] font-semibold uppercase tracking-wide text-[var(--s-muted)]">{cat.label}</span>
+                              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--s-muted)]">{cat.label}</span>
                               {cat.items.length > gridFor(cat.kind).columns && (
-                                <button type="button" onClick={() => setOpen(cat.id)} className="text-[11.5px] font-semibold text-[var(--s-accent)] hover:underline">
+                                <button type="button" onClick={() => setOpen(cat.id)} className="text-xs font-semibold text-[var(--s-accent)] hover:underline">
                                   All {cat.items.length}
                                 </button>
                               )}

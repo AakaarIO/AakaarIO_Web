@@ -18,6 +18,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Mail } fro
 import { EMAIL_RE, POLICY, POLICY_TEXT, passwordApi, strength, strengthLabel, strengthTone } from '@/lib/password';
 import p from './password.module.css';
 import s from './settings.module.css';
+import { friendlyError } from '@/lib/friendlyError';
 
 function Field({ id, label, type = 'text', value, onChange, invalid, inputRef, hint, children, ...rest }) {
   return (
@@ -124,7 +125,7 @@ export default function PasswordCard({ account }) {
     try {
       await fn();
     } catch (err) {
-      fail(err.message, err.fields || []);
+      fail(friendlyError(err, 'That didn’t work. Please try again.'), err.fields || []);
     } finally {
       inFlight.current = false;
       setBusy(false);

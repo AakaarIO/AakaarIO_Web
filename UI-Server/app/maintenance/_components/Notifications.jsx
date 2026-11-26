@@ -9,6 +9,7 @@ import { can, mio } from '@/lib/maintenance';
 import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { ActionButton, ErrorBox, Section, Skeleton, useLoad } from './ui';
+import { confirmAction } from '@/components/kit/store';
 
 const ICON = { email: Mail, slack: MessageSquare, teams: MessageSquare, webhook: Webhook };
 const URL_LABEL = { slack: 'Slack incoming-webhook URL', teams: 'Microsoft Teams webhook / Workflows URL', webhook: 'Webhook URL (https)' };
@@ -47,7 +48,7 @@ export default function NotificationSettings({ projectId, role, project, onProje
                         {['info', 'warning', 'critical'].map((v) => <option key={v}>{v}</option>)}
                       </select>
                       <ActionButton className={s.btnGhost} onError={setErr} onClick={async () => { setTestResult(await mio.testChannel(projectId, c.id)); dl.reload(); }}><Send size={13} /> Test</ActionButton>
-                      <ActionButton className={s.iconDanger} aria-label="Remove channel" onError={setErr} onClick={async () => { if (window.confirm('Remove this channel?')) { await mio.removeChannel(projectId, c.id); ch.reload(); } }}><Trash2 size={13} /></ActionButton>
+                      <ActionButton className={s.iconDanger} aria-label="Remove channel" onError={setErr} onClick={async () => { if (await confirmAction({ title: 'Remove this channel?', text: 'Alerts stop going to it.', confirmLabel: 'Remove channel' })) { await mio.removeChannel(projectId, c.id); ch.reload(); } }}><Trash2 size={13} /></ActionButton>
                     </>
                   )}
                 </li>

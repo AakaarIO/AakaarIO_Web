@@ -295,7 +295,7 @@ export default function TemplatesPage() {
                 <section className={t.hero}>
                   <div className={t.heroText}>
                     <span className={t.badge}>Templates</span>
-                    <h1>Build faster with ready-made templates</h1>
+                    <h1>Start from a template</h1>
                     <p>{list.catalog_size ? `${list.catalog_size} starting points across ${TEMPLATE_CATEGORIES.length} categories.` : 'Production-ready starting points.'} Customise them in plain words, generate full-stack apps, and deploy with AakaarIO.</p>
                     <div className={t.heroActions}>
                       <button type="button" className={t.primary} onClick={() => gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Explore Templates <ArrowRight size={15} /></button>

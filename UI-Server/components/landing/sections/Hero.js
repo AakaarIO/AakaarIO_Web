@@ -125,7 +125,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           position: 'absolute',
           inset: 0,
           background:
-            'linear-gradient(180deg, rgba(5,8,13,0.80) 0%, rgba(5,8,13,0.42) 16%, rgba(5,8,13,0.05) 36%, rgba(5,8,13,0) 56%, rgba(5,8,13,0.55) 86%, var(--hero-bg) 100%)',
+            'transparent',
           pointerEvents: 'none',
           zIndex: 1,
         }}
@@ -261,7 +261,7 @@ const Hero = ({ isMobile, heroRef, onStartWithAI }) => {
           position: 'relative',
           zIndex: 2,
           width: '100%',
-          marginTop: isMobile ? 2 : 'max(-46px, -3.4vh)',
+          marginTop: isMobile ? 2 : 'max(-46px, -3.4dvh)',
           // The fade ends at 90.5% of the image, so everything below that is
           // already fully transparent and safe to trim: 0.095 x (94vw/2.477)
           // = 3.6vw. Unlike the earlier attempt, the clip line sits at zero

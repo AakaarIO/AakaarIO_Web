@@ -86,10 +86,10 @@ function PromptForm() {
             {isHovered ? (
               <input
                 type="text" value={prompt} onChange={(e) => setPrompt(e.target.value)}
-                style={{ flex: 1, background: 'rgba(255,255,255,0.94)', border: 'none', outline: 'none', color: '#1a1a1a', fontSize: 12.5, fontWeight: 500, padding: '9px 13px', borderRadius: 9 }}
+                style={{ flex: 1, background: 'rgba(255,255,255,0.94)', border: 'none', outline: 'none', color: '#1a1a1a', fontSize: "0.78125rem", fontWeight: 500, padding: '9px 13px', borderRadius: 9 }}
               />
             ) : (
-              <div style={{ flex: 1, background: 'rgba(255,255,255,0.94)', borderRadius: 9, padding: '9px 13px', fontSize: 12.5, fontWeight: 500, color: '#8a8a8a' }}>
+              <div style={{ flex: 1, background: 'rgba(255,255,255,0.94)', borderRadius: 9, padding: '9px 13px', fontSize: "0.78125rem", fontWeight: 500, color: '#8a8a8a' }}>
                 {prompt}
               </div>
             )}
@@ -113,7 +113,7 @@ function PromptForm() {
                     }}>
                       {isActive && <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#0a0a0c" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>}
                     </div>
-                    <span style={{ fontSize: 12, color: isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.45)', fontWeight: 400, transition: 'color 0.3s' }}>{item.label}</span>
+                    <span style={{ fontSize: "0.75rem", color: isActive ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.45)', fontWeight: 400, transition: 'color 0.3s' }}>{item.label}</span>
                   </div>
                   <div style={{ width: 38, height: 3, background: 'rgba(255,255,255,0.08)', borderRadius: 2, overflow: 'hidden' }}>
                     <div style={{ width: isActive ? '100%' : '0%', height: '100%', background: '#22c55e', transition: 'width 0.5s cubic-bezier(0.22,1,0.36,1)' }} />
@@ -129,10 +129,10 @@ function PromptForm() {
             opacity: isGenerating ? 1 : 0.4, transition: 'opacity 0.4s ease',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-              <div style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(var(--c-main-rgb),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--c-main)', fontSize: 11 }}>▤</div>
-              <div style={{ fontSize: 11, color: '#fff', fontWeight: 500, whiteSpace: 'nowrap' }}>{doneCount >= 4 ? 'App generated' : 'Generating your app...'}</div>
+              <div style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(var(--c-main-rgb),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--c-main)', fontSize: "0.75rem" }}>▤</div>
+              <div style={{ fontSize: "0.75rem", color: '#fff', fontWeight: 500, whiteSpace: 'nowrap' }}>{doneCount >= 4 ? 'App generated' : 'Generating your app...'}</div>
             </div>
-            <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, fontWeight: 500, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '5px 9px', whiteSpace: 'nowrap', cursor: 'default' }}>
+            <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: "0.75rem", fontWeight: 500, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '5px 9px', whiteSpace: 'nowrap', cursor: 'default' }}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
               View
             </button>
@@ -145,7 +145,7 @@ function PromptForm() {
               <Field label="Prompt">
                 <textarea
                   rows={3} value={prompt} disabled={!isHovered} onChange={(e) => setPrompt(e.target.value)}
-                  style={{ width: '100%', resize: 'none', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: 10.5, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }}
+                  style={{ width: '100%', resize: 'none', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(var(--c-main-rgb),0.25)', borderRadius: 6, color: '#fff', padding: '5px 7px', fontSize: "0.75rem", outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
               </Field>
               <Field label="Framework">
@@ -155,20 +155,20 @@ function PromptForm() {
                 <MiniSelect value={style} disabled={!isHovered} onChange={setStyle} options={STYLES.map((s) => ({ value: s, label: s }))} />
               </Field>
               <Field label="Progress">
-                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{doneCount}/4 tasks</div>
+                <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.6)' }}>{doneCount}/4 tasks</div>
               </Field>
             </>
           )}
           {activeTab === 'customize' && (
             <Field label="Live preview">
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>Switch to the Customize tab to edit text, colors and layout.</div>
+              <div style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>Switch to the Customize tab to edit text, colors and layout.</div>
             </Field>
           )}
           {(activeTab === 'backend' || activeTab === 'database' || activeTab === 'deploy') && (
             <Field label="Status">
               <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                 <Toggle on={doneCount >= 4} disabled />
-                <span style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)' }}>{doneCount >= 4 ? 'Ready' : 'Pending'}</span>
+                <span style={{ fontSize: "0.75rem", color: 'rgba(255,255,255,0.5)' }}>{doneCount >= 4 ? 'Ready' : 'Pending'}</span>
               </div>
             </Field>
           )}

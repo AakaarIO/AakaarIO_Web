@@ -8,6 +8,7 @@ import { elementsFromPlan } from '@/lib/canvasFromPlan';
 import { FRAMES } from '../../../_lib/insert';
 import { useEditorActions } from '../actions';
 import { PanelBody, SearchBox, TileSection, matches, Empty } from './common';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 // One insertable item per screen of the Blueprint plan.
 function planScreenItems(plan) {
@@ -31,9 +32,10 @@ function planScreenItems(plan) {
 export function TemplatesPanel() {
   const a = useEditorActions();
   const [q, setQ] = useState('');
+  const dq = useDebouncedValue(q, 200); // filter after a pause; the box stays instant
   const screens = useMemo(() => planScreenItems(a.project?.plan), [a.project?.plan]);
-  const s = screens.filter((i) => matches(q, i.name));
-  const f = FRAMES.filter((i) => matches(q, i.name, i.note));
+  const s = screens.filter((i) => matches(dq, i.name));
+  const f = FRAMES.filter((i) => matches(dq, i.name, i.note));
 
   return (
     <PanelBody>

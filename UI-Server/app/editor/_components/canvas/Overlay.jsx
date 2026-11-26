@@ -39,7 +39,7 @@ function SelectionBox({ el, rect, zoom, onResizeStart }) {
       <div className={`w-full h-full ${grouped ? 'ring-2 ring-purple-500 ring-dashed ring-offset-2 ring-offset-transparent' : 'ring-2 ring-blue-500 ring-offset-2 ring-offset-transparent'}`} />
 
       <div
-        className={`absolute -top-6 left-0 flex items-center gap-1 px-2 py-0.5 text-[10px] text-white font-bold rounded-t shadow-lg whitespace-nowrap z-10 ${grouped ? 'bg-purple-500' : 'bg-blue-500'}`}
+        className={`absolute -top-6 left-0 flex items-center gap-1 px-2 py-0.5 text-xs text-white font-bold rounded-t shadow-lg whitespace-nowrap z-10 ${grouped ? 'bg-purple-500' : 'bg-blue-500'}`}
         style={{ transform: `scale(${1 / zoom})`, transformOrigin: 'left bottom' }}
       >
         {el.groupId && <Group size={10} />}
@@ -68,13 +68,13 @@ function SelectionBox({ el, rect, zoom, onResizeStart }) {
           })}
 
           <div
-            className="absolute -bottom-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 border border-blue-500/50 text-[10px] text-blue-300 font-mono font-bold rounded shadow-2xl whitespace-nowrap z-20"
+            className="absolute -bottom-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 border border-blue-500/50 text-xs text-blue-300 font-mono font-bold rounded shadow-2xl whitespace-nowrap z-20"
             style={{ transform: `translateX(-50%) scale(${1 / zoom})`, transformOrigin: 'center top' }}
           >
-            <span className="opacity-60 text-[8px] mr-1">W</span>
+            <span className="opacity-60 text-xs mr-1">W</span>
             {Math.round(rect.width)}
             <span className="mx-1.5 opacity-30">|</span>
-            <span className="opacity-60 text-[8px] mr-1">H</span>
+            <span className="opacity-60 text-xs mr-1">H</span>
             {Math.round(rect.height)}
           </div>
         </>

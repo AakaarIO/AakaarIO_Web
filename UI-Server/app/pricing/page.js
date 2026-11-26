@@ -226,7 +226,7 @@ export default function PricingPage() {
           <h1>
             From idea to production. <span>Without an engineering team.</span>
           </h1>
-          <p>Choose the right level of AI-powered software development, deployment, and ongoing operations for your workflow.</p>
+          <p>Every plan builds, hosts and maintains your app. Higher plans add more AI credits, custom domains and faster support.</p>
           <div className={s.controls}>
             <Toggle label="Billing" value={interval} onChange={setBilling} options={[['month', 'Monthly'], ['year', 'Annual', 'Save 20%']]} />
             <Toggle label="Currency" value={currency} onChange={setCurrency} options={[['INR', '₹ INR'], ['USD', '$ USD']]} />

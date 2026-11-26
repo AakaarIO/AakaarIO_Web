@@ -27,7 +27,7 @@
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -70,13 +70,13 @@
   background: transparent;
   color: var(--ink-strong);
   font: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .sort {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .sort select {
@@ -87,11 +87,11 @@
   background: var(--surface-2);
   color: var(--ink-strong);
   font: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .count {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   color: var(--subtle);
 }
 
@@ -153,7 +153,7 @@
   gap: 8px;
 }
 .cat {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -167,29 +167,29 @@
   border-radius: 999px;
   background: var(--accent);
   color: #fff;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .name {
   margin: 0;
-  font-size: 16.5px;
+  font-size: 10.75rem;
   color: var(--ink-strong);
 }
 .price {
   margin: 0;
-  font-size: 22px;
+  font-size: 10.75rem;
   font-weight: 700;
   color: var(--ink-strong);
   font-variant-numeric: tabular-nums;
 }
 .price small {
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   font-weight: 500;
   color: var(--muted);
 }
 .detail {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -198,7 +198,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 12px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 0.7812rem;
 }
 .meta dt {
   color: var(--subtle);
@@ -209,7 +209,7 @@
 }
 .note {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--subtle);
 }
@@ -227,14 +227,14 @@
 }
 .apps legend {
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 .apps label {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--ink);
   cursor: pointer;
 }
@@ -244,7 +244,7 @@
 }
 .apps label small {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   color: var(--subtle);
 }
 .cardFoot {
@@ -268,7 +268,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   color: var(--muted);
 }
 .blocked[data-code='active'],
@@ -293,12 +293,12 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--ink-strong);
 }
 .cartEmpty {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -315,14 +315,14 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: center;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
 }
 .lines b {
   display: block;
   color: var(--ink-strong);
 }
 .lines small {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--subtle);
 }
 .lines span {
@@ -351,7 +351,7 @@
   margin: 0;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--muted);
 }
 .totals dd {
@@ -362,13 +362,13 @@
 }
 .totals .total {
   padding-top: 4px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--ink-strong);
 }
 .fine {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   line-height: 1.5;
   color: var(--subtle);
 }
@@ -385,7 +385,7 @@
   border: 1px solid rgba(74, 222, 128, 0.35);
   border-radius: 12px;
   background: rgba(74, 222, 128, 0.08);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--ink);
 }
 .success > svg {
@@ -428,7 +428,7 @@
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--muted);
 }
 .rates li b {
@@ -450,7 +450,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  font-size: 13.5px;
+  font-size: 0.8438rem;
   color: var(--muted);
 }
 .qtyRow input {
@@ -464,7 +464,7 @@
   border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.35);
   border-radius: 10px;
   background: rgba(var(--accent-rgb, 255, 107, 0), 0.08);
-  font-size: 12.5px;
+  font-size: 0.7812rem;
   line-height: 1.45;
   color: var(--c-ink, #ededed);
 }

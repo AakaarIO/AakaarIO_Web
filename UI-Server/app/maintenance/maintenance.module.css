@@ -118,12 +118,12 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .projectUrl {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -222,7 +222,7 @@
   padding: 4px;
   border: 1px solid var(--c-line);
   border-radius: 14px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgba(13, 14, 18, 0.7);
+  background: rgba(13, 14, 18, 0.7);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   overflow-x: auto;
@@ -286,7 +286,7 @@
   border-radius: 9px;
   background: rgba(255, 99, 105, 0.18);
   color: var(--bad-ink);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   text-align: center;
 }
@@ -335,7 +335,7 @@
   padding: 16px 18px;
   border: 1px solid var(--c-line);
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)), rgba(13, 14, 18, 0.8);
+  background: rgba(13, 14, 18, 0.8);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
 }
@@ -514,7 +514,7 @@
 .health[data-size='sm'] {
   height: 20px;
   padding: 0 7px;
-  font-size: 11px;
+  font-size: 12px;
 }
 .health[data-size='lg'] {
   height: 32px;
@@ -557,7 +557,7 @@
   border: 1px solid var(--c-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--c-muted);
@@ -603,7 +603,7 @@
 .skeleton i {
   height: 14px;
   border-radius: 6px;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  background: rgba(255, 255, 255, 0.04);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease infinite;
 }
@@ -772,7 +772,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .metric small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .metric[data-alert='warn'] {
@@ -912,7 +912,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .compCard header small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .compDot {
@@ -939,7 +939,7 @@ button.metric:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .compActions {
@@ -986,7 +986,7 @@ button.metric:hover {
   height: 30px;
 }
 .unavailable {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--warn);
 }
@@ -1048,7 +1048,7 @@ button.metric:hover {
   background: var(--bad);
 }
 .history > li > small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
   white-space: nowrap;
 }
@@ -1063,7 +1063,7 @@ button.metric:hover {
   border-radius: 8px;
   background: #07080a;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-muted);
 }
 .findings {
@@ -1135,13 +1135,13 @@ button.metric:hover {
 }
 .field > span {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
 .field small {
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--c-subtle);
 }
@@ -1200,7 +1200,7 @@ button.metric:hover {
 }
 .checks legend {
   padding: 0 4px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .checks label {
@@ -1284,7 +1284,7 @@ button.metric:hover {
 }
 .pickList small {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-muted);
 }
 
@@ -1302,7 +1302,7 @@ button.metric:hover {
   border-radius: 9px;
   background: var(--bad);
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 17px;
   text-align: center;
 }
@@ -1362,7 +1362,7 @@ button.metric:hover {
   border-left-color: var(--warn);
 }
 .inbox small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 
@@ -1413,7 +1413,7 @@ button.metric:hover {
   padding: 9px 12px;
   border-bottom: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-align: left;
@@ -1512,7 +1512,7 @@ button.metric:hover {
 }
 .impact b {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -1567,7 +1567,7 @@ button.metric:hover {
 .conf {
   margin-left: 6px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .conf[data-c='high'] {
@@ -1668,7 +1668,7 @@ button.metric:hover {
 }
 .planGrid small {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
@@ -1688,7 +1688,7 @@ button.metric:hover {
 }
 .plan dt {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
@@ -1732,7 +1732,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .channelList small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
   overflow-wrap: anywhere;
 }
@@ -1789,7 +1789,7 @@ button.metric:hover {
 }
 .verifyList small {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-muted);
 }
 
@@ -1830,7 +1830,7 @@ button.metric:hover {
 .groupLabel {
   margin: 10px 8px 2px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -1988,7 +1988,7 @@ button.metric:hover {
   border: 1px solid var(--c-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 18px;
   text-transform: uppercase;
   color: var(--c-muted);
@@ -2065,7 +2065,7 @@ button.metric:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
   padding-left: 17px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--c-muted);
 }
@@ -2077,7 +2077,7 @@ button.metric:hover {
 }
 .railActions > small {
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
 }
 .railIcon,
 .railAdd {
@@ -2140,7 +2140,7 @@ button.metric:hover {
 }
 .railCat {
   margin: 8px 4px 2px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--c-ink);
 }
@@ -2171,7 +2171,7 @@ button.metric:hover {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   color: var(--c-subtle);
 }
@@ -2180,7 +2180,7 @@ button.metric:hover {
 }
 .railNa {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .switchSm {
@@ -2373,7 +2373,7 @@ button.metric:hover {
   padding: 0 6px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--c-muted);
@@ -2460,7 +2460,7 @@ button.metric:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .inlineForm {
@@ -2647,7 +2647,7 @@ button.metric:hover {
 }
 .prio {
   flex: none;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -2722,7 +2722,7 @@ button.metric:hover {
   padding: 0 9px;
   border: 1px solid rgba(var(--accent-rgb), 0.4);
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   color: rgb(var(--accent-rgb));
@@ -2887,7 +2887,7 @@ button.metric:hover {
 }
 .threadWho {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

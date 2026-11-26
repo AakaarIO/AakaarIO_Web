@@ -56,7 +56,7 @@ export const Divider = ({ vertical = true }) =>
   vertical ? <span className="w-px h-6 mx-1 bg-[var(--s-border)] shrink-0" /> : <hr className="border-[var(--s-border)]" />;
 
 export function Kbd({ children }) {
-  return <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded border border-[var(--s-border)] bg-[var(--s-raised)] text-[var(--s-muted)]">{children}</kbd>;
+  return <kbd className="px-1.5 py-0.5 text-xs font-mono rounded border border-[var(--s-border)] bg-[var(--s-raised)] text-[var(--s-muted)]">{children}</kbd>;
 }
 
 // A colour chip. Clickable (a <button>) only when it has an onClick; without
@@ -108,7 +108,7 @@ export function Slider({ label, value, min, max, step = 1, onChange, unit = '' }
 export function NumberField({ label, value, onChange, step = 1, min, suffix }) {
   return (
     <label className="flex items-center h-8 gap-1.5 px-2 rounded-md border border-[var(--s-border)] bg-[var(--s-raised)] focus-within:border-[var(--s-accent)]">
-      <span className="text-[11px] font-medium text-[var(--s-faint)] w-3">{label}</span>
+      <span className="text-xs font-medium text-[var(--s-faint)] w-3">{label}</span>
       <input
         type="number"
         step={step}
@@ -117,7 +117,7 @@ export function NumberField({ label, value, onChange, step = 1, min, suffix }) {
         onChange={(e) => e.target.value !== '' && onChange(Number(e.target.value))}
         className="w-full min-w-0 text-[13px] bg-transparent outline-none tabular-nums text-[var(--s-text)]"
       />
-      {suffix && <span className="text-[11px] text-[var(--s-faint)]">{suffix}</span>}
+      {suffix && <span className="text-xs text-[var(--s-faint)]">{suffix}</span>}
     </label>
   );
 }
@@ -187,7 +187,7 @@ export function Menu({ trigger, items, align = 'left', width = 240 }) {
             it.divider ? (
               <div key={i} className="my-1 h-px bg-[var(--s-border)]" />
             ) : it.heading ? (
-              <div key={i} className="px-2.5 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--s-faint)]">
+              <div key={i} className="px-2.5 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--s-faint)]">
                 {it.heading}
               </div>
             ) : (
@@ -208,7 +208,7 @@ export function Menu({ trigger, items, align = 'left', width = 240 }) {
                   {it.description && <span className="block text-xs text-[var(--s-muted)]">{it.description}</span>}
                 </span>
                 {it.checked && <span className="text-[var(--s-accent)]">✓</span>}
-                {it.hint && <span className="text-[11px] text-[var(--s-faint)]">{it.hint}</span>}
+                {it.hint && <span className="text-xs text-[var(--s-faint)]">{it.hint}</span>}
               </button>
             ),
           )}

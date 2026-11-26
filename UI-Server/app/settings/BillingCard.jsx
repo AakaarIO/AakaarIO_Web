@@ -16,6 +16,7 @@ import { Activity, AlertTriangle, CreditCard, Minus, Plus, Puzzle, Receipt } fro
 import { inr, num, payOrder, pricingApi } from '@/lib/pricing';
 import b from './billing.module.css';
 import s from './settings.module.css';
+import { friendlyError } from '@/lib/friendlyError';
 
 const METER = { nova_queries: 'Nova AI queries', automation_runs: 'Automation runs' };
 const EVENT = {
@@ -124,7 +125,7 @@ export default function BillingCard({ signedIn }) {
       setData({ me, addons, usage: usage.items, orders: orders.items, events: events.items });
       setError(null);
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }, []);
 
@@ -154,7 +155,7 @@ export default function BillingCard({ signedIn }) {
       }
       await load();
     } catch (e) {
-      setNotice({ ok: false, text: e.message });
+      setNotice({ ok: false, text: friendlyError(e) });
     } finally {
       setBusy(false);
     }

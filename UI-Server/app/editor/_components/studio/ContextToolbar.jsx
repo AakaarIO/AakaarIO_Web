@@ -261,7 +261,7 @@ function AlignMenu({ a }) {
                 a.alignTo(dir);
                 close();
               }}
-              className="flex flex-col items-center gap-1 py-2 text-[11px] rounded-md hover:bg-[var(--s-hover)]"
+              className="flex flex-col items-center gap-1 py-2 text-xs rounded-md hover:bg-[var(--s-hover)]"
             >
               <Icon size={18} />
               {label}

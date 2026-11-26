@@ -40,6 +40,9 @@ import { Confirm, ENVS, Preflight, RunCard, StatusPill } from './_shared/DeployU
 import { useDeployRun } from './_shared/useDeployRun';
 import ProjectWorkspace from './_shared/ProjectWorkspace';
 import PipGuide from './_shared/PipGuide';
+import { SkeletonCard } from '@/components/kit/Skeleton';
+import { friendlyError } from '@/lib/friendlyError';
+import { undoToast } from '@/components/kit/store';
 
 // The custom cursor (GSAP) is decoration: it loads after the page, not with it.
 const TargetCursor = dynamic(() => import('../prompt-entry/_components/TargetCursor'), { ssr: false });
@@ -137,8 +140,8 @@ export default function DeployerPage() {
   // ── load ──
   const handleError = useCallback((err) => {
     if (!(err instanceof ApiError)) return setNotice({ kind: 'error', text: err?.message || 'Something went wrong.' });
-    if (['SIGNED_OUT', 'NOT_INSTALLED', 'OFFLINE'].includes(err.code)) setFatal({ code: err.code, message: err.message });
-    else setNotice({ kind: 'error', text: err.message });
+    if (['SIGNED_OUT', 'NOT_INSTALLED', 'OFFLINE'].includes(err.code)) setFatal({ code: err.code, message: friendlyError(err) });
+    else setNotice({ kind: 'error', text: friendlyError(err) });
   }, []);
 
   const refreshProjects = useCallback(async () => {
@@ -354,7 +357,7 @@ export default function DeployerPage() {
       setSourceKind('folder');
       if (!project.name && root) setProject((p) => ({ ...p, name: root }));
     } catch (err) {
-      setNotice({ kind: 'error', text: err.message });
+      setNotice({ kind: 'error', text: friendlyError(err) });
     }
   };
 
@@ -444,18 +447,33 @@ export default function DeployerPage() {
     setAdding(false);
   };
 
+  // Gone from the list at once, with Undo; its imported files are dropped
+  // only once the Undo window closes.
   const removeProject = (p) => {
-    removeImported(p.id);
+    let before = null;
     setLocalProjects((list) => {
+      before = list;
       const next = list.filter((x) => x.id !== p.id);
       writeLocalProjects(next);
       return next;
     });
+    const wasCurrent = project;
     if (project.id === p.id) {
       const rest = allProjects.filter((x) => x.id !== p.id);
       if (rest.length) selectProject(rest[0]);
       else setProject({ id: newProjectId(), name: '' });
     }
+    undoToast({
+      message: `Removed ${p.name || 'project'} from this list`,
+      commit: () => removeImported(p.id),
+      onUndo: () => {
+        if (before) {
+          writeLocalProjects(before);
+          setLocalProjects(before);
+        }
+        if (wasCurrent.id === p.id) setProject(wasCurrent);
+      },
+    });
   };
 
   // Keep a renamed project's name in the local list.
@@ -634,12 +652,9 @@ export default function DeployerPage() {
             </header>
 
             {connecting ? (
-              <section className={`${s.card} ${s.fatal}`} aria-live="polite">
-                <Loader2 size={20} className={s.spin} aria-hidden="true" />
-                <div>
-                  <h2>Connecting to the deployment engine…</h2>
-                  <p>Checking what this server can deploy.</p>
-                </div>
+              <section className={s.card} aria-live="polite" aria-label="Connecting to the deployment engine">
+                <SkeletonCard lines={3} style={{ border: 0, padding: 0, background: 'transparent' }} />
+                <p style={{ marginTop: 10, fontSize: 13, opacity: 0.65 }}>Checking what this server can deploy…</p>
               </section>
             ) : fatal ? (
               <section className={`${s.card} ${s.fatal} ${s.withPip}`} aria-live="polite">

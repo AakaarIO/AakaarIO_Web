@@ -152,7 +152,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .projectMeta small {
@@ -215,7 +215,7 @@
   color: var(--c-ink-strong);
 }
 .importChoice small {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .importGithub {
@@ -273,7 +273,7 @@
   margin-top: 2px;
 }
 .importNote {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--c-subtle);
 }
@@ -305,7 +305,7 @@
   border-color: var(--c-line);
 }
 .projectTag {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .addProject {
@@ -472,7 +472,7 @@
 }
 .nameField span {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--c-subtle);
@@ -562,7 +562,7 @@
   color: #000;
 }
 .deployProd {
-  background: linear-gradient(180deg, var(--c-accent-light), var(--c-accent));
+  background: var(--c-accent);
   border-color: transparent;
   color: #000;
   box-shadow: 0 8px 24px -10px rgba(var(--accent-rgb), 0.7);
@@ -615,7 +615,7 @@
 .card {
   border: 1px solid var(--c-line);
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)), rgba(13, 14, 18, 0.82);
+  background: rgba(13, 14, 18, 0.82);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
   box-shadow: var(--shadow-card);
@@ -780,7 +780,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
   overflow: hidden;
   text-overflow: ellipsis;

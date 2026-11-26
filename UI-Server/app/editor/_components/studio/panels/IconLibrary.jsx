@@ -375,7 +375,7 @@ export function IconLibrary({ q = '' }) {
       <div className="space-y-2 p-2.5 rounded-xl border border-[var(--s-border)] bg-[var(--s-raised)]">
         {style.mono || badge !== 'plain' ? (
           <div className="flex items-center gap-1.5">
-            <span className="w-12 text-[11.5px] text-[var(--s-muted)]">Colour</span>
+            <span className="w-12 text-xs text-[var(--s-muted)]">Colour</span>
             {SWATCHES.map(({ c, label }) => (
               <button
                 key={label}
@@ -393,7 +393,7 @@ export function IconLibrary({ q = '' }) {
           </div>
         ) : null}
         <div className="flex items-center gap-1.5">
-          <span className="w-12 text-[11.5px] text-[var(--s-muted)]">Badge</span>
+          <span className="w-12 text-xs text-[var(--s-muted)]">Badge</span>
           <div className="flex gap-1 flex-wrap">
             {BADGES.map((b) => (
               <button
@@ -401,7 +401,7 @@ export function IconLibrary({ q = '' }) {
                 type="button"
                 aria-pressed={badge === b.id}
                 onClick={() => setBadge(b.id)}
-                className={cx('h-6 px-2 rounded-md text-[11.5px] font-medium transition-colors', badge === b.id ? 'bg-[var(--s-panel)] text-[var(--s-text)] shadow-sm ring-1 ring-[var(--s-border)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
+                className={cx('h-6 px-2 rounded-md text-xs font-medium transition-colors', badge === b.id ? 'bg-[var(--s-panel)] text-[var(--s-text)] shadow-sm ring-1 ring-[var(--s-border)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
               >
                 {b.label}
               </button>
@@ -409,7 +409,7 @@ export function IconLibrary({ q = '' }) {
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-12 text-[11.5px] text-[var(--s-muted)]">Size</span>
+          <span className="w-12 text-xs text-[var(--s-muted)]">Size</span>
           {SIZES.map((s) => (
             <button
               key={s.id}
@@ -417,19 +417,19 @@ export function IconLibrary({ q = '' }) {
               aria-pressed={size === s.id}
               title={`${s.px}px`}
               onClick={() => setSize(s.id)}
-              className={cx('w-7 h-6 rounded-md text-[11.5px] font-semibold transition-colors', size === s.id ? 'bg-[var(--s-panel)] text-[var(--s-text)] shadow-sm ring-1 ring-[var(--s-border)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
+              className={cx('w-7 h-6 rounded-md text-xs font-semibold transition-colors', size === s.id ? 'bg-[var(--s-panel)] text-[var(--s-text)] shadow-sm ring-1 ring-[var(--s-border)]' : 'text-[var(--s-muted)] hover:text-[var(--s-text)]')}
             >
               {s.label}
             </button>
           ))}
-          <span className="ml-auto text-[10.5px] text-[var(--s-faint)] tabular-nums">{px}px</span>
+          <span className="ml-auto text-xs text-[var(--s-faint)] tabular-nums">{px}px</span>
         </div>
       </div>
 
       {/* Recently used */}
       {recentHere.length > 0 && !query && (
         <div>
-          <div className="flex items-center gap-1 mb-1.5 text-[11px] font-semibold text-[var(--s-faint)] uppercase tracking-wide">
+          <div className="flex items-center gap-1 mb-1.5 text-xs font-semibold text-[var(--s-faint)] uppercase tracking-wide">
             <Clock3 size={11} /> Recent
           </div>
           <div className="grid grid-cols-5 gap-1.5">
@@ -445,7 +445,7 @@ export function IconLibrary({ q = '' }) {
         <div className="flex items-start gap-2 py-3 text-[12.5px] text-[#ef4444]">
           <AlertCircle size={14} className="mt-0.5 shrink-0" />
           <span className="flex-1">{error}</span>
-          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-semibold border border-[var(--s-border)] text-[var(--s-text)] hover:bg-[var(--s-hover)]">
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="shrink-0 px-2 py-0.5 rounded-md text-xs font-semibold border border-[var(--s-border)] text-[var(--s-text)] hover:bg-[var(--s-hover)]">
             Try again
           </button>
         </div>
@@ -470,13 +470,13 @@ export function IconLibrary({ q = '' }) {
             </button>
           )}
           {loading && (
-            <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-[var(--s-faint)]">
+            <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--s-faint)]">
               <Loader2 size={12} className="animate-spin" /> Updating…
             </p>
           )}
         </>
       )}
-      <p className="text-[10.5px] text-[var(--s-faint)]">Open-source icons via Iconify ({style.id === 'line' || style.id === 'solid' || style.id === 'duotone' ? 'Phosphor, MIT' : style.id === 'colour' ? 'Fluent Color MIT, Streamline CC BY 4.0' : style.id === '3d' ? 'Fluent Emoji, MIT' : style.id === 'emoji' ? 'Noto Apache-2.0, Twemoji CC BY 4.0' : 'Line MD, SVG Spinners — MIT'}).</p>
+      <p className="text-xs text-[var(--s-faint)]">Open-source icons via Iconify ({style.id === 'line' || style.id === 'solid' || style.id === 'duotone' ? 'Phosphor, MIT' : style.id === 'colour' ? 'Fluent Color MIT, Streamline CC BY 4.0' : style.id === '3d' ? 'Fluent Emoji, MIT' : style.id === 'emoji' ? 'Noto Apache-2.0, Twemoji CC BY 4.0' : 'Line MD, SVG Spinners — MIT'}).</p>
     </div>
   );
 }

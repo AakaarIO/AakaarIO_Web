@@ -60,7 +60,7 @@ export function AnimatedBars() {
 					style={{
 						flex: 1,
 						borderRadius: '6px 6px 0 0',
-						background: `linear-gradient(180deg, rgba(var(--c-main-rgb),${0.3 + (h / 100) * 0.7}) 0%, rgba(var(--c-main-rgb),0.05) 100%)`,
+						background: `rgba(var(--c-main-rgb),${0.3 + (h / 100) * 0.7})`,
 						height: `${h}%`,
 						transformOrigin: 'bottom',
 						transform: animated ? 'scaleY(1)' : 'scaleY(0)',

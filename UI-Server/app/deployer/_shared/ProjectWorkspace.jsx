@@ -21,6 +21,8 @@ import DomainsPanel from './Domains';
 import d from './domains.module.css';
 import { DotGridLines } from '@/components/common/DotGridSkeleton';
 import w from './workspace.module.css';
+import { confirmAction } from '@/components/kit/store';
+import { friendlyError } from '@/lib/friendlyError';
 
 const TABS = [
   { id: 'domains', label: 'Domains', Icon: Globe },
@@ -92,7 +94,7 @@ function GitTab({ projectId, projectName, onDeployed }) {
         setLink(res.link);
         if (res.link) setForm({ repo: res.link.repo, production_branch: res.link.production_branch, preview_branches: res.link.preview_branches, subdir: res.link.subdir, account_id: res.link.account_id || '' });
       } catch (error) {
-        if (!off) setErr(error.message);
+        if (!off) setErr(friendlyError(error));
       } finally {
         if (!off) setLoading(false);
       }
@@ -113,7 +115,7 @@ function GitTab({ projectId, projectName, onDeployed }) {
       const def = res.branches.find((b) => b.default);
       if (def && !link) setForm((f) => ({ ...f, production_branch: def.name }));
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy('');
     }
@@ -128,7 +130,7 @@ function GitTab({ projectId, projectName, onDeployed }) {
       setLink(res);
       if (res.webhook_secret) setSecret(res.webhook_secret);
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy('');
     }
@@ -141,7 +143,7 @@ function GitTab({ projectId, projectName, onDeployed }) {
       const dep = await api.gitDeploy(projectId, ref ? { ref } : {});
       onDeployed?.(dep);
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy('');
     }
@@ -165,13 +167,13 @@ function GitTab({ projectId, projectName, onDeployed }) {
               title="Disconnect the repository"
               aria-label="Disconnect the repository"
               onClick={async () => {
-                if (!window.confirm(`Disconnect ${link.repo}? Pushes will stop deploying.`)) return;
+                if (!(await confirmAction({ title: `Disconnect ${link.repo}?`, text: 'Pushes to the repository will stop deploying.', confirmLabel: 'Disconnect' }))) return;
                 try {
                   await api.removeGitLink(projectId);
                   setLink(null);
                   setSecret('');
                 } catch (error) {
-                  setErr(error.message);
+                  setErr(friendlyError(error));
                 }
               }}
             >
@@ -290,7 +292,7 @@ function EnvTab({ projectId }) {
       setVars((await api.envVars(projectId)).variables);
       setErr('');
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setLoading(false);
     }
@@ -310,7 +312,7 @@ function EnvTab({ projectId }) {
       setForm({ key: '', value: '', env: form.env, secret: true, touched: false });
       await load();
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     } finally {
       setBusy(false);
     }
@@ -386,11 +388,17 @@ function EnvTab({ projectId }) {
                       aria-label={`Delete ${v.key}`}
                       title="Delete"
                       onClick={async () => {
+                        if (!(await confirmAction({ title: `Delete ${v.key}?`, text: 'The next deploy runs without it. This can’t be undone.', confirmLabel: 'Delete variable' }))) return;
+                        let before = null;
+                        setVars((list) => {
+                          before = list;
+                          return list.filter((x) => x.id !== v.id);
+                        });
                         try {
                           await api.deleteEnvVar(projectId, v.id);
-                          setVars((list) => list.filter((x) => x.id !== v.id));
                         } catch (error) {
-                          setErr(error.message);
+                          if (before) setVars(before);
+                          setErr(friendlyError(error));
                         }
                       }}
                     >
@@ -425,7 +433,7 @@ function BuildTab({ projectId, caps }) {
           setSaved(res.updated_at);
         }
       } catch (error) {
-        if (!off) setErr(error.message);
+        if (!off) setErr(friendlyError(error));
       }
     }, 0);
     return () => {
@@ -451,7 +459,7 @@ function BuildTab({ projectId, caps }) {
           setForm({ root_dir: res.root_dir, install_command: res.install_command, build_command: res.build_command, output_dir: res.output_dir });
           setSaved(res.updated_at);
         } catch (error) {
-          setErr(error.message);
+          setErr(friendlyError(error));
         } finally {
           setBusy(false);
         }
@@ -495,7 +503,7 @@ function MonitorTab({ projectId }) {
       setUsage(u);
       setErr('');
     } catch (error) {
-      setErr(error.message);
+      setErr(friendlyError(error));
     }
   }, [projectId]);
   useEffect(() => {
@@ -528,7 +536,7 @@ function MonitorTab({ projectId }) {
             try {
               setHealth(await api.checkHealth(projectId));
             } catch (error) {
-              setErr(error.message);
+              setErr(friendlyError(error));
             } finally {
               setBusy(false);
             }
@@ -624,7 +632,7 @@ function ActivityTab({ projectId }) {
         const res = await api.activity(projectId);
         if (!off) setEvents(res.events);
       } catch (error) {
-        if (!off) setErr(error.message);
+        if (!off) setErr(friendlyError(error));
       }
     };
     const first = setTimeout(load, 0);

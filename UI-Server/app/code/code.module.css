@@ -100,7 +100,7 @@
   position: absolute;
   inset: -20% 10% auto;
   height: 300px;
-  background: radial-gradient(ellipse at 50% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%);
+  background: transparent;
   pointer-events: none;
 }
 
@@ -170,7 +170,7 @@
 .tabActive {
   color: var(--c-ink-strong);
   border-color: rgba(var(--accent-rgb), 0.55);
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-rgb), 0.08));
+  background: rgba(var(--accent-rgb), 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 24px -6px rgba(var(--accent-rgb), 0.6);
   font-weight: 600;
 }
@@ -220,7 +220,7 @@
   border-radius: 999px;
   border: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-muted);
   white-space: nowrap;
 }
@@ -243,7 +243,7 @@
   min-height: 0;
   border: 1px solid var(--c-line);
   border-radius: var(--radius);
-  background: linear-gradient(180deg, #0D0E11, #08090B);
+  background: #08090B;
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.05);
 }
 
@@ -286,7 +286,7 @@
   border-radius: 999px;
   background: var(--c-accent);
   color: #000;
-  font-size: 9.5px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 700;
   line-height: 15px;
@@ -319,7 +319,7 @@
 .sideLabel {
   margin: 18px 0 8px !important;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -331,7 +331,7 @@
 }
 .count {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-muted);
   white-space: nowrap;
 }
@@ -434,7 +434,7 @@
 .treeMark {
   margin-left: auto;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--c-accent-light);
 }
 
@@ -528,7 +528,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--c-subtle);
-  font-size: 11px;
+  font-size: 12px;
 }
 .dbList small {
   flex: none;
@@ -536,7 +536,7 @@
 }
 .changes b {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
 }
 .changes b[data-kind='M'] { color: var(--c-accent-light); }
 .changes b[data-kind='A'] { color: var(--c-ok); }
@@ -551,12 +551,12 @@
 }
 .commits code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-accent-light);
 }
 .commits small {
   grid-column: 2;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 
@@ -569,7 +569,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-ink);
 }
 .method {
@@ -580,7 +580,7 @@
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.06);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   text-align: center;
 }
@@ -609,7 +609,7 @@
   border-radius: 6px;
   background: #050506;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-ink);
 }
 .apiRes span[data-ok='true'] { color: var(--c-ok); }
@@ -624,7 +624,7 @@
   display: block;
   margin-bottom: 4px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-accent-light);
 }
 .envRow {
@@ -633,7 +633,7 @@
 }
 .envRow input {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .envRow button {
   flex: none;
@@ -675,7 +675,7 @@
 }
 .services small {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .services button {
@@ -747,7 +747,7 @@
   border-radius: 999px;
   border: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   color: var(--c-ink);
 }
@@ -980,7 +980,7 @@
   padding: 2px 10px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.05);
-  font-size: 9.5px;
+  font-size: 12px;
   color: var(--c-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1013,7 +1013,7 @@
   display: grid;
   grid-template-columns: 118px minmax(0, 1fr);
   min-height: 320px;
-  font-size: 9px;
+  font-size: 12px;
 }
 .appSide {
   padding: 12px 8px;
@@ -1027,7 +1027,7 @@
   align-items: center;
   gap: 6px;
   margin: 0 0 10px 4px !important;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--c-ink-strong);
   white-space: nowrap;
@@ -1049,7 +1049,7 @@
   border-radius: 5px;
   background: none;
   color: var(--c-muted);
-  font-size: 9px !important;
+  font-size: 12px !important;
   text-align: left;
   cursor: pointer;
 }
@@ -1098,7 +1098,7 @@
   border-radius: 4px;
   border: 1px solid var(--c-line);
   color: var(--c-subtle);
-  font-size: 8px;
+  font-size: 12px;
 }
 .appBadge {
   padding: 3px 7px;
@@ -1106,7 +1106,7 @@
   border: 1px solid rgba(var(--accent-rgb), 0.6);
   background: rgba(var(--accent-rgb), 0.12);
   color: var(--c-ink-strong);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1160,7 +1160,7 @@
   gap: 7px;
 }
 .cardTitle {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--c-ink-strong);
 }
@@ -1285,7 +1285,7 @@
   display: flex;
   justify-content: space-between;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   color: var(--c-muted);
 }
@@ -1345,7 +1345,7 @@
 .archKicker {
   display: block;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -1467,7 +1467,7 @@
   padding: 3px 0;
   border-top: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-ink);
 }
 .entityCard li span[data-key='pk'] { color: var(--c-accent); }
@@ -1478,7 +1478,7 @@
 .sectionLabel {
   margin-bottom: 8px !important;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.18em;
   color: var(--c-subtle);
 }
@@ -1501,7 +1501,7 @@
 }
 .gridTable th {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--c-subtle);
   background: rgba(255, 255, 255, 0.02);
@@ -1542,7 +1542,7 @@
   align-items: center;
   gap: 4px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-ok);
   text-decoration: none;
 }
@@ -1578,7 +1578,7 @@
   border-radius: 50%;
   border: 1px solid var(--c-line-strong);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
 }
 .pipeline li[data-state='done'] .pipeIcon {
   border-color: var(--c-accent);
@@ -1607,7 +1607,7 @@
 }
 .deployHistory code {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-accent-light);
 }
 .deployHistory small {
@@ -1723,7 +1723,7 @@
   border-radius: 6px;
   background: none;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -1738,7 +1738,7 @@
   padding: 0 5px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
-  font-size: 10px;
+  font-size: 12px;
 }
 .stagesInline {
   margin-left: auto;
@@ -1756,7 +1756,7 @@
   padding: 0 10px 0 4px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--c-muted);
 }
 .stage .status {
@@ -2042,7 +2042,7 @@
 }
 .chainStep {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--c-accent);
@@ -2063,7 +2063,7 @@
   gap: 5px;
 }
 .chainAnswers dt {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--c-subtle);
 }
 .chainAnswers dd {
@@ -2268,7 +2268,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   cursor: pointer;
   position: sticky;
   right: 0;

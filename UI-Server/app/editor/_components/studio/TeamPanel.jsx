@@ -112,7 +112,7 @@ function Avatar({ label, color, online, size = 32 }) {
   return (
     <span className="relative shrink-0">
       <span
-        className="flex items-center justify-center rounded-full text-[11px] font-bold text-white"
+        className="flex items-center justify-center rounded-full text-xs font-bold text-white"
         style={{ width: size, height: size, background: color || 'var(--s-accent)' }}
       >
         {initials(label)}
@@ -139,7 +139,7 @@ function Stat({ label, value, hint }) {
     <div className="p-4 rounded-xl border border-[var(--s-border)] bg-[var(--s-panel)]">
       <div className="text-[12px] text-[var(--s-muted)]">{label}</div>
       <div className="mt-1 text-[22px] font-bold tabular-nums">{value}</div>
-      {hint && <div className="mt-0.5 text-[11.5px] text-[var(--s-faint)]">{hint}</div>}
+      {hint && <div className="mt-0.5 text-xs text-[var(--s-faint)]">{hint}</div>}
     </div>
   );
 }
@@ -289,7 +289,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
                 {recent.map((e) => (
                   <li key={e.id} className="flex items-start justify-between gap-3 text-[13px]">
                     <span>{e.text}</span>
-                    <span className="shrink-0 text-[11.5px] text-[var(--s-faint)]">{timeAgo(e.at)}</span>
+                    <span className="shrink-0 text-xs text-[var(--s-faint)]">{timeAgo(e.at)}</span>
                   </li>
                 ))}
               </ul>
@@ -305,7 +305,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
               <button type="button" onClick={copyLink} className={ghostBtn}>
                 {copied ? <Check size={15} /> : <Link2 size={15} />} {copied ? 'Link copied' : 'Copy share link'}
               </button>
-              <p className="flex items-center gap-1.5 pt-1 text-[11.5px] text-[var(--s-muted)]">
+              <p className="flex items-center gap-1.5 pt-1 text-xs text-[var(--s-muted)]">
                 <LinkIcon size={12} /> {LINK_ACCESS[linkAccess].label}
               </p>
             </div>
@@ -346,9 +346,9 @@ export function TeamPanel({ open, onClose, shareUrl }) {
               <Avatar label={selfName} online />
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-semibold truncate">{selfName} <span className="font-normal text-[var(--s-muted)]">(you)</span></div>
-                <div className="text-[11.5px] text-[var(--s-muted)]">Online now</div>
+                <div className="text-xs text-[var(--s-muted)]">Online now</div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-[11px] font-semibold bg-[var(--s-active)] text-[var(--s-accent)]">
+              <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-xs font-semibold bg-[var(--s-active)] text-[var(--s-accent)]">
                 <Crown size={11} /> Owner
               </span>
             </li>
@@ -357,9 +357,9 @@ export function TeamPanel({ open, onClose, shareUrl }) {
                 <Avatar label={p.name} color={p.color} online />
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] font-semibold truncate">{p.name || 'Guest'}</div>
-                  <div className="text-[11.5px] text-[var(--s-muted)]">On this canvas now</div>
+                  <div className="text-xs text-[var(--s-muted)]">On this canvas now</div>
                 </div>
-                <span className="text-[11.5px] text-[var(--s-muted)]">Guest</span>
+                <span className="text-xs text-[var(--s-muted)]">Guest</span>
               </li>
             ))}
             {invites.map((i) => (
@@ -367,7 +367,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
                 <Avatar label={i.email} color="#64748b" />
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] font-semibold truncate">{i.email}</div>
-                  <div className="text-[11.5px] text-[var(--s-muted)]">Invited {i.invitedAt ? timeAgo(i.invitedAt) : ''}</div>
+                  <div className="text-xs text-[var(--s-muted)]">Invited {i.invitedAt ? timeAgo(i.invitedAt) : ''}</div>
                 </div>
                 <select value={i.role} onChange={(e) => changeRole(i.email, e.target.value)} aria-label={`Role for ${i.email}`} className={cx(field, 'h-8 text-[12px]')}>
                   {Object.entries(ROLES).map(([k, l]) => (
@@ -396,16 +396,16 @@ export function TeamPanel({ open, onClose, shareUrl }) {
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="text-[13px] font-semibold truncate">{p.title}</div>
-                  <div className="text-[11.5px] text-[var(--s-muted)] capitalize">
+                  <div className="text-xs text-[var(--s-muted)] capitalize">
                     {p.stage} · {p.pages} page{p.pages === 1 ? '' : 's'} · {p.frames} frame{p.frames === 1 ? '' : 's'} · {timeAgo(p.updatedAt)}
                   </div>
                 </div>
                 {current ? (
-                  <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-[11px] font-semibold bg-[var(--s-active)] text-[var(--s-accent)]">
+                  <span className="inline-flex items-center gap-1 px-2 h-6 rounded-full text-xs font-semibold bg-[var(--s-active)] text-[var(--s-accent)]">
                     <Circle size={7} fill="currentColor" /> Open now
                   </span>
                 ) : (
-                  <span className="text-[11.5px] text-[var(--s-faint)]">Last opened</span>
+                  <span className="text-xs text-[var(--s-faint)]">Last opened</span>
                 )}
               </li>
             );
@@ -438,7 +438,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
               <li key={e.id} className="relative pl-5">
                 <span className="absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full bg-[var(--s-accent)]" />
                 <div className="text-[13px]">{e.text}</div>
-                <div className="text-[11.5px] text-[var(--s-faint)]">{new Date(e.at).toLocaleString('en-US')} · {timeAgo(e.at)}</div>
+                <div className="text-xs text-[var(--s-faint)]">{new Date(e.at).toLocaleString('en-US')} · {timeAgo(e.at)}</div>
               </li>
             ))}
           </ol>
@@ -513,7 +513,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
         {/* Nav: a column on wide screens, a scrolling row on phones. */}
         <nav aria-label="Team sections" className="flex sm:flex-col gap-1 p-3 sm:w-[210px] shrink-0 border-b sm:border-b-0 sm:border-r border-[var(--s-border)] bg-[var(--s-panel)]">
           <div className="hidden sm:block px-2.5 pt-1 pb-3">
-            <div className="text-[10.5px] font-bold tracking-[0.14em] text-[var(--s-faint)]">TEAM</div>
+            <div className="text-xs font-bold tracking-[0.14em] text-[var(--s-faint)]">TEAM</div>
             <div className="flex items-center gap-1.5 mt-1 text-[14px] font-semibold truncate">
               {settings.name}
               <button type="button" title="Rename team" onClick={() => setTab('settings')} className="text-[var(--s-faint)] hover:text-[var(--s-text)]">
@@ -534,7 +534,7 @@ export function TeamPanel({ open, onClose, shareUrl }) {
                 )}
               >
                 <Icon size={16} /> {label}
-                {id === 'members' && <span className="ml-auto text-[11px] tabular-nums text-[var(--s-faint)]">{memberCount}</span>}
+                {id === 'members' && <span className="ml-auto text-xs tabular-nums text-[var(--s-faint)]">{memberCount}</span>}
               </button>
             ))}
           </div>

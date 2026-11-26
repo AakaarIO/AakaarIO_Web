@@ -23,7 +23,7 @@
   padding: 6px 16px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -34,11 +34,11 @@
   height: 6px;
   border-radius: 999px;
   background: var(--c-main, #ff6b00);
-  box-shadow: 0 0 10px rgba(255, 107, 0, 0.6);
+  box-shadow: none;
 }
 .title {
   margin: 0;
-  font-size: clamp(32px, calc(4 * var(--zvw)), 48px);
+  font-size: clamp(2rem, calc(4 * var(--zvw)), 3rem);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.035em;
@@ -53,7 +53,6 @@
   height: clamp(520px, calc(52 * var(--zvw)), 760px);
   overflow: hidden;
   background:
-    radial-gradient(70% 60% at 50% 45%, rgba(255, 107, 0, 0.06), transparent 70%),
     #0b0c0f;
 }
 .stage {
@@ -91,8 +90,7 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #0d0e11 0%, rgba(13, 14, 17, 0) 14%, rgba(13, 14, 17, 0) 84%, #0d0e11 100%),
-    radial-gradient(120% 90% at 50% 50%, transparent 62%, rgba(5, 6, 8, 0.55) 100%);
+    transparent;
 }
 
 @media (max-width: 960px) {
@@ -105,7 +103,7 @@
     padding-top: 56px;
   }
   .title {
-    font-size: clamp(28px, calc(8 * var(--zvw)), 36px);
+    font-size: clamp(1.75rem, calc(8 * var(--zvw)), 20.75rem);
   }
   .room {
     height: min(560px, calc(125 * var(--zvw)));

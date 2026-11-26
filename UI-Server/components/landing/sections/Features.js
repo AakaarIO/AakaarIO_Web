@@ -92,7 +92,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
       <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '26px 16px 64px' : '40px 20px 88px', position: 'relative', overflow: 'hidden' }}>
         <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 20 : 28 }}>
-            <p style={{ color: 'var(--c-main)', fontSize: 12, fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
+            <p style={{ color: 'var(--c-main)', fontSize: "0.75rem", fontWeight: 600, letterSpacing: '0', textTransform: 'uppercase', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
             <h3 style={{ fontSize: isMobile ? 'clamp(26px,calc(8 * var(--zvw)),36px)' : 'clamp(36px,calc(5 * var(--zvw)),48px)', fontWeight: 200, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
           </Reveal>
           <Reveal delay={0.1} style={{ display: 'flex', justifyContent: 'center', marginBottom: isMobile ? 28 : 36 }}>
@@ -134,7 +134,7 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
                       zIndex: 1,
                       padding: isMobile ? '10px 16px' : '12px 28px',
                       borderRadius: 999,
-                      fontSize: 14,
+                      fontSize: "0.875rem",
                       fontWeight: 400,
                       color: isActive ? '#fff' : 'rgba(255,255,255,0.5)',
                       background: 'transparent',
@@ -172,12 +172,12 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
               scroll internally instead. */}
           <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
             <Reveal delay={0.08} from="left">
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: 14, fontWeight: 400, marginBottom: 12, letterSpacing: '0em', textTransform: 'uppercase' }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: "0.875rem", fontWeight: 400, marginBottom: 12, letterSpacing: '0em', textTransform: 'uppercase' }}>
                 <span>✦</span><span>{FEATURES[activeFeature].tag}</span>
               </div>
               <h3 style={{ fontSize: isMobile ? 'clamp(36px,calc(8 * var(--zvw)),46px)' : 'clamp(44px,calc(4 * var(--zvw)),54px)', fontWeight: 400, color: '#fff', lineHeight: 1.02, marginBottom: 14, letterSpacing: '-0.01em' }}>{FEATURES[activeFeature].title} your business</h3>
-              <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: 15, lineHeight: 1.5, marginBottom: 24, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
-              <RippleBtn className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: 14, fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
+              <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: "0.9375rem", lineHeight: 1.5, marginBottom: 24, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
+              <RippleBtn className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: "0.875rem", fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
 
               {/* Kept on one row rather than wrapping — nowrap + whiteSpace:
                   nowrap on each label below. On very narrow phones the row
@@ -202,8 +202,8 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
                   <div key={b.label} style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 10, minWidth: 0, flex: '0 1 auto' }}>
                     <div className="feature-badge-icon" style={{ width: isMobile ? 28 : 34, height: isMobile ? 28 : 34, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'rgba(255,255,255,0.8)' }}>{b.icon}</div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: isMobile ? 11 : 12.5, color: '#fff', fontWeight: 500, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.label}</div>
-                      <div style={{ fontSize: isMobile ? 9.5 : 11, color: 'rgba(255,255,255,0.4)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.sub}</div>
+                      <div style={{ fontSize: isMobile ? 12 : 12.5, color: '#fff', fontWeight: 500, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.label}</div>
+                      <div style={{ fontSize: isMobile ? 12 : 12, color: 'rgba(255,255,255,0.4)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.sub}</div>
                     </div>
                   </div>
                 ))}

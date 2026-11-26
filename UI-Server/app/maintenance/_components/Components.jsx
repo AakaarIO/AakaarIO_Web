@@ -15,6 +15,7 @@ import s from '../maintenance.module.css';
 import { CATEGORY } from './ComponentRail';
 import { componentText, definitionText, explain } from './crewExplain';
 import { ActionButton, Empty, ErrorBox, Section, Skeleton, fmtInterval, fmtMs, useLoad } from './ui';
+import { confirmAction } from '@/components/kit/store';
 
 
 function CopyBtn({ text }) {
@@ -209,7 +210,7 @@ export function MonitoringComponentCard({ c, projectId, role, def, onChange, onE
             <ActionButton className={s.btnGhost} onError={onError} onClick={async () => { await mio.updateComponent(projectId, c.id, { enabled: !c.enabled }); onChange(); }}>
               {c.enabled ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Resume</>}
             </ActionButton>
-            <ActionButton className={s.iconDanger} title="Remove" aria-label={`Remove ${c.name}`} onError={onError} onClick={async () => { if (window.confirm(`Remove ${c.name}? Its results and stored credentials are deleted.`)) { await mio.removeComponent(projectId, c.id); onChange(); } }}>
+            <ActionButton className={s.iconDanger} title="Remove" aria-label={`Remove ${c.name}`} onError={onError} onClick={async () => { if (await confirmAction({ title: `Remove ${c.name}?`, text: 'Its results and stored credentials are deleted.', confirmLabel: 'Remove' })) { await mio.removeComponent(projectId, c.id); onChange(); } }}>
               <Trash2 size={13} />
             </ActionButton>
           </>

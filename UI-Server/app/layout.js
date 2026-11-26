@@ -2,6 +2,8 @@ import './globals.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
 import NavSkeleton from '@/components/common/NavSkeleton';
 import SessionGuard from '@/components/common/SessionGuard';
+import KeyboardAware from '@/components/common/KeyboardAware';
+import KitHost from '@/components/kit/KitHost';
 
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800' +
@@ -20,6 +22,10 @@ export const metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
+  // the layout viewport shrinks when the on-screen keyboard opens, so dvh
+  // layouts and fixed bars stay above it (Chrome/Android; iOS uses --keyboard-inset)
+  interactiveWidget: 'resizes-content',
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({ children }) {
@@ -47,7 +53,11 @@ export default function RootLayout({ children }) {
         <NavSkeleton />
         {/* a token the server no longer accepts → sign in again (not a stuck page) */}
         <SessionGuard />
+        {/* keeps the on-screen keyboard from covering inputs (sets --keyboard-inset) */}
+        <KeyboardAware />
         {children}
+        {/* confirm dialog, toasts, Ctrl/Cmd+K palette, first sign-in questions */}
+        <KitHost />
       </body>
     </html>
   );

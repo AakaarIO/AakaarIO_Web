@@ -14,6 +14,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Coins, Gauge, RefreshCw, Scale, Search, ShieldAlert, Tag } from 'lucide-react';
 import { adminCreditsApi, ACTION_LABEL, TYPE_LABEL } from '@/lib/credits';
+import { SkeletonList } from '@/components/kit/Skeleton';
+import { friendlyError } from '@/lib/friendlyError';
 
 const num = (n) => Number(n || 0).toLocaleString('en-IN');
 const key = (p) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -76,7 +78,7 @@ function useAction() {
       setNote({ ok: true, text: typeof okText === 'function' ? okText(out) : okText });
       return out;
     } catch (e) {
-      setNote({ ok: false, text: e.message });
+      setNote({ ok: false, text: friendlyError(e) });
       return null;
     } finally {
       setBusy(false);
@@ -303,7 +305,7 @@ export default function AdminCredits() {
       const [book, recon, metrics] = await Promise.all([adminCreditsApi.priceBooks(), adminCreditsApi.reconciliation(), adminCreditsApi.metrics(30)]);
       setState({ status: 'ready', book, recon, metrics });
     } catch (e) {
-      setState({ status: e.status === 403 ? 'forbidden' : e.status === 401 ? 'signed-out' : 'error', message: e.message });
+      setState({ status: e.status === 403 ? 'forbidden' : e.status === 401 ? 'signed-out' : 'error', message: friendlyError(e) });
     }
   }, []);
 
@@ -331,7 +333,7 @@ export default function AdminCredits() {
           </button>
         </header>
 
-        {state.status === 'loading' && <p className="text-sm text-gray-500">Loading…</p>}
+        {state.status === 'loading' && <SkeletonList rows={4} label="Loading credit accounts" />}
         {state.status === 'forbidden' && (
           <p className="flex items-center gap-2 rounded-xl border border-white/10 p-4 text-sm text-gray-300">
             <ShieldAlert size={16} className="text-orange-400" aria-hidden="true" /> This console is for credit operators only.

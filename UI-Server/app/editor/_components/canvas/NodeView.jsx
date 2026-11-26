@@ -79,7 +79,7 @@ export function ElementContent({ element, contentRef, editing = false, onEditDon
       {type === 'logo' && <div className="flex items-center justify-center w-full h-full text-xl font-bold tracking-tight pointer-events-none">{text('', true)}</div>}
       {type === 'input' && (
         <div className="flex flex-col justify-center w-full h-full px-4 pointer-events-none">
-          <span className="text-[9px] uppercase font-bold mb-1 tracking-widest opacity-50">Input Label</span>
+          <span className="text-xs uppercase font-bold mb-1 tracking-widest opacity-50">Input Label</span>
           {editing ? text('text-sm font-medium opacity-90', true) : <div className="text-sm font-medium truncate opacity-90">{content || 'Enter text here...'}</div>}
         </div>
       )}

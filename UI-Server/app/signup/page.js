@@ -25,6 +25,8 @@ import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
 import { useSingleFlight } from '@/lib/singleFlight';
+import FieldError from '@/components/kit/FieldError';
+import { friendlyError } from '@/lib/friendlyError';
 
 // Same Google mark as the login page.
 function GoogleG() {
@@ -67,6 +69,9 @@ export default function SignUpPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [invalidFields, setInvalidFields] = useState([]);
+  // inline messages: a field speaks up once it's been left or the form submitted
+  const [shown, setShown] = useState({});
+  const reveal = (field) => setShown((cur) => (cur[field] ? cur : { ...cur, [field]: true }));
   const [formData, setFormData] = useState({ fullName: '', email: '', password: '', confirmPassword: '' });
   // The plan picked while signing up. Start is free; a paid plan goes on to
   // checkout after the account exists, and is only active once paid for.
@@ -218,12 +223,8 @@ export default function SignUpPage() {
 
     if (newInvalidFields.length > 0) {
       setInvalidFields(newInvalidFields);
-      // say what is wrong, not only which field
-      if (newInvalidFields.includes('fullName')) setError('Please enter your name.');
-      else if (newInvalidFields.includes('email')) setError('Please enter a valid email address.');
-      else if (newInvalidFields.includes('password')) setError('Your password needs 8+ characters with upper and lower case, a number and a symbol, and no spaces.');
-      else if (newInvalidFields.includes('confirmPassword')) setError('The two passwords don’t match.');
-      else setError('Please accept the Terms of Service and Privacy Policy.');
+      // say what is wrong under each field, in plain words
+      setShown(Object.fromEntries([...FIELDS, 'agreeToTerms'].map((f) => [f, true])));
       const first = FIELDS.find((f) => newInvalidFields.includes(f));
       if (first) inputs[first].current?.focus();
       return;
@@ -248,7 +249,8 @@ export default function SignUpPage() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || errorData.detail?.message || `Signup failed: ${response.statusText}`);
+        if (response.status === 409) throw new Error('An account with that email already exists. Sign in instead, or use another email.');
+        throw Object.assign(new Error('signup failed'), { status: response.status, body: { message: errorData.message || errorData.detail?.message } });
       }
 
       const data = await response.json();
@@ -265,14 +267,29 @@ export default function SignUpPage() {
       // Start: on to Build. A paid plan: its checkout (or the sales form) on Pricing.
       router.push(planId && planId !== 'start' ? `/pricing?select=${encodeURIComponent(planId)}` : takeNext('/prompt-entry'));
     } catch (error) {
-      setError(/fetch/i.test(error.message) ? 'We couldn’t reach the server. Check your connection and try again.' : error.message || 'An unexpected error occurred. Please try again.');
+      setError(friendlyError(error, 'We couldn’t create your account. Please try again.'));
       stage.current?.react('error');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const bad = (f) => (invalidFields.includes(f) ? 'true' : undefined);
+  const fieldMsg = (f) => {
+    const v = formData[f];
+    if (f === 'fullName') return v.trim() ? null : 'Please enter your name.';
+    if (f === 'email') return !v.trim() ? 'Please enter your email address.' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : 'That doesn’t look like an email address. Check for a missing @ or dot.';
+    if (f === 'password') {
+      if (!v) return 'Please choose a password.';
+      if (/\s/.test(v)) return 'Passwords can’t contain spaces.';
+      const missing = [v.length < 8 && '8+ characters', !/[a-z]/.test(v) && 'a lower-case letter', !/[A-Z]/.test(v) && 'an upper-case letter', !/\d/.test(v) && 'a number', !/[^A-Za-z\d\s]/.test(v) && 'a symbol'].filter(Boolean);
+      return missing.length ? `Add ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : null;
+    }
+    if (f === 'confirmPassword') return !v ? 'Please type your password again.' : v === formData.password ? null : 'The two passwords don’t match yet.';
+    if (f === 'agreeToTerms') return agreeToTerms ? null : 'Please accept the Terms of Service and Privacy Policy to continue.';
+    return null;
+  };
+  const shownMsg = (f) => (shown[f] ? fieldMsg(f) : null);
+  const bad = (f) => (shownMsg(f) || invalidFields.includes(f) ? 'true' : undefined);
 
   /* ----------------------------- Render ----------------------------- */
   return (
@@ -328,10 +345,12 @@ export default function SignUpPage() {
                   value={formData.fullName}
                   onChange={(e) => handleInputChange('fullName', e.target.value)}
                   onFocus={() => focusField('fullName')}
-                  onBlur={blurField}
-                  aria-invalid={invalidFields.includes('fullName') || undefined}
+                  onBlur={() => { blurField(); reveal('fullName'); }}
+                  aria-invalid={bad('fullName') ? true : undefined}
+                  aria-describedby={shownMsg('fullName') ? 'signup-fullName-error' : undefined}
                 />
               </div>
+              <FieldError id="signup-fullName-error" message={shownMsg('fullName')} />
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-email">
                 Email
@@ -347,10 +366,12 @@ export default function SignUpPage() {
                   value={formData.email}
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   onFocus={() => focusField('email')}
-                  onBlur={blurField}
-                  aria-invalid={invalidFields.includes('email') || undefined}
+                  onBlur={() => { blurField(); reveal('email'); }}
+                  aria-invalid={bad('email') ? true : undefined}
+                  aria-describedby={shownMsg('email') ? 'signup-email-error' : undefined}
                 />
               </div>
+              <FieldError id="signup-email-error" message={shownMsg('email')} />
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-password">
                 Password
@@ -366,14 +387,15 @@ export default function SignUpPage() {
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
                   onFocus={() => focusField('password')}
-                  onBlur={blurField}
-                  aria-invalid={invalidFields.includes('password') || undefined}
-                  aria-describedby="signup-password-hint"
+                  onBlur={() => { blurField(); reveal('password'); }}
+                  aria-invalid={bad('password') ? true : undefined}
+                  aria-describedby={shownMsg('password') ? 'signup-password-error signup-password-hint' : 'signup-password-hint'}
                 />
                 <button type="button" className={styles.eye} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              <FieldError id="signup-password-error" message={shownMsg('password')} />
               {formData.password && (
                 <div className={styles.strength} aria-live="polite">
                   <div className={styles.strengthBars} aria-hidden="true">
@@ -402,13 +424,15 @@ export default function SignUpPage() {
                   value={formData.confirmPassword}
                   onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
                   onFocus={() => focusField('confirmPassword')}
-                  onBlur={blurField}
-                  aria-invalid={invalidFields.includes('confirmPassword') || undefined}
+                  onBlur={() => { blurField(); reveal('confirmPassword'); }}
+                  aria-invalid={bad('confirmPassword') ? true : undefined}
+                  aria-describedby={shownMsg('confirmPassword') ? 'signup-confirmPassword-error' : undefined}
                 />
                 <button type="button" className={styles.eye} onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}>
                   {showConfirmPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                 </button>
               </div>
+              <FieldError id="signup-confirmPassword-error" message={shownMsg('confirmPassword')} />
 
               {plans.length > 1 && (
                 <>
@@ -440,10 +464,11 @@ export default function SignUpPage() {
                     setAgreeToTerms(e.target.checked);
                     if (invalidFields.includes('agreeToTerms')) setInvalidFields(invalidFields.filter((f) => f !== 'agreeToTerms'));
                   }}
-                  aria-invalid={invalidFields.includes('agreeToTerms') || undefined}
+                  aria-invalid={bad('agreeToTerms') ? true : undefined}
                 />
                 <span>I agree to the Terms of Service and Privacy Policy.</span>
               </label>
+              <FieldError id="signup-terms-error" message={shownMsg('agreeToTerms')} />
 
               {error && (
                 <p className={styles.error} role="alert">

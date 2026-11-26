@@ -54,7 +54,7 @@ const SidebarItem = ({ icon: Icon, label, isActive, onClick, hasBadge }) => (
     }`}>
       <Icon size={16} />
     </div>
-    <span className={`text-[11px] tracking-wide transition-colors ${
+    <span className={`text-xs tracking-wide transition-colors ${
       isActive ? 'font-bold' : 'font-semibold'
     }`}>{label}</span>
     {hasBadge && !isActive && (
@@ -100,7 +100,7 @@ const StatCard = ({ title, value, subtitle, icon: Icon, trend, trendValue, color
           <Icon size={18} />
         </div>
         {trend && (
-          <div className={`flex items-center space-x-1 px-2 py-0.5 rounded-md bg-${trend === 'up' ? 'green' : 'red'}-500/10 text-[9px] font-bold ${trend === 'up' ? 'text-green-400' : 'text-red-400'}`}>
+          <div className={`flex items-center space-x-1 px-2 py-0.5 rounded-md bg-${trend === 'up' ? 'green' : 'red'}-500/10 text-xs font-bold ${trend === 'up' ? 'text-green-400' : 'text-red-400'}`}>
             {trend === 'up' ? <ArrowUpRight size={10} /> : <ArrowDownRight size={10} />}
             <span>{trendValue}</span>
           </div>
@@ -108,8 +108,8 @@ const StatCard = ({ title, value, subtitle, icon: Icon, trend, trendValue, color
       </div>
       <div>
         <h3 className="text-2xl font-bold tracking-tight text-white mb-0.5">{value}</h3>
-        <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider">{title}</p>
-        {subtitle && <p className="text-[9px] text-gray-600 mt-2 font-medium">{subtitle}</p>}
+        <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">{title}</p>
+        {subtitle && <p className="text-xs text-gray-600 mt-2 font-medium">{subtitle}</p>}
       </div>
       <div className={`absolute -right-4 -bottom-4 w-24 h-24 rounded-full blur-2xl transition-all duration-500 ${theme.glow}`} />
     </div>
@@ -151,7 +151,7 @@ const OverviewView = () => (
           <h3 className="text-lg font-bold tracking-tight text-white">Server Uptime</h3>
           <div className="flex items-center space-x-2">
             <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-            <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Cluster A</span>
+            <span className="text-xs text-gray-500 font-bold uppercase tracking-wider">Cluster A</span>
           </div>
         </div>
         <div className="relative h-64">
@@ -177,7 +177,7 @@ const OverviewView = () => (
               strokeLinecap="round"
             />
           </svg>
-          <div className="absolute inset-x-0 bottom-0 flex justify-between text-[10px] text-gray-600 font-bold uppercase pt-4 border-t border-white/5">
+          <div className="absolute inset-x-0 bottom-0 flex justify-between text-xs text-gray-600 font-bold uppercase pt-4 border-t border-white/5">
             <span>00:00</span>
             <span>04:00</span>
             <span>08:00</span>
@@ -222,7 +222,7 @@ const OverviewView = () => (
         <button className="text-xs font-bold text-blue-400 hover:underline underline-offset-4">View All</button>
       </div>
       <table className="w-full text-xs text-left">
-        <thead className="bg-white/[0.02] text-gray-500 uppercase tracking-widest text-[10px] font-bold">
+        <thead className="bg-white/[0.02] text-gray-500 uppercase tracking-widest text-xs font-bold">
           <tr>
             <th className="px-8 py-5">Member</th>
             <th className="px-8 py-5">Role</th>
@@ -242,17 +242,17 @@ const OverviewView = () => (
                   <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${member.img}`} alt={member.name} className="w-10 h-10 rounded-full border bg-white/5 border-white/10" />
                   <div>
                     <p className="text-sm font-bold text-white">{member.name}</p>
-                    <p className="text-gray-500 text-[11px]">{member.email}</p>
+                    <p className="text-gray-500 text-xs">{member.email}</p>
                   </div>
                 </div>
               </td>
               <td className="px-8 py-5">
-                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-[10px] font-bold uppercase tracking-wider">{member.role}</span>
+                <span className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs font-bold uppercase tracking-wider">{member.role}</span>
               </td>
               <td className="px-8 py-5">
                 <div className="flex items-center space-x-2">
                   <div className={`w-1.5 h-1.5 rounded-full ${member.status === 'Online' ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : 'bg-gray-600'}`} />
-                  <span className={`font-bold text-[11px] ${member.status === 'Online' ? 'text-white' : 'text-gray-500'}`}>{member.status}</span>
+                  <span className={`font-bold text-xs ${member.status === 'Online' ? 'text-white' : 'text-gray-500'}`}>{member.status}</span>
                 </div>
               </td>
               <td className="px-8 py-5 font-medium text-gray-400">{member.activity}</td>
@@ -280,13 +280,13 @@ const AlertCard = ({ title, id, status, confidence, color }) => (
           <p className="text-xs text-gray-500">IP: {id}</p>
         </div>
       </div>
-      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-${color}-500/10 text-${color}-400 border border-${color}-500/20`}>
+      <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-${color}-500/10 text-${color}-400 border border-${color}-500/20`}>
         {status}
       </span>
     </div>
     
     <div className="space-y-3">
-      <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+      <div className="flex justify-between text-xs text-gray-400 mb-1">
         <span>AI Confidence Score</span>
         <span className="font-medium text-white">{confidence}%</span>
       </div>
@@ -331,12 +331,12 @@ const AnomaliesView = () => (
             </p>
             <div className="flex items-center space-x-8">
               <div>
-                <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Latency</p>
+                <p className="text-xs text-gray-500 uppercase tracking-widest mb-1">Latency</p>
                 <p className="font-bold text-white">24ms</p>
               </div>
               <div className="w-px h-8 bg-white/10" />
               <div>
-                <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Traffic</p>
+                <p className="text-xs text-gray-500 uppercase tracking-widest mb-1">Traffic</p>
                 <p className="font-bold text-white">1.2 GB/s</p>
               </div>
             </div>
@@ -349,7 +349,7 @@ const AnomaliesView = () => (
                   <div className="absolute w-8 h-8 rounded-full animate-ping bg-blue-500/20" />
                   <Activity className="text-blue-500" size={24} />
                 </div>
-                <p className="text-[10px] font-bold text-blue-400 uppercase tracking-[0.3em] animate-pulse">Scanning...</p>
+                <p className="text-xs font-bold text-blue-400 uppercase tracking-[0.3em] animate-pulse">Scanning...</p>
               </div>
             </div>
           </div>
@@ -401,7 +401,7 @@ const AnomaliesView = () => (
               <div>
                 <h4 className="text-sm font-bold text-white transition-colors group-hover:text-blue-400">{item.title}</h4>
                 <p className="mt-1 text-xs text-gray-500">{item.desc}</p>
-                <p className="text-[10px] text-gray-600 mt-2 font-medium">{item.time}</p>
+                <p className="text-xs text-gray-600 mt-2 font-medium">{item.time}</p>
               </div>
             </div>
           ))}
@@ -423,11 +423,11 @@ const InfrastructureView = () => (
         <p className="text-xs font-medium text-gray-500">Status of US-East-1 region clusters.</p>
       </div>
       <div className="flex space-x-3">
-        <button className="bg-[#1a1625] border border-white/5 hover:bg-white/10 text-white px-4 py-2 rounded-xl text-[10px] font-bold transition-all flex items-center space-x-2">
+        <button className="bg-[#1a1625] border border-white/5 hover:bg-white/10 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2">
           <Download size={12} />
           <span>Export Report</span>
         </button>
-        <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-[10px] font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(37,99,235,0.3)]">
+        <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-[0_0_15px_rgba(37,99,235,0.3)]">
           <Plus size={12} />
           <span>Add Server</span>
         </button>
@@ -449,7 +449,7 @@ const InfrastructureView = () => (
         <div className="flex justify-between items-center mb-10">
           <div>
             <h3 className="mb-1 text-lg font-bold tracking-tight text-white">Bandwidth (In/Out)</h3>
-            <p className="text-[10px] text-gray-500 font-medium flex items-center">
+            <p className="text-xs text-gray-500 font-medium flex items-center">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mr-2 animate-pulse" />
               Real-time analysis • Live
             </p>
@@ -457,11 +457,11 @@ const InfrastructureView = () => (
           <div className="flex items-center space-x-6">
             <div className="flex items-center space-x-2">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-              <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Inbound</span>
+              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Inbound</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
-              <span className="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Outbound</span>
+              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Outbound</span>
             </div>
           </div>
         </div>
@@ -521,7 +521,7 @@ const InfrastructureView = () => (
               />
             </svg>
 
-            <div className="absolute -bottom-8 left-0 right-0 flex justify-between text-[9px] font-bold text-gray-600 uppercase tracking-tighter">
+            <div className="absolute -bottom-8 left-0 right-0 flex justify-between text-xs font-bold text-gray-600 uppercase tracking-tighter">
               <span>10:00 AM</span>
               <span>10:30 AM</span>
               <span>11:00 AM</span>
@@ -534,10 +534,10 @@ const InfrastructureView = () => (
           <div className="flex justify-between items-center mb-8">
           <div>
             <h3 className="mb-1 text-lg font-bold tracking-tight text-white">Usage Distribution</h3>
-            <p className="text-[10px] text-gray-500 font-medium">Resource allocation per node</p>
+            <p className="text-xs text-gray-500 font-medium">Resource allocation per node</p>
           </div>
           <div className="flex items-center space-x-3">
-            <div className="px-2 py-1 rounded bg-white/5 text-[9px] text-gray-500 font-bold uppercase border border-white/5">v2.4</div>
+            <div className="px-2 py-1 rounded bg-white/5 text-xs text-gray-500 font-bold uppercase border border-white/5">v2.4</div>
             <button className="text-gray-500 transition-colors hover:text-white">
               <MoreVertical size={16} />
             </button>
@@ -586,7 +586,7 @@ const InfrastructureView = () => (
               ].map((node) => (
                 <div key={node.label} className="flex items-center space-x-2 cursor-default group/node">
                   <div className={`w-1.5 h-1.5 rounded-full bg-${node.color === 'blue' ? 'blue-500' : 'cyan-500'} group-hover/node:scale-125 transition-transform`} />
-                  <span className="text-[10px] font-bold text-gray-500 group-hover/node:text-gray-300 transition-colors uppercase tracking-tighter">{node.label}</span>
+                  <span className="text-xs font-bold text-gray-500 group-hover/node:text-gray-300 transition-colors uppercase tracking-tighter">{node.label}</span>
                 </div>
               ))}
             </div>
@@ -599,9 +599,9 @@ const InfrastructureView = () => (
         <div className="flex justify-between items-center mb-8">
           <div>
             <h3 className="text-lg font-bold tracking-tight text-white">Traffic Origins</h3>
-            <p className="text-[10px] text-gray-500 mt-0.5">Live connection map</p>
+            <p className="text-xs text-gray-500 mt-0.5">Live connection map</p>
           </div>
-          <span className="px-2 py-0.5 rounded bg-white/5 text-[9px] text-gray-400 font-bold uppercase tracking-wider">Global</span>
+          <span className="px-2 py-0.5 rounded bg-white/5 text-xs text-gray-400 font-bold uppercase tracking-wider">Global</span>
         </div>
         
         <div className="flex overflow-hidden relative flex-1 min-h-[400px] justify-center items-center mb-8 rounded-2xl border bg-black/20 border-white/5">
@@ -630,7 +630,7 @@ const InfrastructureView = () => (
           <div className="absolute right-6 bottom-6 left-6">
             <div className="bg-[#1a1625]/90 backdrop-blur-md border border-white/10 rounded-xl p-4 shadow-2xl">
               <div className="flex justify-between items-center mb-3">
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Active Sessions</span>
+                <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Active Sessions</span>
                 <span className="text-xs font-bold text-white">42,900</span>
               </div>
               <div className="w-full bg-white/5 rounded-full h-1.5 overflow-hidden">
@@ -653,9 +653,9 @@ const InfrastructureView = () => (
             <div key={r.region} className="flex justify-between items-center cursor-default group/item">
               <div className="flex items-center space-x-3">
                 <div className={`w-1.5 h-1.5 rounded-full bg-${r.color === 'blue' ? 'blue-500' : 'cyan-500'} shadow-[0_0_8px_rgba(37,99,235,0.4)] transition-all group-hover/item:scale-125`} />
-                <span className="text-[11px] text-gray-400 font-medium group-hover/item:text-gray-300 transition-colors">{r.region}</span>
+                <span className="text-xs text-gray-400 font-medium group-hover/item:text-gray-300 transition-colors">{r.region}</span>
               </div>
-              <span className="text-[11px] font-bold text-white group-hover/item:text-blue-400 transition-colors">{r.val}%</span>
+              <span className="text-xs font-bold text-white group-hover/item:text-blue-400 transition-colors">{r.val}%</span>
             </div>
           ))}
         </div>
@@ -666,13 +666,13 @@ const InfrastructureView = () => (
     <div className="bg-[#1a1625] border border-white/5 rounded-2xl overflow-hidden">
       <div className="flex justify-between items-center p-6 border-b border-white/5">
         <h3 className="text-lg font-bold tracking-tight text-white">Infrastructure Status</h3>
-        <button className="bg-white/5 hover:bg-white/10 text-white px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center space-x-2 border border-white/5">
+        <button className="bg-white/5 hover:bg-white/10 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-2 border border-white/5">
           <Filter size={12} />
           <span>All Status</span>
         </button>
       </div>
       <table className="w-full text-xs text-left">
-        <thead className="bg-white/[0.02] text-gray-500 uppercase tracking-widest text-[9px] font-bold">
+        <thead className="bg-white/[0.02] text-gray-500 uppercase tracking-widest text-xs font-bold">
           <tr>
             <th className="px-6 py-4">Node Name</th>
             <th className="px-6 py-4">IP Address</th>
@@ -690,13 +690,13 @@ const InfrastructureView = () => (
               <td className="px-6 py-4">
                 <span className="font-medium text-gray-400">{node.name}</span>
               </td>
-              <td className="px-6 py-4 text-gray-500 font-mono text-[10px]">{node.ip}</td>
+              <td className="px-6 py-4 text-gray-500 font-mono text-xs">{node.ip}</td>
               <td className="px-6 py-4">
                 <div className="flex items-center space-x-3 w-40">
                   <div className="overflow-hidden flex-1 h-1 rounded-full bg-white/5">
                     <div className="h-full bg-green-500" style={{ width: `${node.load}%` }} />
                   </div>
-                  <span className="text-[10px] font-bold text-gray-500">{node.load}%</span>
+                  <span className="text-xs font-bold text-gray-500">{node.load}%</span>
                 </div>
               </td>
               <td className="px-6 py-4 font-medium text-gray-500">{node.uptime}</td>
@@ -748,7 +748,7 @@ const DatabaseView = () => (
           <span className="absolute text-xs font-bold text-white">75%</span>
         </div>
         <div>
-          <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider mb-1">Storage Usage</p>
+          <p className="text-gray-500 text-xs uppercase font-bold tracking-wider mb-1">Storage Usage</p>
           <h3 className="text-xl font-bold text-white">230 <span className="text-sm text-gray-600">/ 500 GB</span></h3>
         </div>
       </div>
@@ -756,11 +756,11 @@ const DatabaseView = () => (
       <StatCard title="Active Connections" value="42" icon={User} subtitle="Live at 12:45 PM" />
       <div className="bg-[#1a1625] border border-white/5 rounded-2xl p-6">
         <div className="flex justify-between items-start mb-4">
-          <p className="text-gray-500 text-[10px] uppercase font-bold tracking-wider">System Status</p>
+          <p className="text-gray-500 text-xs uppercase font-bold tracking-wider">System Status</p>
           <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]" />
         </div>
         <h3 className="mb-1 text-xl font-bold text-white">Operational</h3>
-        <p className="text-[10px] text-gray-500">Uptime: 99.99% (30 days)</p>
+        <p className="text-xs text-gray-500">Uptime: 99.99% (30 days)</p>
         <div className="flex mt-4 space-x-1">
           {[1,1,1,1,1,0.5].map((s, i) => (
             <div key={i} className={`flex-1 h-3 rounded-sm ${s === 1 ? 'bg-green-500/40' : 'bg-orange-500/40'}`} />
@@ -774,27 +774,27 @@ const DatabaseView = () => (
         <div className="flex items-center space-x-3">
           <UserPlus size={20} className="text-blue-400" />
           <h3 className="text-lg font-bold text-white">Member Management</h3>
-          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-[10px] font-bold">142</span>
+          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-xs font-bold">142</span>
         </div>
         <div className="flex items-center space-x-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 text-gray-500 -translate-y-1/2" size={14} />
-            <input type="text" placeholder="Search members..." className="bg-white/5 border border-white/10 rounded-lg py-1.5 pl-9 pr-3 text-[10px] focus:outline-none focus:ring-1 focus:ring-blue-500" />
+            <input type="text" placeholder="Search members..." className="bg-white/5 border border-white/10 rounded-lg py-1.5 pl-9 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" />
           </div>
-          <select className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-[10px] font-bold focus:outline-none">
+          <select className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs font-bold focus:outline-none">
             <option>All Roles</option>
             <option>Owner</option>
             <option>Editor</option>
             <option>Viewer</option>
           </select>
-          <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center space-x-2">
+          <button className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center space-x-2">
             <Plus size={14} />
             <span>Add Member</span>
           </button>
         </div>
       </div>
       <table className="w-full text-xs text-left">
-        <thead className="bg-white/5 text-gray-500 uppercase tracking-widest text-[10px] font-bold">
+        <thead className="bg-white/5 text-gray-500 uppercase tracking-widest text-xs font-bold">
           <tr>
             <th className="px-6 py-4">Member</th>
             <th className="px-6 py-4">Role</th>
@@ -816,7 +816,7 @@ const DatabaseView = () => (
                   <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user.img}`} alt={user.name} className="w-8 h-8 rounded-full bg-white/5" />
                   <div>
                     <p className="font-medium text-white">{user.name}</p>
-                    <p className="text-gray-500 text-[10px]">{user.email}</p>
+                    <p className="text-gray-500 text-xs">{user.email}</p>
                   </div>
                 </div>
               </td>
@@ -826,7 +826,7 @@ const DatabaseView = () => (
               <td className="px-6 py-4">
                 <div className="flex space-x-1">
                   {user.perms.map(p => (
-                    <span key={p} className="w-5 h-5 flex items-center justify-center rounded bg-white/5 text-gray-500 font-bold text-[9px] border border-white/5">{p}</span>
+                    <span key={p} className="w-5 h-5 flex items-center justify-center rounded bg-white/5 text-gray-500 font-bold text-xs border border-white/5">{p}</span>
                   ))}
                 </div>
               </td>
@@ -889,7 +889,7 @@ const SecurityView = () => (
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs min-w-[800px]">
-          <thead className="text-gray-500 uppercase tracking-widest text-[10px] font-bold">
+          <thead className="text-gray-500 uppercase tracking-widest text-xs font-bold">
             <tr>
               <th className="px-6 py-4 border-b border-white/5">Timestamp</th>
               <th className="px-6 py-4 border-b border-white/5">Severity</th>
@@ -910,25 +910,25 @@ const SecurityView = () => (
               <tr key={i} className="hover:bg-white/[0.02] transition-colors group relative">
                 <td className="px-6 py-6 font-medium text-gray-400">{log.time}</td>
                 <td className="px-6 py-6">
-                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-${log.color}-500/10 text-${log.color}-400 border border-${log.color}-500/20`}>
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-${log.color}-500/10 text-${log.color}-400 border border-${log.color}-500/20`}>
                     {log.severity}
                   </span>
                 </td>
                 <td className="px-6 py-6">
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-[10px] font-bold text-gray-400">
+                    <div className="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-xs font-bold text-gray-400">
                       {log.user.split(' ').map(n => n[0]).join('')}
                     </div>
                     <div>
                       <p className="font-medium text-white">{log.user}</p>
-                      <p className="text-gray-600 text-[9px] uppercase font-bold tracking-tighter">{log.role}</p>
+                      <p className="text-gray-600 text-xs uppercase font-bold tracking-tighter">{log.role}</p>
                     </div>
                   </div>
                 </td>
                 <td className="px-6 py-6">
                   <div>
                     <p className="font-medium text-white">{log.action}</p>
-                    <p className="text-gray-600 text-[10px] mt-1 line-clamp-1">{log.desc}</p>
+                    <p className="text-gray-600 text-xs mt-1 line-clamp-1">{log.desc}</p>
                   </div>
                 </td>
                 <td className="px-6 py-6 font-mono text-gray-400">{log.ip}</td>
@@ -974,7 +974,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="mb-4">
-          <p className="text-[9px] font-bold text-gray-600 uppercase tracking-[0.2em] px-3 mb-4">Dashboard</p>
+          <p className="text-xs font-bold text-gray-600 uppercase tracking-[0.2em] px-3 mb-4">Dashboard</p>
           <nav className="space-y-1">
             <SidebarItem icon={LayoutDashboard} label="Traffic Overview" isActive={activeTab === 'infra'} onClick={() => setActiveTab('infra')} />
             <SidebarItem icon={Server} label="Servers" isActive={activeTab === 'dashboard'} onClick={() => setActiveTab('dashboard')} />
@@ -984,7 +984,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="mb-4">
-          <p className="text-[9px] font-bold text-gray-600 uppercase tracking-[0.2em] px-3 mb-4">System</p>
+          <p className="text-xs font-bold text-gray-600 uppercase tracking-[0.2em] px-3 mb-4">System</p>
           <nav className="space-y-1">
             <SidebarItem icon={ShieldCheck} label="Security" isActive={activeTab === 'security'} onClick={() => setActiveTab('security')} />
             <SidebarItem icon={Settings} label="Settings" isActive={activeTab === 'settings'} onClick={() => setActiveTab('settings')} />
@@ -997,12 +997,12 @@ export default function AdminDashboard() {
               <div className="p-2 text-blue-400 rounded-lg transition-all duration-300 bg-blue-500/20 group-hover:bg-blue-500 group-hover:text-white">
                 <MessageSquare size={16} />
               </div>
-              <p className="text-[11px] font-bold text-white uppercase tracking-wider">Feedback</p>
+              <p className="text-xs font-bold text-white uppercase tracking-wider">Feedback</p>
             </div>
-            <p className="text-[10px] text-gray-500 leading-relaxed mb-3">Help us improve the dashboard with your suggestions.</p>
+            <p className="text-xs text-gray-500 leading-relaxed mb-3">Help us improve the dashboard with your suggestions.</p>
             <button 
               onClick={() => window.dispatchEvent(new CustomEvent('open-feedback'))}
-              className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-bold rounded-lg transition-all shadow-[0_0_10px_rgba(37,99,235,0.2)]"
+              className="w-full py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition-all shadow-[0_0_10px_rgba(37,99,235,0.2)]"
             >
               Send Feedback
             </button>
@@ -1067,14 +1067,14 @@ export default function AdminDashboard() {
                           </div>
                           <div>
                             <p className="text-sm font-bold text-white">Alex Morgan</p>
-                            <p className="text-[10px] text-gray-500">alex@inframanager.io</p>
+                            <p className="text-xs text-gray-500">alex@inframanager.io</p>
                           </div>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <span className="px-2 py-0.5 rounded text-[8px] font-bold uppercase tracking-widest bg-blue-500 text-white shadow-[0_0_10px_rgba(37,99,235,0.4)]">Admin</span>
+                          <span className="px-2 py-0.5 rounded text-xs font-bold uppercase tracking-widest bg-blue-500 text-white shadow-[0_0_10px_rgba(37,99,235,0.4)]">Admin</span>
                           <div className="flex items-center space-x-1">
                             <div className="w-1 h-1 bg-green-500 rounded-full" />
-                            <span className="text-[9px] text-gray-500 font-bold uppercase tracking-tighter">Online</span>
+                            <span className="text-xs text-gray-500 font-bold uppercase tracking-tighter">Online</span>
                           </div>
                         </div>
                       </div>
@@ -1088,7 +1088,7 @@ export default function AdminDashboard() {
                         ].map((item, i) => (
                           <button key={i} className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-gray-400 hover:text-white hover:bg-white/5 transition-all group">
                             <item.icon size={16} className="text-gray-500 transition-colors group-hover:text-blue-400" />
-                            <span className="text-[11px] font-semibold flex-1 text-left">{item.label}</span>
+                            <span className="text-xs font-semibold flex-1 text-left">{item.label}</span>
                             {item.badge && <div className="w-1.5 h-1.5 rounded-full bg-cyan-500" />}
                           </button>
                         ))}
@@ -1097,7 +1097,7 @@ export default function AdminDashboard() {
                       <div className="p-2 border-t border-white/5 bg-white/[0.01]">
                         <button className="w-full flex items-center space-x-3 px-3 py-2.5 rounded-xl text-red-400 hover:bg-red-500/10 transition-all group">
                           <LogOut size={16} />
-                          <span className="text-[11px] font-bold">Sign out</span>
+                          <span className="text-xs font-bold">Sign out</span>
                         </button>
                       </div>
                     </motion.div>

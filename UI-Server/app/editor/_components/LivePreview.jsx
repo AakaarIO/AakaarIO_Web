@@ -216,7 +216,7 @@ export const LivePreview = ({ onClose, elements }) => {
                 <div className={`flex absolute right-0 left-0 gap-4 items-center px-4 h-10 border-b backdrop-blur-md bg-gray-900/80 border-white/10 z-[6000] ${
                   activeGroup === 'laptop' ? 'top-[12px] left-[12px] right-[12px]' : 'top-0'
                 }`}>
-                   <div className="flex-1 bg-black/40 rounded-lg h-6 flex items-center px-3 text-[10px] text-gray-500 font-mono">
+                   <div className="flex-1 bg-black/40 rounded-lg h-6 flex items-center px-3 text-xs text-gray-500 font-mono">
                       https://preview.aicanvas.io/design-01
                    </div>
                    <ExternalLink size={12} className="text-gray-600" />

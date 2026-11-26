@@ -15,13 +15,15 @@ import s from '../maintenance.module.css';
 import { RepairCard } from './FixCenter';
 import { explain } from './crewExplain';
 import { ActionButton, Empty, ErrorBox, Section, SevPill, Skeleton, StatusPill, useLoad } from './ui';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 export function IncidentList({ projectId, onOpen }) {
   const [status, setStatus] = useState('open');
   const [severity, setSeverity] = useState('');
   const [q, setQ] = useState('');
+  const dq = useDebouncedValue(q, 200);
   const { data, error, loading, reload } = useLoad(() => mio.incidents(projectId, { status: status || undefined, severity: severity || undefined }), [projectId, status, severity], { poll: 20000 });
-  const rows = useMemo(() => (data?.incidents || []).filter((i) => !q || `${i.title} ${i.affected} ${i.category}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
+  const rows = useMemo(() => (data?.incidents || []).filter((i) => !dq || `${i.title} ${i.affected} ${i.category}`.toLowerCase().includes(dq.toLowerCase())), [data, dq]);
   return (
     <div className={s.stack}>
       <div className={s.filters}>

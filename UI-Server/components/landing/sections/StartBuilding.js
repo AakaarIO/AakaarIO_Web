@@ -77,7 +77,7 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
       {/* ── Copy ───────────────────────────────────────────────────── */}
       <div style={{ position: "relative", zIndex: 2, maxWidth: 720, margin: "0 auto", padding: isMobile ? "64px 16px 0" : "96px 24px 0", textAlign: "center" }}>
         <Reveal>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "9px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)", fontSize: 13, color: "rgba(255,255,255,0.85)", marginBottom: isMobile ? 26 : 32 }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "9px 20px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)", fontSize: "0.8125rem", color: "rgba(255,255,255,0.85)", marginBottom: isMobile ? 26 : 32 }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5l8.5 6 8.5-6" /></svg>
             Still not answered? We read every email.
           </div>
@@ -95,11 +95,11 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
         </Reveal>
         <Reveal delay={0.3}>
           <div style={{ display: "flex", justifyContent: "center", gap: 14, flexWrap: "wrap" }}>
-            <button type="button" onClick={onEarlyAccess} className="sb-primary" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 999, border: "none", cursor: "pointer", color: "#fff", fontSize: 14, fontWeight: 600, fontFamily: UI, background: "linear-gradient(180deg, var(--c-soft), var(--c-deep))", boxShadow: `0 12px 30px -8px ${tint(0.7)}, inset 0 1px 0 rgba(255,255,255,0.25)`, position: "relative", overflow: "hidden" }}>
+            <button type="button" onClick={onEarlyAccess} className="sb-primary" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "15px 34px", borderRadius: 999, border: "none", cursor: "pointer", color: "#fff", fontSize: "0.875rem", fontWeight: 600, fontFamily: UI, background: "var(--c-soft)", boxShadow: `0 12px 30px -8px ${tint(0.7)}, inset 0 1px 0 rgba(255,255,255,0.25)`, position: "relative", overflow: "hidden" }}>
               Get Early Access
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </button>
-            <button type="button" onClick={onSeeBuilds || onEarlyAccess} className="sb-ghost" style={{ padding: "15px 30px", borderRadius: 999, cursor: "pointer", color: "#fff", fontSize: 14, fontWeight: 600, fontFamily: UI, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.18)" }}>
+            <button type="button" onClick={onSeeBuilds || onEarlyAccess} className="sb-ghost" style={{ padding: "15px 30px", borderRadius: 999, cursor: "pointer", color: "#fff", fontSize: "0.875rem", fontWeight: 600, fontFamily: UI, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.18)" }}>
               See What It Builds
             </button>
           </div>
@@ -147,7 +147,7 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
         </svg>
 
         {/* Atmosphere glow above the rim */}
-        <div className="sb-breathe" style={{ position: "absolute", left: "15%", right: "15%", top: `${(170 / VB_H) * 100}%`, height: "60%", borderRadius: "50%", background: `radial-gradient(closest-side, ${tint(0.35)}, transparent)`, filter: "blur(18px)" }} />
+        <div className="sb-breathe" style={{ position: "absolute", left: "15%", right: "15%", top: `${(170 / VB_H) * 100}%`, height: "60%", borderRadius: "50%", background: `transparent`,}} />
 
         {/* Waypoints: dot on the orbit, stem up to a label pill */}
         {WAYPOINTS.map((w, i) => {
@@ -159,8 +159,8 @@ export default function StartBuilding({ isMobile, onEarlyAccess, onSeeBuilds }) 
             <div key={w.label} style={{ position: "absolute", ...pct(w.x, y), transform: "translate(-50%, -50%)" }}>
               {!hideLabel && (
                 <div style={{ position: "absolute", left: "50%", bottom: "50%", transform: "translateX(-50%)", display: "flex", flexDirection: "column", alignItems: "center" }}>
-                  <span style={{ padding: "5px 12px", borderRadius: 999, whiteSpace: "nowrap", fontSize: 10, fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: current ? "#fff" : on ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.6)", background: current ? tint(0.18) : "rgba(12,12,14,0.9)", border: `1px solid ${current ? tint(0.7) : "rgba(255,255,255,0.14)"}`, boxShadow: current ? `0 0 18px ${tint(0.4)}` : "none", transition: "all 0.4s ease" }}>{w.label}</span>
-                  <span style={{ width: 1, height: isMobile ? 22 : 34, background: `linear-gradient(${on ? tint(0.7) : "rgba(255,255,255,0.25)"}, rgba(255,255,255,0.05))`, transition: "background 0.4s ease" }} />
+                  <span style={{ padding: "5px 12px", borderRadius: 999, whiteSpace: "nowrap", fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.18em", textTransform: "uppercase", color: current ? "#fff" : on ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.6)", background: current ? tint(0.18) : "rgba(12,12,14,0.9)", border: `1px solid ${current ? tint(0.7) : "rgba(255,255,255,0.14)"}`, boxShadow: current ? `0 0 18px ${tint(0.4)}` : "none", transition: "all 0.4s ease" }}>{w.label}</span>
+                  <span style={{ width: 1, height: isMobile ? 22 : 34, background: `rgba(255,255,255,0.25)`, transition: "background 0.4s ease" }} />
                 </div>
               )}
               <span key={current ? `ping-${lit}` : "idle"} className={current ? "sb-ping" : undefined} style={{ display: "block", width: 8, height: 8, borderRadius: "50%", background: on ? ACCENT : "rgba(255,255,255,0.35)", boxShadow: on ? `0 0 10px 2px ${tint(0.8)}` : "none", transition: "background 0.4s ease, box-shadow 0.4s ease" }} />

@@ -12,6 +12,7 @@ import { timeAgo } from '@/lib/sitehost';
 import s from '../maintenance.module.css';
 import { componentText, definitionText, explain } from './crewExplain';
 import { ErrorBox, Skeleton, useLoad } from './ui';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 
 export const CATEGORY = {
   availability: 'Website & availability', api: 'Backend & API', performance: 'Performance', security: 'Security',
@@ -31,17 +32,18 @@ function CopyUrl({ url, label = 'Copy ping URL' }) {
 export default function ComponentRail({ projectId, role, version, onChanged, onAdd, onEdit }) {
   const { data, error, loading, reload } = useLoad(() => mio.components(projectId), [projectId, version], { poll: 20000 });
   const [q, setQ] = useState('');
+  const dq = useDebouncedValue(q, 200);
   const [busy, setBusy] = useState(null);
   const [err, setErr] = useState(null);
   const manage = can(role, 'manage_components');
   const groups = useMemo(() => {
     const out = {};
     for (const d of data?.registry || []) {
-      if (q && !`${d.name} ${d.purpose} ${CATEGORY[d.category]}`.toLowerCase().includes(q.toLowerCase())) continue;
+      if (dq && !`${d.name} ${d.purpose} ${CATEGORY[d.category]}`.toLowerCase().includes(dq.toLowerCase())) continue;
       (out[d.category] ||= []).push(d);
     }
     return ORDER.filter((k) => out[k]).map((k) => [k, out[k].sort((a, b) => Number(b.available) - Number(a.available))]);
-  }, [data, q]);
+  }, [data, dq]);
   const act = async (key, fn) => {
     setBusy(key);
     setErr(null);
