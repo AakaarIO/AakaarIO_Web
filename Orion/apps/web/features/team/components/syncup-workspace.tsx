@@ -25,6 +25,7 @@ import {
 import { MeetingLobby } from "./meeting-lobby";
 import { PeoplePicker } from "./people-picker";
 import { defaultVideo, VIDEO_LABEL, VideoAppsBar, VideoPicker, type VideoChoice } from "./video";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
 const DURATIONS = [15, 30, 45, 60, 90, 120];
@@ -74,9 +75,15 @@ function RoomDialog({ room, teams, people, defaultTeamId, onClose, onSaved }: {
     if (access === "team" && !team) return toast.error("Pick the team this capsule is for");
     if (access === "members" && members.length === 0) return toast.error("Pick at least one person");
     const body = { name: name.trim(), description: description.trim() || null, team_id: team?.id ?? null, access, member_ids: access === "members" ? members : [] };
+    if (room) {
+      // shows at once; a failed save rolls back with its own toast
+      update.mutate({ id: room.id, ...body }, { onSuccess: () => toast.success("Capsule updated") });
+      onSaved({ ...room, ...body });
+      return;
+    }
     try {
-      const saved = room ? await update.mutateAsync({ id: room.id, ...body }) : await create.mutateAsync(body);
-      toast.success(room ? "Capsule updated" : "Capsule created");
+      const saved = await create.mutateAsync(body);
+      toast.success("Capsule created");
       onSaved(saved);
     } catch (error) {
       toast.error(errorText(error, "Couldn't save the capsule"));
@@ -253,10 +260,18 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
       video,
       video_url: video === "link" ? videoUrl.trim() : null,
     };
+    if (meeting) {
+      // shows at once; a failed save rolls back with its own toast
+      reschedule.mutate({ id: meeting.id, ...body }, {
+        onSuccess: (saved) => (saved.warning ? toast.warning(saved.warning) : toast.success("Meeting updated")),
+      });
+      onClose();
+      return;
+    }
     try {
-      const saved = meeting ? await reschedule.mutateAsync({ id: meeting.id, ...body }) : await schedule.mutateAsync(body);
+      const saved = await schedule.mutateAsync(body);
       if (saved.warning) toast.warning(saved.warning);
-      else toast.success(meeting ? "Meeting updated" : saved.meet_url && saved.video ? (saved.video === "link" ? "Meeting scheduled with your link" : `Meeting scheduled with a ${VIDEO_LABEL[saved.video]} link`) : "Meeting scheduled");
+      else toast.success(saved.meet_url && saved.video ? (saved.video === "link" ? "Meeting scheduled with your link" : `Meeting scheduled with a ${VIDEO_LABEL[saved.video]} link`) : "Meeting scheduled");
       onClose();
     } catch (error) {
       toast.error(errorText(error, "Couldn't save the meeting"));
@@ -323,6 +338,7 @@ function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meet
 function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
   room: Room; focusId: string | null; onFocus: (meetingId: string | null) => void; onEdit: () => void; onDeleted: () => void;
 }) {
+  const confirm = useConfirm();
   const [tab, setTab] = useState<"schedule" | "upcoming" | "past">("schedule");
   const meetingsQuery = useMeetings(tab === "schedule" ? null : room.id, tab === "past" ? "past" : "upcoming");
   const [bookDay, setBookDay] = useState<string | undefined>(undefined);
@@ -337,12 +353,13 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
   };
 
   async function cancelMeeting(meeting: Meeting) {
-    if (!window.confirm(`Cancel “${meeting.title}”? Invitees are told on Google Calendar.`)) return;
-    try { await cancel.mutateAsync(meeting.id); toast.success("Meeting cancelled"); } catch (error) { toast.error(errorText(error, "Couldn't cancel the meeting")); }
+    if (!(await confirm({ title: `Cancel “${meeting.title}”?`, description: "Invitees are told on Google Calendar.", confirmLabel: "Cancel meeting", cancelLabel: "Keep it" }))) return;
+    cancel.mutate(meeting.id, { onSuccess: () => toast.success("Meeting cancelled") });
   }
   async function deleteRoom() {
-    if (!window.confirm(`Delete “${room.name}”? Its meetings are cancelled.`)) return;
-    try { await remove.mutateAsync(room.id); toast.success("Capsule deleted"); onDeleted(); } catch (error) { toast.error(errorText(error, "Couldn't delete the capsule")); }
+    if (!(await confirm({ title: `Delete “${room.name}”?`, description: "Its meetings are cancelled and invitees are told.", confirmLabel: "Delete capsule" }))) return;
+    remove.mutate(room.id, { onSuccess: () => toast.success("Capsule deleted") });
+    onDeleted();
   }
 
   return (

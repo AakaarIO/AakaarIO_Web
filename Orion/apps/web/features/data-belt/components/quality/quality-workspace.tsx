@@ -31,6 +31,7 @@ import {
 import { useBackendSession, usePipelines } from "../../hooks";
 import { BeltPageFrame, StepPath } from "../belt-page-frame";
 import { Centered } from "../shell";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const keys = { rules: ["data-belt", "quality", "rules"] as const, types: ["data-belt", "quality", "types"] as const };
 
@@ -289,6 +290,7 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
 
 /* ── page ────────────────────────────────────────────────────────────── */
 export function QualityWorkspace() {
+  const confirm = useConfirm();
   const { ready } = useBackendSession();
   const client = useQueryClient();
   const types = useQuery({ queryKey: keys.types, queryFn: fetchRuleTypes, enabled: ready, staleTime: Infinity });
@@ -341,7 +343,7 @@ export function QualityWorkspace() {
                       </span>
                     </span>
                     <button type="button" aria-label={`Edit ${r.name}`} onClick={() => setForm(r)} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
-                    <button type="button" aria-label={`Delete ${r.name}`} disabled={remove.isPending} onClick={() => { if (window.confirm(`Delete the rule “${r.name}”?`)) remove.mutate(r.id); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-red-500/10 hover:text-red-300"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <button type="button" aria-label={`Delete ${r.name}`} disabled={remove.isPending} onClick={async () => { if (await confirm({ title: `Delete the rule “${r.name}”?`, description: "Checks stop running for this rule.", confirmLabel: "Delete rule" })) remove.mutate(r.id); }} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-red-500/10 hover:text-red-300"><Trash2 className="h-3.5 w-3.5" /></button>
                   </li>
                 ))}
               </ul>

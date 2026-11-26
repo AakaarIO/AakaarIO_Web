@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { crmApi } from "@/shared/lib/api-client";
+import { optimisticList, tempId } from "@/shared/lib/optimistic";
 import { useAuthStore } from "@/store/auth-store";
 
 /** Teams and Sync-up rooms (CRM API: /api/v1/teams, /api/v1/syncup). */
@@ -106,23 +107,33 @@ export function usePeople() {
 
 export function useTeamMutations() {
   const client = useQueryClient();
-  // a team change can change who is in a full-team room
-  const invalidate = () =>
-    Promise.all([client.invalidateQueries({ queryKey: keys.teams }), client.invalidateQueries({ queryKey: keys.rooms })]);
+  // a team change can change who is in a full-team room, so rooms refresh too
+  const people = () => client.getQueryData<Person[]>(keys.people) ?? [];
+  const toMembers = (members: TeamInput["members"]): TeamMember[] =>
+    members.flatMap(({ user_id, role }) => {
+      const person = people().find((p) => p.id === user_id);
+      return person ? [{ ...person, role }] : [];
+    });
   const create = useMutation({
     mutationFn: (body: TeamInput) => crmApi<Team>("/api/v1/teams", { method: "POST", body }),
-    onSuccess: invalidate,
+    ...optimisticList<Team, TeamInput>(client, keys.teams, (list, body) => [
+      ...list,
+      { id: tempId(), name: body.name, description: body.description, members: toMembers(body.members), can_manage: true },
+    ], "Couldn't create the team", [keys.rooms]),
   });
   const update = useMutation({
     mutationFn: async ({ id, ...body }: TeamInput & { id: string }) => {
       await crmApi<Team>(`/api/v1/teams/${id}`, { method: "PATCH", body: { name: body.name, description: body.description } });
       return crmApi<Team>(`/api/v1/teams/${id}/members`, { method: "PUT", body: { members: body.members } });
     },
-    onSuccess: invalidate,
+    ...optimisticList<Team, TeamInput & { id: string }>(client, keys.teams, (list, { id, ...body }) =>
+      list.map((t) => (t.id === id ? { ...t, name: body.name, description: body.description, members: toMembers(body.members) } : t)),
+    "Couldn't save the team", [keys.rooms]),
   });
   const remove = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/teams/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<Team, string>(client, keys.teams, (list, id) => list.filter((t) => t.id !== id),
+      "Couldn't delete the team", [keys.rooms]),
   });
   return { create, update, remove };
 }
@@ -155,43 +166,46 @@ export function useMeetingsBetween(roomId: string | null, start: Date, end: Date
 
 export function useRoomMutations() {
   const client = useQueryClient();
-  const invalidate = () => client.invalidateQueries({ queryKey: keys.rooms });
   const create = useMutation({
     mutationFn: (body: RoomInput) => crmApi<Room>("/api/v1/syncup/rooms", { method: "POST", body }),
-    onSuccess: invalidate,
+    // a new room has no id until the server answers, so it appears on success
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.rooms }),
   });
   const update = useMutation({
     mutationFn: ({ id, ...body }: RoomInput & { id: string }) =>
       crmApi<Room>(`/api/v1/syncup/rooms/${id}`, { method: "PATCH", body }),
-    onSuccess: invalidate,
+    ...optimisticList<Room, RoomInput & { id: string }>(client, keys.rooms, (list, { id, name, description, access }) =>
+      list.map((r) => (r.id === id ? { ...r, name, description, access } : r)), "Couldn't save the capsule"),
   });
   const remove = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/syncup/rooms/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<Room, string>(client, keys.rooms, (list, id) => list.filter((r) => r.id !== id),
+      "Couldn't delete the capsule"),
   });
   return { create, update, remove };
 }
 
 export function useMeetingMutations(roomId: string) {
   const client = useQueryClient();
-  const invalidate = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: ["orion", "syncup", "meetings", roomId] }),
-      client.invalidateQueries({ queryKey: keys.rooms }),
-    ]);
+  const meetingsKey = ["orion", "syncup", "meetings", roomId] as const;
   const schedule = useMutation({
     mutationFn: (body: MeetingInput) =>
       crmApi<Meeting>(`/api/v1/syncup/rooms/${roomId}/meetings`, { method: "POST", body }),
-    onSuccess: invalidate,
+    // the server decides which list (upcoming, a date range) a new meeting lands in
+    onSuccess: () =>
+      Promise.all([client.invalidateQueries({ queryKey: meetingsKey }), client.invalidateQueries({ queryKey: keys.rooms })]),
   });
   const reschedule = useMutation({
     mutationFn: ({ id, ...body }: MeetingInput & { id: string }) =>
       crmApi<Meeting>(`/api/v1/syncup/rooms/${roomId}/meetings/${id}`, { method: "PATCH", body }),
-    onSuccess: invalidate,
+    ...optimisticList<Meeting, MeetingInput & { id: string }>(client, meetingsKey, (list, { id, title, agenda, start_at, end_at }) =>
+      list.map((m) => (m.id === id ? { ...m, title, agenda, start_at, end_at } : m)),
+    "Couldn't update the meeting", [keys.rooms]),
   });
   const cancel = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/syncup/rooms/${roomId}/meetings/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<Meeting, string>(client, meetingsKey, (list, id) => list.filter((m) => m.id !== id),
+      "Couldn't cancel the meeting", [keys.rooms]),
   });
   return { schedule, reschedule, cancel };
 }

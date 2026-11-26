@@ -58,6 +58,7 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { BrandLogo } from "@/shared/components/ui/brand-logo";
 import { ConnectorBoard } from "@/features/ai/components/connector-board";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const suggestions = [
   {
@@ -169,6 +170,7 @@ function buildNovaResponse(prompt: string, connectors: AIConnector[]) {
 }
 
 export default function AIPage() {
+  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [input, setInput] = useState(() => searchParams.get("prompt") ?? "");
@@ -239,7 +241,12 @@ export default function AIPage() {
     });
   }, [conversation, isResponding]);
 
-  function toggleConnector(connector: AIConnector) {
+  async function toggleConnector(connector: AIConnector) {
+    if (
+      connectorStates[connector.id] === "connected" &&
+      !(await confirm({ title: `Disconnect ${connector.name}?`, description: "Nova stops reading from it until you connect it again.", confirmLabel: "Disconnect" }))
+    )
+      return;
     setConnectorStates((current) => ({
       ...current,
       [connector.id]:

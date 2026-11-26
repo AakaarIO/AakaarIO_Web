@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
   Bell,
-  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Circle,
   ClipboardCheck,
   Clock3,
   Download,
@@ -20,22 +22,22 @@ import {
   Filter,
   LayoutGrid,
   List,
-  Paperclip,
   Pin,
   Plus,
   Search,
   SlidersHorizontal,
   Trash2,
-  UserRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { crmApi } from "@/shared/lib/api-client";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import { fullName, useLeads, useTaskMutations, useTasks } from "@/features/crm/api";
 import type { WorkspaceTask, WorkspaceTaskDraft, WorkspaceTaskPriority, WorkspaceTaskStatus } from "../types";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { BulkButton, DataTable, type DataTableColumn } from "@/shared/components/data-table";
+import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
 
 const assignees = ["Unassigned"];
 const HIGH_PRIORITY = /app down|escalat|deploy failed/i;
@@ -84,6 +86,7 @@ export function TasksWorkspace() {
   const tasksQuery = useTasks();
   const leadsQuery = useLeads();
   const mutations = useTaskMutations();
+  const { hidden, remove } = useUndoDelete();
   // Pin and subtasks have no API field yet: kept for this session only.
   const [overlay, setOverlay] = useState<Record<string, Partial<WorkspaceTask>>>({});
   const tasks = useMemo<WorkspaceTask[]>(() => {
@@ -117,70 +120,110 @@ export function TasksWorkspace() {
   const [dialogTask, setDialogTask] = useState<WorkspaceTask | null | undefined>(undefined);
   const [view, setView] = useState<"list" | "board">("list");
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query);
   const [assignee, setAssignee] = useState("all");
   const [priority, setPriority] = useState<WorkspaceTaskPriority | "all">("all");
   const [related, setRelated] = useState("all");
   const [dueFilter, setDueFilter] = useState<"all" | "overdue" | "upcoming">("all");
   const [advancedFilter, setAdvancedFilter] = useState<"all" | "with_files" | "pinned">("all");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Set<WorkspaceTaskStatus>>(() => new Set(["completed"]));
-  const [page, setPage] = useState(1);
   const selected = tasks.find((task) => task.id === selectedId) ?? null;
   const relatedRecords = useMemo(() => [...new Set(tasks.flatMap((task) => task.relatedTo ? [task.relatedTo] : []))], [tasks]);
-  const filtered = useMemo(() => { const normalized = query.trim().toLowerCase(); return tasks.filter((task) => assignee === "all" || task.assignee === assignee).filter((task) => priority === "all" || task.priority === priority).filter((task) => related === "all" || task.relatedTo === related).filter((task) => dueFilter === "all" || (dueFilter === "overdue" ? task.status === "overdue" : task.dueDate >= "2026-08-20" && task.dueDate <= "2026-08-27")).filter((task) => advancedFilter === "all" || (advancedFilter === "with_files" ? task.files.length > 0 : Boolean(task.pinned))).filter((task) => !normalized || `${task.title} ${task.summary} ${task.relatedTo ?? ""}`.toLowerCase().includes(normalized)); }, [advancedFilter, assignee, dueFilter, priority, query, related, tasks]);
-  const pageSize = 10; const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize)); const currentPage = Math.min(page, pageCount); const pageTasks = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const filtered = useMemo(() => { const normalized = debouncedQuery.trim().toLowerCase(); return tasks.filter((task) => assignee === "all" || task.assignee === assignee).filter((task) => priority === "all" || task.priority === priority).filter((task) => related === "all" || task.relatedTo === related).filter((task) => dueFilter === "all" || (dueFilter === "overdue" ? task.status === "overdue" : task.dueDate >= "2026-08-20" && task.dueDate <= "2026-08-27")).filter((task) => advancedFilter === "all" || (advancedFilter === "with_files" ? task.files.length > 0 : Boolean(task.pinned))).filter((task) => !normalized || `${task.title} ${task.summary} ${task.relatedTo ?? ""}`.toLowerCase().includes(normalized)); }, [advancedFilter, assignee, dueFilter, priority, debouncedQuery, related, tasks]);
   const count = (status: WorkspaceTaskStatus) => tasks.filter((task) => task.status === status).length;
   const metrics = [{ label: "All Tasks", value: tasks.length, icon: ClipboardCheck, tone: "#22d3c5" }, { label: "To Do", value: count("todo"), icon: List, tone: "#3b82f6" }, { label: "In Progress", value: count("in_progress"), icon: Clock3, tone: "#f59e0b" }, { label: "Completed", value: count("completed"), icon: CheckCircle2, tone: "#22c55e" }, { label: "Overdue", value: count("overdue"), icon: Bell, tone: "#ef4444" }];
+  const updateTaskRef = useRef<(task: WorkspaceTask) => void>(() => {});
   async function updateTask(next: WorkspaceTask) {
     const current = tasks.find((task) => task.id === next.id);
     if (!current) return;
-    try {
-      if (next.status === "completed" && current.status !== "completed") {
-        await mutations.complete.mutateAsync(next.id);
-        toast.success("Task completed");
-      } else if (next.status !== "completed" && current.status === "completed") {
-        toast.info("Completed tasks stay closed; create a follow-up task instead");
-      }
-      setOverlay((all) => ({ ...all, [next.id]: { pinned: next.pinned, subtasks: next.subtasks } }));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not update the task");
+    // completes at once; a failed save rolls back with its own toast
+    if (next.status === "completed" && current.status !== "completed") {
+      mutations.complete.mutate(next.id, { onSuccess: () => toast.success("Task completed") });
+    } else if (next.status !== "completed" && current.status === "completed") {
+      toast.info("Completed tasks stay closed; create a follow-up task instead");
     }
+    setOverlay((all) => ({ ...all, [next.id]: { pinned: next.pinned, subtasks: next.subtasks } }));
   }
-  async function saveTask(draft: WorkspaceTaskDraft) {
-    try {
-      if (dialogTask) {
-        await crmPatchTask(dialogTask.id, draft);
-        toast.success("Task updated");
-      } else {
-        const created = await mutations.create.mutateAsync({ title: draft.title, description: draft.description, due_date: draft.dueDate || null });
-        setSelectedId(created.id);
-        toast.success("Task created");
-      }
-      setDialogTask(undefined);
-      setPage(1);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the task");
+  useEffect(() => { updateTaskRef.current = updateTask; });
+  // saves show at once; a failed save rolls back with its own toast
+  function saveTask(draft: WorkspaceTaskDraft) {
+    const body = { title: draft.title, description: draft.description, due_date: draft.dueDate || null };
+    if (dialogTask) {
+      mutations.update.mutate({ id: dialogTask.id, ...body }, { onSuccess: () => toast.success("Task updated") });
+    } else {
+      mutations.create.mutate(body, {
+        onSuccess: (created) => { setSelectedId(created.id); toast.success("Task created"); },
+      });
     }
+    setDialogTask(undefined);
+   
   }
-  async function deleteTask(id: string) {
-    try {
-      await mutations.remove.mutateAsync(id);
-      setSelectedId(null);
-      toast.success("Task deleted");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not delete the task");
-    }
+  function deleteTasks(ids: string[]) {
+    setSelectedId(null);
+    // rows hide at once; the delete is sent when the Undo toast closes
+    remove(ids, {
+      noun: ["task", "tasks"],
+      commit: (list) => Promise.allSettled(list.map((id) => mutations.remove.mutateAsync(id))),
+    });
   }
-  async function crmPatchTask(id: string, draft: WorkspaceTaskDraft) {
-    await crmApi(`/api/v1/tasks/${id}`, { method: "PATCH", body: { title: draft.title, description: draft.description, due_date: draft.dueDate || null } });
-    await tasksQuery.refetch();
+  function deleteTask(id: string) { deleteTasks([id]); }
+  async function completeMany(ids: string[]) {
+    const results = await Promise.allSettled(ids.map((id) => mutations.complete.mutateAsync(id)));
+    if (results.every((r) => r.status === "fulfilled")) toast.success(`${ids.length} task${ids.length === 1 ? "" : "s"} completed`);
   }
-  function toggleCollapse(status: WorkspaceTaskStatus) { setCollapsed((current) => { const next = new Set(current); if (next.has(status)) next.delete(status); else next.add(status); return next; }); }
+  const listRows = useMemo(() => filtered.filter((task) => !hidden.has(task.id)), [filtered, hidden]);
+  const columns = useMemo<Array<DataTableColumn<WorkspaceTask>>>(() => [
+    {
+      id: "done", header: "Done", headerClassName: "w-14",
+      cell: (task) => <button type="button" aria-label={task.status === "completed" ? `Reopen ${task.title}` : `Complete ${task.title}`} onClick={() => updateTaskRef.current({ ...task, status: task.status === "completed" ? "todo" : "completed" })} className={cn("grid h-6 w-6 place-items-center rounded border", task.status === "completed" ? "border-success bg-success text-white" : "border-border hover:border-primary/50")}>{task.status === "completed" ? <Check className="h-3.5 w-3.5" /> : null}</button>,
+    },
+    {
+      id: "title", header: "Task", headerClassName: "min-w-64", sortValue: (task) => task.title.toLowerCase(),
+      cell: (task) => <span><span className={cn("block font-medium text-foreground", task.status === "completed" && "line-through opacity-60")}>{task.title}</span><span className="text-xs text-muted-foreground">{task.summary}</span></span>,
+    },
+    {
+      id: "status", header: "Status", sortValue: (task) => statusOrder.indexOf(task.status),
+      filter: { value: (task) => task.status, options: statusOrder.map((status) => ({ value: status, label: statusMeta[status].label })) },
+      cell: (task) => <span className={cn("rounded border px-2 py-1 text-xs", statusMeta[task.status].badge)}>{statusMeta[task.status].label}</span>,
+    },
+    { id: "assignee", header: "Assignee", sortValue: (task) => task.assignee, cell: (task) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(task.assignee)}</AvatarFallback></Avatar>{task.assignee}</span> },
+    { id: "priority", header: "Priority", sortValue: (task) => ["high", "medium", "low"].indexOf(task.priority), cell: (task) => <span className={cn("rounded border px-2 py-1 text-xs capitalize", priorityStyle[task.priority])}>{task.priority}</span> },
+    { id: "due", header: "Due date", sortValue: (task) => task.dueDate, cell: (task) => <span className={cn(task.status === "overdue" ? "text-red-400" : task.status === "completed" ? "text-success" : "text-muted-foreground")}>{formatDate(task.dueDate)}</span> },
+    { id: "related", header: "Related to", sortValue: (task) => task.relatedTo ?? "", cell: (task) => task.relatedTo ? <span className="text-foreground">{task.relatedTo}</span> : <span className="text-muted-foreground">—</span> },
+  ], []);
 
   return <div className="space-y-3"><header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-xl font-semibold tracking-tight text-foreground">Tasks</h1><p className="mt-0.5 text-xs text-muted-foreground">Organize, prioritize, and complete tasks that drive your deals forward.</p></div><div className="flex gap-2"><button type="button" onClick={() => setView((current) => current === "list" ? "board" : "list")} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs">{view === "list" ? <List className="h-3.5 w-3.5" /> : <LayoutGrid className="h-3.5 w-3.5" />}{view === "list" ? "List View" : "Board View"}<ChevronDown className="h-3 w-3" /></button><button type="button" onClick={() => setFilterOpen((open) => !open)} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Filter className="h-3.5 w-3.5" />Filter</button><button type="button" onClick={() => setDialogTask(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New Task</button></div></header>
   <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">{metrics.map((metric) => <Metric key={metric.label} {...metric} total={tasks.length} />)}</section>
-  <section className="orion-panel overflow-visible"><div className="relative flex flex-wrap items-center gap-2 border-b border-border p-3"><label className="orion-glass-control flex h-8 w-52 items-center gap-2 rounded-lg px-3"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input aria-label="Search tasks" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Search tasks…" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" /></label><select aria-label="Assignee filter" value={assignee} onChange={(e) => { setAssignee(e.target.value); setPage(1); }} className="orion-glass-control h-8 w-32 rounded-lg px-2 text-xs"><option value="all">All Assignees</option>{assignees.map((name) => <option key={name}>{name}</option>)}</select><select aria-label="Due date filter" value={dueFilter} onChange={(e) => { setDueFilter(e.target.value as "all" | "overdue" | "upcoming"); setPage(1); }} className="orion-glass-control h-8 w-32 rounded-lg px-2 text-xs"><option value="all">All Due Dates</option><option value="overdue">Overdue</option><option value="upcoming">Next 7 Days</option></select><select aria-label="Priority filter" value={priority} onChange={(e) => { setPriority(e.target.value as WorkspaceTaskPriority | "all"); setPage(1); }} className="orion-glass-control h-8 w-28 rounded-lg px-2 text-xs"><option value="all">All Priority</option>{(["low", "medium", "high"] as const).map((item) => <option key={item}>{item}</option>)}</select><select aria-label="Related record filter" value={related} onChange={(e) => { setRelated(e.target.value); setPage(1); }} className="orion-glass-control h-8 w-36 rounded-lg px-2 text-xs"><option value="all">All Related To</option>{relatedRecords.map((item) => <option key={item}>{item}</option>)}</select><button type="button" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Filter className="h-3.5 w-3.5" />More Filters<ChevronDown className="h-3 w-3" /></button><button type="button" aria-label="Task table settings" onClick={() => toast.info("Task table preferences opened")} className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg text-muted-foreground"><SlidersHorizontal className="h-3.5 w-3.5" /></button>{filterOpen ? <div className="absolute right-12 top-12 z-30 w-44 rounded-xl border border-border bg-popover/95 p-2 shadow-floating backdrop-blur-xl"><p className="px-2 py-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Advanced filters</p>{[["all", "All tasks"], ["with_files", "Has attachments"], ["pinned", "Pinned tasks"]].map(([value, label]) => <button key={value} type="button" onClick={() => { setAdvancedFilter(value as "all" | "with_files" | "pinned"); setFilterOpen(false); setPage(1); }} className={cn("block w-full rounded-lg px-2 py-2 text-left text-xs", advancedFilter === value ? "bg-primary/10 text-primary" : "text-foreground hover:bg-foreground/[0.05]")}>{label}</button>)}<button type="button" onClick={() => { setAssignee("all"); setDueFilter("all"); setPriority("all"); setRelated("all"); setAdvancedFilter("all"); setQuery(""); setPage(1); setFilterOpen(false); }} className="mt-1 w-full border-t border-border px-2 pt-2 text-left text-xs text-primary">Reset all filters</button></div> : null}</div>
-  {view === "list" ? <div>{statusOrder.map((status) => { const items = pageTasks.filter((task) => task.status === status); if (!items.length) return null; const meta = statusMeta[status]; return <section key={status}><button type="button" onClick={() => toggleCollapse(status)} className="flex w-full items-center gap-2 border-b border-border bg-foreground/[0.02] px-4 py-2 text-left"><ChevronDown className={cn("h-3.5 w-3.5 transition", collapsed.has(status) && "-rotate-90")} /><span className="text-xs font-medium" style={{ color: meta.color }}>{meta.label} ({items.length})</span></button>{collapsed.has(status) ? null : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="w-10 px-4 py-2" /><th>Task</th><th>Assignee</th><th>Priority</th><th>Due Date</th><th>Related To</th><th className="w-12" /></tr></thead><tbody>{items.map((task) => <tr key={task.id} className="border-b border-border/60 text-xs hover:bg-foreground/[0.025]"><td className="px-4 py-2.5"><button type="button" aria-label={task.status === "completed" ? `Reopen ${task.title}` : `Complete ${task.title}`} onClick={() => updateTask({ ...task, status: task.status === "completed" ? "todo" : "completed" })} className={cn("grid h-5 w-5 place-items-center rounded border", task.status === "completed" ? "border-success bg-success text-white" : "border-border")}>{task.status === "completed" ? <Check className="h-3 w-3" /> : null}</button></td><td><button type="button" onClick={() => setSelectedId(task.id)} className="text-left"><span className={cn("block font-medium text-foreground", task.status === "completed" && "line-through opacity-60")}>{task.title}</span><span className="text-xs text-muted-foreground">{task.summary}</span></button></td><td><span className="flex items-center gap-2"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(task.assignee)}</AvatarFallback></Avatar>{task.assignee}</span></td><td><span className={cn("rounded border px-2 py-1 text-xs capitalize", priorityStyle[task.priority])}>{task.priority}</span></td><td className={cn(status === "overdue" ? "text-red-400" : status === "completed" ? "text-success" : "text-muted-foreground")}>{formatDate(task.dueDate)}</td><td>{task.relatedTo ? <span className="flex items-center gap-2 text-foreground"><span className="grid h-5 w-5 place-items-center rounded bg-primary/10 text-xs text-primary">{task.relatedTo[0]}</span>{task.relatedTo}</span> : <span className="text-muted-foreground">—</span>}</td><td><button type="button" aria-label={`Actions for ${task.title}`} onClick={() => { setSelectedId(task.id); setDialogTask(task); }} className="text-muted-foreground"><EllipsisVertical className="h-4 w-4" /></button></td></tr>)}</tbody></table></div>}</section>; })}</div> : <div className="grid gap-3 p-3 lg:grid-cols-4">{statusOrder.map((status) => <section key={status} className="rounded-xl border border-border bg-black/10 p-2"><header className="flex items-center justify-between px-1 py-2"><span className="text-xs font-semibold" style={{ color: statusMeta[status].color }}>{statusMeta[status].label}</span><span className="rounded-full bg-foreground/5 px-2 text-xs text-muted-foreground">{filtered.filter((task) => task.status === status).length}</span></header><div className="space-y-2">{filtered.filter((task) => task.status === status).map((task) => <button key={task.id} type="button" onClick={() => setSelectedId(task.id)} className="orion-glass-control w-full rounded-xl p-3 text-left"><span className="block text-xs font-medium text-foreground">{task.title}</span><span className="mt-1 block text-xs text-muted-foreground">{task.relatedTo ?? task.summary}</span><span className="mt-3 flex items-center justify-between"><span className={cn("rounded border px-2 py-1 text-xs capitalize", priorityStyle[task.priority])}>{task.priority}</span><span className="text-xs text-muted-foreground">{formatDate(task.dueDate)}</span></span></button>)}</div></section>)}</div>}
-  <footer className="flex items-center justify-between px-4 py-3 text-xs text-muted-foreground"><span>Showing {filtered.length ? (currentPage - 1) * pageSize + 1 : 0} to {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length} tasks</span><div className="flex items-center gap-1"><button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /></button>{Array.from({ length: pageCount }, (_, index) => index + 1).map((value) => <button key={value} type="button" aria-current={value === currentPage ? "page" : undefined} onClick={() => setPage(value)} className={cn("h-7 min-w-7 rounded-lg", value === currentPage ? "border border-primary/30 bg-primary/10 text-primary" : "text-muted-foreground")}>{value}</button>)}<button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5" /></button></div></footer></section>
+  <section className="orion-panel overflow-visible"><div className="relative flex flex-wrap items-center gap-2 border-b border-border p-3"><label className="orion-glass-control flex h-8 w-52 items-center gap-2 rounded-lg px-3"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input aria-label="Search tasks" value={query} onChange={(e) => { setQuery(e.target.value); }} placeholder="Search tasks…" className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" /></label><select aria-label="Assignee filter" value={assignee} onChange={(e) => { setAssignee(e.target.value); }} className="orion-glass-control h-8 w-32 rounded-lg px-2 text-xs"><option value="all">All Assignees</option>{assignees.map((name) => <option key={name}>{name}</option>)}</select><select aria-label="Due date filter" value={dueFilter} onChange={(e) => { setDueFilter(e.target.value as "all" | "overdue" | "upcoming"); }} className="orion-glass-control h-8 w-32 rounded-lg px-2 text-xs"><option value="all">All Due Dates</option><option value="overdue">Overdue</option><option value="upcoming">Next 7 Days</option></select><select aria-label="Priority filter" value={priority} onChange={(e) => { setPriority(e.target.value as WorkspaceTaskPriority | "all"); }} className="orion-glass-control h-8 w-28 rounded-lg px-2 text-xs"><option value="all">All Priority</option>{(["low", "medium", "high"] as const).map((item) => <option key={item}>{item}</option>)}</select><select aria-label="Related record filter" value={related} onChange={(e) => { setRelated(e.target.value); }} className="orion-glass-control h-8 w-36 rounded-lg px-2 text-xs"><option value="all">All Related To</option>{relatedRecords.map((item) => <option key={item}>{item}</option>)}</select><button type="button" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Filter className="h-3.5 w-3.5" />More Filters<ChevronDown className="h-3 w-3" /></button><button type="button" aria-label="Task table settings" onClick={() => toast.info("Task table preferences opened")} className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg text-muted-foreground"><SlidersHorizontal className="h-3.5 w-3.5" /></button>{filterOpen ? <div className="absolute right-12 top-12 z-30 w-44 rounded-xl border border-border bg-popover/95 p-2 shadow-floating backdrop-blur-xl"><p className="px-2 py-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Advanced filters</p>{[["all", "All tasks"], ["with_files", "Has attachments"], ["pinned", "Pinned tasks"]].map(([value, label]) => <button key={value} type="button" onClick={() => { setAdvancedFilter(value as "all" | "with_files" | "pinned"); setFilterOpen(false); }} className={cn("block w-full rounded-lg px-2 py-2 text-left text-xs", advancedFilter === value ? "bg-primary/10 text-primary" : "text-foreground hover:bg-foreground/[0.05]")}>{label}</button>)}<button type="button" onClick={() => { setAssignee("all"); setDueFilter("all"); setPriority("all"); setRelated("all"); setAdvancedFilter("all"); setQuery(""); setFilterOpen(false); }} className="mt-1 w-full border-t border-border px-2 pt-2 text-left text-xs text-primary">Reset all filters</button></div> : null}</div>
+  {view === "list" ? <DataTable
+    label="Tasks"
+    rows={listRows}
+    columns={columns}
+    getRowId={(task) => task.id}
+    getRowLabel={(task) => task.title}
+    search={false}
+    loading={tasksQuery.isLoading}
+    error={tasksQuery.error}
+    onRetry={() => void tasksQuery.refetch()}
+    onOpen={(task) => setSelectedId(task.id)}
+    initialSort={{ id: "status", direction: "asc" }}
+    pageSize={10}
+    pageSizeOptions={[10, 25, 50]}
+    empty={{
+      title: "No tasks yet",
+      body: "Create a task to track the next step on a lead or deal.",
+      action: <button type="button" onClick={() => setDialogTask(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold active:scale-[0.98]"><Plus className="h-4 w-4" />New task</button>,
+    }}
+    bulkActions={(selectedTasks, clear) => {
+      const open = selectedTasks.filter((task) => task.status !== "completed").map((task) => task.id);
+      const ids = selectedTasks.map((task) => task.id);
+      return <>
+        <BulkButton disabled={!open.length} onClick={() => { clear(); void completeMany(open); }}><CheckCircle2 className="h-4 w-4" />Mark completed</BulkButton>
+        <BulkButton tone="danger" onClick={() => { clear(); deleteTasks(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
+      </>;
+    }}
+    rowActions={(task) => <button type="button" aria-label={`Edit ${task.title}`} onClick={() => { setSelectedId(task.id); setDialogTask(task); }} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><EllipsisVertical className="h-4 w-4" /></button>}
+  /> : <div className="grid gap-3 p-3 lg:grid-cols-4">{statusOrder.map((status) => <section key={status} className="rounded-xl border border-border bg-black/10 p-2"><header className="flex items-center justify-between px-1 py-2"><span className="text-xs font-semibold" style={{ color: statusMeta[status].color }}>{statusMeta[status].label}</span><span className="rounded-full bg-foreground/5 px-2 text-xs text-muted-foreground">{filtered.filter((task) => task.status === status).length}</span></header><div className="space-y-2">{filtered.filter((task) => task.status === status).map((task) => <button key={task.id} type="button" onClick={() => setSelectedId(task.id)} className="orion-glass-control w-full rounded-xl p-3 text-left"><span className="block text-xs font-medium text-foreground">{task.title}</span><span className="mt-1 block text-xs text-muted-foreground">{task.relatedTo ?? task.summary}</span><span className="mt-3 flex items-center justify-between"><span className={cn("rounded border px-2 py-1 text-xs capitalize", priorityStyle[task.priority])}>{task.priority}</span><span className="text-xs text-muted-foreground">{formatDate(task.dueDate)}</span></span></button>)}</div></section>)}</div>}
+</section>
   {selected ? <TaskDrawer task={selected} onClose={() => setSelectedId(null)} onUpdate={updateTask} onDelete={() => deleteTask(selected.id)} /> : null}{dialogTask !== undefined ? <TaskDialog task={dialogTask ?? undefined} onClose={() => setDialogTask(undefined)} onSave={saveTask} /> : null}</div>;
 }

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { brandLogoMap } from "./brand-logos";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
@@ -108,15 +110,17 @@ function McpLogo({
 let customCounter = 0;
 
 export function McpServersPanel() {
+  const confirm = useConfirm();
   const [servers, setServers] = useState<McpServer[]>(mcpServers);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [transport, setTransport] = useState<string>("all");
 
   const filtered = useMemo(
     () =>
       servers.filter((s) => {
         if (transport !== "all" && s.transport !== transport) return false;
-        const q = search.trim().toLowerCase();
+        const q = debouncedSearch.trim().toLowerCase();
         if (!q) return true;
         return (
           s.name.toLowerCase().includes(q) ||
@@ -124,7 +128,7 @@ export function McpServersPanel() {
           s.endpoint.toLowerCase().includes(q)
         );
       }),
-    [servers, search, transport]
+    [servers, debouncedSearch, transport]
   );
 
   const connected = servers.filter((s) => s.status === "connected");
@@ -313,7 +317,9 @@ export function McpServersPanel() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggle(s.id)}
+                        onClick={async () => {
+                          if (await confirm({ title: `Disconnect ${s.name}?`, description: "Nova loses access to its tools until you connect it again.", confirmLabel: "Disconnect" })) toggle(s.id);
+                        }}
                         aria-label={`Disconnect ${s.name}`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                       >

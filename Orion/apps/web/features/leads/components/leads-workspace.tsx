@@ -3,19 +3,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowDown,
-  ArrowUp,
-  Building2,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleUserRound,
-  Columns3,
   EllipsisVertical,
-  Filter,
   Phone,
   Plus,
-  Search,
   SlidersHorizontal,
   Trash2,
   UserPlus,
@@ -26,15 +18,25 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CompanyBrand } from "@/shared/components/company-brand";
 import { KpiCard, thisMonthNote, weeklyCounts } from "@/shared/components/ui/kpi-card";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
-import { fullName, leadStatusToApi, leadStatusToUi, splitName, useLeadMutations, useLeads } from "@/features/crm/api";
+import {
+  type ApiLead,
+  fullName,
+  leadStatusToApi,
+  leadStatusToUi,
+  splitName,
+  useLeadMutations,
+  useLeads,
+} from "@/features/crm/api";
 import type {
   Lead,
   LeadColumn,
   LeadDraft,
-  LeadSortKey,
   LeadSource,
   LeadStatus,
 } from "../types";
+import { useAuthStore } from "@/store/auth-store";
+import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
+import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
 
 const PAGE_SIZE = 8;
 
@@ -79,39 +81,10 @@ const stats: Array<{
   { id: "converted", label: "Converted", icon: CheckCircle2, tone: "text-[#b9a7ff] border-[#9b7cff]/25 bg-[#9b7cff]/10" },
 ];
 
-const defaultColumns: Record<LeadColumn, boolean> = {
-  company: true,
-  status: true,
-  score: true,
-  source: true,
-  owner: true,
-  createdAt: true,
-};
-
 function scoreMeta(score: number) {
   if (score >= 75) return { label: "High", className: "bg-success/10 text-success" };
   if (score >= 45) return { label: "Medium", className: "bg-warning/10 text-warning" };
   return { label: "Low", className: "bg-destructive/10 text-destructive" };
-}
-
-function SortButton({
-  label,
-  column,
-  sort,
-  onSort,
-}: {
-  label: string;
-  column: LeadSortKey;
-  sort: { key: LeadSortKey; direction: "asc" | "desc" };
-  onSort: (column: LeadSortKey) => void;
-}) {
-  const Icon = sort.key === column ? (sort.direction === "asc" ? ArrowUp : ArrowDown) : null;
-  return (
-    <button type="button" onClick={() => onSort(column)} className="flex items-center gap-1 text-left transition hover:text-foreground">
-      {label}
-      {Icon ? <Icon className="h-3 w-3 text-primary" /> : null}
-    </button>
-  );
 }
 
 function LeadDialog({ lead, onClose, onSave }: { lead: Lead | null; onClose: () => void; onSave: (draft: LeadDraft) => void }) {
@@ -226,9 +199,11 @@ export function LeadsWorkspace() {
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status");
   const requestedSource = searchParams.get("source");
+  const myId = useAuthStore((state) => state.user?.id ?? null);
   // Real CRM data (AakaarIO customers arrive here through the ingest pipeline).
   const leadsQuery = useLeads();
   const mutations = useLeadMutations();
+  const { hidden, remove } = useUndoDelete();
   const leads = useMemo<Lead[]>(
     () =>
       (leadsQuery.data ?? []).map((row) => ({
@@ -239,75 +214,66 @@ export function LeadsWorkspace() {
         status: leadStatusToUi(row.status),
         score: row.score,
         source: (row.source === "aakaario" ? "AakaarIO" : row.source ?? "Website") as LeadSource,
-        owner: row.owner_id ? "Assigned" : "Unassigned",
+        owner: row.owner_id ? (row.owner_id === myId ? "Me" : "Assigned") : "Unassigned",
         createdAt: row.created_at.slice(0, 10),
       })),
-    [leadsQuery.data],
+    [leadsQuery.data, myId],
   );
   const [activeStatus, setActiveStatus] = useState<LeadStatus | "all">(
     statusTabs.some((item) => item.id === requestedStatus) ? requestedStatus as LeadStatus : "all",
   );
-  const [query, setQuery] = useState("");
-  const [source, setSource] = useState<LeadSource | "all">(
-    sources.includes(requestedSource as LeadSource) ? requestedSource as LeadSource : "all",
-  );
   const [minimumScore, setMinimumScore] = useState(0);
-  const [columns, setColumns] = useState(defaultColumns);
-  const [sort, setSort] = useState<{ key: LeadSortKey; direction: "asc" | "desc" }>({ key: "createdAt", direction: "desc" });
-  const [page, setPage] = useState(1);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [columnsOpen, setColumnsOpen] = useState(false);
   const [rowMenuId, setRowMenuId] = useState<string | null>(null);
   const [editingLead, setEditingLead] = useState<Lead | null | undefined>(undefined);
   const [detailLead, setDetailLead] = useState<Lead | null>(null);
 
+  const tableRows = useMemo(
+    () =>
+      leads
+        .filter((lead) => !hidden.has(lead.id))
+        .filter((lead) => activeStatus === "all" || lead.status === activeStatus)
+        .filter((lead) => lead.score >= minimumScore),
+    [activeStatus, hidden, leads, minimumScore],
+  );
 
-  const filteredLeads = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return leads
-      .filter((lead) => activeStatus === "all" || lead.status === activeStatus)
-      .filter((lead) => source === "all" || lead.source === source)
-      .filter((lead) => lead.score >= minimumScore)
-      .filter((lead) => !normalizedQuery || [lead.name, lead.email, lead.company, lead.owner].some((value) => value.toLowerCase().includes(normalizedQuery)))
-      .toSorted((a, b) => {
-        const left = sort.key === "name" ? a.name : a[sort.key];
-        const right = sort.key === "name" ? b.name : b[sort.key];
-        const result = typeof left === "number" && typeof right === "number" ? left - right : String(left).localeCompare(String(right));
-        return sort.direction === "asc" ? result : -result;
-      });
-  }, [activeStatus, leads, minimumScore, query, sort, source]);
-
-  const pageCount = Math.max(1, Math.ceil(filteredLeads.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const pageLeads = filteredLeads.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const allPageSelected = pageLeads.length > 0 && pageLeads.every((lead) => selectedIds.has(lead.id));
-  const activeFilterCount = Number(source !== "all") + Number(minimumScore > 0);
+  const columns = useMemo<Array<DataTableColumn<Lead>>>(() => [
+    {
+      id: "name", header: "Lead", hideable: false, headerClassName: "min-w-52",
+      sortValue: (lead) => lead.name.toLowerCase(),
+      searchValue: (lead) => `${lead.name} ${lead.email}`,
+      cell: (lead) => <span className="flex items-center gap-2.5"><Avatar className="h-8 w-8 ring-1 ring-border"><AvatarFallback className="text-xs">{getInitials(lead.name)}</AvatarFallback></Avatar><span className="min-w-0"><span className="block truncate font-medium text-foreground">{lead.name}</span><span className="block truncate text-xs text-muted-foreground">{lead.email}</span></span></span>,
+    },
+    {
+      id: "company", header: columnLabels.company, headerClassName: "min-w-40",
+      sortValue: (lead) => lead.company.toLowerCase(), searchValue: (lead) => lead.company,
+      cell: (lead) => <CompanyBrand company={lead.company} />,
+    },
+    {
+      id: "status", header: columnLabels.status, sortValue: (lead) => lead.status,
+      cell: (lead) => <span className={cn("rounded border px-2 py-1 text-xs", statusMeta[lead.status].className)}>{statusMeta[lead.status].label}</span>,
+    },
+    {
+      id: "score", header: columnLabels.score, sortValue: (lead) => lead.score,
+      cell: (lead) => { const score = scoreMeta(lead.score); return <span className="flex items-center gap-2 text-foreground"><span className="w-6 text-right tabular-nums">{lead.score}</span><span className={cn("rounded px-1.5 py-0.5 text-xs", score.className)}>{score.label}</span></span>; },
+    },
+    {
+      id: "source", header: columnLabels.source, sortValue: (lead) => lead.source,
+      filter: { value: (lead) => lead.source, options: sources.map((item) => ({ value: item, label: item })) },
+      cell: (lead) => <span className="text-muted-foreground">{lead.source}</span>,
+    },
+    {
+      id: "owner", header: columnLabels.owner, sortValue: (lead) => lead.owner, searchValue: (lead) => lead.owner,
+      filter: { value: (lead) => lead.owner, options: ["Me", "Assigned", "Unassigned"].map((item) => ({ value: item, label: item })) },
+      cell: (lead) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6 ring-1 ring-border"><AvatarFallback className="text-xs">{getInitials(lead.owner)}</AvatarFallback></Avatar>{lead.owner}</span>,
+    },
+    {
+      id: "createdAt", header: columnLabels.createdAt, sortValue: (lead) => lead.createdAt,
+      cell: (lead) => <span className="text-muted-foreground">{formatDate(lead.createdAt)}</span>,
+    },
+  ], []);
 
   function changeStatus(status: LeadStatus | "all") {
     setActiveStatus(status);
-    setPage(1);
-    setSelectedIds(new Set());
-  }
-
-  function toggleSort(key: LeadSortKey) {
-    setSort((current) => current.key === key ? { key, direction: current.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" });
-  }
-
-  function toggleSelected(id: string) {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
-  }
-
-  function togglePageSelection() {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      pageLeads.forEach((lead) => allPageSelected ? next.delete(lead.id) : next.add(lead.id));
-      return next;
-    });
   }
 
   async function saveLead(draft: LeadDraft) {
@@ -318,42 +284,43 @@ export function LeadsWorkspace() {
       score: draft.score,
       source: draft.source === "AakaarIO" ? "aakaario" : draft.source,
     };
-    try {
-      if (editingLead) {
-        await mutations.update.mutateAsync({ id: editingLead.id, ...body, status: leadStatusToApi(draft.status) });
-        toast.success("Lead updated");
-      } else {
-        const created = await mutations.create.mutateAsync(body);
-        if (draft.status !== "new") await mutations.update.mutateAsync({ id: created.id, status: leadStatusToApi(draft.status) });
-        toast.success("Lead created");
-      }
-      setEditingLead(undefined);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the lead");
+    // the list updates at once; a failed save rolls back with its own toast
+    if (editingLead) {
+      mutations.update.mutate(
+        { id: editingLead.id, ...body, status: leadStatusToApi(draft.status) },
+        { onSuccess: () => toast.success("Lead updated") },
+      );
+    } else {
+      mutations.create.mutate(body, {
+        onSuccess: (created) => {
+          if (draft.status !== "new") mutations.update.mutate({ id: created.id, status: leadStatusToApi(draft.status) });
+          toast.success("Lead created");
+        },
+      });
     }
+    setEditingLead(undefined);
   }
 
-  async function deleteLeads(ids: Set<string>) {
-    const results = await Promise.allSettled([...ids].map((id) => mutations.remove.mutateAsync(id)));
-    const failed = results.filter((r) => r.status === "rejected").length;
-    setSelectedIds(new Set());
+  function deleteLeads(ids: string[]) {
     setRowMenuId(null);
-    if (failed) toast.error(`${failed} lead${failed === 1 ? "" : "s"} could not be deleted`);
-    else toast.success(`${ids.size} lead${ids.size === 1 ? "" : "s"} deleted`);
+    setDetailLead(null);
+    // rows hide at once; the delete is sent when the Undo toast closes
+    remove(ids, {
+      noun: ["lead", "leads"],
+      commit: (list) => Promise.allSettled(list.map((id) => mutations.remove.mutateAsync(id))),
+    });
   }
 
-  async function qualifySelected() {
-    const count = selectedIds.size;
-    await Promise.allSettled([...selectedIds].map((id) => mutations.update.mutateAsync({ id, status: "QUALIFIED" })));
-    toast.success(`${count} lead${count === 1 ? "" : "s"} marked qualified`);
-    setSelectedIds(new Set());
+  async function updateMany(ids: string[], patch: Partial<ApiLead>, done: string) {
+    const results = await Promise.allSettled(ids.map((id) => mutations.update.mutateAsync({ id, ...patch })));
+    if (results.every((r) => r.status === "fulfilled")) toast.success(`${ids.length} lead${ids.length === 1 ? "" : "s"} ${done}`);
   }
 
   return (
     <div className="space-y-3">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-xl font-semibold tracking-tight text-foreground">Leads</h1><p className="mt-0.5 text-xs text-muted-foreground">Capture, qualify, and convert your sales pipeline.</p></div>
-        <button type="button" onClick={() => setEditingLead(null)} className="orion-add-widget flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110"><Plus className="h-4 w-4" />Add Lead</button>
+        <div><h1 className="text-xl font-semibold tracking-tight text-foreground">Leads</h1><p className="mt-0.5 text-sm text-muted-foreground">Capture, qualify, and convert your sales pipeline.</p></div>
+        <button type="button" onClick={() => setEditingLead(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />Add lead</button>
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Lead metrics">
@@ -367,61 +334,60 @@ export function LeadsWorkspace() {
       </section>
 
       <section className="orion-panel overflow-visible">
-        <div className="flex flex-col border-b border-border lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 gap-6 overflow-x-auto px-4">
-            {statusTabs.map((tab) => <button key={tab.id} type="button" onClick={() => changeStatus(tab.id)} className={cn("relative shrink-0 py-3 text-xs text-muted-foreground transition hover:text-foreground", activeStatus === tab.id && "text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary")}>{tab.label}</button>)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-            <div className="relative">
-              <button type="button" onClick={() => { setFilterOpen((open) => !open); setColumnsOpen(false); }} aria-expanded={filterOpen} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs text-foreground"><Filter className="h-3.5 w-3.5" />Filter{activeFilterCount ? <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{activeFilterCount}</span> : null}</button>
-              {filterOpen ? <div className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-border bg-popover/95 p-3 shadow-floating backdrop-blur-xl">
-                <label className="text-xs font-medium text-muted-foreground">Source<select value={source} onChange={(event) => { setSource(event.target.value as LeadSource | "all"); setPage(1); }} className="orion-glass-control mt-1.5 h-9 w-full rounded-lg px-2 text-xs text-foreground"><option value="all">All sources</option>{sources.map((item) => <option key={item}>{item}</option>)}</select></label>
-                <label className="mt-3 block text-xs font-medium text-muted-foreground">Minimum score: {minimumScore}<input type="range" min="0" max="100" step="5" value={minimumScore} onChange={(event) => { setMinimumScore(Number(event.target.value)); setPage(1); }} className="mt-2 w-full accent-primary" /></label>
-                <button type="button" onClick={() => { setSource("all"); setMinimumScore(0); setPage(1); }} className="mt-3 text-xs font-medium text-primary">Reset filters</button>
-              </div> : null}
-            </div>
-            <div className="relative">
-              <button type="button" onClick={() => { setColumnsOpen((open) => !open); setFilterOpen(false); }} aria-expanded={columnsOpen} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs text-foreground"><Columns3 className="h-3.5 w-3.5" />Columns</button>
-              {columnsOpen ? <div className="absolute right-0 top-full z-30 mt-2 w-48 rounded-xl border border-border bg-popover/95 p-2 shadow-floating backdrop-blur-xl">{(Object.keys(columnLabels) as LeadColumn[]).map((column) => <label key={column} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground"><input type="checkbox" checked={columns[column]} onChange={() => setColumns((current) => ({ ...current, [column]: !current[column] }))} className="accent-primary" />{columnLabels[column]}</label>)}</div> : null}
-            </div>
-            <label className="orion-glass-control flex h-8 min-w-48 flex-1 items-center gap-2 rounded-lg px-3 lg:w-52 lg:flex-none"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Search leads..." className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" /></label>
-          </div>
+        <div className="flex min-w-0 gap-6 overflow-x-auto border-b border-border px-4" role="tablist" aria-label="Lead status">
+          {statusTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeStatus === tab.id} onClick={() => changeStatus(tab.id)} className={cn("relative shrink-0 py-3 text-sm text-muted-foreground transition hover:text-foreground", activeStatus === tab.id && "text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary")}>{tab.label}</button>)}
         </div>
 
-        {selectedIds.size > 0 ? <div className="flex flex-wrap items-center gap-2 border-b border-primary/15 bg-primary/[0.04] px-4 py-2"><span className="mr-auto text-xs font-medium text-primary">{selectedIds.size} selected</span><button type="button" onClick={qualifySelected} className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs text-primary">Mark qualified</button><button type="button" onClick={() => deleteLeads(selectedIds)} className="flex items-center gap-1 rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-1.5 text-xs text-destructive"><Trash2 className="h-3 w-3" />Delete</button></div> : null}
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] border-collapse text-left">
-            <thead><tr className="border-b border-border bg-foreground/[0.025] text-xs text-muted-foreground">
-              <th className="w-10 px-4 py-3"><input type="checkbox" aria-label="Select all visible leads" checked={allPageSelected} onChange={togglePageSelection} className="accent-primary" /></th>
-              <th className="min-w-52 py-3 pr-4"><SortButton label="Lead" column="name" sort={sort} onSort={toggleSort} /></th>
-              {columns.company ? <th className="min-w-40 py-3 pr-4"><SortButton label="Company" column="company" sort={sort} onSort={toggleSort} /></th> : null}
-              {columns.status ? <th className="min-w-28 py-3 pr-4"><SortButton label="Status" column="status" sort={sort} onSort={toggleSort} /></th> : null}
-              {columns.score ? <th className="min-w-28 py-3 pr-4"><SortButton label="Lead Score" column="score" sort={sort} onSort={toggleSort} /></th> : null}
-              {columns.source ? <th className="min-w-24 py-3 pr-4"><SortButton label="Source" column="source" sort={sort} onSort={toggleSort} /></th> : null}
-              {columns.owner ? <th className="min-w-24 py-3 pr-4">Owner</th> : null}
-              {columns.createdAt ? <th className="min-w-28 py-3 pr-4"><SortButton label="Created At" column="createdAt" sort={sort} onSort={toggleSort} /></th> : null}
-              <th className="w-16 px-4 py-3 text-right">Actions</th>
-            </tr></thead>
-            <tbody>{pageLeads.map((lead) => { const score = scoreMeta(lead.score); return <tr key={lead.id} className={cn("border-b border-border/70 text-xs transition hover:bg-foreground/[0.025]", selectedIds.has(lead.id) && "bg-primary/[0.035]")}>
-              <td className="px-4 py-2.5"><input type="checkbox" aria-label={`Select ${lead.name}`} checked={selectedIds.has(lead.id)} onChange={() => toggleSelected(lead.id)} className="accent-primary" /></td>
-              <td className="py-2.5 pr-4"><button type="button" onClick={() => setDetailLead(lead)} className="flex items-center gap-2.5 text-left"><Avatar className="h-7 w-7 ring-1 ring-border"><AvatarFallback className="text-xs">{getInitials(lead.name)}</AvatarFallback></Avatar><span className="min-w-0"><span className="block truncate font-medium text-foreground">{lead.name}</span><span className="block truncate text-xs text-muted-foreground">{lead.email}</span></span></button></td>
-              {columns.company ? <td className="py-2.5 pr-4 text-foreground"><CompanyBrand company={lead.company} /></td> : null}
-              {columns.status ? <td className="py-2.5 pr-4"><span className={cn("rounded border px-2 py-1 text-xs", statusMeta[lead.status].className)}>{statusMeta[lead.status].label}</span></td> : null}
-              {columns.score ? <td className="py-2.5 pr-4"><span className="flex items-center gap-2 text-foreground"><span className="w-5 text-right">{lead.score}</span><span className={cn("rounded px-1.5 py-1 text-xs", score.className)}>{score.label}</span></span></td> : null}
-              {columns.source ? <td className="py-2.5 pr-4 text-muted-foreground">{lead.source}</td> : null}
-              {columns.owner ? <td className="py-2.5 pr-4"><Avatar className="h-6 w-6 ring-1 ring-border" title={lead.owner}><AvatarFallback className="text-xs">{getInitials(lead.owner)}</AvatarFallback></Avatar></td> : null}
-              {columns.createdAt ? <td className="py-2.5 pr-4 text-muted-foreground">{formatDate(lead.createdAt)}</td> : null}
-              <td className="relative px-4 py-2.5 text-right"><button type="button" aria-label={`Actions for ${lead.name}`} onClick={() => setRowMenuId((current) => current === lead.id ? null : lead.id)} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground"><EllipsisVertical className="h-4 w-4" /></button>{rowMenuId === lead.id ? <div className="absolute right-9 top-7 z-30 w-36 rounded-lg border border-border bg-popover/95 p-1 text-left shadow-floating backdrop-blur-xl"><button type="button" onClick={() => { setDetailLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-2.5 py-2 text-xs text-foreground hover:bg-foreground/[0.06]">View profile</button><button type="button" onClick={() => { setEditingLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-2.5 py-2 text-xs text-foreground hover:bg-foreground/[0.06]">Edit lead</button><button type="button" onClick={() => deleteLeads(new Set([lead.id]))} className="block w-full rounded-md px-2.5 py-2 text-xs text-destructive hover:bg-destructive/10">Delete</button></div> : null}</td>
-            </tr>; })}</tbody>
-          </table>
-          {pageLeads.length === 0 ? <div className="grid min-h-52 place-items-center p-5 text-center"><div><Search className="mx-auto h-7 w-7 text-muted-foreground" /><p className="mt-3 text-sm font-medium text-foreground">No leads found</p><p className="mt-1 text-xs text-muted-foreground">Try adjusting your search or filters.</p></div></div> : null}
-        </div>
-
-        <footer className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground">
-          <p>Showing {filteredLeads.length ? (currentPage - 1) * PAGE_SIZE + 1 : 0} to {Math.min(currentPage * PAGE_SIZE, filteredLeads.length)} of {filteredLeads.length} leads</p>
-          <div className="flex items-center gap-1"><button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /></button>{Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => <button key={number} type="button" onClick={() => setPage(number)} aria-current={number === currentPage ? "page" : undefined} className={cn("h-7 min-w-7 rounded-lg border px-2", number === currentPage ? "border-primary/35 bg-primary/10 text-primary" : "border-transparent hover:border-border hover:text-foreground")}>{number}</button>)}<button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5" /></button></div>
-        </footer>
+        <DataTable
+          label="Leads"
+          rows={tableRows}
+          columns={columns}
+          getRowId={(lead) => lead.id}
+          getRowLabel={(lead) => lead.name}
+          loading={leadsQuery.isLoading}
+          error={leadsQuery.error}
+          onRetry={() => void leadsQuery.refetch()}
+          onOpen={setDetailLead}
+          resetKey={activeStatus}
+          initialSort={{ id: "createdAt", direction: "desc" }}
+          initialFilters={sources.includes(requestedSource as LeadSource) ? { source: requestedSource as string } : undefined}
+          pageSize={PAGE_SIZE}
+          pageSizeOptions={[8, 20, 50]}
+          enableColumnToggle
+          minWidth={960}
+          searchPlaceholder="Search name, email, company…"
+          toolbar={
+            <label className="contents">
+              <span className="sr-only">Minimum lead score</span>
+              <select value={minimumScore} onChange={(event) => setMinimumScore(Number(event.target.value))} className={cn("orion-glass-control h-9 rounded-lg px-3 text-sm text-foreground", minimumScore > 0 && "border-primary/40 text-primary")}>
+                {[0, 25, 45, 60, 75].map((value) => <option key={value} value={value}>{value ? `Score ${value}+` : "Any score"}</option>)}
+              </select>
+            </label>
+          }
+          empty={{
+            title: "No leads yet",
+            body: "Add your first lead, or connect AakaarIO so new customers arrive here on their own.",
+            action: <button type="button" onClick={() => setEditingLead(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary-foreground active:scale-[0.98]"><Plus className="h-4 w-4" />Add lead</button>,
+          }}
+          bulkActions={(selected, clear) => {
+            const ids = selected.map((lead) => lead.id);
+            return <>
+              <BulkSelect label="Change status" options={(Object.keys(statusMeta) as LeadStatus[]).map((id) => ({ value: id, label: statusMeta[id].label }))}
+                onChange={(value) => { clear(); void updateMany(ids, { status: leadStatusToApi(value as LeadStatus) }, `marked ${statusMeta[value as LeadStatus].label.toLowerCase()}`); }} />
+              <BulkSelect label="Assign owner" options={[...(myId ? [{ value: "me", label: "Assign to me" }] : []), { value: "none", label: "Unassign" }]}
+                onChange={(value) => { clear(); void updateMany(ids, { owner_id: value === "me" ? myId : null }, value === "me" ? "assigned to you" : "unassigned"); }} />
+              <BulkButton tone="danger" onClick={() => { clear(); deleteLeads(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
+            </>;
+          }}
+          rowActions={(lead) => <>
+            <button type="button" aria-label={`Actions for ${lead.name}`} aria-expanded={rowMenuId === lead.id} onClick={() => setRowMenuId((current) => current === lead.id ? null : lead.id)} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground"><EllipsisVertical className="h-4 w-4" /></button>
+            {rowMenuId === lead.id ? <div className="absolute right-12 top-2 z-30 w-40 rounded-lg border border-border bg-popover p-1 text-left shadow-floating">
+              <button type="button" onClick={() => { setDetailLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">View profile</button>
+              <button type="button" onClick={() => { setEditingLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">Edit lead</button>
+              <button type="button" onClick={() => deleteLeads([lead.id])} className="block w-full rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10">Delete</button>
+            </div> : null}
+          </>}
+        />
       </section>
 
       {editingLead !== undefined ? <LeadDialog lead={editingLead} onClose={() => setEditingLead(undefined)} onSave={saveLead} /> : null}

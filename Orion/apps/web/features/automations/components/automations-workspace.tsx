@@ -13,6 +13,8 @@ import { fetchAutomations, removeAutomation, runAutomation, updateAutomation } f
 import type { Automation, AutomationStatus } from "../types";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { cn } from "@/shared/lib/utils";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 type FilterStatus = "All" | AutomationStatus;
 
@@ -203,6 +205,7 @@ function AutomationOperationsFill({
 }
 
 function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh: () => Promise<void> }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const perform = async (action: "duplicate" | "toggle" | "test" | "delete") => {
@@ -218,7 +221,7 @@ function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh:
       } else if (action === "test") {
         const { run } = await runAutomation(automation.id);
         toast.success(`Test ${run.status.toLowerCase()} in ${run.durationMs} ms`);
-      } else if (window.confirm(`Delete “${automation.name}”? This cannot be undone.`)) {
+      } else if (await confirm({ title: `Delete “${automation.name}”?`, description: "Its run history goes with it. This can't be undone.", confirmLabel: "Delete automation" })) {
         await removeAutomation(automation.id);
         toast.success("Automation deleted");
       }
@@ -250,6 +253,7 @@ export function AutomationsWorkspace() {
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<FilterStatus>("All");
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query);
   const [category, setCategory] = useState("All");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -286,7 +290,7 @@ export function AutomationsWorkspace() {
 
   const visible = useMemo(() => automations.filter((item) =>
     (status === "All" || item.status === status) && (category === "All" || item.category === category) &&
-    `${item.name} ${item.trigger} ${item.createdBy}`.toLowerCase().includes(query.toLowerCase())), [automations, status, category, query]);
+    `${item.name} ${item.trigger} ${item.createdBy}`.toLowerCase().includes(debouncedQuery.toLowerCase())), [automations, status, category, debouncedQuery]);
 
   const stats = useMemo(() => {
     const runs = automations.reduce((sum, item) => sum + item.totalRuns, 0);

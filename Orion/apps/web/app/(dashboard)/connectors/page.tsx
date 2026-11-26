@@ -20,6 +20,7 @@ import { cn } from "@/shared/lib/utils";
 import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
 import Link from "next/link";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 /** Which connectors each ORION plan includes (pricing sheet, Sep 2026). */
 function PlanConnectorNotice() {
@@ -149,6 +150,7 @@ const syncMeta = {
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 export default function ConnectorsPage() {
+  const confirm = useConfirm();
   const [connectors, setConnectors] = useState<AIConnector[]>(aiConnectors);
   const [category, setCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -349,7 +351,9 @@ export default function ConnectorsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatus(c.id, "available")}
+                        onClick={async () => {
+                          if (await confirm({ title: `Disconnect ${c.name}?`, description: "Syncing stops until you connect it again.", confirmLabel: "Disconnect" })) setStatus(c.id, "available");
+                        }}
                         aria-label={`Disconnect ${c.name}`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                       >

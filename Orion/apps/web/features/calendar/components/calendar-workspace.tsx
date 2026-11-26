@@ -1,5 +1,7 @@
 "use client";
 
+import { friendlyError } from "@/shared/lib/friendly-error";
+import { tempId } from "@/shared/lib/optimistic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -27,6 +29,7 @@ import type {
   CalendarView,
   OrionCalendarEvent,
 } from "../types";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
@@ -817,6 +820,7 @@ function MiniMonth({
 }
 
 export function CalendarWorkspace() {
+  const confirm = useConfirm();
   const [apiEvents, setApiEvents] = useState<ApiCalendarEvent[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -1008,19 +1012,30 @@ export function CalendarWorkspace() {
       invitees: draft.invitees,
       google_meet: draft.googleMeet,
     };
+    // Show the change at once; put the old list back if the save fails.
+    const editing = dialogEvent;
+    const previous = apiEvents;
+    const { google_meet: _meet, ...fields } = body;
+    setApiEvents((rows) =>
+      editing
+        ? rows.map((row) => (row.id === editing.id ? { ...row, ...fields } : row))
+        : [...rows, { ...fields, id: tempId(), meet_url: null, google_html_link: null, synced_to_google: false }],
+    );
+    setDialogEvent(undefined);
+    setDraftSlot(null);
     try {
-      const saved = dialogEvent
-        ? await calendarApi.updateEvent(dialogEvent.id, body)
+      const saved = editing
+        ? await calendarApi.updateEvent(editing.id, body)
         : await calendarApi.createEvent(body);
       if (saved.warning) toast.warning(saved.warning);
-      else if (saved.meet_url && !dialogEvent?.meetUrl)
+      else if (saved.meet_url && !editing?.meetUrl)
         toast.success("Event created with a Google Meet link — invites sent");
-      else toast.success(dialogEvent ? "Event updated" : "Event created");
-      setDialogEvent(undefined);
-      setDraftSlot(null);
-      setReloadKey((k) => k + 1);
+      else toast.success(editing ? "Event updated" : "Event created");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't save the event");
+      setApiEvents(previous);
+      toast.error(friendlyError(err, "Couldn't save the event. Please try again."));
+    } finally {
+      setReloadKey((k) => k + 1);
     }
   }
   function createAt(day = selectedDay, hour = 10, kind?: CalendarEventKind) {
@@ -1028,13 +1043,18 @@ export function CalendarWorkspace() {
     setDialogEvent(null);
   }
   async function deleteEvent(id: string) {
+    if (!(await confirm({ title: "Delete this event?", description: "Invitees on Google Calendar are told it's cancelled.", confirmLabel: "Delete event" }))) return;
+    const previous = apiEvents;
+    setApiEvents((rows) => rows.filter((row) => row.id !== id));
+    setDialogEvent(undefined);
     try {
       await calendarApi.deleteEvent(id);
-      setDialogEvent(undefined);
-      setReloadKey((k) => k + 1);
       toast.success("Event deleted");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete the event");
+      setApiEvents(previous);
+      toast.error(friendlyError(err, "Couldn't delete the event. Please try again."));
+    } finally {
+      setReloadKey((k) => k + 1);
     }
   }
   async function connectGoogle() {
@@ -1046,12 +1066,13 @@ export function CalendarWorkspace() {
     }
   }
   async function disconnectGoogle() {
+    if (!(await confirm({ title: "Disconnect Google Calendar?", description: "Events stop syncing both ways. Existing events stay where they are.", confirmLabel: "Disconnect" }))) return;
     try {
       await calendarApi.googleDisconnect();
       setGoogle((g) => (g ? { ...g, connected: false, account: null } : g));
       toast.success("Google Calendar disconnected");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't disconnect");
+      toast.error(friendlyError(err, "Couldn't disconnect Google Calendar. Please try again."));
     }
   }
   function toggleKind(kind: CalendarEventKind) {

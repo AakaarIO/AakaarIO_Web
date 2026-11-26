@@ -10,6 +10,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { crmApi, type Page } from "@/shared/lib/api-client";
+import { nowIso, optimisticList, tempId } from "@/shared/lib/optimistic";
 import { useAuthStore } from "@/store/auth-store";
 
 // ── API shapes ───────────────────────────────────────────────────────────────
@@ -163,69 +164,108 @@ export function useTasks() {
 }
 
 // ── mutations ────────────────────────────────────────────────────────────────
-function useInvalidate(...targets: (keyof typeof keys)[]) {
-  const client = useQueryClient();
-  return () => Promise.all(targets.map((t) => client.invalidateQueries({ queryKey: keys[t] })));
-}
+// Every write updates the cached list at once and rolls back if the save fails.
+const byId = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>) =>
+  list.map((row) => (row.id === id ? { ...row, ...patch } : row));
+const without = <T extends { id: string }>(list: T[], id: string) => list.filter((row) => row.id !== id);
 
 export function useLeadMutations() {
-  const invalidate = useInvalidate("leads", "contacts");
+  const client = useQueryClient();
   const create = useMutation({
     mutationFn: (body: Partial<ApiLead>) => crmApi<ApiLead>("/api/v1/leads", { method: "POST", body }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiLead, Partial<ApiLead>>(client, keys.leads, (list, body) => [
+      {
+        id: tempId(), first_name: "", last_name: "", email: null, phone: null, company_name: null, source: null,
+        status: "NEW", score: 0, owner_id: null, converted_contact_id: null, created_at: nowIso(), updated_at: nowIso(),
+        ...body,
+      } as ApiLead,
+      ...list,
+    ], "Couldn't create the lead", [keys.contacts]),
   });
   const update = useMutation({
     mutationFn: ({ id, ...body }: Partial<ApiLead> & { id: string }) =>
       crmApi<ApiLead>(`/api/v1/leads/${id}`, { method: "PATCH", body }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiLead, Partial<ApiLead> & { id: string }>(
+      client, keys.leads, (list, { id, ...patch }) => byId(list, id, patch), "Couldn't save the lead", [keys.contacts],
+    ),
   });
   const remove = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/leads/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiLead, string>(client, keys.leads, without, "Couldn't delete the lead", [keys.contacts]),
   });
   return { create, update, remove };
 }
 
 export function useDealMutations() {
-  const invalidate = useInvalidate("deals");
+  const client = useQueryClient();
   const create = useMutation({
     mutationFn: (body: { name: string; amount: number; stage_id: string }) =>
       crmApi<ApiDeal>("/api/v1/deals", { method: "POST", body }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiDeal, { name: string; amount: number; stage_id: string }>(client, keys.deals, (list, body) => [
+      {
+        id: tempId(), name: body.name, amount: String(body.amount), stage_id: body.stage_id, contact_id: null,
+        company_id: null, status: "OPEN", realized_revenue: null, closed_at: null, created_at: nowIso(), updated_at: nowIso(),
+      },
+      ...list,
+    ], "Couldn't create the deal"),
   });
   const update = useMutation({
     mutationFn: ({ id, ...body }: { id: string; name?: string; amount?: number }) =>
       crmApi<ApiDeal>(`/api/v1/deals/${id}`, { method: "PATCH", body }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiDeal, { id: string; name?: string; amount?: number }>(
+      client, keys.deals,
+      (list, { id, name, amount }) =>
+        byId(list, id, { ...(name !== undefined && { name }), ...(amount !== undefined && { amount: String(amount) }) }),
+      "Couldn't save the deal",
+    ),
   });
   const transition = useMutation({
     mutationFn: ({ id, stage_id, lost_reason }: { id: string; stage_id: string; lost_reason?: string }) =>
       crmApi<ApiDeal>(`/api/v1/deals/${id}/transition`, { method: "POST", body: { stage_id, lost_reason } }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiDeal, { id: string; stage_id: string; lost_reason?: string }>(
+      client, keys.deals, (list, { id, stage_id }) => byId(list, id, { stage_id }), "Couldn't move the deal",
+    ),
   });
   const remove = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/deals/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiDeal, string>(client, keys.deals, without, "Couldn't delete the deal"),
   });
   return { create, update, transition, remove };
 }
 
+type TaskInput = { title: string; description?: string; due_date?: string | null };
+
 export function useTaskMutations() {
-  const invalidate = useInvalidate("tasks");
+  const client = useQueryClient();
   const create = useMutation({
-    mutationFn: (body: { title: string; description?: string; due_date?: string | null }) =>
-      crmApi<ApiTask>("/api/v1/tasks", { method: "POST", body }),
-    onSuccess: invalidate,
+    mutationFn: (body: TaskInput) => crmApi<ApiTask>("/api/v1/tasks", { method: "POST", body }),
+    ...optimisticList<ApiTask, TaskInput>(client, keys.tasks, (list, body) => [
+      {
+        id: tempId(), title: body.title, description: body.description ?? null, due_date: body.due_date ?? null,
+        status: "OPEN", completed_at: null, lead_id: null, deal_id: null, created_at: nowIso(),
+      },
+      ...list,
+    ], "Couldn't create the task"),
+  });
+  const update = useMutation({
+    mutationFn: ({ id, ...body }: TaskInput & { id: string }) =>
+      crmApi<ApiTask>(`/api/v1/tasks/${id}`, { method: "PATCH", body }),
+    ...optimisticList<ApiTask, TaskInput & { id: string }>(
+      client, keys.tasks, (list, { id, ...patch }) => byId(list, id, patch), "Couldn't save the task",
+    ),
   });
   const complete = useMutation({
     mutationFn: (id: string) => crmApi<ApiTask>(`/api/v1/tasks/${id}/complete`, { method: "POST" }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiTask, string>(
+      client, keys.tasks, (list, id) => byId(list, id, { status: "COMPLETED", completed_at: nowIso() }),
+      "Couldn't complete the task",
+    ),
   });
   const remove = useMutation({
     mutationFn: (id: string) => crmApi<void>(`/api/v1/tasks/${id}`, { method: "DELETE" }),
-    onSuccess: invalidate,
+    ...optimisticList<ApiTask, string>(client, keys.tasks, without, "Couldn't delete the task"),
   });
-  return { create, complete, remove };
+  return { create, update, complete, remove };
 }
 
 // ── pipeline stages as the deal screens render them ─────────────────────────

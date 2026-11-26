@@ -28,7 +28,6 @@ import {
   Hand,
   History,
   Link2,
-  Loader2,
   Maximize2,
   Minus,
   MoreHorizontal,
@@ -92,6 +91,9 @@ import type {
 } from "../types";
 import { NodeConfigPanel } from "./node-config-panel";
 import { cn } from "@/shared/lib/utils";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { Skeleton, SkeletonCard } from "@/shared/components/ui/skeleton";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 type BuilderTab = "Builder" | "Analytics" | "Versions" | "Settings";
 type Snapshot = { nodes: AutomationNode[]; edges: AutomationEdge[] };
@@ -727,6 +729,7 @@ function ValidationPanel({
 }
 
 export function WorkflowBuilder({ automationId }: { automationId?: string }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [automation, setAutomation] = useState<Automation>(blankAutomation);
   const [loading, setLoading] = useState(Boolean(automationId));
@@ -735,6 +738,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [zoom, setZoom] = useState(0.8);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [canvasTool, setCanvasTool] = useState<"select" | "pan">("select");
@@ -1248,12 +1252,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             [
               group,
               items.filter((item) =>
-                item.toLowerCase().includes(search.toLowerCase()),
+                item.toLowerCase().includes(debouncedSearch.toLowerCase()),
               ),
             ] as const,
         )
         .filter(([, items]) => items.length),
-    [search],
+    [debouncedSearch],
   );
   const flowNodes: WorkflowFlowNode[] = automation.nodes.map((node) => ({
     id: node.id,
@@ -1363,8 +1367,17 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
   if (loading)
     return (
-      <div className="grid min-h-[70vh] place-items-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+      <div role="status" aria-label="Loading workflow" className="flex h-[calc(100vh-76px)] min-h-[650px] flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9" />
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="ml-auto h-9 w-28" />
+        </div>
+        <div className="grid flex-1 gap-3 lg:grid-cols-[240px_minmax(0,1fr)_300px]">
+          <SkeletonCard lines={8} />
+          <Skeleton className="h-full rounded-xl" />
+          <SkeletonCard lines={6} />
+        </div>
       </div>
     );
   return (
@@ -2132,9 +2145,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <button
                     onClick={async () => {
                       if (
-                        !window.confirm(
-                          `Restore version ${version.version}? Your current workflow will be saved as a new draft version.`,
-                        )
+                        !(await confirm({
+                          title: `Restore version ${version.version}?`,
+                          description: "Your current workflow is saved as a new draft version first.",
+                          confirmLabel: "Restore",
+                          destructive: false,
+                        }))
                       )
                         return;
                       const response = await fetch(
@@ -2421,11 +2437,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             </section>
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `Delete ${automation.name}? This cannot be undone.`,
-                    )
+                    await confirm({
+                      title: `Delete ${automation.name}?`,
+                      description: "Its versions and run history go with it. This can't be undone.",
+                      confirmLabel: "Delete automation",
+                    })
                   )
                     void deleteWorkflow();
                 }}

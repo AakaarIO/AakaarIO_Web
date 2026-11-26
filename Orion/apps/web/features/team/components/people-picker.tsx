@@ -6,6 +6,7 @@ import { Check, Search, Star } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { cn, getInitials } from "@/shared/lib/utils";
 import type { Person, TeamRole } from "../api";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 
 /**
  * Pick people from the workspace. With `roles`, each picked person can be
@@ -28,11 +29,12 @@ export function PeoplePicker({
   label?: string;
 }) {
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query);
   const picked = useMemo(() => new Set(selected), [selected]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return q ? people.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(q)) : people;
-  }, [people, query]);
+  }, [people, debouncedQuery]);
 
   const toggle = (id: string) => onChange(picked.has(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   const toggleLead = (id: string) => {

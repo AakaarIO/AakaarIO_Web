@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { cn } from "@/shared/lib/utils";
 import { googleAuthorize } from "@/features/calendar/api";
 import { startMeeting, zoomAuthorize, zoomDisconnect, type AppStatus, type Meeting, type Video } from "../api";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 export type VideoChoice = Video | "none";
 
@@ -94,8 +95,9 @@ export function VideoPicker({ value, onChange, url, onUrl, zoom, google }: {
 
 /** Which video apps this workspace has, with connect/disconnect for Zoom. */
 export function VideoAppsBar({ zoom, google, onChanged }: { zoom: AppStatus | null; google: AppStatus | null; onChanged: () => void }) {
+  const confirm = useConfirm();
   async function disconnect() {
-    if (!window.confirm("Disconnect Zoom? Existing meetings keep their links; new ones can't use Zoom.")) return;
+    if (!(await confirm({ title: "Disconnect Zoom?", description: "Existing meetings keep their links; new ones can't use Zoom.", confirmLabel: "Disconnect" }))) return;
     try {
       await zoomDisconnect();
       toast.success("Zoom disconnected");

@@ -10,6 +10,8 @@ import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { getInitials } from "@/shared/lib/utils";
 import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
 import { PeoplePicker } from "./people-picker";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
 
@@ -31,14 +33,10 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
       description: description.trim() || null,
       members: selected.map((id) => ({ user_id: id, role: roles[id] ?? ("member" as TeamRole) })),
     };
-    try {
-      if (team) await update.mutateAsync({ id: team.id, ...body });
-      else await create.mutateAsync(body);
-      toast.success(team ? "Team updated" : "Team created");
-      onClose();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't save the team");
-    }
+    // the list updates at once; a failed save rolls back with its own toast
+    if (team) update.mutate({ id: team.id, ...body }, { onSuccess: () => toast.success("Team updated") });
+    else create.mutate(body, { onSuccess: () => toast.success("Team created") });
+    onClose();
   }
 
   return (
@@ -125,10 +123,12 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
 }
 
 export function TeamWorkspace() {
+  const confirm = useConfirm();
   const teamsQuery = useTeams();
   const peopleQuery = usePeople();
   const { remove } = useTeamMutations();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query);
   const [editing, setEditing] = useState<Team | null | undefined>(undefined); // undefined: closed, null: new
 
   const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
@@ -142,19 +142,14 @@ export function TeamWorkspace() {
     };
   }, [teams, people]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     if (!q) return teams;
     return teams.filter((t) => `${t.name} ${t.description ?? ""} ${t.members.map((m) => `${m.name} ${m.email}`).join(" ")}`.toLowerCase().includes(q));
-  }, [teams, query]);
+  }, [teams, debouncedQuery]);
 
   async function confirmDelete(team: Team) {
-    if (!window.confirm(`Delete “${team.name}”? Its Sync-up capsules and their meetings are deleted too.`)) return;
-    try {
-      await remove.mutateAsync(team.id);
-      toast.success("Team deleted");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't delete the team");
-    }
+    if (!(await confirm({ title: `Delete “${team.name}”?`, description: "Its Sync-up capsules and their meetings are deleted too.", confirmLabel: "Delete team" }))) return;
+    remove.mutate(team.id, { onSuccess: () => toast.success("Team deleted") });
   }
 
   return (

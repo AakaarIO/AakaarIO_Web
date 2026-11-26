@@ -21,6 +21,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { cn, getInitials, formatRelativeTime } from "@/shared/lib/utils";
+import { undoToast } from "@/shared/components/ui/confirm-dialog";
 
 type Folder = "Inbox" | "Sent" | "Drafts" | "Archive" | "Trash";
 
@@ -163,6 +164,13 @@ export default function EmailsPage() {
       current.map((email) => (email.id === emailId ? { ...email, folder } : email))
     );
     setSelectedId(null);
+  }
+
+  /** Moves to Trash at once, with Undo. */
+  function trashEmail(email: LocalEmail) {
+    const from = email.folder;
+    moveEmail(email.id, "Trash");
+    undoToast({ message: "Email moved to Trash", commit: () => undefined, onUndo: () => moveEmail(email.id, from) });
   }
 
   function sendDraft() {
@@ -339,7 +347,7 @@ export default function EmailsPage() {
                       <Button variant="ghost" size="icon-sm" aria-label="Archive email" onClick={() => moveEmail(selectedEmail.id, "Archive")}>
                         <Archive className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label="Delete email" onClick={() => moveEmail(selectedEmail.id, "Trash")}>
+                      <Button variant="ghost" size="icon-sm" aria-label="Delete email" onClick={() => trashEmail(selectedEmail)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

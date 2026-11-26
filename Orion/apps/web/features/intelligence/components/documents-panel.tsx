@@ -17,6 +17,7 @@ import type { DocumentStatus } from "../types";
 import { useIntelligenceStore } from "../store/intelligence-store";
 import { ingestFile } from "../services/ingest";
 import { docTypeMeta, formatBytes, pill, RiskBadge, statusMeta } from "./meta";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 
 const statusFilters = [
   { key: "all", label: "All" },
@@ -43,6 +44,7 @@ function matchesFilter(status: DocumentStatus, filter: StatusFilter) {
 export function DocumentsPanel() {
   const documents = useIntelligenceStore((s) => s.documents);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [dragging, setDragging] = useState(false);
 
@@ -50,7 +52,7 @@ export function DocumentsPanel() {
     () =>
       documents.filter((d) => {
         if (!matchesFilter(d.status, filter)) return false;
-        const q = search.trim().toLowerCase();
+        const q = debouncedSearch.trim().toLowerCase();
         if (!q) return true;
         return (
           d.name.toLowerCase().includes(q) ||
@@ -58,7 +60,7 @@ export function DocumentsPanel() {
           d.docType.includes(q)
         );
       }),
-    [documents, search, filter]
+    [documents, debouncedSearch, filter]
   );
 
   const indexed = documents.filter((d) => d.status === "indexed");

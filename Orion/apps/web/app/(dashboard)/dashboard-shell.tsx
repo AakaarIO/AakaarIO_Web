@@ -5,15 +5,13 @@ import { Header } from "@/shared/components/layout/header";
 import { CommandPalette } from "@/shared/components/layout/command-palette";
 import { NotificationPanel } from "@/shared/components/layout/notification-panel";
 import { AssistantOrb } from "@/shared/components/layout/assistant-orb";
+import { KeyboardShortcuts } from "@/shared/components/layout/keyboard-shortcuts";
+import { ConfirmProvider } from "@/shared/components/ui/confirm-dialog";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { selectIsSignedIn, useAuthStore } from "@/store/auth-store";
 
-export function DashboardShell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useAuthStore((state) => state.hydrated);
   const signedIn = useAuthStore(selectIsSignedIn);
@@ -26,27 +24,35 @@ export function DashboardShell({
   }, [hydrated, signedIn, router]);
 
   if (!hydrated || !signedIn) {
-    return <div className="orion-space orion-dashboard flex h-screen items-center justify-center text-sm text-muted-foreground">Loading your workspace…</div>;
+    return (
+      <div className="orion-space orion-dashboard flex h-screen items-center justify-center text-sm text-muted-foreground">
+        Loading your workspace…
+      </div>
+    );
   }
 
   return (
     /* orion-space sets the shared brand colours. The CRM tools keep a plain,
        standard canvas — no glyph field, glow or custom cursor behind the work. */
-    <div className="orion-space orion-dashboard relative flex h-screen overflow-hidden">
-      <Sidebar />
+    <ConfirmProvider>
+      <KeyboardShortcuts>
+        <div className="orion-space orion-dashboard relative flex h-screen overflow-hidden">
+          <Sidebar />
 
-      <div className="orion-dashboard-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Header />
-        <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-[72px] sm:px-4">
-          {children}
-        </main>
-      </div>
+          <div className="orion-dashboard-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
+            <Header />
+            <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3 pt-[72px] sm:px-4">
+              {children}
+            </main>
+          </div>
 
-      <CommandPalette />
-      <NotificationPanel />
-      {/* Global assistant. Lives in the shell so Nova is reachable from every
+          <CommandPalette />
+          <NotificationPanel />
+          {/* Global assistant. Lives in the shell so Nova is reachable from every
           page, not only /ai. */}
-      <AssistantOrb />
-    </div>
+          <AssistantOrb />
+        </div>
+      </KeyboardShortcuts>
+    </ConfirmProvider>
   );
 }

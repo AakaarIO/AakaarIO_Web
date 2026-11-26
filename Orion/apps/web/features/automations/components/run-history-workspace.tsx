@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Check, ChevronRight, Clock3, FlaskConical, Loader2, Play, RefreshCw, StopCircle, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, ChevronRight, Clock3, FlaskConical, Play, RefreshCw, StopCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchAutomation, fetchRuns, runAutomation } from "../api";
 import type { Automation, AutomationRun, AutomationRunStatus } from "../types";
 import { cn } from "@/shared/lib/utils";
+import { Skeleton, SkeletonCard, SkeletonTable } from "@/shared/components/ui/skeleton";
 
 const runTone: Record<AutomationRunStatus, string> = {
   Success: "bg-success/10 text-success border-success/20",
@@ -41,7 +42,7 @@ export function RunHistoryWorkspace({ automationId }: { automationId: string }) 
   }, [automationId]);
   const summary = useMemo(() => ({ success: runs.filter((run) => run.status === "Success").length, failed: runs.filter((run) => run.status === "Failed").length, average: runs.length ? Math.round(runs.reduce((sum, run) => sum + run.durationMs, 0) / runs.length) : 0 }), [runs]);
   const retry = async (mode: "test" | "live") => { try { const { run } = await runAutomation(automationId, mode); toast.success(`${mode === "test" ? "Test" : "Retry"} completed`); await load(); setSelected(run); } catch (error) { toast.error(error instanceof Error ? error.message : "Run failed"); } };
-  if (loading) return <div className="grid min-h-[70vh] place-items-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>;
+  if (loading) return <div className="space-y-4 pb-5" role="status" aria-label="Loading run history"><div className="flex items-start gap-3"><Skeleton className="h-9 w-9" /><div className="space-y-2"><Skeleton className="h-3 w-28" /><Skeleton className="h-6 w-56" /></div></div><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <SkeletonCard key={i} lines={1} />)}</div><div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_380px]"><div className="orion-panel px-4"><SkeletonTable rows={8} columns={5} /></div><SkeletonCard lines={8} /></div></div>;
   if (!automation) return null;
   return <div className="space-y-4 pb-5"><header className="flex flex-wrap items-end justify-between gap-3"><div className="flex items-start gap-3"><Link href={`/automations/${automation.id}`} className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground"><ArrowLeft className="h-4 w-4" /></Link><div><span className="text-xs uppercase tracking-[.16em] text-primary">Automation runs</span><h1 className="mt-1 text-xl font-semibold">{automation.name}</h1><p className="mt-1 text-xs text-muted-foreground">Monitor execution, inspect every step, and retry recoverable failures.</p></div></div><div className="flex gap-2"><button onClick={() => void retry("test")} className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"><FlaskConical className="h-4 w-4" />Run test</button><button disabled={automation.status !== "Active"} onClick={() => void retry("live")} className="flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40"><Play className="h-4 w-4" />Run now</button></div></header>
     <section className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["Total Runs", automation.totalRuns], ["Successful", summary.success], ["Failed", summary.failed], ["Average Duration", summary.average ? `${summary.average} ms` : "—"]].map(([label, value]) => <article key={label as string} className="orion-panel p-4"><span className="text-xs text-muted-foreground">{label}</span><b className="mt-2 block text-xl">{value}</b></article>)}</section>

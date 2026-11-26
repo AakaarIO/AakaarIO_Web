@@ -1,11 +1,18 @@
 "use client";
 
-import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Activity,
   Building2,
-  ChevronLeft,
   ChevronRight,
   Download,
   EllipsisVertical,
@@ -16,8 +23,8 @@ import {
   MessageSquareText,
   Phone,
   Search,
-  Settings2,
   Star,
+  Trash2,
   TrendingUp,
   Upload,
   UserRound,
@@ -30,8 +37,11 @@ import { CompanyBrand, companyLogoStorageKey } from "@/shared/components/company
 import { KpiCard, thisMonthNote } from "@/shared/components/ui/kpi-card";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import { fullName, splitName, useCompanies, useContacts } from "@/features/crm/api";
+import { friendlyError } from "@/shared/lib/friendly-error";
 import { crmApi } from "@/shared/lib/api-client";
 import type { CompanyDraft, CompanyRecord, ContactDraft, ContactRecord, ContactStatus, RelationshipView } from "../types";
+import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
+import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
 
 const owners = ["Alex Morgan", "Priya Shah"];
 const statuses: ContactStatus[] = ["customer", "prospect", "partner"];
@@ -205,11 +215,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [selection, setSelection] = useState<Selection>(() => searchParams.get("contact") ? { kind: "contacts", id: searchParams.get("contact")! } : searchParams.get("company") ? { kind: "companies", id: searchParams.get("company")! } : null);
   const [dialog, setDialog] = useState<{ kind: RelationshipView; id?: string } | null>(null);
-  const [query, setQuery] = useState("");
-  const [owner, setOwner] = useState("all");
-  const [companyFilter, setCompanyFilter] = useState("all");
-  const [status, setStatus] = useState<ContactStatus | "all">("all");
-  const [page, setPage] = useState(1);
+  const { hidden, remove } = useUndoDelete();
   const [followed, setFollowed] = useState<Set<string>>(() => new Set());
   const importRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -260,24 +266,49 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     try {
       await write();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save to the CRM");
+      // the refetch below puts the list back the way the server has it
+      toast.error(friendlyError(error, "Couldn't save that change. Please try again."));
     } finally {
       await Promise.all([contactsQuery.refetch(), companiesQuery.refetch()]);
     }
   }
   const companyMap = useMemo(() => new Map(companies.map((item) => [item.id, item])), [companies]);
-  const filtered = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    if (view === "contacts") return contacts.filter((item) => owner === "all" || item.owner === owner).filter((item) => companyFilter === "all" || item.companyId === companyFilter).filter((item) => status === "all" || item.status === status).filter((item) => !normalized || `${item.name} ${item.title} ${item.email} ${companyMap.get(item.companyId)?.name}`.toLowerCase().includes(normalized));
-    return companies.filter((item) => owner === "all" || item.owner === owner).filter((item) => status === "all" || item.status === status).filter((item) => !normalized || `${item.name} ${item.industry} ${item.headquarters}`.toLowerCase().includes(normalized));
-  }, [companyFilter, companyMap, companies, contacts, owner, query, status, view]);
-  const pageSize = 8;
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((Math.min(page, pageCount) - 1) * pageSize, Math.min(page, pageCount) * pageSize);
+  const contactRows = useMemo(() => contacts.filter((item) => !hidden.has(item.id)), [contacts, hidden]);
+  const companyRows = useMemo(() => companies.filter((item) => !hidden.has(item.id)), [companies, hidden]);
+  const contactCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    contacts.forEach((item) => counts.set(item.companyId, (counts.get(item.companyId) ?? 0) + 1));
+    return counts;
+  }, [contacts]);
+  const ownerFilter = { value: (item: { owner: string }) => item.owner, options: ["Unassigned", ...owners].map((item) => ({ value: item, label: item })) };
+  const statusFilter = { label: "Relationships", value: (item: { status: ContactStatus }) => item.status, options: statuses.map((item) => ({ value: item, label: item[0].toUpperCase() + item.slice(1) })) };
+  const ownerCell = (item: { owner: string }) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(item.owner)}</AvatarFallback></Avatar>{item.owner}</span>;
+  const contactColumns: Array<DataTableColumn<ContactRecord>> = [
+    { id: "name", header: "Contact", headerClassName: "min-w-52", sortValue: (item) => item.name.toLowerCase(), searchValue: (item) => `${item.name} ${item.title}`, cell: (item) => <span className="flex items-center gap-2"><Avatar className="h-8 w-8"><AvatarFallback className="text-xs">{getInitials(item.name)}</AvatarFallback></Avatar><span><span className="block font-medium text-foreground">{item.name}</span><span className="text-xs text-muted-foreground">{item.title}</span></span></span> },
+    {
+      id: "company", header: "Company", sortValue: (item) => companyMap.get(item.companyId)?.name.toLowerCase() ?? "", searchValue: (item) => companyMap.get(item.companyId)?.name ?? "",
+      filter: { label: "Companies", value: (item) => item.companyId, options: companies.map((item) => ({ value: item.id, label: item.name })) },
+      cell: (item) => { const company = companyMap.get(item.companyId); return company ? <button type="button" onClick={() => setSelection({ kind: "companies", id: company.id })} className="flex items-center gap-2 text-foreground hover:text-primary"><CompanyBrand company={company.name} /></button> : <span className="text-muted-foreground">Unassigned</span>; },
+    },
+    { id: "email", header: "Email", sortValue: (item) => item.email, searchValue: (item) => item.email, cell: (item) => <span className="text-muted-foreground">{item.email}</span> },
+    { id: "phone", header: "Phone", cell: (item) => <span className="text-muted-foreground">{item.phone}</span> },
+    { id: "owner", header: "Owner", sortValue: (item) => item.owner, filter: { label: "Owners", ...ownerFilter }, cell: ownerCell },
+    { id: "status", header: "Relationship", sortValue: (item) => item.status, filter: statusFilter, cell: (item) => <StatusBadge status={item.status} /> },
+    { id: "createdAt", header: "Added", sortValue: (item) => item.createdAt, cell: (item) => <span className="text-muted-foreground">{formatDate(item.createdAt)}</span> },
+  ];
+  const companyColumns: Array<DataTableColumn<CompanyRecord>> = [
+    { id: "name", header: "Company", headerClassName: "min-w-52", sortValue: (item) => item.name.toLowerCase(), searchValue: (item) => `${item.name} ${item.headquarters}`, cell: (item) => <span className="font-medium text-foreground"><CompanyBrand company={item.name} /></span> },
+    { id: "industry", header: "Industry", sortValue: (item) => item.industry, searchValue: (item) => item.industry, cell: (item) => <span className="text-muted-foreground">{item.industry}</span> },
+    { id: "contacts", header: "Contacts", sortValue: (item) => contactCounts.get(item.id) ?? 0, cell: (item) => <span className="tabular-nums">{contactCounts.get(item.id) ?? 0}</span> },
+    { id: "deals", header: "Open deals", sortValue: (item) => item.deals, cell: (item) => <span className="tabular-nums">{item.deals}</span> },
+    { id: "pipeline", header: "Pipeline", sortValue: (item) => item.dealValue, cell: (item) => <span className="font-medium text-foreground">{money(item.dealValue)}</span> },
+    { id: "owner", header: "Owner", sortValue: (item) => item.owner, filter: { label: "Owners", ...ownerFilter }, cell: ownerCell },
+    { id: "status", header: "Relationship", sortValue: (item) => item.status, filter: statusFilter, cell: (item) => <StatusBadge status={item.status} /> },
+  ];
   const selectedContact = dialog?.kind === "contacts" ? contacts.find((item) => item.id === dialog.id) : undefined;
   const selectedCompany = dialog?.kind === "companies" ? companies.find((item) => item.id === dialog.id) : undefined;
 
-  function changeView(next: RelationshipView) { setView(next); setQuery(""); setOwner("all"); setCompanyFilter("all"); setStatus("all"); setPage(1); }
+  function changeView(next: RelationshipView) { setView(next); }
   function saveRecord(draft: ContactDraft | CompanyDraft) {
     if (dialog?.kind === "contacts") {
       const value = draft as ContactDraft;
@@ -313,20 +344,46 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       void persist(() => companyId ? crmApi(`/api/v1/companies/${companyId}`, { method: "PATCH", body: companyBody }) : crmApi("/api/v1/companies", { method: "POST", body: companyBody }));
       setCompanies((current) => dialog?.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item) : [newCompany, ...current]);
       setView("companies");
-      setQuery("");
-      setOwner("all");
-      setStatus("all");
       toast.success(dialog?.id ? "Company updated" : "Company added");
     }
-    setDialog(null); setPage(1);
+    setDialog(null);
+  }
+  function deleteRecords(kind: RelationshipView, ids: string[]) {
+    if (selection && ids.includes(selection.id)) setSelection(null);
+    // rows hide at once; the delete is sent when the Undo toast closes
+    remove(ids, {
+      noun: kind === "contacts" ? ["contact", "contacts"] : ["company", "companies"],
+      commit: async (list) => {
+        if (kind === "contacts") setContacts((current) => current.filter((item) => !list.includes(item.id)));
+        else {
+          setCompanies((current) => current.filter((item) => !list.includes(item.id)));
+          setContacts((current) => current.map((item) => list.includes(item.companyId) ? { ...item, companyId: "" } : item));
+        }
+        await persist(() => Promise.all(list.map((id) => crmApi(`/api/v1/${kind}/${id}`, { method: "DELETE" }))));
+      },
+    });
   }
   function deleteSelection() {
-    if (!selection) return;
-    const target = selection;
-    void persist(() => crmApi(`/api/v1/${target.kind}/${target.id}`, { method: "DELETE" }));
-    if (selection.kind === "contacts") setContacts((current) => current.filter((item) => item.id !== selection.id));
-    else { setCompanies((current) => current.filter((item) => item.id !== selection.id)); setContacts((current) => current.map((item) => item.companyId === selection.id ? { ...item, companyId: "" } : item)); }
-    toast.success(`${selection.kind === "contacts" ? "Contact" : "Company"} deleted`); setSelection(null);
+    if (selection) deleteRecords(selection.kind, [selection.id]);
+  }
+  function updateMany(kind: RelationshipView, ids: string[], patch: Partial<Pick<ContactRecord, "owner" | "status">>, done: string) {
+    // relationship and owner have no API field yet: kept for this session, like the profile panel
+    if (kind === "contacts") setContacts((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
+    else setCompanies((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
+    toast.success(`${ids.length} ${kind === "contacts" ? (ids.length === 1 ? "contact" : "contacts") : (ids.length === 1 ? "company" : "companies")} ${done}`);
+  }
+  function emptyAction(kind: RelationshipView) {
+    return <div className="flex gap-2"><button type="button" onClick={() => importRef.current?.click()} className="flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm text-foreground hover:bg-foreground/[0.05] active:scale-[0.98]"><Download className="h-4 w-4" />Import CSV</button><button type="button" onClick={() => setDialog({ kind })} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold active:scale-[0.98]">{kind === "contacts" ? <UserRound className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}Add {kind === "contacts" ? "contact" : "company"}</button></div>;
+  }
+  function bulkBar(kind: RelationshipView) {
+    return function BulkBar(selected: Array<{ id: string }>, clear: () => void) {
+      const ids = selected.map((item) => item.id);
+      return <>
+        <BulkSelect label="Change relationship" options={statusFilter.options} onChange={(value) => { clear(); updateMany(kind, ids, { status: value as ContactStatus }, `marked ${value}`); }} />
+        <BulkSelect label="Assign owner" options={ownerFilter.options} onChange={(value) => { clear(); updateMany(kind, ids, { owner: value }, `assigned to ${value}`); }} />
+        <BulkButton tone="danger" onClick={() => { clear(); deleteRecords(kind, ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
+      </>;
+    };
   }
   function addNote(note: string) {
     if (!selection) return;
@@ -338,9 +395,41 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   return <div className="space-y-3"><header><h1 className="text-xl font-semibold tracking-tight text-foreground">Contacts &amp; Companies</h1><p className="mt-0.5 text-xs text-muted-foreground">Manage your relationships and build stronger connections.</p></header>
   <nav className="flex flex-wrap items-end justify-between gap-3 border-b border-border"><div className="flex"><button type="button" onClick={() => changeView("contacts")} className={cn("border-b-2 px-1 py-2.5 text-xs", view === "contacts" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>All Contacts</button><button type="button" onClick={() => changeView("companies")} className={cn("ml-7 border-b-2 px-1 py-2.5 text-xs", view === "companies" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>All Companies</button></div><div className="mb-2 flex flex-wrap gap-2"><input ref={importRef} type="file" accept=".csv" className="hidden" onChange={(e) => { if (e.target.files?.[0]) toast.success(`${e.target.files[0].name} queued for validation`); e.target.value = ""; }} /><button type="button" onClick={() => importRef.current?.click()} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Download className="h-3.5 w-3.5" />Import</button><button type="button" onClick={() => setDialog({ kind: "contacts" })} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><UserRound className="h-3.5 w-3.5" />Add Contact</button><button type="button" onClick={() => setDialog({ kind: "companies" })} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Building2 className="h-3.5 w-3.5" />Add Company</button></div></nav>
   <section className="grid grid-cols-2 gap-3 lg:grid-cols-4"><MetricCard label="Total Contacts" value={contacts.length} note={thisMonthNote(contacts.map((c) => c.createdAt), "No contacts yet")} icon={UsersRound} /><MetricCard label="Customers" value={contacts.filter((c) => c.status === "customer").length} note="Contacts marked customer" icon={UserRound} /><MetricCard label="Total Companies" value={companies.length} note={thisMonthNote(companies.map((c) => c.createdAt), "No companies yet")} icon={Building2} /><MetricCard label="New This Month" value={[...contacts, ...companies].filter((r) => r.createdAt.slice(0, 7) === new Date().toISOString().slice(0, 7)).length} note="Contacts and companies" icon={TrendingUp} gold /></section>
-  <section className="orion-panel overflow-visible"><div className="flex flex-wrap items-center gap-2 border-b border-border p-3"><label className="orion-glass-control flex h-8 min-w-52 flex-1 items-center gap-2 rounded-lg px-3"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input aria-label={`Search ${view}`} value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder={`Search ${view}...`} className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none" /></label><select aria-label="Owner filter" value={owner} onChange={(e) => { setOwner(e.target.value); setPage(1); }} className="orion-glass-control h-8 rounded-lg px-2 text-xs"><option value="all">All owners</option>{owners.map((item) => <option key={item}>{item}</option>)}</select>{view === "contacts" ? <select aria-label="Company filter" value={companyFilter} onChange={(e) => { setCompanyFilter(e.target.value); setPage(1); }} className="orion-glass-control h-8 rounded-lg px-2 text-xs"><option value="all">All companies</option>{companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select> : null}<select aria-label="Relationship filter" value={status} onChange={(e) => { setStatus(e.target.value as ContactStatus | "all"); setPage(1); }} className="orion-glass-control h-8 rounded-lg px-2 text-xs"><option value="all">All relationships</option>{statuses.map((item) => <option key={item} value={item}>{item}</option>)}</select><button type="button" aria-label="Table settings" onClick={() => toast.info("Table preferences are ready to customize")} className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg"><Settings2 className="h-3.5 w-3.5" /></button></div>
-  <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left"><thead><tr className="border-b border-border bg-foreground/[0.02] text-xs text-muted-foreground">{view === "contacts" ? <><th className="px-4 py-3">Contact</th><th>Company</th><th>Email</th><th>Phone</th><th>Owner</th><th>Relationship</th><th>Last Contacted</th></> : <><th className="px-4 py-3">Company</th><th>Industry</th><th>Contacts</th><th>Open Deals</th><th>Pipeline</th><th>Owner</th><th>Relationship</th></>}<th className="w-12 px-4 text-right">Actions</th></tr></thead><tbody>{view === "contacts" ? (pageItems as ContactRecord[]).map((item) => { const company = companyMap.get(item.companyId); return <tr key={item.id} className="border-b border-border/60 text-xs hover:bg-foreground/[0.025]"><td className="px-4 py-2.5"><button type="button" onClick={() => setSelection({ kind: "contacts", id: item.id })} className="flex items-center gap-2 text-left"><Avatar className="h-8 w-8"><AvatarFallback className="text-xs">{getInitials(item.name)}</AvatarFallback></Avatar><span><span className="block font-medium text-foreground">{item.name}</span><span className="text-xs text-muted-foreground">{item.title}</span></span></button></td><td><button type="button" onClick={() => company && setSelection({ kind: "companies", id: company.id })} className="flex items-center gap-2 text-foreground hover:text-primary">{company ? <CompanyBrand company={company.name} /> : "Unassigned"}</button></td><td className="text-muted-foreground">{item.email}</td><td className="text-muted-foreground">{item.phone}</td><td><Avatar className="h-6 w-6" title={item.owner}><AvatarFallback className="text-xs">{getInitials(item.owner)}</AvatarFallback></Avatar></td><td><StatusBadge status={item.status} /></td><td className="text-muted-foreground">{item.lastContacted}</td><td className="px-4 text-right"><button type="button" aria-label={`Actions for ${item.name}`} onClick={() => setSelection({ kind: "contacts", id: item.id })} className="text-muted-foreground"><EllipsisVertical className="h-4 w-4" /></button></td></tr> }) : (pageItems as CompanyRecord[]).map((item) => <tr key={item.id} className="border-b border-border/60 text-xs hover:bg-foreground/[0.025]"><td className="px-4 py-3"><button type="button" onClick={() => setSelection({ kind: "companies", id: item.id })} className="flex items-center gap-2 font-medium text-foreground hover:text-primary"><CompanyBrand company={item.name} /></button></td><td className="text-muted-foreground">{item.industry}</td><td>{contacts.filter((contact) => contact.companyId === item.id).length}</td><td>{item.deals}</td><td className="font-medium text-foreground">{money(item.dealValue)}</td><td><Avatar className="h-6 w-6" title={item.owner}><AvatarFallback className="text-xs">{getInitials(item.owner)}</AvatarFallback></Avatar></td><td><StatusBadge status={item.status} /></td><td className="px-4 text-right"><button type="button" aria-label={`Actions for ${item.name}`} onClick={() => setSelection({ kind: "companies", id: item.id })} className="text-muted-foreground"><EllipsisVertical className="h-4 w-4" /></button></td></tr>)}</tbody></table>{pageItems.length === 0 ? <div className="grid min-h-48 place-items-center text-center"><div><Search className="mx-auto h-7 w-7 text-muted-foreground" /><p className="mt-2 text-sm text-foreground">No {view} found</p><p className="text-xs text-muted-foreground">Try adjusting your search or filters.</p></div></div> : null}</div>
-  <footer className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground"><p>Showing {filtered.length ? (Math.min(page, pageCount) - 1) * pageSize + 1 : 0} to {Math.min(Math.min(page, pageCount) * pageSize, filtered.length)} of {filtered.length} {view}</p><div className="flex items-center gap-1"><button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" /></button>{Array.from({ length: pageCount }, (_, index) => index + 1).map((value) => <button key={value} type="button" onClick={() => setPage(value)} aria-current={value === Math.min(page, pageCount) ? "page" : undefined} className={cn("h-7 min-w-7 rounded-lg", value === Math.min(page, pageCount) ? "border border-primary/30 bg-primary/10 text-primary" : "text-muted-foreground")}>{value}</button>)}<button type="button" aria-label="Next page" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="grid h-7 w-7 place-items-center rounded-lg border border-border disabled:opacity-40"><ChevronRight className="h-3.5 w-3.5" /></button></div></footer></section>
+  <section className="orion-panel overflow-visible">{view === "contacts" ? <DataTable
+    label="Contacts"
+    resetKey="contacts"
+    rows={contactRows}
+    columns={contactColumns}
+    getRowId={(item) => item.id}
+    getRowLabel={(item) => item.name}
+    loading={contactsQuery.isLoading}
+    error={contactsQuery.error}
+    onRetry={() => void contactsQuery.refetch()}
+    onOpen={(item) => setSelection({ kind: "contacts", id: item.id })}
+    initialSort={{ id: "name", direction: "asc" }}
+    pageSize={8}
+    pageSizeOptions={[8, 20, 50]}
+    searchPlaceholder="Search name, title, email, company…"
+    empty={{ title: "No contacts yet", body: "Add the people you work with, or import them from a CSV file.", action: emptyAction("contacts") }}
+    bulkActions={bulkBar("contacts")}
+  /> : <DataTable
+    label="Companies"
+    resetKey="companies"
+    rows={companyRows}
+    columns={companyColumns}
+    getRowId={(item) => item.id}
+    getRowLabel={(item) => item.name}
+    loading={companiesQuery.isLoading}
+    error={companiesQuery.error}
+    onRetry={() => void companiesQuery.refetch()}
+    onOpen={(item) => setSelection({ kind: "companies", id: item.id })}
+    initialSort={{ id: "name", direction: "asc" }}
+    pageSize={8}
+    pageSizeOptions={[8, 20, 50]}
+    searchPlaceholder="Search companies, industries, cities…"
+    empty={{ title: "No companies yet", body: "Add the companies you sell to, or import them from a CSV file.", action: emptyAction("companies") }}
+    bulkActions={bulkBar("companies")}
+  />}</section>
   {selection ? <DetailsPanel selection={selection} contacts={contacts} companies={companies} followed={followed} onFollow={() => setFollowed((current) => { const next = new Set(current); if (next.has(selection.id)) next.delete(selection.id); else next.add(selection.id); return next; })} onClose={() => setSelection(null)} onEdit={() => setDialog(selection)} onDelete={deleteSelection} onSelect={setSelection} onAddNote={addNote} onStatusChange={(nextStatus) => { if (selection.kind !== "contacts") return; setContacts((current) => current.map((item) => item.id === selection.id ? { ...item, status: nextStatus } : item)); toast.success("Contact status updated"); }} /> : null}
   {dialog ? <RecordDialog kind={dialog.kind} companies={companies} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} /> : null}</div>;
 }

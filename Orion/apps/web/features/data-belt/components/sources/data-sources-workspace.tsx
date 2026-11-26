@@ -25,6 +25,7 @@ import { dataBeltHref } from "../../constants/sections";
 import { createDataSource, deleteDataSource, discoverSchema, testDataSource, uploadCsv } from "../../api";
 import { beltKeys, formatDateTime, useBackendSession, useDataSources } from "../../hooks";
 import type { ConnectorType, DataSource, SchemaColumn } from "../../types";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 /**
  * The registry of systems this workspace reads from — the real one, served
@@ -109,6 +110,7 @@ const API_PRESETS = [
 ];
 
 export function DataSourcesWorkspace() {
+  const confirm = useConfirm();
   const { hydrated, signedIn } = useBackendSession();
   const sources = useDataSources();
   const client = useQueryClient();
@@ -231,7 +233,9 @@ export function DataSourcesWorkspace() {
                         setSchemaFor({ id: source.id, columns: result.columns }),
                     })
                   }
-                  onDelete={() => remove.mutate(source.id)}
+                  onDelete={async () => {
+                    if (await confirm({ title: `Remove ${source.name}?`, description: "Pipelines that read from it stop getting new data.", confirmLabel: "Remove source" })) remove.mutate(source.id);
+                  }}
                 />
               ))}
             </tbody>
