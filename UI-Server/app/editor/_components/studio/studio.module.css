@@ -139,7 +139,7 @@
    tile, a semibold label and a short accent bar on the rail's left edge. */
 .railItem {
   color: var(--s-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.01em;
   transition: color 0.2s ease;

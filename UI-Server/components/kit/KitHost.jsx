@@ -6,6 +6,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useRouter } from '@/lib/navigate';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { AlertTriangle, ArrowRight, Clock, Keyboard, Plus } from 'lucide-react';
 import { closeConfirm, dismissToast, useKitState } from './store';
 import { usePersistedState } from '@/hooks/usePersistedState';
@@ -41,12 +42,14 @@ const SHORTCUTS = [
 export default function KitHost() {
   const kit = useKitState();
   return (
-    <>
-      {kit.confirm ? <ConfirmDialog {...kit.confirm} /> : null}
+    // reducedMotion="user": with prefers-reduced-motion the enter/exit
+    // animations below keep only their fades, no movement.
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>{kit.confirm ? <ConfirmDialog key="confirm" {...kit.confirm} /> : null}</AnimatePresence>
       <Toasts toasts={kit.toasts} />
       <Palette />
       <Onboarding />
-    </>
+    </MotionConfig>
   );
 }
 
@@ -94,8 +97,19 @@ function ConfirmDialog({ title, text, confirmLabel, cancelLabel, destructive }) 
   useEffect(() => cancelRef.current?.focus(), []);
   return (
     <div className={s.overlay}>
-      <div className={s.scrim} onClick={() => closeConfirm(false)} aria-hidden="true" />
-      <div ref={ref} role="alertdialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={text ? textId : undefined} className={s.dialog}>
+      <motion.div className={s.scrim} onClick={() => closeConfirm(false)} aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }} />
+      <motion.div
+        ref={ref}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={text ? textId : undefined}
+        className={s.dialog}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, y: 4 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      >
         <div style={{ display: 'flex', gap: 12 }}>
           {destructive ? (
             <span className={s.emptyIcon} style={{ background: 'rgba(239,68,68,0.12)', color: '#f87171', flexShrink: 0, width: 36, height: 36 }}>
@@ -111,25 +125,33 @@ function ConfirmDialog({ title, text, confirmLabel, cancelLabel, destructive }) 
           <button ref={cancelRef} type="button" className={s.btn} onClick={() => closeConfirm(false)}>{cancelLabel}</button>
           <button type="button" className={destructive ? s.btnDanger : s.btnPrimary} onClick={() => closeConfirm(true)}>{confirmLabel}</button>
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }
 
 function Toasts({ toasts }) {
-  if (!toasts.length) return null;
   return (
     <div className={s.toasts} role="status" aria-live="polite">
+      <AnimatePresence initial={false}>
       {toasts.map((t) => (
-        <div key={t.id} className={`${s.toast} ${t.tone === 'error' ? s.toastError : ''}`}>
+        <motion.div
+          key={t.id}
+          className={`${s.toast} ${t.tone === 'error' ? s.toastError : ''}`}
+          initial={{ opacity: 0, y: 10, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 6, scale: 0.98 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        >
           <span>{t.message}</span>
           {t.action ? (
             <button type="button" className={s.toastAction} onClick={t.action.onClick}>{t.action.label}</button>
           ) : (
             <button type="button" className={s.toastAction} aria-label="Dismiss" onClick={() => dismissToast(t.id)} style={{ color: 'rgba(255,255,255,0.5)' }}>✕</button>
           )}
-        </div>
+        </motion.div>
       ))}
+      </AnimatePresence>
     </div>
   );
 }

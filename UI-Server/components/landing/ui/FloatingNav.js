@@ -229,7 +229,7 @@ export default function FloatingNav({
           justifyContent: 'space-between',
           padding: isMobile ? '5px 5px 5px 14px' : 'calc(5px / var(--landing-zoom, 1)) calc(6px / var(--landing-zoom, 1)) calc(5px / var(--landing-zoom, 1)) calc(18px / var(--landing-zoom, 1))',
           width: '100%',
-          height: isMobile ? 52 : 'calc(52px / var(--landing-zoom, 1))',
+          height: isMobile ? 52 : 'calc(56px / var(--landing-zoom, 1))',
           boxSizing: 'border-box',
         }}
       >
@@ -248,7 +248,7 @@ export default function FloatingNav({
           style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
         >
           {/* the wordmark as the footer sets it: the "A" logo mark stands in for the first letter */}
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.04em', fontFamily: "'Sora', 'Plus Jakarta Sans', sans-serif", fontSize: isMobile ? 19 : 18, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.045em' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.04em', fontFamily: "'Sora', 'Plus Jakarta Sans', sans-serif", fontSize: isMobile ? 22 : 'calc(24px / var(--landing-zoom, 1))', fontWeight: 700, lineHeight: 1, letterSpacing: '-0.045em' }}>
             <span className="nav-logo-mark"><LogoMark /></span>
             <span style={{ color: 'var(--hero-text)' }}>
               akaar<span style={{ color: 'var(--hero-orange)' }}>IO</span>
@@ -262,8 +262,9 @@ export default function FloatingNav({
                 whichever one is hovered or focused. */}
             <div
               ref={linksRef}
+              className="floating-nav-links"
               onMouseLeave={hidePill}
-              style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 2 }}
+              style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 2, minWidth: 0 }}
             >
               <div ref={pillRef} aria-hidden="true" className="liquid-nav-pill" />
               {links.map((link) => (
@@ -288,12 +289,12 @@ export default function FloatingNav({
             </div>
 
             {/* Right: sign in, get started */}
-            <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 7 }}>
+            <div className="floating-nav-actions" style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
               <button data-nav-part className="nav-signin" onClick={onSignIn}>
                 Sign in
               </button>
               <span data-nav-part style={{ display: 'inline-flex' }}>
-                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", padding: '0 calc(18px / var(--landing-zoom, 1))', minHeight: 'calc(40px / var(--landing-zoom, 1))', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
+                <RippleBtn className="prompt-v2-cta nav-cta" style={{ fontSize: "calc(14px / var(--landing-zoom, 1))", padding: '0 calc(16px / var(--landing-zoom, 1))', minHeight: 'calc(36px / var(--landing-zoom, 1))', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }} onClick={handleGetStarted}>
                   Get Started
                   <svg className="nav-cta-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </RippleBtn>

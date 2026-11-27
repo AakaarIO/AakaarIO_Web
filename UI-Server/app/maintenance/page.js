@@ -246,7 +246,7 @@ export default function MaintenancePage() {
         <div className={pe.grid} aria-hidden="true" />
         <ShellGlyphs rootRef={shellRef} />
 
-        <aside className={`${s.side} ${pe.glass} ${pe.glassDeep}`} onPointerMove={trackGlass} aria-label="Monitored projects">
+        <aside className={`${pe.side} ${s.side} ${pe.glass} ${pe.glassDeep}`} onPointerMove={trackGlass} aria-label="Monitored projects">
           <BoltWatch projects={fatal ? null : projects} selected={selected} fatal={fatal} hidden={!!setup} latest={latestFrom('bolt')} />
           <ProjectSelector
             projects={fatal ? [] : projects}
@@ -264,29 +264,15 @@ export default function MaintenancePage() {
           />
         </aside>
 
-        <main className={s.main}>
+        <main className={`${pe.main} ${s.main}`}>
           <div className={s.mainInner}>
             <header className={s.pageHead}>
               <div className={`${pe.eyebrow} ${pe.label}`}>
                 <span className={pe.liveDot} aria-hidden="true" />
                 After you ship
               </div>
-              <div className={`${pe.heroMark} ${s.heroMark}`}>
-                <h1 className={pe.wordmark} aria-label="MaintenanceIO">
-                  <span className={pe.wordLine} aria-hidden="true">
-                    <span className={pe.letter}>
-                      <span className={pe.letterLead}>M</span>
-                    </span>
-                    {'aintenance'.split('').map((c, i) => (
-                      <span key={i} className={pe.letter}>
-                        {c}
-                      </span>
-                    ))}
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>I</span>
-                    <span className={`${pe.letter} ${pe.letterAccent}`}>O</span>
-                  </span>
-                </h1>
-              </div>
+              <h1 className={s.title}>Maintenance</h1>
+              <p className={s.lede}>Uptime, APIs, certificates, performance and errors for your live apps, with diagnosis and approved repairs.</p>
             </header>
 
             {actionError && (

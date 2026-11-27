@@ -30,6 +30,7 @@
   color: rgba(255, 255, 255, 0.55);
 }
 .eyebrow i {
+  display: none;
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -103,7 +104,7 @@
     padding-top: 56px;
   }
   .title {
-    font-size: clamp(1.75rem, calc(8 * var(--zvw)), 20.75rem);
+    font-size: clamp(28px, calc(8 * var(--zvw)), 36px);
   }
   .room {
     height: min(560px, calc(125 * var(--zvw)));

@@ -172,7 +172,7 @@ function FAQItem({ q, a, index, isOpen, onToggle }) {
 export default function HomePage() {
 
   // Landing-route scoping classes (reset styles). Scrolling itself is native,
-  // eased by GSAP ScrollSmoother in hooks/useSmoothScroll.js.
+  // eased by the site-wide Lenis instance (hooks/useSmoothScroll.js).
   useEffect(() => {
     document.documentElement.classList.add('landing-locked');
     document.body.classList.add('landing-locked', 'landing-root');
@@ -251,7 +251,7 @@ export default function HomePage() {
   const socialHoverOn = (e) => { e.currentTarget.style.background = 'rgba(var(--c-main-rgb),0.15)'; e.currentTarget.style.borderColor = 'rgba(var(--c-main-rgb),0.4)'; e.currentTarget.style.color = 'var(--c-main)'; e.currentTarget.style.transform = 'translateY(-2px)'; };
   const socialHoverOff = (e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)'; e.currentTarget.style.borderColor = 'rgba(255,255,255,0.1)'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; e.currentTarget.style.transform = ''; };
 
-  // Nav links: routed through targetY so ScrollSmoother eases the jump
+  // Nav links: routed through targetY so Lenis eases the jump
   // instead of the browser snapping to the anchor.
   // Product → the existing Features section (id="features"). Resources →
   // the existing FAQ section (id="faqs", inside Divider.js). Pricing is its
@@ -259,6 +259,7 @@ export default function HomePage() {
   const NAV_LINKS = [
     { label: 'Product', id: 'features' },
     { label: 'Pricing', id: '/pricing' },
+    { label: 'Templates', id: '/templates' },
     { label: 'Resources', id: 'faqs', hasDropdown: true },
   ];
   const targetYRef = targetY;
@@ -280,7 +281,7 @@ export default function HomePage() {
     <div style={{ fontFamily: "'Inter', sans-serif", background: 'var(--hero-bg)' }}>
       <EarlyAccessModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: 'rgba(var(--c-main-rgb),0.08)' }}>
-        <div style={{ height: '100%', width: scrollProgress + '%', background: 'var(--c-dark)', backgroundSize: '200% 100%', animation: 'progressBar 2s linear infinite', transition: 'width 0.12s linear', boxShadow: 'none' }} />
+        <div style={{ height: '100%', width: scrollProgress + '%', background: 'var(--c-dark)', transition: 'width 0.12s linear', boxShadow: 'none' }} />
       </div>
       {/* Floating pill nav — liquid glass, GSAP-driven. Full implementation
           in components/landing/ui/FloatingNav.js: base glass + gradient rim

@@ -41,7 +41,7 @@ export function SpotlightCard({ children, style, className, theme = 'dark' }) {
     );
 }
 
-export function RippleBtn({ children, className, style, onClick }) {
+export function RippleBtn({ children, className, style, onClick, ...rest }) {
     const [ripples, setRipples] = useState([]);
     const handleClick = (e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -52,7 +52,7 @@ export function RippleBtn({ children, className, style, onClick }) {
         if (onClick) onClick(e);
     };
     return (
-        <button className={className} style={{ ...style, position: 'relative', overflow: 'hidden' }} onClick={handleClick}>
+        <button {...rest} className={className} style={{ ...style, position: 'relative', overflow: 'hidden' }} onClick={handleClick}>
             {children}
             {ripples.map((rp) => (
                 <span key={rp.id} style={{ position: 'absolute', left: rp.x, top: rp.y, width: 0, height: 0, borderRadius: '50%', background: 'rgba(255,255,255,0.22)', transform: 'translate(-50%,-50%)', animation: 'rippleAnim 0.8s ease-out forwards', pointerEvents: 'none' }} />

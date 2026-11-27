@@ -1,0 +1,41 @@
+/* Hero comet (Hero.js): a bright head with a fading orange tail that streaks
+   across the upper sky every few seconds. Transform and opacity only, so it
+   stays on the compositor; hidden under reduced motion. */
+.comet {
+  position: absolute;
+  top: 12%;
+  left: 62%;
+  width: 220px;
+  height: 2px;
+  border-radius: 2px;
+  transform-origin: 100% 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 140, 50, 0.25) 45%, rgba(255, 190, 120, 0.85) 92%, #fff);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: streak 9s cubic-bezier(0.45, 0, 0.2, 1) 2.2s infinite;
+}
+/* head: a static glow that rides with the streak */
+.comet::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px 3px rgba(255, 170, 90, 0.9), 0 0 24px 8px rgba(255, 107, 0, 0.35);
+}
+@keyframes streak {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(152deg) scaleX(0.4); }
+  3% { opacity: 1; }
+  14% { opacity: 1; transform: translate3d(-34vw, 17vw, 0) rotate(152deg) scaleX(1); }
+  18%, 100% { opacity: 0; transform: translate3d(-42vw, 21vw, 0) rotate(152deg) scaleX(0.8); }
+}
+@media (max-width: 640px) {
+  .comet { width: 120px; top: 8%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .comet { display: none; }
+}

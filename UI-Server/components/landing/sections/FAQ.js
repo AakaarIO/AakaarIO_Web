@@ -123,7 +123,7 @@ export default function FAQ({ isMobile, onContact }) {
     <div ref={wrapRef} style={{ maxWidth: 1180, margin: "0 auto", padding: isMobile ? "72px 16px 40px" : "120px 24px 40px", fontFamily: UI }}>
       {/* ── Header ─────────────────────────────────────────────────── */}
       <Reveal style={{ textAlign: "center", marginBottom: 26 }}>
-        <h2 style={{ fontSize: isMobile ? "clamp(30px, calc(8.5 * var(--zvw)), 40px)" : "clamp(38px, calc(4.2 * var(--zvw)), 54px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#fff", margin: "0 0 14px" }}>
+        <h2 data-split style={{ fontSize: isMobile ? "clamp(30px, calc(8.5 * var(--zvw)), 40px)" : "clamp(38px, calc(4.2 * var(--zvw)), 54px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.08, color: "#fff", margin: "0 0 14px" }}>
           Frequently Asked <span style={{ color: ACCENT, transition: "color 0.6s ease" }}>Questions</span>
         </h2>
         <p style={{ color: "rgba(255,255,255,0.58)", fontSize: isMobile ? "calc(0.875rem / var(--landing-zoom, 1))" : "calc(0.96875rem / var(--landing-zoom, 1))", lineHeight: 1.6, margin: 0 }}>
@@ -216,7 +216,7 @@ export default function FAQ({ isMobile, onContact }) {
             <div style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 600, color: "#fff" }}>Still have questions?</div>
             <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", color: "rgba(255,255,255,0.55)", marginTop: 3 }}>Our support team is here to help you 24/7.</div>
           </div>
-          <button type="button" onClick={contact} className="faq-cta" style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 24px", borderRadius: 12, border: "none", cursor: "pointer", color: "#fff", fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI, background: `var(--c-soft)`, boxShadow: `0 10px 26px -8px ${tint(0.65)}` }}>
+          <button type="button" onClick={contact} className="faq-cta" data-magnetic style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "13px 24px", borderRadius: 12, border: "none", cursor: "pointer", color: "#fff", fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, fontFamily: UI, background: `var(--c-soft)`, boxShadow: `0 10px 26px -8px ${tint(0.65)}` }}>
             Contact Support <I.arrow size={16} />
           </button>
         </div>

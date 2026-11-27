@@ -2,7 +2,6 @@ import React from 'react';
 import { BOTTOM_IMG } from '@/lib/data.js';
 import { Reveal } from '../ui/Reveal.js';
 import { RippleBtn } from '../ui/Button.js';
-import { PremiumCursor } from '../ui/PremiumCursor.js';
 import { EarlyAccessModal } from '../modals/Modals.js';
 import { HERO_IMG, THEME_SETS } from '@/lib/data.js';
 import { NoiseOverlay, Marquee } from '../ui/TextOverlays.js';
@@ -50,10 +49,9 @@ const Contact = ({
 }) => {
   return (
     <div style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", background: '#09090b' }}>
-      <PremiumCursor />
       <EarlyAccessModal isOpen={modalOpen} onClose={() => setModalOpen(false)} />
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: 9999, background: 'rgba(var(--c-main-rgb),0.08)' }}>
-        <div style={{ height: '100%', width: scrollProgress + '%', background: 'var(--c-dark)', backgroundSize: '200% 100%', animation: 'progressBar 2s linear infinite', transition: 'width 0.12s linear', boxShadow: 'none' }} />
+        <div style={{ height: '100%', width: scrollProgress + '%', background: 'var(--c-dark)', transition: 'width 0.12s linear', boxShadow: 'none' }} />
       </div>
       <div style={{ position: 'fixed', top: 16, left: 0, right: 0, zIndex: 10000, display: 'flex', justifyContent: 'center', padding: '0 20px', animation: 'navSlideDown 0.8s cubic-bezier(0.16,1,0.3,1) 0.2s both' }}>
         <nav style={{ borderRadius: 50, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: isMobile ? '10px 18px' : '10px 12px 10px 20px', width: '100%', maxWidth: 900, background: navScrolled ? 'rgba(10, 10, 10, 0.75)' : 'rgba(10, 10, 10, 0.3)', border: navScrolled ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,255,255,0.03)', boxShadow: navScrolled ? '0 24px 60px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05)' : '0 8px 32px rgba(0,0,0,0.2)', transition: 'all 0.5s cubic-bezier(.22,1,.36,1)' }}>
@@ -101,7 +99,7 @@ const Contact = ({
                   <div data-magnetic style={{ display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 999, padding: isMobile ? '6px 18px' : '8px 24px', fontSize: isMobile ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.75)', marginBottom: 8, background: 'rgba(var(--c-main-rgb),0.06)', border: '1px solid rgba(var(--c-main-rgb),0.25)', letterSpacing: '0.04em', fontWeight: 600 }}>
                     <span style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 10, height: 10 }}>
                       <span style={{ position: 'absolute', width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(var(--c-main-rgb),0.4)', animation: 'dotPing 2s ease-in-out infinite' }} />
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)' }} />
+                      
                     </span>
                     <span style={{ color: '#fff', fontWeight: 800 }}>{activeWaitlistCount.toLocaleString('en-US')}</span> founders on the waitlist
                   </div>

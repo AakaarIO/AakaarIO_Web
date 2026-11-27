@@ -35,7 +35,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -96,7 +96,7 @@
 }
 .cardHead code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .sectionTitle {
@@ -108,7 +108,7 @@
   border: 1px solid var(--c-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--c-muted);
@@ -144,7 +144,7 @@
 }
 .field > span {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -160,7 +160,7 @@
   background: rgba(0, 0, 0, 0.3);
   color: var(--c-ink-strong);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   outline: none;
 }
 .select {
@@ -172,13 +172,13 @@
 }
 .input:focus,
 .select:focus {
-  border-color: rgba(var(--accent-rgb), 0.6);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.6);
 }
 .check {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-muted);
   cursor: pointer;
   white-space: nowrap;
@@ -187,12 +187,12 @@
   accent-color: var(--c-accent);
 }
 .dim {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-subtle);
 }
 .warn {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--warn);
 }
@@ -205,7 +205,7 @@
   border: 1px solid rgba(245, 196, 81, 0.3);
   border-radius: 10px;
   background: rgba(245, 196, 81, 0.06);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-muted);
 }
@@ -221,7 +221,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -246,7 +246,7 @@ td .iconDanger {
 }
 .code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--bad);
 }
 
@@ -260,16 +260,16 @@ td .iconDanger {
   border-radius: 10px;
 }
 .connect b {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .connect small {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-muted);
 }
 .connect a {
-  color: var(--c-accent-light, rgb(var(--accent-rgb)));
+  color: var(--c-accent-light, rgb(var(--accent-rgb, 255, 107, 0)));
 }
 
 /* git */
@@ -283,11 +283,11 @@ td .iconDanger {
   background: rgba(255, 255, 255, 0.02);
 }
 .hookBox b {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .hookBox small {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-muted);
 }
@@ -303,7 +303,7 @@ td .iconDanger {
 .kv > span {
   min-width: 82px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
@@ -311,7 +311,7 @@ td .iconDanger {
   padding: 4px 8px;
   border-radius: 6px;
   background: #07080a;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-ink);
   overflow-wrap: anywhere;
 }
@@ -352,7 +352,7 @@ td .iconDanger {
   align-items: center;
   gap: 5px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 
@@ -376,7 +376,7 @@ td .iconDanger {
   color: var(--c-ink-strong);
 }
 .stats small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .bars {
@@ -415,7 +415,7 @@ td .iconDanger {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .meter b {
@@ -424,7 +424,7 @@ td .iconDanger {
   color: var(--c-ink-strong);
 }
 .meter b small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .meter i {
@@ -459,7 +459,7 @@ td .iconDanger {
   gap: 10px;
   padding: 9px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 14px;
 }
 .timeline li:last-child {
   border-bottom: 0;
@@ -475,7 +475,7 @@ td .iconDanger {
   color: var(--c-ink-strong);
 }
 .timeline time {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
   white-space: nowrap;
 }

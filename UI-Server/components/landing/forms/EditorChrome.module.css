@@ -1,0 +1,39 @@
+/* Responsive bits of the demo editor chrome (EditorChrome.js). They follow
+   the card's own width (container queries), not the viewport, because the
+   card sits in a narrow column on desktop and full-width on phones. */
+.card {
+  container: editor / inline-size;
+}
+.sidebar {
+  width: 108px;
+}
+.sidebarLabel {
+  white-space: nowrap;
+}
+.panel {
+  width: 128px;
+}
+/* Below ~600px the settings panel goes, so the canvas keeps its room. */
+@container editor (max-width: 600px) {
+  .panel {
+    display: none !important;
+  }
+}
+@container editor (max-width: 460px) {
+  .titleExtra {
+    display: none !important;
+  }
+}
+/* Very narrow: sidebar drops to icons (labels stay for screen readers). */
+@container editor (max-width: 380px) {
+  .sidebar {
+    width: 40px;
+  }
+  .sidebarLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}

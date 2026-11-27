@@ -432,7 +432,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
     });
     runTimers.current.push(setTimeout(() => setRunning(false), steps[steps.length - 1].at + 350));
   }, [running, set.file]);
-  const CODE_FS = isNarrow ? 9.5 : 10.5;
+  const CODE_FS = 12;
   const LINE_H = isNarrow ? 17 : 19;
   const GUTTER = isNarrow ? 27 : 34;
   const CARD_H = isNarrow ? 408 : 508;
@@ -460,7 +460,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
           style={{
             width: GUTTER, flexShrink: 0, textAlign: 'right', paddingRight: 12,
             color: isActive ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.2)',
-            userSelect: 'none', fontSize: CODE_FS - "calc(0.75rem / var(--landing-zoom, 1))",
+            userSelect: 'none', fontSize: CODE_FS,
           }}
         >
           {i + 1}
@@ -668,7 +668,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                       style={{
                         width: GUTTER + 12, flexShrink: 0, overflow: 'hidden', textAlign: 'right', boxSizing: 'border-box',
                         padding: '6px 12px 6px 0', color: 'rgba(255,255,255,0.2)', userSelect: 'none',
-                        fontFamily: MONO, fontSize: CODE_FS - "calc(0.75rem / var(--landing-zoom, 1))", lineHeight: `${LINE_H}px`,
+                        fontFamily: MONO, fontSize: CODE_FS, lineHeight: `${LINE_H}px`,
                         borderRight: '1px solid rgba(255,255,255,0.04)',
                       }}
                       aria-hidden="true"
@@ -743,7 +743,7 @@ const AICanvasSimulator = ({ onOpenModal }) => {
                       {running && <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ADE80', flexShrink: 0, opacity: caretOn ? 1 : 0.35, transition: 'opacity 0.3s' }} />}
                       <GhostIcon size={20} label="Close terminal" onClick={() => setShowConsole(false)}><IconClose size={10} /></GhostIcon>
                     </div>
-                    <div style={{ flex: 1, overflowY: 'auto', padding: '7px 12px 9px', fontFamily: MONO, fontSize: CODE_FS - "calc(0.75rem / var(--landing-zoom, 1))", lineHeight: 1.75 }}>
+                    <div style={{ flex: 1, overflowY: 'auto', padding: '7px 12px 9px', fontFamily: MONO, fontSize: CODE_FS, lineHeight: 1.75 }}>
                       {runLines.map((line, i) => (
                         <div key={i} style={{ color: line.startsWith('✓') ? '#4ADE80' : line.startsWith('$') ? 'var(--c-soft)' : 'rgba(255,255,255,0.68)' }}>{line}</div>
                       ))}

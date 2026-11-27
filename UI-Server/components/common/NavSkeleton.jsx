@@ -17,11 +17,12 @@
  */
 
 import { useEffect, useState } from 'react';
-import DotGridSkeleton from './DotGridSkeleton';
+import MascotLoader from '@/components/kit/MascotLoader';
+import k from '@/components/kit/kit.module.css';
 import { layoutFor } from './skeletonLayouts';
 import { NAVIGATE_EVENT } from '@/lib/navigate';
 
-const SHOW_AFTER = 120; // ms — fast switches never flash the skeleton
+const SHOW_AFTER = 450; // ms — only slow switches show the loader; faster ones get the page transition (app/layout.js)
 const GIVE_UP = 10000; // ms — never cover the page for long if a navigation stalls
 
 export default function NavSkeleton() {
@@ -80,5 +81,9 @@ export default function NavSkeleton() {
   // drawn in the shape of the page being opened (skeletonLayouts.js); none for sign-in / sign-up
   const layout = layoutFor(target);
   if (layout === 'none') return null;
-  return <DotGridSkeleton layout={layout} label="Loading page…" />;
+  return (
+    <div className={k.navLoader}>
+      <MascotLoader fullPage label="Loading page" lines={['Opening the page…', 'Loading your data…']} />
+    </div>
+  );
 }

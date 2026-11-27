@@ -1,0 +1,58 @@
+/* Shared deep-space backdrop for the landing sections (Celestial.js). */
+.layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nebula {
+  position: absolute;
+  inset: -20% -10%;
+  background:
+    radial-gradient(40% 35% at var(--nx, 80%) var(--ny, 10%), rgba(var(--c-main-rgb, 255, 107, 0), 0.10), transparent 70%),
+    radial-gradient(35% 30% at calc(100% - var(--nx, 80%)) 90%, rgba(120, 130, 200, 0.07), transparent 70%);
+}
+.orbits {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(1400px, 120%);
+  aspect-ratio: 2.6 / 1;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  opacity: 0.55;
+}
+.orbits ellipse {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.orbits ellipse:nth-child(2) {
+  stroke: rgba(var(--c-main-rgb, 255, 107, 0), 0.12);
+  stroke-dasharray: 2 7;
+}
+.orbits .spin {
+  transform-origin: 50% 50%;
+  /* static: rotating a large SVG repaints it on the main thread every frame */
+}
+@keyframes orbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.content {
+  position: relative;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbits .spin {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@
 // - FAQItem: Expandable FAQ item component
 
 import React, { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Reveal, SplitReveal } from '../ui/Reveal.js'
 import { NoiseOverlay } from '../ui/TextOverlays.js'
 
@@ -65,20 +66,20 @@ export function EarlyAccessModal({ isOpen, onClose }) {
         }
     };
 
-    if (!isOpen) return null;
+    // Enter and exit: the overlay fades, the card rises in and sinks out.
 
     return (
-        <div ref={overlayRef} onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
+        <AnimatePresence>{isOpen && (<motion.div key="ea" ref={overlayRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
             style={{
                 position: 'fixed', inset: 0, zIndex: 999999,
-                background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', animation: 'modalOverlayIn 0.35s cubic-bezier(0.16,1,0.3,1)'
+                background: 'rgba(0,0,0,0.82)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
             }}>
-            <div role="dialog" aria-modal="true" aria-label="Get early access" style={{ position: 'relative', width: '100%', maxWidth: 460, background: '#121212', border: '1px solid rgba(var(--c-main-rgb),0.2)', borderRadius: 20, padding: '28px 24px', boxShadow: '0 50px 140px rgba(0,0,0,0.9),inset 0 1px 0 rgba(255,255,255,0.06)', animation: 'modalBoxIn 0.5s cubic-bezier(0.16,1,0.3,1)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+            <motion.div initial={{ opacity: 0, y: 16, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }} role="dialog" aria-modal="true" aria-label="Get early access" style={{ position: 'relative', width: '100%', maxWidth: 460, background: '#121212', border: '1px solid rgba(var(--c-main-rgb),0.2)', borderRadius: 20, padding: '28px 24px', boxShadow: '0 50px 140px rgba(0,0,0,0.9),inset 0 1px 0 rgba(255,255,255,0.06)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 <NoiseOverlay opacity={0.03} />
                 <button onClick={onClose} aria-label="Close" style={{ position: 'absolute', top: 12, right: 12, width: 40, height: 40, borderRadius: '50%', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.4)', fontSize: "calc(0.875rem / var(--landing-zoom, 1))", display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.3s', zIndex: 2 }} onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(var(--c-main-rgb),0.12)'; e.currentTarget.style.color = 'var(--c-main)'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = 'rgba(255,255,255,0.4)'; }}>✕</button>
                 <div style={{ position: 'relative', zIndex: 2 }}>
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: 'rgba(var(--c-main-rgb),0.08)', border: '1px solid rgba(var(--c-main-rgb),0.2)', borderRadius: 999, padding: '5px 14px', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--c-main)', marginBottom: 28, fontWeight: 600 }}>
-                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', display: 'inline-block', animation: 'pulseGlow 2s ease infinite' }} />
+                        
                         Early Access
                     </div>
                     <h2 style={{ fontSize: "2rem", fontWeight: 400, color: '#fff', marginBottom: 12, letterSpacing: '-1px', lineHeight: 1.1 }}>
@@ -108,8 +109,8 @@ export function EarlyAccessModal({ isOpen, onClose }) {
                         </>
                     )}
                 </div>
-            </div>
-        </div>
+            </motion.div>
+        </motion.div>)}</AnimatePresence>
     );
 }
 

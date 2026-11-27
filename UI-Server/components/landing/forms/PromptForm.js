@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT } from './EditorChrome';
+import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT, editorCardClass } from './EditorChrome';
 
 // Same three-column shell as the Customize tab (EditorTitleBar +
 // EditorSidebar + canvas + right Panel) — the tabs sit in the same slot in
@@ -70,7 +70,7 @@ function PromptForm() {
   const isGenerating = doneCount > 0;
 
   return (
-    <div
+    <div className={editorCardClass}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', borderRadius: 15, overflow: 'hidden', border: `1px solid ${isHovered ? 'rgba(var(--c-main-rgb),0.4)' : 'rgba(255,255,255,0.1)'}`, boxShadow: '0 30px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05)', transition: 'all 0.4s ease', display: 'flex', flexDirection: 'column', background: '#101014' }}
@@ -128,11 +128,11 @@ function PromptForm() {
             background: 'rgba(var(--c-main-rgb),0.08)', border: '1px solid rgba(var(--c-main-rgb),0.22)',
             opacity: isGenerating ? 1 : 0.4, transition: 'opacity 0.4s ease',
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
               <div style={{ width: 22, height: 22, borderRadius: 6, background: 'rgba(var(--c-main-rgb),0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'var(--c-main)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))" }}>▤</div>
-              <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: '#fff', fontWeight: 500, whiteSpace: 'nowrap' }}>{doneCount >= 4 ? 'App generated' : 'Generating your app...'}</div>
+              <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: '#fff', fontWeight: 500, lineHeight: 1.3, minWidth: 0 }}>{doneCount >= 4 ? 'App generated' : 'Generating your app…'}</div>
             </div>
-            <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '5px 9px', whiteSpace: 'nowrap', cursor: 'default' }}>
+            <button type="button" tabIndex={-1} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 500, color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, padding: '5px 9px', whiteSpace: 'nowrap', flexShrink: 0, cursor: 'default' }}>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>
               View
             </button>

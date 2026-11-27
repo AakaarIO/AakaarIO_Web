@@ -1,3 +1,4 @@
+import AppCursor from '@/components/common/AppCursor';
 import { Geist, Geist_Mono } from 'next/font/google';
 
 // Same fonts as /prompt-entry so BuildIO → CanvasIO → Code reads as one
@@ -11,5 +12,5 @@ export const metadata = {
 };
 
 export default function CodeLayout({ children }) {
-  return <div className={`${geist.variable} ${geistMono.variable}`}>{children}</div>;
+  return <div className={`${geist.variable} ${geistMono.variable}`}><AppCursor />{children}</div>;
 }

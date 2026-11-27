@@ -68,18 +68,23 @@ export default function BuilderShell({ c, children }) {
         </div>
       </header>
 
-      <main className={`${styles.shell} ${styles.noRail} ${c.rightOpen ? '' : styles.shellNoRight} ${c.full ? styles.shellFull : ''}`}>
+      <main data-lenis-prevent="" className={`${styles.shell} ${styles.noRail} ${c.rightOpen ? '' : styles.shellNoRight} ${c.full ? styles.shellFull : ''}`}>
         {/* ─── Side panel ─── */}
         {!c.full && <aside className={`${styles.panel} ${styles.builderSide}`}>{c.sidePanel}</aside>}
 
         {/* ─── Centre ─── */}
         <section className={`${styles.panel} ${styles.work}`}>
           <div className={styles.workHead}>
-            <p className={styles.crumbs}>
+            <nav className={styles.crumbs} aria-label="Breadcrumbs">
+              <Link href="/" className={styles.crumbHome}>~/aakaario</Link>
+              <span className={styles.crumbSep}>/</span>
+              <span>projects</span>
+              <span className={styles.crumbSep}>/</span>
               <strong>{ws.slug}</strong>
               <span className={styles.crumbSep}>/</span>
-              {crumb}
-            </p>
+              <span>{crumb}</span>
+              <span className={styles.crumbCaret} aria-hidden="true" />
+            </nav>
             <span className={styles.activeBadge}>
               <span className={(view === 'deploy' ? c.deploy.status === 'live' : phase === 'ready') ? styles.dotOk : styles.pulse} />
               {view === 'deploy' ? (c.deploy.status === 'idle' ? 'NO RELEASE YET' : c.deploy.status.toUpperCase()) : phase === 'ready' ? 'BUILD READY' : 'AGENTS ACTIVE'}

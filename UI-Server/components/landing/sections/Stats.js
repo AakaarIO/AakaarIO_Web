@@ -7,6 +7,8 @@ import { useInView } from '@/hooks/useInView';
 import AICanvasSimulator from '../simulators/AICanvasSimulator';
 import { Reveal, SplitReveal } from '../ui/Reveal';
 import { Counter, AnimatedCircle } from '../ui/DataViz';
+import b from './Stats.module.css';
+import { CelestialBackdrop, celestialContent } from './Celestial';
 
 /**
  * NOTE: GSAP drives the animation here, but IntersectionObserver — not
@@ -89,40 +91,13 @@ function IconTile({ id, size = 44, icon = 19 }) {
 
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const STAT_CARDS = [
-  { icon: 'box', trendDir: 'up', trendPct: '82%' },
-  { icon: 'gear', trendDir: 'down', trendPct: '100%' },
-  { icon: 'bolt', trendDir: 'up', trendPct: '90%' },
-  { icon: 'shield', trendDir: 'up', trendPct: '99.9%' },
-];
+const STAT_CARDS = [{ icon: 'box' }, { icon: 'gear' }, { icon: 'bolt' }, { icon: 'shield' }];
 const STAT_DESCS = [
   'All-in-one platform to build, deploy and manage.',
   'No complex configuration. Go from idea to live in minutes.',
   'Fully responsive and optimized for all devices.',
-  'Enterprise-grade infrastructure with 99.9% uptime.',
+  'Hosting, backups and SSL handled around the clock.',
 ];
-
-function TrendBadge({ dir, pct, size = 'md' }) {
-  const up = dir === 'up';
-  const sm = size === 'sm';
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: sm ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#4ADE80', background: 'rgba(74,222,128,0.12)', border: '1px solid rgba(74,222,128,0.22)', borderRadius: 999, padding: sm ? '2px 6px' : '4px 9px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-      <svg width={sm ? 8 : 9} height={sm ? 8 : 9} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ transform: up ? 'none' : 'scaleY(-1)' }}><path d="M18 15l-6-6-6 6" /></svg>
-      {pct}
-    </span>
-  );
-}
-
-function MiniSparkline() {
-  const bars = [26, 40, 34, 52, 46, 68, 58, 84];
-  return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 20, width: 50, flexShrink: 0 }} aria-hidden="true">
-      {bars.map((h, i) => (
-        <div key={i} style={{ flex: 1, height: `${h}%`, borderRadius: '2px 2px 0 0', background: `rgba(var(--c-main-rgb),${0.3 + (h / 100) * 0.6})` }} />
-      ))}
-    </div>
-  );
-}
 
 // ─── Performance chart ────────────────────────────────────────────────────
 const CHART_DATA = [
@@ -382,7 +357,7 @@ const STACK_LOGOS = [
     ),
   },
   {
-    name: 'aws',
+    name: 'AWS',
     node: (
       <svg width="22" height="16" viewBox="0 0 52 34" fill="none">
         <text x="26" y="17" textAnchor="middle" fontSize="19" fontWeight="700" fill="#fff" fontFamily="system-ui, -apple-system, Segoe UI, sans-serif">aws</text>
@@ -534,7 +509,7 @@ const Stats = ({ isMobile, setModalOpen }) => {
     <section
       ref={(el) => { sectionRef.current = el; sectionInViewRef.current = el; }}
       style={{ background: '#0D0E11', padding: isMobile ? '60px 16px 0' : '84px 20px 0', position: 'relative', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', left: 0, right: 0, top: -2, pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: -2, pointerEvents: 'none', zIndex: 2 }}>
         {/* Plain fill, no glowing stroke along the curve — matches the
             Features→Capabilities and Capabilities→Stats transitions, which
             are both a flat fill with nothing traced on top of them. */}
@@ -543,265 +518,178 @@ const Stats = ({ isMobile, setModalOpen }) => {
         </svg>
       </div>
 
-      <div style={{ maxWidth: 1240, margin: '0 auto', paddingTop: isMobile ? 26 : 40 }}>
+      <CelestialBackdrop stars={0} nebulaAt={['85%', '20%']} />
+      <div className={celestialContent} style={{ maxWidth: 1240, margin: '0 auto', paddingTop: isMobile ? 26 : 40 }}>
         <div ref={headerRef} style={{ textAlign: 'center', marginBottom: isMobile ? 28 : 38 }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 999, padding: '6px 16px', marginBottom: 16 }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
             <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'rgba(255,255,255,0.5)' }}>AI Code &amp; UI Generation</span>
           </div>
-          <h2 style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),38px)' : 'clamp(34px,calc(3.6 * var(--zvw)),46px)', fontWeight: 800, letterSpacing: '-0.03em', color: '#fff', margin: '0 0 10px' }}>
+          <h2 data-split style={{ fontSize: isMobile ? 'clamp(28px,calc(6 * var(--zvw)),38px)' : 'clamp(34px,calc(3.6 * var(--zvw)),46px)', fontWeight: 800, letterSpacing: '-0.03em', color: '#fff', margin: '0 0 10px' }}>
             Grow without <span style={{ color: 'var(--c-main)' }}>limits</span>
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.45)', fontSize: isMobile ? "calc(0.8125rem / var(--landing-zoom, 1))" : "calc(0.90625rem / var(--landing-zoom, 1))", margin: 0 }}>Build, deploy and run your app from one workspace.</p>
         </div>
 
-        {/* Metric cards — icon in its own left column, the number and trend
-            badge on one row beside it, then label, then description with the
-            sparkline tucked to its right. */}
-        {/* auto-fit + minmax rather than a hard repeat(4): this component
-            only receives isMobile, so there is no tablet flag to branch on.
-            A 212px floor yields 4-across on desktop (4x212 + 3x18 = 902,
-            within the ~1200 available), drops to 2x2 as soon as four no
-            longer fit, and to one column on phones — the brief's three
-            breakpoints without threading another prop through page.js. */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(auto-fit, minmax(212px, 1fr))', gap: isMobile ? 12 : 18, marginBottom: isMobile ? 20 : 26 }}>
+        {/* Bento: four stat cards, then the two analytics panels, then the
+            bottom row. Each row stretches its cards to one height; the
+            dashboard figures are illustrative and labelled "Example". */}
+        <div className={b.statGrid}>
           {STATS.map((s, i) => (
-            <div key={i} ref={(el) => { cardRefs.current[i] = el; }} className="stats-card" style={{ padding: isMobile ? '13px 12px' : '15px 14px', display: 'flex', gap: 11 }}>
-              <IconTile id={STAT_CARDS[i].icon} size={isMobile ? 34 : 37} icon={isMobile ? 15 : 16} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: isMobile ? 21 : 24, fontWeight: 700, color: '#fff', lineHeight: 1 }}>
-                    <Counter target={s.value} suffix={s.suffix} format={s.value > 100} />
-                  </span>
-                  <TrendBadge dir={STAT_CARDS[i].trendDir} pct={STAT_CARDS[i].trendPct} size="sm" />
-                </div>
-                <div style={{ color: 'rgba(255,255,255,0.46)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, marginTop: 6 }}>{s.label}</div>
-                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 8, marginTop: 6 }}>
-                  <div style={{ color: 'rgba(255,255,255,0.32)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", lineHeight: 1.4, flex: 1, minWidth: 0 }}>{STAT_DESCS[i]}</div>
-                  <MiniSparkline />
-                </div>
-              </div>
+            <div key={i} ref={(el) => { cardRefs.current[i] = el; }} className={`stats-card ${b.statCard}`}>
+              <IconTile id={STAT_CARDS[i].icon} size={40} icon={17} />
+              <span className={b.statValue}><Counter target={s.value} suffix={s.suffix} format={s.value > 100} /></span>
+              <div className={b.statLabel}>{s.label}</div>
+              <div className={b.statDesc}>{STAT_DESCS[i]}</div>
             </div>
           ))}
         </div>
 
-        {/* Analytics */}
-        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1.24fr 1fr', gap: 18, marginBottom: isMobile ? 18 : 22 }}>
-          <div ref={(el) => { panelRefs.current[0] = el; }} className="stats-card" style={{ padding: isMobile ? 17 : 24 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div className={b.analytics}>
+          <div ref={(el) => { panelRefs.current[0] = el; }} className={`stats-card ${b.panel}`}>
+            <div className={b.panelHead}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                 <IconTile id="bars" size={40} icon={18} />
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                    <span style={{ color: '#fff', fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.01em' }}>Website Performance</span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#4ADE80', background: 'rgba(74,222,128,0.1)', border: '1px solid rgba(74,222,128,0.2)', borderRadius: 999, padding: '2px 6px' }}>
-                      <span style={{ width: 4, height: 4, borderRadius: '50%', background: '#4ADE80', animation: 'pulseGlow 2s ease infinite' }} />
-                      Live
-                    </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span style={{ color: '#fff', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>Website Performance</span>
+                    <span className={b.example} title="Illustrative numbers, not real traffic">Example</span>
                   </div>
-                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", marginTop: 2 }}>Visitors across all of your apps.</div>
+                  <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12.5, marginTop: 3 }}>What your dashboard shows for each app.</div>
                 </div>
               </div>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.55)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                Last 30 days
-                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'rgba(255,255,255,0.65)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>Last 30 days</span>
             </div>
 
-            {/* Each metric is its own bordered chip with an icon tile, as in
-                the reference — not a bare label/value pair. */}
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, minmax(0,1fr))', gap: 10, marginBottom: 20 }}>
+            <div className={b.metrics}>
               {METRICS.map((m) => {
-                // Values come from live state once the section is on screen,
-                // so these read as a running feed rather than fixed numbers.
                 const liveVal = m.key === 'visitors' ? live.visitors.toLocaleString('en-US')
                   : m.key === 'pageViews' ? live.pageViews.toLocaleString('en-US')
                     : m.key === 'bounce' ? `${live.bounce.toFixed(1)}%`
                       : `${Math.floor(live.sessionSec / 60)}m ${String(live.sessionSec % 60).padStart(2, '0')}s`;
                 return (
-                  <div key={m.label} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 11 }}>
-                    <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Icon id={m.icon} size={13} />
+                  <div key={m.label} className={b.metric}>
+                    <div style={{ width: 30, height: 30, borderRadius: 9, background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Icon id={m.icon} size={14} />
                     </div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.42)', marginBottom: 2, whiteSpace: 'nowrap' }}>{m.label}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{liveVal}</span>
-                        <TrendBadge dir={m.trendDir} pct={m.trendPct} size="sm" />
-                      </div>
+                      <div className={b.metricLabel}>{m.label}</div>
+                      <div className={b.metricValue}>{liveVal}</div>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <PerformanceChart isMobile={isMobile} />
+            <div style={{ marginTop: 'auto' }}><PerformanceChart isMobile={isMobile} /></div>
           </div>
 
-          <div ref={(el) => { panelRefs.current[1] = el; }} className="stats-card" style={{ padding: isMobile ? 17 : 24 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
-                <GoogleG size={isMobile ? 24 : 28} />
+          <div ref={(el) => { panelRefs.current[1] = el; }} className={`stats-card ${b.panel}`}>
+            <div className={b.panelHead}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                <GoogleG size={28} />
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ color: '#fff', fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.01em' }}>Google Lighthouse</div>
-                  <div style={{ color: 'rgba(255,255,255,0.38)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", marginTop: 2 }}>Lighthouse scores for your live app.</div>
+                  <div style={{ color: '#fff', fontSize: 16, fontWeight: 700, letterSpacing: '-0.01em' }}>Lighthouse scores</div>
+                  <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12.5, marginTop: 3 }}>Typical results for a generated site.</div>
                 </div>
               </div>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.75)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 999, padding: '7px 12px', flexShrink: 0, whiteSpace: 'nowrap', fontWeight: 600 }}>
-                View Report
-                <Icon id="arrow" size={11} />
-              </span>
+              <span className={b.example}>Example</span>
             </div>
 
-            {/* Four rings, each with its own description underneath. */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: isMobile ? 6 : 10, marginBottom: 18 }}>
+            <div className={b.rings}>
               {LIGHTHOUSE_SCORES.map((l, i) => (
-                <div key={l.label} style={{ textAlign: 'center' }}>
-                  <AnimatedCircle score={l.score} label={l.label} color={l.color} delay={i * 0.15} valueSize={15} labelSize={10} />
-                  {!isMobile && <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.33)', lineHeight: 1.35, marginTop: 5 }}>{l.desc}</div>}
+                <div key={l.label}>
+                  <AnimatedCircle score={l.score} label={l.label} color={l.color} delay={i * 0.15} valueSize={16} labelSize={12} />
+                  <div className={b.ringDesc}>{l.desc}</div>
                 </div>
               ))}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
+            <div className={b.features}>
               {FEATURE_ROWS.map((f) => (
-                <div key={f.title} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '9px 10px', background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 11 }}>
-                  <div className="stats-card-accent" style={{ width: 27, height: 27, borderRadius: 8, background: 'rgba(var(--c-main-rgb),0.13)', border: '1px solid rgba(var(--c-main-rgb), 0.2)', color: 'var(--c-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon id={f.icon} size={12} />
+                <div key={f.title} className={b.feature}>
+                  <div className="stats-card-accent" style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(var(--c-main-rgb),0.13)', border: '1px solid rgba(var(--c-main-rgb), 0.2)', color: 'var(--c-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon id={f.icon} size={13} />
                   </div>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.title}</div>
-                    <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.36)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.desc}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div className={b.featureTitle}>{f.title}</div>
+                    <div className={b.featureDesc}>{f.desc}</div>
                   </div>
-                  <span style={{ color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}><Icon id="chevron" size={11} /></span>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Bottom row — all three panels on one line at 30/47/23.
-            Sizes here are budgeted against the real 1200px of content this
-            container gives (1240 maxWidth less 20px padding a side), not the
-            mockup's width: at 30/47/23 an activity item gets 174px, 106px of
-            it for text, so the labels wrap to two lines rather than being
-            ellipsised. Same for the CTA subtitle, which needs 173px against a
-            148px budget. */}
-        <div className="stats-bottom-grid" style={{ marginBottom: isMobile ? 36 : 46 }}>
-          {/* Popular Stack */}
+        <div className={b.bottom} style={{ marginBottom: isMobile ? 36 : 46 }}>
           <div
-            ref={(el) => { bottomRefs.current[0] = el; }} className="stats-panel"
+            ref={(el) => { bottomRefs.current[0] = el; }} className={`stats-panel ${b.bottomPanel}`}
             onMouseEnter={() => hoverPanel(bottomRefs.current[0], true)}
             onMouseLeave={() => hoverPanel(bottomRefs.current[0], false)}
-            style={{ padding: isMobile ? '14px 14px' : '14px', display: 'flex', flexDirection: 'column', gap: 16 }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span className="stats-head-tile" data-hov="icon" style={{ width: 34, height: 34, borderRadius: 11 }}>
-                <Icon id="layers" size={18} />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Popular Stack</div>
-                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>People building with AakaarIO.</div>
+            <div className={b.bottomHead}>
+              <span className="stats-head-tile" data-hov="icon" style={{ width: 36, height: 36, borderRadius: 11, flexShrink: 0 }}><Icon id="layers" size={18} /></span>
+              <div style={{ minWidth: 0 }}>
+                <div className={b.bottomTitle}>Popular stack</div>
+                <div className={b.bottomSub}>Frameworks your app can use.</div>
               </div>
-              {/* "Best tools" rather than the mockup's "Built with best
-                  tools": the longer label makes the pill 148px, which leaves
-                  124px for the heading block — and the subtitle alone needs
-                  157px. */}
-              <button type="button" className="stats-pill stats-pill--sm" style={{ flexShrink: 0 }}>
-                Best tools
-                <span data-hov="arrow" style={{ display: 'flex' }}><Icon id="chevron" size={11} /></span>
-              </button>
             </div>
-
-            <div style={{ display: 'flex', gap: 7, flexWrap: 'nowrap', alignItems: 'center', marginTop: 'auto' }}>
+            <div className={b.logos}>
               {STACK_LOGOS.map((l) => (
-                <div
-                  key={l.name} title={l.name} data-hov="icon"
-                  style={{
-                    width: 36, height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    background: 'rgba(255,255,255,0.04)', border: '1px solid #24272B',
-                    ...(l.tint || {}),
-                  }}
-                >
-                  {l.node}
+                <div key={l.name} data-hov="icon" className={b.logo}>
+                  <span style={{ width: 30, height: 30, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'rgba(255,255,255,0.04)', border: '1px solid #24272B', ...(l.tint || {}) }}>{l.node}</span>
+                  <span className={b.logoName}>{l.name}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Recent Activity */}
           <div
-            ref={(el) => { bottomRefs.current[1] = el; }} className="stats-panel"
+            ref={(el) => { bottomRefs.current[1] = el; }} className={`stats-panel ${b.bottomPanel}`}
             onMouseEnter={() => hoverPanel(bottomRefs.current[1], true)}
             onMouseLeave={() => hoverPanel(bottomRefs.current[1], false)}
-            style={{ padding: isMobile ? '14px 14px' : '14px', display: 'flex', flexDirection: 'column', gap: 16 }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span className="stats-head-tile" data-hov="icon" style={{ width: 34, height: 34, borderRadius: 11 }}>
-                <Icon id="pulse" size={18} />
-              </span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, color: '#fff', letterSpacing: '-0.015em' }}>Recent Activity</div>
-                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>Live updates from your workspace.</div>
+            <div className={b.bottomHead}>
+              <span className="stats-head-tile" data-hov="icon" style={{ width: 36, height: 36, borderRadius: 11, flexShrink: 0 }}><Icon id="pulse" size={18} /></span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div className={b.bottomTitle}>Recent activity</div>
+                <div className={b.bottomSub}>Updates from your workspace.</div>
               </div>
-              <button type="button" className="stats-pill stats-pill--sm" style={{ flexShrink: 0 }}>
-                View all activity
-                <span data-hov="arrow" style={{ display: 'flex' }}><Icon id="chevron" size={11} /></span>
-              </button>
+              <span className={b.example}>Example</span>
             </div>
-
-            <div className="stats-act-row">
+            <div className={b.activity}>
               {feed.map((a, i) => {
                 const tone = TONES[a.tone] || TONES.green;
                 return (
-                  <div key={a.key} className="stats-act-item">
-                    <span
-                      data-hov="dot"
-                      className={`stats-act-badge stats-act-badge--${a.tone}`}
-                      style={{ width: 30, height: 30 }}
-                    >
+                  <div key={a.key} className={b.activityItem}>
+                    <span data-hov="dot" className={`stats-act-badge stats-act-badge--${a.tone}`} style={{ width: 30, height: 30, flexShrink: 0 }}>
                       <Icon id={a.badge} size={15} fill={a.badge !== 'check'} sw={2.9} />
                     </span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff', letterSpacing: '-0.005em', lineHeight: 1.25 }}>{a.text}</div>
-                      <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.42)', marginTop: 2 }}>{relTime(a.mins)}</div>
+                      <div className={b.activityText}>{a.text}</div>
+                      <div className={b.activityTime}>{relTime(a.mins)}</div>
                     </div>
-                    {/* The newest event's trailing check picks up its state
-                        colour; the older ones stay muted, as in the
-                        reference. */}
-                    <span style={{ flexShrink: 0, display: 'flex', color: i === 0 ? tone.fg : 'rgba(255,255,255,0.26)' }}>
-                      <Icon id="checkCircle" size={14} />
-                    </span>
+                    <span style={{ flexShrink: 0, display: 'flex', color: i === 0 ? tone.fg : 'rgba(255,255,255,0.3)' }}><Icon id="checkCircle" size={15} /></span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* CTA */}
           <button
             ref={(el) => { bottomRefs.current[2] = el; }}
             type="button" onClick={() => setModalOpen(true)} data-gradient="true"
             onMouseEnter={() => hoverPanel(bottomRefs.current[2], true)}
             onMouseLeave={() => hoverPanel(bottomRefs.current[2], false)}
-            className="stats-join-cta"
-            style={{
-              display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', padding: isMobile ? '14px' : '14px',
-              borderRadius: 14, color: '#fff', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.16)',
-            }}
+            className={`stats-panel ${b.bottomPanel} ${b.cta}`}
           >
-            <span data-hov="icon" style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.24)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <span data-hov="icon" style={{ width: 40, height: 40, borderRadius: 12, background: 'rgba(var(--c-main-rgb),0.16)', color: 'var(--c-main)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Icon id="sparkle" size={19} fill />
             </span>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: "calc(0.8125rem / var(--landing-zoom, 1))", fontWeight: 700, letterSpacing: '-0.015em' }}>Join 100+ beta users</div>
-              <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", opacity: 0.9, marginTop: 2, lineHeight: 1.3 }}>Start a new project from a prompt.</div>
+            <span>
+              <span className={b.ctaTitle} style={{ display: 'block' }}>Start your first project</span>
+              <span className={b.ctaText} style={{ display: 'block' }}>Describe it in a sentence. We build, host and watch it for you.</span>
             </span>
-            {/* Dark disc with a glowing rim, as in the reference — not another
-                translucent white circle. */}
-            <span className="stats-join-arrow" data-hov="arrow">
-              <Icon id="arrow" size={16} sw={2.4} />
-            </span>
+            <span className={b.ctaButton}>Get early access <span data-hov="arrow" style={{ display: 'flex' }}><Icon id="arrow" size={15} sw={2.4} /></span></span>
           </button>
         </div>
 

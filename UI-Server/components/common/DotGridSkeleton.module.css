@@ -603,7 +603,8 @@
   inset: 0;
   z-index: 2147482000;
   /* safety net: never cover the page for long, even if scripts don't run */
-  animation: bootGiveUp 0.3s ease 8s forwards;
+  /* fast loads (under 450ms) never show it: it fades in only after that */
+  animation: bootShow 0.2s ease 0.45s both, bootGiveUp 0.3s ease 8s forwards;
 }
 .boot[data-done] {
   opacity: 0;
@@ -612,6 +613,14 @@
   transition:
     opacity 0.28s ease,
     visibility 0s linear 0.28s;
+}
+@keyframes bootShow {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes bootGiveUp {
   to {

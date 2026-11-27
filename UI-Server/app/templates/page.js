@@ -186,7 +186,6 @@ export default function TemplatesPage() {
     if (window.matchMedia('(max-width: 1000px)').matches) setSideOpen(false);
   };
   const filters = [style, framework, tier, device].filter(Boolean).length;
-  const hero = byId['saas-dashboard'] || (list.items[0] ? toCard(list.items[0]) : null);
 
   const card = (raw) => {
     const x = toCard(raw);
@@ -243,12 +242,11 @@ export default function TemplatesPage() {
   return (
     <div className={`${pe.root} ${t.page}`}>
       <ConsoleHeader />
-      <div ref={shellRef} className={t.shell}>
+      <div ref={shellRef} className={`${pe.shell} ${t.shell}`} data-side={sideOpen ? 'open' : 'closed'}>
         <div className={pe.glow} aria-hidden="true" />
         <div className={pe.grid} aria-hidden="true" />
         <ShellGlyphs rootRef={shellRef} />
-        <div className={t.layout} data-side={sideOpen ? 'open' : 'closed'}>
-          <aside className={`${t.side} ${pe.glass}`} aria-label="Templates">
+          <aside className={`${pe.side} ${pe.glass} ${pe.glassDeep} ${t.side}`} aria-label="Templates">
             <div className={t.sideHead}>
               <span>Templates</span>
               <button type="button" className={t.iconBtn} onClick={() => setSideOpen(false)} aria-label="Close the sidebar"><X size={15} /></button>
@@ -269,7 +267,7 @@ export default function TemplatesPage() {
             </nav>
           </aside>
 
-          <main className={t.main}>
+          <main className={`${pe.main} ${t.main}`}>
             <div className={t.toolbar}>
               {!sideOpen && <button type="button" className={t.iconBtnLg} onClick={() => setSideOpen(true)} aria-label="Open the sidebar"><Menu size={17} /></button>}
               <label className={t.search}>
@@ -292,25 +290,12 @@ export default function TemplatesPage() {
 
             {section === 'explore' && (
               <>
-                <section className={t.hero}>
-                  <div className={t.heroText}>
-                    <span className={t.badge}>Templates</span>
-                    <h1>Start from a template</h1>
-                    <p>{list.catalog_size ? `${list.catalog_size} starting points across ${TEMPLATE_CATEGORIES.length} categories.` : 'Production-ready starting points.'} Customise them in plain words, generate full-stack apps, and deploy with AakaarIO.</p>
-                    <div className={t.heroActions}>
-                      <button type="button" className={t.primary} onClick={() => gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Explore Templates <ArrowRight size={15} /></button>
-                      <button type="button" className={t.ghost} onClick={() => setHowOpen(true)}><PlayCircle size={15} /> How it works</button>
-                    </div>
-                  </div>
-                  {hero && (
-                    <div className={t.heroArt} aria-hidden="true">
-                      <div className={t.heroBack}><Thumb template={byId['ecommerce-store'] || hero} /></div>
-                      <div className={t.heroMain}><Thumb template={hero} large /></div>
-                      <div className={t.heroCard}><b>{hero.name}</b><small>{hero.desc}</small><span className={t.heroUse}>Use Template <ArrowRight size={12} /></span></div>
-                      <span className={t.heroNote}>Turn this template<br />into your app ↘</span>
-                    </div>
-                  )}
-                </section>
+                <header className={t.hero}>
+                  <div className={`${pe.eyebrow} ${pe.label}`}><span className={pe.liveDot} aria-hidden="true" />Templates</div>
+                  <h1>Start from a template</h1>
+                  <p>{list.catalog_size ? `${list.catalog_size} starting points across ${TEMPLATE_CATEGORIES.length} categories.` : 'Production-ready starting points.'} Customise them in plain words, generate full-stack apps, and deploy with AakaarIO.</p>
+                  <button type="button" className={t.ghost} onClick={() => setHowOpen(true)}><PlayCircle size={15} /> How it works</button>
+                </header>
 
                 <div className={t.chipsRow}>
                   <div className={t.chips} ref={chipsRef} role="tablist" aria-label="Categories">
@@ -348,7 +333,7 @@ export default function TemplatesPage() {
                     : <Empty icon={Sparkles} title={tier === 'premium' ? 'No premium templates yet' : 'No template matches'} text={tier === 'premium' ? 'Every AakaarIO template is free for now.' : 'Try another search or category — or ask for the template you need.'} action={['Request a template', () => go('requests')]} />
                 ) : (
                   <>
-                    <div className={view === 'grid' ? t.grid : t.listView}>{list.items.map(card)}</div>
+                    <div className={`${view === 'grid' ? t.grid : t.listView} stagger-in`}>{list.items.map(card)}</div>
                     {list.page < list.pages && (
                       <button type="button" className={t.loadMore} onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : `Load more · ${list.total - list.items.length} left`}</button>
                     )}
@@ -376,7 +361,7 @@ export default function TemplatesPage() {
 
             {section === 'saved' && (
               <Panel title="Saved Templates" sub={favs !== null ? 'Saved to your account' : 'Saved in this browser — sign in to keep them on your account'}>
-                {savedList.length ? <div className={t.grid}>{savedList.map(card)}</div> : <Empty icon={Heart} title="Nothing saved yet" text="Tap the ♥ on any template to keep it here." action={['Explore templates', () => go('explore')]} />}
+                {savedList.length ? <div className={`${t.grid} stagger-in`}>{savedList.map(card)}</div> : <Empty icon={Heart} title="Nothing saved yet" text="Tap the ♥ on any template to keep it here." action={['Explore templates', () => go('explore')]} />}
               </Panel>
             )}
 
@@ -404,7 +389,6 @@ export default function TemplatesPage() {
             {section === 'import' && <ImportTemplates setData={setLocal} go={go} />}
             {section === 'requests' && <Requests data={local} setData={setLocal} />}
           </main>
-        </div>
       </div>
 
       {preview && (

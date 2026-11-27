@@ -6,6 +6,7 @@ import { Marquee } from '../ui/TextOverlays.js';
 import PromptForm from '../forms/PromptForm';
 import ThemeForm from '../forms/ThemeForm';
 import LaunchSimulator from '../simulators/LaunchSimulator';
+import { CelestialBackdrop } from './Celestial';
 
 function Reveal({ children, delay, from, style }) {
   const d = delay || 0;
@@ -90,7 +91,8 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
         <Marquee items={MARQUEE_ITEMS_2} reverse={true} />
       </div>
       <section style={{ background: 'var(--hero-bg)', padding: isMobile ? '26px 16px 64px' : '40px 20px 88px', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ maxWidth: 1060, margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <CelestialBackdrop stars={0} nebulaAt={['15%', '30%']} />
+        <div style={{ maxWidth: 1180, margin: '0 auto', position: 'relative', zIndex: 2 }}>
           <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 20 : 28 }}>
             <p style={{ color: 'var(--c-main)', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, letterSpacing: '0', marginBottom: 10 }}>FULL STACK. ZERO ASSEMBLY</p>
             <h3 style={{ fontSize: isMobile ? 'clamp(26px,calc(8 * var(--zvw)),36px)' : 'clamp(36px,calc(5 * var(--zvw)),48px)', fontWeight: 200, color: '#fff', lineHeight: 1.15, letterSpacing: '-0.03em' }}>Stop duct-taping your tools</h3>
@@ -170,21 +172,18 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
               the whole grid past maxWidth. minmax(0, …) is what makes the
               column actually respect its share and let content shrink or
               scroll internally instead. */}
-          <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'minmax(0, 1fr) minmax(0, 1.2fr)', gap: isMobile ? 40 : 80, alignItems: 'center' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile || isTablet ? '1fr' : 'minmax(0, 0.9fr) minmax(0, 1.5fr)', gap: isMobile ? 40 : 56, alignItems: 'center' }}>
             <Reveal delay={0.08} from="left">
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'var(--c-main)', fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 400, marginBottom: 12, letterSpacing: '0em' }}>
                 <span>✦</span><span>{FEATURES[activeFeature].tag}</span>
               </div>
               <h3 style={{ fontSize: isMobile ? 'clamp(36px,calc(8 * var(--zvw)),46px)' : 'clamp(44px,calc(4 * var(--zvw)),54px)', fontWeight: 400, color: '#fff', lineHeight: 1.02, marginBottom: 14, letterSpacing: '-0.01em' }}>{FEATURES[activeFeature].title} your business</h3>
               <h6 style={{ color: 'rgba(255,255,255, 0.8)', fontSize: "calc(0.9375rem / var(--landing-zoom, 1))", lineHeight: 1.5, marginBottom: 24, fontWeight: 50 }}>{FEATURES[activeFeature].desc}</h6>
-              <RippleBtn className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
+              <RippleBtn data-magnetic className="cta-btn cta-btn--glass" style={{ padding: '16px 36px', borderRadius: 999, fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, marginBottom: 24 }} onClick={() => setModalOpen(true)}>Try It For Free →</RippleBtn>
 
-              {/* Kept on one row rather than wrapping — nowrap + whiteSpace:
-                  nowrap on each label below. On very narrow phones the row
-                  can exceed the column width, so it scrolls horizontally
-                  instead of breaking onto a second line or overflowing the
-                  page. */}
-              <div style={{ display: 'flex', gap: isMobile ? 10 : 20, flexWrap: 'nowrap', overflowX: 'auto', paddingBottom: isMobile ? 4 : 0 }}>
+              {/* Wraps onto as many rows as it needs: each badge is a grid cell
+                  with its icon top-aligned to the label, so nothing is cut off. */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: isMobile ? '12px 14px' : '14px 20px', alignItems: 'start' }}>
                 {[
                   {
                     label: 'Real Code', sub: 'Export anytime',
@@ -199,17 +198,17 @@ const Features = ({ isMobile, isTablet, activeFeature, setActiveFeature, setModa
                     icon: (<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-14h-7l0-6z" /></svg>),
                   },
                 ].map((b) => (
-                  <div key={b.label} style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 10, minWidth: 0, flex: '0 1 auto' }}>
+                  <div key={b.label} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
                     <div className="feature-badge-icon" style={{ width: isMobile ? 28 : 34, height: isMobile ? 28 : 34, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'rgba(255,255,255,0.8)' }}>{b.icon}</div>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: isMobile ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.78125rem / var(--landing-zoom, 1))", color: '#fff', fontWeight: 500, lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.label}</div>
-                      <div style={{ fontSize: isMobile ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.4)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>{b.sub}</div>
+                      <div style={{ fontSize: isMobile ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.78125rem / var(--landing-zoom, 1))", color: '#fff', fontWeight: 500, lineHeight: 1.3, paddingTop: 2 }}>{b.label}</div>
+                      <div style={{ fontSize: isMobile ? "calc(0.75rem / var(--landing-zoom, 1))" : "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.55)', lineHeight: 1.35 }}>{b.sub}</div>
                     </div>
                   </div>
                 ))}
               </div>
             </Reveal>
-            <Reveal delay={0.2} from="right"><div className="float-anim">{getPreview(FEATURES[activeFeature].tabLabel)}</div></Reveal>
+            <Reveal delay={0.2} from="right"><div>{getPreview(FEATURES[activeFeature].tabLabel)}</div></Reveal>
           </div>
         </div>
         {/* Shrunk from 200px to 120px, and its own flat fill area (below the

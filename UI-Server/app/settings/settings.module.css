@@ -16,7 +16,7 @@
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr) var(--plan-w);
   align-items: start;
-  min-height: calc(100vh - var(--header-h));
+  min-height: calc(calc(100 * var(--avh, 1vh)) - var(--header-h));
 }
 
 /* ── glass side panels (sections · your setup) ── */
@@ -25,7 +25,7 @@
   z-index: 1;
   position: sticky;
   top: calc(var(--header-h) + 12px);
-  height: calc(100vh - var(--header-h) - 24px);
+  height: calc(calc(100 * var(--avh, 1vh)) - var(--header-h) - 24px);
   border-radius: 20px;
   overflow: hidden;
 }
@@ -49,7 +49,7 @@
   display: block;
   margin: 14px 10px 6px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -60,7 +60,7 @@
   gap: 6px;
   margin: auto 10px 2px;
   padding-top: 14px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-subtle);
 }
@@ -79,7 +79,7 @@
   border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.03);
   color: var(--c-muted);
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: none;
   cursor: pointer;
   transition: color var(--dur-instant) var(--ease-out-quart), border-color var(--dur-instant) var(--ease-out-quart);
@@ -137,11 +137,11 @@
 .sumRow dt {
   display: flex;
   flex-direction: column;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .sumHint {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .sumRow dd {
@@ -150,7 +150,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .sumRow dd[data-state]::before {
@@ -193,11 +193,11 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .sumAccountText strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-ink-strong);
   overflow: hidden;
@@ -219,7 +219,7 @@
   border: 1px solid var(--c-line);
   border-radius: var(--radius-lg);
   color: var(--c-ink);
-  font-size: 13.5px;
+  font-size: 14px;
   text-decoration: none;
   transition: border-color var(--dur-instant) var(--ease-out-quart), background-color var(--dur-instant) var(--ease-out-quart);
 }
@@ -245,7 +245,7 @@
 .eyebrow {
   display: block;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -261,7 +261,7 @@
 }
 .heroMark h1 {
   /* "SettingsIO" is longer than "BuildIO": a slightly smaller step */
-  font-size: clamp(3.25rem, 1.8rem + 5vw, 7rem);
+  font-size: clamp(2.5rem, 1.25rem + 3.2vw, 4.5rem);
 }
 .cards {
   display: flex;
@@ -294,7 +294,7 @@
 }
 .cardDesc {
   margin: 4px 0 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .rows {
@@ -348,7 +348,7 @@
 }
 .rowDesc {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-muted);
 }
@@ -421,7 +421,7 @@
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--c-muted);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: color var(--dur-instant) var(--ease-out-quart), background-color var(--dur-instant) var(--ease-out-quart);
 }
@@ -446,7 +446,7 @@
   border-radius: var(--radius-md);
   background: var(--c-surface-2);
   color: var(--c-ink);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -491,7 +491,7 @@
   border-radius: var(--radius-pill);
   background: var(--c-surface);
   color: var(--c-ink-strong);
-  font-size: 13px;
+  font-size: 14px;
   box-shadow: var(--shadow-card);
   opacity: 0;
   transform: translateY(8px);
@@ -510,11 +510,11 @@
    full-height panels corrected for it ── */
 @media (min-width: 1024px) {
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h));
   }
   .side,
   .summary {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h) - 24px);
   }
 }
 

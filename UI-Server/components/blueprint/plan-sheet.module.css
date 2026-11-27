@@ -337,9 +337,10 @@
 }
 .bullets li {
   position: relative;
-  padding-left: 16px;
+  padding-left: 0;
 }
 .bullets li::before {
+  display: none;
   content: '';
   position: absolute;
   left: 2px;

@@ -17,7 +17,7 @@
   background: var(--c-surface-muted, transparent);
 }
 .tile span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .tile b {
@@ -31,7 +31,7 @@
 }
 .tile small {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -66,7 +66,7 @@
 }
 .breakdown h4 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--c-muted);
 }
@@ -81,7 +81,7 @@
   gap: 10px;
   padding: 4px 0;
   border-top: 1px dashed var(--c-line);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .breakdown li span {
@@ -116,7 +116,7 @@
   background: transparent;
   color: var(--c-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
@@ -181,7 +181,7 @@
 }
 .meta {
   margin: 4px 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .facts {
@@ -195,7 +195,7 @@
   flex-direction: column;
 }
 .facts dt {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .facts dd {
@@ -209,7 +209,7 @@
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .calls li {
   display: flex;
@@ -228,7 +228,7 @@
 }
 .empty {
   margin: 0 22px 12px 72px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-subtle);
 }
 

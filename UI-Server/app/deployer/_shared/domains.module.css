@@ -37,7 +37,7 @@
 }
 .head p {
   margin: 4px 0 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .tabs {
@@ -58,7 +58,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .tabs button[aria-selected='true'] {
@@ -74,7 +74,7 @@
   border: 1px solid rgba(245, 196, 81, 0.3);
   border-radius: 10px;
   background: rgba(245, 196, 81, 0.06);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-muted);
 }
@@ -87,7 +87,7 @@
   border: 0;
   padding: 0;
   background: none;
-  color: var(--c-accent-light, rgb(var(--accent-rgb)));
+  color: var(--c-accent-light, rgb(var(--accent-rgb, 255, 107, 0)));
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -97,7 +97,7 @@
   border: 1px solid var(--c-line);
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.3);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--c-muted);
 }
@@ -116,7 +116,7 @@
   background: #07080a;
   color: var(--c-ink);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   overflow-x: auto;
 }
@@ -135,7 +135,7 @@
   color: var(--c-muted);
 }
 .searchRow:focus-within {
-  border-color: rgba(var(--accent-rgb), 0.6);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.6);
 }
 .searchRow input {
   flex: 1;
@@ -161,7 +161,7 @@
   padding: 0 14px;
   border-radius: 9px;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -186,7 +186,7 @@
 .hint,
 .sub {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-muted);
 }
@@ -198,14 +198,14 @@
 .sub {
   display: block;
   color: var(--c-subtle);
-  font-size: 12px;
+  font-size: 13px;
 }
 .lastError {
   display: flex;
   align-items: flex-start;
   gap: 6px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--err-ink);
 }
@@ -258,7 +258,7 @@
   border-radius: 999px;
   border: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--warn);
@@ -269,8 +269,8 @@
   background: rgba(61, 220, 151, 0.08);
 }
 .badge[data-state='routing'] {
-  color: rgb(var(--accent-rgb));
-  border-color: rgba(var(--accent-rgb), 0.35);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.35);
 }
 .headActions {
   display: inline-flex;
@@ -297,7 +297,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .confirm button {
@@ -308,7 +308,7 @@
   background: none;
   color: var(--c-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .confirm .danger {
@@ -331,7 +331,7 @@
   padding: 0 10px 0 6px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-subtle);
 }
 .steps li[data-ok='true'] {
@@ -348,7 +348,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.07);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 .tableWrap {
   overflow-x: auto;
@@ -359,7 +359,7 @@
 .compareTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .records th,
 .compareTable th {
@@ -368,7 +368,7 @@
   background: rgba(255, 255, 255, 0.025);
   color: var(--c-subtle);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-align: left;
@@ -387,7 +387,7 @@
 }
 .records code {
   color: var(--c-ink-strong);
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .records tr[data-optional='true'] {
@@ -418,12 +418,12 @@
 }
 .waiting {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--warn);
 }
 .where {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .where a {
@@ -463,23 +463,23 @@
   cursor: pointer;
 }
 .result[aria-pressed='true'] {
-  border-color: rgba(var(--accent-rgb), 0.6);
-  background: rgba(var(--accent-rgb), 0.06);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.6);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.06);
 }
 .result b {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-ink-strong);
   overflow-wrap: anywhere;
 }
 .result small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .avail {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -509,11 +509,11 @@
   color: var(--c-ink-strong);
 }
 .compareHead small {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .compareTable td b {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-ink-strong);
 }
@@ -528,7 +528,7 @@
   color: var(--ok);
 }
 .dim {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .buy {
@@ -540,17 +540,17 @@
   border: 1px solid var(--c-line-strong);
   border-radius: 8px;
   color: var(--c-ink-strong);
-  font-size: 12.5px;
+  font-size: 14px;
   text-decoration: none;
   white-space: nowrap;
 }
 .buy:hover {
-  border-color: rgba(var(--accent-rgb), 0.6);
-  background: rgba(var(--accent-rgb), 0.08);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.6);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.08);
 }
 .footnote {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-subtle);
 }
@@ -563,7 +563,7 @@
   padding: 10px 12px;
   border: 1px dashed var(--c-line-strong);
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 
@@ -601,9 +601,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.3);
   border-radius: 10px;
-  background: rgba(var(--accent-rgb), 0.05);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.05);
 }
 .autoRow {
   display: flex;
@@ -612,7 +612,7 @@
   gap: 10px;
 }
 .autoRow b {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .autoRow select {
@@ -623,7 +623,7 @@
   background: rgba(0, 0, 0, 0.3);
   color: var(--c-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .autoResult {
   list-style: none;
@@ -632,7 +632,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .autoResult code {

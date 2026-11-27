@@ -10,4 +10,5 @@ module.exports = (phase) => ({
   images: {
     unoptimized: true,
   },
+  devIndicators: false,
 });

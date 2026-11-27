@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT } from '../forms/EditorChrome';
+import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT, editorCardClass } from '../forms/EditorChrome';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -120,7 +120,7 @@ const LaunchSimulator = () => {
   const live = step === 4;
 
   return (
-    <div
+    <div className={editorCardClass}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       style={{

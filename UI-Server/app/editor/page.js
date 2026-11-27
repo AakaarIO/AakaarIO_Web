@@ -485,6 +485,7 @@ const {
                 </div>
               ) : (
                 <div
+                  data-lenis-prevent=""
                   ref={canvasRef}
                   className={`relative flex-1 min-w-0 overflow-hidden ${studioStyles.canvas} ${cursor}`}
                   onMouseDown={handleMouseDown}

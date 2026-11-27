@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import ec from './EditorChrome.module.css';
 
 // Shared chrome for the three Features-section demo panels (Generate /
 // Customize / Launch). Extracted so all three tabs render an IDENTICAL
@@ -23,11 +24,11 @@ export function EditorTitleBar({ navRight, publishLabel = 'Publish' }) {
       </div>
       <div style={{ flex: 1, minWidth: 4 }} />
       {navRight}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+      <div className={ec.titleExtra} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'rgba(255,255,255,0.4)', flexShrink: 0, whiteSpace: 'nowrap' }}>
         <span>Home</span>
         <span>Contact</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }} aria-hidden="true">
+      <div className={ec.titleExtra} style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }} aria-hidden="true">
         {[{ id: 'desktop', w: 12, h: 8 }, { id: 'mobile', w: 5, h: 9 }].map((d) => (
           <span key={d.id} style={{ width: 16, height: 15, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', background: d.id === 'desktop' ? 'rgba(var(--c-main-rgb),0.18)' : 'transparent' }}>
             <span style={{ width: d.w, height: d.h, borderRadius: 1.5, border: `1.2px solid ${d.id === 'desktop' ? 'var(--c-main)' : 'rgba(255,255,255,0.35)'}` }} />
@@ -44,12 +45,13 @@ export function EditorTitleBar({ navRight, publishLabel = 'Publish' }) {
 
 export function EditorSidebar({ items, active, onSelect, enabled }) {
   return (
-    <div style={{ width: 86, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)', padding: '12px 5px', display: 'flex', flexDirection: 'column', gap: 2, background: '#0d0d10' }}>
+    <div className={ec.sidebar} style={{ flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.06)', padding: '12px 5px', display: 'flex', flexDirection: 'column', gap: 2, background: '#0d0d10' }}>
       {items.map((item) => {
         const isActive = active === item.key;
         return (
           <div
             key={item.key}
+            title={item.label}
             onClick={() => enabled && onSelect(item.key)}
             style={{
               display: 'flex', alignItems: 'center', gap: 6, padding: '6px 7px', borderRadius: 7,
@@ -60,7 +62,7 @@ export function EditorSidebar({ items, active, onSelect, enabled }) {
             }}
           >
             <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", width: 11, textAlign: 'center', opacity: isActive ? 1 : 0.65, flexShrink: 0, display: 'flex', justifyContent: 'center' }}>{item.icon}</span>
-            {item.label}
+            <span className={ec.sidebarLabel}>{item.label}</span>
           </div>
         );
       })}
@@ -70,7 +72,7 @@ export function EditorSidebar({ items, active, onSelect, enabled }) {
 
 export function Panel({ title, children }) {
   return (
-    <div style={{ width: 118, flexShrink: 0, borderLeft: '1px solid rgba(255,255,255,0.06)', background: '#0d0d10', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 11, overflowY: 'auto' }}>
+    <div className={ec.panel} style={{ flexShrink: 0, borderLeft: '1px solid rgba(255,255,255,0.06)', background: '#0d0d10', padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 11, overflowY: 'auto' }}>
       <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: '#fff' }}>{title}</div>
       {children}
     </div>
@@ -121,3 +123,6 @@ export function Toggle({ on, onClick, disabled }) {
 // the same slot, differing heights would also make the page jump every time
 // the tab changes.
 export const CONTENT_HEIGHT = 320;
+
+/** Put on each demo card's root so the chrome can respond to its width. */
+export const editorCardClass = ec.card;

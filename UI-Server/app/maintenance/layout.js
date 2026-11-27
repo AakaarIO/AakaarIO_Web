@@ -1,3 +1,4 @@
+import AppCursor from '@/components/common/AppCursor';
 import { Geist, Geist_Mono } from 'next/font/google';
 
 // Same type as BuildIO / DeployerIO: Geist + Geist Mono via next/font.
@@ -10,5 +11,5 @@ export const metadata = {
 };
 
 export default function MaintenanceLayout({ children }) {
-  return <div className={`${geist.variable} ${geistMono.variable}`}>{children}</div>;
+  return <div className={`${geist.variable} ${geistMono.variable}`}><AppCursor />{children}</div>;
 }

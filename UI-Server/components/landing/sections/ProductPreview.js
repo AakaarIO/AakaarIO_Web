@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Reveal } from '../ui/Reveal';
 
 const SIDEBAR_MAIN = [
@@ -28,129 +30,229 @@ const SIDEBAR_WORKSPACE = [
   ) },
 ];
 
-const WORKFLOW_STEPS = [
-  {
-    title: 'Describe',
-    desc: 'Tell us what you want to build',
-    icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.5 8.5 0 01-8.5 8.5c-1.3 0-2.5-.28-3.6-.8L3 21l1.8-5.4A8.44 8.44 0 013 11.5 8.5 8.5 0 1121 11.5z" /></svg>),
-  },
-  {
-    title: 'AI Designs & Builds',
-    desc: 'We create your full-stack application',
-    icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M8 4L2 12l6 8M16 4l6 8-6 8" /></svg>),
-  },
-  {
-    title: 'Review & Customize',
-    desc: 'Iterate with AI in real-time',
-    icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 21v-6M4 10V3M12 21v-9M12 8V3M20 21v-4M20 13V3" /><path d="M1 15h6M9 8h6M17 13h6" /></svg>),
-  },
-  {
-    title: 'Deploy',
-    desc: 'Launch to the world in one click',
-    icon: (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l7 4v6c0 5-3.4 8.5-7 10-3.6-1.5-7-5-7-10V6l7-4z" /><path d="M12 8v5M9.5 10.5L12 13l2.5-2.5" /></svg>),
-  },
+const STEPS = [
+  { title: 'Describe', desc: 'Tell us what you want to build' },
+  { title: 'AI designs & builds', desc: 'We create your full-stack application' },
+  { title: 'Review & customize', desc: 'Iterate with AI in real time' },
+  { title: 'Deploy', desc: 'Launch to the world in one click' },
 ];
+const REQUEST = 'A booking site for my bakery: menu page, online orders and pickup slots.';
+const CHIPS = [['Menu page', 1], ['Online orders', 1], ['Pickup slots', 1], ['Warmer buttons', 3]];
+const LOG = [
+  ['Reading request: 3 pages, orders, pickup', 1],
+  ['Built /menu · /order · /pickup', 2],
+  ['Connected Razorpay checkout', 2],
+  ['Applied your edit: warmer buttons', 3],
+  ['Deployed to crumb.aakaar.app', 4],
+];
+const PRODUCTS = [
+  ['Sourdough loaf', '₹320', 'linear-gradient(135deg, #c98a4b, #9a5a2a)'],
+  ['Butter croissant', '₹160', 'linear-gradient(135deg, #e7b56a, #c98a3c)'],
+  ['Cinnamon roll', '₹180', 'linear-gradient(135deg, #c98d78, #9c5f4c)'],
+];
+// Phases: 0 typing, 1 building, 2 built, 3 edit, 4 live (the resting state).
+const PHASE_MS = [0, 1800, 1800, 1800, 6000];
+
+function useInView(ref) {
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.1 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return inView;
+}
+
+// Starts in the finished state, then loops a build while on screen.
+function useDemo(active) {
+  const [phase, setPhase] = useState(4);
+  const [typed, setTyped] = useState(REQUEST.length);
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    setStill(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }, []);
+  useEffect(() => {
+    if (!active || still) return undefined;
+    if (phase === 0) {
+      if (typed < REQUEST.length) {
+        const id = setTimeout(() => setTyped((n) => n + 1), 28);
+        return () => clearTimeout(id);
+      }
+      const id = setTimeout(() => setPhase(1), 500);
+      return () => clearTimeout(id);
+    }
+    const id = setTimeout(() => {
+      if (phase === 4) {
+        setTyped(0);
+        setPhase(0);
+      } else setPhase((n) => n + 1);
+    }, PHASE_MS[phase]);
+    return () => clearTimeout(id);
+  }, [active, still, phase, typed]);
+  return { phase, typed };
+}
+
+function MiniSite({ phase }) {
+  const built = phase >= 2;
+  const warm = phase >= 3;
+  return (
+    <div className="pp-site">
+      <div className="pp-skel" data-hide={built ? 'true' : undefined} aria-hidden="true">
+        <i style={{ width: '30%' }} />
+        <span className="pp-skel-row"><span><i style={{ width: '80%', height: 14 }} /><i style={{ width: '65%', height: 14 }} /><i style={{ width: '90%' }} /><i style={{ width: '40%', height: 22, borderRadius: 999 }} /></span><i className="pp-skel-img" /></span>
+        <span className="pp-skel-cards"><i /><i /><i /></span>
+      </div>
+      <div className="pp-site-real" data-show={built ? 'true' : undefined}>
+        <div className="pp-site-nav">
+          <span className="pp-site-logo">Crumb &amp; Co.</span>
+          <span className="pp-site-links"><span>Menu</span><span>Order</span><span>Pickup</span><span>Contact</span></span>
+        </div>
+        <div className="pp-site-hero">
+          <div>
+            <div className="pp-site-h">Fresh bread,<br />ready when you are.</div>
+            <div className="pp-site-sub">Order online and pick it up warm from our oven. Slots open every morning from 7am.</div>
+            <span className="pp-site-btn" data-warm={warm ? 'true' : undefined}>Order for pickup</span>
+          </div>
+          <div className="pp-site-photo" />
+        </div>
+        <div className="pp-site-cards">
+          {PRODUCTS.map(([n, price, bg]) => (
+            <div key={n} className="pp-site-card">
+              <span className="pp-site-img" style={{ background: bg }} />
+              <span className="pp-site-name">{n}</span>
+              <span className="pp-site-val">{price}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ProductPreview({ isMobile, isTablet }) {
+  const rootRef = useRef(null);
+  const cardRef = useRef(null);
+  const inView = useInView(rootRef);
+  const { phase, typed } = useDemo(inView);
+  const z = (px) => (isMobile ? `${px / 16}rem` : `calc(${px}px / var(--landing-zoom, 1))`);
+  const stepState = (i) => (phase > i ? 'done' : phase === i ? 'active' : 'todo');
+
+  // The window rises over the earth as the visitor scrolls.
+  useEffect(() => {
+    if (!cardRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    gsap.registerPlugin(ScrollTrigger);
+    const t = gsap.fromTo(
+      cardRef.current,
+      { y: isMobile ? 16 : 40 },
+      { y: isMobile ? 0 : -60, ease: 'none', scrollTrigger: { trigger: rootRef.current, start: 'top bottom', end: 'top 10%', scrub: 1 } }
+    );
+    return () => {
+      t.scrollTrigger && t.scrollTrigger.kill();
+      t.kill();
+    };
+  }, [isMobile]);
+
   return (
     <section
-      style={{
-        position: 'relative',
-        zIndex: 5,
-        width: '100%',
-        padding: isMobile ? '0 16px 80px' : '0 32px 120px',
-        marginTop: isMobile ? 32 : 'calc(48px / var(--landing-zoom, 1))',
-        boxSizing: 'border-box',
-      }}
+      ref={rootRef}
+      style={{ position: 'relative', zIndex: 5, width: '100%', padding: isMobile ? '0 16px 40px' : `0 32px ${z(70)}`, marginTop: isMobile ? 36 : z(64), boxSizing: 'border-box' }}
     >
-      <Reveal delay={0} style={{ maxWidth: 1180, margin: '0 auto' }}>
-        <div
-          className="product-preview-card"
-          style={{
-            borderRadius: isMobile ? 18 : 28,
-            overflow: 'hidden',
-            display: 'flex',
-            flexDirection: isMobile ? 'column' : 'row',
-          }}
-        >
-          {/* Sidebar — hidden on mobile to keep the card contained */}
-          {!isMobile && (
-            <div style={{ width: 220, flexShrink: 0, borderRight: '1px solid rgba(255,255,255,0.08)', padding: '20px 14px', display: isTablet ? 'none' : 'flex', flexDirection: 'column', gap: 24 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px' }}>
-                <span style={{ color: 'var(--hero-orange)', fontWeight: 800, fontSize: "calc(0.9375rem / var(--landing-zoom, 1))" }}>A</span>
-                <span style={{ fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'var(--hero-text)' }}>aakaar<span style={{ color: 'var(--hero-orange)' }}>IO</span></span>
-              </div>
+      <Reveal delay={0.2} style={{ maxWidth: isMobile ? '100%' : z(1110), margin: '0 auto', position: 'relative' }}>
+        <div ref={cardRef} className="product-preview-card" style={{ borderRadius: isMobile ? 14 : z(16), overflow: 'hidden', position: 'relative', willChange: 'transform' }}>
+          <div className="pp-titlebar">
+            <span className="pp-dots" aria-hidden="true"><i /><i /><i /></span>
+            <span className="pp-address" style={{ fontSize: z(12) }}>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 018 0v3" /></svg>
+              app.aakaar.io/projects/crumb
+            </span>
+            <span className="pp-dots pp-dots--ghost" aria-hidden="true"><i /><i /><i /></span>
+          </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                {SIDEBAR_MAIN.map((item) => (
-                  <div key={item.label} className={`pp-sidebar-item${item.active ? ' active' : ''}`} style={{ padding: '9px 10px', fontSize: "calc(0.8125rem / var(--landing-zoom, 1))" }}>
-                    {item.icon}
-                    {item.label}
-                  </div>
-                ))}
-              </div>
-
-              <div>
-                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', padding: '0 10px', marginBottom: 8 }}>Workspace</div>
+          <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row' }}>
+            {!isMobile && (
+              <div className="pp-sidebar" style={{ width: z(196), display: isTablet ? 'none' : 'flex' }}>
+                <div style={{ display: 'flex', alignItems: 'center', padding: '0 8px', fontSize: z(15), fontWeight: 700, color: 'var(--hero-text)' }}>
+                  aakaar<span style={{ color: 'var(--hero-orange)' }}>IO</span>
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  {SIDEBAR_MAIN.map((item) => (
+                    <div key={item.label} className={`pp-sidebar-item${item.active ? ' active' : ''}`} style={{ fontSize: z(14) }}>
+                      {item.icon}
+                      {item.label}
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <div style={{ fontSize: z(12), color: 'var(--hero-text-muted)', padding: '0 10px', marginBottom: 6 }}>Workspace</div>
                   {SIDEBAR_WORKSPACE.map((item) => (
-                    <div key={item.label} className="pp-sidebar-item" style={{ padding: '9px 10px', fontSize: "calc(0.8125rem / var(--landing-zoom, 1))" }}>
+                    <div key={item.label} className="pp-sidebar-item" style={{ fontSize: z(14) }}>
                       {item.icon}
                       {item.label}
                     </div>
                   ))}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Main panel */}
-          <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '20px 18px' : '24px 28px' }}>
-            {/* Top bar */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: isMobile ? 18 : 26, flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', marginBottom: 4 }}>Welcome back,</div>
-                <div style={{ fontSize: isMobile ? '1.0625rem' : 'calc(1.1875rem / var(--landing-zoom, 1))', fontWeight: 600, color: 'var(--hero-text)' }}>
-                  Let&rsquo;s build something amazing.
+            <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '16px 14px' : `${z(20)} ${z(22)}` }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: isMobile ? 14 : z(18) }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: z(13), color: 'var(--hero-text-muted)', marginBottom: 2 }}>New project</div>
+                  <div style={{ fontSize: z(isMobile ? 18 : 22), fontWeight: 600, color: 'var(--hero-text)' }}>Crumb &amp; Co. bakery</div>
                 </div>
-              </div>
-              {!isMobile && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '7px 12px' }}>
-                    Search projects...
-                  </div>
-                  <div style={{ width: 30, height: 30, borderRadius: '50%', background: 'rgba(var(--c-main-rgb), 0.15)', border: '1px solid rgba(var(--c-main-rgb), 0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: 'var(--hero-orange-light)' }}>P</div>
-                </div>
-              )}
-            </div>
-
-            {/* Workflow cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)', gap: isMobile ? 10 : 14, marginBottom: isMobile ? 18 : 26 }}>
-              {WORKFLOW_STEPS.map((step) => (
-                <div key={step.title} className="pp-workflow-card" style={{ borderRadius: 14, padding: isMobile ? '14px 12px' : '16px 16px' }}>
-                  <div style={{ color: 'var(--hero-orange-light)', marginBottom: 10 }}>{step.icon}</div>
-                  <div style={{ fontSize: isMobile ? "calc(0.78125rem / var(--landing-zoom, 1))" : "calc(0.84375rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'var(--hero-text)', marginBottom: 4 }}>{step.title}</div>
-                  {!isMobile && <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", color: 'var(--hero-text-muted)', lineHeight: 1.4 }}>{step.desc}</div>}
-                </div>
-              ))}
-            </div>
-
-            {/* Live preview panel */}
-            <div style={{ background: 'var(--hero-surface-2)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16, padding: isMobile ? '14px 16px' : '18px 22px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                <div style={{ display: 'flex', gap: 18 }}>
-                  <span className="pp-tab active" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Preview</span>
-                  <span className="pp-tab" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Code</span>
-                  <span className="pp-tab" style={{ fontSize: "calc(0.78125rem / var(--landing-zoom, 1))" }}>Deploy</span>
-                </div>
-                <span className="pp-live-badge" style={{ padding: '4px 10px', fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600 }}>
+                <span className="pp-live-pill" data-state={phase === 4 ? 'live' : 'building'} style={{ fontSize: z(13) }} aria-live="polite">
                   <span className="pp-live-dot" />
-                  Live
+                  {phase === 4 ? 'Live' : 'Building'}
                 </span>
               </div>
-              <div style={{ fontSize: isMobile ? '0.9375rem' : 'calc(1.0625rem / var(--landing-zoom, 1))', fontWeight: 600, color: 'var(--hero-text)', lineHeight: 1.35 }}>
-                From idea to live application.<br />
-                Faster than ever.
+
+              <ol className="pp-steps" style={{ gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, minmax(0, 1fr))', marginBottom: isMobile ? 14 : z(16) }}>
+                {STEPS.map((s, i) => {
+                  const st = stepState(i);
+                  return (
+                    <li key={s.title} className="pp-step" data-state={st} style={{ padding: isMobile ? '12px 12px 14px' : `${z(12)} ${z(14)} ${z(16)}` }}>
+                      <span className="pp-step-num" style={{ fontSize: z(12) }}>{i + 1}</span>
+                      <div style={{ fontSize: z(isMobile ? 14 : 15), fontWeight: 600, color: 'var(--hero-text)', margin: '8px 0 3px' }}>{s.title}</div>
+                      {!isMobile && <div style={{ fontSize: z(13), lineHeight: 1.35, color: 'var(--hero-text-secondary)' }}>{s.desc}</div>}
+                      <span className="pp-step-track"><span className="pp-step-fill" style={{ animationDuration: `${PHASE_MS[i + 1] || 1800}ms` }} /></span>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 0.82fr) minmax(0, 1.18fr)', gap: isMobile ? 12 : z(14), alignItems: 'stretch' }}>
+                <div className="pp-pane">
+                  <div style={{ fontSize: z(12), color: 'var(--hero-text-muted)', marginBottom: 8 }}>Your request</div>
+                  <p className="pp-prompt" style={{ fontSize: z(15) }}>
+                    {REQUEST.slice(0, typed)}
+                    {phase === 0 && <span className="pp-caret" aria-hidden="true" />}
+                  </p>
+                  <div className="pp-req-chips">
+                    {CHIPS.map(([c, at]) => (
+                      <span key={c} className="pp-req-chip" data-on={phase >= at ? 'true' : undefined} style={{ fontSize: z(12) }}>
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="pp-log" style={{ fontSize: z(12.5) }} aria-label="Build log">
+                    {LOG.filter(([, at]) => phase >= at).map(([l, at]) => (
+                      <div key={l} className={at === 4 ? 'ok' : undefined}>{at === 4 ? '✓ ' : '› '}{l}</div>
+                    ))}
+                  </div>
+                </div>
+                <div className="pp-pane pp-pane--preview">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, gap: 8 }}>
+                    <div style={{ display: 'flex', gap: 16 }}>
+                      <span className="pp-tab active" style={{ fontSize: z(13) }}>Preview</span>
+                      <span className="pp-tab" style={{ fontSize: z(13) }}>Code</span>
+                    </div>
+                    <span style={{ fontSize: z(12), color: 'var(--hero-text-muted)' }}>crumb.aakaar.app</span>
+                  </div>
+                  <MiniSite phase={phase} />
+                </div>
               </div>
             </div>
           </div>

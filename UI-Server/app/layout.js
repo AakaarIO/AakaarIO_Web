@@ -1,9 +1,12 @@
+import { ViewTransition } from 'react';
 import './globals.css';
+import './app-ui.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
 import NavSkeleton from '@/components/common/NavSkeleton';
 import SessionGuard from '@/components/common/SessionGuard';
 import KeyboardAware from '@/components/common/KeyboardAware';
 import KitHost from '@/components/kit/KitHost';
+import SmoothScroll from '@/components/common/SmoothScroll';
 
 const FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800' +
@@ -28,6 +31,8 @@ export const viewport = {
   viewportFit: 'cover',
 };
 
+const APP_FLAG = `(function(){try{var m=location.pathname.match(/^\\/(prompt-entry|editor|templates|gallery|deployments|deployer|maintenance|settings|code)(\\.html)?(\\/|$)/);if(m)document.documentElement.setAttribute('data-app',m[1]==='editor'||m[1]==='code'?'fixed':'zoom');}catch(e){}})();`;
+
 export default function RootLayout({ children }) {
   return (
     // suppressHydrationWarning: the brand-palette generator (Divider.js →
@@ -38,6 +43,8 @@ export default function RootLayout({ children }) {
     // it does not hide real mismatches in children.
     <html lang="en" suppressHydrationWarning>
       <head>
+        {/* app pages get the larger text/control scale (app-ui.css) before first paint */}
+        <script dangerouslySetInnerHTML={{ __html: APP_FLAG }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* One request for every family, found as soon as the HTML arrives (not
@@ -55,7 +62,12 @@ export default function RootLayout({ children }) {
         <SessionGuard />
         {/* keeps the on-screen keyboard from covering inputs (sets --keyboard-inset) */}
         <KeyboardAware />
-        {children}
+        {/* the one smooth-scroll system (Lenis + GSAP ScrollTrigger) */}
+        <SmoothScroll />
+        {/* page switches run as a browser view transition: the header, its tab
+            highlight and the background stay put (CSS view-transition-name in
+            app-ui.css) and only the content crossfades */}
+        <ViewTransition>{children}</ViewTransition>
         {/* confirm dialog, toasts, Ctrl/Cmd+K palette, first sign-in questions */}
         <KitHost />
       </body>

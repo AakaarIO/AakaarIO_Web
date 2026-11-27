@@ -1,0 +1,220 @@
+/* App-page sizing and motion (Builder, editor, templates, gallery, deploy,
+   maintain, settings, code). Active only when <html data-app> is set by the
+   inline script in layout.js, so the landing page is untouched.
+
+   Text and controls: see --app-root-zoom below; the rules after it set
+   minimum control sizes. */
+/* The Builder pages draw their root at a desktop zoom (was 0.75, which made
+   text ~10px and controls ~24px on screen). One knob for all of them; their
+   full-height panels divide by the same value. 0.85 gives ~15px body text,
+   12–13px labels and ~36–40px controls on screen. */
+:root {
+  --app-root-zoom: 0.85;
+}
+
+/* ── Shared app tokens ──────────────────────────────────────────────────
+   One calm neutral dark palette for every app page (prompt-entry, code and
+   the IDE point their --c-* tokens here): near-black, hairline 1px borders,
+   soft focus ring, orange stays the only accent. */
+:root {
+  --app-bg: #0b0b0c;
+  --app-surface: #141416;
+  --app-surface-2: #101012;
+  --app-raised: #1a1a1d;
+  --app-fill-hover: rgba(255, 255, 255, 0.06);
+  --app-ink: #ececee;
+  --app-ink-strong: #ffffff;
+  --app-muted: #a3a3ab;
+  --app-subtle: #7d7d86;
+  --app-line: rgba(255, 255, 255, 0.08);
+  --app-line-strong: rgba(255, 255, 255, 0.14);
+  --app-line-focus: rgba(255, 255, 255, 0.26);
+  --app-ring: 0 0 0 3px rgba(var(--c-main-rgb, 255, 107, 0), 0.28);
+  --app-radius: 8px;
+  --app-radius-sm: 6px;
+  --app-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --app-dur: 200ms;
+}
+
+/* ── Controls ───────────────────────────────────────────────────────── */
+/* Sliders: 6px track, 18px thumb, orange fill. */
+html[data-app] input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  accent-color: var(--c-main);
+  cursor: pointer;
+}
+html[data-app] input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-line-strong);
+}
+html[data-app] input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--app-line-strong);
+}
+html[data-app] input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c-main);
+}
+html[data-app] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--c-main);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform var(--app-dur) var(--app-ease);
+}
+html[data-app] input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--c-main);
+  transition: transform var(--app-dur) var(--app-ease);
+}
+html[data-app] input[type='range']:active::-webkit-slider-thumb { transform: scale(1.12); }
+html[data-app] input[type='range']:active::-moz-range-thumb { transform: scale(1.12); }
+
+/* Zoomed pages: the zoom already lifts controls; these are the floors the
+   owner asked for (inputs/selects 40px, tabs/toolbar 36px, chips 32px). */
+html[data-app='zoom'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not([type='hidden']),
+html[data-app='zoom'] select {
+  min-height: 44px; /* × 0.85 root zoom ≈ 37–40px on screen */
+}
+html[data-app='zoom'] [role='tab'] {
+  min-height: 40px; /* ≈ 34–36px on screen */
+}
+
+/* Editor and code IDE (not zoomed): slightly larger compact controls. */
+html[data-app='fixed'] [role='tab'] {
+  min-height: 32px;
+}
+
+/* ── Focus, cursors ─────────────────────────────────────────────────── */
+html[data-app] :focus-visible {
+  outline: 2px solid rgba(var(--c-main-rgb, 255, 107, 0), 0.6);
+  outline-offset: 2px;
+}
+html[data-app] :is(button, [role='button'], [role='tab'], [role='menuitem'], [role='option'], summary, label[for], select):not(:disabled) {
+  cursor: pointer;
+}
+html[data-app] :is(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+html[data-app] :is([class*='__resize'], [class*='Resizer'], [class*='__splitter'], [class*='__gutterDrag']) {
+  cursor: col-resize;
+}
+html[data-app] [draggable='true'] {
+  cursor: grab;
+}
+html[data-app] [draggable='true']:active {
+  cursor: grabbing;
+}
+
+/* ── Motion (transform/opacity only, 150–300ms, ease-out) ───────────── */
+@keyframes appFadeUp {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes appSlideIn {
+  from { opacity: 0; translate: -10px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes appSlideInRight {
+  from { opacity: 0; translate: 10px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* Side panels slide and fade in when they open. `translate` is used rather
+   than `transform` so it never fights a component's own transforms. */
+html[data-app] :is([class$='__side'], [class*='__side '], [class$='__sidebar'], [class*='__sidebar '], [class$='__rail'], [class*='__rail ']) {
+  animation: appSlideIn 240ms var(--app-ease) both;
+}
+html[data-app] :is([class$='__inspector'], [class*='__inspector '], [class$='__drawer'], [class*='__drawer '], [class$='__rightPanel'], [class*='__rightPanel ']) {
+  animation: appSlideInRight 240ms var(--app-ease) both;
+}
+/* List and grid items stagger in. */
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > * {
+  animation: appFadeUp 260ms var(--app-ease) both;
+}
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(2) { animation-delay: 30ms; }
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(3) { animation-delay: 60ms; }
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(4) { animation-delay: 90ms; }
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(5) { animation-delay: 120ms; }
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(6) { animation-delay: 150ms; }
+html[data-app] :is([class$='__list'], [class*='__list '], [class$='__grid'], [class*='__grid '], [class$='__cards'], [class*='__cards ']) > :nth-child(n + 7) { animation-delay: 180ms; }
+/* Cards lift a little on hover. */
+html[data-app] :is([class$='__card'], [class*='__card '], [class$='__tile'], [class*='__tile ']) {
+  transition: translate var(--app-dur) var(--app-ease), border-color var(--app-dur) ease;
+}
+html[data-app] :is([class$='__card'], [class*='__card '], [class$='__tile'], [class*='__tile ']):hover {
+  translate: 0 -2px;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-app] *,
+  html[data-app] *::before,
+  html[data-app] *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Editor (Tailwind panels): small text one step up, 12px → 13px. */
+html[data-app='fixed'] .text-xs {
+  font-size: 13px;
+  line-height: 1.125rem;
+}
+html[data-app='fixed'] .text-sm {
+  font-size: 14.5px;
+}
+
+/* Hover / selected look for side-menu items and tabs on every app page:
+   the same orange outlined pill as the top menu (ConsoleHeader .pillInd). */
+html[data-app] aside :is(a, button):not(:disabled):hover,
+html[data-app] nav:not([aria-label="Pages"]) :is(a, button):not(:disabled):hover,
+html[data-app] [role="tab"]:not(:disabled):hover,
+html[data-app] aside :is(a, button)[aria-current="page"],
+html[data-app] [role="tab"][aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 0, 0.55);
+  background-color: rgba(255, 107, 0, 0.14);
+  border-radius: 10px;
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+/* ── Page switches (React <ViewTransition> in layout.js) ───────────────────
+   Named parts persist across pages instead of being torn down: the header
+   stays put, the orange tab highlight slides to the new tab, the glyph
+   background stays, and only the page content crossfades. */
+html[data-app] header[class*="prompt-entry-module__"][class$="__header"] { view-transition-name: app-header; }
+html[data-app] nav[aria-label="Pages"] > span[aria-hidden="true"]:first-child { view-transition-name: app-tab; }
+html[data-app] [class*="prompt-entry-module__"][class*="__fieldLayer"] { view-transition-name: app-bg; }
+::view-transition-group(app-tab) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); /* iOS-like */
+}
+::view-transition-group(app-header),
+::view-transition-group(app-bg) { animation: none; }
+::view-transition-old(app-header), ::view-transition-new(app-header),
+::view-transition-old(app-bg), ::view-transition-new(app-bg) { animation: none; }
+::view-transition-old(app-header) , ::view-transition-old(app-bg) { display: none; }
+::view-transition-old(root) {
+  animation: 140ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+}
+::view-transition-new(root) {
+  animation: 220ms cubic-bezier(0, 0, 0.2, 1) 40ms both vt-fade-in;
+}
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

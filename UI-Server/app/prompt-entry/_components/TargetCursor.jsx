@@ -171,7 +171,7 @@ export default function TargetCursor() {
         <span className={`${styles.corner} ${styles.cBL}`} />
         <span className={`${styles.corner} ${styles.cBR}`} />
       </div>
-      <div ref={dotRef} className={styles.cursorDot} aria-hidden="true" />
+      <div ref={dotRef} hidden aria-hidden="true" />
       <div ref={labelRef} className={styles.cursorLabel} aria-hidden="true" />
     </>
   );

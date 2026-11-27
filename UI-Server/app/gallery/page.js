@@ -31,9 +31,10 @@ import pe from '../prompt-entry/prompt-entry.module.css';
 import { DotGridCards } from '@/components/common/DotGridSkeleton';
 import AssetPreview from './_components/AssetPreview';
 import Showcase from './_components/Showcase';
+import t from '../templates/templates.module.css';
 import g from './gallery.module.css';
 
-const COLLECTIONS = [['', 'All'], ['ios', 'iOS UI'], ['components', 'Components'], ['funky', 'Funky'], ['visual', 'Visual assets'], ['canvas', 'Canvas sections'], ['showcase', 'Showcase']];
+const COLLECTIONS = [['', 'All', LayoutGrid], ['ios', 'iOS UI', Smartphone], ['components', 'Components', Code2], ['funky', 'Funky', Sparkles], ['visual', 'Visual assets', PenTool], ['canvas', 'Canvas sections', PlusSquare], ['showcase', 'Showcase', Monitor]];
 const FALLBACK_CATEGORIES = ['iOS UI', 'Components', 'Navigation', 'Dashboards', 'Cards', 'Forms', 'AI Interfaces', 'Animations', '3D', 'Funky', 'Illustrations', 'Icons', 'Device Mockups', 'Design Systems', 'Canvas Sections'];
 const KINDS = [['component', 'Components'], ['screen', 'Screens'], ['section', 'Canvas sections'], ['visual', 'Visual assets']];
 const KIND_LABEL = { component: 'Component', screen: 'Screen', section: 'Canvas section', visual: 'Visual asset' };
@@ -239,28 +240,33 @@ export default function GalleryPage() {
   return (
     <div className={`${pe.root} ${g.page}`}>
       <ConsoleHeader />
-      <div ref={shellRef} className={g.shell}>
+      <div ref={shellRef} className={pe.shell}>
         <div className={pe.glow} aria-hidden="true" />
         <div className={pe.grid} aria-hidden="true" />
         <ShellGlyphs rootRef={shellRef} />
-        <div className={g.wrap}>
-          <section className={g.hero}>
-            <span className={g.badge}>Gallery</span>
-            <h1>Components, screens &amp; visual assets</h1>
-            <p>iOS-inspired UI, production-ready components, experimental designs and visual assets — preview them live, copy the code, add them to your project or drop them onto the canvas.</p>
-            <form className={g.heroSearch} onSubmit={(e) => { e.preventDefault(); gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
-              <Search size={16} aria-hidden="true" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={collection === 'showcase' ? 'Search projects…' : 'Search tab bars, pricing, glass, charts, 3D…'} aria-label="Search the gallery" />
-              {q && <button type="button" className={g.clear} onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button>}
-              <button type="submit" className={g.primary}>Search <ArrowRight size={14} /></button>
-            </form>
-          </section>
-
-          <div className={g.collections} role="tablist" aria-label="Collections">
-            {COLLECTIONS.map(([id, label]) => (
-              <button key={id || 'all'} type="button" role="tab" aria-selected={collection === id} onClick={() => { setCollection(id); setOpen(null); if (id !== 'showcase') window.history.replaceState(null, '', '/gallery'); }}>{label}</button>
+        <aside className={`${pe.side} ${pe.glass} ${pe.glassDeep} ${t.side}`} aria-label="Collections">
+          <div className={t.sideHead}><span>Gallery</span></div>
+          <nav className={t.sideNav} role="tablist" aria-label="Collections">
+            {COLLECTIONS.map(([id, label, Icon]) => (
+              <button key={id || 'all'} type="button" role="tab" aria-selected={collection === id} aria-current={collection === id ? 'page' : undefined} onClick={() => { setCollection(id); setOpen(null); if (id !== 'showcase') window.history.replaceState(null, '', '/gallery'); }}>
+                <Icon size={17} aria-hidden="true" /> {label}
+              </button>
             ))}
+          </nav>
+        </aside>
+        <main className={`${pe.main} ${t.main}`}>
+          <div className={t.toolbar}>
+            <label className={t.search}>
+              <Search size={15} aria-hidden="true" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={collection === 'showcase' ? 'Search projects…' : 'Search tab bars, pricing, glass, charts, 3D…'} aria-label="Search the gallery" />
+              {q && <button type="button" onClick={() => setQ('')} aria-label="Clear search"><X size={13} /></button>}
+            </label>
           </div>
+          <header className={t.hero}>
+            <div className={`${pe.eyebrow} ${pe.label}`}><span className={pe.liveDot} aria-hidden="true" />Gallery</div>
+            <h1>Components, screens &amp; visual assets</h1>
+            <p>Preview them live, copy the code, add them to your project or drop them onto the canvas.</p>
+          </header>
 
           {collection === 'showcase' ? <Showcase q={q} setQ={setQ} /> : (
             <>
@@ -312,7 +318,7 @@ export default function GalleryPage() {
                     {filtering && <button type="button" className={g.ghost} onClick={clear}>Clear filters</button>}
                   </div>
                 ) : view === 'grid' ? (
-                  <div className={g.grid}>{list.items.map(card)}</div>
+                  <div className={`${g.grid} stagger-in`}>{list.items.map(card)}</div>
                 ) : (
                   <ul className={g.compact}>{list.items.map(row)}</ul>
                 )}
@@ -330,7 +336,7 @@ export default function GalleryPage() {
               </section>
             </>
           )}
-        </div>
+        </main>
       </div>
 
       {open && collection !== 'showcase' && (

@@ -4,7 +4,7 @@
 .page {
   --side-w: 280px;
   --rail-w: 320px;
-  --miso-room: 130px; /* above the side panels: room for Bolt and Remy to stand, jump and skate */
+  --miso-room: 0px; /* side panels sit where BuildIO's do; Bolt and Remy stand inside them */
   --ok: var(--c-signal, #3ddc97);
   --warn: #f5c451;
   --bad: #ff6369;
@@ -18,7 +18,7 @@
   /* projects · content · component panel (the third column is empty when no project is open) */
   grid-template-columns: var(--side-w) minmax(0, 1fr) auto;
   align-items: start;
-  min-height: calc(100vh - var(--header-h));
+  min-height: calc(calc(100 * var(--avh, 1vh)) - var(--header-h));
 }
 
 /* ── side ── */
@@ -26,7 +26,7 @@
   z-index: 1;
   position: sticky;
   top: calc(var(--header-h) + 12px);
-  height: calc(100vh - var(--header-h) - 24px);
+  height: calc(calc(100 * var(--avh, 1vh)) - var(--header-h) - 24px);
   margin: 12px 0 12px 12px;
   border-radius: 20px;
   overflow: hidden;
@@ -49,7 +49,7 @@
 .sideLabel {
   margin: 0 8px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -57,14 +57,14 @@
 .sideEmpty,
 .sideNote {
   margin: 4px 8px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-muted);
 }
 .sideNote {
   margin-top: auto;
   padding-top: 14px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .sideNote a {
@@ -118,12 +118,12 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .projectUrl {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,11 +131,10 @@
 }
 
 /* ── main ── */
-.main {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  padding: 36px 36px 80px;
+.shell > .main,
+.shell > .side {
+  /* padding and stacking from BuildIO .main / .side; this grid has no named areas */
+  grid-area: auto;
 }
 .mainInner {
   max-width: 1060px;
@@ -145,13 +144,26 @@
   gap: 18px;
 }
 .pageHead {
-  margin: 8px 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 4px 0 6px;
 }
-.heroMark {
-  margin: 4px 0 2px;
+.title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  color: var(--c-ink-strong);
 }
-.heroMark h1 {
-  font-size: clamp(2.6rem, 1.2rem + 4.4vw, 6rem);
+.lede {
+  margin: 0;
+  max-width: 620px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--c-muted);
 }
 .projectBar {
   display: flex;
@@ -171,7 +183,7 @@
 }
 .projectBar p {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .projectBar a {
@@ -196,7 +208,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -223,8 +235,6 @@
   border: 1px solid var(--c-line);
   border-radius: 14px;
   background: rgba(13, 14, 18, 0.7);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -242,7 +252,7 @@
   background: transparent;
   color: var(--c-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -254,8 +264,8 @@
 }
 .area[aria-selected='true'] {
   color: var(--c-ink-strong);
-  background: rgba(var(--accent-rgb), 0.14);
-  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.45), 0 6px 20px -12px rgba(var(--accent-rgb), 0.8);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb, 255, 107, 0), 0.45), 0 6px 20px -12px rgba(var(--accent-rgb, 255, 107, 0), 0.8);
 }
 .area[aria-selected='true'] svg {
   color: var(--c-accent);
@@ -286,7 +296,7 @@
   border-radius: 9px;
   background: rgba(255, 99, 105, 0.18);
   color: var(--bad-ink);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   text-align: center;
 }
@@ -307,12 +317,12 @@
   background: rgba(255, 255, 255, 0.02);
   color: var(--c-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   cursor: pointer;
 }
 .chips button[aria-selected='true'] {
-  border-color: rgba(var(--accent-rgb), 0.5);
-  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.5);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.1);
   color: var(--c-ink-strong);
 }
 
@@ -336,8 +346,6 @@
   border: 1px solid var(--c-line);
   border-radius: 16px;
   background: rgba(13, 14, 18, 0.8);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
 }
 .sectionHead {
   display: flex;
@@ -353,7 +361,7 @@
 }
 .sectionHead p {
   margin: 3px 0 0;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .sectionActions {
@@ -362,7 +370,7 @@
 }
 .hint {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-muted);
 }
@@ -371,14 +379,14 @@
 }
 .dim {
   color: var(--c-subtle);
-  font-size: 12px;
+  font-size: 13px;
 }
 .okText {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--ok);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .warnText {
   color: var(--warn);
@@ -388,7 +396,7 @@
   align-items: center;
   gap: 5px;
   color: var(--bad-ink);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .pre {
   white-space: pre-line;
@@ -411,7 +419,7 @@
   border: 1px solid var(--c-line-strong);
   border-radius: 10px;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
@@ -472,7 +480,7 @@
   background: none;
   color: var(--c-ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -500,7 +508,7 @@
   padding: 0 10px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-muted);
   white-space: nowrap;
@@ -514,7 +522,7 @@
 .health[data-size='sm'] {
   height: 20px;
   padding: 0 7px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .health[data-size='lg'] {
   height: 32px;
@@ -557,7 +565,7 @@
   border: 1px solid var(--c-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--c-muted);
@@ -589,8 +597,8 @@
 .status[data-status='verifying'],
 .repairState[data-status='executing'],
 .repairState[data-status='verifying'] {
-  color: rgb(var(--accent-rgb));
-  border-color: rgba(var(--accent-rgb), 0.4);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.4);
 }
 
 /* loading / empty / errors */
@@ -629,7 +637,7 @@
 .empty p {
   max-width: 460px;
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .errorBox,
 .callout {
@@ -638,7 +646,7 @@
   gap: 8px;
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
 }
 .errorBox {
@@ -730,7 +738,7 @@
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   cursor: pointer;
 }
 .rangeTabs button[aria-selected='true'],
@@ -762,7 +770,7 @@ button.metric:hover {
   border-color: var(--c-line-strong);
 }
 .metric span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .metric b {
@@ -772,7 +780,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .metric small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .metric[data-alert='warn'] {
@@ -791,7 +799,7 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .chart svg {
   width: 100%;
@@ -827,7 +835,7 @@ button.metric:hover {
   align-items: flex-start;
   gap: 8px;
   line-height: 19px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .checklist li[data-done='true'] {
@@ -849,7 +857,7 @@ button.metric:hover {
   gap: 8px;
   padding: 7px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .miniList li:last-child {
@@ -874,7 +882,7 @@ button.metric:hover {
 }
 .miniList code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-ink-strong);
 }
 
@@ -912,7 +920,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .compCard header small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .compDot {
@@ -932,14 +940,14 @@ button.metric:hover {
 }
 .compSummary {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .compMeta {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .compActions {
@@ -950,7 +958,7 @@ button.metric:hover {
 .compActions .btnGhost {
   height: 28px;
   padding: 0 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .registryGrid {
   display: grid;
@@ -967,13 +975,13 @@ button.metric:hover {
   background: rgba(255, 255, 255, 0.02);
 }
 .regCard b {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .regCard p {
   flex: 1;
   margin: 2px 0 6px;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-muted);
 }
@@ -986,7 +994,7 @@ button.metric:hover {
   height: 30px;
 }
 .unavailable {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   color: var(--warn);
 }
@@ -995,7 +1003,7 @@ button.metric:hover {
   flex-direction: column;
   gap: 12px;
   padding: 16px 18px;
-  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.45);
   border-radius: 16px;
   background: rgba(13, 14, 18, 0.92);
 }
@@ -1035,7 +1043,7 @@ button.metric:hover {
   gap: 4px 8px;
   padding: 7px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .history > li > i {
   width: 8px;
@@ -1048,7 +1056,7 @@ button.metric:hover {
   background: var(--bad);
 }
 .history > li > small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
   white-space: nowrap;
 }
@@ -1063,14 +1071,14 @@ button.metric:hover {
   border-radius: 8px;
   background: #07080a;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .findings {
   list-style: none;
   margin: 2px 0 0;
   padding: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .findings li[data-sev='critical'] {
@@ -1084,10 +1092,10 @@ button.metric:hover {
   flex-direction: column;
   gap: 6px;
   padding: 14px;
-  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.3);
   border-radius: 14px;
-  background: rgba(var(--accent-rgb), 0.04);
-  font-size: 12.5px;
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.04);
+  font-size: 14px;
   color: var(--c-muted);
 }
 .snippet b {
@@ -1108,7 +1116,7 @@ button.metric:hover {
   border-radius: 8px;
   background: #07080a;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-ink);
   overflow-wrap: anywhere;
 }
@@ -1135,13 +1143,13 @@ button.metric:hover {
 }
 .field > span {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
 .field small {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   color: var(--c-subtle);
 }
@@ -1165,7 +1173,7 @@ button.metric:hover {
   background: rgba(0, 0, 0, 0.3);
   color: var(--c-ink-strong);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   outline: none;
 }
 .field textarea {
@@ -1173,7 +1181,7 @@ button.metric:hover {
   padding: 8px 10px;
   resize: vertical;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .field select[multiple] {
   height: 96px;
@@ -1182,7 +1190,7 @@ button.metric:hover {
 .field input:focus,
 .field select:focus,
 .field textarea:focus {
-  border-color: rgba(var(--accent-rgb), 0.6);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.6);
 }
 .field input:disabled,
 .field select:disabled {
@@ -1200,14 +1208,14 @@ button.metric:hover {
 }
 .checks legend {
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .checks label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .dialogActions {
@@ -1231,7 +1239,7 @@ button.metric:hover {
   flex-direction: column;
   gap: 14px;
   width: min(620px, 100%);
-  max-height: calc(100vh - 32px);
+  max-height: calc(calc(100 * var(--avh, 1vh)) - 32px);
   overflow-y: auto;
   padding: 20px 22px;
   border: 1px solid var(--c-line-strong);
@@ -1242,7 +1250,7 @@ button.metric:hover {
 }
 .dialog p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .dialogHead {
   display: flex;
@@ -1284,7 +1292,7 @@ button.metric:hover {
 }
 .pickList small {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 
@@ -1302,7 +1310,7 @@ button.metric:hover {
   border-radius: 9px;
   background: var(--bad);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   text-align: center;
 }
@@ -1344,10 +1352,10 @@ button.metric:hover {
   border: 0;
   border-bottom: 1px solid var(--c-line);
   border-left: 3px solid transparent;
-  background: rgba(var(--accent-rgb), 0.05);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.05);
   color: var(--c-ink-strong);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   text-align: left;
   cursor: pointer;
 }
@@ -1362,7 +1370,7 @@ button.metric:hover {
   border-left-color: var(--warn);
 }
 .inbox small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 
@@ -1395,7 +1403,7 @@ button.metric:hover {
   background: none;
   color: var(--c-ink-strong);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   outline: none;
 }
 .tableWrap {
@@ -1407,13 +1415,13 @@ button.metric:hover {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 14px;
 }
 .table th {
   padding: 9px 12px;
   border-bottom: 1px solid var(--c-line);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
   text-align: left;
@@ -1445,7 +1453,7 @@ button.metric:hover {
 }
 .table code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 .backLink {
   align-self: flex-start;
@@ -1457,7 +1465,7 @@ button.metric:hover {
   background: none;
   color: var(--c-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
 }
 .incHead {
@@ -1508,11 +1516,11 @@ button.metric:hover {
   border: 1px solid var(--c-line);
   border-radius: 12px;
   background: rgba(0, 0, 0, 0.25);
-  font-size: 13px;
+  font-size: 14px;
 }
 .impact b {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -1531,7 +1539,7 @@ button.metric:hover {
   align-items: center;
   gap: 6px;
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--c-ink-strong);
 }
@@ -1546,7 +1554,7 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-ink);
 }
@@ -1556,18 +1564,18 @@ button.metric:hover {
 }
 .diagBlock p {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ai {
   padding: 12px 14px;
-  border: 1px dashed rgba(var(--accent-rgb), 0.45);
+  border: 1px dashed rgba(var(--accent-rgb, 255, 107, 0), 0.45);
   border-radius: 12px;
-  background: rgba(var(--accent-rgb), 0.04);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.04);
 }
 .conf {
   margin-left: 6px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .conf[data-c='high'] {
@@ -1589,7 +1597,7 @@ button.metric:hover {
   gap: 8px;
   padding: 8px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .timeline li:last-child {
@@ -1616,10 +1624,10 @@ button.metric:hover {
 }
 .timeline li[data-kind='repair'] .tlDot,
 .timeline li[data-kind='correlation'] .tlDot {
-  background: rgb(var(--accent-rgb));
+  background: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .tlIcon {
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
 }
 
@@ -1634,7 +1642,7 @@ button.metric:hover {
   background: rgba(0, 0, 0, 0.25);
 }
 .repair[data-status='proposed'] {
-  border-color: rgba(var(--accent-rgb), 0.35);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.35);
 }
 .repair header {
   display: flex;
@@ -1663,19 +1671,19 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .planGrid small {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
 .steps {
   margin: 0;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--c-ink);
 }
@@ -1684,11 +1692,11 @@ button.metric:hover {
   grid-template-columns: max-content 1fr;
   gap: 6px 14px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .plan dt {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   color: var(--c-subtle);
 }
@@ -1719,7 +1727,7 @@ button.metric:hover {
   gap: 10px;
   padding: 9px 0;
   border-bottom: 1px solid var(--c-line);
-  font-size: 13px;
+  font-size: 14px;
 }
 .channelList li > div,
 .memberList li > span:first-child {
@@ -1732,7 +1740,7 @@ button.metric:hover {
   color: var(--c-ink-strong);
 }
 .channelList small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
   overflow-wrap: anywhere;
 }
@@ -1762,7 +1770,7 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .policyList label {
   display: flex;
@@ -1772,7 +1780,7 @@ button.metric:hover {
 }
 .policyList small {
   padding-left: 24px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .verifyList {
@@ -1782,14 +1790,14 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .verifyList b {
   color: var(--c-ink-strong);
 }
 .verifyList small {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 
@@ -1830,7 +1838,7 @@ button.metric:hover {
 .groupLabel {
   margin: 10px 8px 2px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -1885,7 +1893,7 @@ button.metric:hover {
   background: #000;
 }
 .switch input:focus-visible + i {
-  outline: 2px solid rgba(var(--accent-rgb), 0.7);
+  outline: 2px solid rgba(var(--accent-rgb, 255, 107, 0), 0.7);
   outline-offset: 2px;
 }
 .switch input:disabled + i {
@@ -1906,7 +1914,7 @@ button.metric:hover {
   gap: 2px;
 }
 .otherItem .projectName {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .activateBtn,
@@ -1916,7 +1924,7 @@ button.metric:hover {
   padding: 0 11px;
   border-radius: 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 26px;
   text-decoration: none;
@@ -1988,7 +1996,7 @@ button.metric:hover {
   border: 1px solid var(--c-line);
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   text-transform: uppercase;
   color: var(--c-muted);
@@ -2007,7 +2015,7 @@ button.metric:hover {
 }
 .releaseRow > .warnText {
   justify-self: end;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* ── right panel: components ── */
@@ -2016,7 +2024,7 @@ button.metric:hover {
   position: sticky;
   top: calc(var(--header-h) + 12px);
   width: var(--rail-w);
-  height: calc(100vh - var(--header-h) - 24px);
+  height: calc(calc(100 * var(--avh, 1vh)) - var(--header-h) - 24px);
   margin: 12px 12px 12px 0;
   border-radius: 20px;
   overflow: hidden;
@@ -2055,7 +2063,7 @@ button.metric:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-ink-strong);
 }
@@ -2065,7 +2073,7 @@ button.metric:hover {
   -webkit-box-orient: vertical;
   overflow: hidden;
   padding-left: 17px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   color: var(--c-muted);
 }
@@ -2077,7 +2085,7 @@ button.metric:hover {
 }
 .railActions > small {
   flex: 1;
-  font-size: 12px;
+  font-size: 13px;
 }
 .railIcon,
 .railAdd {
@@ -2105,8 +2113,8 @@ button.metric:hover {
 .railAdd {
   width: 28px;
   height: 28px;
-  border-color: rgba(var(--accent-rgb), 0.4);
-  color: rgb(var(--accent-rgb));
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.4);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .spinIcon {
   animation: spin 0.8s linear infinite;
@@ -2130,7 +2138,7 @@ button.metric:hover {
   background: none;
   color: var(--c-ink-strong);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   outline: none;
 }
 .railGroup {
@@ -2140,7 +2148,7 @@ button.metric:hover {
 }
 .railCat {
   margin: 8px 4px 2px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--c-ink);
 }
@@ -2162,7 +2170,7 @@ button.metric:hover {
   gap: 1px;
 }
 .railDef b {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--c-ink-strong);
 }
@@ -2171,7 +2179,7 @@ button.metric:hover {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 15px;
   color: var(--c-subtle);
 }
@@ -2180,7 +2188,7 @@ button.metric:hover {
 }
 .railNa {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .switchSm {
@@ -2225,7 +2233,7 @@ button.metric:hover {
   background: #000;
 }
 .switchSm input:focus-visible + i {
-  outline: 2px solid rgba(var(--accent-rgb), 0.7);
+  outline: 2px solid rgba(var(--accent-rgb, 255, 107, 0), 0.7);
   outline-offset: 2px;
 }
 
@@ -2234,24 +2242,24 @@ button.metric:hover {
    DeployerIO. Projects on the left, components on the right, both sticky. */
 @media (min-width: 1024px) {
   .shell {
-    min-height: calc(100vh / 0.75 - var(--header-h));
+    min-height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h));
   }
   .side,
   .rail {
-    height: calc(100vh / 0.75 - var(--header-h) - 24px);
+    height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h) - 24px);
   }
   /* Bolt and Remy sit on the panels' top edges: room above, nothing clipped */
   .side {
     z-index: 2; /* Bolt's speech bubble opens over the content */
     top: calc(var(--header-h) + var(--miso-room));
     margin-top: var(--miso-room);
-    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h) - 12px - var(--miso-room));
     overflow: visible;
   }
   .rail {
     top: calc(var(--header-h) + var(--miso-room));
     margin-top: var(--miso-room);
-    height: calc(100vh / 0.75 - var(--header-h) - 12px - var(--miso-room));
+    height: calc(calc(100 * var(--avh, 1vh)) / var(--app-root-zoom, 0.75) - var(--header-h) - 12px - var(--miso-room));
     overflow: visible;
   }
 }
@@ -2272,13 +2280,13 @@ button.metric:hover {
   border: 1px solid var(--c-line-strong);
   border-radius: 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 .askMain {
   border-color: transparent;
-  background: rgb(var(--accent-rgb));
+  background: rgb(var(--accent-rgb, 255, 107, 0));
   color: #000;
 }
 .askAlt {
@@ -2302,10 +2310,10 @@ button.metric:hover {
   border-bottom: 1px solid var(--c-line-strong);
   border-left: 1px solid var(--c-line-strong);
 }
-@media (max-width: 1023px) {
-  .panelMascot {
-    display: none;
-  }
+/* The side panels sit where BuildIO's do (no room above them), so the
+   perched mascots are off; crew messages still reach the panels. */
+.panelMascot {
+  display: none;
 }
 
 /* below 1024px there's no zoom: the component panel goes under the content */
@@ -2373,7 +2381,7 @@ button.metric:hover {
   padding: 0 6px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--c-muted);
@@ -2391,8 +2399,8 @@ button.metric:hover {
   color: var(--warn);
 }
 .source[data-kind='budget'] {
-  border-color: rgba(var(--accent-rgb), 0.45);
-  color: rgb(var(--accent-rgb));
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.45);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .bars {
   display: flex;
@@ -2408,7 +2416,7 @@ button.metric:hover {
   flex: 1;
   min-width: 2px;
   border-radius: 2px 2px 0 0;
-  background: rgba(var(--accent-rgb), 0.55);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.55);
   overflow: hidden;
 }
 .bars i b {
@@ -2437,7 +2445,7 @@ button.metric:hover {
 }
 .kvList span {
   grid-area: k;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .kvList b {
@@ -2460,7 +2468,7 @@ button.metric:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 .inlineForm {
@@ -2481,7 +2489,7 @@ button.metric:hover {
   border-radius: 10px;
   background: rgba(0, 0, 0, 0.35);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--c-ink);
   white-space: pre;
@@ -2490,7 +2498,7 @@ button.metric:hover {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-muted);
   cursor: pointer;
 }
@@ -2530,12 +2538,12 @@ button.metric:hover {
   gap: 2px;
 }
 .integrations b {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--c-ink-strong);
 }
 .integrations small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
   overflow-wrap: anywhere;
 }
@@ -2545,13 +2553,13 @@ button.metric:hover {
   flex-wrap: wrap;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px dashed rgba(var(--accent-rgb), 0.45);
+  border: 1px dashed rgba(var(--accent-rgb, 255, 107, 0), 0.45);
   border-radius: 14px;
-  background: rgba(var(--accent-rgb), 0.05);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.05);
 }
 .blueprintPrompt > svg {
   flex: none;
-  color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .blueprintPrompt > div {
   flex: 1 1 260px;
@@ -2560,11 +2568,11 @@ button.metric:hover {
   gap: 2px;
 }
 .blueprintPrompt b {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .blueprintPrompt small {
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-muted);
 }
@@ -2585,7 +2593,7 @@ button.metric:hover {
   align-items: center;
   gap: 6px;
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--c-ink-strong);
 }
@@ -2598,7 +2606,7 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-ink);
 }
@@ -2626,7 +2634,7 @@ button.metric:hover {
 }
 .recList input {
   margin-top: 3px;
-  accent-color: rgb(var(--accent-rgb));
+  accent-color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .recList li > div {
   flex: 1;
@@ -2636,25 +2644,25 @@ button.metric:hover {
   gap: 2px;
 }
 .recList b {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--c-ink-strong);
 }
 .recList small {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-muted);
 }
 .prio {
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--c-subtle);
 }
 .prio[data-p='essential'] {
-  color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .widgetGrid {
   display: grid;
@@ -2678,7 +2686,7 @@ button.metric:hover {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 18px;
   color: var(--c-muted);
 }
@@ -2697,7 +2705,7 @@ button.metric:hover {
   padding: 6px 8px 6px 12px;
   border: 1px solid var(--c-line);
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .chips button svg {
@@ -2720,12 +2728,12 @@ button.metric:hover {
   align-items: center;
   height: 22px;
   padding: 0 9px;
-  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.4);
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .taskStatus[data-tone='ok'] {
   border-color: rgba(70, 200, 140, 0.45);
@@ -2754,16 +2762,16 @@ button.metric:hover {
   background: rgba(255, 255, 255, 0.02);
 }
 .crewRole b {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .crewRole small {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 17px;
   color: var(--c-muted);
 }
 .crewRole[data-agent='bolt'] {
-  border-color: rgba(var(--accent-rgb), 0.35);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.35);
 }
 .taskList {
   list-style: none;
@@ -2797,11 +2805,11 @@ button.metric:hover {
   gap: 2px;
 }
 .taskList b {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .taskList small {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-muted);
 }
 .checkList {
@@ -2817,7 +2825,7 @@ button.metric:hover {
   grid-template-columns: 16px auto auto 1fr;
   align-items: baseline;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .checkList li > svg {
   align-self: center;
@@ -2836,7 +2844,7 @@ button.metric:hover {
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--c-muted);
 }
@@ -2870,7 +2878,7 @@ button.metric:hover {
   background: rgba(255, 255, 255, 0.025);
 }
 .thread li[data-agent='bolt'] {
-  border-color: rgba(var(--accent-rgb), 0.35);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.35);
 }
 .thread li[data-agent='miso'] {
   border-color: rgba(242, 178, 122, 0.4);
@@ -2881,17 +2889,17 @@ button.metric:hover {
 }
 .thread p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 19px;
   color: var(--c-ink);
 }
 .threadWho {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb, 255, 107, 0));
 }
 .thread li[data-agent='miso'] .threadWho {
   color: #f2b27a;
@@ -2905,7 +2913,7 @@ button.metric:hover {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--c-ink);
 }
 .attempt {
@@ -2926,7 +2934,7 @@ button.metric:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-ink-strong);
 }
 .reasonInput {
@@ -2937,7 +2945,7 @@ button.metric:hover {
   background: rgba(255, 255, 255, 0.03);
   color: var(--c-ink);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 @media (max-width: 980px) {
   .crewRoles {

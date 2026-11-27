@@ -182,7 +182,7 @@ export default function GenerationWorkflow() {
         {/* ── Header ─────────────────────────────────────────────────── */}
         <div style={{ textAlign: "center", marginBottom: "clamp(36px, calc(4.5 * var(--zvw)), 56px)" }}>
           <div style={{ display: "inline-flex", alignItems: "center", gap: 10, border: "1px solid rgba(255,255,255,0.14)", borderRadius: 999, padding: "9px 20px", marginBottom: 20, background: "rgba(255,255,255,0.02)" }}>
-            <span className="wf-pulse-dot" style={{ width: 8, height: 8, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />
+            
             <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: "rgba(255,255,255,0.85)", fontFamily: UI }}>AI-Powered Development</span>
           </div>
           <h2 style={{ fontSize: "clamp(32px, calc(4.2 * var(--zvw)), 56px)", fontWeight: 800, letterSpacing: "-0.035em", lineHeight: 1.05, color: "#fff", margin: "0 0 14px", fontFamily: UI }}>

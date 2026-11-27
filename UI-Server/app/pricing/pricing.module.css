@@ -61,7 +61,7 @@
   display: inline-flex;
   color: var(--ink-strong);
   text-decoration: none;
-  font-size: 10.75rem;
+  font-size: 1.125rem;
 }
 .topNav {
   display: flex;
@@ -97,7 +97,7 @@
 .hero h1 {
   margin: 0 0 16px;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: clamp(2rem, calc(4.8 * var(--pzvw, 1vw)), 30.75rem);
+  font-size: clamp(32px, calc(4.8 * var(--pzvw, 1vw)), 54px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.035em;
@@ -110,7 +110,7 @@
 .hero > p {
   max-width: 600px;
   margin: 0 auto;
-  font-size: 10.75rem;
+  font-size: 17px;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -274,7 +274,7 @@
 .wideMain h3 {
   margin: 0;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 10.75rem;
+  font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink-strong);
@@ -318,13 +318,13 @@
 }
 .amount {
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 10.75rem;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--ink-strong);
 }
 .price[data-large] .amount {
-  font-size: 20.75rem;
+  font-size: 36px;
 }
 .per {
   font-size: 0.875rem;
@@ -437,7 +437,7 @@
 .finalCta h2 {
   margin: 0 0 12px;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: clamp(10.75rem, calc(3.2 * var(--pzvw, 1vw)), 20.75rem);
+  font-size: clamp(26px, calc(3.2 * var(--pzvw, 1vw)), 38px);
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--ink-strong);
@@ -450,7 +450,7 @@
 }
 .subhead {
   margin: 40px 0 16px;
-  font-size: 10.75rem;
+  font-size: 17px;
   color: var(--ink-strong);
 }
 .disclaimer {
@@ -609,7 +609,7 @@
 .estTotal {
   margin: 0;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 20.75rem;
+  font-size: 38px;
   font-weight: 700;
   letter-spacing: -0.03em;
   color: var(--ink-strong);
@@ -938,7 +938,7 @@
 .orionPrice {
   margin: 6px 0 14px;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 10.75rem;
+  font-size: 24px;
   font-weight: 700;
   color: var(--ink-strong);
 }
@@ -964,7 +964,7 @@
 }
 .orionCard h3 {
   margin: 0;
-  font-size: 10.75rem;
+  font-size: 18px;
   color: var(--ink-strong);
 }
 .boundaries {
@@ -1105,7 +1105,7 @@
   margin: 0 0 8px;
   padding-right: 20px;
   font-family: 'Sora', 'Inter', sans-serif;
-  font-size: 10.75rem;
+  font-size: 22px;
   color: var(--ink-strong);
 }
 .dialog form {

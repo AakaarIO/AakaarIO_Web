@@ -102,10 +102,9 @@ const Capabilities = ({ isMobile }) => {
       <div style={{ width: '100%', margin: '0 auto' }}>
         <Reveal style={{ textAlign: 'center', marginBottom: isMobile ? 34 : 48, padding: isMobile ? '0 16px' : '0 24px' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(0,0,0,0.1)', borderRadius: 999, padding: '6px 16px', marginBottom: 22 }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-main)', flexShrink: 0 }} />
             <span style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 600, color: 'rgba(0,0,0,0.5)' }}>Under the hood</span>
           </div>
-          <h2 style={{ fontSize: isMobile ? 'clamp(30px,calc(8 * var(--zvw)),38px)' : 'clamp(42px,calc(4.6 * var(--zvw)),56px)', fontWeight: 800, letterSpacing: '-0.035em', color: '#121212', margin: '0 0 16px' }}>
+          <h2 data-split style={{ fontSize: isMobile ? 'clamp(30px,calc(8 * var(--zvw)),38px)' : 'clamp(42px,calc(4.6 * var(--zvw)),56px)', fontWeight: 800, letterSpacing: '-0.035em', color: '#121212', margin: '0 0 16px' }}>
             One platform. <span style={{ color: 'var(--c-main)' }}>Zero headaches.</span>
           </h2>
           <p style={{ color: 'rgba(0,0,0,0.55)', fontSize: isMobile ? "calc(0.875rem / var(--landing-zoom, 1))" : 16, lineHeight: 1.55, maxWidth: 620, margin: '0 auto' }}>
@@ -199,7 +198,6 @@ const Capabilities = ({ isMobile }) => {
                       <ul style={{ listStyle: 'none', margin: '0 0 12px', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {bullets.map((b) => (
                           <li key={b} style={{ display: 'flex', alignItems: 'flex-start', gap: 7, fontSize: "calc(0.78125rem / var(--landing-zoom, 1))", color: 'rgba(0,0,0,0.6)', lineHeight: 1.4 }}>
-                            <span style={{ width: 4, height: 4, borderRadius: '50%', background: 'var(--c-main)', marginTop: 6, flexShrink: 0 }} />
                             {b}
                           </li>
                         ))}

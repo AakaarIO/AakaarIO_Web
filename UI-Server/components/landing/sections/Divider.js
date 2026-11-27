@@ -12,6 +12,8 @@ import BrandGenerator from '../sections/BrandGenerator.js';
 import FAQ from '../sections/FAQ.js';
 import JoinUs from '../sections/JoinUs.js';
 import StartBuilding from '../sections/StartBuilding.js';
+import { CelestialBackdrop } from './Celestial';
+import LandingMotion from './LandingMotion';
 
 export function SectionDivider({
     type = "valley",
@@ -63,6 +65,7 @@ export function SectionDivider({
                 <path d="M0,0 Q600,260 1200,0 L1200,300 L0,300 Z" fill="#f7f3f1" />
             </svg>
 
+            <LandingMotion />
             <BrandGenerator
                 isMobile={isMobile}
                 isTablet={isTablet}
@@ -83,11 +86,7 @@ export function SectionDivider({
                 width: '100%',
                 minHeight: 'calc(100 * var(--zvh))'
             }}>
-                <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    pointerEvents: 'none',
-                }} />
+                <CelestialBackdrop stars={1} nebulaAt={['50%', '55%']} />
                 <div style={{ position: 'relative', zIndex: 1 }}>
                     <FAQ isMobile={isMobile} />
                     {/* Closing CTA over the planet horizon */}

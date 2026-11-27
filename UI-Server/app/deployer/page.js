@@ -654,7 +654,7 @@ export default function DeployerPage() {
             {connecting ? (
               <section className={s.card} aria-live="polite" aria-label="Connecting to the deployment engine">
                 <SkeletonCard lines={3} style={{ border: 0, padding: 0, background: 'transparent' }} />
-                <p style={{ marginTop: 10, fontSize: 13, opacity: 0.65 }}>Checking what this server can deploy…</p>
+                <p style={{ marginTop: 10, fontSize: 14, opacity: 0.65 }}>Checking what this server can deploy…</p>
               </section>
             ) : fatal ? (
               <section className={`${s.card} ${s.fatal} ${s.withPip}`} aria-live="polite">

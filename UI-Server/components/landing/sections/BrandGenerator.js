@@ -45,9 +45,11 @@ function luminance(hex) {
 
 const NEUTRALS = ["#0B0B0D", "#1F1F23", "#F5F6F8"];
 
-// Re-themes the whole landing page: every section reads its accent from these
-// tokens on <html> (see "Live brand theme" in globals.css).
-function applySiteTheme(primary) {
+// Themes the generator's own section only. It used to write these tokens onto
+// <html>, which turned the whole site a random colour (pink, blue…) after one
+// "Generate"; the rest of the page now keeps the brand orange.
+function applySiteTheme(primary, el) {
+  if (!el) return;
   const tokens = {
     main: primary,
     dark: mix(primary, "#000000", 0.12),
@@ -55,7 +57,7 @@ function applySiteTheme(primary) {
     soft: mix(primary, "#FFFFFF", 0.22),
     deep: mix(primary, "#000000", 0.18),
   };
-  const root = document.documentElement.style;
+  const root = el.style;
   Object.entries(tokens).forEach(([k, hex]) => {
     root.setProperty(`--c-${k}`, hex);
     root.setProperty(`--c-${k}-rgb`, hexToRgb(hex).join(", "));
@@ -177,6 +179,7 @@ export default function BrandGenerator({ isMobile }) {
   const [selected, setSelected] = useState(0); // index into primary colours
   const [paletteKey, setPaletteKey] = useState(0); // bumps to replay swatch animation
   const [genPalette, setGenPalette] = useState(false);
+  const sectionRef = useRef(null);
 
   const [prompt, setPrompt] = useState(PROMPTS[0]);
   const [style, setStyle] = useState("Geometric");
@@ -210,7 +213,7 @@ export default function BrandGenerator({ isMobile }) {
     // Leave the page's own default theme alone until the visitor changes it.
     if (!themed.current && themeColor === initialTheme.current) return;
     themed.current = true;
-    applySiteTheme(themeColor);
+    applySiteTheme(themeColor, sectionRef.current);
   }, [themeColor]);
 
   const generatePalette = () => {
@@ -262,7 +265,7 @@ export default function BrandGenerator({ isMobile }) {
   };
 
   return (
-    <section style={{ background: "#f7f3f1", padding: isMobile ? "64px 16px 72px" : "8px 24px 24px", fontFamily: UI }}>
+    <section ref={sectionRef} style={{ background: "#f7f3f1", padding: isMobile ? "64px 16px 72px" : "8px 24px 24px", fontFamily: UI }}>
       <div ref={wrapRef} style={{ maxWidth: 1080, margin: "0 auto" }}>
         {/* ── Header ─────────────────────────────────────────────────── */}
         <Reveal style={{ textAlign: "center", marginBottom: isMobile ? 32 : 40 }}>
@@ -394,7 +397,7 @@ export default function BrandGenerator({ isMobile }) {
 
               <LogoCanvas accent={accent} style={style} format={format} bg={bg} animKey={logoKey} generating={genLogo} />
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(118px, 1fr))", gap: 10 }}>
                 <Field label="Style"><Dropdown icon={ITarget} value={style} options={STYLES} onSelect={(s) => generateLogo(prompt, s)} up /></Field>
                 <Field label="Format"><Dropdown icon={IImage} value={format} options={FORMATS} onSelect={(f) => { setFormat(f); setLogoKey((k) => k + 1); }} up /></Field>
                 <Field label="Background"><Dropdown icon={IContrast} value={bg} options={BACKGROUNDS} onSelect={setBg} up /></Field>
@@ -625,10 +628,9 @@ function LogoCanvas({ accent, style, format, bg, animKey, generating }) {
         </g>
       </svg>
 
-      {/* Generating overlay: scan sweep + status chip */}
+      {/* Generating overlay: status chip */}
       {generating && (
         <>
-          <div className="bi-scan" aria-hidden="true" style={{ background: `linear-gradient(90deg, transparent, ${accent}33 45%, ${accent}88 50%, ${accent}33 55%, transparent)` }} />
           <div style={{ position: "absolute", left: 12, bottom: 12, display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 11px", borderRadius: 999, background: "rgba(0,0,0,0.6)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontFamily: UI,}}>
             <span className="bi-spinner" style={{ width: 10, height: 10 }} /> Generating logo…
           </div>

@@ -29,6 +29,7 @@ export function FullstackWorkspace({
     <div className="flex-1 flex flex-col overflow-hidden">
     <div className="overflow-hidden" style={{height: '50%'}}>
       <div
+        data-lenis-prevent=""
         ref={canvasRef}
         className={`relative w-full h-full bg-[radial-gradient(#333333_1px,transparent_1px)] [background-size:24px_24px] overflow-hidden ${
           activeTool === 'move' ? 'cursor-default' :

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT } from './EditorChrome';
+import { EditorTitleBar, EditorSidebar, Panel, Field, MiniSelect, Toggle, CONTENT_HEIGHT, editorCardClass } from './EditorChrome';
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -191,7 +191,7 @@ function ThemeForm() {
   const textAlign = align === 'left' ? 'left' : align === 'right' ? 'right' : 'center';
 
   return (
-    <div
+    <div className={editorCardClass}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       // width: 100% + boxSizing: border-box — without an explicit width the

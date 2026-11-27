@@ -35,7 +35,7 @@
 .eyebrow {
   display: block;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--c-subtle);
@@ -53,7 +53,7 @@
   background: rgba(255, 255, 255, 0.05);
   color: var(--c-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -78,9 +78,9 @@
 .pill[data-status='BUILDING'],
 .pill[data-status='VERIFYING'],
 .pill[data-status='ROLLING_BACK'] {
-  color: rgb(var(--accent-rgb));
-  border-color: rgba(var(--accent-rgb), 0.35);
-  background: rgba(var(--accent-rgb), 0.08);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.35);
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.08);
 }
 
 /* pipeline steps */
@@ -100,7 +100,7 @@
   padding: 0 12px 0 6px;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-subtle);
 }
 .stepIcon {
@@ -111,7 +111,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 .steps li[data-state='done'] {
   color: var(--c-ink);
@@ -122,11 +122,11 @@
 }
 .steps li[data-state='active'] {
   color: var(--c-ink-strong);
-  border-color: rgba(var(--accent-rgb), 0.5);
+  border-color: rgba(var(--accent-rgb, 255, 107, 0), 0.5);
 }
 .steps li[data-state='active'] .stepIcon {
-  color: rgb(var(--accent-rgb));
-  background: rgba(var(--accent-rgb), 0.14);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.14);
 }
 .steps li[data-state='failed'] {
   color: var(--c-danger-ink, #ffb3b6);
@@ -149,7 +149,7 @@
   background: rgba(61, 220, 151, 0.07);
   color: var(--c-signal, var(--c-ok, #3ddc97));
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 14px;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -162,7 +162,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--c-muted);
 }
 .chips {
@@ -180,14 +180,14 @@
   background: rgba(255, 255, 255, 0.03);
   color: var(--c-ink);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 .ready,
 .blocker {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 20px;
 }
 .ready {
@@ -209,7 +209,7 @@
   display: block;
   margin-top: 2px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--c-subtle);
 }
 
@@ -229,16 +229,16 @@
   border-bottom: 1px solid var(--c-line);
   color: var(--c-subtle);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .liveTag {
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(var(--accent-rgb), 0.15);
-  color: rgb(var(--accent-rgb));
-  font-size: 12px;
+  background: rgba(var(--accent-rgb, 255, 107, 0), 0.15);
+  color: rgb(var(--accent-rgb, 255, 107, 0));
+  font-size: 13px;
 }
 .linkBtn {
   margin-left: auto;
@@ -246,7 +246,7 @@
   background: none;
   color: var(--c-danger-ink, #ffb3b6);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 .linkBtn:hover {
@@ -256,7 +256,7 @@
   overflow: auto;
   padding: 10px 0;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 20px;
 }
 .log:focus-visible {

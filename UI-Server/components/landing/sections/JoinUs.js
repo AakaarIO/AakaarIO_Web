@@ -67,7 +67,7 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
     setEmail("");
   };
 
-  const cols = stacked ? "1fr" : "minmax(0, 1.25fr) minmax(0, 3fr) minmax(0, 1.35fr)";
+  const cols = stacked ? "minmax(0, 1fr)" : "minmax(0, 1.1fr) minmax(0, 2.6fr) minmax(300px, 1.5fr)";
 
   return (
     <div ref={wrapRef} className="join-us" style={{ position: "relative", maxWidth: 1200, margin: "0 auto", padding: isMobile ? "72px 16px 8px" : "110px 24px 8px", fontFamily: UI }}>
@@ -97,7 +97,6 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
       {/* Divider with a light sweeping along it */}
       <div className="ju-rule" style={{ position: "relative", height: 1, margin: isMobile ? "28px 0 36px" : "34px 0 44px", background: "rgba(255,255,255,0.1)", overflow: "hidden" }}>
         <span style={{ position: "absolute", left: 0, top: 0, width: 54, height: 1, background: ACCENT }} />
-        <span className="ju-sweep" style={{ position: "absolute", top: 0, width: 160, height: 1, background: "transparent" }} />
       </div>
 
       {/* ── Columns ────────────────────────────────────────────────── */}
@@ -139,13 +138,13 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
 
         {/* Newsletter */}
         <Reveal delay={0.3}>
-          <div style={{ borderLeft: stacked ? "none" : "1px solid rgba(255,255,255,0.1)", paddingLeft: stacked ? 0 : 30, maxWidth: stacked ? 460 : "none" }}>
-            <div style={{ fontSize: "calc(0.75rem / var(--landing-zoom, 1))", fontWeight: 700, color: "#fff", marginBottom: 16 }}>Stay updated</div>
+          <div style={{ borderLeft: stacked ? "none" : "1px solid rgba(255,255,255,0.1)", paddingLeft: stacked ? 0 : 28, maxWidth: stacked ? 480 : "none", width: "100%", boxSizing: "border-box" }}>
+            <div style={{ fontSize: "calc(0.875rem / var(--landing-zoom, 1))", fontWeight: 700, color: "#fff", marginBottom: 12 }}>Stay updated</div>
             <p style={{ fontSize: "calc(0.84375rem / var(--landing-zoom, 1))", lineHeight: 1.6, color: "rgba(255,255,255,0.62)", margin: "0 0 20px" }}>
               Get the latest updates, features and community news from AakaarIO.
             </p>
-            <form onSubmit={subscribe} noValidate style={{ display: "flex", gap: 8 }}>
-              <label className="ju-input" style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, padding: "0 14px", height: 46, borderRadius: 12, background: "rgba(255,255,255,0.04)", border: `1px solid ${status === "error" ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.12)"}` }}>
+            <form onSubmit={subscribe} noValidate style={{ display: "flex", gap: 8, width: "100%" }}>
+              <label className="ju-input" style={{ flex: "1 1 auto", minWidth: 0, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 10, padding: "0 14px", height: 46, borderRadius: 12, background: "rgba(255,255,255,0.04)", border: `1px solid ${status === "error" ? "rgba(248,113,113,0.7)" : "rgba(255,255,255,0.12)"}` }}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3.5 6.5l8.5 6 8.5-6" /></svg>
                 <input
                   type="email"
@@ -156,7 +155,7 @@ export default function JoinUs({ isMobile: isMobileProp, onSubscribe }) {
                   style={{ flex: 1, minWidth: 0, background: "transparent", border: "none", outline: "none", color: "#fff", fontSize: "calc(0.84375rem / var(--landing-zoom, 1))", fontFamily: UI }}
                 />
               </label>
-              <button type="submit" aria-label="Subscribe" className="ju-submit" style={{ width: 46, height: 46, borderRadius: 12, border: "none", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: "var(--c-soft)", boxShadow: "0 8px 22px -6px rgba(var(--c-main-rgb), 0.7)" }}>
+              <button type="submit" aria-label="Subscribe" className="ju-submit" data-magnetic style={{ width: 46, height: 46, borderRadius: 12, border: "none", cursor: "pointer", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", background: "var(--c-main)", boxShadow: "0 8px 22px -8px rgba(var(--c-main-rgb), 0.6)" }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </button>
             </form>

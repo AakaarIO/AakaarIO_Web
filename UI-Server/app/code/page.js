@@ -1508,12 +1508,14 @@ export default function CodePage() {
 
                   {prefs.breadcrumbs && current && !writing && (
                     <nav className={ide.crumbs} aria-label="Breadcrumbs">
+                      <span className={ide.crumbChip}>
+                      <span className={ide.crumbHome} aria-hidden="true">~/aakaario/</span>
                       <button type="button" onClick={() => revealInExplorer(current)} title="Reveal in Explorer">
                         {ws.slug}
                       </button>
                       {crumbs.map((seg, i) => (
                         <span key={i} className={ide.crumbPart}>
-                          <i aria-hidden="true">›</i>
+                          <i aria-hidden="true">/</i>
                           {i < crumbs.length - 1 ? (
                             <button type="button" onClick={() => revealInExplorer(crumbs.slice(0, i + 1).join('/'))}>
                               {seg}
@@ -1525,9 +1527,11 @@ export default function CodePage() {
                           )}
                         </span>
                       ))}
+                      <span className={ide.crumbCaret} aria-hidden="true" />
+                      </span>
                       {currentSymbol && (
                         <span className={ide.crumbPart}>
-                          <i aria-hidden="true">›</i>
+                          <i aria-hidden="true">#</i>
                           <button type="button" onClick={() => gotoLine(currentSymbol.line)} title={`${currentSymbol.kind} ${currentSymbol.name}`}>
                             {currentSymbol.name}
                           </button>
