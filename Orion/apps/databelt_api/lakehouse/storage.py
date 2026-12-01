@@ -27,7 +27,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from deltalake import DeltaTable
 
-from apps.databelt_api.lakehouse.tables import IDENT, LakehouseError, exists
+from apps.databelt_api.lakehouse.tables import COLUMN_IDENT, LakehouseError, exists
 
 SMALL_FILE_BYTES = 8 * 1024 * 1024
 MIN_VACUUM_HOURS = 168  # 7 days: never vacuum away the recent time-travel window
@@ -99,7 +99,7 @@ def _cutoff(value: str) -> datetime:
 def retention(uri: str, *, column: str, cutoff: str, dry_run: bool) -> dict[str, Any]:
     """Rows where `column` < `cutoff`. The predicate is built from a checked
     column name and a parsed timestamp — never from caller text."""
-    if not IDENT.fullmatch(column):
+    if not COLUMN_IDENT.fullmatch(column):
         raise LakehouseError(f"'{column}' isn't a valid column name")
     when = _cutoff(cutoff)
     if not exists(uri):

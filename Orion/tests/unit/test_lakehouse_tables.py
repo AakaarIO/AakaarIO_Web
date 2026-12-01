@@ -140,3 +140,22 @@ def test_publishing_a_large_table_is_bulk_not_row_by_row(tmp_path):
     out = wh.execute_query("SELECT count(*), sum(amount), count(note), min(\"at\") FROM lakehouse.s.t").rows[0]
     assert out[0] == 20_000 and out[2] == 0 and str(out[3]).startswith("2026-10-01")
     wh.close()
+
+
+def test_promotion_accepts_mixed_case_column_names(uri):
+    cols = [C("customerID", "string", False), C("Contract", "string", True),
+            C("MonthlyCharges", "float", True), C("TotalCharges", "float", True)]
+    rows = [
+        {"customerID": "A", "Contract": "Month-to-month", "MonthlyCharges": 10.0, "TotalCharges": 10.0},
+        {"customerID": "A", "Contract": "Month-to-month", "MonthlyCharges": 10.0, "TotalCharges": 10.0},
+        {"customerID": "B", "Contract": "Month-to-month", "MonthlyCharges": 20.0, "TotalCharges": None},
+        {"customerID": "C", "Contract": "Two year", "MonthlyCharges": 30.0, "TotalCharges": 300.0},
+    ]
+    T.write(uri, T.to_arrow(rows, cols), key="k-mixed", mode="append", operation="ingest")
+    silver = T.transform(T.read(uri), {"dedupe_on": ["customerID"]})
+    assert sorted(r["customerID"] for r in silver.to_pylist()) == ["A", "B", "C"]
+    gold = T.transform(T.read(uri), {"dedupe_on": ["customerID"], "drop_nulls": ["TotalCharges"],
+                                     "group_by": ["Contract"],
+                                     "metrics": [{"fn": "sum", "column": "MonthlyCharges"}]})
+    assert sorted((r["Contract"], r["sum_MonthlyCharges"]) for r in gold.to_pylist()) == [
+        ("Month-to-month", 10.0), ("Two year", 30.0)]
