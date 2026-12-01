@@ -28,6 +28,21 @@ class Price:
     verified: bool
 
 
+# Minimum RESERVATIONS by product operation (credit architecture §8, decisions
+# 1–2): a hold taken before the work starts, never a minimum charge. Settlement
+# captures the verified usage and releases the rest — a deployment that
+# reserved 180 and used 126 captures 126 and releases 54. Ordinary operations
+# (and every ORION operation) reserve their estimate with no minimum.
+RESERVATION_MINIMUMS: dict[str, int] = {
+    "deployer.": 180,      # Deployer IO
+    "maintenance.": 350,   # Maintenance IO (diagnosis, Bolt repairs)
+}
+
+
+def minimum_reservation(action: str) -> int:
+    return next((n for prefix, n in RESERVATION_MINIMUMS.items() if action.startswith(prefix)), 0)
+
+
 def active_policy(s: Session) -> CreditPolicy:
     """The newest APPROVED policy; outside production a DRAFT one is accepted so
     the system can be exercised before commercial sign-off. Production refuses
@@ -77,6 +92,10 @@ def price_for(s: Session, provider: str, model: str, at: Optional[datetime] = No
         return Price(row.id, row.provider, row.model, row.version,
                      Rates(row.fresh_input_pico_per_token, row.cached_input_pico_per_token, row.output_pico_per_token),
                      "BOOK", row.verified)
+    if provider == "openrouter" and model.endswith(":free"):
+        # OpenRouter's free variants are free to us; billing them at the
+        # fallback model's rate charged customers for usage that cost nothing.
+        return Price(None, provider, model, "openrouter-free", Rates(0, 0, 0), "FREE", True)
     if not fallback:
         raise AceError("NO_MODEL_PRICE", f"No price for {provider}/{model}.", 500)
     fp, fm = _key(fallback)

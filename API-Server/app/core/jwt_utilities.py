@@ -59,7 +59,9 @@ def verify_token(token: str) -> dict | None:
             current = token_version(payload["uid"])
         except Exception:  # noqa: BLE001 — can't check revocation: refuse rather than guess
             return None
-        if current is not None and int(payload.get("tv", 0)) != current:
+        if current is None:
+            return None    # the account no longer exists (deleted): its tokens die with it
+        if int(payload.get("tv", 0)) != current:
             return None    # revoked: issued before a password change or "sign out everywhere"
     return payload
 

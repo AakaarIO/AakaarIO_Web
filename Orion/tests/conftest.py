@@ -30,6 +30,10 @@ import os
 
 # Settings default to production (security review F14); tests say what they are.
 os.environ.setdefault("ORION_ENVIRONMENT", "test")
+# Pipeline tests run the Celery task body inline, as CI does
+# (.github/workflows/backend-ci.yml); a developer's .env with eager off would
+# otherwise leave those runs QUEUED forever.
+os.environ.setdefault("ORION_CELERY_TASK_ALWAYS_EAGER", "true")
 import uuid
 from pathlib import Path
 from collections.abc import AsyncIterator

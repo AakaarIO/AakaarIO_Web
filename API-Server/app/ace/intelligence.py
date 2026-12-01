@@ -87,6 +87,9 @@ def profiles() -> dict[str, Profile]:
         "blueprint.followups": Profile("PLAN", ("BLUEPRINT",), g, 1, 2000, {"LOW": 300, "MEDIUM": 600, "HIGH": 900, "VERY_HIGH": 1200}, 0.1),
         "agents.blueprint": Profile("PLAN", ("BLUEPRINT",), g, 4, 3000, {"LOW": 2000, "MEDIUM": 4000, "HIGH": 7000, "VERY_HIGH": 10000}, 0.2, floor="MEDIUM"),
         "agents.pipeline": Profile("CREATE", ("BOSS", "BLUEPRINT", "BACKEND", "FRONTEND"), g, 10, 6000, {"LOW": 20000, "MEDIUM": 40000, "HIGH": 70000, "VERY_HIGH": 100000}, 0.2, 0.5, floor="HIGH"),
+        # Maintenance IO (minimum reservation 350: app/ace/config.RESERVATION_MINIMUMS).
+        "maintenance.diagnose": Profile("DEBUG", ("MAINTENANCE",), a, 1, 3500, {"LOW": 600, "MEDIUM": 900, "HIGH": 900, "VERY_HIGH": 900}, 0.1),
+        "maintenance.bolt": Profile("DEBUG", ("MAINTENANCE", "BOLT"), a, 4, 9000, {"LOW": 8000, "MEDIUM": 14000, "HIGH": 24000, "VERY_HIGH": 36000}, 0.3, floor="MEDIUM"),
         "boss.run": Profile("CREATE", ("BOSS", "BLUEPRINT", "BACKEND", "FRONTEND"), g, 14, 7000, {"LOW": 25000, "MEDIUM": 50000, "HIGH": 80000, "VERY_HIGH": 110000}, 0.2, 0.5, floor="HIGH"),
     }
 

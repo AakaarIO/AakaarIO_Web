@@ -356,10 +356,27 @@ async def diagnose(request: Request, project_id: str, incident_id: str, user: Cu
     a = await run_in_threadpool(service.access, _uid(user), project_id, "propose_repair")
     inc = await run_in_threadpool(incidents.get_incident, project_id, incident_id)
     chks = await run_in_threadpool(service.checks, a, inc["component_id"], 8) if inc.get("component_id") and _component_exists(inc["component_id"]) else []
+    # Credits: a Maintenance IO operation — reserve max(350, estimate) on the
+    # project owner's wallet, capture only the measured usage, release the rest.
+    from app.ace import engine as ace, metering
+    from app.ace.errors import AceError
+    from app.maintenance import credits
+
     try:
-        result = await diagnosis.ai(inc, chks)
+        task = await run_in_threadpool(lambda: ace.begin(owner_id=a.project.owner_uid, user_id=str(user.get("uid") or a.project.owner_uid), action=credits.DIAGNOSE,
+                                                         prompt=str(inc.get("title") or ""), project_id=project_id))
+    except AceError as e:
+        return JSONResponse(status_code=e.status, content=e.body())
+    try:
+        with metering.bound(task.id):
+            result = await diagnosis.ai(inc, chks)
     except RuntimeError as e:
+        await run_in_threadpool(ace.finish, task.id, "provider_failure", str(e)[:300])
         raise MaintError("AI_UNAVAILABLE", str(e), 503) from None
+    except BaseException as e:
+        await run_in_threadpool(ace.finish, task.id, "platform_failure", type(e).__name__)
+        raise
+    await run_in_threadpool(ace.finish, task.id, "success")
 
     def save():
         with service.session() as s:

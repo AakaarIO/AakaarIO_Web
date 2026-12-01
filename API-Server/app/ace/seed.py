@@ -33,10 +33,28 @@ MODEL_PRICES = [
      "note": "Lean profile (Start/Starter): 60% Haiku, 40% Sonnet. " + _NOTE},
 ]
 
-# The models AakaarIO actually calls today (gemini-flash-lite-latest, gemini-2.5-flash,
-# OpenRouter's Arix model) have NO price in the workbook. They are deliberately not
-# seeded: until an admin adds a verified price, their usage is priced with the
-# policy's fallback_price and marked price_source=FALLBACK on every invocation.
+# The models AakaarIO actually calls. Without these rows every Gemini call was
+# priced at the fallback (Claude Sonnet: $2 in / $10 out per 1M) — several
+# times Gemini's real price, so customers were overcharged for every task.
+# Source: Google's Gemini API pricing page (paid tier), read 24 Nov 2026.
+# "-latest" aliases are hot-swapped by Google; the current Flash-Lite generation
+# (gemini-3.5-flash-lite) is listed at $0.30 in / $0.03 cached / $2.50 out
+# (output includes thinking tokens). verified=False until an admin confirms it.
+_G = "2026-11-24-google-pricing-page"
+_GNOTE = "Google Gemini API paid tier, pricing page 24 Nov 2026 (output includes thinking). Verify before approval."
+MODEL_PRICES += [
+    {"provider": "google", "model": "gemini-flash-lite-latest", "version": _G, "fresh_input_pico_per_token": _per_m("0.30"),
+     "cached_input_pico_per_token": _per_m("0.03"), "output_pico_per_token": _per_m("2.50"),
+     "note": "Alias; priced as gemini-3.5-flash-lite. " + _GNOTE},
+    {"provider": "google", "model": "gemini-3.5-flash-lite", "version": _G, "fresh_input_pico_per_token": _per_m("0.30"),
+     "cached_input_pico_per_token": _per_m("0.03"), "output_pico_per_token": _per_m("2.50"), "note": _GNOTE},
+    {"provider": "google", "model": "gemini-2.5-flash", "version": _G, "fresh_input_pico_per_token": _per_m("0.30"),
+     "cached_input_pico_per_token": _per_m("0.03"), "output_pico_per_token": _per_m("2.50"), "note": _GNOTE},
+    {"provider": "google", "model": "gemini-2.5-flash-lite", "version": _G, "fresh_input_pico_per_token": _per_m("0.10"),
+     "cached_input_pico_per_token": _per_m("0.01"), "output_pico_per_token": _per_m("0.40"), "note": _GNOTE},
+]
+# OpenRouter ":free" models (the default Arix model is one) cost nothing; they're
+# priced at zero in app/ace/config.price_for rather than with the fallback.
 
 FX = {"base": "USD", "quote": "INR", "rate_micro": 96_000_000, "version": "fx-2026-09-19-planning",
       "note": "Planning rate ₹96 per USD (workbook 'Inputs'). Mid-market was ₹95.95 on 19 Sep 2026."}

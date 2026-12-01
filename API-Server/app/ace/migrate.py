@@ -60,6 +60,31 @@ def migrate_ledger(bind) -> list[str]:
     return added
 
 
+_INVOCATION = "ace_invocations"
+_INVOCATION_COLUMNS = {
+    "category": "VARCHAR(12) NOT NULL DEFAULT 'MODEL'",
+    "absorbed": "BOOLEAN NOT NULL DEFAULT FALSE",
+    "retry_reason": "VARCHAR(48) NOT NULL DEFAULT ''",
+}
+
+
+def migrate_invocations(bind) -> list[str]:
+    """Usage categories and absorbed-retry flags on an existing ace_invocations."""
+    insp = inspect(bind)
+    if not insp.has_table(_INVOCATION):
+        return []
+    have = {c["name"] for c in insp.get_columns(_INVOCATION)}
+    added = []
+    for name, ddl in _INVOCATION_COLUMNS.items():
+        if name not in have:
+            if bind.dialect.name == "sqlite":
+                ddl = ddl.replace("DEFAULT FALSE", "DEFAULT 0")
+            with bind.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {_INVOCATION} ADD COLUMN {name} {ddl}"))
+            added.append(name)
+    return added
+
+
 def install_ledger_guard(bind) -> bool:
     """The ledger can only be appended to — enforced by the database, not by convention."""
     try:
@@ -84,8 +109,12 @@ def seed(bind) -> None:
     from .seed import FX, MODEL_PRICES, POLICY
 
     with Session(bind) as s:
-        if not s.exec(select(ModelPrice).limit(1)).first():
-            for p in MODEL_PRICES:
+        # Additive: a model the seed knows but the book lacks is added (so a
+        # database seeded earlier also gets prices for the models AakaarIO
+        # actually calls); a model already in the book is never overwritten.
+        have = {(p, m) for p, m in s.exec(select(ModelPrice.provider, ModelPrice.model)).all()}
+        for p in MODEL_PRICES:
+            if (p["provider"], p["model"]) not in have:
                 s.add(ModelPrice(**p))
         if not s.exec(select(FxRate).limit(1)).first():
             s.add(FxRate(**FX))
@@ -104,5 +133,8 @@ def migrate(bind) -> None:
     added = migrate_ledger(bind)
     if added:
         log.info("ledger columns added: %s", ", ".join(added))
+    added = migrate_invocations(bind)
+    if added:
+        log.info("invocation columns added: %s", ", ".join(added))
     install_ledger_guard(bind)
     seed(bind)
