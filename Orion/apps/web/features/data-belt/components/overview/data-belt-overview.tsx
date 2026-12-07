@@ -1,965 +1,262 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowUpRight,
+  Activity,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
+  Database,
+  GitBranch,
+  HardDrive,
+  Layers,
   Loader2,
-  Plus,
-  Send,
-  Sparkles,
-  TrendingDown,
-  TrendingUp,
+  LogIn,
+  ShieldCheck,
   XCircle,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { cn } from "@/shared/lib/utils";
+import { fetchHealth, fetchQualityRules, fetchRuns, fetchStorageOverview, type CheckStatus } from "../../api";
 import { dataBeltHref } from "../../constants/sections";
-import { WorkspaceStatusStrip } from "./workspace-status-strip";
-import {
-  barTotal,
-  bucketVolume,
-  buildMetrics,
-  flowStages,
-  formatAge,
-  formatVolume,
-  granularityOptions,
-  niceCeiling,
-  platformServices,
-  qualityBreakdown,
-  runsInRange,
-  sectionShortcuts,
-  sliceVolume,
-  timeRanges,
-  volumeLegend,
-  type Granularity,
-  type OverviewMetric,
-  type PipelineRun,
-  type TimeRange,
-  type VolumeBar,
-} from "../../constants/overview";
+import { useBackendSession, useBeltOverview } from "../../hooks";
+import type { Run } from "../../types";
 
-/* ────────────────────────────── metric card ───────────────────────────── */
+/**
+ * Data Belt overview: every number here is this workspace's own, read from
+ * the Data Belt API. A new workspace sees zeros and a way to get started,
+ * never sample figures.
+ */
 
-function MetricCard({ metric }: { metric: OverviewMetric }) {
-  const Icon = metric.icon;
-  const Arrow = metric.trend === "up" ? TrendingUp : TrendingDown;
+const RANGES = [
+  { days: 7, label: "Last 7 days" },
+  { days: 30, label: "Last 30 days" },
+  { days: 90, label: "Last 90 days" },
+] as const;
+const DAY = 24 * 60 * 60 * 1000;
 
+const STATUS: Record<CheckStatus, { label: string; tone: string; dot: string }> = {
+  ok: { label: "All systems operational", tone: "text-success", dot: "bg-success" },
+  degraded: { label: "Degraded — some services need attention", tone: "text-warning", dot: "bg-warning" },
+  down: { label: "A service is down", tone: "text-destructive", dot: "bg-destructive" },
+  unconfigured: { label: "Not fully configured", tone: "text-muted-foreground", dot: "bg-muted-foreground" },
+  unknown: { label: "Status unknown", tone: "text-muted-foreground", dot: "bg-muted-foreground" },
+};
+
+const nf = new Intl.NumberFormat();
+function bytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v.toFixed(v < 10 ? 1 : 0)} ${units[i]}`;
+}
+const when = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+function duration(run: Run) {
+  if (!run.started_at || !run.finished_at) return "—";
+  const s = Math.max(0, Math.round((+new Date(run.finished_at) - +new Date(run.started_at)) / 1000));
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
+function Card({ label, value, note, icon: Icon, href, tone }: { label: string; value: string; note: string; icon: LucideIcon; href: string; tone: string }) {
   return (
-    <Link
-      href={dataBeltHref(metric.slug)}
-      className="orion-panel orion-panel-hover block p-3"
-    >
+    <Link href={dataBeltHref(href)} className="orion-panel orion-panel-hover block p-3">
       <div className="flex items-start justify-between gap-2">
-        <p className="truncate text-xs text-muted-foreground">{metric.label}</p>
-        <span
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
-          style={{ backgroundColor: `${metric.tone}1f`, color: metric.tone }}
-        >
+        <p className="truncate text-xs text-muted-foreground">{label}</p>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ backgroundColor: `${tone}1f`, color: tone }}>
           <Icon className="h-3.5 w-3.5" />
         </span>
       </div>
-
-      <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="text-[20px] font-semibold leading-none tracking-tight text-foreground">
-          {metric.value}
-        </span>
-        <span
-          className={cn(
-            "flex items-center gap-0.5 text-xs font-medium",
-            metric.trend === "up" ? "text-success" : "text-destructive",
-          )}
-        >
-          <Arrow className="h-3 w-3" />
-          {metric.delta}
-        </span>
-      </p>
-
-      <p className="mt-1.5 truncate text-xs text-muted-foreground">
-        {metric.detail}
-      </p>
+      <p className="mt-2 text-[20px] font-semibold leading-none tracking-tight text-foreground">{value}</p>
+      <p className="mt-1 truncate text-xs text-muted-foreground">{note}</p>
     </Link>
   );
 }
 
-/* ───────────────────────────── flow diagram ───────────────────────────── */
-
-/**
- * Fixed design geometry.
- *
- * Cards and connectors are placed from the same numbers, in one 1100x300
- * coordinate space, so a curve always meets the edge of the card it points at.
- * Measuring the DOM instead would need a resize observer and would still drift
- * for a frame on every layout change.
- */
-const FLOW = {
-  // Sized so all six stages fit the panel without horizontal scrolling: at a
-  // 1600px viewport the flow panel is ~1036px, leaving 972 inside the panel and
-  // frame padding. Anything wider clipped CONSUME off the right edge.
-  width: 944,
-  height: 276,
-  cardW: 134,
-  pitch: 162,
-  /** Vertical centre of the node area, below the stage headings. */
-  axis: 152,
-  plainH: 38,
-  captionH: 50,
-};
-
-function stageX(index: number) {
-  return index * FLOW.pitch;
-}
-
-/** Lay a column out around the shared axis and return each node's box. */
-function layoutColumn(count: number, height: number, gap: number) {
-  const total = count * height + (count - 1) * gap;
-  const top = FLOW.axis - total / 2;
-  return Array.from({ length: count }, (_, i) => {
-    const y = top + i * (height + gap);
-    return { y, height, centerY: y + height / 2 };
-  });
-}
-
-/** Cubic bezier between two column edges, flat at both ends. */
-function connector(x1: number, y1: number, x2: number, y2: number) {
-  const dx = (x2 - x1) * 0.6;
-  return `M ${x1},${y1} C ${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
-}
-
-function FlowDiagram() {
-  // Columns, in order, with their per-node boxes.
-  const columns = flowStages.map((stage, index) => {
-    const hasCaption = stage.nodes.some((node) => node.caption);
-    const height = hasCaption ? FLOW.captionH : FLOW.plainH;
-    const gap = hasCaption ? (stage.nodes.length > 2 ? 12 : 24) : 10;
+/** Runs per day in the range, split into succeeded and failed. */
+function RunsChart({ runs, days, now }: { runs: Run[]; days: number; now: number }) {
+  const today = new Date(new Date(now).toDateString());
+  const buckets = Array.from({ length: days }, (_, i) => {
+    const start = +today - (days - 1 - i) * DAY;
+    const inDay = runs.filter((r) => +new Date(r.created_at) >= start && +new Date(r.created_at) < start + DAY);
     return {
-      stage,
-      x: stageX(index),
-      boxes: layoutColumn(stage.nodes.length, height, gap),
+      day: new Date(start),
+      ok: inDay.filter((r) => r.state === "SUCCESS").length,
+      failed: inDay.filter((r) => r.state === "FAILED").length,
+      other: inDay.filter((r) => r.state !== "SUCCESS" && r.state !== "FAILED").length,
     };
   });
-
-  // Every hop from one column to the next, fanning in and out as needed. The
-  // path stops just short of the target card so the arrowhead lands on its
-  // edge rather than overlapping it.
-  const links: { d: string; color: string; key: string }[] = [];
-  for (let i = 0; i < columns.length - 1; i += 1) {
-    const from = columns[i];
-    const to = columns[i + 1];
-    const x1 = from.x + FLOW.cardW;
-    const x2 = to.x - 2;
-    from.boxes.forEach((box, fi) => {
-      to.boxes.forEach((target) => {
-        links.push({
-          key: `${from.stage.key}-${fi}-${target.y}`,
-          d: connector(x1, box.centerY, x2, target.centerY),
-          // Colour by origin so a fan reads as one source branching out.
-          color: from.stage.nodes[fi].tone,
-        });
-      });
-    });
-  }
-
-  // One arrowhead marker per colour in play; markers cannot inherit a stroke.
-  const arrowColors = [...new Set(links.map((link) => link.color))];
-
-  // Dotted separators sit in the middle of each inter-column gap.
-  const dividers = columns
-    .slice(0, -1)
-    .map(({ x }) => x + FLOW.cardW + (FLOW.pitch - FLOW.cardW) / 2);
-
+  const max = Math.max(1, ...buckets.map((b) => b.ok + b.failed + b.other));
   return (
-    <div className="overflow-x-auto">
-      {/* One frame around the whole flow, so the six stages read as a single
-          system rather than six loose columns on the panel background. */}
-      <div className="w-max rounded-2xl border border-border bg-foreground/[0.02] p-4">
-        <div
-          className="relative"
-          style={{ width: FLOW.width, height: FLOW.height }}
-        >
-          <svg
-            width={FLOW.width}
-            height={FLOW.height}
-            viewBox={`0 0 ${FLOW.width} ${FLOW.height}`}
-            className="absolute inset-0"
-            aria-hidden="true"
-          >
-            <defs>
-              {arrowColors.map((color) => (
-                <marker
-                  key={color}
-                  id={`flow-arrow-${color.replace("#", "")}`}
-                  viewBox="0 0 10 10"
-                  refX="9"
-                  refY="5"
-                  markerUnits="userSpaceOnUse"
-                  markerWidth="9"
-                  markerHeight="9"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 9 5 L 0 9 z" fill={color} />
-                </marker>
-              ))}
-            </defs>
-
-            {/* Stage dividers. */}
-            {dividers.map((x) => (
-              <line
-                key={x}
-                x1={x}
-                y1={26}
-                x2={x}
-                y2={FLOW.height}
-                stroke="currentColor"
-                className="text-border"
-                strokeWidth="1.5"
-                strokeDasharray="3 6"
-                strokeLinecap="round"
-              />
-            ))}
-
-            {links.map((link) => (
-              <path
-                key={link.key}
-                d={link.d}
-                fill="none"
-                stroke={link.color}
-                strokeWidth="2"
-                strokeOpacity="0.9"
-                strokeLinecap="round"
-                markerEnd={`url(#flow-arrow-${link.color.replace("#", "")})`}
-              />
-            ))}
-          </svg>
-
-          {columns.map(({ stage, x, boxes }) => (
-            <div key={stage.key}>
-              <p
-                className="absolute text-center text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
-                style={{ left: x, top: 0, width: FLOW.cardW }}
-              >
-                {stage.title}
-              </p>
-
-              {stage.nodes.map((node, nodeIndex) => {
-                const box = boxes[nodeIndex];
-                const NodeIcon = node.icon;
-                const inner = (
-                  <span
-                    className="flex h-full w-full items-center gap-2 rounded-xl border border-border bg-[#0b1220] px-2.5 transition group-hover:border-primary/40"
-                    style={{ boxShadow: "0 4px 14px rgba(2, 6, 18, 0.45)" }}
-                  >
-                    <span
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded-lg"
-                      style={{
-                        backgroundColor: `${node.tone}1f`,
-                        color: node.tone,
-                      }}
-                    >
-                      <NodeIcon className="h-3 w-3" />
-                    </span>
-                    <span className="min-w-0 flex-1 text-left">
-                      <span className="block truncate text-xs font-medium text-foreground">
-                        {node.label}
-                      </span>
-                      {node.caption ? (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {node.caption}
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                );
-
-                const style = {
-                  left: x,
-                  top: box.y,
-                  width: FLOW.cardW,
-                  height: box.height,
-                } as const;
-
-                return stage.slug ? (
-                  <Link
-                    key={node.label}
-                    href={dataBeltHref(stage.slug)}
-                    className="group absolute"
-                    style={style}
-                  >
-                    {inner}
-                  </Link>
-                ) : (
-                  <span key={node.label} className="group absolute" style={style}>
-                    {inner}
-                  </span>
-                );
-              })}
+    <div>
+      <div className="flex h-36 items-end gap-[2px]" role="img" aria-label={`Pipeline runs per day over the last ${days} days`}>
+        {buckets.map((b) => {
+          const total = b.ok + b.failed + b.other;
+          return (
+            <div key={+b.day} className="flex h-full flex-1 flex-col justify-end" title={`${b.day.toLocaleDateString()}: ${b.ok} succeeded, ${b.failed} failed${b.other ? `, ${b.other} other` : ""}`}>
+              {total === 0 ? <div className="h-[2px] rounded-sm bg-foreground/10" /> : null}
+              <div className="rounded-t-sm bg-destructive/80" style={{ height: `${(b.failed / max) * 100}%` }} />
+              <div className="bg-muted-foreground/40" style={{ height: `${(b.other / max) * 100}%` }} />
+              <div className="rounded-b-sm bg-success/80" style={{ height: `${(b.ok / max) * 100}%` }} />
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────── volume bar chart ─────────────────────────── */
-
-function VolumeChart({ series }: { series: VolumeBar[] }) {
-  const peak = Math.max(...series.map(barTotal), 0);
-  // A ceiling that divides into four clean ticks at any magnitude — a 90-day
-  // roll-up is an order of magnitude bigger than a single day.
-  const ceiling = niceCeiling(peak);
-  const ticks = [ceiling, ceiling * 0.75, ceiling * 0.5, ceiling * 0.25, 0];
-
-  return (
-    <div className="mt-3 flex min-h-0 flex-1 flex-col">
-      {/* Plot row: axis gutter + plot, both exactly the same height so a tick
-          lines up with the gridline it names. */}
-      <div className="flex min-h-0 flex-1 gap-2">
-        {/* Gutter is sized to the widest tick ("750 GB" at 9px is ~32px), not
-            padded out — extra width here just pushes the plot right and leaves
-            a gap between the labels and the first bar. */}
-        <div className="flex h-full w-9 shrink-0 flex-col justify-between whitespace-nowrap text-right text-xs leading-none text-muted-foreground">
-          {ticks.map((tick) => (
-            <span key={tick}>{formatVolume(tick)}</span>
-          ))}
-        </div>
-
-        {/* The plot owns a definite height via flex, which every bar and
-            segment below needs: a percentage height against an auto-height
-            parent resolves to auto and collapses the chart. */}
-        <div className="relative min-h-[140px] min-w-0 flex-1">
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-            {ticks.map((tick) => (
-              <span key={tick} className="h-px w-full bg-border/60" />
-            ))}
-          </div>
-
-          <div className="relative flex h-full items-stretch gap-1">
-            {series.map((bar) => {
-              const total = barTotal(bar);
-              return (
-                <div
-                  key={bar.day}
-                  className="group flex h-full min-w-0 flex-1 flex-col justify-end"
-                  title={`${bar.day} · ${total} GB`}
-                >
-                  <div
-                    className="mx-auto flex w-[62%] max-w-[30px] flex-col-reverse overflow-hidden rounded-t-md transition group-hover:brightness-125"
-                    style={{ height: `${(total / ceiling) * 100}%` }}
-                  >
-                    {volumeLegend.map((series) => (
-                      <span
-                        key={series.key}
-                        className="w-full shrink-0"
-                        style={{
-                          height: `${(bar[series.key] / total) * 100}%`,
-                          backgroundColor: series.color,
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Day labels sit outside the plot row, indented past the axis gutter
-          (w-14 + gap-2) so each label centres under its bar. */}
-      <div className="mt-1.5 flex shrink-0 gap-1 pl-11">
-        {series.map((bar) => (
-          <span
-            key={bar.day}
-            className="min-w-0 flex-1 truncate text-center text-xs text-muted-foreground"
-          >
-            {bar.day}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ────────────────────────── quality donut ─────────────────────────────── */
-
-function QualityDonut() {
-  const { score, passed, failed, warnings, total } = qualityBreakdown;
-  const radius = 46;
-  const circumference = 2 * Math.PI * radius;
-  const filled = (score / 100) * circumference;
-
-  return (
-    <div className="mt-3 flex min-h-0 flex-1 items-center gap-4">
-      <div className="relative grid h-[116px] w-[116px] shrink-0 place-items-center">
-        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-          <circle
-            cx="60"
-            cy="60"
-            r={radius}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="10"
-            className="text-foreground/[0.07]"
-          />
-          <circle
-            cx="60"
-            cy="60"
-            r={radius}
-            fill="none"
-            stroke="#22c55e"
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray={`${filled} ${circumference - filled}`}
-          />
-        </svg>
-        <span className="absolute text-center">
-          <span className="block text-[20px] font-semibold leading-none text-foreground">
-            {score}
-          </span>
-          <span className="text-xs text-muted-foreground">/ 100</span>
+      <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
+        <span>{buckets[0].day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
+        <span className="flex gap-3">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-success/80" />Succeeded</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-destructive/80" />Failed</span>
         </span>
+        <span>Today</span>
       </div>
+    </div>
+  );
+}
 
-      <ul className="min-w-0 flex-1 space-y-2">
-        {[
-          { label: "Passed", value: passed, color: "#22c55e" },
-          { label: "Failed", value: failed, color: "#ef4444" },
-          { label: "Warnings", value: warnings, color: "#f59e0b" },
-          { label: "Total Checks", value: total, color: "#64748b" },
-        ].map((row) => (
-          <li key={row.label} className="text-sm">
-            <Link
-              href={dataBeltHref("data-quality")}
-              className="-mx-1 flex items-center gap-2.5 rounded-lg px-1 py-0.5 transition hover:bg-foreground/[0.06]"
-            >
-            <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: row.color }}
-            />
-            <span className="flex-1 truncate text-muted-foreground">
-              {row.label}
-            </span>
-            <span className="text-sm font-semibold text-foreground">
-              {row.value}
-            </span>
+function GettingStarted() {
+  const steps = [
+    { n: 1, text: "Connect a data source", href: "data-sources" },
+    { n: 2, text: "Register its schema", href: "schema-registry" },
+    { n: 3, text: "Ingest into the Lakehouse", href: "lakehouse" },
+    { n: 4, text: "Build a pipeline", href: "pipelines" },
+  ];
+  return (
+    <section className="orion-panel p-4">
+      <h2 className="text-sm font-semibold text-foreground">Your Data Belt is empty</h2>
+      <p className="mt-1 text-xs text-muted-foreground">Nothing has been connected in this workspace yet. These four steps get data flowing.</p>
+      <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map((s) => (
+          <li key={s.n}>
+            <Link href={dataBeltHref(s.href)} className="orion-glass-control flex items-center gap-2 rounded-lg p-3 text-xs text-foreground hover:border-primary/50">
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{s.n}</span>
+              {s.text}
+              <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
             </Link>
           </li>
         ))}
-      </ul>
-    </div>
+      </ol>
+    </section>
   );
 }
 
-/* ────────────────────────── pipeline run row ──────────────────────────── */
-
-const runStatusMeta: Record<
-  PipelineRun["status"],
-  { label: string; className: string; icon: LucideIcon }
-> = {
-  success: {
-    label: "Success",
-    className: "bg-success/12 text-success",
-    icon: CheckCircle2,
-  },
-  running: {
-    label: "Running",
-    className: "bg-info/12 text-info",
-    icon: Loader2,
-  },
-  failed: {
-    label: "Failed",
-    className: "bg-destructive/12 text-destructive",
-    icon: XCircle,
-  },
-};
-
-/* ──────────────────────────────── page ────────────────────────────────── */
-
 export function DataBeltOverview() {
-  const router = useRouter();
-  const [range, setRange] = useState<TimeRange>(timeRanges[1]);
-  const [rangeOpen, setRangeOpen] = useState(false);
-  const [granularity, setGranularity] = useState<Granularity>(
-    timeRanges[1].granularity,
-  );
-  const [grainOpen, setGrainOpen] = useState(false);
-  const [question, setQuestion] = useState("");
+  const { hydrated, signedIn } = useBackendSession();
+  const [days, setDays] = useState<(typeof RANGES)[number]["days"]>(30);
+  const enabled = hydrated && signedIn;
+  const overview = useBeltOverview();
+  const health = useQuery({ queryKey: ["databelt", "health"], queryFn: fetchHealth, enabled, refetchInterval: 60_000 });
+  const runs = useQuery({ queryKey: ["databelt", "runs", "overview"], queryFn: () => fetchRuns(500), enabled });
+  const storage = useQuery({ queryKey: ["databelt", "storage", "overview"], queryFn: fetchStorageOverview, enabled });
+  const rules = useQuery({ queryKey: ["databelt", "quality", "rules"], queryFn: fetchQualityRules, enabled });
 
-  // Everything on the page reads from the selected window, so the picker is a
-  // real filter rather than a label.
-  const metrics = useMemo(() => buildMetrics(range), [range]);
-  const series = useMemo(
-    () => bucketVolume(sliceVolume(range.days), granularity),
-    [range, granularity],
-  );
-  const runs = useMemo(() => runsInRange(range.days), [range]);
+  // "now" is when the runs were fetched, so rendering stays pure
+  const now = runs.dataUpdatedAt;
+  const since = now - days * DAY;
+  const inRange = (runs.data?.items ?? []).filter((r) => +new Date(r.created_at) >= since);
+  const finished = inRange.filter((r) => r.state === "SUCCESS" || r.state === "FAILED");
+  const successRate = finished.length ? Math.round((finished.filter((r) => r.state === "SUCCESS").length / finished.length) * 100) : null;
+  const status = STATUS[health.data?.overall ?? "unknown"];
+  const o = overview.data;
+  const lake = storage.data?.lakehouse;
+  const empty = o && o.sources === 0 && o.pipelines === 0 && (lake?.tables ?? 0) === 0;
 
-  function pickRange(next: TimeRange) {
-    setRange(next);
-    // A 90-day span at daily resolution is 90 slivers; move to the bucketing
-    // that suits the new window, which the user can still override.
-    setGranularity(next.granularity);
-    setRangeOpen(false);
-  }
-
-  function askNova(prompt: string) {
-    const value = prompt.trim();
-    if (!value) return;
-    // Nova already knows how to answer; the belt hands the question over
-    // rather than growing a second assistant of its own.
-    router.push(`/ai?prompt=${encodeURIComponent(value)}`);
+  if (hydrated && !signedIn) {
+    return (
+      <div className="orion-panel flex items-center gap-2 p-4 text-xs text-muted-foreground">
+        <LogIn className="h-4 w-4" />Sign in to see this workspace&apos;s Data Belt.
+        <Link href="/login" className="ml-auto text-primary">Sign in</Link>
+      </div>
+    );
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {/* ── header ────────────────────────────────────────────────────── */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <nav className="flex items-center gap-1 text-xs text-muted-foreground">
-            <Link href={dataBeltHref("overview")} className="hover:text-foreground">
-              Data Belt
-            </Link>
+            <Link href={dataBeltHref("overview")} className="hover:text-foreground">Data Belt</Link>
             <ChevronRight className="h-3 w-3" />
             <span className="text-foreground">Overview</span>
           </nav>
-          <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">
-            Data Belt
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Unify your data. From ingestion to insights — built for modern teams.
+          <h1 className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight text-foreground">Data Belt</h1>
+          <p className={cn("mt-1 flex items-center gap-1.5 text-xs font-medium", status.tone)}>
+            {health.isLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <span className={cn("h-2 w-2 rounded-full", status.dot)} />}
+            {health.isLoading ? "Checking services…" : status.label}
+            {health.data && health.data.overall !== "ok" ? (
+              <Link href={dataBeltHref("monitoring")} className="ml-1 font-normal text-primary">See details</Link>
+            ) : null}
           </p>
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={rangeOpen}
-              onClick={() => setRangeOpen((open) => !open)}
-              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
-            >
-              {range.label}
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 text-muted-foreground transition-transform",
-                  rangeOpen && "rotate-180",
-                )}
-              />
+        <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Time range">
+          {RANGES.map((r) => (
+            <button key={r.days} type="button" role="radio" aria-checked={days === r.days} onClick={() => setDays(r.days)}
+              className={cn("h-8 rounded-md px-3 text-xs", days === r.days ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:text-foreground")}>
+              {r.label}
             </button>
-            {rangeOpen ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Close range picker"
-                  onClick={() => setRangeOpen(false)}
-                  className="fixed inset-0 z-30 cursor-default"
-                />
-                <div className="neon-panel absolute right-0 top-11 z-40 w-44 rounded-xl p-1.5">
-                  {timeRanges.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => pickRange(option)}
-                      className={cn(
-                        "block w-full rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-foreground/[0.06]",
-                        option.id === range.id
-                          ? "text-primary"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              toast.info("Pipeline builder is not available yet", {
-                description: "The Pipelines surface is still scaffolding.",
-              });
-              router.push(dataBeltHref("pipelines"));
-            }}
-            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" />
-            Create Pipeline
-          </button>
+          ))}
         </div>
       </header>
 
-      {/* ── live workspace status, from the Data Belt API ─────────────── */}
-      <WorkspaceStatusStrip />
+      {overview.error ? (
+        <p role="alert" className="orion-panel p-3 text-xs text-warning">{overview.error.message}</p>
+      ) : null}
+      {empty ? <GettingStarted /> : null}
 
-      {/* ── sample telemetry for the selected window ──────────────────── */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-        {metrics.map((metric) => (
-          <MetricCard key={metric.id} metric={metric} />
-        ))}
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6" aria-label="Workspace totals" aria-busy={overview.isPending}>
+        <Card label="Data sources" icon={Database} href="data-sources" tone="#2f86e8"
+          value={o ? nf.format(o.sources) : "—"} note={o ? `${o.sourcesHealthy} healthy` : "Loading…"} />
+        <Card label="Pipelines" icon={GitBranch} href="pipelines" tone="#8c6ee8"
+          value={o ? nf.format(o.pipelines) : "—"} note={o ? `${o.pipelinesActive} active` : "Loading…"} />
+        <Card label={`Runs · ${days} days`} icon={Activity} href="monitoring" tone="#ff6b00"
+          value={runs.data ? nf.format(inRange.length) : "—"} note={successRate === null ? "No finished runs" : `${successRate}% succeeded`} />
+        <Card label="Rows stored" icon={Layers} href="lakehouse" tone="#10b981"
+          value={lake ? nf.format(lake.rows) : "—"} note={lake ? `${lake.tables} lakehouse ${lake.tables === 1 ? "table" : "tables"}` : "Loading…"} />
+        <Card label="Storage used" icon={HardDrive} href="storage-optimize" tone="#f0a51b"
+          value={lake ? bytes(lake.bytes) : "—"} note={lake ? `${nf.format(lake.files)} files` : "Loading…"} />
+        <Card label="Quality rules" icon={ShieldCheck} href="data-quality" tone="#ed6577"
+          value={rules.data ? nf.format(rules.data.length) : "—"} note="Checks on your pipelines" />
       </section>
 
-      {/* ── section shortcuts ─────────────────────────────────────────── */}
-      {/* Each shortcut is its own card rather than a cell in one panel, so the
-          row reads as eleven destinations instead of one striped block. */}
-      <section className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-11">
-        {sectionShortcuts.map((shortcut) => {
-          const Icon = shortcut.icon;
-          return (
-            <Link
-              key={shortcut.slug}
-              href={dataBeltHref(shortcut.slug)}
-              className="orion-panel orion-panel-hover group flex flex-col items-center gap-1.5 px-2 py-3 text-center"
-            >
-              <span
-                className="grid h-9 w-9 place-items-center rounded-xl transition group-hover:scale-105"
-                style={{
-                  backgroundColor: `${shortcut.tone}1f`,
-                  color: shortcut.tone,
-                }}
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              <span className="w-full truncate text-xs font-semibold text-foreground">
-                {shortcut.label}
-              </span>
-              <span className="w-full truncate text-xs text-muted-foreground">
-                {shortcut.caption}
-              </span>
-            </Link>
-          );
-        })}
-      </section>
-
-      {/* ── flow + health ─────────────────────────────────────────────── */}
-      <section className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="orion-panel min-w-0 p-4">
-          <header className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                End-to-End Data Pipeline
-              </h2>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                From source to insights — orchestrated by Orion.
-              </p>
-            </div>
-            <Link
-              href={dataBeltHref("pipelines")}
-              className="orion-glass-control flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs text-foreground"
-            >
-              View Pipeline Templates
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
-          </header>
-          <div className="mt-4">
-            <FlowDiagram />
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="orion-panel p-4" aria-labelledby="runs-chart">
+          <h2 id="runs-chart" className="text-sm font-semibold text-foreground">Pipeline runs</h2>
+          <p className="text-xs text-muted-foreground">Per day, last {days} days</p>
+          <div className="mt-3">
+            {runs.isLoading ? <div className="h-36 animate-pulse rounded-lg bg-foreground/5" /> : <RunsChart runs={inRange} days={days} now={now} />}
           </div>
-        </div>
+        </section>
 
-        <div className="orion-panel flex min-w-0 flex-col p-4">
-          <header className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Platform Health
-            </h2>
-            <Link
-              href={dataBeltHref("monitoring")}
-              className="text-xs text-primary transition hover:text-primary/80"
-            >
-              View details
-            </Link>
-          </header>
-
-          <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-success">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
-            </span>
-            All Systems Operational
-          </p>
-
-          {/* Each service is its own bordered row, so the panel reads as a
-              status table rather than a run of loose text. */}
-          <ul className="mt-3 flex flex-col gap-1.5">
-            {platformServices.map((service) => {
-              const Icon = service.icon;
-              return (
-                <li key={service.name}>
-                  <Link
-                    href={dataBeltHref(service.slug)}
-                    className="flex items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.03] px-2.5 py-2 transition hover:border-primary/30 hover:bg-foreground/[0.07]"
-                  >
-                    <span
-                      className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
-                      style={{
-                        backgroundColor: `${service.tone}1f`,
-                        color: service.tone,
-                      }}
-                    >
-                      <Icon className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-xs text-foreground">
-                      {service.name}
-                    </span>
-                    <span className="shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-xs font-medium text-success">
-                      Healthy
-                    </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </Link>
+        <section className="orion-panel p-4" aria-labelledby="recent-runs">
+          <div className="flex items-center justify-between">
+            <h2 id="recent-runs" className="text-sm font-semibold text-foreground">Recent runs</h2>
+            <Link href={dataBeltHref("pipelines")} className="text-xs text-primary">All pipelines</Link>
+          </div>
+          {runs.data && runs.data.items.length === 0 ? (
+            <p className="mt-6 text-center text-xs text-muted-foreground">No runs yet. Run a pipeline to see it here.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border">
+              {(runs.data?.items ?? []).slice(0, 8).map((r) => (
+                <li key={r.id} className="flex items-center gap-2 py-2 text-xs">
+                  {r.state === "SUCCESS" ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
+                    : r.state === "FAILED" ? <XCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
+                    : <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate text-foreground" title={r.error ?? undefined}>{r.run_type.toLowerCase()} · {when(r.created_at)}</span>
+                  <span className="text-muted-foreground">{nf.format(r.records_processed)} rows</span>
+                  <span className="w-12 text-right text-muted-foreground">{duration(r)}</span>
                 </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* ── volume / quality / runs ───────────────────────────────────── */}
-      <section className="grid gap-3 xl:grid-cols-[1.3fr_1fr_1fr]">
-        {/* Flex column: this panel is stretched by the taller Recent Runs panel
-            beside it, so the plot takes the slack instead of leaving a band of
-            dead space under the day labels. */}
-        <div className="orion-panel flex min-w-0 flex-col p-4">
-          <header className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Data Volume Over Time
-            </h2>
-            <div className="relative">
-              <button
-                type="button"
-                aria-expanded={grainOpen}
-                onClick={() => setGrainOpen((open) => !open)}
-                className="orion-glass-control flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-foreground"
-              >
-                {
-                  granularityOptions.find((o) => o.id === granularity)?.label
-                }
-                <ChevronDown
-                  className={cn(
-                    "h-3 w-3 text-muted-foreground transition-transform",
-                    grainOpen && "rotate-180",
-                  )}
-                />
-              </button>
-              {grainOpen ? (
-                <>
-                  <button
-                    type="button"
-                    aria-label="Close granularity picker"
-                    onClick={() => setGrainOpen(false)}
-                    className="fixed inset-0 z-30 cursor-default"
-                  />
-                  <div className="neon-panel absolute right-0 top-8 z-40 w-32 rounded-xl p-1.5">
-                    {granularityOptions.map((option) => {
-                      // Bucketing finer than the window is meaningless.
-                      const tooCoarse =
-                        (option.id === "weekly" && range.days < 7) ||
-                        (option.id === "monthly" && range.days < 30);
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          disabled={tooCoarse}
-                          onClick={() => {
-                            setGranularity(option.id);
-                            setGrainOpen(false);
-                          }}
-                          className={cn(
-                            "block w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition hover:bg-foreground/[0.06] disabled:cursor-not-allowed disabled:opacity-40",
-                            option.id === granularity
-                              ? "text-primary"
-                              : "text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {option.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : null}
-            </div>
-          </header>
-          <div className="mt-2 flex shrink-0 flex-wrap justify-end gap-3">
-            {volumeLegend.map((series) => (
-              <span
-                key={series.key}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: series.color }}
-                />
-                {series.label}
-              </span>
-            ))}
-          </div>
-          <VolumeChart series={series} />
-        </div>
-
-        {/* Same stretch as the volume panel: the taller Recent Runs panel sets
-            this row's height, so the donut takes the slack and the footnotes
-            sit at the bottom instead of the content bunching at the top. */}
-        <div className="orion-panel flex min-w-0 flex-col p-4">
-          <header className="flex shrink-0 items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Data Quality Overview
-            </h2>
-            <Link
-              href={dataBeltHref("data-quality")}
-              className="text-xs text-primary transition hover:text-primary/80"
-            >
-              View full report
-            </Link>
-          </header>
-          <QualityDonut />
-          <div className="mt-3 shrink-0 border-t border-border pt-3">
-            <p className="flex items-center gap-1 text-xs text-success">
-              <TrendingUp className="h-3 w-3" />
-              {qualityBreakdown.delta}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {qualityBreakdown.note}
-            </p>
-          </div>
-        </div>
-
-        <div className="orion-panel min-w-0 p-4">
-          <header className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Recent Pipeline Runs
-            </h2>
-            <Link
-              href={dataBeltHref("pipelines")}
-              className="text-xs text-primary transition hover:text-primary/80"
-            >
-              View all
-            </Link>
-          </header>
-
-          {/* Header columns line up with the boxed rows below, so the panel
-              reads as a table rather than a list with a caption. */}
-          <div className="mt-2 grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] gap-2 px-2.5 pb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
-            <span>Pipeline</span>
-            <span>Status</span>
-            <span>Duration</span>
-            <span className="text-right">Started</span>
-          </div>
-
-          {runs.length === 0 ? (
-            <p className="mt-4 text-xs text-muted-foreground">
-              No pipeline runs started in this window.
-            </p>
-          ) : null}
-
-          <ul className="flex flex-col gap-1.5">
-            {runs.map((run) => {
-              const meta = runStatusMeta[run.status];
-              return (
-                <li key={run.id}>
-                  <Link
-                    href={dataBeltHref("pipelines")}
-                    className="grid grid-cols-[1.4fr_0.9fr_0.8fr_1fr] items-center gap-2 rounded-xl border border-border bg-foreground/[0.03] px-2.5 py-2 text-xs transition hover:border-primary/30 hover:bg-foreground/[0.07]"
-                  >
-                  <span className="truncate font-mono text-xs text-foreground">
-                    {run.pipeline}
-                  </span>
-                  <span>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-                        meta.className,
-                      )}
-                    >
-                      <meta.icon
-                        className={cn(
-                          "h-2.5 w-2.5",
-                          // A run in flight is the one status that is still
-                          // changing; spin it so the table reads as live.
-                          run.status === "running" && "animate-spin",
-                        )}
-                      />
-                      {meta.label}
-                    </span>
-                  </span>
-                  <span className="truncate text-muted-foreground">
-                    {run.duration}
-                  </span>
-                  <span className="truncate text-right text-muted-foreground">
-                    {formatAge(run.ageHours)}
-                  </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* ── Nova strip ────────────────────────────────────────────────── */}
-      <section className="orion-panel flex flex-wrap items-center gap-3 p-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
-          <Sparkles className="h-4 w-4" />
-        </span>
-        <div className="min-w-[200px] flex-1">
-          <p className="text-sm font-semibold text-foreground">
-            Turn your data into intelligence with Nova
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Ask questions, compare pipelines, or get insights from your data — in
-            natural language.
-          </p>
-        </div>
-
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            askNova(question);
-          }}
-          className="orion-glass-control flex h-9 min-w-[240px] flex-1 items-center gap-2 rounded-lg px-3"
-        >
-          <input
-            value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            placeholder="Ask Nova... e.g. 'Show me last month's sales by region'"
-            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-          />
-          <button
-            type="submit"
-            aria-label="Ask Nova"
-            disabled={!question.trim()}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
-          >
-            <Send className="h-3 w-3" />
-          </button>
-        </form>
-
-        <button
-          type="button"
-          onClick={() =>
-            askNova(
-              "Generate a data pipeline for me. Ask me what sources and destinations I need.",
-            )
-          }
-          className="orion-add-widget flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
-        >
-          <Sparkles className="h-4 w-4" />
-          Generate Pipeline with AI
-        </button>
-      </section>
-
-      {/* The page is populated with sample telemetry; say so once, quietly,
-          rather than letting the numbers imply a live platform. */}
-      <p className="px-1 pb-1 text-xs text-muted-foreground">
-        Sample data — the Data Belt is not connected to a live platform yet.
-      </p>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

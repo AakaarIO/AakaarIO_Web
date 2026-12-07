@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/shared/components/ui/card";
-import { quickActions } from "../constants/mock-data";
+import { quickActions } from "../constants/quick-actions";
 import { Plus } from "lucide-react";
 
 const routes: Record<string, string> = {

@@ -9,11 +9,9 @@ import {
   Settings2, Sparkles, Target, TrendingDown, TrendingUp, Trophy, UsersRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { mockLeads } from "@/features/leads/constants/mock-leads";
-import { mockDeals, dealStageMeta, dealStageOrder } from "@/features/deals/constants/mock-deals";
-import { mockCompanies } from "@/features/contacts/constants/mock-relationships";
-import { workspaceTasks } from "@/features/tasks/constants/workspace-tasks";
-import { initialCalendarEvents } from "@/features/calendar/constants/events";
+import { dealStageMeta, dealStageOrder } from "@/features/deals/constants/mock-deals";
+import { LOST_STAGE, useAnalyticsData } from "@/features/analytics/live-data";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import type { CompanyRecord } from "@/features/contacts/types";
 import type { Deal, DealStage } from "@/features/deals/types";
 import type { Lead } from "@/features/leads/types";
@@ -38,7 +36,6 @@ const dateRanges: DateRange[] = ["Today", "Yesterday", "Last 7 days", "Last 30 d
 const comparisons: Comparison[] = ["Previous period", "Previous month", "Previous quarter", "Previous year", "No comparison"];
 const defaultFilters: FilterState = { owner: "All owners", source: "All sources", stage: "All stages", industry: "All industries" };
 const palette = ["#ff6b00", "#2f86e8", "#8c6ee8", "#f0a51b", "#ed6577", "#64748b"];
-const companyStorageKey = "orion-crm-companies";
 
 function money(value: number, compact = false) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0, notation: compact ? "compact" : "standard" }).format(value);
@@ -175,42 +172,20 @@ export function AnalyticsWorkspace() {
   const [range, setRange] = useState<DateRange>("Last 30 days");
   const [comparison, setComparison] = useState<Comparison>("Previous period");
   const [filters, setFilters] = useState<FilterState>(defaultFilters);
-  const [leadsData, setLeadsData] = useState<Lead[]>(mockLeads);
-  const [dealsData, setDealsData] = useState<Deal[]>(mockDeals);
-  const [companies, setCompanies] = useState<CompanyRecord[]>(mockCompanies);
+  const live = useAnalyticsData();
+  const leadsData = live.leads;
+  const dealsData = live.deals;
+  const companies = live.companies;
   const [filterOpen, setFilterOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [dialog, setDialog] = useState<"save" | "schedule" | "customize" | "nova" | "goal" | null>(null);
-  const [savedViews, setSavedViews] = useState<SavedView[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([{ id: "revenue", name: "Monthly revenue", target: 50000, metric: "Revenue" }]);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [savedViews, setSavedViews] = useState<SavedView[]>(() => readScoped<SavedView[]>("analytics-views", []));
+  const [goals, setGoals] = useState<Goal[]>(() => readScoped<Goal[]>("analytics-goals", []));
+  const updatedAt = live.updatedAt ? new Date(live.updatedAt) : null;
   const [novaQuestion, setNovaQuestion] = useState("");
   const [novaAnswer, setNovaAnswer] = useState("");
   const [teamSort, setTeamSort] = useState<"revenue" | "leads" | "won" | "winRate">("revenue");
-  const [widgets, setWidgets] = useState({ trends: true, sources: true, funnel: true, team: true, insights: true, goals: true });
-
-  useEffect(() => {
-    const hydrate = () => {
-      try {
-        const storedCompanies = JSON.parse(localStorage.getItem(companyStorageKey) ?? "null");
-        const storedLeads = JSON.parse(localStorage.getItem("orion-crm-leads") ?? "null");
-        const storedDeals = JSON.parse(localStorage.getItem("orion-crm-deals") ?? "null");
-        const storedViews = JSON.parse(localStorage.getItem("orion-analytics-views") ?? "[]");
-        const storedGoals = JSON.parse(localStorage.getItem("orion-analytics-goals") ?? "null");
-        if (Array.isArray(storedCompanies)) setCompanies(storedCompanies);
-        if (Array.isArray(storedLeads)) setLeadsData(storedLeads);
-        if (Array.isArray(storedDeals)) setDealsData(storedDeals);
-        if (Array.isArray(storedViews)) setSavedViews(storedViews);
-        if (Array.isArray(storedGoals)) setGoals(storedGoals);
-      } catch { /* Keep the valid shared seed data if storage is malformed. */ }
-      setUpdatedAt(new Date());
-    };
-    hydrate();
-    window.addEventListener("storage", hydrate);
-    window.addEventListener("focus", hydrate);
-    const interval = window.setInterval(hydrate, 10_000);
-    return () => { window.removeEventListener("storage", hydrate); window.removeEventListener("focus", hydrate); window.clearInterval(interval); };
-  }, []);
+  const [widgets, setWidgets] = useState(() => readScoped("analytics-widgets", { trends: true, sources: true, funnel: true, team: true, insights: true, goals: true }));
 
   const analytics = useMemo(() => {
     const bounds = rangeBounds(range);
@@ -226,7 +201,7 @@ export function AnalyticsWorkspace() {
     const deals = dealsData.filter((deal) => matchesCommon(deal.owner, deal.company) && (filters.stage === "All stages" || deal.stage === filters.stage));
     const closedDeals = deals.filter((deal) => deal.stage === "closed-won" && inBounds(deal.closeDate, bounds));
     const priorClosedDeals = previous ? deals.filter((deal) => deal.stage === "closed-won" && inBounds(deal.closeDate, previous)) : [];
-    const openDeals = deals.filter((deal) => deal.stage !== "closed-won");
+    const openDeals = deals.filter((deal) => deal.stage !== "closed-won" && deal.stage !== LOST_STAGE);
     const converted = leads.filter((lead) => lead.status === "converted");
     const revenue = closedDeals.reduce((sum, deal) => sum + deal.value, 0);
     const priorRevenue = priorClosedDeals.reduce((sum, deal) => sum + deal.value, 0);
@@ -239,14 +214,14 @@ export function AnalyticsWorkspace() {
     const owners = [...new Set([...leads.map((lead) => lead.owner), ...deals.map((deal) => deal.owner)])];
     const team = owners.map((owner) => { const ownerLeads = leads.filter((lead) => lead.owner === owner); const ownerDeals = deals.filter((deal) => deal.owner === owner); const won = ownerDeals.filter((deal) => deal.stage === "closed-won"); const ownerRevenue = won.reduce((sum, deal) => sum + deal.value, 0); return { owner, leads: ownerLeads.length, converted: ownerLeads.filter((lead) => lead.status === "converted").length, deals: ownerDeals.length, won: won.length, revenue: ownerRevenue, winRate: ownerDeals.length ? won.length / ownerDeals.length * 100 : 0 }; }).sort((a, b) => b[teamSort] - a[teamSort]);
     const activities = [
-      { label: "Calls", value: initialCalendarEvents.filter((event) => event.kind === "call").length },
-      { label: "Meetings", value: initialCalendarEvents.filter((event) => event.kind === "meeting").length },
-      { label: "Tasks completed", value: workspaceTasks.filter((task) => task.status === "completed").length },
+      { label: "Calls", value: live.calls },
+      { label: "Meetings", value: live.meetings },
+      { label: "Tasks completed", value: live.tasksCompleted },
       { label: "Notes", value: companies.reduce((sum, company) => sum + company.notes.length, 0) },
     ];
     const campaigns = sourceData.map((source) => { const sourceLeads = leads.filter((lead) => lead.source === source.label); const sourceCompanies = new Set(sourceLeads.map((lead) => lead.company)); const sourceDeals = closedDeals.filter((deal) => sourceCompanies.has(deal.company)); return { name: source.label, leads: sourceLeads.length, converted: sourceLeads.filter((lead) => lead.status === "converted").length, revenue: sourceDeals.reduce((sum, deal) => sum + deal.value, 0), rate: sourceLeads.length ? sourceLeads.filter((lead) => lead.status === "converted").length / sourceLeads.length * 100 : 0 }; });
-    return { bounds, previous, leads, priorLeads, deals, closedDeals, priorClosedDeals, openDeals, converted, revenue, priorRevenue, winRate, sourceData, leadStatus, dealStages, leadTrend, revenueTrend, team, activities, campaigns, pipeline: openDeals.reduce((sum, deal) => sum + deal.value, 0), weightedPipeline: openDeals.reduce((sum, deal) => sum + deal.value * dealStageMeta[deal.stage].probability, 0), avgDeal: closedDeals.length ? revenue / closedDeals.length : 0 };
-  }, [companies, comparison, dealsData, filters, leadsData, range, teamSort]);
+    return { bounds, previous, leads, priorLeads, deals, closedDeals, priorClosedDeals, openDeals, converted, revenue, priorRevenue, winRate, sourceData, leadStatus, dealStages, leadTrend, revenueTrend, team, activities, campaigns, pipeline: openDeals.reduce((sum, deal) => sum + deal.value, 0), weightedPipeline: openDeals.reduce((sum, deal) => sum + deal.value * (dealStageMeta[deal.stage]?.probability ?? 0), 0), avgDeal: closedDeals.length ? revenue / closedDeals.length : 0 };
+  }, [companies, comparison, dealsData, filters, leadsData, live.calls, live.meetings, live.tasksCompleted, range, teamSort]);
 
   const kpis = useMemo(() => {
     const previousLeadCount = analytics.priorLeads.length;
@@ -280,8 +255,8 @@ export function AnalyticsWorkspace() {
 
   const activeFilterCount = Object.entries(filters).filter(([key, value]) => value !== defaultFilters[key as keyof FilterState]).length;
   const applyView = (view: SavedView) => { setTab(view.tab); setRange(view.range); setComparison(view.comparison); setFilters(view.filters); toast.success(`${view.name} opened`); };
-  const saveViews = (next: SavedView[]) => { setSavedViews(next); localStorage.setItem("orion-analytics-views", JSON.stringify(next)); };
-  const saveGoals = (next: Goal[]) => { setGoals(next); localStorage.setItem("orion-analytics-goals", JSON.stringify(next)); };
+  const saveViews = (next: SavedView[]) => { setSavedViews(next); writeScoped("analytics-views", next); };
+  const saveGoals = (next: Goal[]) => { setGoals(next); writeScoped("analytics-goals", next); };
   const drillLead = (point: Point) => router.push(`/leads?source=${encodeURIComponent(point.label)}`);
   const drillDeal = (point: Point) => router.push(`/deals?stage=${point.id ?? "all"}`);
   const exportCsv = () => { const rows = [["Metric", "Value"], ...kpis.map((item) => [item.label, item.value]), [], ["Owner", "Leads", "Deals", "Won", "Revenue"], ...analytics.team.map((item) => [item.owner, item.leads, item.deals, item.won, item.revenue])]; const csv = rows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")).join("\n"); const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); link.download = `orion-analytics-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(link.href); toast.success("Filtered analytics exported"); setExportOpen(false); };
@@ -310,12 +285,12 @@ export function AnalyticsWorkspace() {
 
     {tab === "Overview" ? <AnalyticsOverview analytics={analytics} insights={insights} onLead={drillLead} onDeal={drillDeal} onAllLeads={() => router.push("/leads")} onWonDeals={() => router.push("/deals?stage=closed-won")} onOwner={(owner) => { setFilters((current) => ({ ...current, owner })); setTab("Team"); }} onActivities={() => setTab("Activities")} onCampaign={(source) => router.push(`/leads?source=${encodeURIComponent(source)}`)} /> : <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_270px]"><main className="grid min-w-0 auto-rows-max gap-3 md:grid-cols-2 xl:grid-cols-3">{renderPrimary()}</main><aside className="space-y-3">{widgets.insights ? <Panel title="Real-time insights" action={<Sparkles className="h-4 w-4 text-primary" />}><div className="space-y-2 p-3">{insights.map((insight, index) => <div key={insight} className="flex gap-2 rounded-lg border border-border/60 p-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs text-primary">{index + 1}</span><p className="text-xs leading-relaxed text-muted-foreground">{insight}</p></div>)}</div></Panel> : null}<Panel title="Top team performance" action={<button onClick={() => setTab("Team")} className="text-xs text-primary">View all</button>}><div className="space-y-1 p-3">{analytics.team.slice(0, 5).map((item, index) => <button key={item.owner} onClick={() => { setFilters((current) => ({ ...current, owner: item.owner })); setTab("Team"); }} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-foreground/[.035]"><span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs text-primary">{index + 1}</span><span className="min-w-0 flex-1"><b className="block truncate text-xs">{item.owner}</b><span className="text-xs text-muted-foreground">{item.won} won · {item.winRate.toFixed(1)}%</span></span><b className="text-xs text-success">{money(item.revenue, true)}</b></button>)}</div></Panel>{widgets.goals ? <Panel title="Goals & targets" action={<button onClick={() => setDialog("goal")} aria-label="Create goal" className="text-primary"><Plus className="h-4 w-4" /></button>}><div className="space-y-3 p-3">{goals.map((goal) => { const current = goal.metric === "Revenue" ? analytics.revenue : goal.metric === "Leads" ? analytics.leads.length : goal.metric === "Won deals" ? analytics.closedDeals.length : analytics.activities.reduce((sum, item) => sum + item.value, 0); const progress = Math.min(current / goal.target * 100, 100); return <div key={goal.id} className="rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span><b className="block text-xs">{goal.name}</b><span className="text-xs text-muted-foreground">{goal.metric}: {goal.metric === "Revenue" ? money(current) : current} / {goal.metric === "Revenue" ? money(goal.target) : goal.target}</span></span><button onClick={() => saveGoals(goals.filter((item) => item.id !== goal.id))} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div><div className="mt-2 h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div></div>; })}</div></Panel> : null}<Panel title="Analytics controls"><div className="grid grid-cols-2 gap-2 p-3"><button onClick={() => setDialog("nova")} className="orion-glass-control flex h-9 items-center justify-center gap-2 rounded-lg text-xs"><BrainCircuit className="h-3.5 w-3.5 text-primary" />Ask Nova</button><button onClick={() => setDialog("schedule")} className="orion-glass-control flex h-9 items-center justify-center gap-2 rounded-lg text-xs"><CalendarDays className="h-3.5 w-3.5 text-warning" />Schedule</button></div><div className="border-t border-border px-3 py-2 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-success" />Data updated {updatedAt ? updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "loading…"}</span></div></Panel>{savedViews.length ? <Panel title="Saved views"><div className="space-y-1 p-2">{savedViews.slice(0, 4).map((view) => <div key={view.id} className="flex items-center gap-1"><button onClick={() => applyView(view)} className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xs hover:bg-foreground/5"><Eye className="mr-2 inline h-3 w-3 text-primary" />{view.name}</button><button onClick={() => saveViews(savedViews.filter((item) => item.id !== view.id))} className="p-2 text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div>)}</div></Panel> : null}</aside></div>}
 
-    <footer className="orion-panel flex flex-wrap items-center justify-between gap-3 p-3"><span className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="h-3.5 w-3.5 text-primary" />Metrics recalculate from {leadsData.length} leads, {dealsData.length} deals, {companies.length} companies, {workspaceTasks.length} tasks, and {initialCalendarEvents.length} calendar activities.</span><div className="flex gap-2"><button onClick={() => setDialog("nova")} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><BrainCircuit className="h-3.5 w-3.5" />Ask Nova</button><button onClick={() => setDialog("customize")} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />Customize</button></div></footer>
+    <footer className="orion-panel flex flex-wrap items-center justify-between gap-3 p-3"><span className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="h-3.5 w-3.5 text-primary" />Metrics recalculate from {leadsData.length} leads, {dealsData.length} deals, {companies.length} companies, {live.tasksTotal} tasks, and {live.activityTotal} calendar activities.</span><div className="flex gap-2"><button onClick={() => setDialog("nova")} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><BrainCircuit className="h-3.5 w-3.5" />Ask Nova</button><button onClick={() => setDialog("customize")} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />Customize</button></div></footer>
 
     {dialog === "save" ? <SaveViewModal onClose={() => setDialog(null)} onSave={(name) => { saveViews([{ id: crypto.randomUUID(), name, tab, range, comparison, filters }, ...savedViews]); setDialog(null); toast.success("Analytics view saved"); }} /> : null}
-    {dialog === "schedule" ? <ScheduleModal onClose={() => setDialog(null)} onSave={(summary) => { localStorage.setItem("orion-analytics-schedule", JSON.stringify({ summary, createdAt: new Date().toISOString(), filters, range })); setDialog(null); toast.success("Analytics delivery scheduled"); }} /> : null}
+    {dialog === "schedule" ? <ScheduleModal onClose={() => setDialog(null)} onSave={(summary) => { writeScoped("analytics-schedule", { summary, createdAt: new Date().toISOString(), filters, range }); setDialog(null); toast.success("Analytics delivery scheduled"); }} /> : null}
     {dialog === "goal" ? <GoalModal onClose={() => setDialog(null)} onSave={(goal) => { saveGoals([goal, ...goals]); setDialog(null); toast.success("Goal created"); }} /> : null}
-    {dialog === "customize" ? <Modal title="Customize analytics" description="Choose which widgets appear in the overview." onClose={() => setDialog(null)}><div className="mt-5 grid grid-cols-2 gap-2">{Object.entries(widgets).map(([key, enabled]) => <button key={key} onClick={() => setWidgets((current) => ({ ...current, [key]: !enabled }))} className={cn("flex items-center justify-between rounded-xl border p-3 text-xs capitalize", enabled ? "border-primary/30 bg-primary/5 text-primary" : "border-border text-muted-foreground")}>{key}<span className={cn("h-2 w-2 rounded-full", enabled ? "bg-primary" : "bg-muted")} /></button>)}</div><button onClick={() => { localStorage.setItem("orion-analytics-widgets", JSON.stringify(widgets)); setDialog(null); toast.success("Dashboard layout saved"); }} className="orion-add-widget mt-5 h-9 w-full rounded-lg text-xs font-semibold">Save layout</button></Modal> : null}
+    {dialog === "customize" ? <Modal title="Customize analytics" description="Choose which widgets appear in the overview." onClose={() => setDialog(null)}><div className="mt-5 grid grid-cols-2 gap-2">{Object.entries(widgets).map(([key, enabled]) => <button key={key} onClick={() => setWidgets((current) => ({ ...current, [key]: !enabled }))} className={cn("flex items-center justify-between rounded-xl border p-3 text-xs capitalize", enabled ? "border-primary/30 bg-primary/5 text-primary" : "border-border text-muted-foreground")}>{key}<span className={cn("h-2 w-2 rounded-full", enabled ? "bg-primary" : "bg-muted")} /></button>)}</div><button onClick={() => { writeScoped("analytics-widgets", widgets); setDialog(null); toast.success("Dashboard layout saved"); }} className="orion-add-widget mt-5 h-9 w-full rounded-lg text-xs font-semibold">Save layout</button></Modal> : null}
     {dialog === "nova" ? <Modal title="Ask Nova" description="Nova answers from the current filtered CRM dataset." onClose={() => setDialog(null)}><form onSubmit={askNova} className="mt-5"><label className="orion-glass-control flex h-11 items-center rounded-xl px-3"><input autoFocus value={novaQuestion} onChange={(event) => setNovaQuestion(event.target.value)} placeholder="Which lead source converts best?" className="min-w-0 flex-1 bg-transparent text-xs outline-none" /><button className="text-primary" aria-label="Analyze"><Send className="h-4 w-4" /></button></label>{novaAnswer ? <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 p-4"><div className="flex items-center gap-2 text-xs font-semibold text-primary"><Sparkles className="h-4 w-4" />Nova analysis</div><p className="mt-2 text-xs leading-relaxed text-muted-foreground">{novaAnswer}</p></div> : null}</form></Modal> : null}
   </div>;
 }

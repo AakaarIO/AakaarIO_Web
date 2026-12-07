@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { withBase } from "@/shared/lib/base-path";
-import { integrations } from "../constants/crm-data";
+import { integrations } from "../constants/catalog";
 
 export function IntegrationsRow() {
   const router = useRouter();

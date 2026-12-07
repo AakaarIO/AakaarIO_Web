@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Bot, SendHorizontal } from "lucide-react";
-import { aiSuggestions } from "../constants/crm-data";
+import { aiSuggestions } from "../constants/catalog";
 
 export function AiAskPanel() {
   const router = useRouter();
