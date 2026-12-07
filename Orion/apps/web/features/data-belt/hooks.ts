@@ -24,7 +24,7 @@ import {
   type PipelineRunRow,
 } from "./constants/pipeline";
 import type { Point } from "./layout";
-import type { BeltOverview, DagEdge, DagNodeSpec, NodeType, PipelineDetail, Run } from "./types";
+import type { BeltOverview, DagEdge, DagNodeSpec, NodeType, PipelineDetail, Run, RunNodeOutput } from "./types";
 
 /* ── query keys ──────────────────────────────────────────────────────── */
 
@@ -477,6 +477,15 @@ export function runToRow(run: Run): PipelineRunRow {
   };
 }
 
+/** "what · detail" for a node's last result (the canvas splits on " · "). */
+function nodeStatusLine(r: RunNodeOutput): string | undefined {
+  if (r.rules_evaluated === 0) return "No rules · nothing checked";
+  if (r.rules_evaluated != null) return `${r.rules_evaluated} rules · ${r.quarantined ?? 0} held back`;
+  if (r.rows_loaded != null) return `${formatRows(r.rows_loaded)} rows · loaded`;
+  if (r.rows_read != null && r.table) return `${formatRows(r.rows_read)} rows · ${r.table}`;
+  return undefined;
+}
+
 /** Paint a run's per-node outcome onto the canvas. */
 export function applyRunToNodes(nodes: CanvasNode[], run: Run | undefined): CanvasNode[] {
   if (!run) return nodes;
@@ -486,12 +495,16 @@ export function applyRunToNodes(nodes: CanvasNode[], run: Run | undefined): Canv
   const skipped = new Set(output.skipped ?? []);
 
   return nodes.map((node) => {
+    const result = output.nodes?.[node.id];
     let state: NodeState = node.state;
     if (failed.has(node.id)) state = "failed";
     else if (skipped.has(node.id)) state = "idle";
-    else if (executed.has(node.id)) state = node.category === "quality" ? "passed" : "completed";
-    else if (run.state === "RUNNING" || run.state === "QUEUED") state = "running";
-    return { ...node, state, statusLine: undefined };
+    else if (executed.has(node.id)) {
+      // A quality step with no rules checked nothing — not a pass (BUG-013).
+      if (node.category !== "quality") state = "completed";
+      else state = result?.rules_evaluated === 0 ? "unchecked" : "passed";
+    } else if (run.state === "RUNNING" || run.state === "QUEUED") state = "running";
+    return { ...node, state, statusLine: result && !failed.has(node.id) ? nodeStatusLine(result) : undefined };
   });
 }
 

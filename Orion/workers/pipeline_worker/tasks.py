@@ -17,9 +17,10 @@ Node-type behaviour in this phase:
                     `read_chunks` and written to the Bronze Delta layer.
   QUALITY_CHECK   — loads the node's QualityRuleRow rows, reads records from
                     the DataSource named in its config, and runs
-                    `quality.engine.run_quality_checks`. A FAIL-policy
-                    violation raises, which fails the node for the same
-                    downstream-blocking reason as above.
+                    `quality.engine.run_quality_checks` over every row.
+                    A FAIL-policy violation raises, which fails the node for
+                    the same downstream-blocking reason as above. A node
+                    with no rules checks nothing and says so (BUG-013).
   TRANSFORM       — Phase 6: promotes a dataset one medallion layer, via the
                     engine named in `config["engine"]` ("sql" | "python" |
                     "polars" | "dbt"). `config["target_layer"]` picks
@@ -183,7 +184,8 @@ async def _run_quality_node(
 
     rules = await QualityRuleRepository(session, workspace_id).list_for_node(node.id)
     if not rules:
-        return {"rules_evaluated": 0}
+        # Not a pass: nothing was checked (BUG-013). The canvas says so.
+        return {"rules_evaluated": 0, "rows_checked": 0}
 
     source_id = config.get("source_id")
     records: list[dict[str, Any]] = []
@@ -194,13 +196,13 @@ async def _run_quality_node(
         if connector is not None:
             chunk_size = int(config.get("chunk_size", 1000))
             for batch in connector.read_chunks(chunk_size=chunk_size):
-                records.extend(batch.records)
-                break  # first chunk only — see module docstring
+                records.extend(batch.records)  # every chunk, not just the first
 
     engine_rules = [_engine_rule(row) for row in rules]
     report = run_quality_checks(records, engine_rules)  # may raise QualityFailureError
     return {
         "rules_evaluated": len(engine_rules),
+        "rows_checked": len(records),
         "clean": len(report.clean_records),
         "quarantined": len(report.quarantined_records),
         "score": report.score,

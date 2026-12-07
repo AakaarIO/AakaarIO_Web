@@ -391,3 +391,61 @@ async def test_an_unusable_dataset_key_or_write_mode_is_a_clear_node_error(
     )
     run = await _run(belt_client, full_access_token, bad_mode.id)
     assert run["state"] == RunState.FAILED.value and "write mode" in run["error"]
+
+
+async def test_a_quality_step_checks_every_row_and_says_when_it_checked_nothing(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    from apps.databelt_api.repositories.pipeline import DagNodeRepository
+    from apps.databelt_api.repositories.quality_rule import QualityRuleRepository
+
+    rows = [f"{i},{'' if i == 1400 else f'u{i}@x.com'}" for i in range(1, 1501)]
+    big = tmp_path / "big.csv"
+    big.write_text("id,email\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    source = await DataSourceService(session, workspace.id).create(
+        name="Big",
+        connector_type=ConnectorType.CSV,
+        config={"file_path": csv_upload(workspace.id, big)},
+        credential=None,
+        actor_id=None,
+    )
+    await session.commit()
+    pipeline = await PipelineService(session, workspace.id).create(
+        name="Quality everywhere",
+        description=None,
+        nodes=[
+            {
+                "key": "quality",
+                "node_type": "QUALITY_CHECK",
+                "config": {"source_id": str(source.id)},
+            }
+        ],
+        edges=[],
+        actor_id=None,
+    )
+    await session.commit()
+
+    unchecked = await _run(belt_client, full_access_token, pipeline.id)
+    assert unchecked["state"] == RunState.SUCCESS.value
+    assert unchecked["output"]["nodes"]["quality"] == {
+        "type": "quality_check",
+        "rules_evaluated": 0,
+        "rows_checked": 0,
+    }
+
+    [node] = await DagNodeRepository(session, workspace.id).list_for_pipeline(pipeline.id)
+    await QualityRuleRepository(session, workspace.id).create(
+        dag_node_id=node.id,
+        name="email required",
+        rule_type=QualityRuleType.NULL,
+        policy=QualityPolicy.QUARANTINE,
+        config={"column": "email"},
+    )
+    await session.commit()
+
+    checked = await _run(belt_client, full_access_token, pipeline.id)
+    result = checked["output"]["nodes"]["quality"]
+    assert (result["rows_checked"], result["quarantined"]) == (
+        1500,
+        1,
+    )  # row 1,400 is past the first chunk

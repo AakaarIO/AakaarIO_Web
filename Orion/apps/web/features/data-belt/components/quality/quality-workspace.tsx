@@ -82,6 +82,30 @@ function fromConfig(config: Record<string, unknown>): Record<string, string> {
   return Object.fromEntries(Object.entries(config).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v ?? "")]));
 }
 
+/** What each rule type checks, in plain words (the raw type is an API name). */
+const RULE_LABEL: Record<QualityRuleType, string> = {
+  NULL: "not empty",
+  DUPLICATE: "no duplicates",
+  TYPE: "type",
+  UNIQUENESS: "unique",
+  RANGE: "in range",
+  REGEX: "matches pattern",
+  FRESHNESS: "fresh",
+  REFERENTIAL_INTEGRITY: "references",
+  CUSTOM_SQL: "custom SQL",
+};
+
+/** Rules whose column isn't in the sample rows — every row would fail them. */
+function missingColumns(rules: QualityRule[], present: Set<string>): string[] {
+  const out: string[] = [];
+  for (const r of rules) {
+    const config = r.config as Record<string, unknown>;
+    const columns = [config.column, ...(Array.isArray(config.columns) ? config.columns : [])];
+    for (const c of columns) if (typeof c === "string" && c && !present.has(c)) out.push(`${r.name}: ${c}`);
+  }
+  return out;
+}
+
 /** JSON array of objects, or CSV with a header row. */
 function parseRows(text: string): Record<string, unknown>[] {
   const t = text.trim();
@@ -221,8 +245,14 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
   const [picked, setPicked] = useState<string[] | null>(null);
   const chosen = picked ?? runnable.map((r) => r.id);
   const [result, setResult] = useState<QualityCheckResult | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
   const run = useMutation({
-    mutationFn: () => checkQuality({ records: parseRows(text), rule_ids: chosen }),
+    mutationFn: () => {
+      const records = parseRows(text);
+      const present = new Set(records.flatMap((row) => Object.keys(row)));
+      setMissing(missingColumns(rules.filter((r) => chosen.includes(r.id)), present));
+      return checkQuality({ records, rule_ids: chosen });
+    },
     onSuccess: setResult,
     onError: (e: Error) => toast.error("Could not run the check", { description: e.message }),
   });
@@ -255,10 +285,22 @@ function TryRules({ rules }: { rules: QualityRule[] }) {
 
       {result && (
         <div className="flex flex-col gap-3" aria-live="polite">
+          {missing.length > 0 && (
+            <p className="flex items-start gap-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>These columns aren&apos;t in the rows you pasted, so every row fails their rule: {missing.join(", ")}.</span>
+            </p>
+          )}
+          {/* Green only when everything passes; a warn-level failure still lets the pipeline continue. */}
           <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-sm",
-            result.stops_pipeline ? "border-red-400/40 bg-red-400/10 text-red-200" : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200")}>
-            {result.stops_pipeline ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
-            <span className="font-semibold">{result.stops_pipeline ? `“${result.stops_pipeline}” would stop the pipeline` : "The pipeline would continue"}</span>
+            result.stops_pipeline ? "border-red-400/40 bg-red-400/10 text-red-200"
+              : result.clean_rows < result.rows_in || result.overall < 1 ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
+              : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200")}>
+            {result.stops_pipeline ? <XCircle className="h-4 w-4" /> : result.overall < 1 ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+            <span className="font-semibold">
+              {result.stops_pipeline ? `“${result.stops_pipeline}” would stop the pipeline`
+                : result.overall < 1 ? "The pipeline would continue, with warnings" : "Every row passes"}
+            </span>
             <span>Score {(result.overall * 100).toFixed(0)}%</span>
             <span>{result.clean_rows} of {result.rows_in} rows pass through</span>
             {result.quarantined_rows > 0 && <span>{result.quarantined_rows} quarantined</span>}
@@ -341,7 +383,7 @@ export function QualityWorkspace() {
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-sm font-medium text-foreground">{r.name} <PolicyBadge policy={r.policy} /></span>
                       <span className="block truncate font-mono text-xs text-muted-foreground">
-                        {r.rule_type.toLowerCase()} · {Object.entries(r.config).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("|") : String(v)}`).join(" · ")} · {r.dimension}
+                        {RULE_LABEL[r.rule_type] ?? r.rule_type.toLowerCase()} · {Object.entries(r.config).map(([k, v]) => `${k}=${Array.isArray(v) ? v.join("|") : String(v)}`).join(" · ")} · {r.dimension}
                       </span>
                     </span>
                     <button type="button" aria-label={`Edit ${r.name}`} onClick={() => setForm(r)} className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><Pencil className="h-3.5 w-3.5" /></button>
