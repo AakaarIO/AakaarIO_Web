@@ -56,8 +56,13 @@ def _fail(total: int, failed_indices: Sequence[int]) -> CheckResult:
 # ── individual checks ───────────────────────────────────────────────────
 
 
+def _blank(value: Any) -> bool:
+    """Missing, or a string with nothing but whitespace (" " is not a value)."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
 def check_null(records: list[dict[str, Any]], *, column: str) -> CheckResult:
-    failed = [i for i, row in enumerate(records) if row.get(column) in (None, "")]
+    failed = [i for i, row in enumerate(records) if _blank(row.get(column))]
     return _fail(len(records), failed)
 
 
