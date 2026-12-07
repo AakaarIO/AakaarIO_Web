@@ -449,3 +449,15 @@ async def test_a_quality_step_checks_every_row_and_says_when_it_checked_nothing(
         1500,
         1,
     )  # row 1,400 is past the first chunk
+
+
+async def test_rerunning_an_unchanged_source_does_not_publish_a_new_schema_version(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    pipeline = await _source_pipeline(session, workspace, csv_upload, tmp_path, dataset_key="stable_schema")
+    for _ in range(3):
+        run = await _run(belt_client, full_access_token, pipeline.id)
+        assert run["state"] == RunState.SUCCESS.value, run.get("error")
+    schemas = (await belt_client.get("/api/v1/schemas", headers=_auth(full_access_token))).json()
+    [entry] = [s for s in schemas if s["dataset_key"] == "stable_schema"]
+    assert entry["latest_version"] == 1  # not 3 identical versions

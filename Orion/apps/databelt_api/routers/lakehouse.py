@@ -18,8 +18,6 @@ itself, so it holds even if the API died between the two commits.
 
 from __future__ import annotations
 
-import csv
-import io
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -37,7 +35,11 @@ from apps.databelt_api.lakehouse import tables as T
 from apps.databelt_api.lakehouse.paths import layer_path
 from apps.databelt_api.models.data_platform import LAYERS, LakehouseCommit, LakehouseTable
 from apps.databelt_api.models.schema_registry import SchemaRegistryEntry, SchemaVersion
-from apps.databelt_api.schema_registry.compat import validate_records
+from apps.databelt_api.schema_registry.compat import (
+    TooManyRowsError,
+    records_from_csv,
+    validate_records,
+)
 from apps.databelt_api.services import lineage
 from apps.databelt_api.warehouse.base import ColumnDef, WarehouseError
 from apps.databelt_api.warehouse.factory import open_warehouse
@@ -56,7 +58,7 @@ NEXT_LAYER = {"bronze": "silver", "silver": "gold"}
 Read = Annotated[Principal, Depends(require_permission("pipelines", "read"))]
 Manage = Annotated[Principal, Depends(require_permission("pipelines", "write"))]
 Ingest = Annotated[Principal, Depends(require_permission("ingestion", "write"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Key = Field(min_length=8, max_length=120, pattern=r"^[A-Za-z0-9_.:-]+$")
 
 
@@ -163,38 +165,6 @@ def _failed(run_id: uuid.UUID, code: int, message: str, **extra: Any) -> JSONRes
     return JSONResponse(status_code=code, content={"detail": message, "run_id": str(run_id), **extra})
 
 
-def _from_csv(text: str, columns: list[ColumnSchema]) -> list[dict[str, Any]]:
-    """CSV cells are text; convert each to its declared type where it cleanly
-    can. Anything that doesn't convert stays text, so validation rejects the
-    row with a reason instead of the cell being silently dropped."""
-    types = {c.name: c.data_type for c in columns}
-    out = []
-    for row in csv.DictReader(io.StringIO(text)):
-        rec: dict[str, Any] = {}
-        for k, v in row.items():
-            if k is None:
-                continue
-            v = (v or "").strip()
-            dt = types.get(k)
-            if v == "":
-                rec[k] = None
-            elif dt == "integer" and v.lstrip("-").isdigit():
-                rec[k] = int(v)
-            elif dt == "float":
-                try:
-                    rec[k] = float(v)
-                except ValueError:
-                    rec[k] = v
-            elif dt == "boolean" and v.lower() in ("true", "false", "1", "0", "yes", "no"):
-                rec[k] = v.lower() in ("true", "1", "yes")
-            else:
-                rec[k] = v
-        out.append(rec)
-        if len(out) > MAX_RECORDS:
-            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"a batch can hold at most {MAX_RECORDS} rows")
-    return out
-
-
 # ── catalog ───────────────────────────────────────────────────────────────
 @router.get("/tables")
 async def list_tables(db: Db, principal: Read, layer: Annotated[str | None, Query()] = None,
@@ -276,7 +246,14 @@ async def ingest(table_id: uuid.UUID, payload: IngestIn, db: Db, principal: Inge
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Send either records or csv")
     entry, version = await _schema(db, principal.workspace_id, t.schema_registry_id)
     cols = [ColumnSchema(name=c["name"], data_type=c["data_type"], nullable=bool(c.get("nullable", True))) for c in version.columns]
-    records = payload.records if payload.records is not None else _from_csv(payload.csv or "", cols)
+    try:
+        records = (
+            payload.records
+            if payload.records is not None
+            else records_from_csv(payload.csv or "", cols, max_rows=MAX_RECORDS)
+        )
+    except TooManyRowsError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
     if not records:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "The batch is empty")
 

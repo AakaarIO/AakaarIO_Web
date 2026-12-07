@@ -80,6 +80,11 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     One transaction per request: commit on a clean return, roll back on any
     exception. Services therefore never need to manage transactions
     themselves, and a handler that raises cannot leave a partial write.
+
+    Declare it with `Depends(get_session, scope="function")`. FastAPI's default
+    "request" scope runs the code after `yield` — the commit — only after the
+    response has been sent, so a client re-reading straight away saw the old
+    data (BUG-006), and a failed commit was reported as success.
     """
     session_factory = get_sessionmaker()
     async with session_factory() as session:

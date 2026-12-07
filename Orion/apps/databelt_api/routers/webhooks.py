@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 @router.post("", response_model=WebhookSubscriptionCreated, status_code=status.HTTP_201_CREATED)
 async def create_subscription(
     payload: WebhookSubscriptionCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "write"))],
 ) -> WebhookSubscriptionCreated:
     row = await WebhookService(session, principal.workspace_id).create(
@@ -48,7 +48,7 @@ async def create_subscription(
 
 @router.get("", response_model=list[WebhookSubscriptionRead])
 async def list_subscriptions(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "read"))],
 ) -> list[WebhookSubscriptionRead]:
     rows = await WebhookService(session, principal.workspace_id).list()
@@ -58,7 +58,7 @@ async def list_subscriptions(
 @router.post("/deliver/{subscription_id}", status_code=status.HTTP_202_ACCEPTED)
 async def trigger_delivery(
     subscription_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "write"))],
 ) -> dict[str, int]:
     from workers.webhook_worker.tasks import deliver_webhook_task
@@ -104,7 +104,7 @@ def _deliver_test(url: str, secret: str) -> dict[str, object]:
 @router.post("/{subscription_id}/test")
 async def send_test(
     subscription_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "write"))],
 ) -> dict[str, object]:
     from starlette.concurrency import run_in_threadpool
@@ -120,7 +120,7 @@ async def send_test(
 async def update_subscription(
     subscription_id: uuid.UUID,
     payload: WebhookUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "write"))],
 ) -> WebhookSubscriptionRead:
     row = await _owned(session, principal, subscription_id)
@@ -132,7 +132,7 @@ async def update_subscription(
 @router.delete("/{subscription_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_subscription(
     subscription_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("webhooks", "write"))],
 ) -> None:
     row = await _owned(session, principal, subscription_id)

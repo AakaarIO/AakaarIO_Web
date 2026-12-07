@@ -437,6 +437,13 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
       config[field.key] = field.key === "columns" ? value.split(",").map((c) => c.trim()) : value;
     }
 
+    // A typo like "ttps://" used to be saved and only fail later (BUG-003).
+    const url = typeof config.url === "string" ? config.url : null;
+    if (url !== null && !/^https?:\/\/[^\s/]+/i.test(url)) {
+      toast.error("Check the URL", { description: "It must start with http:// or https://, followed by a host name." });
+      return;
+    }
+
     if (type === "API") {
       config.auth_type = authType;
       if (authType === "header" || authType === "query") config.auth_name = authName.trim();

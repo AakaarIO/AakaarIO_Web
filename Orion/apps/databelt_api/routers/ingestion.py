@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api/v1/ingestion", tags=["ingestion"])
 @router.post("", response_model=IngestionTriggerResponse, status_code=status.HTTP_202_ACCEPTED)
 async def trigger_ingestion(
     payload: IngestionTriggerRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("ingestion", "write"))],
 ) -> IngestionTriggerResponse:
     service = IngestionService(session, principal.workspace_id)

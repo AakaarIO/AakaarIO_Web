@@ -50,6 +50,7 @@ import {
   usePipelineRuns,
   usePipelines,
   useRunPipeline,
+  missingSettings,
   useSavePipeline,
   useUpdatePipelineMeta,
   warehouseTableFor,
@@ -560,6 +561,17 @@ function PipelineEditor({
 
   async function runPipeline() {
     if (runMutation.isPending) return;
+    // Name the steps that can't run yet instead of failing on the server
+    // with an internal error (BUG-007).
+    const blocked = nodes
+      .map((node) => ({ node, need: missingSettings(node.category, nodeConfigs[node.id] ?? {}) }))
+      .filter((x) => x.need);
+    if (blocked.length) {
+      toast.error(blocked.length === 1 ? "One step isn't set up yet" : `${blocked.length} steps aren't set up yet`, {
+        description: blocked.map(({ node, need }) => `${node.label}: ${need}`).join(" · "),
+      });
+      return;
+    }
     setOuterTab("Pipeline");
     setBottomTab("Run History");
     setSelectedRunId(null);
@@ -1016,7 +1028,7 @@ function PipelineEditor({
       ) : null}
 
       {shareOpen ? (
-        <ShareDialog pipelineName={pipeline.name} onClose={() => setShareOpen(false)} />
+        <ShareDialog pipelineId={pipeline.id} pipelineName={pipeline.name} onClose={() => setShareOpen(false)} />
       ) : null}
       {deployOpen ? (
         <DeployDialog

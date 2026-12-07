@@ -126,7 +126,10 @@ async def _run_source_node(
         details = "; ".join(change.detail for change in diff.breaking_changes)
         raise PipelineNodeError(f"breaking schema change on '{dataset_key}': {details}")
 
-    await registry.register_version(dataset_key, schema, actor_id=actor_id)
+    # Only a changed (or first) schema is a new version; every run used to
+    # publish an identical one (v2..v6 all the same).
+    if diff.changes:
+        await registry.register_version(dataset_key, schema, actor_id=actor_id)
 
     landed = 0
     out: dict[str, Any] = {"columns": len(schema), "schema_changes": len(diff.changes)}

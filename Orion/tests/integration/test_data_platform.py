@@ -264,3 +264,33 @@ async def test_bad_names_and_unknown_ids(belt_client: AsyncClient, data_token: s
     bronze = await _bronze(belt_client, data_token, schema["id"])
     r = await belt_client.post(f"/api/v1/lakehouse/tables/{bronze['id']}/publish", headers=H(data_token))
     assert r.status_code == 409  # only gold publishes
+
+
+async def test_validate_and_ingest_read_the_same_csv_the_same_way(belt_client: AsyncClient, data_token: str) -> None:
+    """BUG-004: Validate parsed CSV in the browser (numbers forced, cells split on
+    every comma) while ingest read it on the server by declared type. Both now
+    share the server's reader, so a batch passes Validate exactly when ingest takes it."""
+    schema = await _schema(belt_client, data_token)
+    table = await _bronze(belt_client, data_token, schema["id"])
+    batch = (
+        "order_id,email,country,amount\n"
+        '1,"ops, team@x.com",44,10.5\n'  # quoted comma; "44" stays text in a string column
+        "2,b@x.com,US,not-a-number\n"  # amount isn't a float: rejected by both
+    )
+    val = await belt_client.post(f"/api/v1/schemas/{schema['id']}/validate", headers=H(data_token), json={"csv": batch})
+    assert val.status_code == 200, val.text
+    assert (val.json()["valid"], val.json()["rejected"]) == (1, 1)
+    assert "amount" in val.json()["errors"][0]["errors"][0]
+
+    ingest = await belt_client.post(
+        f"/api/v1/lakehouse/tables/{table['id']}/ingest",
+        headers=H(data_token),
+        json={"idempotency_key": "bug-004-same-csv", "csv": batch, "mode": "append"},
+    )
+    assert ingest.status_code == 200, ingest.text
+    assert ingest.json()["commit"]["rows_written"] == 1
+
+    both = await belt_client.post(
+        f"/api/v1/schemas/{schema['id']}/validate", headers=H(data_token), json={"csv": batch, "records": []}
+    )
+    assert both.status_code == 422  # one input at a time

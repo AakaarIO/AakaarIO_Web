@@ -287,13 +287,30 @@ interface UiConfig {
   x?: number;
   y?: number;
   label?: string;
-  subtitle?: string;
   paletteItem?: string;
 }
 
 function uiOf(config: Record<string, unknown>): UiConfig {
   const ui = config.ui;
   return ui && typeof ui === "object" ? (ui as UiConfig) : {};
+}
+
+/** What a step still needs before it can run, in plain words (BUG-007) —
+ *  the worker's own required settings, checked before Test Run. */
+export function missingSettings(category: NodeCategory, config: Record<string, unknown>): string | null {
+  const has = (key: string) => typeof config[key] === "string" && (config[key] as string).trim() !== "";
+  switch (nodeTypeForCategory(category)) {
+    case "SOURCE":
+      return has("source_id") ? null : "choose a data source";
+    case "TRANSFORM": {
+      const need = [!has("engine") && "an engine", !has("dataset_key") && "a dataset key"].filter(Boolean);
+      return need.length ? `choose ${need.join(" and ")}` : null;
+    }
+    case "WAREHOUSE_LOAD":
+      return has("dataset_key") ? null : "choose the dataset to load";
+    default:
+      return null;
+  }
 }
 
 /** A one-line summary of what a node is configured to do. */
@@ -337,7 +354,8 @@ export function pipelineToCanvas(detail: PipelineDetail): {
     return {
       id: node.key,
       label: ui.label ?? node.key,
-      subtitle: ui.subtitle ?? describeNode(node.node_type, node.config),
+      // Always from the settings: a stored subtitle went stale ("Not configured" on a filled node).
+      subtitle: describeNode(node.node_type, node.config),
       category,
       nodeType: paletteItem,
       state: "idle",
@@ -368,7 +386,6 @@ export function canvasToPipeline(
         x: positions[node.id]?.x,
         y: positions[node.id]?.y,
         label: node.label,
-        subtitle: node.subtitle,
         paletteItem: node.nodeType,
       } satisfies UiConfig;
       return {

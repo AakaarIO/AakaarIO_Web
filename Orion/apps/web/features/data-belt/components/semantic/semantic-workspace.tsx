@@ -174,7 +174,7 @@ function TryIt({ m }: { m: SemanticMetricDetail }) {
         <div className="overflow-x-auto rounded-lg border border-border">
           <table className="w-full text-left text-xs">
             <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{run.data.columns.map((c) => <th key={c} className="px-3 py-2 font-medium">{c}</th>)}</tr></thead>
-            <tbody>{run.data.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className="px-3 py-1.5">{c === null ? "null" : String(c)}</td>)}</tr>)}</tbody>
+            <tbody>{run.data.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className="px-3 py-1.5">{cell(c)}</td>)}</tr>)}</tbody>
           </table>
         </div>
       ) : <p className="text-xs text-muted-foreground">Runs exactly what callers get — the same sandboxed path as the API.</p>}
@@ -241,6 +241,13 @@ function Detail({ name, onChanged }: { name: string; onChanged: (n?: string | nu
         onConfirm={() => del.mutate()} onClose={() => setDeleting(false)} />
     </section>
   );
+}
+
+/** A result cell: floats lose their binary noise (456116.6000000003 -> 456116.6). */
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number" && !Number.isInteger(value)) return String(Number(value.toPrecision(12)));
+  return String(value);
 }
 
 export function SemanticWorkspace() {

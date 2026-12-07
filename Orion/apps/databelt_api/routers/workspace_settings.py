@@ -37,7 +37,7 @@ router = APIRouter(prefix="/api/v1/workspace", tags=["settings"])
 Read = Annotated[Principal, Depends(require_permission("workspace", "read"))]
 Admin = Annotated[Principal, Depends(require_permission("workspace", "admin"))]
 AuditRead = Annotated[Principal, Depends(require_permission("audit", "read"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 ADMIN_PERMISSION = ("workspace", "admin")
 
 

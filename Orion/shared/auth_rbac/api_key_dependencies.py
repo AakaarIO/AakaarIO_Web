@@ -31,7 +31,7 @@ class ApiKeyPrincipal:
 
 
 async def _resolve_api_key(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     x_api_key: Annotated[str | None, Header()] = None,
 ) -> ApiKey:
     if not x_api_key:

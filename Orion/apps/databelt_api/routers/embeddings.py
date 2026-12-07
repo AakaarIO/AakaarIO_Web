@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/embeddings", tags=["embeddings"])
 @router.post("/documents", response_model=list[ChunkRead], status_code=status.HTTP_201_CREATED)
 async def embed_document(
     payload: EmbedDocumentRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("embeddings", "write"))],
 ) -> list[ChunkRead]:
     chunks = await EmbeddingService(session, principal.workspace_id).embed_document(
@@ -35,7 +35,7 @@ async def embed_document(
 @router.post("/search", response_model=list[ChunkRead])
 async def search(
     payload: SearchRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("embeddings", "read"))],
 ) -> list[ChunkRead]:
     results = await EmbeddingService(session, principal.workspace_id).search(

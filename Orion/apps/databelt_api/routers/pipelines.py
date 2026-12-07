@@ -63,7 +63,7 @@ async def _detail(service: PipelineService, pipeline_id: uuid.UUID) -> PipelineD
 @router.post("", response_model=PipelineDetailRead, status_code=status.HTTP_201_CREATED)
 async def create_pipeline(
     payload: PipelineCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> PipelineDetailRead:
     service = PipelineService(session, principal.workspace_id)
@@ -86,7 +86,7 @@ async def create_pipeline(
 
 @router.get("", response_model=PageResponse[PipelineRead])
 async def list_pipelines(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -105,7 +105,7 @@ async def list_pipelines(
 @router.get("/{pipeline_id}", response_model=PipelineDetailRead)
 async def get_pipeline(
     pipeline_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
 ) -> PipelineDetailRead:
     service = PipelineService(session, principal.workspace_id)
@@ -119,7 +119,7 @@ async def get_pipeline(
 async def update_pipeline(
     pipeline_id: uuid.UUID,
     payload: PipelineUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> PipelineDetailRead:
     service = PipelineService(session, principal.workspace_id)
@@ -154,7 +154,7 @@ async def update_pipeline(
 @router.delete("/{pipeline_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_pipeline(
     pipeline_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> None:
     deleted = await PipelineService(session, principal.workspace_id).delete(
@@ -168,7 +168,7 @@ async def delete_pipeline(
 async def trigger_pipeline(
     pipeline_id: uuid.UUID,
     payload: PipelineTriggerRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> RunRead:
     # Imported here, not at module level: pulls in the Celery app and (via

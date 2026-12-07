@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/v1/leads", tags=["leads"])
 @router.post("", response_model=LeadRead, status_code=status.HTTP_201_CREATED)
 async def create_lead(
     payload: LeadCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
 ) -> LeadRead:
     lead = await LeadService(session, principal.workspace_id).create(
@@ -33,7 +33,7 @@ async def create_lead(
 
 @router.get("", response_model=PageResponse[LeadRead])
 async def list_leads(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "read"))],
     status_: Annotated[LeadStatus | None, Query(alias="status")] = None,
     owner_id: Annotated[uuid.UUID | None, Query()] = None,
@@ -55,7 +55,7 @@ async def list_leads(
 @router.get("/{lead_id}", response_model=LeadRead)
 async def get_lead(
     lead_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "read"))],
 ) -> LeadRead:
     lead = await LeadService(session, principal.workspace_id).get(lead_id)
@@ -68,7 +68,7 @@ async def get_lead(
 async def update_lead(
     lead_id: uuid.UUID,
     payload: LeadUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
 ) -> LeadRead:
     lead = await LeadService(session, principal.workspace_id).update(
@@ -82,7 +82,7 @@ async def update_lead(
 @router.delete("/{lead_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_lead(
     lead_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
 ) -> None:
     deleted = await LeadService(session, principal.workspace_id).delete(
@@ -95,7 +95,7 @@ async def delete_lead(
 @router.post("/{lead_id}/convert", response_model=LeadConversionResult)
 async def convert_lead(
     lead_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
 ) -> LeadConversionResult:
     result = await LeadService(session, principal.workspace_id).convert(

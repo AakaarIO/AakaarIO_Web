@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/companies", tags=["companies"])
 @router.post("", response_model=CompanyRead, status_code=status.HTTP_201_CREATED)
 async def create_company(
     payload: CompanyCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("companies", "write"))],
 ) -> CompanyRead:
     company = await CompanyService(session, principal.workspace_id).create(
@@ -32,7 +32,7 @@ async def create_company(
 
 @router.get("", response_model=PageResponse[CompanyRead])
 async def list_companies(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("companies", "read"))],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -51,7 +51,7 @@ async def list_companies(
 @router.get("/{company_id}", response_model=CompanyRead)
 async def get_company(
     company_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("companies", "read"))],
 ) -> CompanyRead:
     company = await CompanyService(session, principal.workspace_id).get(company_id)
@@ -64,7 +64,7 @@ async def get_company(
 async def update_company(
     company_id: uuid.UUID,
     payload: CompanyUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("companies", "write"))],
 ) -> CompanyRead:
     company = await CompanyService(session, principal.workspace_id).update(
@@ -78,7 +78,7 @@ async def update_company(
 @router.delete("/{company_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_company(
     company_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("companies", "write"))],
 ) -> None:
     deleted = await CompanyService(session, principal.workspace_id).delete(

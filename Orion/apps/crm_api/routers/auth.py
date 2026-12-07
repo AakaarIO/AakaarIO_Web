@@ -66,7 +66,7 @@ def _client_ip(request: Request) -> str:
 )
 async def register(
     payload: RegisterRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     workspace_id: WorkspaceHeader,
 ) -> UserRead:
     # Anyone who knew (or guessed) a workspace id could join that tenant.
@@ -102,7 +102,7 @@ async def register(
 async def login(
     payload: LoginRequest,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     workspace_id: WorkspaceHeader,
 ) -> TokenPairResponse:
     settings = get_settings()
@@ -141,7 +141,7 @@ async def login(
 )
 async def refresh(
     payload: RefreshRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> TokenPairResponse:
     """Rotating refresh: every refresh token works exactly once.
 
@@ -184,7 +184,7 @@ async def refresh(
 )
 async def logout_all(
     principal: CurrentPrincipal,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> None:
     await AuthService(session, principal.workspace_id).revoke_all_tokens(
         principal.user_id, reason="logout_all"
@@ -208,7 +208,7 @@ class SSOExchangeResponse(TokenPairResponse):
 async def sso_aakaario(
     payload: SSOExchangeRequest,
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> SSOExchangeResponse:
     if not await shared_limiter().hit(f"sso-ip:{_client_ip(request)}", limit=30):
         raise _TOO_MANY
@@ -230,7 +230,7 @@ async def sso_aakaario(
 @router.get("/me", response_model=PrincipalRead, summary="Describe the current caller")
 async def me(
     principal: CurrentPrincipal,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> PrincipalRead:
     from shared.db.models.user import User
     from shared.db.models.workspace import Workspace

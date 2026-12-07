@@ -188,3 +188,25 @@ async def test_data_source_creation_is_audited_without_the_credential(
     )
     entry = result.scalars().one()
     assert secret not in repr(entry.after)
+
+
+@pytest.mark.parametrize(
+    ("url", "status"),
+    [
+        ("ttps://example.com/sales.csv", 422),  # BUG-003: the missing "h"
+        ("example.com/sales.csv", 422),
+        ("ftp://example.com/sales.csv", 422),
+        ("https://", 422),
+        ("https://example.com/sales.csv", 201),
+        ("http://intranet.local/export.csv", 201),
+    ],
+)
+async def test_a_source_url_must_be_http_or_https_with_a_host(
+    belt_client: AsyncClient, sources_token: str, url: str, status: int
+) -> None:
+    response = await belt_client.post(
+        "/api/v1/sources",
+        json={"name": f"Remote CSV {url}", "connector_type": "HTTP", "config": {"url": url}},
+        headers=_auth(sources_token),
+    )
+    assert response.status_code == status, response.text

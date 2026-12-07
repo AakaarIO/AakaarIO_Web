@@ -45,7 +45,7 @@ from shared.runs.service import RunService
 router = APIRouter(prefix="/api/v1/storage", tags=["storage"])
 Read = Annotated[Principal, Depends(require_permission("pipelines", "read"))]
 Manage = Annotated[Principal, Depends(require_permission("pipelines", "write"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 JOB_TYPES = ("lakehouse.optimize", "storage.compact", "storage.vacuum", "storage.retention")
 
 

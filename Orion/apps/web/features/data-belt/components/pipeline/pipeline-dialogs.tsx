@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Loader2, Rocket, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
+import { dataBeltHref } from "../../constants/sections";
 
 function ModalShell({
   onClose,
@@ -37,15 +38,19 @@ function ModalShell({
 /* ─────────────────────────────── share dialog ──────────────────────────── */
 
 export function ShareDialog({
+  pipelineId,
   pipelineName,
   onClose,
 }: {
+  pipelineId: string;
   pipelineName: string;
   onClose: () => void;
 }) {
-  const [access, setAccess] = useState<"view" | "edit">("view");
   const [copied, setCopied] = useState(false);
-  const link = `https://app.orion.dev/data-belt/pipelines/customer-360?access=${access}`;
+  // This pipeline's real address in this app. Access follows the viewer's own
+  // workspace permissions — there is no separate per-link access to grant.
+  const base = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
+  const link = `${typeof window === "undefined" ? "" : window.location.origin}${base}${dataBeltHref("pipelines")}/${pipelineId}`;
 
   async function copyLink() {
     try {
@@ -77,24 +82,6 @@ export function ShareDialog({
         </button>
       </header>
 
-      <div className="mt-4 flex gap-1.5">
-        {(["view", "edit"] as const).map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => setAccess(option)}
-            className={cn(
-              "flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize transition",
-              access === option
-                ? "border-primary/50 bg-primary/10 text-primary"
-                : "border-border text-muted-foreground hover:text-foreground",
-            )}
-          >
-            Can {option}
-          </button>
-        ))}
-      </div>
-
       <div className="orion-glass-control mt-3 flex items-center gap-2 rounded-lg px-2.5 py-2">
         <input
           readOnly
@@ -118,8 +105,8 @@ export function ShareDialog({
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        Anyone in your workspace with this link can {access === "edit" ? "edit" : "view"} the
-        pipeline.
+        Opens this pipeline for people in your workspace. What they can do follows their own
+        Data Belt permissions.
       </p>
     </ModalShell>
   );

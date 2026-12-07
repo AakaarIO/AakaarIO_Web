@@ -46,7 +46,7 @@ def _caller(action: str):  # type: ignore[no-untyped-def]
 
     async def _dep(
         request: Request,
-        session: Annotated[AsyncSession, Depends(get_session)],
+        session: Annotated[AsyncSession, Depends(get_session, scope="function")],
         x_api_key: Annotated[str | None, Header()] = None,
     ) -> _Caller:
         if x_api_key:
@@ -93,7 +93,7 @@ class StoreWrite(BaseModel):
 
 @router.get("", response_model=StoreRead)
 async def read_store(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[_Caller, Depends(_caller("read"))],
 ) -> StoreRead:
     row = (
@@ -118,7 +118,7 @@ async def read_store(
 @router.put("", response_model=StoreRead)
 async def write_store(
     payload: StoreWrite,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[_Caller, Depends(_caller("write"))],
 ) -> StoreRead:
     if len(json.dumps(payload.document, separators=(",", ":"))) > MAX_DOCUMENT_BYTES:

@@ -44,25 +44,13 @@ const keys = { list: ["data-belt", "schemas"] as const, one: (id: string) => ["d
 const field = "orion-glass-control rounded-md px-2 py-1.5 text-xs text-foreground outline-none";
 const label = "text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground";
 
-function parseRows(text: string): Record<string, unknown>[] {
+/** JSON array → records; anything else is CSV, sent as text for the server to read. */
+function rowsFor(text: string): { records: Record<string, unknown>[] } | { csv: string } {
   const t = text.trim();
-  if (!t) return [];
-  if (t.startsWith("[")) {
-    const v: unknown = JSON.parse(t);
-    if (!Array.isArray(v) || v.some((r) => typeof r !== "object" || r === null || Array.isArray(r))) throw new Error("JSON must be an array of objects");
-    return v as Record<string, unknown>[];
-  }
-  const [head, ...lines] = t.split(/\r?\n/).filter(Boolean);
-  const cols = head.split(",").map((c) => c.trim());
-  return lines.map((line) => {
-    const cells = line.split(",");
-    return Object.fromEntries(cols.map((c, i) => {
-      const v = (cells[i] ?? "").trim();
-      if (v === "") return [c, null];
-      if (v === "true" || v === "false") return [c, v === "true"];
-      return [c, !Number.isNaN(Number(v)) ? Number(v) : v];
-    }));
-  });
+  if (!t.startsWith("[")) return { csv: t };
+  const v: unknown = JSON.parse(t);
+  if (!Array.isArray(v) || v.some((r) => typeof r !== "object" || r === null || Array.isArray(r))) throw new Error("JSON must be an array of objects");
+  return { records: v as Record<string, unknown>[] };
 }
 
 function parseContract(text: string): DataContract {
@@ -87,7 +75,7 @@ function ColumnsEditor({ value, onChange }: { value: RegistryColumn[]; onChange:
   return (
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-[1fr_120px_96px_28px] gap-1.5 px-0.5">
-        <span className={label}>Column</span><span className={label}>Type</span><span className={label}>Nullable</span><span />
+        <span className={label}>Column</span><span className={label}>Type</span><span className={label}>Required</span><span />
       </div>
       {value.map((c, i) => (
         <div key={i} className="grid grid-cols-[1fr_120px_96px_28px] items-center gap-1.5">
@@ -96,7 +84,8 @@ function ColumnsEditor({ value, onChange }: { value: RegistryColumn[]; onChange:
             {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input type="checkbox" checked={c.nullable} onChange={(e) => set(i, { nullable: e.target.checked })} /> {c.nullable ? "optional" : "required"}
+            {/* One question, one answer: ticked means a value must be present. */}
+            <input type="checkbox" aria-label={`Column ${c.name || i + 1} is required`} checked={!c.nullable} onChange={(e) => set(i, { nullable: !e.target.checked })} /> {c.nullable ? "optional" : "required"}
           </label>
           <button type="button" aria-label={`Remove column ${c.name || i + 1}`} onClick={() => onChange(value.filter((_, j) => j !== i))}
             disabled={value.length === 1} className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-destructive disabled:opacity-30">
@@ -300,7 +289,7 @@ function VersionsTab({ schema, onChanged }: { schema: SchemaDetail; onChanged: (
 
 function ValidateTab({ schema }: { schema: SchemaDetail }) {
   const [text, setText] = useState("");
-  const run = useMutation({ mutationFn: () => validateSchemaRecords(schema.id, parseRows(text)) });
+  const run = useMutation({ mutationFn: () => validateSchemaRecords(schema.id, rowsFor(text)) });
   const r: ValidationResult | undefined = run.data;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -318,9 +307,13 @@ function ValidateTab({ schema }: { schema: SchemaDetail }) {
         {run.isError ? <p className="text-xs text-destructive">{run.error.message}</p> : null}
         {r ? (
           <>
-            <p className="text-sm text-foreground">
-              <span className="text-emerald-300">{r.valid} valid</span> · <span className={r.rejected ? "text-red-300" : "text-muted-foreground"}>{r.rejected} rejected</span> of {r.total}
-            </p>
+            {r.total === 0 ? (
+              <p className="text-sm text-amber-200">No data rows found — paste a header line and at least one row under it.</p>
+            ) : (
+              <p className="text-sm text-foreground">
+                <span className="text-emerald-300">{r.valid} valid</span> · <span className={r.rejected ? "text-red-300" : "text-muted-foreground"}>{r.rejected} rejected</span> of {r.total}
+              </p>
+            )}
             <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto text-xs">
               {r.errors.map((e) => <li key={e.row} className="rounded border border-red-400/20 px-2 py-1 text-red-200">Row {e.row + 1}: {e.errors.join("; ")}</li>)}
             </ul>
