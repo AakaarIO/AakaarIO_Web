@@ -22,7 +22,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/shared/lib/utils";
 import { dataBeltApi } from "@/shared/lib/api-client";
 import { dataBeltHref } from "../../constants/sections";
-import { useBackendSession, usePipelines, warehouseTableFor, type WarehouseRows } from "../../hooks";
+import { useBackendSession, usePipelines, warehouseTargetFor, type WarehouseRows } from "../../hooks";
 import { fetchPipeline, fetchWarehouseCatalog, fetchWarehouseHistory, type WarehouseRelation } from "../../api";
 import { BeltHeader, Centered } from "../shell";
 
@@ -162,16 +162,27 @@ export function WarehouseWorkspace() {
     query.mutate(statement);
   };
 
-  /** Tables this workspace's pipelines load, offered as one-click queries. */
+  /** Tables this workspace's pipelines load, offered as one-click queries —
+   *  only once they really exist in the warehouse (BUG-011), under the
+   *  warehouse's own name for them. */
   const tables = useMutation({
     mutationFn: async () => {
-      const details = await Promise.all(
-        (pipelines.data?.items ?? []).map((pipeline) => fetchPipeline(pipeline.id)),
-      );
-      const found: { pipeline: string; table: string }[] = [];
+      const [details, catalog] = await Promise.all([
+        Promise.all((pipelines.data?.items ?? []).map((pipeline) => fetchPipeline(pipeline.id))),
+        fetchWarehouseCatalog(),
+      ]);
+      const found: { pipeline: string; table: string; loaded: boolean }[] = [];
       for (const detail of details) {
-        const table = warehouseTableFor(detail);
-        if (table) found.push({ pipeline: detail.name, table });
+        const target = warehouseTargetFor(detail);
+        if (!target) continue;
+        const relation = catalog.relations.find(
+          (r) => r.database === target.database && r.schema === target.schema && r.name === target.table,
+        );
+        found.push({
+          pipeline: detail.name,
+          table: relation?.fqn ?? `${target.database}.${target.schema}.${target.table}`,
+          loaded: Boolean(relation),
+        });
       }
       return found;
     },
@@ -231,18 +242,19 @@ export function WarehouseWorkspace() {
           <div className="flex flex-wrap gap-1.5">
             {knownTables.map((entry) => (
               <button
-                key={entry.table}
+                key={`${entry.pipeline}:${entry.table}`}
                 type="button"
+                disabled={!entry.loaded}
                 onClick={() => {
                   const statement = `SELECT * FROM ${entry.table} LIMIT 50`;
                   setSql(statement);
                   query.mutate(statement);
                 }}
-                className="rounded-md border border-border px-2 py-1 text-left text-xs text-muted-foreground transition hover:border-primary hover:text-primary"
-                title={entry.table}
+                className="rounded-md border border-border px-2 py-1 text-left text-xs text-muted-foreground transition enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                title={entry.loaded ? entry.table : "Not loaded yet — run the pipeline after its data reaches Gold"}
               >
                 <span className="block font-mono">{entry.table}</span>
-                <span className="block text-xs">{entry.pipeline}</span>
+                <span className="block text-xs">{entry.loaded ? entry.pipeline : `${entry.pipeline} · not loaded yet`}</span>
               </button>
             ))}
           </div>

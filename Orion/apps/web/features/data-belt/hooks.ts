@@ -382,16 +382,43 @@ export function canvasToPipeline(
 }
 
 /** The dataset a pipeline loads into the warehouse, if it loads one. */
-export function warehouseTableFor(detail: PipelineDetail | undefined): string | null {
+/** Where a pipeline's Warehouse Load writes — the worker's own defaults:
+ *  database "orion", schema "gold", table = the `table` setting, else the dataset key. */
+export function warehouseTargetFor(
+  detail: PipelineDetail | undefined,
+): { database: string; schema: string; table: string } | null {
   const load = detail?.nodes.find((node) => node.node_type === "WAREHOUSE_LOAD");
-  const dataset = load?.config?.dataset_key;
-  if (typeof dataset !== "string" || !dataset) return null;
-  const schema = typeof load?.config?.schema === "string" ? load.config.schema : "gold";
-  const database = typeof load?.config?.database === "string" ? load.config.database : "orion";
-  return `"${database}".${schema}.${dataset}`;
+  const config = load?.config ?? {};
+  const text = (key: string) => (typeof config[key] === "string" && config[key] ? (config[key] as string) : null);
+  const dataset = text("dataset_key");
+  if (!dataset) return null;
+  return { database: text("database") ?? "orion", schema: text("schema") ?? "gold", table: text("table") ?? dataset };
+}
+
+export function warehouseTableFor(detail: PipelineDetail | undefined): string | null {
+  const target = warehouseTargetFor(detail);
+  return target ? `"${target.database}".${target.schema}.${target.table}` : null;
 }
 
 /* ── runs -> UI ──────────────────────────────────────────────────────── */
+
+/** One line saying what a run did, from its nodes' results (or its error). */
+export function runDetail(run: Run): string {
+  if (run.error) return run.error;
+  const parts: string[] = [];
+  for (const node of Object.values(run.output?.nodes ?? {})) {
+    if (node.table) {
+      const version = node.table_version != null ? ` (v${node.table_version})` : "";
+      parts.push(`${formatRows(node.rows_read ?? 0)} rows → ${node.table}${version}`);
+    }
+    if (node.rules_evaluated != null) {
+      parts.push(node.rules_evaluated === 0 ? "quality: no rules to check" : `quality: ${node.rules_evaluated} rules, ${node.quarantined ?? 0} rows held back`);
+    }
+    if (node.rows_loaded != null) parts.push(`${formatRows(node.rows_loaded)} loaded to warehouse`);
+  }
+  if (parts.length) return parts.join(" · ");
+  return run.state === "SUCCESS" ? "Done" : run.state === "FAILED" ? "Failed" : "In progress";
+}
 
 export function formatRows(rows: number): string {
   if (rows >= 1_000_000) return `${(rows / 1_000_000).toFixed(1)}M`;

@@ -80,10 +80,26 @@ export interface PipelineUpdate {
 export type RunState = "QUEUED" | "RUNNING" | "SUCCESS" | "FAILED" | "RETRYING";
 
 /** What the pipeline worker writes into `Run.output`. */
+/** What one pipeline node reported (the worker keeps it on the run). */
+export interface RunNodeOutput {
+  type?: string;
+  rows_read?: number;
+  table?: string;
+  table_rows?: number;
+  table_version?: number | null;
+  write_mode?: string;
+  rules_evaluated?: number;
+  clean?: number;
+  quarantined?: number;
+  rows_loaded?: number;
+  [key: string]: unknown;
+}
+
 export interface RunOutput {
   executed?: string[];
   skipped?: string[];
   failed?: string[];
+  nodes?: Record<string, RunNodeOutput>;
   [key: string]: unknown;
 }
 

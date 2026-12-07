@@ -92,7 +92,10 @@ function SourceForm({
         </select>
       </Field>
 
-      <Field label="Dataset key" hint="Names this dataset's Bronze/Silver/Gold tables.">
+      <Field
+        label="Dataset key"
+        hint="The Lakehouse table it fills: sales.orders → namespace sales, table orders; a plain key goes under pipelines."
+      >
         <input
           value={str(config, "dataset_key")}
           onChange={(event) => set("dataset_key", event.target.value || undefined)}
@@ -113,6 +116,33 @@ function SourceForm({
           — off means schema check only, no data written
         </span>
       </label>
+
+      {config.land_bronze ? (
+        <Field label="Each run" hint="Append adds the rows again on every run; Overwrite keeps only the latest read.">
+          <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Each run">
+            {(
+              [
+                ["append", "Append rows"],
+                ["overwrite", "Overwrite table"],
+              ] as const
+            ).map(([mode, label]) => {
+              const active = (str(config, "write_mode") || "append") === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => set("write_mode", mode === "append" ? undefined : mode)}
+                  className={`${inputClass} text-left ${active ? "border-[#35dadd]/60 text-foreground" : "text-muted-foreground"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Field>
+      ) : null}
 
       <Field label="Chunk size">
         <input

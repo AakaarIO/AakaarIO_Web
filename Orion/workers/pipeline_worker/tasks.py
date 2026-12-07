@@ -36,10 +36,11 @@ Node-type behaviour in this phase:
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from typing import Any
 
-from apps.databelt_api.connectors.base import Connector
+from apps.databelt_api.connectors.base import Connector, ConnectorError
 from apps.databelt_api.lakehouse.delta_writer import DeltaWriteError
 from apps.databelt_api.pipelines.dag import DagEdgeRef
 from apps.databelt_api.quality.engine import (
@@ -59,6 +60,8 @@ from shared.queue.celery_app import celery_app
 from shared.queue.task_runner import run_task_coroutine
 from shared.runs.service import RunNotFoundError, RunService
 from workers.pipeline_worker.executor import NodeOutcome, execute_pipeline
+
+log = logging.getLogger(__name__)
 
 
 class PipelineNodeError(Exception):
@@ -85,7 +88,11 @@ async def _load_dag(
 
 
 async def _run_source_node(
-    session: Any, workspace_id: uuid.UUID, config: dict[str, Any], actor_id: uuid.UUID | None
+    session: Any,
+    workspace_id: uuid.UUID,
+    config: dict[str, Any],
+    actor_id: uuid.UUID | None,
+    run_id: uuid.UUID,
 ) -> dict[str, Any]:
     from apps.databelt_api.services.data_source import DataSourceService
     from apps.databelt_api.services.schema_registry import SchemaRegistryService
@@ -104,6 +111,13 @@ async def _run_source_node(
     dataset_key = config.get("dataset_key")
     if not dataset_key:
         return {"columns": len(schema)}
+    if config.get("land_bronze"):
+        from apps.databelt_api.lakehouse import pipeline_tables
+
+        try:  # before anything is registered or written
+            pipeline_tables.split_key(dataset_key)
+        except pipeline_tables.PipelineTableError as exc:
+            raise PipelineNodeError(str(exc)) from exc
 
     registry = SchemaRegistryService(session, workspace_id)
     diff = await registry.diff_against_latest(dataset_key, schema)
@@ -114,17 +128,42 @@ async def _run_source_node(
     await registry.register_version(dataset_key, schema, actor_id=actor_id)
 
     landed = 0
+    out: dict[str, Any] = {"columns": len(schema), "schema_changes": len(diff.changes)}
     if config.get("land_bronze"):
-        from apps.databelt_api.lakehouse.medallion import ingest_to_bronze
+        from apps.databelt_api.lakehouse import pipeline_tables
+        from apps.databelt_api.lakehouse.delta_writer import write_records
 
+        mode = config.get("write_mode", "append")
+        if mode not in ("append", "overwrite"):
+            raise PipelineNodeError("source node: write mode must be 'append' or 'overwrite'")
         chunk_size = int(config.get("chunk_size", 1000))
         records: list[dict[str, Any]] = []
         for batch in connector.read_chunks(chunk_size=chunk_size):
             records.extend(batch.records)
-        ingest_to_bronze(workspace_id, dataset_key, records)
+        try:
+            uri = await pipeline_tables.location(session, workspace_id, dataset_key, "bronze")
+        except pipeline_tables.PipelineTableError as exc:
+            raise PipelineNodeError(str(exc)) from exc
+        write_records(uri, records, mode=mode)
+        table = await pipeline_tables.record_write(
+            session,
+            workspace_id,
+            dataset_key=dataset_key,
+            layer="bronze",
+            uri=uri,
+            rows=len(records),
+            run_id=run_id,
+            actor_id=actor_id,
+        )
         landed = len(records)
+        out.update(
+            write_mode=mode,
+            table=f"{table.namespace}.{table.name}",
+            table_rows=table.row_count,
+            table_version=table.table_version,
+        )
 
-    return {"columns": len(schema), "schema_changes": len(diff.changes), "bronze_rows": landed}
+    return {**out, "rows_read": landed, "bronze_rows": landed}
 
 
 def _engine_rule(row: Any) -> EngineQualityRule:
@@ -194,10 +233,10 @@ async def _run_transform_node(workspace_id: uuid.UUID, config: dict[str, Any]) -
 
 
 async def _run_warehouse_load_node(
-    workspace_id: uuid.UUID, config: dict[str, Any]
+    session: Any, workspace_id: uuid.UUID, config: dict[str, Any]
 ) -> dict[str, Any]:
+    from apps.databelt_api.lakehouse import pipeline_tables
     from apps.databelt_api.lakehouse.delta_writer import read_records
-    from apps.databelt_api.lakehouse.paths import gold_path
     from apps.databelt_api.warehouse.base import ColumnDef
     from apps.databelt_api.warehouse.factory import build_adapter
 
@@ -209,9 +248,18 @@ async def _run_warehouse_load_node(
     schema = config.get("schema", "gold")
     table = config.get("table", dataset_key)
 
-    records = read_records(gold_path(workspace_id, dataset_key))
+    try:
+        gold = await pipeline_tables.location(session, workspace_id, dataset_key, "gold")
+    except pipeline_tables.PipelineTableError as exc:
+        raise PipelineNodeError(str(exc)) from exc
+    records = read_records(gold)
     if not records:
-        return {"rows_loaded": 0}
+        # Loading nothing used to "succeed" with 0 rows and leave a table
+        # listed in the Warehouse that didn't exist (BUG-011).
+        raise PipelineNodeError(
+            f"there is no Gold data for '{dataset_key}' to load yet — promote it to Gold in "
+            "the Lakehouse, or add a transform step before this load"
+        )
 
     columns = [
         ColumnDef(name=name, data_type=_infer_column_type(value))
@@ -250,23 +298,31 @@ async def _run_pipeline(
         nodes_by_key, edge_refs = await _load_dag(session, workspace_id, pipeline_id)
         await session.commit()
 
+    # What each node reported (rows read, rows loaded, rules checked, ...),
+    # kept on the run so Run History can show it (BUG-010).
+    node_outputs: dict[str, dict[str, Any]] = {}
+
     def run_node(key: str) -> NodeOutcome:
         node = nodes_by_key[key]
 
-        async def _execute() -> None:
+        async def _execute() -> dict[str, Any]:
+            result: dict[str, Any] = {}
             async with session_factory() as node_session:
                 if node.node_type.value == "SOURCE":
-                    await _run_source_node(node_session, workspace_id, node.config, run.created_by)
+                    result = await _run_source_node(
+                        node_session, workspace_id, node.config, run.created_by, run_id
+                    )
                 elif node.node_type.value == "QUALITY_CHECK":
-                    await _run_quality_node(node_session, workspace_id, node, node.config)
+                    result = await _run_quality_node(node_session, workspace_id, node, node.config)
                 elif node.node_type.value == "TRANSFORM":
-                    await _run_transform_node(workspace_id, node.config)
+                    result = await _run_transform_node(workspace_id, node.config)
                 elif node.node_type.value == "WAREHOUSE_LOAD":
-                    await _run_warehouse_load_node(workspace_id, node.config)
+                    result = await _run_warehouse_load_node(node_session, workspace_id, node.config)
                 # CUSTOM: stub success, see module docstring.
                 await node_session.commit()
+            return result
 
-        asyncio.run(_execute())
+        node_outputs[key] = {"type": node.node_type.value.lower(), **asyncio.run(_execute())}
         return NodeOutcome.SUCCESS
 
     # Why a node failed, keyed by node. Without this the Run only records
@@ -284,8 +340,18 @@ async def _run_pipeline(
             TransformError,
             WarehouseError,
             DeltaWriteError,
+            ConnectorError,
         ) as exc:
             node_errors[key] = f"{type(exc).__name__}: {exc}"
+            return NodeOutcome.FAILED
+        except Exception as exc:
+            # Anything else used to fail the node with no reason at all. Its
+            # message may not be scrubbed, so the run gets the type only and
+            # the full detail goes to the worker log.
+            log.exception("pipeline %s node %s failed", pipeline_id, key)
+            node_errors[key] = (
+                f"unexpected error ({type(exc).__name__}) — details are in the worker log"
+            )
             return NodeOutcome.FAILED
 
     # execute_pipeline is sync and calls run_node_catching synchronously,
@@ -309,8 +375,12 @@ async def _run_pipeline(
             "skipped": result.skipped,
             "failed": failed,
             "node_errors": node_errors,
+            "nodes": node_outputs,
         }
+        # "Records" on a run = rows the pipeline read from its sources.
+        records = sum(int(o.get("rows_read", 0)) for o in node_outputs.values())
         try:
+            await runs.report_progress(run_id, progress=100, records_processed=records)
             if result.succeeded:
                 await runs.mark_success(run_id, output=redact(output))
             else:

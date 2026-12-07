@@ -16,6 +16,7 @@ import { cn } from "@/shared/lib/utils";
 import {
   formatDuration,
   formatRows,
+  runDetail,
   metricsFromRuns,
   useRunLogs,
   useWarehousePreview,
@@ -199,9 +200,9 @@ export function RunHistoryPanel({
                 <td className="px-2 py-1.5 text-muted-foreground">{run.run_type}</td>
                 <td
                   className="max-w-[220px] truncate px-2 py-1.5 text-muted-foreground"
-                  title={run.error ?? run.progress}
+                  title={runDetail(run)}
                 >
-                  {run.error ?? run.progress}
+                  {runDetail(run)}
                 </td>
               </tr>
             );

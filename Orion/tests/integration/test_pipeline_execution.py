@@ -62,7 +62,8 @@ def full_access_token(full_access_user: User) -> str:
 def csv_with_nulls(tmp_path: Path) -> Path:
     path = tmp_path / "customers.csv"
     path.write_text(
-        "id,email\n1,a@x.com\n2,\n3,c@x.com\n", encoding="utf-8"  # row 2 has a missing email
+        "id,email\n1,a@x.com\n2,\n3,c@x.com\n",
+        encoding="utf-8",  # row 2 has a missing email
     )
     return path
 
@@ -165,11 +166,9 @@ async def test_pipeline_with_no_quality_failure_succeeds_through_warehouse_load(
                 "node_type": "QUALITY_CHECK",
                 "config": {"source_id": str(source.id)},
             },
-            # Phase 6 gave WAREHOUSE_LOAD real behaviour, so it needs a
-            # dataset_key. Nothing has landed in Gold under this key, which the
-            # node reports as zero rows loaded — a success, and all this test
-            # needs: the point here is that a *passing* quality gate leaves the
-            # downstream node runnable.
+            # The load needs Gold data for its dataset key (an empty Gold is
+            # now an error, BUG-011); it is put in place below. The point here
+            # is that a *passing* quality gate leaves the downstream node runnable.
             {
                 "key": "load",
                 "node_type": "WAREHOUSE_LOAD",
@@ -198,6 +197,11 @@ async def test_pipeline_with_no_quality_failure_succeeds_through_warehouse_load(
     )
     await session.commit()
 
+    from apps.databelt_api.lakehouse.delta_writer import write_records
+    from apps.databelt_api.lakehouse.paths import gold_path
+
+    write_records(gold_path(workspace.id, "clean_customers"), [{"id": 1, "email": "a@x.com"}])
+
     triggered = await belt_client.post(
         f"/api/v1/pipelines/{pipeline.id}/trigger", json={}, headers=_auth(full_access_token)
     )
@@ -205,8 +209,9 @@ async def test_pipeline_with_no_quality_failure_succeeds_through_warehouse_load(
 
     polled = await belt_client.get(f"/api/v1/runs/{run_id}", headers=_auth(full_access_token))
     body = polled.json()
-    assert body["state"] == RunState.SUCCESS.value
+    assert body["state"] == RunState.SUCCESS.value, body.get("error")
     assert set(body["output"]["executed"]) == {"extract", "quality", "load"}
+    assert body["output"]["nodes"]["load"]["rows_loaded"] == 1
     assert body["output"]["skipped"] == []
 
 
@@ -226,3 +231,163 @@ async def test_pipeline_trigger_requires_permission(
         f"/api/v1/pipelines/{pipeline.id}/trigger", json={}, headers=_auth(token)
     )
     assert response.status_code == 403
+
+
+# ── pipeline writes are Lakehouse tables (BUG-010, BUG-011, BUG-014, BUG-005) ──
+async def _source_pipeline(
+    session, workspace, csv_upload, tmp_path, *, dataset_key, extra=None, load=False
+):
+    csv_file = tmp_path / f"source_{abs(hash(dataset_key))}.csv"
+    csv_file.write_text("id,email\n1,a@x.com\n2,b@x.com\n3,c@x.com\n", encoding="utf-8")
+    source = await DataSourceService(session, workspace.id).create(
+        name=f"Source {dataset_key}",
+        connector_type=ConnectorType.CSV,
+        config={"file_path": csv_upload(workspace.id, csv_file)},
+        credential=None,
+        actor_id=None,
+    )
+    await session.commit()
+    nodes = [
+        {
+            "key": "extract",
+            "node_type": "SOURCE",
+            "config": {
+                "source_id": str(source.id),
+                "dataset_key": dataset_key,
+                "land_bronze": True,
+                **(extra or {}),
+            },
+        }
+    ]
+    edges = []
+    if load:
+        nodes.append(
+            {"key": "load", "node_type": "WAREHOUSE_LOAD", "config": {"dataset_key": dataset_key}}
+        )
+        edges.append({"from_key": "extract", "to_key": "load"})
+    pipeline = await PipelineService(session, workspace.id).create(
+        name=f"Pipe {dataset_key}", description=None, nodes=nodes, edges=edges, actor_id=None
+    )
+    await session.commit()
+    return pipeline
+
+
+async def _run(belt_client, token, pipeline_id) -> dict:
+    run_id = (
+        await belt_client.post(
+            f"/api/v1/pipelines/{pipeline_id}/trigger", json={}, headers=_auth(token)
+        )
+    ).json()["id"]
+    return (await belt_client.get(f"/api/v1/runs/{run_id}", headers=_auth(token))).json()
+
+
+async def _lakehouse(belt_client, token, name: str) -> list[dict]:
+    tables = (await belt_client.get("/api/v1/lakehouse/tables", headers=_auth(token))).json()
+    return [t for t in tables if t["name"] == name]
+
+
+async def test_a_pipeline_write_shows_in_the_lakehouse_with_rows_and_commits(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    pipeline = await _source_pipeline(
+        session, workspace, csv_upload, tmp_path, dataset_key="telco_pipe_test"
+    )
+
+    run = await _run(belt_client, full_access_token, pipeline.id)
+    assert run["state"] == RunState.SUCCESS.value, run.get("error")
+    assert run["records_processed"] == 3  # BUG-010: no longer 0
+    assert run["output"]["nodes"]["extract"]["rows_read"] == 3
+
+    [table] = await _lakehouse(belt_client, full_access_token, "telco_pipe_test")  # BUG-014
+    assert (table["namespace"], table["layer"], table["row_count"]) == ("pipelines", "bronze", 3)
+
+    again = await _run(belt_client, full_access_token, pipeline.id)  # append (the default)
+    assert again["output"]["nodes"]["extract"]["table_rows"] == 6
+    [table] = await _lakehouse(belt_client, full_access_token, "telco_pipe_test")
+    assert table["row_count"] == 6
+    detail = (
+        await belt_client.get(
+            f"/api/v1/lakehouse/tables/{table['id']}", headers=_auth(full_access_token)
+        )
+    ).json()
+    commits = detail.get("commits", [])
+    assert len(commits) == 2 and {c["run_id"] for c in commits} == {run["id"], again["id"]}
+
+
+async def test_overwrite_mode_replaces_instead_of_adding(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    pipeline = await _source_pipeline(
+        session,
+        workspace,
+        csv_upload,
+        tmp_path,
+        dataset_key="sales.orders",
+        extra={"write_mode": "overwrite"},
+    )
+    for _ in range(3):
+        run = await _run(belt_client, full_access_token, pipeline.id)
+        assert run["state"] == RunState.SUCCESS.value, run.get("error")
+    [table] = await _lakehouse(belt_client, full_access_token, "orders")
+    assert (table["namespace"], table["row_count"]) == ("sales", 3)  # BUG-005: not 9
+
+
+async def test_a_pipeline_fills_the_lakehouse_table_that_already_holds_its_dataset(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    from apps.databelt_api.lakehouse.delta_writer import read_records
+    from apps.databelt_api.lakehouse.paths import layer_path
+    from apps.databelt_api.models.data_platform import LakehouseTable
+
+    uri = layer_path(workspace.id, "demo/customers", "bronze")  # where the Lakehouse page puts it
+    session.add(
+        LakehouseTable(
+            workspace_id=workspace.id,
+            namespace="demo",
+            name="customers",
+            layer="bronze",
+            table_uri=uri,
+        )
+    )
+    await session.commit()
+    pipeline = await _source_pipeline(
+        session, workspace, csv_upload, tmp_path, dataset_key="demo.customers"
+    )
+
+    run = await _run(belt_client, full_access_token, pipeline.id)
+    assert run["state"] == RunState.SUCCESS.value, run.get("error")
+    assert len(read_records(uri)) == 3
+    assert (
+        len(await _lakehouse(belt_client, full_access_token, "customers")) == 1
+    )  # no duplicate table
+
+
+async def test_a_load_with_no_gold_data_fails_clearly_instead_of_loading_nothing(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    pipeline = await _source_pipeline(
+        session, workspace, csv_upload, tmp_path, dataset_key="bronze_only", load=True
+    )
+    run = await _run(belt_client, full_access_token, pipeline.id)
+    assert run["state"] == RunState.FAILED.value  # BUG-011
+    assert "no Gold data for 'bronze_only'" in run["error"]
+    assert run["records_processed"] == 3  # the rows read before the failure still count
+
+
+async def test_an_unusable_dataset_key_or_write_mode_is_a_clear_node_error(
+    csv_upload, session, workspace, belt_client, full_access_token, tmp_path
+) -> None:
+    bad_key = await _source_pipeline(session, workspace, csv_upload, tmp_path, dataset_key="!!!")
+    run = await _run(belt_client, full_access_token, bad_key.id)
+    assert run["state"] == RunState.FAILED.value and "can't name a Lakehouse table" in run["error"]
+
+    bad_mode = await _source_pipeline(
+        session,
+        workspace,
+        csv_upload,
+        tmp_path,
+        dataset_key="ok_key",
+        extra={"write_mode": "merge"},
+    )
+    run = await _run(belt_client, full_access_token, bad_mode.id)
+    assert run["state"] == RunState.FAILED.value and "write mode" in run["error"]
