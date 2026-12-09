@@ -29,6 +29,7 @@ from apps.databelt_api.connectors.base import ColumnSchema
 
 KEY_FIELD = "orion.idempotency_key"
 IDENT = re.compile(r"^[a-z][a-z0-9_]{0,62}$")  # also a pydantic pattern (no \Z there); Python callers use fullmatch
+COLUMN_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,62}$")  # column names, quoted before use
 AGGREGATES = ("count", "sum", "avg", "min", "max", "count_distinct")
 
 _ARROW = {
@@ -155,7 +156,7 @@ def read(uri: str, *, version: int | None = None, limit: int | None = None) -> p
 
 
 def _q(name: str) -> str:
-    if not IDENT.fullmatch(name):
+    if not COLUMN_IDENT.fullmatch(name):
         raise LakehouseError(f"'{name}' isn't a valid column name")
     return f'"{name}"'
 
@@ -234,5 +235,5 @@ def compact(uri: str) -> dict[str, Any]:
     return {"files_before": before, "files_after": len(after.file_uris()), "rows": rows_before, "version": int(after.version())}
 
 
-__all__ = ["AGGREGATES", "IDENT", "CommitInfo", "LakehouseError", "arrow_schema", "compact", "describe", "exists", "find_commit",
+__all__ = ["AGGREGATES", "COLUMN_IDENT", "IDENT", "CommitInfo", "LakehouseError", "arrow_schema", "compact", "describe", "exists", "find_commit",
            "history", "promotion_sql", "read", "to_arrow", "transform", "write"]
