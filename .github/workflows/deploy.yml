@@ -1,9 +1,15 @@
-# Actions tab > Deploy to production > Run workflow.
-# Tests the chosen branch's commit, then deploys exactly that commit to EC2.
-# Repo secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_KNOWN_HOSTS (ssh-keyscan output).
+# Every push to main: run the full test suite, then deploy exactly that commit
+# to the EC2 server. deploy.sh builds, runs the smoke test, and rolls back by
+# itself if the new version is unhealthy.
+#
+# Manual: Actions tab > Deploy to production > Run workflow (deploy or rollback).
+# Secrets (in the "production" environment): EC2_HOST, EC2_USER, EC2_SSH_KEY,
+# EC2_KNOWN_HOSTS (output of `ssh-keyscan <host>`).
 name: Deploy to production
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -15,41 +21,23 @@ on:
 permissions:
   contents: read
 
+# One deploy at a time; a newer push waits instead of cancelling a live deploy.
 concurrency:
   group: production
   cancel-in-progress: false
 
 jobs:
   test:
-    if: inputs.action == 'deploy'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Backend tests
-        working-directory: API-Server
-        run: uv run --frozen pytest -q -p no:cacheprovider
-      - name: DNS script tests
-        working-directory: deploy/ec2
-        run: python3 test_dns.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Web app tests and build
-        working-directory: UI-Server
-        run: |
-          npm ci --no-audit --no-fund
-          npm run test:code
-          npm run test:editor
-          npm run test:discovery
-          cp .env.example .env.production
-          npm run build
+    if: github.event_name == 'push' || inputs.action == 'deploy'
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: test
     if: always() && (needs.test.result == 'success' || inputs.action == 'rollback')
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      url: https://aakaario.com
     timeout-minutes: 40
     steps:
       - name: Connect

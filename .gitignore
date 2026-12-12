@@ -31,17 +31,16 @@ __pycache__
 # Data-Based Files
 *.numi
 *.csv
-*.json
 *.db
 *.sqlite3
 
-# Environment Variables
+# Environment variables: real values never go in git. Only *.example files do.
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
 *.env
+!.env*.example
+!*.env.example
+!*.env.*.example
 
 # Python-generated files
 __pycache__/

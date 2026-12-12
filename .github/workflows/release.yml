@@ -1,0 +1,21 @@
+# Keeps an open "chore: release vX.Y.Z" PR whose changelog is built from the
+# Conventional Commit titles merged to main. Merging that PR tags the version
+# and publishes a GitHub Release. (Deploys happen on every merge regardless.)
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

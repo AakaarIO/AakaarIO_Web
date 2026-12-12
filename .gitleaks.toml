@@ -1,0 +1,19 @@
+# Secret scanning config for CI (.github/workflows/ci.yml).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake keys used as test fixtures and documentation examples"
+paths = [
+  '''(^|/)tests?/''',
+  '''__tests__/''',
+  '''\.env(\.[a-z.]+)?\.example$''',
+  '''(^|/)docs?/''',
+  '''\.secrets\.baseline$''',
+  '''(package-lock\.json|pnpm-lock\.yaml|uv\.lock)$''',
+  # Next.js build cache, accidentally committed in May 2026; keys are per-build.
+  '''(^|/)\.next/''',
+]
+# Public dev-only default that settings.py refuses in production.
+regexes = ['''_DEV_VAULT_KEY = ''']
+regexTarget = "line"
