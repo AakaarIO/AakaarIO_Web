@@ -53,7 +53,7 @@ jobs:
       # The server never talks to GitHub (no credentials there): we push the
       # commit into its own repo, /opt/aakaario-origin.git, which deploy.sh
       # fetches from.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: inputs.action != 'rollback'
         with:
           fetch-depth: 0
