@@ -32,7 +32,7 @@ dependencies = [
   # of them and the envelope-encryption surface this project actually
   # uses (AES-256-GCM, HKDF) is stable across that range.
   "cryptography>=50.0,<51",
-  "boto3>=1.35,<2",
+  "boto3>=1.44.22,<2",
   # Sync driver for the PostgreSQL source connector: connectors run inside a
   # (synchronous) Celery worker, and mixing asyncpg's event loop into that
   # context is a common source of subtle bugs, so the connector layer stays
