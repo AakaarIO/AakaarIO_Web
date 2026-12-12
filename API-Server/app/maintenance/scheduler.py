@@ -260,7 +260,8 @@ def claim(worker_id: str, limit: int = 4) -> list[str]:
             if c.project_id in paused:
                 continue
             res = s.execute(update(MaintComponent).where(MaintComponent.id == c.id).where(or_(MaintComponent.lease_until.is_(None), MaintComponent.lease_until < now))  # type: ignore[union-attr]
-                            .values(lease_owner=worker_id, lease_until=now + timedelta(seconds=LEASE_S)))
+                           .values(lease_owner=worker_id, lease_until=now + timedelta(seconds=LEASE_S))
+.execution_options(synchronize_session=False))
             s.commit()
             if res.rowcount == 1:
                 claimed.append(c.id)

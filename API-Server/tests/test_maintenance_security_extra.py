@@ -47,7 +47,7 @@ def test_non_member_cannot_change_anything(w):
         ("post", f"/projects/{pid}/components", {"kind": "security"}),
         ("post", f"/projects/{pid}/components/{comp}/run", {}),
         ("delete", f"/projects/{pid}/components/{comp}", None),
-        ("post", f"/projects/{pid}/channels", {"kind": "webhook", "target": "https://example.com/h"}),
+        ("post", f"/projects/{pid}/channels", {"kind": "webhook", "url": "https://example.com/h"}),
         ("put", f"/projects/{pid}/budgets", {"monthly_usd": 1}),
     ]
     for method, path, body in attempts:
@@ -98,7 +98,7 @@ def test_viewer_cannot_change_things(w):
         w.post(f"/projects/{pid}/components", {"kind": "security"}, who="bob"),
         w.delete(f"/projects/{pid}/components/{comp}", who="bob"),
         w.post(f"/projects/{pid}/monitoring", {"active": False}, who="bob"),
-        w.post(f"/projects/{pid}/channels", {"kind": "webhook", "target": "https://example.com/h"}, who="bob"),
+        w.post(f"/projects/{pid}/channels", {"kind": "webhook", "url": "https://example.com/h"}, who="bob"),
         w.post(f"/projects/{pid}/repairs/nope/approve", who="bob"),
         w.post(f"/projects/{pid}/repairs/nope/execute", who="bob"),
     ]
