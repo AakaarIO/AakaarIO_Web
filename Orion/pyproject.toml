@@ -95,7 +95,7 @@ dev = [
   # fixed only in 26.3+. Dev-only tool — no runtime surface. Verified
   # `black --check .` produces zero reformatting after the bump (no
   # stable-style drift across this version range for this codebase).
-  "black>=26.3,<27",
+  "black>=26.12.0,<27",
   "mypy>=1.13,<2",
 ]
 
