@@ -18,6 +18,9 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # to list the PR's changed files
     outputs:
       api: ${{ steps.filter.outputs.api }}
       ui: ${{ steps.filter.outputs.ui }}
@@ -28,9 +31,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
         id: filter
+        # On main (called from deploy.yml) every job runs regardless.
         with:
-          # On main (push / called from deploy) everything is tested.
-          base: ${{ github.event_name == 'pull_request' && github.base_ref || '' }}
           filters: |
             api:
               - 'API-Server/**'
@@ -189,7 +191,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [api, ui, orion-test, orion-web, deploy-scripts, secrets-scan]
+    needs: [changes, api, ui, orion-test, orion-web, deploy-scripts, secrets-scan]
     runs-on: ubuntu-latest
     steps:
       - name: Check results

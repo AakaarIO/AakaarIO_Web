@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # needed by the reusable CI workflow
 
 # One deploy at a time; a newer push waits instead of cancelling a live deploy.
 concurrency:
