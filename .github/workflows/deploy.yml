@@ -1,9 +1,15 @@
-# Actions tab > Deploy to production > Run workflow.
-# Tests the chosen branch's commit, then deploys exactly that commit to EC2.
-# Repo secrets: EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_KNOWN_HOSTS (ssh-keyscan output).
+# Every push to main: run the full test suite, then send exactly that commit
+# to the EC2 server and deploy it. deploy.sh builds, runs the smoke test, and rolls back by
+# itself if the new version is unhealthy.
+#
+# Manual: Actions tab > Deploy to production > Run workflow (deploy or rollback).
+# Secrets (in the "production" environment): EC2_HOST, EC2_USER, EC2_SSH_KEY,
+# EC2_KNOWN_HOSTS (output of `ssh-keyscan <host>`).
 name: Deploy to production
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       action:
@@ -14,42 +20,25 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read   # needed by the reusable CI workflow
 
+# One deploy at a time; a newer push waits instead of cancelling a live deploy.
 concurrency:
   group: production
   cancel-in-progress: false
 
 jobs:
   test:
-    if: inputs.action == 'deploy'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-      - name: Backend tests
-        working-directory: API-Server
-        run: uv run --frozen pytest -q -p no:cacheprovider
-      - name: DNS script tests
-        working-directory: deploy/ec2
-        run: python3 test_dns.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Web app tests and build
-        working-directory: UI-Server
-        run: |
-          npm ci --no-audit --no-fund
-          npm run test:code
-          npm run test:editor
-          npm run test:discovery
-          cp .env.example .env.production
-          npm run build
+    if: github.event_name == 'push' || inputs.action == 'deploy'
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: test
     if: always() && (needs.test.result == 'success' || inputs.action == 'rollback')
     runs-on: ubuntu-latest
-    environment: production
+    environment:
+      name: production
+      url: https://aakaario.com
     timeout-minutes: 40
     steps:
       - name: Connect
@@ -61,6 +50,18 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
+      # The server never talks to GitHub (no credentials there): we push the
+      # commit into its own repo, /opt/aakaario-origin.git, which deploy.sh
+      # fetches from.
+      - uses: actions/checkout@v4
+        if: inputs.action != 'rollback'
+        with:
+          fetch-depth: 0
+      - name: Send the commit to the server
+        if: inputs.action != 'rollback'
+        env:
+          HOST: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+        run: git push "$HOST:/opt/aakaario-origin.git" "$GITHUB_SHA:refs/heads/main"
       - name: Deploy
         env:
           TARGET: ${{ inputs.action == 'rollback' && '--rollback' || github.sha }}

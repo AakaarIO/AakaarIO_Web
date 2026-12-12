@@ -1,9 +1,0 @@
-# Copy to terraform.tfvars (gitignored) and fill in real values. Never
-# commit a filled-in terraform.tfvars — db_master_password has no default
-# specifically so a real secret can't accidentally land in version control
-# via this file.
-
-aws_region  = "us-east-1"
-environment = "staging"
-
-db_master_password = "CHANGE_ME"

@@ -1,0 +1,35 @@
+name: Bug report
+description: Something is broken or behaves wrongly
+labels: [bug, triage]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Website (UI-Server), API (API-Server), Orion, Deployment / infra, Not sure]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See error
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots, logs or error messages
+      description: Remove any passwords, API keys or personal data first.
+  - type: input
+    id: env
+    attributes:
+      label: Browser / OS / environment
+      placeholder: Chrome 131 on Windows 11, production site

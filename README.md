@@ -644,8 +644,8 @@ AakaarIO/
 ### 1️⃣ Clone the Repository
 
 ```bash
-git clone https://github.com/ShrebaN17/Aakaar.Io-main.git
-cd Aakaar.Io-main
+git clone https://github.com/AakaarIO/AakaarIO_Web.git
+cd AakaarIO_Web
 ```
 
 ### 2️⃣ Set Up the Backend (API-Server)
@@ -786,15 +786,9 @@ We are actively transforming AakaarIO into a fully hosted **PaaS (Platform as a 
 
 ## 🤝 Contributing
 
-We welcome contributions of all kinds! 🎉
+We welcome contributions of all kinds! 🎉 Nobody pushes to `main` directly: every change goes through a pull request that passes CI and is approved by a maintainer. Merging to `main` deploys the site automatically.
 
-1. **Fork** the repository
-2. **Create** a feature branch: `git checkout -b feature/amazing-feature`
-3. **Commit** your changes: `git commit -m "Add amazing feature"`
-4. **Push** to the branch: `git push origin feature/amazing-feature`
-5. **Open** a Pull Request
-
-Please keep PRs focused, write clear commit messages, and update docs where relevant.
+Read **[CONTRIBUTING.md](CONTRIBUTING.md)** before opening your first PR. Found a security issue? Follow [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ---
 
