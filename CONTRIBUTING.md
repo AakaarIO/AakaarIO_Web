@@ -20,8 +20,8 @@ your branch ──PR──▶ CI + maintainer review ──squash merge──▶
 | Role | Can |
 | --- | --- |
 | Anyone | Open issues, fork the repo and open PRs from the fork |
-| Contributors (org members) | Push branches to this repo, open PRs, review |
-| Maintainers | Approve and merge PRs, manage releases and deployments |
+| Contributors | Open issues; open PRs from a fork of this (private) repo; review |
+| Maintainers (@Shreyit, @priyangshu24, @Yeshwanth-Krishna, @Shamanth-8) | Approve and merge PRs, manage releases and deployments |
 
 ## Workflow
 
