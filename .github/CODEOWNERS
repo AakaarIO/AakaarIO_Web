@@ -1,11 +1,11 @@
-# Every pull request needs an approving review from a code owner.
-# Teams are managed at https://github.com/orgs/AakaarIO/teams
-# Later lines win: add per-area owners below the default as the team grows,
-# e.g.  /UI-Server/  @AakaarIO/frontend
+# Every pull request needs an approving review from one of these maintainers.
+# Maintainers have the Maintain or Admin role on the repo. Keep this list and
+# those roles in step when someone joins or leaves.
+# Later lines win: per-area owners can be added below the default.
 
-*                   @AakaarIO/maintainers
+*                   @Shreyit @priyangshu24 @Yeshwanth-Krishna @Shamanth-8
 
-# Deployment, CI and repository rules: maintainers only.
-/.github/           @AakaarIO/maintainers
-/deploy/            @AakaarIO/maintainers
-/compose*.yaml      @AakaarIO/maintainers
+# Deployment, CI and repository rules.
+/.github/           @Shreyit @priyangshu24 @Yeshwanth-Krishna @Shamanth-8
+/deploy/            @Shreyit @priyangshu24 @Yeshwanth-Krishna @Shamanth-8
+/compose*.yaml      @Shreyit @priyangshu24 @Yeshwanth-Krishna @Shamanth-8
