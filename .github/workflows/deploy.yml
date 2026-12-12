@@ -1,5 +1,5 @@
-# Every push to main: run the full test suite, then deploy exactly that commit
-# to the EC2 server. deploy.sh builds, runs the smoke test, and rolls back by
+# Every push to main: run the full test suite, then send exactly that commit
+# to the EC2 server and deploy it. deploy.sh builds, runs the smoke test, and rolls back by
 # itself if the new version is unhealthy.
 #
 # Manual: Actions tab > Deploy to production > Run workflow (deploy or rollback).
@@ -50,6 +50,18 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519
+      # The server never talks to GitHub (no credentials there): we push the
+      # commit into its own repo, /opt/aakaario-origin.git, which deploy.sh
+      # fetches from.
+      - uses: actions/checkout@v4
+        if: inputs.action != 'rollback'
+        with:
+          fetch-depth: 0
+      - name: Send the commit to the server
+        if: inputs.action != 'rollback'
+        env:
+          HOST: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+        run: git push "$HOST:/opt/aakaario-origin.git" "$GITHUB_SHA:refs/heads/main"
       - name: Deploy
         env:
           TARGET: ${{ inputs.action == 'rollback' && '--rollback' || github.sha }}
