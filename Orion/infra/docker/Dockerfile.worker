@@ -8,7 +8,7 @@
 # Deployment manifests for that split, rather than building N near-identical
 # images that would all need rebuilding on every shared-code change anyway.
 
-FROM python:3.12-slim AS builder
+FROM python:3.13-slim AS builder
 
 WORKDIR /build
 
@@ -28,7 +28,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir .
 
-FROM python:3.12-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 # Fixed ids so Kubernetes can enforce runAsNonRoot/runAsUser (security review F21).
 RUN groupadd --system --gid 10001 orion && useradd --system --uid 10001 --gid orion --home-dir /app orion
