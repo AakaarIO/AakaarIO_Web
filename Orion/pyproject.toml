@@ -37,7 +37,7 @@ dependencies = [
   # (synchronous) Celery worker, and mixing asyncpg's event loop into that
   # context is a common source of subtle bugs, so the connector layer stays
   # sync end-to-end rather than matching the app's own asyncpg usage.
-  "psycopg[binary]>=3.2,<4",
+  "psycopg[binary]>=3.3.10,<4",
   # Parquet reading/writing for the ingestion engine.
   # Phase 10 security pass: bumped off 17.x after pip-audit found a CVE
   # fixed only in 23.0.1+; the full test suite (275 unit tests, spanning
