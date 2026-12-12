@@ -1,30 +1,34 @@
-# Weekly dependency update PRs, grouped so they don't flood the PR list.
+# Weekly dependency updates: one grouped PR per area (majors included), so CI
+# isn't flooded. Majors still deserve a careful look before merging.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    open-pull-requests-limit: 1
     groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /UI-Server
     schedule: { interval: weekly }
-    groups:
-      minor-and-patch: { update-types: [minor, patch] }
+    open-pull-requests-limit: 1
+    groups: { ui-deps: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /Orion/apps/web
     schedule: { interval: weekly }
-    groups:
-      minor-and-patch: { update-types: [minor, patch] }
+    open-pull-requests-limit: 1
+    groups: { orion-web-deps: { patterns: ["*"] } }
   - package-ecosystem: uv
     directory: /API-Server
     schedule: { interval: weekly }
-    groups:
-      minor-and-patch: { update-types: [minor, patch] }
+    open-pull-requests-limit: 1
+    groups: { api-deps: { patterns: ["*"] } }
   - package-ecosystem: pip
     directory: /Orion
     schedule: { interval: weekly }
-    groups:
-      minor-and-patch: { update-types: [minor, patch] }
+    open-pull-requests-limit: 1
+    groups: { orion-deps: { patterns: ["*"] } }
   - package-ecosystem: docker
     directories: [/API-Server, /UI-Server, /Orion/infra/docker]
     schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups: { docker-images: { patterns: ["*"] } }
