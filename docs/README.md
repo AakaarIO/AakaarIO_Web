@@ -12,7 +12,8 @@ add a line to the [changelog](brain/changelog.md).
 4. **Shipping or fixing the server?** See [Deploy and operations](brain/deploy-and-ops.md).
 5. **Why is it built this way?** See [Decisions and rules](brain/decisions-and-rules.md).
 6. **What's left to do?** See [Open items](brain/open-items.md).
-7. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
+7. **AWS: what we run there and how to operate it?** See [AWS](brain/aws.md).
+8. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
 
 Each note starts with a **Links** line: the notes it depends on and the notes that depend
 on it. Follow those to move through the map.
@@ -34,6 +35,8 @@ graph LR
   Decisions --> Ops
   Agents[Agent workflow] --> Decisions
   Agents --> Open
+  Map --> AWS[AWS]
+  AWS --> Ops
   Map --> Deep[Deep docs]
   Deep --> ACE[ace/ credit engine]
   Deep --> Orion[Orion/docs]
