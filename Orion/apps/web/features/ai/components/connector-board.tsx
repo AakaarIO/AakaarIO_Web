@@ -114,7 +114,7 @@ export function ConnectorBoard({
               title={`${connector.name} — ${statusLabel[connector.status]}`}
               className={cn(
                 "absolute flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 font-medium transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                compact ? "text-[11px]" : "text-xs",
+                compact ? "text-xs" : "text-xs",
                 places[index],
                 selectedId === connector.id && "ring-1 ring-primary/60",
                 isLive
@@ -150,7 +150,7 @@ export function ConnectorBoard({
             <p className={cn("font-bold", compact ? "text-base" : "text-lg")}>
               {stat.value}
             </p>
-            <p className="text-[10px] text-muted-foreground">{stat.label}</p>
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
           </div>
         ))}
       </div>

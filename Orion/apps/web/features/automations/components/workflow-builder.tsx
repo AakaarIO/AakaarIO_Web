@@ -28,7 +28,6 @@ import {
   Hand,
   History,
   Link2,
-  Loader2,
   Maximize2,
   Minus,
   MoreHorizontal,
@@ -92,6 +91,9 @@ import type {
 } from "../types";
 import { NodeConfigPanel } from "./node-config-panel";
 import { cn } from "@/shared/lib/utils";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { Skeleton, SkeletonCard } from "@/shared/components/ui/skeleton";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 type BuilderTab = "Builder" | "Analytics" | "Versions" | "Settings";
 type Snapshot = { nodes: AutomationNode[]; edges: AutomationEdge[] };
@@ -249,8 +251,8 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-[11px]">{node.title}</b>
-          <span className="text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+          <b className="block truncate text-xs">{node.title}</b>
+          <span className="text-xs uppercase tracking-[.12em] text-muted-foreground">
             {node.category}
           </span>
         </span>
@@ -276,13 +278,13 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
         </button>
       </header>
       <div className="p-3">
-        <p className="line-clamp-2 min-h-8 text-[9px] leading-relaxed text-muted-foreground">
+        <p className="line-clamp-2 min-h-8 text-xs leading-relaxed text-muted-foreground">
           {node.config.description ||
             (node.configured
               ? "Configured and ready"
               : "Select this node to configure its settings")}
         </p>
-        <div className="mt-2 flex items-center gap-1.5 text-[8px]">
+        <div className="mt-2 flex items-center gap-1.5 text-xs">
           <span
             className={cn(
               "h-1.5 w-1.5 rounded-full",
@@ -426,18 +428,18 @@ function WorkflowAnalytics({
       <div className="mx-auto max-w-[1540px] space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <span className="text-[9px] font-semibold uppercase tracking-[.16em] text-primary">
+            <span className="text-xs font-semibold uppercase tracking-[.16em] text-primary">
               Workflow intelligence
             </span>
             <h2 className="mt-1 text-lg font-semibold">Execution analytics</h2>
-            <p className="mt-1 text-[10px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Monitor reliability, throughput, and the performance of every
               automated run.
             </p>
           </div>
           <Link
             href={`/automations/${automation.id}/runs`}
-            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[10px] text-primary"
+            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs text-primary"
           >
             <Activity className="h-3.5 w-3.5" />
             Open run history
@@ -455,11 +457,11 @@ function WorkflowAnalytics({
               >
                 <Icon className="h-4 w-4" />
               </span>
-              <span className="absolute right-4 top-4 text-[9px] text-muted-foreground">
+              <span className="absolute right-4 top-4 text-xs text-muted-foreground">
                 {label}
               </span>
               <b className="mt-4 block text-2xl tracking-tight">{value}</b>
-              <span className="mt-1 block text-[9px] text-muted-foreground">
+              <span className="mt-1 block text-xs text-muted-foreground">
                 {note}
               </span>
             </article>
@@ -470,11 +472,11 @@ function WorkflowAnalytics({
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-sm font-semibold">Execution duration</h3>
-                <p className="mt-1 text-[9px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Last {metrics.durations.length || 0} recorded executions
                 </p>
               </div>
-              <span className="flex items-center gap-1 text-[9px] text-primary">
+              <span className="flex items-center gap-1 text-xs text-primary">
                 <TrendingUp className="h-3.5 w-3.5" />
                 Milliseconds
               </span>
@@ -486,7 +488,7 @@ function WorkflowAnalytics({
                     key={run.id}
                     className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
                   >
-                    <span className="opacity-0 transition-opacity group-hover:opacity-100 text-[8px] text-foreground">
+                    <span className="opacity-0 transition-opacity group-hover:opacity-100 text-xs text-foreground">
                       {run.durationMs}ms
                     </span>
                     <div
@@ -500,7 +502,7 @@ function WorkflowAnalytics({
                         style={{ height: "100%" }}
                       />
                     </div>
-                    <span className="w-full truncate text-center text-[8px] text-muted-foreground">
+                    <span className="w-full truncate text-center text-xs text-muted-foreground">
                       {new Date(run.startedAt).toLocaleDateString(undefined, {
                         month: "short",
                         day: "numeric",
@@ -513,10 +515,10 @@ function WorkflowAnalytics({
               <div className="mt-5 grid h-52 place-items-center rounded-xl border border-dashed border-border bg-foreground/[.012] text-center">
                 <div>
                   <Clock3 className="mx-auto h-6 w-6 text-muted-foreground" />
-                  <b className="mt-2 block text-[11px]">
+                  <b className="mt-2 block text-xs">
                     No execution data yet
                   </b>
-                  <p className="mt-1 text-[9px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Run a test to begin tracking duration and reliability.
                   </p>
                 </div>
@@ -527,7 +529,7 @@ function WorkflowAnalytics({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold">Workflow health</h3>
-                <p className="mt-1 text-[9px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Live performance indicators
                 </p>
               </div>
@@ -539,7 +541,7 @@ function WorkflowAnalytics({
             </div>
             <div className="mt-5 space-y-4">
               <div>
-                <div className="flex justify-between text-[9px]">
+                <div className="flex justify-between text-xs">
                   <span className="text-muted-foreground">Success rate</span>
                   <b>{successRate}%</b>
                 </div>
@@ -552,7 +554,7 @@ function WorkflowAnalytics({
               </div>
               <div className="grid grid-cols-2 gap-3 border-y border-border/70 py-3">
                 <div>
-                  <span className="text-[9px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Tasks automated
                   </span>
                   <b className="mt-1 block text-lg">
@@ -560,7 +562,7 @@ function WorkflowAnalytics({
                   </b>
                 </div>
                 <div>
-                  <span className="text-[9px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Hours saved
                   </span>
                   <b className="mt-1 block text-lg">
@@ -568,11 +570,11 @@ function WorkflowAnalytics({
                   </b>
                 </div>
               </div>
-              <div className="flex items-center justify-between text-[9px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Current version</span>
                 <b>v{automation.version}</b>
               </div>
-              <div className="flex items-center justify-between text-[9px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Execution policy</span>
                 <b className="capitalize">
                   {automation.settings.executionPolicy.replace("-", " ")}
@@ -586,11 +588,11 @@ function WorkflowAnalytics({
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold">Weekly throughput</h3>
-                <p className="mt-1 text-[9px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Runs received during the last seven days
                 </p>
               </div>
-              <span className="text-[9px] text-primary">
+              <span className="text-xs text-primary">
                 {runs.length} observed
               </span>
             </div>
@@ -600,7 +602,7 @@ function WorkflowAnalytics({
                   key={day.label}
                   className="flex flex-1 flex-col items-center gap-2"
                 >
-                  <span className="text-[9px] font-semibold">
+                  <span className="text-xs font-semibold">
                     {day.count || "—"}
                   </span>
                   <span
@@ -609,7 +611,7 @@ function WorkflowAnalytics({
                       height: `${day.count ? Math.max(12, Math.round((day.count / maxDailyRuns) * 84)) : 4}px`,
                     }}
                   />
-                  <span className="text-[8px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {day.label}
                   </span>
                 </div>
@@ -620,13 +622,13 @@ function WorkflowAnalytics({
             <div className="flex items-center justify-between border-b border-border p-4">
               <div>
                 <h3 className="text-sm font-semibold">Recent executions</h3>
-                <p className="mt-1 text-[9px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Latest workflow activity
                 </p>
               </div>
               <Link
                 href={`/automations/${automation.id}/runs`}
-                className="text-[9px] text-primary hover:underline"
+                className="text-xs text-primary hover:underline"
               >
                 View all
               </Link>
@@ -637,7 +639,7 @@ function WorkflowAnalytics({
                   <Link
                     href={`/automations/${automation.id}/runs`}
                     key={run.id}
-                    className="grid grid-cols-[minmax(0,1fr)_70px_80px] items-center gap-3 border-b border-border/60 px-4 py-3 text-[9px] last:border-0 hover:bg-foreground/[.025]"
+                    className="grid grid-cols-[minmax(0,1fr)_70px_80px] items-center gap-3 border-b border-border/60 px-4 py-3 text-xs last:border-0 hover:bg-foreground/[.025]"
                   >
                     <span className="min-w-0">
                       <b className="block truncate">{run.triggerRecord}</b>
@@ -649,7 +651,7 @@ function WorkflowAnalytics({
                       {run.durationMs} ms
                     </span>
                     <span
-                      className={`w-fit rounded-full px-2 py-1 text-[8px] ${run.status === "Success" ? "bg-success/10 text-success" : run.status === "Failed" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}
+                      className={`w-fit rounded-full px-2 py-1 text-xs ${run.status === "Success" ? "bg-success/10 text-success" : run.status === "Failed" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}
                     >
                       {run.status}
                     </span>
@@ -660,7 +662,7 @@ function WorkflowAnalytics({
               <div className="grid h-40 place-items-center text-center">
                 <div>
                   <Activity className="mx-auto h-5 w-5 text-muted-foreground" />
-                  <p className="mt-2 text-[9px] text-muted-foreground">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     Execution activity will appear here after the first run.
                   </p>
                 </div>
@@ -686,7 +688,7 @@ function ValidationPanel({
         <h3 className="text-xs font-semibold">Workflow validation</h3>
         <span
           className={cn(
-            "rounded-full px-2 py-1 text-[8px]",
+            "rounded-full px-2 py-1 text-xs",
             issues.some((issue) => issue.level === "error")
               ? "bg-destructive/10 text-destructive"
               : "bg-success/10 text-success",
@@ -700,7 +702,7 @@ function ValidationPanel({
           <button
             key={issue.id}
             onClick={() => issue.nodeId && onSelect(issue.nodeId)}
-            className="flex w-full items-center gap-2 text-left text-[9px]"
+            className="flex w-full items-center gap-2 text-left text-xs"
           >
             <span
               className={cn(
@@ -727,6 +729,7 @@ function ValidationPanel({
 }
 
 export function WorkflowBuilder({ automationId }: { automationId?: string }) {
+  const confirm = useConfirm();
   const router = useRouter();
   const [automation, setAutomation] = useState<Automation>(blankAutomation);
   const [loading, setLoading] = useState(Boolean(automationId));
@@ -735,6 +738,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [zoom, setZoom] = useState(0.8);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [canvasTool, setCanvasTool] = useState<"select" | "pan">("select");
@@ -1248,12 +1252,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             [
               group,
               items.filter((item) =>
-                item.toLowerCase().includes(search.toLowerCase()),
+                item.toLowerCase().includes(debouncedSearch.toLowerCase()),
               ),
             ] as const,
         )
         .filter(([, items]) => items.length),
-    [search],
+    [debouncedSearch],
   );
   const flowNodes: WorkflowFlowNode[] = automation.nodes.map((node) => ({
     id: node.id,
@@ -1363,12 +1367,21 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
   if (loading)
     return (
-      <div className="grid min-h-[70vh] place-items-center">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
+      <div role="status" aria-label="Loading workflow" className="flex h-[calc(100dvh-76px)] min-h-[650px] flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9" />
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="ml-auto h-9 w-28" />
+        </div>
+        <div className="grid flex-1 gap-3 lg:grid-cols-[240px_minmax(0,1fr)_300px]">
+          <SkeletonCard lines={8} />
+          <Skeleton className="h-full rounded-xl" />
+          <SkeletonCard lines={6} />
+        </div>
       </div>
     );
   return (
-    <div className="-mx-3 -mb-3 -mt-1 flex h-[calc(100vh-76px)] min-h-[650px] flex-col overflow-hidden sm:-mx-4">
+    <div className="-mx-3 -mb-3 -mt-1 flex h-[calc(100dvh-76px)] min-h-[650px] flex-col overflow-hidden sm:-mx-4">
       <header className="flex flex-wrap items-center gap-3 border-b border-border bg-[#0a0c0c]/90 px-4 py-3 backdrop-blur-xl">
         <Link
           href="/automations"
@@ -1387,7 +1400,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             }
             className="w-full max-w-md bg-transparent text-sm font-semibold outline-none"
           />
-          <div className="mt-1 flex items-center gap-2 text-[9px] text-muted-foreground">
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <span
               className={cn(
                 "rounded-full px-2 py-0.5",
@@ -1413,7 +1426,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 key={item}
                 onClick={() => setTab(item)}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-[10px]",
+                  "rounded-md px-3 py-1.5 text-xs",
                   tab === item
                     ? "bg-primary/12 text-primary"
                     : "text-muted-foreground hover:text-foreground",
@@ -1426,7 +1439,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         </nav>
         <button
           onClick={() => setNovaOpen(true)}
-          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[10px]"
+          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
         >
           <Bot className="h-4 w-4 text-primary" />
           Build with Nova
@@ -1434,14 +1447,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         <button
           onClick={() => void save()}
           disabled={saving}
-          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[10px]"
+          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
         >
           <Save className="h-4 w-4" />
           Save Draft
         </button>
         <button
           onClick={() => void test()}
-          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[10px]"
+          className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
         >
           <FlaskConical className="h-4 w-4" />
           Test
@@ -1449,7 +1462,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         {automation.status === "Active" ? (
           <button
             onClick={() => void pause()}
-            className="flex h-9 items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 text-[10px] text-warning"
+            className="flex h-9 items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 text-xs text-warning"
           >
             <Pause className="h-4 w-4" />
             Pause
@@ -1457,7 +1470,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         ) : (
           <button
             onClick={() => setActivationOpen(true)}
-            className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-[10px] font-semibold text-primary-foreground"
+            className="flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground"
           >
             <Play className="h-4 w-4" />
             Activate
@@ -1470,7 +1483,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           <aside className="hidden w-[220px] shrink-0 flex-col border-r border-border bg-[#0c0d0d]/90 lg:flex">
             <div className="border-b border-border p-3">
               <h2 className="text-xs font-semibold">Node library</h2>
-              <p className="mt-1 text-[8px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Drag nodes onto the canvas · auto-connect enabled.
               </p>
               <label className="orion-glass-control mt-3 flex h-8 items-center gap-2 rounded-lg px-2">
@@ -1479,14 +1492,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Search nodes..."
-                  className="min-w-0 flex-1 bg-transparent text-[9px] outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                 />
               </label>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {filteredCatalog.map(([group, items]) => (
                 <section key={group} className="mb-4">
-                  <h3 className="mb-2 text-[8px] font-semibold uppercase tracking-[.16em] text-muted-foreground">
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">
                     {group}
                   </h3>
                   <div className="space-y-1">
@@ -1507,7 +1520,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                           )
                         }
                         className={cn(
-                          "group flex w-full cursor-grab items-center gap-2 rounded-lg border p-2 text-left text-[9px] transition-colors active:cursor-grabbing",
+                          "group flex w-full cursor-grab items-center gap-2 rounded-lg border p-2 text-left text-xs transition-colors active:cursor-grabbing",
                           draggedNodeType === item
                             ? "border-primary/40 bg-primary/10 text-primary"
                             : "border-transparent text-muted-foreground hover:border-border hover:bg-foreground/[.03] hover:text-foreground",
@@ -1536,7 +1549,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                           )}
                         </span>
                         <span className="truncate">{item}</span>
-                        <span className="ml-auto text-[8px] text-muted-foreground/70">
+                        <span className="ml-auto text-xs text-muted-foreground/70">
                           Drag
                         </span>
                       </button>
@@ -1549,7 +1562,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
           <div
             ref={canvasRef}
-            className="relative min-w-0 flex-1 overflow-hidden bg-[#070809] fullscreen:h-screen fullscreen:w-screen"
+            className="relative min-w-0 flex-1 overflow-hidden bg-[#070809] fullscreen:h-dvh fullscreen:w-screen"
           >
             <div className="absolute left-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-border bg-[#0d0f0f]/92 p-1 shadow-xl backdrop-blur-xl">
               <button
@@ -1608,7 +1621,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               >
                 <ZoomOut className="h-4 w-4" />
               </button>
-              <span className="w-10 text-center text-[9px]">
+              <span className="w-10 text-center text-xs">
                 {Math.round(zoom * 100)}%
               </span>
               <button
@@ -1647,7 +1660,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               <button
                 onClick={() => setValidationOpen((value) => !value)}
                 className={cn(
-                  "flex h-8 items-center gap-2 rounded-lg px-2 text-[9px]",
+                  "flex h-8 items-center gap-2 rounded-lg px-2 text-xs",
                   issues.some((issue) => issue.level === "error")
                     ? "text-destructive"
                     : "text-success",
@@ -1666,13 +1679,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   }),
                 })
               }
-              className="absolute right-4 top-4 z-30 flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-[10px] font-semibold text-primary-foreground shadow-lg"
+              className="absolute right-4 top-4 z-30 flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-lg"
             >
               <Plus className="h-4 w-4" />
               Add node
             </button>
             {selectedEdgeId ? (
-              <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-[#11160e]/95 px-3 py-2 text-[9px] text-warning shadow-xl">
+              <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-[#11160e]/95 px-3 py-2 text-xs text-warning shadow-xl">
                 Connection selected
                 <button
                   onClick={() => deleteEdge(selectedEdgeId)}
@@ -1807,7 +1820,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
                 <div
                   className={cn(
-                    "pointer-events-none w-96 rounded-2xl border border-dashed p-8 text-center shadow-2xl backdrop-blur-xl transition-all",
+                    "pointer-events-none w-96 rounded-2xl border border-dashed p-5 text-center shadow-2xl backdrop-blur-xl transition-all",
                     isDragOverCanvas
                       ? "scale-[1.03] border-primary/70 bg-primary/10"
                       : "border-primary/25 bg-[#0d0f0f]/94",
@@ -1819,7 +1832,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       ? `Drop ${draggedNodeType} here`
                       : "Build your workflow"}
                   </h3>
-                  <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                     {isDragOverCanvas
                       ? "Release to place this node at the cursor position."
                       : "Add a trigger, connect logic and actions, or connect an MCP server."}
@@ -1828,7 +1841,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     onClick={() =>
                       setNodePicker({ position: { x: 120, y: 120 } })
                     }
-                    className="pointer-events-auto mt-4 rounded-lg bg-primary px-4 py-2 text-[10px] font-semibold text-primary-foreground"
+                    className="pointer-events-auto mt-4 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
                   >
                     Add first node
                   </button>
@@ -1865,14 +1878,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 if (event.target === event.currentTarget) setNodePicker(null);
               }}
             >
-              <section className="orion-panel flex max-h-[76vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
+              <section className="orion-panel flex max-h-[76dvh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl">
                 <header className="flex items-start gap-4 border-b border-border p-4">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
                     <Plus className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-sm font-semibold">Add workflow node</h2>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Search CRM actions, logic, triggers, and MCP integrations.
                     </p>
                   </div>
@@ -1891,14 +1904,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
                       placeholder="Search nodes, actions, or MCP..."
-                      className="min-w-0 flex-1 bg-transparent text-[11px] outline-none"
+                      className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                     />
                   </label>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto p-4">
                   {filteredCatalog.map(([group, items]) => (
                     <section key={group} className="mb-5">
-                      <h3 className="mb-2 text-[9px] font-semibold uppercase tracking-[.16em] text-muted-foreground">
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">
                         {group}
                       </h3>
                       <div className="grid gap-2 sm:grid-cols-2">
@@ -1937,10 +1950,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                               )}
                             </span>
                             <span className="min-w-0 flex-1">
-                              <b className="block truncate text-[11px]">
+                              <b className="block truncate text-xs">
                                 {item}
                               </b>
-                              <span className="text-[9px] text-muted-foreground">
+                              <span className="text-xs text-muted-foreground">
                                 {item === "MCP Client"
                                   ? "Call tools from an external MCP server"
                                   : item === "MCP Server Trigger"
@@ -1962,13 +1975,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <div className="mb-3 flex gap-2">
               <button
                 onClick={() => addNode("Lead Created")}
-                className="rounded-lg bg-primary px-3 py-2 text-[10px] text-primary-foreground"
+                className="rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground"
               >
                 Add step
               </button>
               <button
                 onClick={() => setNovaOpen(true)}
-                className="orion-glass-control rounded-lg px-3 py-2 text-[10px]"
+                className="orion-glass-control rounded-lg px-3 py-2 text-xs"
               >
                 Build with Nova
               </button>
@@ -1980,12 +1993,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   onClick={() => setSelectedId(node.id)}
                   className="orion-panel flex w-full items-center gap-3 p-3 text-left"
                 >
-                  <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-[10px] text-primary">
+                  <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-xs text-primary">
                     {index + 1}
                   </span>
                   <span className="flex-1">
-                    <b className="block text-[11px]">{node.title}</b>
-                    <span className="text-[8px] text-muted-foreground">
+                    <b className="block text-xs">{node.title}</b>
+                    <span className="text-xs text-muted-foreground">
                       {node.type}
                     </span>
                   </span>
@@ -2007,7 +2020,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold">Version history</h2>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Active versions are preserved when you edit a workflow.
                 </p>
               </div>
@@ -2026,10 +2039,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   key={label}
                   className="rounded-xl border border-border bg-foreground/[.018] p-3"
                 >
-                  <span className="text-[8px] uppercase tracking-[.12em] text-muted-foreground">
+                  <span className="text-xs uppercase tracking-[.12em] text-muted-foreground">
                     {label}
                   </span>
-                  <b className="mt-1 block text-[11px]">{value}</b>
+                  <b className="mt-1 block text-xs">{value}</b>
                 </div>
               ))}
             </div>
@@ -2037,16 +2050,16 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               <div className="mt-3 rounded-xl border border-primary/25 bg-primary/[.045] p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[8px] font-semibold uppercase tracking-[.14em] text-primary">
+                    <span className="text-xs font-semibold uppercase tracking-[.14em] text-primary">
                       Comparing with v{comparedVersion.version}
                     </span>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {comparedVersion.note || "Saved workflow snapshot"}
                     </p>
                   </div>
                   <button
                     onClick={() => setCompareVersionId(null)}
-                    className="text-[9px] text-muted-foreground hover:text-foreground"
+                    className="text-xs text-muted-foreground hover:text-foreground"
                   >
                     Close
                   </button>
@@ -2056,7 +2069,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     <b className="block text-sm">
                       {comparedVersion.snapshot.nodes.length}
                     </b>
-                    <span className="text-[8px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       nodes then
                     </span>
                   </div>
@@ -2064,7 +2077,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     <b className="block text-sm">
                       {comparedVersion.snapshot.edges.length}
                     </b>
-                    <span className="text-[8px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       connections then
                     </span>
                   </div>
@@ -2078,7 +2091,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       {automation.nodes.length -
                         comparedVersion.snapshot.nodes.length}
                     </b>
-                    <span className="text-[8px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       node change
                     </span>
                   </div>
@@ -2094,11 +2107,11 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <b className="block text-xs">
                     Version {automation.version} — Current
                   </b>
-                  <span className="text-[9px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {new Date(automation.updatedAt).toLocaleString()}
                   </span>
                 </span>
-                <span className="rounded-full bg-success/10 px-2 py-1 text-[8px] text-success">
+                <span className="rounded-full bg-success/10 px-2 py-1 text-xs text-success">
                   Current
                 </span>
               </div>
@@ -2107,12 +2120,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   key={version.id}
                   className="flex items-center gap-3 rounded-xl border border-border p-3"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-full bg-foreground/5 text-[10px]">
+                  <span className="grid h-9 w-9 place-items-center rounded-full bg-foreground/5 text-xs">
                     v{version.version}
                   </span>
                   <span className="flex-1">
                     <b className="block text-xs">Version {version.version}</b>
-                    <span className="text-[9px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {new Date(version.createdAt).toLocaleString()} ·{" "}
                       {version.createdBy}
                     </span>
@@ -2123,7 +2136,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         current === version.id ? null : version.id,
                       )
                     }
-                    className="rounded-lg border border-border px-3 py-2 text-[9px] text-muted-foreground hover:border-primary/30 hover:text-primary"
+                    className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary/30 hover:text-primary"
                   >
                     {compareVersionId === version.id
                       ? "Hide compare"
@@ -2132,9 +2145,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <button
                     onClick={async () => {
                       if (
-                        !window.confirm(
-                          `Restore version ${version.version}? Your current workflow will be saved as a new draft version.`,
-                        )
+                        !(await confirm({
+                          title: `Restore version ${version.version}?`,
+                          description: "Your current workflow is saved as a new draft version first.",
+                          confirmLabel: "Restore",
+                          destructive: false,
+                        }))
                       )
                         return;
                       const response = await fetch(
@@ -2149,7 +2165,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         );
                       }
                     }}
-                    className="rounded-lg border border-border px-3 py-2 text-[9px] hover:border-primary/30 hover:text-primary"
+                    className="rounded-lg border border-border px-3 py-2 text-xs hover:border-primary/30 hover:text-primary"
                   >
                     Restore
                   </button>
@@ -2165,7 +2181,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           <section className="orion-panel mx-auto max-w-3xl p-5">
             <h2 className="text-sm font-semibold">Execution & notifications</h2>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <label className="text-[10px] text-muted-foreground">
+              <label className="text-xs text-muted-foreground">
                 Retry policy
                 <select
                   value={automation.settings.retryPolicy}
@@ -2179,7 +2195,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       },
                     }))
                   }
-                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                 >
                   <option value="immediate">Retry immediately</option>
                   <option value="1-minute">After 1 minute</option>
@@ -2187,7 +2203,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <option value="1-hour">After 1 hour</option>
                 </select>
               </label>
-              <label className="text-[10px] text-muted-foreground">
+              <label className="text-xs text-muted-foreground">
                 Maximum retries
                 <input
                   type="number"
@@ -2203,10 +2219,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       },
                     }))
                   }
-                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                 />
               </label>
-              <label className="text-[10px] text-muted-foreground">
+              <label className="text-xs text-muted-foreground">
                 When paused
                 <select
                   value={automation.settings.executionPolicy}
@@ -2220,7 +2236,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       },
                     }))
                   }
-                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                 >
                   <option value="finish-running">
                     Finish running jobs safely
@@ -2235,7 +2251,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 ].map(([key, label]) => (
                   <label
                     key={key}
-                    className="flex items-center justify-between gap-3 text-[10px]"
+                    className="flex items-center justify-between gap-3 text-xs"
                   >
                     <span>{label}</span>
                     <input
@@ -2266,17 +2282,17 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <h3 className="text-xs font-semibold">
                     Reliability & guardrails
                   </h3>
-                  <p className="mt-1 text-[9px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Set limits that keep high-volume workflows predictable and
                     safe.
                   </p>
                 </div>
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-[8px] text-primary">
+                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
                   Advanced
                 </span>
               </div>
               <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <label className="text-[10px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Execution timeout
                   <input
                     type="number"
@@ -2293,13 +2309,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         },
                       }))
                     }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                   />
-                  <span className="mt-1 block text-[8px]">
+                  <span className="mt-1 block text-xs">
                     Milliseconds before a run is stopped
                   </span>
                 </label>
-                <label className="text-[10px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Concurrent runs
                   <input
                     type="number"
@@ -2315,13 +2331,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         },
                       }))
                     }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                   />
-                  <span className="mt-1 block text-[8px]">
+                  <span className="mt-1 block text-xs">
                     Maximum executions running at once
                   </span>
                 </label>
-                <label className="text-[10px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Failure circuit breaker
                   <input
                     type="number"
@@ -2337,13 +2353,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         },
                       }))
                     }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                   />
-                  <span className="mt-1 block text-[8px]">
+                  <span className="mt-1 block text-xs">
                     Pause and notify after this many failures
                   </span>
                 </label>
-                <label className="text-[10px] text-muted-foreground">
+                <label className="text-xs text-muted-foreground">
                   Audit retention
                   <input
                     type="number"
@@ -2359,9 +2375,9 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         },
                       }))
                     }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-[11px]"
+                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                   />
-                  <span className="mt-1 block text-[8px]">
+                  <span className="mt-1 block text-xs">
                     Days to retain execution history
                   </span>
                 </label>
@@ -2410,8 +2426,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       className="mt-0.5 accent-primary"
                     />
                     <span>
-                      <b className="block text-[10px]">{label}</b>
-                      <span className="mt-1 block text-[8px] leading-relaxed text-muted-foreground">
+                      <b className="block text-xs">{label}</b>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
                         {description}
                       </span>
                     </span>
@@ -2421,22 +2437,24 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             </section>
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    window.confirm(
-                      `Delete ${automation.name}? This cannot be undone.`,
-                    )
+                    await confirm({
+                      title: `Delete ${automation.name}?`,
+                      description: "Its versions and run history go with it. This can't be undone.",
+                      confirmLabel: "Delete automation",
+                    })
                   )
                     void deleteWorkflow();
                 }}
-                className="flex h-9 items-center gap-2 rounded-lg border border-destructive/25 px-3 text-[10px] text-destructive hover:bg-destructive/10"
+                className="flex h-9 items-center gap-2 rounded-lg border border-destructive/25 px-3 text-xs text-destructive hover:bg-destructive/10"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete automation
               </button>
               <button
                 onClick={() => void save()}
-                className="rounded-lg bg-primary px-4 py-2 text-[10px] font-semibold text-primary-foreground"
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
               >
                 Save settings
               </button>
@@ -2454,7 +2472,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <Sparkles className="h-4 w-4 text-primary" />
                   Build with Nova
                 </span>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Describe what you want to automate.
                 </p>
               </div>
@@ -2466,23 +2484,23 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               value={novaPrompt}
               onChange={(event) => setNovaPrompt(event.target.value)}
               rows={6}
-              className="orion-glass-control mt-4 w-full resize-none rounded-xl p-3 text-[11px] outline-none focus:border-primary/40"
+              className="orion-glass-control mt-4 w-full resize-none rounded-xl p-3 text-xs outline-none focus:border-primary/40"
               placeholder="When a high-value lead comes from the website, assign it to Sarah, send a welcome email, wait two days, and create a follow-up task if they haven't replied."
             />
-            <div className="mt-3 rounded-lg border border-warning/20 bg-warning/5 p-3 text-[9px] text-warning">
+            <div className="mt-3 rounded-lg border border-warning/20 bg-warning/5 p-3 text-xs text-warning">
               Nova creates a reviewable draft and never activates it
               automatically.
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 onClick={() => setNovaOpen(false)}
-                className="rounded-lg border border-border px-4 py-2 text-[10px]"
+                className="rounded-lg border border-border px-4 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 onClick={buildWithNova}
-                className="rounded-lg bg-primary px-4 py-2 text-[10px] font-semibold text-primary-foreground"
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
               >
                 Create draft workflow
               </button>
@@ -2499,20 +2517,20 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <h2 className="mt-4 text-base font-semibold">
               Activate automation?
             </h2>
-            <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
               This workflow will begin processing new matching records. Existing
               records are not processed automatically.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setActivationOpen(false)}
-                className="rounded-lg border border-border px-4 py-2 text-[10px]"
+                className="rounded-lg border border-border px-4 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 onClick={() => void activate()}
-                className="rounded-lg bg-primary px-4 py-2 text-[10px] font-semibold text-primary-foreground"
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
               >
                 Activate
               </button>
@@ -2522,16 +2540,16 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       ) : null}
       {testOpen && lastRun ? (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-          <section className="orion-panel max-h-[85vh] w-full max-w-lg overflow-y-auto p-5">
+          <section className="orion-panel max-h-[85dvh] w-full max-w-lg overflow-y-auto p-5">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-[9px] uppercase tracking-[.16em] text-primary">
+                <span className="text-xs uppercase tracking-[.16em] text-primary">
                   Test execution
                 </span>
                 <h2 className="mt-1 text-base font-semibold">
                   {lastRun.status} · {lastRun.durationMs} ms
                 </h2>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   John Smith — Acme Corporation
                 </p>
               </div>
@@ -2562,8 +2580,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     ) : null}
                   </div>
                   <div>
-                    <b className="block text-[11px]">{step.nodeTitle}</b>
-                    <span className="text-[9px] text-muted-foreground">
+                    <b className="block text-xs">{step.nodeTitle}</b>
+                    <span className="text-xs text-muted-foreground">
                       {step.message}
                     </span>
                   </div>
@@ -2573,7 +2591,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <div className="mt-5 flex justify-end">
               <Link
                 href={`/automations/${automation.id}/runs`}
-                className="rounded-lg border border-primary/25 px-4 py-2 text-[10px] text-primary"
+                className="rounded-lg border border-primary/25 px-4 py-2 text-xs text-primary"
               >
                 View run history
               </Link>

@@ -35,7 +35,7 @@ function ZoomCallback() {
   }, [params, router]);
 
   return (
-    <div className="grid min-h-[50vh] place-items-center text-sm text-muted-foreground">
+    <div className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">
       <div className="text-center">
         <p>{message}</p>
         <button type="button" onClick={() => router.replace("/sync-up")} className="mt-3 text-xs text-primary">

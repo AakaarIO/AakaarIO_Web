@@ -1,5 +1,7 @@
 "use client";
 
+import { friendlyError } from "@/shared/lib/friendly-error";
+import { tempId } from "@/shared/lib/optimistic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -27,6 +29,11 @@ import type {
   CalendarView,
   OrionCalendarEvent,
 } from "../types";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
@@ -178,6 +185,8 @@ function dayHeading(
   return `${name}, ${month} ${date}`;
 }
 
+const EVENT_RULES = { title: rules(required("a title for the event"), maxLength(200, "The title")) };
+
 function EventDialog({
   event,
   initial,
@@ -241,9 +250,10 @@ function EventDialog({
     return { ...current, invitees, attendees: invitees.length };
   });
   const accountTeam = matchingTeam(draft.account, teams);
+  const v = useFormValidation(draft, EVENT_RULES, "event");
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!draft.title.trim()) return toast.error("Event title is required");
+    if (!v.validateAll()) return;
     if (saving) return;
     const teamInvitees = accountTeam ? [...teams[accountTeam]] : [];
     const invitees = [...new Set([...draft.invitees, ...teamInvitees])];
@@ -300,7 +310,7 @@ function EventDialog({
           </button>
         </header>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Event title
             <input
               autoFocus
@@ -308,10 +318,12 @@ function EventDialog({
               onChange={(e) =>
                 setDraft((d) => ({ ...d, title: e.target.value }))
               }
-              className={field}
+              {...v.field("title")}
+              className={`${field} aria-[invalid]:border-destructive/60`}
             />
+            <FieldError id={v.errorId("title")} message={v.error("title")} />
           </label>
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Account or team
             <input
               value={draft.account}
@@ -325,7 +337,7 @@ function EventDialog({
               className={field}
             />
           </label>
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Day
             <select
               value={draft.dayIndex}
@@ -341,7 +353,7 @@ function EventDialog({
               ))}
             </select>
           </label>
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Start time
             <select
               value={draft.startHour}
@@ -357,7 +369,7 @@ function EventDialog({
                 ))}
             </select>
           </label>
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Duration
             <select
               value={draft.duration}
@@ -372,7 +384,7 @@ function EventDialog({
               <option value={2}>2 hours</option>
             </select>
           </label>
-          <div className="relative text-[10px] text-muted-foreground">
+          <div className="relative text-xs text-muted-foreground">
             <span>Event type</span>
             <button
               type="button"
@@ -407,14 +419,14 @@ function EventDialog({
             ) : null}
           </div>
           <div className="sm:col-span-2">
-            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <label htmlFor="event-invitees">Invite members</label>
               <span>{draft.invitees.length} invited</span>
             </div>
             <div className="orion-glass-control mt-1.5 rounded-lg p-2">
               <div className="flex flex-wrap gap-1.5">
                 {draft.invitees.map((email) => (
-                  <span key={email} className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-1 text-[10px] text-primary">
+                  <span key={email} className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-1 text-xs text-primary">
                     {email}
                     <button type="button" aria-label={`Remove ${email}`} onClick={() => removeInvitee(email)} className="text-primary/80 hover:text-primary"><X className="h-3 w-3" /></button>
                   </span>
@@ -432,7 +444,7 @@ function EventDialog({
             </div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {Object.keys(teams).map((team) => (
-                <button key={team} type="button" onClick={() => addInvitees([...teams[team]], `${team} (${teams[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-[9px] text-muted-foreground transition hover:border-primary/50 hover:text-primary">
+                <button key={team} type="button" onClick={() => addInvitees([...teams[team]], `${team} (${teams[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-primary">
                   {team} · {teams[team].length}
                 </button>
               ))}
@@ -452,14 +464,14 @@ function EventDialog({
                 Join Google Meet ↗
               </a>
             ) : (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {googleConnected
                   ? "Google emails the invite to everyone invited."
                   : "Connect Google Calendar (right panel) to create Meet links."}
               </span>
             )}
           </div>
-          <label className="text-[10px] text-muted-foreground">
+          <label className="text-xs text-muted-foreground">
             Location
             <input
               value={draft.location}
@@ -469,7 +481,7 @@ function EventDialog({
               className={field}
             />
           </label>
-          <label className="text-[10px] text-muted-foreground sm:col-span-2">
+          <label className="text-xs text-muted-foreground sm:col-span-2">
             Notes
             <textarea
               value={draft.notes}
@@ -572,7 +584,7 @@ function TimeGrid({
           className="sticky top-0 z-30 grid grid-cols-[68px_repeat(var(--days),1fr)] border-b bg-popover/95 orion-grid-line backdrop-blur-sm"
           style={{ "--days": days.length } as CSSProperties}
         >
-          <div className="grid place-items-center px-2 py-3 text-[10px] font-medium text-muted-foreground">
+          <div className="grid place-items-center px-2 py-3 text-xs font-medium text-muted-foreground">
             GMT+5:30
           </div>
           {days.map((day, index) => {
@@ -586,7 +598,7 @@ function TimeGrid({
               >
                 <span
                   className={cn(
-                    "block text-[11px] font-medium",
+                    "block text-xs font-medium",
                     isToday ? "text-primary" : "text-muted-foreground",
                   )}
                 >
@@ -602,7 +614,7 @@ function TimeGrid({
                   ) : (
                     <span
                       className={cn(
-                        "rounded-md px-2 py-0.5 text-[13px] font-semibold leading-none",
+                        "rounded-md px-2 py-0.5 text-sm font-semibold leading-none",
                         index === selectedDay
                           ? "bg-foreground/[0.08] text-foreground"
                           : "text-foreground",
@@ -629,7 +641,7 @@ function TimeGrid({
             {HOURS.map((hour) => (
               <span
                 key={hour}
-                className="absolute right-3 text-[11px] font-medium text-muted-foreground"
+                className="absolute right-3 text-xs font-medium text-muted-foreground"
                 style={{ top: (hour - HOURS[0]) * PX_PER_HOUR - 7 }}
               >
                 {hourLabel(hour)}
@@ -648,7 +660,6 @@ function TimeGrid({
                 className="relative border-r orion-grid-line last:border-r-0"
                 style={{
                   height: gridHeight,
-                  backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${PX_PER_HOUR - 1}px, var(--color-grid-line) ${PX_PER_HOUR}px)`,
                 }}
                 onDoubleClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -667,7 +678,7 @@ function TimeGrid({
                 {dayEvents.length === 0 ? (
                   <span className="pointer-events-none absolute inset-x-0 top-1/3 flex flex-col items-center gap-2 text-muted-foreground/60">
                     <CalendarOff className="h-5 w-5" />
-                    <span className="text-[11px]">No events</span>
+                    <span className="text-xs">No events</span>
                   </span>
                 ) : null}
 
@@ -696,11 +707,11 @@ function TimeGrid({
                     >
                       {/* Two lines rather than an ellipsis: a truncated title is
                           the one thing on this card you cannot guess. */}
-                      <span className="line-clamp-2 text-[12px] font-semibold leading-[15px]">
+                      <span className="line-clamp-2 text-sm font-semibold leading-[15px]">
                         {event.title}
                       </span>
                       <span
-                        className="block truncate text-[11px] font-medium leading-[15px]"
+                        className="block truncate text-xs font-medium leading-[15px]"
                         style={{ color: meta.color }}
                       >
                         {timeRange(event.startHour, event.duration)}
@@ -710,7 +721,7 @@ function TimeGrid({
                       <span className="mt-0.5 flex items-center gap-1">
                         <CompanyBrand
                           company={event.account}
-                          className="min-w-0 flex-1 gap-1.5 text-[11px] leading-[16px] text-muted-foreground"
+                          className="min-w-0 flex-1 gap-1.5 text-xs leading-[16px] text-muted-foreground"
                           iconClassName="h-4 w-4 rounded-[3px]"
                         />
                         <span className="flex shrink-0 items-center">
@@ -719,7 +730,7 @@ function TimeGrid({
                               key={face}
                               className="grid h-[15px] w-[15px] place-items-center rounded-full ring-2"
                               style={{
-                                background: `linear-gradient(135deg, ${meta.color}, ${meta.color}88)`,
+                                background: `${meta.color}88`,
                                 marginLeft: face === 0 ? 0 : -6,
                                 // Ring in the card's own base so the circles
                                 // read as a stack rather than one blurred blob.
@@ -730,7 +741,7 @@ function TimeGrid({
                             </span>
                           ))}
                           {overflow > 0 ? (
-                            <span className="ml-0.5 text-[10px] font-medium text-muted-foreground">
+                            <span className="ml-0.5 text-xs font-medium text-muted-foreground">
                               +{overflow}
                             </span>
                           ) : null}
@@ -775,7 +786,7 @@ function MiniMonth({
   return (
     <section className="orion-panel p-3">
       <header className="flex items-center justify-between">
-        <h3 className="text-[13px] font-semibold text-foreground">August 2026</h3>
+        <h3 className="text-sm font-semibold text-foreground">August 2026</h3>
         <div className="flex gap-1.5">
           <ChevronLeft className="h-4 w-4 text-muted-foreground" />
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -783,7 +794,7 @@ function MiniMonth({
       </header>
       <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
         {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
-          <span key={day} className="pb-1 text-[10px] text-muted-foreground">
+          <span key={day} className="pb-1 text-xs text-muted-foreground">
             {day}
           </span>
         ))}
@@ -800,7 +811,7 @@ function MiniMonth({
                 if (weekIndex >= 0) onSelect(weekIndex);
               }}
               className={cn(
-                "mx-auto grid h-7 w-7 place-items-center rounded-full text-[11px] transition hover:bg-foreground/[0.06]",
+                "mx-auto grid h-7 w-7 place-items-center rounded-full text-xs transition hover:bg-foreground/[0.06]",
                 date === todayDate
                   ? "bg-primary font-semibold text-primary-foreground"
                   : weekIndex === selectedDay
@@ -818,6 +829,7 @@ function MiniMonth({
 }
 
 export function CalendarWorkspace() {
+  const confirm = useConfirm();
   const [apiEvents, setApiEvents] = useState<ApiCalendarEvent[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -1009,19 +1021,30 @@ export function CalendarWorkspace() {
       invitees: draft.invitees,
       google_meet: draft.googleMeet,
     };
+    // Show the change at once; put the old list back if the save fails.
+    const editing = dialogEvent;
+    const previous = apiEvents;
+    const { google_meet: _meet, ...fields } = body;
+    setApiEvents((rows) =>
+      editing
+        ? rows.map((row) => (row.id === editing.id ? { ...row, ...fields } : row))
+        : [...rows, { ...fields, id: tempId(), meet_url: null, google_html_link: null, synced_to_google: false }],
+    );
+    setDialogEvent(undefined);
+    setDraftSlot(null);
     try {
-      const saved = dialogEvent
-        ? await calendarApi.updateEvent(dialogEvent.id, body)
+      const saved = editing
+        ? await calendarApi.updateEvent(editing.id, body)
         : await calendarApi.createEvent(body);
       if (saved.warning) toast.warning(saved.warning);
-      else if (saved.meet_url && !dialogEvent?.meetUrl)
+      else if (saved.meet_url && !editing?.meetUrl)
         toast.success("Event created with a Google Meet link — invites sent");
-      else toast.success(dialogEvent ? "Event updated" : "Event created");
-      setDialogEvent(undefined);
-      setDraftSlot(null);
-      setReloadKey((k) => k + 1);
+      else toast.success(editing ? "Event updated" : "Event created");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't save the event");
+      setApiEvents(previous);
+      toast.error(friendlyError(err, "Couldn't save the event. Please try again."));
+    } finally {
+      setReloadKey((k) => k + 1);
     }
   }
   function createAt(day = selectedDay, hour = 10, kind?: CalendarEventKind) {
@@ -1029,13 +1052,18 @@ export function CalendarWorkspace() {
     setDialogEvent(null);
   }
   async function deleteEvent(id: string) {
+    if (!(await confirm({ title: "Delete this event?", description: "Invitees on Google Calendar are told it's cancelled.", confirmLabel: "Delete event" }))) return;
+    const previous = apiEvents;
+    setApiEvents((rows) => rows.filter((row) => row.id !== id));
+    setDialogEvent(undefined);
     try {
       await calendarApi.deleteEvent(id);
-      setDialogEvent(undefined);
-      setReloadKey((k) => k + 1);
       toast.success("Event deleted");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete the event");
+      setApiEvents(previous);
+      toast.error(friendlyError(err, "Couldn't delete the event. Please try again."));
+    } finally {
+      setReloadKey((k) => k + 1);
     }
   }
   async function connectGoogle() {
@@ -1047,12 +1075,13 @@ export function CalendarWorkspace() {
     }
   }
   async function disconnectGoogle() {
+    if (!(await confirm({ title: "Disconnect Google Calendar?", description: "Events stop syncing both ways. Existing events stay where they are.", confirmLabel: "Disconnect" }))) return;
     try {
       await calendarApi.googleDisconnect();
       setGoogle((g) => (g ? { ...g, connected: false, account: null } : g));
       toast.success("Google Calendar disconnected");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't disconnect");
+      toast.error(friendlyError(err, "Couldn't disconnect Google Calendar. Please try again."));
     }
   }
   function toggleKind(kind: CalendarEventKind) {
@@ -1069,7 +1098,7 @@ export function CalendarWorkspace() {
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-foreground">Calendar</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Manage your schedule, meetings, and important activities.
           </p>
         </div>
@@ -1079,7 +1108,7 @@ export function CalendarWorkspace() {
               type="button"
               aria-expanded={filterOpen}
               onClick={() => setFilterOpen((open) => !open)}
-              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground"
+              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
             >
               <Filter className="h-3.5 w-3.5 text-muted-foreground" />
               Filters
@@ -1106,7 +1135,7 @@ export function CalendarWorkspace() {
                         key={kind}
                         type="button"
                         onClick={() => toggleKind(kind)}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12px] text-foreground transition hover:bg-foreground/[0.06]"
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
                       >
                         <span
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -1130,7 +1159,7 @@ export function CalendarWorkspace() {
             onClick={() =>
               createAt(todayIndex >= 0 ? todayIndex : selectedDay, 10, "task")
             }
-            className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+            className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
             style={{
               backgroundColor: ACCENT,
             }}
@@ -1146,7 +1175,7 @@ export function CalendarWorkspace() {
             <button
               type="button"
               onClick={() => setWeekOffset(0)}
-              className="orion-glass-control h-8 rounded-lg px-3 text-[12px] text-foreground"
+              className="orion-glass-control h-8 rounded-lg px-3 text-sm text-foreground"
             >
               Today
             </button>
@@ -1171,7 +1200,7 @@ export function CalendarWorkspace() {
             <button
               type="button"
               onClick={() => setView("month")}
-              className="mr-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-foreground transition hover:bg-foreground/[0.06]"
+              className="mr-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-foreground transition hover:bg-foreground/[0.06]"
             >
               {rangeLabel}
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -1193,7 +1222,7 @@ export function CalendarWorkspace() {
                     aria-selected={view === option}
                     onClick={() => setView(option)}
                     className={cn(
-                      "h-7 rounded-md px-3 text-[12px] font-medium capitalize transition",
+                      "h-7 rounded-md px-3 text-sm font-medium capitalize transition",
                       view === option
                         ? "text-white"
                         : "text-muted-foreground hover:text-foreground",
@@ -1237,7 +1266,7 @@ export function CalendarWorkspace() {
                   (day) => (
                     <div
                       key={day}
-                      className="border-b border-r orion-grid-line p-2 text-center text-[11px] font-medium text-muted-foreground"
+                      className="border-b border-r orion-grid-line p-2 text-center text-xs font-medium text-muted-foreground"
                     >
                       {day}
                     </div>
@@ -1265,7 +1294,7 @@ export function CalendarWorkspace() {
                         onClick={openDay}
                         aria-label={day.toDateString()}
                         className={cn(
-                          "grid h-6 w-6 shrink-0 place-items-center self-start rounded-full text-[12px] transition hover:bg-foreground/[0.08]",
+                          "grid h-6 w-6 shrink-0 place-items-center self-start rounded-full text-sm transition hover:bg-foreground/[0.08]",
                           !inMonth && "text-muted-foreground/50",
                           isToday &&
                             "bg-primary font-semibold text-primary-foreground hover:bg-primary",
@@ -1286,10 +1315,10 @@ export function CalendarWorkspace() {
                               backgroundColor: eventKindMeta[event.kind].color,
                             }}
                           />
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {compactTime(event.startHour)}
                           </span>
-                          <span className="truncate text-[11px] text-foreground">
+                          <span className="truncate text-xs text-foreground">
                             {event.title}
                           </span>
                         </button>
@@ -1298,7 +1327,7 @@ export function CalendarWorkspace() {
                         <button
                           type="button"
                           onClick={openDay}
-                          className="px-1 text-left text-[10px] text-primary transition hover:text-primary/80"
+                          className="px-1 text-left text-xs text-primary transition hover:text-primary/80"
                         >
                           +{dayEvents.length - shown.length} more
                         </button>
@@ -1329,7 +1358,7 @@ export function CalendarWorkspace() {
                       }}
                       className="flex w-full cursor-pointer items-center gap-4 p-4 text-left hover:bg-foreground/[0.025]"
                     >
-                      <span className="w-16 text-[11px] text-muted-foreground">
+                      <span className="w-16 text-xs text-muted-foreground">
                         {weekDays[event.dayIndex].label}{" "}
                         {weekDays[event.dayIndex].date}
                       </span>
@@ -1340,10 +1369,10 @@ export function CalendarWorkspace() {
                         }}
                       />
                       <span className="flex-1">
-                        <span className="block text-[13px] font-medium text-foreground">
+                        <span className="block text-sm font-medium text-foreground">
                           {event.title}
                         </span>
-                        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <CompanyBrand
                             company={event.account}
                             className="gap-1.5"
@@ -1358,12 +1387,12 @@ export function CalendarWorkspace() {
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="rounded-md bg-primary/12 px-2 py-1 text-[10px] font-semibold text-primary"
+                          className="rounded-md bg-primary/12 px-2 py-1 text-xs font-semibold text-primary"
                         >
                           Join Meet
                         </a>
                       ) : null}
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {timeLabel(event.startHour)} · {durationLabel(event.duration)}
                       </span>
                     </div>
@@ -1375,7 +1404,7 @@ export function CalendarWorkspace() {
             {kinds.map((kind) => (
               <span
                 key={kind}
-                className="flex items-center gap-1.5 text-[11px] text-muted-foreground"
+                className="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
                 <span
                   className="h-2 w-2 rounded-full"
@@ -1398,21 +1427,30 @@ export function CalendarWorkspace() {
           />
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-foreground">
+              <h3 className="text-sm font-semibold text-foreground">
                 Upcoming Events
               </h3>
               <button
                 type="button"
                 onClick={() => setView("agenda")}
-                className="text-[11px] text-primary transition hover:text-primary/80"
+                className="text-xs text-primary transition hover:text-primary/80"
               >
                 View all
               </button>
             </div>
             <div className="mt-3 space-y-3">
+              {!loading && upcomingGroups.length === 0 ? (
+                <EmptyState
+                  variant="inline"
+                  icon={CalendarOff}
+                  title="Nothing on this week"
+                  description="Add a call, meeting or follow-up, or connect Google Calendar to bring your events in."
+                  action={{ label: "New event", onClick: () => createAt() }}
+                />
+              ) : null}
               {upcomingGroups.map(([dayIndex, dayEvents]) => (
                 <div key={dayIndex}>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {dayHeading(
                       weekDays[dayIndex].label,
                       weekDays[dayIndex].date,
@@ -1434,20 +1472,20 @@ export function CalendarWorkspace() {
                             backgroundColor: eventKindMeta[event.kind].color,
                           }}
                         />
-                        <span className="w-[52px] shrink-0 text-[11px] text-muted-foreground">
+                        <span className="w-[52px] shrink-0 text-xs text-muted-foreground">
                           {timeLabel(event.startHour)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[12px] text-foreground">
+                          <span className="block truncate text-sm text-foreground">
                             {event.title}
                           </span>
                           <CompanyBrand
                             company={event.account}
-                            className="gap-1.5 text-[11px] text-muted-foreground"
+                            className="gap-1.5 text-xs text-muted-foreground"
                             iconClassName="h-4 w-4 rounded-[3px]"
                           />
                         </span>
-                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                        <span className="shrink-0 text-xs text-muted-foreground">
                           {durationLabel(event.duration)}
                         </span>
                       </button>
@@ -1459,31 +1497,27 @@ export function CalendarWorkspace() {
           </section>
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-foreground">
+              <h3 className="text-sm font-semibold text-foreground">
                 Your Schedule
               </h3>
               <button
                 type="button"
                 onClick={() => toast.info("Schedule report opened")}
-                className="text-[11px] text-primary transition hover:text-primary/80"
+                className="text-xs text-primary transition hover:text-primary/80"
               >
                 View full report
               </button>
             </div>
             <div className="mt-3 flex items-center gap-4">
               <div
-                className="grid h-24 w-24 place-items-center rounded-full p-2"
-                style={{
-                  background:
-                    "conic-gradient(#d66210 0 44%, #f88838 44% 72%, #9b7cff 72% 89%, #f59e0b 89% 100%)",
-                }}
+                className="grid h-24 w-24 place-items-center rounded-full p-2 bg-primary/10"
               >
                 <div className="grid h-full w-full place-items-center rounded-full bg-[#0a1120] text-center">
                   <span>
                     <strong className="block text-xl font-semibold text-foreground">
                       {events.length}
                     </strong>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       Events
                     </span>
                   </span>
@@ -1498,7 +1532,7 @@ export function CalendarWorkspace() {
                 ].map(([label, value, color]) => (
                   <div
                     key={label}
-                    className="flex items-center gap-2 text-[11px]"
+                    className="flex items-center gap-2 text-xs"
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -1513,10 +1547,10 @@ export function CalendarWorkspace() {
           </section>
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-[13px] font-semibold text-foreground">
+              <h3 className="text-sm font-semibold text-foreground">
                 Connected Calendars
               </h3>
-              {loading ? <span className="text-[10px] text-muted-foreground">Loading…</span> : null}
+              {loading ? <span className="text-xs text-muted-foreground">Loading…</span> : null}
             </div>
             <div className="mt-3 space-y-2">
               <div className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1">
@@ -1524,8 +1558,8 @@ export function CalendarWorkspace() {
                   <Image src="/integrations/google.svg" alt="Google Calendar logo" width={20} height={20} className="h-full w-full object-contain" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] text-foreground">Google Calendar + Meet</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">
+                  <span className="block truncate text-sm text-foreground">Google Calendar + Meet</span>
+                  <span className="block truncate text-xs text-muted-foreground">
                     {google?.connected
                       ? google.account ?? "Connected"
                       : google && !google.configured
@@ -1535,7 +1569,7 @@ export function CalendarWorkspace() {
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full px-2 py-1 text-[10px]",
+                    "shrink-0 rounded-full px-2 py-1 text-xs",
                     google?.connected && google.status !== "error"
                       ? "bg-success/10 text-success"
                       : "bg-foreground/5 text-muted-foreground",
@@ -1545,7 +1579,7 @@ export function CalendarWorkspace() {
                 </span>
               </div>
               {google?.connected && google.status === "error" && google.last_error ? (
-                <p className="px-1 text-[10px] text-destructive">{google.last_error}</p>
+                <p className="px-1 text-xs text-destructive">{google.last_error}</p>
               ) : null}
             </div>
             {google?.configured ? (
@@ -1553,7 +1587,7 @@ export function CalendarWorkspace() {
                 <button
                   type="button"
                   onClick={disconnectGoogle}
-                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground transition hover:text-foreground"
+                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground transition hover:text-foreground"
                 >
                   Disconnect Google Calendar
                 </button>
@@ -1561,7 +1595,7 @@ export function CalendarWorkspace() {
                 <button
                   type="button"
                   onClick={connectGoogle}
-                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-[11px] font-semibold text-primary transition hover:text-primary/80"
+                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-xs font-semibold text-primary transition hover:text-primary/80"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Connect Google Calendar

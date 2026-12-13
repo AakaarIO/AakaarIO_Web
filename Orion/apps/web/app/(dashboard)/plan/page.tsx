@@ -38,7 +38,7 @@ function CellMark({ value }: { value: Cell }) {
   if (value === "no") return <Minus className="mx-auto h-4 w-4 text-muted-foreground/60" aria-label="Not available" />;
   if (value === "addon")
     return <span className="rounded-full border border-primary/30 px-2 py-0.5 text-[10.5px] font-medium text-primary">Add-on</span>;
-  return <span className="text-[12px] text-foreground">{value}</span>;
+  return <span className="text-sm text-foreground">{value}</span>;
 }
 
 export default function PlanPage() {
@@ -51,7 +51,7 @@ export default function PlanPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-foreground">ORION plans</h1>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {current ? (
               <>
                 You’re on <span className="font-medium text-foreground">{planName(data?.plan)}</span>.
@@ -67,7 +67,7 @@ export default function PlanPage() {
         <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Billing period">
           {([["Monthly", false], ["Annual · save 20%", true]] as const).map(([label, value]) => (
             <button key={label} type="button" role="radio" aria-checked={annual === value} onClick={() => setAnnual(value)}
-              className={cn("rounded-md px-3 py-1.5 text-[12px] font-medium transition",
+              className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition",
                 annual === value ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
               {label}
             </button>
@@ -88,7 +88,7 @@ export default function PlanPage() {
                   <h2 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-foreground">
                     {p.name}
                     {isPro && (
-                      <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
+                      <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
                         <Sparkles className="h-3 w-3" aria-hidden="true" /> Recommended
                       </span>
                     )}
@@ -102,18 +102,18 @@ export default function PlanPage() {
 
               <p className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
                 <span className="text-2xl font-semibold text-foreground">{annual ? `from ${inr(price)}` : p.priceLabel}</span>
-                <span className="text-[11px] text-muted-foreground">/ month · {p.usd} · ex-GST</span>
+                <span className="text-xs text-muted-foreground">/ month · {p.usd} · ex-GST</span>
               </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {annual
                   ? `Billed yearly at 20% off list (${p.priceLabel} / month).`
                   : `Base ${inr(p.base)} with ${p.usersIncluded} users; ${inr(p.extraUser)} per extra user.`}
               </p>
-              <p className="mt-3 text-[12px] text-foreground/90">{p.offering}</p>
+              <p className="mt-3 text-sm text-foreground/90">{p.offering}</p>
 
               <ul className="mt-4 flex flex-1 flex-col gap-2">
                 {p.highlights.map((f) => (
-                  <li key={f} className="flex items-start gap-2 text-[12px] text-muted-foreground">
+                  <li key={f} className="flex items-start gap-2 text-sm text-muted-foreground">
                     <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                     {f}
                   </li>
@@ -123,7 +123,7 @@ export default function PlanPage() {
               <a
                 href={ORION_BILLING}
                 className={cn(
-                  "mt-5 flex h-10 items-center justify-center gap-1.5 rounded-lg text-[12px] font-semibold transition active:scale-[0.99]",
+                  "mt-5 flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition active:scale-[0.99]",
                   isPro && !isCurrent ? "bg-primary text-primary-foreground hover:brightness-110" : "border border-border text-foreground hover:bg-foreground/[0.06]",
                 )}
               >
@@ -144,7 +144,7 @@ export default function PlanPage() {
         <div className="overflow-x-auto">
           <table className="mt-3 w-full min-w-[640px] text-left">
             <thead>
-              <tr className="border-b border-border text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+              <tr className="border-b border-border text-xs uppercase tracking-[0.06em] text-muted-foreground">
                 <th className="px-5 py-2.5 font-semibold">Feature</th>
                 <th className="w-[130px] px-3 py-2.5 text-center font-semibold">Basic</th>
                 <th className="w-[130px] px-3 py-2.5 text-center font-semibold text-primary">Pro</th>
@@ -154,10 +154,10 @@ export default function PlanPage() {
             <tbody>
               {FEATURE_MATRIX.map((row) => (
                 <tr key={row.feature} className="border-b border-border/60 last:border-0">
-                  <td className="px-5 py-2.5 text-[12px] text-foreground">{row.feature}</td>
+                  <td className="px-5 py-2.5 text-sm text-foreground">{row.feature}</td>
                   <td className="px-3 py-2.5 text-center"><CellMark value={row.basic} /></td>
                   <td className="px-3 py-2.5 text-center"><CellMark value={row.pro} /></td>
-                  <td className="px-5 py-2.5 text-[11px] text-muted-foreground">{row.note}</td>
+                  <td className="px-5 py-2.5 text-xs text-muted-foreground">{row.note}</td>
                 </tr>
               ))}
             </tbody>
@@ -168,7 +168,7 @@ export default function PlanPage() {
       {/* ── add-ons + cart ── */}
       <OrionAddonShop current={current} />
 
-      <ul className="flex flex-col gap-1 pb-2 text-[11px] text-muted-foreground">
+      <ul className="flex flex-col gap-1 pb-2 text-xs text-muted-foreground">
         {PRICING_NOTES.map((n) => (
           <li key={n}>· {n}</li>
         ))}

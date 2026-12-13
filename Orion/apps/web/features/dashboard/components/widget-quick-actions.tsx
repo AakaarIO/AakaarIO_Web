@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/shared/components/ui/card";
-import { quickActions } from "../constants/mock-data";
+import { quickActions } from "../constants/quick-actions";
 import { Plus } from "lucide-react";
 
 const routes: Record<string, string> = {
@@ -31,7 +31,7 @@ export function WidgetQuickActions() {
             >
               <Plus className="h-3.5 w-3.5 text-primary" />
               <span className="text-xs font-medium">{action.label}</span>
-              <kbd className="ml-auto rounded bg-background px-1.5 py-0.5 text-[9px] text-muted-foreground">
+              <kbd className="ml-auto rounded bg-background px-1.5 py-0.5 text-xs text-muted-foreground">
                 {action.shortcut}
               </kbd>
             </button>

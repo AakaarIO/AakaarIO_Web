@@ -58,13 +58,13 @@ export function MeetingLobby({ room, meeting, onBack, onEdit }: { room: Room; me
 
   return (
     <section className="mt-4 rounded-2xl border border-primary/30 bg-primary/[0.04] p-4" aria-labelledby="lobby-title">
-      <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-[10px] text-muted-foreground hover:text-foreground">
+      <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />Back to {room.name}
       </button>
 
       <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold",
             s.live ? "bg-success/15 text-success" : s.ended ? "bg-foreground/5 text-muted-foreground" : "bg-primary/15 text-primary")}>
             {s.live ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" /> : null}{s.label}
           </span>
@@ -85,37 +85,37 @@ export function MeetingLobby({ room, meeting, onBack, onEdit }: { room: Room; me
             {starting ? "Opening…" : host ? "Start as host" : s.live || meeting.can_edit ? "Start meeting" : "Join meeting"}
           </button>
           <div className="flex gap-2">
-            <button type="button" onClick={copy} disabled={!meeting.meet_url} className="orion-glass-control flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[10px] disabled:opacity-50">
+            <button type="button" onClick={copy} disabled={!meeting.meet_url} className="orion-glass-control flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs disabled:opacity-50">
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />Copy link
             </button>
             {meeting.can_edit && !s.ended ? (
-              <button type="button" onClick={onEdit} className="orion-glass-control flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[10px]">
+              <button type="button" onClick={onEdit} className="orion-glass-control flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs">
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit
               </button>
             ) : null}
           </div>
           {!meeting.meet_url && !s.ended ? (
-            <p className="text-[10px] text-muted-foreground">{video === "none" ? "In person — nothing to start." : "No video link yet. Edit the meeting to add one."}</p>
+            <p className="text-xs text-muted-foreground">{video === "none" ? "In person — nothing to start." : "No video link yet. Edit the meeting to add one."}</p>
           ) : null}
         </div>
       </div>
 
       {meeting.agenda ? (
         <div className="mt-4">
-          <h4 className="text-[10px] uppercase tracking-wide text-muted-foreground">Agenda</h4>
+          <h4 className="text-xs uppercase tracking-wide text-muted-foreground">Agenda</h4>
           <p className="mt-1 whitespace-pre-line text-xs text-foreground">{meeting.agenda}</p>
         </div>
       ) : null}
 
       <div className="mt-4">
-        <h4 className="text-[10px] uppercase tracking-wide text-muted-foreground">Invited ({meeting.invitees.length})</h4>
+        <h4 className="text-xs uppercase tracking-wide text-muted-foreground">Invited ({meeting.invitees.length})</h4>
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {meeting.invitees.map((email) => {
             const name = people.get(email.toLowerCase()) ?? email;
             return (
               <li key={email} className="flex items-center gap-1.5 rounded-full border border-border bg-foreground/[0.03] py-0.5 pl-0.5 pr-2.5" title={email}>
-                <Avatar className="h-5 w-5"><AvatarFallback className="text-[7px]">{getInitials(name)}</AvatarFallback></Avatar>
-                <span className="text-[10px] text-foreground">{name}</span>
+                <Avatar className="h-5 w-5"><AvatarFallback className="text-xs">{getInitials(name)}</AvatarFallback></Avatar>
+                <span className="text-xs text-foreground">{name}</span>
               </li>
             );
           })}

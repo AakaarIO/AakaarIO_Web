@@ -22,7 +22,7 @@ const RANGES = [[1, "1 hour"], [24, "24 hours"], [168, "7 days"], [720, "30 days
 
 function Health() {
   const q = useQuery({ queryKey: ["data-belt", "monitoring", "health"], queryFn: fetchHealth, refetchInterval: 60_000 });
-  if (q.isPending) return <p className="text-[11px] text-muted-foreground">Checking each dependency…</p>;
+  if (q.isPending) return <p className="text-xs text-muted-foreground">Checking each dependency…</p>;
   if (q.isError) return <ErrorNote error={q.error} />;
   const h = q.data;
   return (
@@ -36,12 +36,12 @@ function Health() {
           const Icon = STATUS_ICON[c.status] ?? CircleDashed;
           return (
             <li key={c.name} className="orion-panel flex flex-col gap-1 px-3 py-2">
-              <span className="flex items-center gap-1.5 text-[12px] font-medium text-foreground">
+              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                 <Icon className={cn("h-3.5 w-3.5", c.status === "ok" ? "text-emerald-400" : c.status === "down" ? "text-red-400" : c.status === "degraded" ? "text-amber-400" : "text-slate-400")} aria-hidden />
                 {c.name} <span className="ml-auto"><Pill status={c.status} /></span>
               </span>
-              <span className="text-[10.5px] text-muted-foreground">{c.detail}</span>
-              <span className="text-[9.5px] text-muted-foreground">{formatMs(c.latency_ms)} · checked {ago(c.checked_at)}</span>
+              <span className="text-xs text-muted-foreground">{c.detail}</span>
+              <span className="text-xs text-muted-foreground">{formatMs(c.latency_ms)} · checked {ago(c.checked_at)}</span>
             </li>
           );
         })}
@@ -52,7 +52,7 @@ function Health() {
 
 function Metrics({ hours }: { hours: number }) {
   const q = useQuery({ queryKey: ["data-belt", "monitoring", "metrics", hours], queryFn: () => fetchMonitoringMetrics(hours) });
-  if (q.isPending) return <p className="text-[11px] text-muted-foreground">Reading metrics…</p>;
+  if (q.isPending) return <p className="text-xs text-muted-foreground">Reading metrics…</p>;
   if (q.isError) return <ErrorNote error={q.error} />;
   const m = q.data;
   const failed = m.runs.by_type.reduce((n, r) => n + r.failed, 0);
@@ -82,21 +82,21 @@ function Metrics({ hours }: { hours: number }) {
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="orion-panel overflow-x-auto">
-          <table className="w-full text-left text-[11px]">
+          <table className="w-full text-left text-xs">
             <caption className={cn(label, "px-3 pt-2 text-left")}>By job type</caption>
-            <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{["Type", "Runs", "Failed", "Failure rate", "p50", "p95"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{["Type", "Runs", "Failed", "Failure rate", "p50", "p95"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{m.runs.by_type.map((r) => (
               <tr key={r.type} className="border-t border-border"><td className="px-3 py-1.5 font-mono">{r.type}</td><td className="px-3 py-1.5">{r.total}</td>
                 <td className={cn("px-3 py-1.5", r.failed && "text-red-300")}>{r.failed}</td><td className="px-3 py-1.5">{Math.round(r.failure_rate * 100)}%</td>
                 <td className="px-3 py-1.5">{formatMs(r.p50_ms)}</td><td className="px-3 py-1.5">{formatMs(r.p95_ms)}</td></tr>
             ))}</tbody>
           </table>
-          {m.runs.by_type.length === 0 ? <p className="px-3 pb-2 text-[10.5px] text-muted-foreground">No runs in this range.</p> : null}
+          {m.runs.by_type.length === 0 ? <p className="px-3 pb-2 text-xs text-muted-foreground">No runs in this range.</p> : null}
         </div>
         <div className="orion-panel overflow-x-auto">
-          <table className="w-full text-left text-[11px]">
+          <table className="w-full text-left text-xs">
             <caption className={cn(label, "px-3 pt-2 text-left")}>API routes · {m.api_requests.scope}</caption>
-            <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{["Route", "Requests", "5xx", "Mean"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{["Route", "Requests", "5xx", "Mean"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{m.api_requests.routes.slice(0, 10).map((r) => (
               <tr key={`${r.method} ${r.path}`} className="border-t border-border"><td className="max-w-[260px] truncate px-3 py-1.5 font-mono">{r.method} {r.path}</td>
                 <td className="px-3 py-1.5">{r.requests}</td><td className={cn("px-3 py-1.5", r.errors_5xx && "text-red-300")}>{r.errors_5xx}</td><td className="px-3 py-1.5">{formatMs(r.mean_ms)}</td></tr>
@@ -104,26 +104,26 @@ function Metrics({ hours }: { hours: number }) {
           </table>
         </div>
       </div>
-      <p className="text-[10px] text-muted-foreground">Measured {ago(m.measured_at)} · range since {when(m.since)}</p>
+      <p className="text-xs text-muted-foreground">Measured {ago(m.measured_at)} · range since {when(m.since)}</p>
     </section>
   );
 }
 
 function Issues({ hours }: { hours: number }) {
   const q = useQuery({ queryKey: ["data-belt", "monitoring", "issues", hours], queryFn: () => fetchIssues(hours) });
-  if (q.isPending) return <p className="text-[11px] text-muted-foreground">Checking for problems…</p>;
+  if (q.isPending) return <p className="text-xs text-muted-foreground">Checking for problems…</p>;
   if (q.isError) return <ErrorNote error={q.error} />;
   return (
     <section className="flex flex-col gap-2" aria-label="Active issues">
-      <p className="text-[10.5px] text-muted-foreground">{q.data.note} Last activity: {ago(q.data.last_activity_at)}.</p>
+      <p className="text-xs text-muted-foreground">{q.data.note} Last activity: {ago(q.data.last_activity_at)}.</p>
       {q.data.issues.length === 0 ? <Unavailable>No problems found in this range.</Unavailable> : (
         <ul className="flex flex-col gap-1.5">
           {q.data.issues.map((i, n) => (
-            <li key={n} className="orion-panel flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
+            <li key={n} className="orion-panel flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
               <Pill status={i.severity} /> <span className="font-medium text-foreground">{i.title}</span>
               <span className="text-muted-foreground">{i.source}</span>
               <span className="ml-auto text-muted-foreground">last seen {ago(i.last_seen)}</span>
-              {i.detail ? <p className="w-full truncate font-mono text-[10.5px] text-muted-foreground" title={i.detail}>{i.detail}</p> : null}
+              {i.detail ? <p className="w-full truncate font-mono text-xs text-muted-foreground" title={i.detail}>{i.detail}</p> : null}
             </li>
           ))}
         </ul>
@@ -144,12 +144,12 @@ function Logs({ hours }: { hours: number }) {
         <select value={level} onChange={(e) => setLevel(e.target.value)} className={field} aria-label="Level">
           <option value="">All levels</option>{["DEBUG", "INFO", "WARNING", "ERROR"].map((l) => <option key={l}>{l}</option>)}</select>
         <input value={qtext} onChange={(e) => setQtext(e.target.value)} placeholder="Search messages" className={cn(field, "w-56")} aria-label="Search log messages" />
-        <span className="ml-auto text-[10px] text-muted-foreground">newest 200 in range · secrets are redacted at write time</span>
+        <span className="ml-auto text-xs text-muted-foreground">newest 200 in range · secrets are redacted at write time</span>
       </div>
-      {q.isPending ? <p className="text-[11px] text-muted-foreground">Loading logs…</p> : q.isError ? <ErrorNote error={q.error} /> : rows.length === 0 ? <Unavailable>No log entries in this range.</Unavailable> : (
+      {q.isPending ? <p className="text-xs text-muted-foreground">Loading logs…</p> : q.isError ? <ErrorNote error={q.error} /> : rows.length === 0 ? <Unavailable>No log entries in this range.</Unavailable> : (
         <div className="orion-panel max-h-96 overflow-auto">
-          <table className="w-full text-left text-[11px]">
-            <thead className="sticky top-0 bg-background"><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{["Time", "Level", "Source", "Message", "Run"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 bg-background"><tr className="text-xs uppercase tracking-wider text-muted-foreground">{["Time", "Level", "Source", "Message", "Run"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
             <tbody>{rows.map((l) => (
               <tr key={l.id} className="border-t border-border align-top">
                 <td className="whitespace-nowrap px-3 py-1 text-muted-foreground">{when(l.created_at)}</td>

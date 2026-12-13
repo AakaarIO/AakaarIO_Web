@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
@@ -45,8 +46,8 @@ function NavLink({
       title={collapsed ? item.label : undefined}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200",
-        nested && "gap-2.5 py-1.5 text-[12px]",
+        "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow] duration-200",
+        nested && "gap-2.5 py-1.5 text-sm",
         isActive
           ? item.href === "/analytics" ? "orion-nav-active-analytics" : "orion-nav-active"
           : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground",
@@ -60,7 +61,7 @@ function NavLink({
         <>
           <span className="truncate">{item.label}</span>
           {item.badge && (
-            <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+            <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary/15 px-1.5 text-xs font-semibold text-primary">
               {item.badge}
             </span>
           )}
@@ -75,6 +76,22 @@ export function Sidebar() {
   const accountEmail = useAuthStore((state) => state.user?.email);
   const { sidebarOpen, sidebarCollapsed, toggleSidebarCollapse, setSidebarOpen } =
     useAppStore();
+
+  // Remember collapsed/expanded across reloads. The store stays the source the
+  // rest of the shell reads; this only restores it and saves its changes.
+  const [savedCollapsed, setSavedCollapsed] = usePersistedState("orion:sidebar-collapsed", false);
+  useEffect(() => {
+    if (useAppStore.getState().sidebarCollapsed !== savedCollapsed) {
+      useAppStore.setState({ sidebarCollapsed: savedCollapsed });
+    }
+  }, [savedCollapsed]);
+  useEffect(
+    () =>
+      useAppStore.subscribe((state, prev) => {
+        if (state.sidebarCollapsed !== prev.sidebarCollapsed) setSavedCollapsed(state.sidebarCollapsed);
+      }),
+    [setSavedCollapsed],
+  );
 
   const [toolsOpen, setToolsOpen] = useState(() =>
     secondaryNavItems.some(
@@ -114,21 +131,46 @@ export function Sidebar() {
   const showUpgradePill = showUpgrade && (!hydrated || dismissed);
 
   const close = () => setSidebarOpen(false);
+  // Icon-only only on desktop; the open mobile drawer always shows labels.
+  const iconOnly = sidebarCollapsed && !sidebarOpen;
+
+  // Mobile drawer: close on navigation and Escape, and stop the page behind it scrolling.
+  useEffect(() => {
+    useAppStore.getState().setSidebarOpen(false);
+  }, [pathname]);
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") useAppStore.getState().setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    const previous = document.body.style.overflow;
+    if (mobile) document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [sidebarOpen]);
 
   return (
     <>
       <aside
+        id="orion-sidebar"
+        aria-label="Main navigation"
         className={cn(
           "orion-dashboard-sidebar relative z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar backdrop-blur-2xl transition-[width,transform] duration-300 ease-out",
           "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 lg:translate-x-0",
-          sidebarCollapsed ? "w-[76px]" : "w-[228px]",
+          // On phones and tablets it is a full drawer, whatever the desktop collapse setting.
+          "max-lg:w-[min(18rem,85vw)] max-lg:shadow-floating",
+          sidebarCollapsed ? "lg:w-[76px]" : "lg:w-[228px]",
           sidebarOpen ? "translate-x-0" : "-translate-x-[110%]"
         )}
       >
         <div
           className={cn(
-            "flex h-[56px] shrink-0 items-center px-4",
-            sidebarCollapsed && "justify-center px-0"
+            "flex h-14 shrink-0 items-center px-4",
+            iconOnly && "justify-center px-0"
           )}
         >
           {/* The logo is a way home: back to the AakaarIO builder (plain link, it lives outside the CRM's base path). */}
@@ -138,7 +180,7 @@ export function Sidebar() {
             aria-label="Back to the AakaarIO builder"
             className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <OrionLogo showWordmark={!sidebarCollapsed} />
+            <OrionLogo showWordmark={!iconOnly} />
           </a>
         </div>
 
@@ -146,7 +188,7 @@ export function Sidebar() {
           <ul className="flex flex-col gap-1">
             {mainNavItems.map((item) => (
               <li key={item.href}>
-                <NavLink item={item} collapsed={sidebarCollapsed} onNavigate={close} />
+                <NavLink item={item} collapsed={iconOnly} onNavigate={close} />
               </li>
             ))}
           </ul>
@@ -156,7 +198,7 @@ export function Sidebar() {
           {/* Workspace tooling is collapsed by default so the ten primary CRM
               destinations fit without scrolling on a 900px-tall window. It
               auto-opens when one of its routes is active. */}
-          {sidebarCollapsed ? (
+          {iconOnly ? (
             <ul className="flex flex-col gap-1">
               {secondaryNavItems.map((item) => (
                 <li key={item.href}>
@@ -170,7 +212,7 @@ export function Sidebar() {
                 type="button"
                 onClick={() => setToolsOpen((v) => !v)}
                 aria-expanded={toolsOpen}
-                className="flex w-full items-center gap-1 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70 transition hover:text-foreground"
+                className="flex w-full items-center gap-1 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground/70 transition hover:text-foreground"
               >
                 Workspace
                 <ChevronDown
@@ -195,7 +237,7 @@ export function Sidebar() {
 
           {/* Data Belt — the data platform group. Collapsed by default:
               fourteen entries would bury the CRM destinations above it. */}
-          {sidebarCollapsed ? (
+          {iconOnly ? (
             <ul className="flex flex-col gap-1">
               {dataBeltNavItems.map((item) => (
                 <li key={item.href}>
@@ -210,7 +252,7 @@ export function Sidebar() {
                 onClick={() => setBeltOverride({ path: pathname, open: !beltOpen })}
                 aria-expanded={beltOpen}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-medium transition",
+                  "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                   beltActive
                     ? "orion-nav-active"
                     : "text-sidebar-foreground hover:bg-foreground/[0.06] hover:text-foreground"
@@ -218,7 +260,7 @@ export function Sidebar() {
               >
                 <Database className="h-[18px] w-[18px] shrink-0" />
                 Data Belt
-                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-[8px] font-bold text-primary">
+                <span className="rounded-full bg-primary/15 px-1.5 py-0.5 text-xs font-bold text-primary">
                   NEW
                 </span>
                 <ChevronDown
@@ -250,24 +292,24 @@ export function Sidebar() {
 
 
         <div className="shrink-0 px-3 pb-3">
-          <div className="mb-2"><PlanBadge compact={sidebarCollapsed} /></div>
+          <div className="mb-2"><PlanBadge compact={iconOnly} /></div>
           {/* Back to the builder: the CRM and AakaarIO are one product. */}
           <a
             href={aakaarioUrl("/prompt-entry")}
             title="Back to the AakaarIO builder"
             className={cn(
               "flex w-full items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.04] p-2 text-left transition hover:bg-foreground/[0.08]",
-              sidebarCollapsed && "justify-center p-2"
+              iconOnly && "justify-center p-2"
             )}
           >
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
               <Building2 className="h-4 w-4" />
             </span>
-            {!sidebarCollapsed && (
+            {!iconOnly && (
               <>
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block text-[10px] text-muted-foreground">Back to builder</span>
-                  <span className="block truncate text-[12px] font-medium text-foreground">
+                  <span className="block text-xs text-muted-foreground">Back to builder</span>
+                  <span className="block truncate text-sm font-medium text-foreground">
                     {accountEmail ?? "AakaarIO"}
                   </span>
                 </span>
@@ -277,21 +319,21 @@ export function Sidebar() {
           </a>
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            {!sidebarCollapsed && (
-              <p className="truncate pl-1 text-[10px] text-muted-foreground/70">
+            {!iconOnly && (
+              <p className="truncate pl-1 text-xs text-muted-foreground/70">
                 © 2026 AakaarIO
               </p>
             )}
             <button
               type="button"
               onClick={toggleSidebarCollapse}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={iconOnly ? "Expand sidebar" : "Collapse sidebar"}
               className={cn(
                 "grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground max-lg:hidden",
-                sidebarCollapsed && "mx-auto"
+                iconOnly && "mx-auto"
               )}
             >
-              {sidebarCollapsed ? (
+              {iconOnly ? (
                 <ChevronRight className="h-4 w-4" />
               ) : (
                 <ChevronLeft className="h-4 w-4" />

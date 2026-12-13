@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api/v1/sources", tags=["sources"])
 @router.post("", response_model=DataSourceRead, status_code=status.HTTP_201_CREATED)
 async def create_source(
     payload: DataSourceCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> DataSourceRead:
     source = await DataSourceService(session, principal.workspace_id).create(
@@ -78,7 +78,7 @@ async def upload_csv(
 
 @router.get("", response_model=PageResponse[DataSourceRead])
 async def list_sources(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "read"))],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -97,7 +97,7 @@ async def list_sources(
 @router.get("/{source_id}", response_model=DataSourceRead)
 async def get_source(
     source_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "read"))],
 ) -> DataSourceRead:
     source = await DataSourceService(session, principal.workspace_id).get(source_id)
@@ -110,7 +110,7 @@ async def get_source(
 async def update_source(
     source_id: uuid.UUID,
     payload: DataSourceUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> DataSourceRead:
     source = await DataSourceService(session, principal.workspace_id).update(
@@ -128,7 +128,7 @@ async def update_source(
 @router.delete("/{source_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_source(
     source_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> None:
     deleted = await DataSourceService(session, principal.workspace_id).delete(
@@ -141,7 +141,7 @@ async def delete_source(
 @router.post("/{source_id}/test-connection", response_model=ConnectionTestResponse)
 async def test_connection(
     source_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> ConnectionTestResponse:
     result = await DataSourceService(session, principal.workspace_id).test_connection(
@@ -155,7 +155,7 @@ async def test_connection(
 @router.post("/{source_id}/discover-schema", response_model=SchemaDiscoveryResponse)
 async def discover_schema(
     source_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "read"))],
 ) -> SchemaDiscoveryResponse:
     service = DataSourceService(session, principal.workspace_id)

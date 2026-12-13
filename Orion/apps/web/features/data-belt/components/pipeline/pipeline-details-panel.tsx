@@ -45,7 +45,7 @@ export function PipelineDetailsPanel({
     <div className="flex flex-col gap-4 p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="mb-1 text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
             {editMode ? "Name" : "Description"}
           </p>
           {editMode ? (
@@ -54,7 +54,7 @@ export function PipelineDetailsPanel({
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 aria-label="Pipeline name"
-                className="orion-glass-control w-full rounded-lg px-2.5 py-1.5 text-[12px] text-foreground outline-none"
+                className="orion-glass-control w-full rounded-lg px-2.5 py-1.5 text-sm text-foreground outline-none"
               />
               <textarea
                 value={description}
@@ -62,11 +62,11 @@ export function PipelineDetailsPanel({
                 rows={3}
                 aria-label="Pipeline description"
                 placeholder="What this pipeline does"
-                className="orion-glass-control w-full rounded-lg px-2.5 py-2 text-[11px] leading-relaxed text-foreground outline-none"
+                className="orion-glass-control w-full rounded-lg px-2.5 py-2 text-xs leading-relaxed text-foreground outline-none"
               />
             </div>
           ) : (
-            <p className="max-w-3xl text-[11px] leading-relaxed text-foreground">
+            <p className="max-w-3xl text-xs leading-relaxed text-foreground">
               {pipeline.description || "No description yet."}
             </p>
           )}
@@ -78,7 +78,7 @@ export function PipelineDetailsPanel({
               type="button"
               disabled={saving || !name.trim()}
               onClick={() => onSave({ name: name.trim(), description: description.trim() || null })}
-              className="orion-add-widget flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-semibold disabled:opacity-60"
+              className="orion-add-widget flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold disabled:opacity-60"
             >
               {saving ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
               Save
@@ -87,7 +87,7 @@ export function PipelineDetailsPanel({
           <button
             type="button"
             onClick={onToggleEdit}
-            className="orion-glass-control flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] text-foreground"
+            className="orion-glass-control flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs text-foreground"
           >
             <Pencil className="h-3 w-3" />
             {editMode ? "Cancel" : "Edit"}
@@ -98,17 +98,17 @@ export function PipelineDetailsPanel({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-5">
         {facts.map((fact) => (
           <div key={fact.label} className="min-w-0">
-            <dt className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+            <dt className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
               {fact.label}
             </dt>
-            <dd className="mt-0.5 truncate text-[11px] font-medium text-foreground" title={fact.value}>
+            <dd className="mt-0.5 truncate text-xs font-medium text-foreground" title={fact.value}>
               {fact.value}
             </dd>
           </div>
         ))}
       </dl>
 
-      <label className="flex w-fit cursor-pointer items-center gap-2 text-[11px] text-foreground">
+      <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-foreground">
         <input
           type="checkbox"
           checked={pipeline.is_active}
@@ -117,7 +117,7 @@ export function PipelineDetailsPanel({
         />
         <span>
           Active
-          <span className={cn("ml-1.5 text-[10px] text-muted-foreground")}>
+          <span className={cn("ml-1.5 text-xs text-muted-foreground")}>
             — an inactive pipeline can still be run by hand, but is skipped by schedulers.
           </span>
         </span>

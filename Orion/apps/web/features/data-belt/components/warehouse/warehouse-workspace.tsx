@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -21,7 +22,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/shared/lib/utils";
 import { dataBeltApi } from "@/shared/lib/api-client";
 import { dataBeltHref } from "../../constants/sections";
-import { useBackendSession, usePipelines, warehouseTableFor, type WarehouseRows } from "../../hooks";
+import { useBackendSession, usePipelines, warehouseTargetFor, type WarehouseRows } from "../../hooks";
 import { fetchPipeline, fetchWarehouseCatalog, fetchWarehouseHistory, type WarehouseRelation } from "../../api";
 import { BeltHeader, Centered } from "../shell";
 
@@ -43,13 +44,13 @@ function CatalogPanel({ onPick }: { onPick: (r: WarehouseRelation) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <section className="orion-panel flex flex-col gap-1.5 p-2.5">
-      <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">Catalog</span>
+      <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">Catalog</span>
       {catalog.isPending ? (
-        <p className="text-[10.5px] text-muted-foreground">Reading the catalog…</p>
+        <p className="text-xs text-muted-foreground">Reading the catalog…</p>
       ) : catalog.isError ? (
-        <p className="text-[10.5px] text-destructive">{catalog.error.message}</p>
+        <p className="text-xs text-destructive">{catalog.error.message}</p>
       ) : catalog.data.relations.length === 0 ? (
-        <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+        <p className="text-xs leading-relaxed text-muted-foreground">
           Nothing published yet. Promote a lakehouse table to gold and publish it — it appears here as{" "}
           <span className="font-mono">lakehouse.namespace.table</span>.
         </p>
@@ -59,8 +60,8 @@ function CatalogPanel({ onPick }: { onPick: (r: WarehouseRelation) => void }) {
             <li key={r.fqn} className="rounded-md border border-border">
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => setOpen(open === r.fqn ? null : r.fqn)} className="min-w-0 flex-1 px-2 py-1.5 text-left" title={r.fqn}>
-                  <span className="block truncate font-mono text-[11px] text-foreground">{r.fqn}</span>
-                  <span className="block text-[9.5px] text-muted-foreground">
+                  <span className="block truncate font-mono text-xs text-foreground">{r.fqn}</span>
+                  <span className="block text-xs text-muted-foreground">
                     {r.kind} · {r.columns.length} columns{r.source_table ? ` · from ${r.source_table.fqn} v${r.source_table.table_version ?? "—"}` : ""}
                   </span>
                 </button>
@@ -70,13 +71,13 @@ function CatalogPanel({ onPick }: { onPick: (r: WarehouseRelation) => void }) {
               </div>
               {open === r.fqn ? (
                 <div className="border-t border-border px-2 py-1.5">
-                  <ul className="flex flex-col gap-0.5 font-mono text-[10px]">
+                  <ul className="flex flex-col gap-0.5 font-mono text-xs">
                     {r.columns.map((c) => (
                       <li key={c.name} className="flex justify-between gap-2"><span className="text-foreground">{c.name}</span><span className="text-muted-foreground">{c.type}</span></li>
                     ))}
                   </ul>
                   {r.source_table ? (
-                    <Link href={`${dataBeltHref("lakehouse")}?table=${r.source_table.id}`} className="mt-1.5 flex items-center gap-1 text-[10px] text-primary hover:underline">
+                    <Link href={`${dataBeltHref("lakehouse")}?table=${r.source_table.id}`} className="mt-1.5 flex items-center gap-1 text-xs text-primary hover:underline">
                       <Boxes className="h-3 w-3" /> Source: {r.source_table.fqn} · {r.source_table.layer}
                       {r.source_table.published_at ? ` · published ${new Date(r.source_table.published_at).toLocaleString()}` : ""}
                     </Link>
@@ -96,25 +97,25 @@ function HistoryPanel({ onPick }: { onPick: (sql: string) => void }) {
   const history = useQuery({ queryKey: whKeys.history, queryFn: () => fetchWarehouseHistory(25) });
   return (
     <section className="orion-panel flex flex-col gap-1.5 p-2.5">
-      <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">Query history</span>
+      <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">Query history</span>
       {history.isPending ? (
-        <p className="text-[10.5px] text-muted-foreground">Loading…</p>
+        <p className="text-xs text-muted-foreground">Loading…</p>
       ) : history.isError ? (
-        <p className="text-[10.5px] text-destructive">{history.error.message}</p>
+        <p className="text-xs text-destructive">{history.error.message}</p>
       ) : history.data.length === 0 ? (
-        <p className="text-[10.5px] text-muted-foreground">No queries yet.</p>
+        <p className="text-xs text-muted-foreground">No queries yet.</p>
       ) : (
         <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto">
           {history.data.map((h) => (
             <li key={h.id}>
               <button type="button" onClick={() => onPick(h.sql)} title={h.error ?? h.sql}
                 className="w-full rounded-md px-2 py-1 text-left transition hover:bg-foreground/[0.04]">
-                <span className="flex items-center gap-1 text-[9.5px] text-muted-foreground">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   {h.status === "succeeded" ? <CheckCircle2 className="h-3 w-3 text-emerald-400" /> : <XCircle className="h-3 w-3 text-red-400" />}
                   {h.status === "succeeded" ? `${h.row_count}${h.truncated ? "+" : ""} rows` : "failed"} · {h.duration_ms} ms
                   <Clock className="ml-auto h-3 w-3" /> {h.created_at ? new Date(h.created_at).toLocaleTimeString() : ""}
                 </span>
-                <span className="block truncate font-mono text-[10.5px] text-foreground">{h.sql}</span>
+                <span className="block truncate font-mono text-xs text-foreground">{h.sql}</span>
               </button>
             </li>
           ))}
@@ -161,16 +162,27 @@ export function WarehouseWorkspace() {
     query.mutate(statement);
   };
 
-  /** Tables this workspace's pipelines load, offered as one-click queries. */
+  /** Tables this workspace's pipelines load, offered as one-click queries —
+   *  only once they really exist in the warehouse (BUG-011), under the
+   *  warehouse's own name for them. */
   const tables = useMutation({
     mutationFn: async () => {
-      const details = await Promise.all(
-        (pipelines.data?.items ?? []).map((pipeline) => fetchPipeline(pipeline.id)),
-      );
-      const found: { pipeline: string; table: string }[] = [];
+      const [details, catalog] = await Promise.all([
+        Promise.all((pipelines.data?.items ?? []).map((pipeline) => fetchPipeline(pipeline.id))),
+        fetchWarehouseCatalog(),
+      ]);
+      const found: { pipeline: string; table: string; loaded: boolean }[] = [];
       for (const detail of details) {
-        const table = warehouseTableFor(detail);
-        if (table) found.push({ pipeline: detail.name, table });
+        const target = warehouseTargetFor(detail);
+        if (!target) continue;
+        const relation = catalog.relations.find(
+          (r) => r.database === target.database && r.schema === target.schema && r.name === target.table,
+        );
+        found.push({
+          pipeline: detail.name,
+          table: relation?.fqn ?? `${target.database}.${target.schema}.${target.table}`,
+          loaded: Boolean(relation),
+        });
       }
       return found;
     },
@@ -181,7 +193,7 @@ export function WarehouseWorkspace() {
   if (!hydrated) {
     return (
       <Shell>
-        <Centered icon={Loader2} title="Loading" body="Restoring your session." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       </Shell>
     );
   }
@@ -196,7 +208,7 @@ export function WarehouseWorkspace() {
           action={
             <Link
               href="/login"
-              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+              className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
             >
               Sign in
             </Link>
@@ -212,14 +224,14 @@ export function WarehouseWorkspace() {
       <div className="flex min-w-0 flex-col gap-3">
       <section className="orion-panel flex flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
             Tables loaded by your pipelines
           </span>
           <button
             type="button"
             onClick={() => tables.mutate()}
             disabled={tables.isPending || pipelines.isPending}
-            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-primary transition hover:text-primary/80 disabled:opacity-60"
+            className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-primary transition hover:text-primary/80 disabled:opacity-60"
           >
             {tables.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Table2 className="h-3 w-3" />}
             {knownTables.length > 0 ? "Refresh" : "Find them"}
@@ -230,23 +242,24 @@ export function WarehouseWorkspace() {
           <div className="flex flex-wrap gap-1.5">
             {knownTables.map((entry) => (
               <button
-                key={entry.table}
+                key={`${entry.pipeline}:${entry.table}`}
                 type="button"
+                disabled={!entry.loaded}
                 onClick={() => {
                   const statement = `SELECT * FROM ${entry.table} LIMIT 50`;
                   setSql(statement);
                   query.mutate(statement);
                 }}
-                className="rounded-md border border-border px-2 py-1 text-left text-[10px] text-muted-foreground transition hover:border-primary hover:text-primary"
-                title={entry.table}
+                className="rounded-md border border-border px-2 py-1 text-left text-xs text-muted-foreground transition enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+                title={entry.loaded ? entry.table : "Not loaded yet — run the pipeline after its data reaches Gold"}
               >
                 <span className="block font-mono">{entry.table}</span>
-                <span className="block text-[9px]">{entry.pipeline}</span>
+                <span className="block text-xs">{entry.loaded ? entry.pipeline : `${entry.pipeline} · not loaded yet`}</span>
               </button>
             ))}
           </div>
         ) : tables.isSuccess ? (
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             None of your pipelines has a Warehouse Load node with a dataset key yet.
           </p>
         ) : null}
@@ -264,7 +277,7 @@ export function WarehouseWorkspace() {
           rows={5}
           spellCheck={false}
           aria-label="SQL query"
-          className="orion-glass-control rounded-lg px-2.5 py-2 font-mono text-[11.5px] leading-relaxed text-foreground outline-none"
+          className="orion-glass-control rounded-lg px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground outline-none"
         />
 
         <div className="flex items-center gap-2">
@@ -272,7 +285,7 @@ export function WarehouseWorkspace() {
             type="button"
             onClick={() => query.mutate(sql)}
             disabled={query.isPending || !sql.trim()}
-            className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60"
+            className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:opacity-60"
           >
             {query.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -281,9 +294,9 @@ export function WarehouseWorkspace() {
             )}
             Run query
           </button>
-          <span className="text-[10px] text-muted-foreground">Ctrl/Cmd + Enter</span>
+          <span className="text-xs text-muted-foreground">Ctrl/Cmd + Enter</span>
           {result.isSuccess ? (
-            <span className="ml-auto text-[10px] text-muted-foreground">
+            <span className="ml-auto text-xs text-muted-foreground">
               {result.data.row_count} row{result.data.row_count === 1 ? "" : "s"}
               {result.data.truncated ? " · capped at 1,000 — add a LIMIT or a filter" : ""}
             </span>
@@ -293,7 +306,7 @@ export function WarehouseWorkspace() {
 
       {result.isError ? (
         <section className="orion-panel border-destructive/40 p-3">
-          <p className="flex items-start gap-2 text-[11px] text-destructive">
+          <p className="flex items-start gap-2 text-xs text-destructive">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span className="font-mono leading-relaxed">{result.error.message}</span>
           </p>
@@ -311,7 +324,7 @@ export function WarehouseWorkspace() {
           <div className="orion-panel overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="text-[9px] uppercase tracking-wider text-muted-foreground">
+                <tr className="text-xs uppercase tracking-wider text-muted-foreground">
                   {result.data.columns.map((column) => (
                     <th key={column} className="whitespace-nowrap px-3 py-2 font-medium">
                       {column}
@@ -324,7 +337,7 @@ export function WarehouseWorkspace() {
                   <tr
                     key={index}
                     className={cn(
-                      "border-t border-border text-[11px] transition hover:bg-foreground/[0.04]",
+                      "border-t border-border text-xs transition hover:bg-foreground/[0.04]",
                     )}
                   >
                     {row.map((cell, cellIndex) => (

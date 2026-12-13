@@ -164,6 +164,7 @@ export type NodeState =
   | "streaming"
   | "completed"
   | "passed"
+  | "unchecked"
   | "failed"
   | "active"
   | "running"
@@ -177,6 +178,7 @@ export const nodeStateMeta: Record<
   streaming: { label: "Streaming", dotClass: "bg-info", textClass: "text-info" },
   completed: { label: "Completed", dotClass: "bg-success", textClass: "text-success" },
   passed: { label: "Passed", dotClass: "bg-success", textClass: "text-success" },
+  unchecked: { label: "Nothing checked", dotClass: "bg-warning", textClass: "text-warning" },
   failed: { label: "Failed", dotClass: "bg-destructive", textClass: "text-destructive" },
   active: { label: "Active", dotClass: "bg-success", textClass: "text-success" },
   running: { label: "Running", dotClass: "bg-info", textClass: "text-info" },

@@ -26,6 +26,28 @@ def test_check_null_finds_none_and_empty_string() -> None:
     assert result.passed_count == 1
 
 
+def test_check_null_treats_whitespace_only_as_empty() -> None:
+    # BUG-012: the Telco rows whose TotalCharges is a single space must fail,
+    # like the empty string does (ingest already rejects them as missing).
+    rows = [
+        {"TotalCharges": "29.85"},
+        {"TotalCharges": "1889.5"},
+        {"TotalCharges": "108.15"},
+        {"TotalCharges": " "},
+        {"TotalCharges": "  \t"},
+        {"TotalCharges": "\n"},
+        {"TotalCharges": ""},
+    ]
+    result = check_null(rows, column="TotalCharges")
+    assert (result.passed_count, result.failed_count) == (3, 4)
+    assert result.failed_row_indices == [3, 4, 5, 6]
+
+
+def test_check_null_keeps_values_with_surrounding_spaces_and_non_strings() -> None:
+    rows = [{"x": " a "}, {"x": 0}, {"x": False}, {"x": 0.0}, {"x": []}]
+    assert check_null(rows, column="x").failed_count == 0
+
+
 def test_check_null_all_pass() -> None:
     result = check_null([{"x": "1"}, {"x": "2"}], column="x")
     assert result.failed_count == 0

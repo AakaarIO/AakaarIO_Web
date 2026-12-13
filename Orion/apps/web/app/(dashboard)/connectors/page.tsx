@@ -20,6 +20,8 @@ import { cn } from "@/shared/lib/utils";
 import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
 import Link from "next/link";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 /** Which connectors each ORION plan includes (pricing sheet, Sep 2026). */
 function PlanConnectorNotice() {
@@ -27,7 +29,7 @@ function PlanConnectorNotice() {
   if (!data?.plan) return null;
   const isPro = data.plan === "orion_pro" || data.plan === "premium";
   return (
-    <div className="orion-panel mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-[11px]" role="note">
+    <div className="orion-panel mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-xs" role="note">
       <span className="font-medium text-foreground">
         {isPro ? "ORION Pro includes Git, Google Workspace and Microsoft 365." : "Your plan includes the Git connector."}
       </span>
@@ -113,7 +115,7 @@ function ConnectorLogo({ id, name, gradient }: { id: string; name: string; gradi
   }
 
   return (
-    <div className={cn(tile, "bg-gradient-to-br text-sm font-bold text-white ring-1 ring-white/15", gradient)}>
+    <div className={cn(tile, "text-sm font-bold text-white ring-1 ring-white/15", gradient)}>
       {initials(name)}
     </div>
   );
@@ -146,9 +148,10 @@ const syncMeta = {
   paused: { label: "Paused", icon: Zap, cls: "text-muted-foreground" },
 } as const;
 
-const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1";
+const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 export default function ConnectorsPage() {
+  const confirm = useConfirm();
   const [connectors, setConnectors] = useState<AIConnector[]>(aiConnectors);
   const [category, setCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -285,11 +288,8 @@ export default function ConnectorsPage() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="neon-panel flex h-56 flex-col items-center justify-center rounded-3xl text-center">
-          <Search className="h-9 w-9 text-muted-foreground/40" />
-          <p className="mt-3 text-sm font-medium">No connectors found</p>
-          <p className="text-xs text-muted-foreground">Try another search or category.</p>
-        </div>
+        <EmptyState icon={Search} title="No connectors match" description="Try another search or category."
+          action={{ label: "Clear filters", onClick: () => { setSearch(""); setCategory("all"); } }} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((c) => {
@@ -325,7 +325,7 @@ export default function ConnectorsPage() {
                   {c.objects.slice(0, 4).map((obj) => (
                     <span
                       key={obj}
-                      className="rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[10px] text-muted-foreground ring-1 ring-foreground/10"
+                      className="rounded-md bg-foreground/[0.06] px-2 py-0.5 text-xs text-muted-foreground ring-1 ring-foreground/10"
                     >
                       {obj}
                     </span>
@@ -333,7 +333,7 @@ export default function ConnectorsPage() {
                 </div>
 
                 <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-                  <span className={cn("flex items-center gap-1.5 text-[11px]", sync.cls)}>
+                  <span className={cn("flex items-center gap-1.5 text-xs", sync.cls)}>
                     <SyncIcon className="h-3.5 w-3.5" />
                     {c.lastSynced}
                   </span>
@@ -349,7 +349,9 @@ export default function ConnectorsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setStatus(c.id, "available")}
+                        onClick={async () => {
+                          if (await confirm({ title: `Disconnect ${c.name}?`, description: "Syncing stops until you connect it again.", confirmLabel: "Disconnect" })) setStatus(c.id, "available");
+                        }}
                         aria-label={`Disconnect ${c.name}`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                       >
@@ -369,7 +371,7 @@ export default function ConnectorsPage() {
                     <button
                       type="button"
                       onClick={() => setStatus(c.id, "connected")}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
+                      className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Connect

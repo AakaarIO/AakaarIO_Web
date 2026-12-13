@@ -26,7 +26,7 @@ router = APIRouter(prefix="/api/v1/deals", tags=["deals"])
 @router.post("", response_model=DealRead, status_code=status.HTTP_201_CREATED)
 async def create_deal(
     payload: DealCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "write"))],
 ) -> DealRead:
     deal = await DealService(session, principal.workspace_id).create(
@@ -37,7 +37,7 @@ async def create_deal(
 
 @router.get("", response_model=PageResponse[DealRead])
 async def list_deals(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "read"))],
     stage_id: Annotated[uuid.UUID | None, Query()] = None,
     status_: Annotated[DealStatus | None, Query(alias="status")] = None,
@@ -58,7 +58,7 @@ async def list_deals(
 @router.get("/{deal_id}", response_model=DealRead)
 async def get_deal(
     deal_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "read"))],
 ) -> DealRead:
     deal = await DealService(session, principal.workspace_id).get(deal_id)
@@ -71,7 +71,7 @@ async def get_deal(
 async def update_deal(
     deal_id: uuid.UUID,
     payload: DealUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "write"))],
 ) -> DealRead:
     deal = await DealService(session, principal.workspace_id).update(
@@ -85,7 +85,7 @@ async def update_deal(
 @router.delete("/{deal_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_deal(
     deal_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "write"))],
 ) -> None:
     deleted = await DealService(session, principal.workspace_id).delete(
@@ -99,7 +99,7 @@ async def delete_deal(
 async def transition_deal(
     deal_id: uuid.UUID,
     payload: DealTransitionRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("deals", "write"))],
 ) -> DealRead:
     service = DealService(session, principal.workspace_id)

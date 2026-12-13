@@ -36,7 +36,7 @@ QUERY_TIMEOUT_S = 30.0
 MAX_ROWS = 1000
 MAX_SQL = 20_000
 Read = Annotated[Principal, Depends(require_permission("warehouse", "read"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 
 def _run(workspace_id: uuid.UUID, sql: str) -> QueryResult:

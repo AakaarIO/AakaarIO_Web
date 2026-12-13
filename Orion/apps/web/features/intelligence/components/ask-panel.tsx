@@ -88,12 +88,12 @@ export function AskPanel({ seed }: { seed?: string }) {
     <div className="neon-panel flex h-[560px] flex-col overflow-hidden rounded-3xl">
       {/* Header */}
       <div className="flex items-center gap-2.5 border-b border-foreground/10 px-5 py-3.5">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-glow">
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-glow">
           <Sparkles className="h-4 w-4" />
         </span>
         <div>
           <p className="text-sm font-semibold">Ask your documents</p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Answers grounded in indexed content, with page-level citations
           </p>
         </div>
@@ -125,7 +125,7 @@ export function AskPanel({ seed }: { seed?: string }) {
             {messages.map((msg) =>
               msg.role === "user" ? (
                 <div key={msg.id} className="flex justify-end">
-                  <p className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-r from-blue-600 to-sky-500 px-4 py-2.5 text-sm text-white shadow-glow">
+                  <p className="max-w-[80%] rounded-2xl rounded-br-md bg-blue-600 px-4 py-2.5 text-sm text-white shadow-glow">
                     {msg.content}
                   </p>
                 </div>
@@ -144,16 +144,16 @@ export function AskPanel({ seed }: { seed?: string }) {
                           key={c.index}
                           className="flex items-start gap-2 rounded-xl bg-foreground/[0.03] px-3 py-2 ring-1 ring-foreground/10"
                         >
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/20 font-mono text-[9px] font-bold text-violet-300">
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-violet-500/20 font-mono text-xs font-bold text-violet-300">
                             {c.index}
                           </span>
                           <div className="min-w-0">
-                            <p className="flex items-center gap-1.5 truncate text-[11px] font-medium">
+                            <p className="flex items-center gap-1.5 truncate text-xs font-medium">
                               <FileText className="h-3 w-3 shrink-0 text-muted-foreground" />
                               {c.documentName}
-                              <span className="font-mono text-[10px] text-muted-foreground">p.{c.page}</span>
+                              <span className="font-mono text-xs text-muted-foreground">p.{c.page}</span>
                             </p>
-                            <p className="truncate text-[10px] italic text-muted-foreground">
+                            <p className="truncate text-xs italic text-muted-foreground">
                               “{c.quote}”
                             </p>
                           </div>
@@ -186,7 +186,7 @@ export function AskPanel({ seed }: { seed?: string }) {
           type="submit"
           disabled={busy || !input.trim()}
           aria-label="Send"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-glow transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white shadow-glow transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>

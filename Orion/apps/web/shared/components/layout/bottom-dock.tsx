@@ -33,7 +33,7 @@ export function BottomDock() {
   const pathname = usePathname();
 
   return (
-    <nav className="floating-liquid-nav pointer-events-auto fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 shadow-floating">
+    <nav className="floating-liquid-nav pointer-events-auto fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 shadow-floating">
       {dockItems.map((item) => {
         const isActive = pathname === item.href;
         return (
@@ -50,7 +50,7 @@ export function BottomDock() {
           >
             <item.icon className="h-[18px] w-[18px]" />
             {item.badge && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white shadow-glow">
+              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-white shadow-glow">
                 {item.badge}
               </span>
             )}

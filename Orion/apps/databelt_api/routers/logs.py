@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/v1/logs", tags=["logs"])
 
 @router.get("", response_model=list[LogEntryRead])
 async def query_logs(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("logs", "read"))],
     run_id: UUID | None = None,
     level: LogLevel | None = None,

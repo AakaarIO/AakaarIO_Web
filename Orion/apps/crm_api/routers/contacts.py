@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/v1/contacts", tags=["contacts"])
 @router.post("", response_model=ContactRead, status_code=status.HTTP_201_CREATED)
 async def create_contact(
     payload: ContactCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "write"))],
 ) -> ContactRead:
     contact = await ContactService(session, principal.workspace_id).create(
@@ -32,7 +32,7 @@ async def create_contact(
 
 @router.get("", response_model=PageResponse[ContactRead])
 async def list_contacts(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "read"))],
     company_id: Annotated[uuid.UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -52,7 +52,7 @@ async def list_contacts(
 @router.get("/{contact_id}", response_model=ContactRead)
 async def get_contact(
     contact_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "read"))],
 ) -> ContactRead:
     contact = await ContactService(session, principal.workspace_id).get(contact_id)
@@ -65,7 +65,7 @@ async def get_contact(
 async def update_contact(
     contact_id: uuid.UUID,
     payload: ContactUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "write"))],
 ) -> ContactRead:
     contact = await ContactService(session, principal.workspace_id).update(
@@ -79,7 +79,7 @@ async def update_contact(
 @router.delete("/{contact_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_contact(
     contact_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "write"))],
 ) -> None:
     deleted = await ContactService(session, principal.workspace_id).delete(

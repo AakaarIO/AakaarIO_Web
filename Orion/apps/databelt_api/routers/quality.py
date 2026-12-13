@@ -179,7 +179,7 @@ async def rule_types(_: Annotated[Principal, Depends(require_permission("pipelin
 
 @router.get("/rules", response_model=list[RuleOut])
 async def list_rules(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
 ) -> list[RuleOut]:
     return await _rows(session, principal.workspace_id)
@@ -188,7 +188,7 @@ async def list_rules(
 @router.post("/rules", response_model=RuleOut, status_code=status.HTTP_201_CREATED)
 async def create_rule(
     payload: RuleIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> RuleOut:
     await _quality_node(session, principal.workspace_id, payload.dag_node_id)
@@ -204,7 +204,7 @@ async def create_rule(
 async def update_rule(
     rule_id: uuid.UUID,
     payload: RulePatch,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> RuleOut:
     repo = QualityRuleRepository(session, principal.workspace_id)
@@ -223,7 +223,7 @@ async def update_rule(
 @router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_rule(
     rule_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> None:
     if not await QualityRuleRepository(session, principal.workspace_id).delete(rule_id):
@@ -233,7 +233,7 @@ async def delete_rule(
 @router.post("/check")
 async def dry_run(
     payload: CheckIn,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
 ) -> dict[str, Any]:
     """Run rules on sample rows the caller sends. Nothing is stored."""

@@ -173,3 +173,72 @@ async def test_pipeline_workspace_isolation(
         f"/api/v1/pipelines/{foreign.id}", headers=_auth(pipelines_token)
     )
     assert response.status_code == 404
+
+
+async def test_saving_the_canvas_keeps_quality_rules_on_steps_that_remain(
+    belt_client: AsyncClient, pipelines_token: str
+) -> None:
+    """BUG-009: every save used to recreate all steps, cascading their rules away."""
+    created = (
+        await belt_client.post(
+            "/api/v1/pipelines", json=_linear_dag("Keeps rules"), headers=_auth(pipelines_token)
+        )
+    ).json()
+    url = f"/api/v1/pipelines/{created['id']}"
+    quality_id = next(n["id"] for n in created["nodes"] if n["key"] == "quality")
+    rule = await belt_client.post(
+        "/api/v1/quality/rules",
+        json={
+            "dag_node_id": quality_id,
+            "name": "email set",
+            "rule_type": "NULL",
+            "policy": "WARN",
+            "config": {"column": "email"},
+        },
+        headers=_auth(pipelines_token),
+    )
+    assert rule.status_code == 201, rule.text
+
+    async def rules() -> list[str]:
+        listed = (
+            await belt_client.get("/api/v1/quality/rules", headers=_auth(pipelines_token))
+        ).json()
+        return [r["id"] for r in listed if r["pipeline_id"] == created["id"]]
+
+    # an autosave with a config change and one more step: same quality step, rule kept
+    dag = {
+        "nodes": [
+            *(
+                dict(n, config={"note": "edited"}) if n["key"] == "extract" else n
+                for n in _linear_dag()["nodes"]
+            ),
+            {"key": "extra", "node_type": "TRANSFORM", "config": {}},
+        ],
+        "edges": [*_linear_dag()["edges"], {"from_key": "load", "to_key": "extra"}],
+    }
+    saved = await belt_client.patch(url, json=dag, headers=_auth(pipelines_token))
+    assert saved.status_code == 200, saved.text
+    assert next(n["id"] for n in saved.json()["nodes"] if n["key"] == "quality") == quality_id
+    assert await rules() == [rule.json()["id"]]
+    for _ in range(3):  # repeated autosaves change nothing
+        await belt_client.patch(url, json=dag, headers=_auth(pipelines_token))
+    assert await rules() == [rule.json()["id"]]
+
+    # re-typing a step under the same key works (deletes run before inserts)
+    retyped = {
+        **dag,
+        "nodes": [dict(n, node_type="CUSTOM") if n["key"] == "extra" else n for n in dag["nodes"]],
+    }
+    assert (
+        await belt_client.patch(url, json=retyped, headers=_auth(pipelines_token))
+    ).status_code == 200
+
+    # removing the quality step removes its rules, as it should
+    without = {
+        "nodes": [n for n in _linear_dag()["nodes"] if n["key"] != "quality"],
+        "edges": [{"from_key": "extract", "to_key": "load"}],
+    }
+    assert (
+        await belt_client.patch(url, json=without, headers=_auth(pipelines_token))
+    ).status_code == 200
+    assert await rules() == []

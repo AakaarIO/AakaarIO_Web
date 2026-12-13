@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +34,9 @@ from apps.databelt_api.connectors.base import ColumnSchema
 from apps.databelt_api.models.schema_registry import SchemaRegistryEntry, SchemaVersion
 from apps.databelt_api.schema_registry.compat import (
     POLICIES,
+    TooManyRowsError,
     check_compatibility,
+    records_from_csv,
     validate_columns,
     validate_contract,
     validate_records,
@@ -50,7 +52,7 @@ router = APIRouter(prefix="/api/v1/schemas", tags=["schema-registry"])
 MAX_RECORDS = 1000
 Read = Annotated[Principal, Depends(require_permission("sources", "read"))]
 Write = Annotated[Principal, Depends(require_permission("sources", "write"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 
 class ColumnIn(BaseModel):
@@ -82,8 +84,17 @@ class VersionIn(BaseModel):
 
 
 class ValidateIn(BaseModel):
-    records: list[dict[str, Any]] = Field(max_length=MAX_RECORDS)
+    """Rows to check: JSON records, or CSV text read exactly as ingest reads it."""
+
+    records: list[dict[str, Any]] | None = Field(default=None, max_length=MAX_RECORDS)
+    csv: str | None = Field(default=None, max_length=5_000_000)
     version: int | None = None
+
+    @model_validator(mode="after")
+    def _one_input(self) -> ValidateIn:
+        if (self.records is None) == (self.csv is None):
+            raise ValueError("send either records or csv")
+        return self
 
 
 def _cols(columns: list[ColumnIn]) -> list[ColumnSchema]:
@@ -311,7 +322,16 @@ async def validate(schema_id: uuid.UUID, payload: ValidateIn, db: Db, principal:
     target = next((v for v in pub if v.version == payload.version), None) if payload.version else (pub[-1] if pub else None)
     if target is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such published version")
-    r = validate_records(_as_cols(target.columns), e.contract or {}, payload.records)
+    cols = _as_cols(target.columns)
+    try:
+        records = (
+            payload.records
+            if payload.records is not None
+            else records_from_csv(payload.csv or "", cols, max_rows=MAX_RECORDS)
+        )
+    except TooManyRowsError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, str(exc)) from exc
+    r = validate_records(cols, e.contract or {}, records)
     return {"version": target.version, "total": r.total, "valid": len(r.valid), "rejected": len(r.rejected),
             "errors": [{"row": x["row"], "errors": x["errors"]} for x in r.rejected[:100]]}
 

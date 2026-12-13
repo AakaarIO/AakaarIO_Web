@@ -134,23 +134,57 @@ class PipelineService:
         edges: Sequence[dict[str, str]],
         actor_id: uuid.UUID | None,
     ) -> Pipeline | None:
-        """Replace the entire node/edge set. Validated before anything is
-        deleted — an invalid replacement DAG leaves the existing, valid one
-        untouched rather than tearing it down partway through."""
+        """Replace the node/edge set. Validated before anything is changed —
+        an invalid replacement DAG leaves the existing, valid one untouched.
+
+        Steps are matched by key: a step that keeps its key and type keeps its
+        id (only its config is updated), so what hangs off it — quality rules,
+        transform settings — survives a save. Deleting every step and creating
+        new ones (as this used to) cascaded away every quality rule on each
+        canvas autosave (BUG-009). Only steps whose key is gone, or whose type
+        changed, are deleted."""
         pipeline = await self._pipelines.get(pipeline_id)
         if pipeline is None:
             return None
 
         _validate_or_raise(nodes, edges)
 
-        existing_edges = await self._edges.list_for_pipeline(pipeline_id)
-        for edge in existing_edges:
+        for edge in await self._edges.list_for_pipeline(pipeline_id):
             await self._edges.delete(edge.id)
-        existing_nodes = await self._nodes.list_for_pipeline(pipeline_id)
-        for node in existing_nodes:
-            await self._nodes.delete(node.id)
 
-        await self._write_dag(pipeline_id, nodes, edges, actor_id=actor_id)
+        wanted = {spec["key"]: spec for spec in nodes}
+        kept: dict[str, Any] = {}
+        for node in await self._nodes.list_for_pipeline(pipeline_id):
+            spec = wanted.get(node.key)
+            if spec is not None and _type_value(node.node_type) == _type_value(spec["node_type"]):
+                kept[node.key] = node
+            else:
+                await self._nodes.delete(node.id)
+        await self._session.flush()  # deletes first: a re-typed step reuses its key
+
+        key_to_id: dict[str, uuid.UUID] = {}
+        for spec in nodes:
+            node = kept.get(spec["key"])
+            if node is not None:
+                node.config = spec.get("config", {})
+            else:
+                node = await self._nodes.create(
+                    pipeline_id=pipeline_id,
+                    key=spec["key"],
+                    node_type=spec["node_type"],
+                    config=spec.get("config", {}),
+                    created_by=actor_id,
+                )
+            key_to_id[spec["key"]] = node.id
+        await self._session.flush()
+
+        for edge in edges:
+            await self._edges.create(
+                pipeline_id=pipeline_id,
+                from_node_id=key_to_id[edge["from_key"]],
+                to_node_id=key_to_id[edge["to_key"]],
+                created_by=actor_id,
+            )
 
         await self._audit.record(
             action="pipeline.dag_replaced",
@@ -200,6 +234,11 @@ class PipelineService:
                 to_node_id=key_to_id[edge["to_key"]],
                 created_by=actor_id,
             )
+
+
+def _type_value(node_type: Any) -> str:
+    """A node type given as the enum or its string value."""
+    return str(getattr(node_type, "value", node_type))
 
 
 def _validate_or_raise(nodes: Sequence[dict[str, Any]], edges: Sequence[dict[str, str]]) -> None:

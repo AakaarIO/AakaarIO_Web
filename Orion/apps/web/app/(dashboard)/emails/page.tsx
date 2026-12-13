@@ -21,6 +21,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { cn, getInitials, formatRelativeTime } from "@/shared/lib/utils";
+import { undoToast } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 type Folder = "Inbox" | "Sent" | "Drafts" | "Archive" | "Trash";
 
@@ -165,6 +167,13 @@ export default function EmailsPage() {
     setSelectedId(null);
   }
 
+  /** Moves to Trash at once, with Undo. */
+  function trashEmail(email: LocalEmail) {
+    const from = email.folder;
+    moveEmail(email.id, "Trash");
+    undoToast({ message: "Email moved to Trash", commit: () => undefined, onUndo: () => moveEmail(email.id, from) });
+  }
+
   function sendDraft() {
     const subject = composeSubject.trim() || "Untitled Orion message";
     const body = composeBody.trim() || "Drafted locally in Phase 1 mock mode.";
@@ -281,10 +290,9 @@ export default function EmailsPage() {
           <Card>
             <CardContent className="divide-y divide-border p-0">
               {filteredEmails.length === 0 ? (
-                <div className="flex h-64 flex-col items-center justify-center text-center">
-                  <MailOpen className="h-10 w-10 text-muted-foreground/30" />
-                  <p className="mt-3 text-sm text-muted-foreground">No emails in {activeFolder}</p>
-                </div>
+                <EmptyState variant="inline" icon={MailOpen} title={searchQuery ? "No emails match your search" : `No emails in ${activeFolder}`}
+                  description={searchQuery ? "Try other words, or clear the search." : "When mail lands here you'll see it in this list."}
+                  action={searchQuery ? { label: "Clear search", onClick: () => setSearchQuery("") } : { label: "Write an email", onClick: () => setComposeOpen(true) }} />
               ) : (
                 filteredEmails.map((email) => (
                   <button
@@ -339,7 +347,7 @@ export default function EmailsPage() {
                       <Button variant="ghost" size="icon-sm" aria-label="Archive email" onClick={() => moveEmail(selectedEmail.id, "Archive")}>
                         <Archive className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" aria-label="Delete email" onClick={() => moveEmail(selectedEmail.id, "Trash")}>
+                      <Button variant="ghost" size="icon-sm" aria-label="Delete email" onClick={() => trashEmail(selectedEmail)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

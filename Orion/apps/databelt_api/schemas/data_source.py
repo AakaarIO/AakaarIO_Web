@@ -7,16 +7,15 @@ anywhere (global_rule 6).
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Any
-
-import re
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from apps.databelt_api.models.data_source import ConnectorType
-
 
 # Server-side only: where downloads are cached and which API Kaggle is (F3, F26).
 _SERVER_ONLY = ("cache_dir", "api_base")
@@ -32,6 +31,12 @@ def _safe_config(value: dict[str, Any] | None) -> dict[str, Any] | None:
     path = value.get("file_path")
     if path is not None and (not _UPLOAD_NAME.fullmatch(str(path)) or ".." in str(path)):
         raise ValueError("file_path is the name of a CSV uploaded to this workspace (POST /api/v1/sources/uploads), not a server path")
+    url = value.get("url")
+    if url is not None:
+        # A typo such as "ttps://" used to be saved and fail only when read (BUG-003).
+        parts = urlsplit(str(url).strip())
+        if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+            raise ValueError("url must start with http:// or https:// followed by a host name")
     return value
 
 

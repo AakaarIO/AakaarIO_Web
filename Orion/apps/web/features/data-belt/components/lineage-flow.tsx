@@ -66,10 +66,10 @@ function Chip({ node }: { node: LineageNode }) {
         node.root && "ring-1 ring-primary/70",
       )}
     >
-      <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[.1em] opacity-80">
+      <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-[.1em] opacity-80">
         <Icon className="h-3 w-3" /> {layer ? `${meta.label} · ${layer}` : meta.label}
       </span>
-      <span className="truncate font-mono text-[11px]" title={node.label ?? node.ref}>
+      <span className="truncate font-mono text-xs" title={node.label ?? node.ref}>
         {(layer ? node.label?.replace(` · ${layer}`, "") : node.label) ?? node.ref}
       </span>
     </span>
@@ -86,7 +86,7 @@ function Chip({ node }: { node: LineageNode }) {
 
 export function LineageFlow({ graph, empty }: { graph: LineageGraph | undefined; empty?: string }) {
   if (!graph || graph.edges.length === 0) {
-    return <p className="text-[11px] text-muted-foreground">{empty ?? "No lineage recorded yet."}</p>;
+    return <p className="text-xs text-muted-foreground">{empty ?? "No lineage recorded yet."}</p>;
   }
   const cols = columns(graph);
   return (
@@ -103,7 +103,7 @@ export function LineageFlow({ graph, empty }: { graph: LineageGraph | undefined;
           </div>
         ))}
       </div>
-      {graph.truncated ? <p className="mt-1 text-[10px] text-amber-300">Showing the first 200 nodes.</p> : null}
+      {graph.truncated ? <p className="mt-1 text-xs text-amber-300">Showing the first 200 nodes.</p> : null}
     </div>
   );
 }

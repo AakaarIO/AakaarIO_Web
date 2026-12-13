@@ -7,6 +7,7 @@
  * published; every publish is an immutable version you can restore.
  */
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, FlaskConical, Gauge, History, Loader2, Play, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
@@ -34,11 +35,11 @@ function parseValue(raw: string, op: FilterOp): MetricFilterIn["value"] {
 
 function Validation({ v }: { v: MetricValidation }) {
   return (
-    <div className={cn("flex flex-col gap-1.5 rounded-lg border p-3 text-[11px]", v.valid ? "border-emerald-400/30 bg-emerald-400/5" : "border-red-400/30 bg-red-400/5")} aria-live="polite">
+    <div className={cn("flex flex-col gap-1.5 rounded-lg border p-3 text-xs", v.valid ? "border-emerald-400/30 bg-emerald-400/5" : "border-red-400/30 bg-red-400/5")} aria-live="polite">
       <p className={cn("font-semibold", v.valid ? "text-emerald-300" : "text-red-300")}>{v.valid ? "Valid against the warehouse" : "Not valid — can't be published"}</p>
       {v.errors.map((e) => <p key={e} className="text-red-200">• {e}</p>)}
       {v.warnings.map((w) => <p key={w} className="text-amber-200">• {w}</p>)}
-      {v.sql ? <pre className="overflow-x-auto rounded bg-black/30 p-2 font-mono text-[10.5px] text-foreground/90">{v.sql}</pre> : null}
+      {v.sql ? <pre className="overflow-x-auto rounded bg-black/30 p-2 font-mono text-xs text-foreground/90">{v.sql}</pre> : null}
       {v.preview ? <p className="text-muted-foreground">Preview: {v.preview.rows.map((r) => r.join(" · ")).join("  |  ") || "no rows"}</p> : null}
     </div>
   );
@@ -105,7 +106,7 @@ function Editor({ initial, existing, onDone }: { initial?: SemanticMetricDetail;
             {columns.map((c) => {
               const on = dims.includes(c.name);
               return <button key={c.name} type="button" aria-pressed={on} onClick={() => setDims(on ? dims.filter((d) => d !== c.name) : [...dims, c.name])}
-                className={cn("rounded-md border px-1.5 py-0.5 font-mono text-[10.5px]", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground")}>{c.name}</button>;
+                className={cn("rounded-md border px-1.5 py-0.5 font-mono text-xs", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground")}>{c.name}</button>;
             })}
           </div></div>
         <div className="flex flex-col gap-1.5"><span className={label}>Always-on filters</span>
@@ -120,7 +121,7 @@ function Editor({ initial, existing, onDone }: { initial?: SemanticMetricDetail;
               <button type="button" aria-label="Remove filter" onClick={() => setFilters(filters.filter((_, j) => j !== i))} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
-          <button type="button" disabled={!columns.length} onClick={() => setFilters([...filters, { column: "", op: "=", raw: "" }])} className="flex w-fit items-center gap-1 text-[11px] text-primary disabled:opacity-40"><Plus className="h-3.5 w-3.5" /> Add filter</button>
+          <button type="button" disabled={!columns.length} onClick={() => setFilters([...filters, { column: "", op: "=", raw: "" }])} className="flex w-fit items-center gap-1 text-xs text-primary disabled:opacity-40"><Plus className="h-3.5 w-3.5" /> Add filter</button>
         </div>
         {existing ? <label className="flex flex-col gap-1"><span className={label}>Change note</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} className={field} placeholder="Why this changes" /></label> : null}
@@ -128,19 +129,19 @@ function Editor({ initial, existing, onDone }: { initial?: SemanticMetricDetail;
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => validate.mutate()} disabled={!ready || validate.isPending}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[12px] hover:border-primary disabled:opacity-50">
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-sm hover:border-primary disabled:opacity-50">
             {validate.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FlaskConical className="h-3.5 w-3.5" />} Validate
           </button>
           <button type="button" onClick={() => publish.mutate()} disabled={!fresh || !validate.data?.valid || publish.isPending}
             title={!fresh ? "Validate the current definition first" : undefined}
-            className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-50">
+            className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-50">
             {publish.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} {existing ? "Publish new version" : "Create metric"}
           </button>
-          <button type="button" onClick={() => onDone()} className="h-8 px-2 text-[12px] text-muted-foreground hover:text-foreground">Cancel</button>
+          <button type="button" onClick={() => onDone()} className="h-8 px-2 text-sm text-muted-foreground hover:text-foreground">Cancel</button>
         </div>
         <ErrorNote error={validate.error} />
-        {validate.data ? <Validation v={validate.data} /> : <p className="text-[11px] text-muted-foreground">Validation checks the relation, every column and its type against the live warehouse, then runs the compiled query. Nothing is stored until you publish.</p>}
-        {validate.data && !fresh ? <p className="text-[10.5px] text-amber-300">The definition changed since it was validated — validate again.</p> : null}
+        {validate.data ? <Validation v={validate.data} /> : <p className="text-xs text-muted-foreground">Validation checks the relation, every column and its type against the live warehouse, then runs the compiled query. Nothing is stored until you publish.</p>}
+        {validate.data && !fresh ? <p className="text-xs text-amber-300">The definition changed since it was validated — validate again.</p> : null}
       </div>
     </div>
   );
@@ -158,25 +159,25 @@ function TryIt({ m }: { m: SemanticMetricDetail }) {
           <div className="flex flex-wrap gap-1">{m.dimensions.length ? m.dimensions.map((d) => {
             const on = dims.includes(d);
             return <button key={d} type="button" aria-pressed={on} onClick={() => setDims(on ? dims.filter((x) => x !== d) : [...dims, d])}
-              className={cn("rounded-md border px-1.5 py-0.5 font-mono text-[10.5px]", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground")}>{d}</button>;
-          }) : <span className="text-[10.5px] text-muted-foreground">no dimensions</span>}</div></div>
+              className={cn("rounded-md border px-1.5 py-0.5 font-mono text-xs", on ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground")}>{d}</button>;
+          }) : <span className="text-xs text-muted-foreground">no dimensions</span>}</div></div>
         {m.dimensions.length ? <>
           <select value={fcol} onChange={(e) => setFcol(e.target.value)} className={field} aria-label="Filter on"><option value="">no filter</option>{m.dimensions.map((d) => <option key={d}>{d}</option>)}</select>
           <input value={fval} onChange={(e) => setFval(e.target.value)} disabled={!fcol} placeholder="equals…" className={cn(field, "w-32")} aria-label="Filter value" />
         </> : null}
-        <button type="button" onClick={() => run.mutate()} disabled={run.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold disabled:opacity-60">
+        <button type="button" onClick={() => run.mutate()} disabled={run.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold disabled:opacity-60">
           {run.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Run
         </button>
       </div>
       <ErrorNote error={run.error} />
       {run.data ? (
         <div className="overflow-x-auto rounded-lg border border-border">
-          <table className="w-full text-left text-[11px]">
-            <thead><tr className="text-[9px] uppercase tracking-wider text-muted-foreground">{run.data.columns.map((c) => <th key={c} className="px-3 py-2 font-medium">{c}</th>)}</tr></thead>
-            <tbody>{run.data.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className="px-3 py-1.5">{c === null ? "null" : String(c)}</td>)}</tr>)}</tbody>
+          <table className="w-full text-left text-xs">
+            <thead><tr className="text-xs uppercase tracking-wider text-muted-foreground">{run.data.columns.map((c) => <th key={c} className="px-3 py-2 font-medium">{c}</th>)}</tr></thead>
+            <tbody>{run.data.rows.map((r, i) => <tr key={i} className="border-t border-border">{r.map((c, j) => <td key={j} className="px-3 py-1.5">{cell(c)}</td>)}</tr>)}</tbody>
           </table>
         </div>
-      ) : <p className="text-[10.5px] text-muted-foreground">Runs exactly what callers get — the same sandboxed path as the API.</p>}
+      ) : <p className="text-xs text-muted-foreground">Runs exactly what callers get — the same sandboxed path as the API.</p>}
     </div>
   );
 }
@@ -198,7 +199,7 @@ function Detail({ name, onChanged }: { name: string; onChanged: (n?: string | nu
     onSuccess: () => { toast.success(`Deleted ${name}`); setDeleting(false); onChanged(null); },
     onError: (e: Error) => toast.error("Not deleted", { description: e.message }),
   });
-  if (q.isPending) return <Centered icon={Loader2} title="Loading metric" body="" />;
+  if (q.isPending) return <SkeletonCard className="min-h-[300px] flex-1" lines={6} />;
   if (q.isError) return <ErrorNote error={q.error} />;
   const m = q.data;
   return (
@@ -206,16 +207,16 @@ function Detail({ name, onChanged }: { name: string; onChanged: (n?: string | nu
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold text-foreground">{m.name} <Pill status="ok">v{m.version}</Pill></h2>
-          <p className="text-[11px] text-muted-foreground">{m.description}{m.owner ? ` · owner ${m.owner}` : ""} · updated {when(m.updated_at)}</p>
+          <p className="text-xs text-muted-foreground">{m.description}{m.owner ? ` · owner ${m.owner}` : ""} · updated {when(m.updated_at)}</p>
         </div>
-        <button type="button" onClick={() => setDeleting(true)} className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-red-400/30 px-3 text-[11.5px] text-red-200"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+        <button type="button" onClick={() => setDeleting(true)} className="ml-auto flex h-8 items-center gap-1.5 rounded-lg border border-red-400/30 px-3 text-xs text-red-200"><Trash2 className="h-3.5 w-3.5" /> Delete</button>
       </header>
       <Tabs tabs={[...TABS]} value={tab} onChange={setTab} label="Metric sections" />
       {tab === "definition" ? (
-        <dl className="grid gap-2 text-[11.5px] sm:grid-cols-2">
+        <dl className="grid gap-2 text-xs sm:grid-cols-2">
           {[["Relation", <span key="r" className="font-mono">{m.relation}</span>], ["Measure", <span key="m" className="font-mono">{m.aggregation}({m.measure_column})</span>],
             ["Dimensions", m.dimensions.join(", ") || "—"], ["Filters", <span key="f" className="font-mono">{m.filters.join(" AND ") || "—"}</span>],
-            ["Served by", <ul key="s" className="font-mono text-[10.5px]">{m.served_by.map((s) => <li key={s}>{s}</li>)}</ul>]].map(([k, v]) => (
+            ["Served by", <ul key="s" className="font-mono text-xs">{m.served_by.map((s) => <li key={s}>{s}</li>)}</ul>]].map(([k, v]) => (
             <div key={String(k)} className="rounded-md border border-border px-2.5 py-1.5"><dt className={label}>{k}</dt><dd className="mt-0.5 text-foreground">{v}</dd></div>
           ))}
         </dl>
@@ -223,14 +224,14 @@ function Detail({ name, onChanged }: { name: string; onChanged: (n?: string | nu
         : tab === "versions" ? (
           <ol className="flex flex-col gap-1.5">
             {m.versions.map((v) => (
-              <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-[11px]">
+              <li key={v.version} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs">
                 <span className="font-mono font-semibold text-foreground">v{v.version}</span><span className="text-muted-foreground">{v.change_note ?? "—"}</span>
                 <span className="text-muted-foreground">{when(v.created_at)}</span>
                 {v.version !== m.version ? (
-                  <button type="button" onClick={() => restore.mutate(v.version)} disabled={restore.isPending} className="ml-auto flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-[11px] hover:border-primary disabled:opacity-50">
+                  <button type="button" onClick={() => restore.mutate(v.version)} disabled={restore.isPending} className="ml-auto flex items-center gap-1 rounded-md border border-border px-2 py-0.5 text-xs hover:border-primary disabled:opacity-50">
                     <RotateCcw className="h-3 w-3" /> Restore
                   </button>
-                ) : <span className="ml-auto text-[10px] text-emerald-300">current</span>}
+                ) : <span className="ml-auto text-xs text-emerald-300">current</span>}
               </li>
             ))}
           </ol>
@@ -240,6 +241,13 @@ function Detail({ name, onChanged }: { name: string; onChanged: (n?: string | nu
         onConfirm={() => del.mutate()} onClose={() => setDeleting(false)} />
     </section>
   );
+}
+
+/** A result cell: floats lose their binary noise (456116.6000000003 -> 456116.6). */
+function cell(value: unknown): string {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number" && !Number.isInteger(value)) return String(Number(value.toPrecision(12)));
+  return String(value);
 }
 
 export function SemanticWorkspace() {
@@ -255,28 +263,28 @@ export function SemanticWorkspace() {
   useEffect(() => { if (list.data && selected && !list.data.some((m) => m.name === selected)) pick(list.data[0]?.name ?? null); }, [list.data]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <BeltPageFrame title="Semantic Layer" subtitle="Named metrics every tool reads the same way — this API and CRM Analytics. Definitions are checked against the live warehouse before they publish, and every version is kept."
-      action={<button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"><Plus className="h-4 w-4" /> New metric</button>}>
-      {creating ? <section className="orion-panel p-4"><h2 className="mb-3 text-[13px] font-semibold">New metric</h2>
+      action={<button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"><Plus className="h-4 w-4" /> New metric</button>}>
+      {creating ? <section className="orion-panel p-4"><h2 className="mb-3 text-sm font-semibold">New metric</h2>
         <Editor existing={false} onDone={(n) => { setCreating(false); qc.invalidateQueries({ queryKey: keys.list }); if (n) pick(n); }} /></section> : null}
-      {list.isPending ? <Centered icon={Loader2} title="Loading metrics" body="" /> : list.isError ? <ErrorNote error={list.error} /> :
+      {list.isPending ? <SkeletonCard className="min-h-[300px] flex-1" lines={6} /> : list.isError ? <ErrorNote error={list.error} /> :
         list.data.length === 0 && !creating ? <Centered icon={Gauge} title="No metrics yet" body="Define a metric over a published gold table. CRM Analytics and the semantic API will both serve it."
-          action={<button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"><Plus className="h-4 w-4" /> New metric</button>} /> :
+          action={<button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"><Plus className="h-4 w-4" /> New metric</button>} /> :
           list.data.length ? (
             <div className="grid min-h-0 gap-3 lg:grid-cols-[280px_1fr]">
               <aside className="orion-panel flex flex-col gap-2 p-2.5" aria-label="Metrics">
                 <label className="orion-glass-control flex items-center gap-1.5 rounded-md px-2 py-1.5">
                   <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search metrics" aria-label="Search metrics" className="w-full bg-transparent text-[11.5px] outline-none" />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search metrics" aria-label="Search metrics" className="w-full bg-transparent text-xs outline-none" />
                 </label>
                 <ul className="flex flex-col gap-1">
                   {shown.map((m) => (
                     <li key={m.name}><button type="button" onClick={() => pick(m.name)} aria-current={m.name === selected}
                       className={cn("w-full rounded-lg px-2.5 py-2 text-left transition", m.name === selected ? "bg-primary/12 ring-1 ring-primary/40" : "hover:bg-foreground/[0.04]")}>
-                      <span className="block truncate text-[12px] font-medium text-foreground">{m.name}</span>
-                      <span className="block truncate text-[10px] text-muted-foreground">v{m.version} · {m.aggregation} · {m.relation}</span>
+                      <span className="block truncate text-sm font-medium text-foreground">{m.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">v{m.version} · {m.aggregation} · {m.relation}</span>
                     </button></li>
                   ))}
-                  {shown.length === 0 ? <li className="px-2 py-3 text-[11px] text-muted-foreground">No match.</li> : null}
+                  {shown.length === 0 ? <li className="px-2 py-3 text-xs text-muted-foreground">No match.</li> : null}
                 </ul>
               </aside>
               {selected ? <Detail key={selected} name={selected} onChanged={(n) => { qc.invalidateQueries({ queryKey: keys.list }); pick(n ?? null); }} /> : null}

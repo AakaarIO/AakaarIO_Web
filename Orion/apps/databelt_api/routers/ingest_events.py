@@ -131,7 +131,7 @@ def _denied_field(value: Any) -> str | None:
 @router.post("/events", status_code=status.HTTP_202_ACCEPTED)
 async def ingest_events(
     request: Request,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     key: Annotated[ApiKeyPrincipal, Depends(require_api_key_scope(ApiKeyScope.WRITE))],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key", max_length=64)] = None,
 ) -> dict[str, Any]:

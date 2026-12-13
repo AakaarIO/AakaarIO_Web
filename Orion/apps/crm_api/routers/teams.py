@@ -34,7 +34,7 @@ from shared.db.models.user import User
 from shared.db.session import get_session
 
 router = APIRouter(prefix="/api/v1/teams", tags=["teams"])
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Read = Annotated[Principal, Depends(require_permission("teams", "read"))]
 Write = Annotated[Principal, Depends(require_permission("teams", "write"))]
 MAX_MEMBERS = 500

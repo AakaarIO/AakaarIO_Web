@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Bot, SendHorizontal } from "lucide-react";
-import { aiSuggestions } from "../constants/crm-data";
+import { aiSuggestions } from "../constants/catalog";
 
 export function AiAskPanel() {
   const router = useRouter();
@@ -27,13 +27,13 @@ export function AiAskPanel() {
         <span className="orion-glass-icon grid h-6 w-6 place-items-center rounded-md text-primary">
           <Bot className="h-3.5 w-3.5" />
         </span>
-        <h2 className="text-[13px] font-semibold text-foreground">AI Assistant</h2>
+        <h2 className="text-sm font-semibold text-foreground">AI Assistant</h2>
       </header>
 
-      <p className="mt-2.5 text-[13px] font-medium text-foreground">
+      <p className="mt-2.5 text-sm font-medium text-foreground">
         How can I help you today?
       </p>
-      <p className="mt-0.5 text-[10px] text-muted-foreground">
+      <p className="mt-0.5 text-xs text-muted-foreground">
         Ask anything about your data, leads, deals...
       </p>
 
@@ -44,7 +44,7 @@ export function AiAskPanel() {
             onChange={(e) => setValue(e.target.value)}
             placeholder="Ask Orion AI..."
             aria-label="Ask Orion AI"
-            className="min-w-0 flex-1 bg-transparent text-[10px] text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
           />
           <button
             type="submit"
@@ -63,7 +63,7 @@ export function AiAskPanel() {
             key={s}
             type="button"
             onClick={() => setValue(s)}
-            className="rounded-md border border-border bg-foreground/[0.04] px-2 py-1 text-[9px] text-muted-foreground transition hover:border-primary/30 hover:bg-primary/8 hover:text-foreground"
+            className="rounded-md border border-border bg-foreground/[0.04] px-2 py-1 text-xs text-muted-foreground transition hover:border-primary/30 hover:bg-primary/8 hover:text-foreground"
           >
             {s}
           </button>

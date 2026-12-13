@@ -39,7 +39,7 @@ router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
 async def query_metric(
     name: str,
     payload: MetricQueryRequest,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("analytics", "read"))],
 ) -> MetricQueryResponse:
     try:

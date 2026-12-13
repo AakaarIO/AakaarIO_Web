@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -17,6 +17,8 @@ import type { DocumentStatus } from "../types";
 import { useIntelligenceStore } from "../store/intelligence-store";
 import { ingestFile } from "../services/ingest";
 import { docTypeMeta, formatBytes, pill, RiskBadge, statusMeta } from "./meta";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
 const statusFilters = [
   { key: "all", label: "All" },
@@ -43,14 +45,16 @@ function matchesFilter(status: DocumentStatus, filter: StatusFilter) {
 export function DocumentsPanel() {
   const documents = useIntelligenceStore((s) => s.documents);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const filtered = useMemo(
     () =>
       documents.filter((d) => {
         if (!matchesFilter(d.status, filter)) return false;
-        const q = search.trim().toLowerCase();
+        const q = debouncedSearch.trim().toLowerCase();
         if (!q) return true;
         return (
           d.name.toLowerCase().includes(q) ||
@@ -58,7 +62,7 @@ export function DocumentsPanel() {
           d.docType.includes(q)
         );
       }),
-    [documents, search, filter]
+    [documents, debouncedSearch, filter]
   );
 
   const indexed = documents.filter((d) => d.status === "indexed");
@@ -115,6 +119,7 @@ export function DocumentsPanel() {
         )}
       >
         <input
+          ref={fileRef}
           type="file"
           multiple
           className="hidden"
@@ -124,13 +129,13 @@ export function DocumentsPanel() {
             e.target.value = "";
           }}
         />
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-sky-500 text-white shadow-glow">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-glow">
           <UploadCloud className="h-5 w-5" />
         </span>
         <p className="text-sm font-medium">
           Drop documents here or <span className="text-primary">browse</span>
         </p>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           PDF, DOCX, XLSX, CSV, TXT, EML, images — scanned, chunked, and indexed automatically
         </p>
       </label>
@@ -171,11 +176,13 @@ export function DocumentsPanel() {
       {/* List */}
       <div className="flex flex-col gap-2.5">
         {filtered.length === 0 ? (
-          <div className="neon-panel flex h-44 flex-col items-center justify-center rounded-3xl text-center">
-            <Search className="h-8 w-8 text-muted-foreground/40" />
-            <p className="mt-3 text-sm font-medium">No documents found</p>
-            <p className="text-xs text-muted-foreground">Adjust the filter or upload a document.</p>
-          </div>
+          documents.length === 0 ? (
+            <EmptyState icon={UploadCloud} title="No documents yet" description="Upload contracts, proposals or notes, and Nova can answer questions about them."
+              action={{ label: "Upload a document", icon: UploadCloud, onClick: () => fileRef.current?.click() }} />
+          ) : (
+            <EmptyState icon={Search} title="No documents match" description="Try another search or status."
+              action={{ label: "Clear filters", onClick: () => { setSearch(""); setFilter("all"); } }} />
+          )
         ) : (
           filtered.map((d) => {
             const type = docTypeMeta[d.docType];
@@ -191,7 +198,7 @@ export function DocumentsPanel() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{d.name}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">
+                  <p className="truncate text-xs text-muted-foreground">
                     {type.label} · {d.pages} pages · {formatBytes(d.sizeBytes)} · {d.uploadedAt}
                   </p>
                 </div>

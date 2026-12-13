@@ -23,7 +23,7 @@ import type {
 } from "../types";
 
 export const pill =
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1";
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 export const statusMeta: Record<
   DocumentStatus,

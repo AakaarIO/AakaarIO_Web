@@ -121,10 +121,10 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
             <Icon className="h-4 w-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[12.5px] font-semibold leading-tight text-foreground">
+            <span className="block truncate text-sm font-semibold leading-tight text-foreground">
               {node.label}
             </span>
-            <span className="block truncate text-[10px] leading-tight text-muted-foreground">
+            <span className="block truncate text-xs leading-tight text-muted-foreground">
               {node.subtitle}
             </span>
           </span>
@@ -145,7 +145,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
           (() => {
             const { metric, duration } = splitStatus(node.statusLine);
             return (
-              <span className="flex items-center justify-between gap-1.5 text-[10px]">
+              <span className="flex items-center justify-between gap-1.5 text-xs">
                 <span className="flex min-w-0 items-center gap-1 truncate text-success">
                   <CheckCircle2 className="h-3 w-3 shrink-0" />
                   {metric}
@@ -160,7 +160,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
             );
           })()
         ) : (
-          <span className={cn("flex items-center gap-1.5 truncate text-[10px]", state.textClass)}>
+          <span className={cn("flex items-center gap-1.5 truncate text-xs", state.textClass)}>
             <span className={cn("h-2 w-2 shrink-0 rounded-full", state.dotClass)} />
             {state.label}
           </span>
@@ -498,7 +498,7 @@ export function PipelineGraph({
               <Icon className="h-3.5 w-3.5" />
             </button>
             {index === 0 ? (
-              <span className="w-9 text-center text-[10px] tabular-nums text-foreground">
+              <span className="w-9 text-center text-xs tabular-nums text-foreground">
                 {Math.round(zoom * 100)}%
               </span>
             ) : null}
@@ -550,7 +550,7 @@ export function PipelineGraph({
         <details className="absolute right-3 top-3 w-60">
           <summary
             className={cn(
-              "orion-glass-control flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-[10px] font-medium",
+              "orion-glass-control flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium",
               errors > 0 ? "text-destructive" : "text-warning",
             )}
           >
@@ -566,7 +566,7 @@ export function PipelineGraph({
                   type="button"
                   disabled={!issue.nodeId}
                   onClick={() => issue.nodeId && onSelect(issue.nodeId)}
-                  className="w-full rounded-md px-1.5 py-1 text-left text-[10px] leading-snug text-muted-foreground transition enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground"
+                  className="w-full rounded-md px-1.5 py-1 text-left text-xs leading-snug text-muted-foreground transition enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground"
                 >
                   <span
                     className={cn(
@@ -585,13 +585,13 @@ export function PipelineGraph({
       {/* ── drop hint ────────────────────────────────────────────────────── */}
       {dragOver ? (
         <div className="pointer-events-none absolute inset-3 grid place-items-center rounded-xl border-2 border-dashed border-primary/70 bg-primary/5">
-          <p className="text-[11px] font-medium text-primary">Drop to add this step</p>
+          <p className="text-xs font-medium text-primary">Drop to add this step</p>
         </div>
       ) : null}
 
       {nodes.length === 0 ? (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <p className="max-w-xs text-center text-[11px] text-muted-foreground">
+          <p className="max-w-xs text-center text-xs text-muted-foreground">
             Drag a node from the palette, or click one, to start building this pipeline.
           </p>
         </div>

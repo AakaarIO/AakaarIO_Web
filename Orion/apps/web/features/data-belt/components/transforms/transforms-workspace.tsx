@@ -7,6 +7,7 @@
  * reports how it ended). User code never executes inside the API.
  */
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useState } from "react";
 import { AlertTriangle, ArrowLeftRight, CheckCircle2, Loader2, Play, Save, XCircle } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,8 @@ import { fetchTransforms, updateTransform, type TransformEngine, type TransformS
 import { useBackendSession, useRunPipeline } from "../../hooks";
 import { BeltPageFrame, StepPath } from "../belt-page-frame";
 import { Centered } from "../shell";
+import { dataBeltHref } from "@/features/data-belt/constants/sections";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 export const transformKeys = { list: ["data-belt", "transforms"] as const };
 
@@ -36,7 +39,7 @@ const STARTER: Record<string, Record<string, string>> = {
 
 export function EngineBadge({ engine }: { engine: string | null }) {
   return (
-    <span className={cn("rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase", ENGINE_TONE[engine ?? ""] ?? "border-border text-muted-foreground")}>
+    <span className={cn("rounded-full border px-2 py-0.5 font-mono text-xs font-semibold uppercase", ENGINE_TONE[engine ?? ""] ?? "border-border text-muted-foreground")}>
       {engine ?? "not set"}
     </span>
   );
@@ -54,7 +57,7 @@ function RunButton({ pipelineId }: { pipelineId: string }) {
         })
       }
       disabled={run.isPending}
-      className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-[11.5px] text-foreground transition hover:bg-foreground/[0.06] disabled:opacity-60"
+      className="flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs text-foreground transition hover:bg-foreground/[0.06] disabled:opacity-60"
     >
       {run.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
       {run.isPending ? "Running…" : "Run pipeline"}
@@ -92,7 +95,7 @@ export function StepEditor({ step, engines, lockEngine }: { step: TransformStep;
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[12.5px] font-semibold text-foreground">{step.key}</span>
+        <span className="font-mono text-sm font-semibold text-foreground">{step.key}</span>
         {lockEngine ? (
           <EngineBadge engine={engine} />
         ) : (
@@ -103,14 +106,14 @@ export function StepEditor({ step, engines, lockEngine }: { step: TransformStep;
               setEngine(e.target.value);
               setValues((v) => ({ ...STARTER[e.target.value], ...v }));
             }}
-            className="h-7 rounded-md border border-border bg-background px-1.5 text-[11px] text-foreground"
+            className="h-7 rounded-md border border-border bg-background px-1.5 text-xs text-foreground"
           >
             {Object.entries(engines).map(([id, e]) => (
               <option key={id} value={id}>{e.label}</option>
             ))}
           </select>
         )}
-        <span className="text-[10.5px] text-muted-foreground">{spec?.hint}</span>
+        <span className="text-xs text-muted-foreground">{spec?.hint}</span>
       </div>
       {fields.map((f) =>
         f === "sql" || f === "code" ? (
@@ -121,23 +124,23 @@ export function StepEditor({ step, engines, lockEngine }: { step: TransformStep;
             onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
             spellCheck={false}
             rows={Math.min(14, Math.max(4, (values[f] ?? "").split("\n").length + 1))}
-            className="rounded-lg border border-border bg-background p-3 font-mono text-[12px] leading-relaxed text-foreground"
+            className="rounded-lg border border-border bg-background p-3 font-mono text-sm leading-relaxed text-foreground"
           />
         ) : (
-          <label key={f} className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+          <label key={f} className="flex flex-col gap-1 text-xs text-muted-foreground">
             {f.replaceAll("_", " ")}{spec?.required.includes(f) ? " *" : " (optional)"}
             <input value={values[f] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [f]: e.target.value }))}
               placeholder={f === "project_dir" ? "/srv/dbt/my_project" : f === "select" ? "orders  ·  tag:daily  ·  +customers" : "orion"}
-              className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-[12px] text-foreground" />
+              className="h-9 rounded-lg border border-border bg-background px-2.5 font-mono text-sm text-foreground" />
           </label>
         ),
       )}
       <div className="flex items-center gap-2">
-        <button type="submit" disabled={!dirty || save.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-semibold disabled:opacity-40">
+        <button type="submit" disabled={!dirty || save.isPending} className="orion-add-widget flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-40">
           {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save
         </button>
         <RunButton pipelineId={step.pipeline_id} />
-        {step.updated_at && <span className="ml-auto text-[10.5px] text-muted-foreground">Updated {new Date(step.updated_at).toLocaleString()}</span>}
+        {step.updated_at && <span className="ml-auto text-xs text-muted-foreground">Updated {new Date(step.updated_at).toLocaleString()}</span>}
       </div>
     </form>
   );
@@ -152,14 +155,14 @@ export function TransformsWorkspace() {
   return (
     <BeltPageFrame title="Transformations" subtitle="Every transform step in your pipelines — SQL, Polars, Python or dbt. Edit it here; it runs in the pipeline worker when the pipeline runs.">
       {list.isError ? (
-        <Centered icon={AlertTriangle} title="Could not load transformations" body={list.error.message} />
+        <Centered icon={AlertTriangle} title="Could not load transformations" body={friendlyError(list.error)} />
       ) : list.isPending ? (
-        <Centered icon={Loader2} title="Loading" body="Fetching transform steps." />
+        <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
       ) : items.length === 0 ? (
-        <Centered icon={ArrowLeftRight} title="No transform steps yet" body="Add a Transform step to a pipeline on the Pipelines canvas; it will appear here to edit." />
+        <Centered icon={ArrowLeftRight} title="No transform steps yet" body="Add a Transform step to a pipeline on the Pipelines canvas; it will appear here to edit." action={{ label: "Open pipelines", href: dataBeltHref("pipelines") }} />
       ) : (
         <>
-          <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
             {Object.entries(list.data!.engines).map(([id, e]) => (
               <span key={id} className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1">
                 <EngineBadge engine={id} /> {items.filter((s) => s.engine === id).length} step{items.filter((s) => s.engine === id).length === 1 ? "" : "s"} · {e.label}
@@ -176,7 +179,7 @@ export function TransformsWorkspace() {
               </div>
             </section>
           ))}
-          <p className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Changes are validated on save (the SQL must read <code>input</code>; Python must define <code>transform(records)</code>).
             <XCircle className="ml-2 h-3.5 w-3.5 text-muted-foreground" /> Code never runs inside the API — only in the pipeline worker.
           </p>

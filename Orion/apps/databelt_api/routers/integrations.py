@@ -47,7 +47,7 @@ from shared.security.vault import CredentialVault, EncryptedSecret
 router = APIRouter(tags=["integrations"])
 Read = Annotated[Principal, Depends(require_permission("integrations", "read"))]
 Write = Annotated[Principal, Depends(require_permission("integrations", "write"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 STATE_TTL = 600
 HUBSPOT_ACCOUNT_URL = "https://api.hubapi.com/account-info/v3/details"
 

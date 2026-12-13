@@ -77,7 +77,7 @@ export default function HabitsPage() {
             <div className="grid grid-cols-7 gap-2">
               {days.map((day, index) => (
                 <div key={day} className="space-y-2 text-center">
-                  <p className="text-[10px] text-muted-foreground">{day}</p>
+                  <p className="text-xs text-muted-foreground">{day}</p>
                   <div className={cn("h-12 rounded-xl border border-border/60", index < 5 ? "bg-primary/30" : "bg-muted/50")} />
                 </div>
               ))}

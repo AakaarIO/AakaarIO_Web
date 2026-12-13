@@ -13,6 +13,8 @@ x-orion-env: &orion-env
   ORION_ENVIRONMENT: ${ORION_ENVIRONMENT:-local}
   ORION_DATABASE_URL: postgresql+asyncpg://platform:${POSTGRES_PASSWORD}@postgres:5432/orion
   ORION_REDIS_URL: redis://redis:6379/0
+  # The Data Belt's Monitoring page checks the CRM API here (LIVE-1: unset = "degraded").
+  ORION_CRM_API_URL: http://crm-api:8000
   ORION_JWT_SECRET: ${ORION_JWT_SECRET}
   ORION_VAULT_MASTER_KEY: ${ORION_VAULT_MASTER_KEY}
   ORION_LAKEHOUSE_BASE_URI: /app/data/lakehouse

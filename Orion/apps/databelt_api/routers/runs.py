@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 
 @router.get("", response_model=RunListResponse, summary="List runs in this workspace")
 async def list_runs(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("runs", "read"))],
     state: Annotated[RunState | None, Query(description="Filter by run state")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
@@ -50,7 +50,7 @@ async def list_runs(
 @router.get("/{run_id}", response_model=RunRead, summary="Fetch one run")
 async def get_run(
     run_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("runs", "read"))],
 ) -> RunRead:
     service = RunService(session, principal.workspace_id)

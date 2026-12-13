@@ -10,8 +10,15 @@ import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { getInitials } from "@/shared/lib/utils";
 import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
 import { PeoplePicker } from "./people-picker";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
-const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60";
+const NAME_RULES = { name: rules(required("a name for the team"), maxLength(80, "The name")) };
 
 function TeamDialog({ team, people, onClose }: { team: Team | null; people: Person[]; onClose: () => void }) {
   const { create, update } = useTeamMutations();
@@ -22,29 +29,26 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
     Object.fromEntries((team?.members ?? []).map((m) => [m.id, m.role])),
   );
   const saving = create.isPending || update.isPending;
+  const v = useFormValidation({ name }, NAME_RULES, "team");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim()) return toast.error("Give the team a name");
+    if (!v.validateAll()) return;
     const body = {
       name: name.trim(),
       description: description.trim() || null,
       members: selected.map((id) => ({ user_id: id, role: roles[id] ?? ("member" as TeamRole) })),
     };
-    try {
-      if (team) await update.mutateAsync({ id: team.id, ...body });
-      else await create.mutateAsync(body);
-      toast.success(team ? "Team updated" : "Team created");
-      onClose();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't save the team");
-    }
+    // the list updates at once; a failed save rolls back with its own toast
+    if (team) update.mutate({ id: team.id, ...body }, { onSuccess: () => toast.success("Team updated") });
+    else create.mutate(body, { onSuccess: () => toast.success("Team created") });
+    onClose();
   }
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="team-dialog-title">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <form onSubmit={submit} className="neon-panel relative z-10 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
+      <form onSubmit={submit} noValidate className="neon-panel relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 id="team-dialog-title" className="text-base font-semibold text-foreground">{team ? "Edit team" : "New team"}</h2>
@@ -55,11 +59,12 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
           </button>
         </header>
         <div className="mt-5 min-h-0 space-y-4 overflow-y-auto pr-1">
-          <label className="block text-[10px] text-muted-foreground">
+          <label className="block text-xs text-muted-foreground">
             Team name
-            <input autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sales EMEA" className={field} />
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} {...v.field("name")} placeholder="e.g. Sales EMEA" className={field} />
+            <FieldError id={v.errorId("name")} message={v.error("name")} />
           </label>
-          <label className="block text-[10px] text-muted-foreground">
+          <label className="block text-xs text-muted-foreground">
             What the team does <span className="opacity-70">(optional)</span>
             <textarea value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
           </label>
@@ -83,7 +88,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-foreground">{team.name}</h2>
-          <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{team.description || "No description yet."}</p>
+          <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{team.description || "No description yet."}</p>
         </div>
         {team.can_manage ? (
           <div className="flex shrink-0 gap-1">
@@ -96,7 +101,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
           </div>
         ) : null}
       </header>
-      <p className="mt-3 text-[10px] text-muted-foreground">
+      <p className="mt-3 text-xs text-muted-foreground">
         {team.members.length} {team.members.length === 1 ? "member" : "members"}
         {leads.length ? ` · led by ${leads.map((l) => l.name).join(", ")}` : " · no lead yet"}
       </p>
@@ -104,20 +109,20 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
         {team.members.slice(0, 6).map((m) => (
           <li key={m.id} className="flex items-center gap-2">
             <Avatar className="h-6 w-6">
-              <AvatarFallback className="text-[8px]">{getInitials(m.name)}</AvatarFallback>
+              <AvatarFallback className="text-xs">{getInitials(m.name)}</AvatarFallback>
             </Avatar>
-            <span className="min-w-0 flex-1 truncate text-[11px] text-foreground">{m.name}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-foreground">{m.name}</span>
             {m.role === "lead" ? (
-              <span className="flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[9px] text-amber-400">
+              <span className="flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-xs text-amber-400">
                 <Star className="h-2.5 w-2.5 fill-current" aria-hidden="true" /> Lead
               </span>
             ) : null}
           </li>
         ))}
-        {team.members.length > 6 ? <li className="text-[10px] text-muted-foreground">+{team.members.length - 6} more</li> : null}
-        {team.members.length === 0 ? <li className="text-[10px] text-muted-foreground">No members yet.</li> : null}
+        {team.members.length > 6 ? <li className="text-xs text-muted-foreground">+{team.members.length - 6} more</li> : null}
+        {team.members.length === 0 ? <li className="text-xs text-muted-foreground">No members yet.</li> : null}
       </ul>
-      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-[10px] text-foreground">
+      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-foreground">
         <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Sync-up capsules
       </Link>
     </article>
@@ -125,10 +130,12 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
 }
 
 export function TeamWorkspace() {
+  const confirm = useConfirm();
   const teamsQuery = useTeams();
   const peopleQuery = usePeople();
   const { remove } = useTeamMutations();
   const [query, setQuery] = useState("");
+  const debouncedQuery = useDebouncedValue(query);
   const [editing, setEditing] = useState<Team | null | undefined>(undefined); // undefined: closed, null: new
 
   const teams = useMemo(() => teamsQuery.data ?? [], [teamsQuery.data]);
@@ -142,19 +149,14 @@ export function TeamWorkspace() {
     };
   }, [teams, people]);
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     if (!q) return teams;
     return teams.filter((t) => `${t.name} ${t.description ?? ""} ${t.members.map((m) => `${m.name} ${m.email}`).join(" ")}`.toLowerCase().includes(q));
-  }, [teams, query]);
+  }, [teams, debouncedQuery]);
 
   async function confirmDelete(team: Team) {
-    if (!window.confirm(`Delete “${team.name}”? Its Sync-up capsules and their meetings are deleted too.`)) return;
-    try {
-      await remove.mutateAsync(team.id);
-      toast.success("Team deleted");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Couldn't delete the team");
-    }
+    if (!(await confirm({ title: `Delete “${team.name}”?`, description: "Its Sync-up capsules and their meetings are deleted too.", confirmLabel: "Delete team" }))) return;
+    remove.mutate(team.id, { onSuccess: () => toast.success("Team deleted") });
   }
 
   return (
@@ -162,9 +164,9 @@ export function TeamWorkspace() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Team</h1>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
         </div>
-        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-[10px] font-semibold">
+        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold">
           <Plus className="h-3.5 w-3.5" /> New team
         </button>
       </header>
@@ -186,16 +188,18 @@ export function TeamWorkspace() {
           {[0, 1, 2].map((i) => <div key={i} className="neon-panel h-56 animate-pulse rounded-2xl" />)}
         </div>
       ) : teamsQuery.isError ? (
-        <div role="alert" className="neon-panel rounded-2xl p-6 text-center text-xs text-muted-foreground">
+        <div role="alert" className="neon-panel rounded-2xl p-4 text-center text-xs text-muted-foreground">
           {teamsQuery.error instanceof Error ? teamsQuery.error.message : "Couldn't load teams."}
           <button type="button" onClick={() => teamsQuery.refetch()} className="ml-2 text-primary">Try again</button>
         </div>
       ) : shown.length === 0 ? (
-        <div className="neon-panel rounded-2xl p-10 text-center">
-          <UsersRound className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 text-sm text-foreground">{teams.length ? "No team matches your search." : "No teams yet."}</p>
-          {!teams.length ? <p className="mt-1 text-xs text-muted-foreground">Create your first team to group people and give it a lead.</p> : null}
-        </div>
+        teams.length ? (
+          <EmptyState icon={UsersRound} title="No team matches your search" description="Try another name, or clear the search."
+            action={{ label: "Clear search", icon: X, onClick: () => setQuery("") }} />
+        ) : (
+          <EmptyState icon={UsersRound} title="No teams yet" description="Create your first team to group people and give it a lead."
+            action={{ label: "Create team", onClick: () => setEditing(null) }} />
+        )
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((team) => <TeamCard key={team.id} team={team} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}

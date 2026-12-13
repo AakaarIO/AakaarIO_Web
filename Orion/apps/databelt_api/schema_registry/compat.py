@@ -22,6 +22,8 @@ schema diffs agree on what "widening" means.
 
 from __future__ import annotations
 
+import csv
+import io
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -239,5 +241,57 @@ def validate_contract(columns: list[ColumnSchema], contract: dict[str, Any]) -> 
     return {k: v for k, v in contract.items() if k in ("required", "constraints", "unique", "allow_extra_columns")}
 
 
-__all__ = ["POLICIES", "TYPES", "ValidationReport", "Violation", "check_compatibility", "validate_columns",
-           "validate_contract", "validate_records"]
+
+class TooManyRowsError(ValueError):
+    """A CSV batch is larger than the caller allows."""
+
+
+def records_from_csv(
+    text: str, columns: list[ColumnSchema], *, max_rows: int
+) -> list[dict[str, Any]]:
+    """Read a CSV batch the way ingest and Validate both must (BUG-004).
+
+    CSV cells are text; each is converted to its column's declared type where
+    it cleanly can (so "7.25" stays text in a string column). Anything that
+    doesn't convert stays text, so validation rejects the row with a reason
+    instead of the cell being silently dropped. Quoted cells may contain commas.
+    """
+    types = {c.name: c.data_type for c in columns}
+    out: list[dict[str, Any]] = []
+    for row in csv.DictReader(io.StringIO(text)):
+        rec: dict[str, Any] = {}
+        for k, v in row.items():
+            if k is None:
+                continue
+            v = (v or "").strip()
+            dt = types.get(k)
+            if v == "":
+                rec[k] = None
+            elif dt == "integer" and v.lstrip("-").isdigit():
+                rec[k] = int(v)
+            elif dt == "float":
+                try:
+                    rec[k] = float(v)
+                except ValueError:
+                    rec[k] = v
+            elif dt == "boolean" and v.lower() in ("true", "false", "1", "0", "yes", "no"):
+                rec[k] = v.lower() in ("true", "1", "yes")
+            else:
+                rec[k] = v
+        out.append(rec)
+        if len(out) > max_rows:
+            raise TooManyRowsError(f"a batch can hold at most {max_rows} rows")
+    return out
+
+__all__ = [
+    "POLICIES",
+    "TYPES",
+    "TooManyRowsError",
+    "ValidationReport",
+    "Violation",
+    "check_compatibility",
+    "records_from_csv",
+    "validate_columns",
+    "validate_contract",
+    "validate_records",
+]

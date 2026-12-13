@@ -31,7 +31,7 @@ _UNAUTHENTICATED = HTTPException(
 
 async def get_current_principal(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> Principal:
     """Resolve the bearer token to a Principal, or raise 401.
 

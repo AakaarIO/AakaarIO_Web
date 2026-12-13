@@ -108,7 +108,7 @@ async def _transforms(session: AsyncSession, workspace_id: uuid.UUID, engine: st
 
 @router.get("/api/v1/transforms")
 async def list_transforms(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
 ) -> dict[str, Any]:
     return {"engines": ENGINES, "items": [t.model_dump(mode="json") for t in await _transforms(session, principal.workspace_id)]}
@@ -118,7 +118,7 @@ async def list_transforms(
 async def update_transform(
     node_id: uuid.UUID,
     payload: TransformPatch,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "write"))],
 ) -> TransformOut:
     node = (await session.execute(select(DagNode).where(DagNode.id == node_id, DagNode.workspace_id == principal.workspace_id))).scalar_one_or_none()
@@ -131,7 +131,7 @@ async def update_transform(
 
 @router.get("/api/v1/dbt")
 async def dbt_status(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipelines", "read"))],
 ) -> dict[str, Any]:
     """Whether dbt can run in this deployment, checked without importing it, and the dbt steps."""

@@ -36,7 +36,7 @@ from shared.integrations import google_calendar as gc
 from shared.integrations import zoom as zm
 
 router = APIRouter(prefix="/api/v1/calendar", tags=["calendar"])
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Read = Annotated[Principal, Depends(require_permission("tasks", "read"))]
 Write = Annotated[Principal, Depends(require_permission("tasks", "write"))]
 Connect = Annotated[Principal, Depends(require_permission("integrations", "write"))]

@@ -17,7 +17,7 @@ export function PipelineLegend({
       {items.map((category) => (
         <span
           key={category}
-          className="flex items-center gap-1.5 text-[10px] text-muted-foreground"
+          className="flex items-center gap-1.5 text-xs text-muted-foreground"
         >
           <span
             className="h-2 w-2 rounded-full"

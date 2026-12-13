@@ -24,7 +24,7 @@ from shared.db.session import get_session
 router = APIRouter(prefix="/api/v1/lineage", tags=["lineage"])
 MAX_EDGES = 500
 Read = Annotated[Principal, Depends(require_permission("pipelines", "read"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 
 
 @router.get("")

@@ -45,7 +45,7 @@ from shared.db.session import get_session
 router = APIRouter(prefix="/api/v1/semantic", tags=["semantic"])
 Read = Annotated[Principal, Depends(require_permission("semantic", "read"))]
 Write = Annotated[Principal, Depends(require_permission("semantic", "write"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 IDENT = r"^[A-Za-z_][A-Za-z0-9_]{0,62}$"
 NUMERIC = ("TINYINT", "SMALLINT", "INTEGER", "BIGINT", "HUGEINT", "FLOAT", "DOUBLE", "REAL", "DECIMAL", "NUMERIC", "UBIGINT", "UINTEGER", "INT", "UINT", "DECIMAL")
 

@@ -24,7 +24,7 @@ import {
   type PipelineRunRow,
 } from "./constants/pipeline";
 import type { Point } from "./layout";
-import type { BeltOverview, DagEdge, DagNodeSpec, NodeType, PipelineDetail, Run } from "./types";
+import type { BeltOverview, DagEdge, DagNodeSpec, NodeType, PipelineDetail, Run, RunNodeOutput } from "./types";
 
 /* ── query keys ──────────────────────────────────────────────────────── */
 
@@ -287,13 +287,30 @@ interface UiConfig {
   x?: number;
   y?: number;
   label?: string;
-  subtitle?: string;
   paletteItem?: string;
 }
 
 function uiOf(config: Record<string, unknown>): UiConfig {
   const ui = config.ui;
   return ui && typeof ui === "object" ? (ui as UiConfig) : {};
+}
+
+/** What a step still needs before it can run, in plain words (BUG-007) —
+ *  the worker's own required settings, checked before Test Run. */
+export function missingSettings(category: NodeCategory, config: Record<string, unknown>): string | null {
+  const has = (key: string) => typeof config[key] === "string" && (config[key] as string).trim() !== "";
+  switch (nodeTypeForCategory(category)) {
+    case "SOURCE":
+      return has("source_id") ? null : "choose a data source";
+    case "TRANSFORM": {
+      const need = [!has("engine") && "an engine", !has("dataset_key") && "a dataset key"].filter(Boolean);
+      return need.length ? `choose ${need.join(" and ")}` : null;
+    }
+    case "WAREHOUSE_LOAD":
+      return has("dataset_key") ? null : "choose the dataset to load";
+    default:
+      return null;
+  }
 }
 
 /** A one-line summary of what a node is configured to do. */
@@ -337,7 +354,8 @@ export function pipelineToCanvas(detail: PipelineDetail): {
     return {
       id: node.key,
       label: ui.label ?? node.key,
-      subtitle: ui.subtitle ?? describeNode(node.node_type, node.config),
+      // Always from the settings: a stored subtitle went stale ("Not configured" on a filled node).
+      subtitle: describeNode(node.node_type, node.config),
       category,
       nodeType: paletteItem,
       state: "idle",
@@ -368,7 +386,6 @@ export function canvasToPipeline(
         x: positions[node.id]?.x,
         y: positions[node.id]?.y,
         label: node.label,
-        subtitle: node.subtitle,
         paletteItem: node.nodeType,
       } satisfies UiConfig;
       return {
@@ -382,16 +399,43 @@ export function canvasToPipeline(
 }
 
 /** The dataset a pipeline loads into the warehouse, if it loads one. */
-export function warehouseTableFor(detail: PipelineDetail | undefined): string | null {
+/** Where a pipeline's Warehouse Load writes — the worker's own defaults:
+ *  database "orion", schema "gold", table = the `table` setting, else the dataset key. */
+export function warehouseTargetFor(
+  detail: PipelineDetail | undefined,
+): { database: string; schema: string; table: string } | null {
   const load = detail?.nodes.find((node) => node.node_type === "WAREHOUSE_LOAD");
-  const dataset = load?.config?.dataset_key;
-  if (typeof dataset !== "string" || !dataset) return null;
-  const schema = typeof load?.config?.schema === "string" ? load.config.schema : "gold";
-  const database = typeof load?.config?.database === "string" ? load.config.database : "orion";
-  return `"${database}".${schema}.${dataset}`;
+  const config = load?.config ?? {};
+  const text = (key: string) => (typeof config[key] === "string" && config[key] ? (config[key] as string) : null);
+  const dataset = text("dataset_key");
+  if (!dataset) return null;
+  return { database: text("database") ?? "orion", schema: text("schema") ?? "gold", table: text("table") ?? dataset };
+}
+
+export function warehouseTableFor(detail: PipelineDetail | undefined): string | null {
+  const target = warehouseTargetFor(detail);
+  return target ? `"${target.database}".${target.schema}.${target.table}` : null;
 }
 
 /* ── runs -> UI ──────────────────────────────────────────────────────── */
+
+/** One line saying what a run did, from its nodes' results (or its error). */
+export function runDetail(run: Run): string {
+  if (run.error) return run.error;
+  const parts: string[] = [];
+  for (const node of Object.values(run.output?.nodes ?? {})) {
+    if (node.table) {
+      const version = node.table_version != null ? ` (v${node.table_version})` : "";
+      parts.push(`${formatRows(node.rows_read ?? 0)} rows → ${node.table}${version}`);
+    }
+    if (node.rules_evaluated != null) {
+      parts.push(node.rules_evaluated === 0 ? "quality: no rules to check" : `quality: ${node.rules_evaluated} rules, ${node.quarantined ?? 0} rows held back`);
+    }
+    if (node.rows_loaded != null) parts.push(`${formatRows(node.rows_loaded)} loaded to warehouse`);
+  }
+  if (parts.length) return parts.join(" · ");
+  return run.state === "SUCCESS" ? "Done" : run.state === "FAILED" ? "Failed" : "In progress";
+}
 
 export function formatRows(rows: number): string {
   if (rows >= 1_000_000) return `${(rows / 1_000_000).toFixed(1)}M`;
@@ -450,6 +494,15 @@ export function runToRow(run: Run): PipelineRunRow {
   };
 }
 
+/** "what · detail" for a node's last result (the canvas splits on " · "). */
+function nodeStatusLine(r: RunNodeOutput): string | undefined {
+  if (r.rules_evaluated === 0) return "No rules · nothing checked";
+  if (r.rules_evaluated != null) return `${r.rules_evaluated} rules · ${r.quarantined ?? 0} held back`;
+  if (r.rows_loaded != null) return `${formatRows(r.rows_loaded)} rows · loaded`;
+  if (r.rows_read != null && r.table) return `${formatRows(r.rows_read)} rows · ${r.table}`;
+  return undefined;
+}
+
 /** Paint a run's per-node outcome onto the canvas. */
 export function applyRunToNodes(nodes: CanvasNode[], run: Run | undefined): CanvasNode[] {
   if (!run) return nodes;
@@ -459,12 +512,16 @@ export function applyRunToNodes(nodes: CanvasNode[], run: Run | undefined): Canv
   const skipped = new Set(output.skipped ?? []);
 
   return nodes.map((node) => {
+    const result = output.nodes?.[node.id];
     let state: NodeState = node.state;
     if (failed.has(node.id)) state = "failed";
     else if (skipped.has(node.id)) state = "idle";
-    else if (executed.has(node.id)) state = node.category === "quality" ? "passed" : "completed";
-    else if (run.state === "RUNNING" || run.state === "QUEUED") state = "running";
-    return { ...node, state, statusLine: undefined };
+    else if (executed.has(node.id)) {
+      // A quality step with no rules checked nothing — not a pass (BUG-013).
+      if (node.category !== "quality") state = "completed";
+      else state = result?.rules_evaluated === 0 ? "unchecked" : "passed";
+    } else if (run.state === "RUNNING" || run.state === "QUEUED") state = "running";
+    return { ...node, state, statusLine: result && !failed.has(node.id) ? nodeStatusLine(result) : undefined };
   });
 }
 

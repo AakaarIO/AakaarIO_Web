@@ -9,6 +9,8 @@ metadata:
 data:
   ORION_ENVIRONMENT: "staging"
   ORION_REDIS_URL: "redis://redis:6379/0"
+  # The Data Belt's Monitoring page checks the CRM API here (LIVE-1).
+  ORION_CRM_API_URL: "http://crm-api:8000"
   ORION_CELERY_TASK_ALWAYS_EAGER: "false"
   ORION_S3_ENDPOINT_URL: "http://minio:9000"
   ORION_S3_BUCKET: "orion-lakehouse"

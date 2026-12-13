@@ -45,7 +45,7 @@ from shared.auth_rbac.service import Principal
 from shared.db.session import get_session
 
 router = APIRouter(prefix="/api/v1/syncup", tags=["syncup"])
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Read = Annotated[Principal, Depends(require_permission("syncup", "read"))]
 Write = Annotated[Principal, Depends(require_permission("syncup", "write"))]
 MAX_MEMBERS = 500

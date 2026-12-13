@@ -63,10 +63,10 @@ export function PipelineRunRail({
       {/* ── the rail ──────────────────────────────────────────────────── */}
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[9px] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+          <span className="text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground">
             Recent runs
           </span>
-          <span className="text-[9px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {ordered.length} shown · longest {formatDuration(peakMs)}
           </span>
         </div>
@@ -100,7 +100,7 @@ export function PipelineRunRail({
             );
           })}
           {ordered.length === 0 ? (
-            <span className="self-center text-[10px] text-muted-foreground">
+            <span className="self-center text-xs text-muted-foreground">
               No runs yet — press Test Run.
             </span>
           ) : null}
@@ -109,7 +109,7 @@ export function PipelineRunRail({
 
       {/* ── the run being shown ───────────────────────────────────────── */}
       <div className="flex min-w-0 shrink-0 flex-col justify-center gap-0.5 border-l border-border pl-4">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold">
+        <span className="flex items-center gap-1.5 text-xs font-semibold">
           <SummaryIcon
             className={cn("h-3.5 w-3.5", statusMeta[summaryStatus].text, phase === "running" && "animate-spin")}
           />
@@ -123,7 +123,7 @@ export function PipelineRunRail({
             {run ? formatRows(run.records_processed) : "0"} records
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 text-[9px] text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{formatDateTime(run?.started_at ?? run?.created_at)}</span>
           <span className="flex items-center gap-1">
             <Clock className="h-2.5 w-2.5" />

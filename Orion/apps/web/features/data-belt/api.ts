@@ -222,8 +222,13 @@ export const reviewSchemaVersion = (id: string, version: number, decision: "appr
   dataBeltApi<SchemaVersionInfo>(`/api/v1/schemas/${id}/versions/${version}/${decision}`, { method: "POST" });
 export const restoreSchemaVersion = (id: string, version: number) =>
   dataBeltApi<{ result: string; version: SchemaVersionInfo }>(`/api/v1/schemas/${id}/versions/${version}/restore`, { method: "POST" });
-export const validateSchemaRecords = (id: string, records: Record<string, unknown>[], version?: number) =>
-  dataBeltApi<ValidationResult>(`/api/v1/schemas/${id}/validate`, { method: "POST", body: { records, version } });
+/** Check rows against a schema: JSON records, or CSV text the server reads
+ *  exactly as Lakehouse ingest does (so Validate and ingest agree — BUG-004). */
+export const validateSchemaRecords = (
+  id: string,
+  rows: { records: Record<string, unknown>[] } | { csv: string },
+  version?: number,
+) => dataBeltApi<ValidationResult>(`/api/v1/schemas/${id}/validate`, { method: "POST", body: { ...rows, version } });
 
 /* ── Lakehouse ───────────────────────────────────────────────────────── */
 export type Layer = "bronze" | "silver" | "gold";

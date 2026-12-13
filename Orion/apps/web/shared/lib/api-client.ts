@@ -8,6 +8,7 @@
  */
 
 import { useAuthStore } from "@/store/auth-store";
+import { friendlyApiMessage } from "@/shared/lib/friendly-error";
 
 export const CRM_API_URL = process.env.NEXT_PUBLIC_CRM_API_URL ?? "http://localhost:8000";
 export const DATABELT_API_URL =
@@ -34,24 +35,9 @@ interface RequestOptions {
   anonymous?: boolean;
 }
 
-/** FastAPI reports validation errors as a list of {loc, msg}; flatten them. */
+/** Plain-English message for the user; the raw body stays on `detail`. */
 function describe(status: number, payload: unknown): string {
-  if (payload && typeof payload === "object" && "detail" in payload) {
-    const detail = (payload as { detail: unknown }).detail;
-    if (typeof detail === "string") return detail;
-    if (detail && typeof detail === "object" && "message" in detail) return String((detail as { message: unknown }).message);
-    if (Array.isArray(detail)) {
-      const messages = detail
-        .map((item) =>
-          item && typeof item === "object" && "msg" in item ? String(item.msg) : "",
-        )
-        .filter(Boolean);
-      if (messages.length > 0) return messages.join("; ");
-    }
-  }
-  if (status === 401) return "Your session has expired — sign in again.";
-  if (status === 403) return "Your account does not have permission for this.";
-  return `Request failed (${status})`;
+  return friendlyApiMessage(status, payload);
 }
 
 export async function request<T>(
@@ -73,7 +59,7 @@ export async function request<T>(
       cache: "no-store",
     });
   } catch {
-    throw new ApiError(0, `Could not reach ${baseUrl} — is the API running?`);
+    throw new ApiError(0, friendlyApiMessage(0, null), { baseUrl });
   }
 
   if (response.status === 401 && !anonymous) {

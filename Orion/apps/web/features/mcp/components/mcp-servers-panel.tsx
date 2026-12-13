@@ -21,8 +21,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { brandLogoMap } from "./brand-logos";
+import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
+import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 
-const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1";
+const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 const transportMeta: Record<
   McpTransport,
@@ -108,15 +111,17 @@ function McpLogo({
 let customCounter = 0;
 
 export function McpServersPanel() {
+  const confirm = useConfirm();
   const [servers, setServers] = useState<McpServer[]>(mcpServers);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
   const [transport, setTransport] = useState<string>("all");
 
   const filtered = useMemo(
     () =>
       servers.filter((s) => {
         if (transport !== "all" && s.transport !== transport) return false;
-        const q = search.trim().toLowerCase();
+        const q = debouncedSearch.trim().toLowerCase();
         if (!q) return true;
         return (
           s.name.toLowerCase().includes(q) ||
@@ -124,7 +129,7 @@ export function McpServersPanel() {
           s.endpoint.toLowerCase().includes(q)
         );
       }),
-    [servers, search, transport]
+    [servers, debouncedSearch, transport]
   );
 
   const connected = servers.filter((s) => s.status === "connected");
@@ -215,7 +220,7 @@ export function McpServersPanel() {
         <button
           type="button"
           onClick={addServer}
-          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 px-5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
+          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
         >
           <Plus className="h-4 w-4" />
           Add MCP server
@@ -224,11 +229,8 @@ export function McpServersPanel() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="neon-panel flex h-56 flex-col items-center justify-center rounded-3xl text-center">
-          <Search className="h-9 w-9 text-muted-foreground/40" />
-          <p className="mt-3 text-sm font-medium">No MCP servers found</p>
-          <p className="text-xs text-muted-foreground">Try another search or transport.</p>
-        </div>
+        <EmptyState icon={Search} title="No MCP servers match" description="Try another search or transport."
+          action={{ label: "Clear filters", onClick: () => { setSearch(""); setTransport("all"); } }} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((s) => {
@@ -247,7 +249,7 @@ export function McpServersPanel() {
                     <McpLogo id={s.id} name={s.name} fallbackIcon={TransportIcon} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{s.name}</p>
-                      <span className={cn("mt-1 inline-flex items-center gap-1 text-[11px]", auth.cls)}>
+                      <span className={cn("mt-1 inline-flex items-center gap-1 text-xs", auth.cls)}>
                         <auth.icon className="h-3 w-3" />
                         {auth.label}
                       </span>
@@ -276,20 +278,20 @@ export function McpServersPanel() {
                     >
                       <cap.icon className="h-3.5 w-3.5 text-muted-foreground" />
                       <span className="mt-1 text-sm font-bold">{cap.value}</span>
-                      <span className="text-[10px] text-muted-foreground">{cap.label}</span>
+                      <span className="text-xs text-muted-foreground">{cap.label}</span>
                     </div>
                   ))}
                 </div>
 
                 {/* Endpoint */}
-                <p className="truncate rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground ring-1 ring-foreground/10">
+                <p className="truncate rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-xs text-muted-foreground ring-1 ring-foreground/10">
                   {s.endpoint}
                 </p>
 
                 <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
                   <span
                     className={cn(
-                      "flex items-center gap-1.5 text-[11px]",
+                      "flex items-center gap-1.5 text-xs",
                       isConnected ? "text-emerald-300" : "text-muted-foreground"
                     )}
                   >
@@ -313,7 +315,9 @@ export function McpServersPanel() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggle(s.id)}
+                        onClick={async () => {
+                          if (await confirm({ title: `Disconnect ${s.name}?`, description: "Nova loses access to its tools until you connect it again.", confirmLabel: "Disconnect" })) toggle(s.id);
+                        }}
                         aria-label={`Disconnect ${s.name}`}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                       >
@@ -324,7 +328,7 @@ export function McpServersPanel() {
                     <button
                       type="button"
                       onClick={() => toggle(s.id)}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
+                      className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Connect

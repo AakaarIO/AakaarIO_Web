@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1/pipeline-stages", tags=["pipeline-stages"])
 @router.post("", response_model=PipelineStageRead, status_code=status.HTTP_201_CREATED)
 async def create_pipeline_stage(
     payload: PipelineStageCreate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipeline_stages", "write"))],
 ) -> PipelineStageRead:
     stage = await PipelineStageService(session, principal.workspace_id).create(
@@ -36,7 +36,7 @@ async def create_pipeline_stage(
 
 @router.get("", response_model=PageResponse[PipelineStageRead])
 async def list_pipeline_stages(
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipeline_stages", "read"))],
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -55,7 +55,7 @@ async def list_pipeline_stages(
 @router.get("/{stage_id}", response_model=PipelineStageRead)
 async def get_pipeline_stage(
     stage_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipeline_stages", "read"))],
 ) -> PipelineStageRead:
     stage = await PipelineStageService(session, principal.workspace_id).get(stage_id)
@@ -70,7 +70,7 @@ async def get_pipeline_stage(
 async def update_pipeline_stage(
     stage_id: uuid.UUID,
     payload: PipelineStageUpdate,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipeline_stages", "write"))],
 ) -> PipelineStageRead:
     stage = await PipelineStageService(session, principal.workspace_id).update(
@@ -86,7 +86,7 @@ async def update_pipeline_stage(
 @router.delete("/{stage_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_pipeline_stage(
     stage_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(get_session)],
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("pipeline_stages", "write"))],
 ) -> None:
     deleted = await PipelineStageService(session, principal.workspace_id).delete(

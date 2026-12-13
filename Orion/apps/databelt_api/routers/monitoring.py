@@ -39,7 +39,7 @@ from shared.monitoring.metrics import HTTP_REQUEST_DURATION_SECONDS, HTTP_REQUES
 
 router = APIRouter(prefix="/api/v1/monitoring", tags=["monitoring"])
 Read = Annotated[Principal, Depends(require_permission("runs", "read"))]
-Db = Annotated[AsyncSession, Depends(get_session)]
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 PROCESS_STARTED = datetime.now(UTC)
 
 

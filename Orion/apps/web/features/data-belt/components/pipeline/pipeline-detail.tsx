@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -49,6 +50,7 @@ import {
   usePipelineRuns,
   usePipelines,
   useRunPipeline,
+  missingSettings,
   useSavePipeline,
   useUpdatePipelineMeta,
   warehouseTableFor,
@@ -100,13 +102,13 @@ function BeltState({
   action?: React.ReactNode;
 }) {
   return (
-    <section className="orion-panel grid min-h-[360px] flex-1 place-items-center p-8 text-center">
+    <section className="orion-panel grid min-h-[360px] flex-1 place-items-center p-5 text-center">
       <div className="flex max-w-md flex-col items-center gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/12 text-primary">
           <Icon className="h-5 w-5" />
         </span>
-        <p className="text-[13px] font-semibold text-foreground">{title}</p>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">{body}</p>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{body}</p>
         {action}
       </div>
     </section>
@@ -130,7 +132,7 @@ export function PipelineDetail() {
   const createStarter = useCreateStarterPipeline();
 
   if (!hydrated) {
-    return <BeltState icon={Loader2} title="Loading" body="Restoring your session." />;
+    return <SkeletonCard className="min-h-[300px] flex-1" lines={6} />;
   }
 
   if (!signedIn) {
@@ -142,7 +144,7 @@ export function PipelineDetail() {
         action={
           <Link
             href="/login"
-            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold"
+            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold"
           >
             Sign in
           </Link>
@@ -165,7 +167,7 @@ export function PipelineDetail() {
               void pipelines.refetch();
               void detail.refetch();
             }}
-            className="orion-glass-control h-9 rounded-lg px-3.5 text-[12px] text-foreground"
+            className="orion-glass-control h-9 rounded-lg px-3.5 text-sm text-foreground"
           >
             Retry
           </button>
@@ -176,7 +178,7 @@ export function PipelineDetail() {
 
   if (pipelines.isPending || (activeId !== null && detail.isPending)) {
     return (
-      <BeltState icon={Loader2} title="Loading pipeline" body="Fetching the graph and its runs." />
+      <SkeletonCard className="min-h-[300px] flex-1" lines={6} />
     );
   }
 
@@ -208,7 +210,7 @@ export function PipelineDetail() {
                 },
               )
             }
-            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-60"
+            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-60"
           >
             {createStarter.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -559,6 +561,17 @@ function PipelineEditor({
 
   async function runPipeline() {
     if (runMutation.isPending) return;
+    // Name the steps that can't run yet instead of failing on the server
+    // with an internal error (BUG-007).
+    const blocked = nodes
+      .map((node) => ({ node, need: missingSettings(node.category, nodeConfigs[node.id] ?? {}) }))
+      .filter((x) => x.need);
+    if (blocked.length) {
+      toast.error(blocked.length === 1 ? "One step isn't set up yet" : `${blocked.length} steps aren't set up yet`, {
+        description: blocked.map(({ node, need }) => `${node.label}: ${need}`).join(" · "),
+      });
+      return;
+    }
     setOuterTab("Pipeline");
     setBottomTab("Run History");
     setSelectedRunId(null);
@@ -607,7 +620,7 @@ function PipelineEditor({
       {/* ── header ───────────────────────────────────────────────────── */}
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <nav className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          <nav className="flex items-center gap-1 text-xs text-muted-foreground">
             <Link href={dataBeltHref("overview")} className="hover:text-foreground">
               Data Belt
             </Link>
@@ -625,7 +638,7 @@ function PipelineEditor({
             </h1>
             <span
               className={cn(
-                "flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
                 pipeline.is_active
                   ? "bg-success/12 text-success"
                   : "bg-muted-foreground/12 text-muted-foreground",
@@ -634,13 +647,13 @@ function PipelineEditor({
               {pipeline.is_active ? "Active" : "Draft"}
             </span>
             {saving ? (
-              <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" />
                 Saving
               </span>
             ) : null}
           </div>
-          <p className="mt-0.5 max-w-2xl text-[11px] text-muted-foreground">
+          <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
             {pipeline.description ?? `${nodes.length} nodes · ${edges.length} connections`}
           </p>
         </div>
@@ -652,7 +665,7 @@ function PipelineEditor({
                 type="button"
                 aria-expanded={switcherOpen}
                 onClick={() => setSwitcherOpen((open) => !open)}
-                className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground"
+                className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
               >
                 Switch pipeline
               </button>
@@ -674,7 +687,7 @@ function PipelineEditor({
                           setSwitcherOpen(false);
                         }}
                         className={cn(
-                          "block w-full truncate rounded-lg px-2.5 py-2 text-left text-[12px] transition hover:bg-foreground/[0.06]",
+                          "block w-full truncate rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-foreground/[0.06]",
                           option.id === pipeline.id
                             ? "text-primary"
                             : "text-muted-foreground hover:text-foreground",
@@ -692,7 +705,7 @@ function PipelineEditor({
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground"
+            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
           >
             <Share2 className="h-3.5 w-3.5" />
             Share
@@ -702,7 +715,7 @@ function PipelineEditor({
             type="button"
             onClick={runPipeline}
             disabled={runMutation.isPending}
-            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-[12px] text-foreground disabled:opacity-60"
+            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground disabled:opacity-60"
           >
             {runMutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -715,7 +728,7 @@ function PipelineEditor({
           <button
             type="button"
             onClick={() => setDeployOpen(true)}
-            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-[12px] font-semibold transition hover:brightness-110 active:scale-[0.98]"
+            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
           >
             <Rocket className="h-4 w-4" />
             {pipeline.is_active ? "Deployed" : "Deploy"}
@@ -741,7 +754,7 @@ function PipelineEditor({
             type="button"
             onClick={() => setOuterTab(item)}
             className={cn(
-              "border-b-2 px-3 py-2 text-[12px] font-medium transition",
+              "border-b-2 px-3 py-2 text-sm font-medium transition",
               outerTab === item
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -753,10 +766,10 @@ function PipelineEditor({
       </nav>
 
       {outerTab !== "Pipeline" ? (
-        <section className="orion-panel grid min-h-0 flex-1 place-items-center p-8 text-center">
+        <section className="orion-panel grid min-h-0 flex-1 place-items-center p-5 text-center">
           <div>
-            <p className="text-[13px] font-semibold text-foreground">{outerTab}</p>
-            <p className="mt-1 max-w-sm text-[11px] text-muted-foreground">
+            <p className="text-sm font-semibold text-foreground">{outerTab}</p>
+            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
               This tab is scaffolded. The Pipeline canvas is the surface that is built; the rest
               are stated here rather than filled with numbers that would not mean anything.
             </p>
@@ -791,10 +804,10 @@ function PipelineEditor({
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
                   {viewMode === "list" ? (
                     <div className="min-w-0">
-                      <p className="truncate text-[12px] font-semibold text-foreground">
+                      <p className="truncate text-sm font-semibold text-foreground">
                         Your Data Flow
                       </p>
-                      <p className="truncate text-[9px] text-muted-foreground">
+                      <p className="truncate text-xs text-muted-foreground">
                         Visualize and manage how your data moves from source to insights.
                       </p>
                     </div>
@@ -805,7 +818,7 @@ function PipelineEditor({
                         value={canvasQuery}
                         onChange={(event) => setCanvasQuery(event.target.value)}
                         placeholder="Search nodes..."
-                        className="min-w-0 flex-1 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+                        className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
                       />
                     </div>
                   )}
@@ -818,7 +831,7 @@ function PipelineEditor({
                         type="button"
                         onClick={() => setSelectedRunId(null)}
                         title="Back to the latest run"
-                        className="orion-glass-control mr-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-[10px] text-foreground"
+                        className="orion-glass-control mr-1 flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-foreground"
                       >
                         <History className="h-3 w-3 text-muted-foreground" />
                         Showing #{shownRun.id.slice(0, 8).toUpperCase()}
@@ -840,7 +853,7 @@ function PipelineEditor({
                     <button
                       type="button"
                       onClick={() => setViewMode((mode) => (mode === "canvas" ? "list" : "canvas"))}
-                      className="orion-glass-control flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] text-foreground"
+                      className="orion-glass-control flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-foreground"
                     >
                       <List className="h-3 w-3" />
                       {viewMode === "canvas" ? "View as List" : "View as Canvas"}
@@ -878,7 +891,7 @@ function PipelineEditor({
                       onTidy={tidyLayout}
                     />
                     <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border px-3 py-2">
-                      <span className="text-[9px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         Drag a handle to connect · hover a wire to insert
                       </span>
                       <PipelineLegend
@@ -914,7 +927,7 @@ function PipelineEditor({
                   type="button"
                   onClick={() => setBottomTab(item)}
                   className={cn(
-                    "border-b-2 px-2.5 py-2 text-[11px] font-medium transition",
+                    "border-b-2 px-2.5 py-2 text-xs font-medium transition",
                     bottomTab === item
                       ? "border-primary text-primary"
                       : "border-transparent text-muted-foreground hover:text-foreground",
@@ -925,7 +938,7 @@ function PipelineEditor({
               ))}
               <Link
                 href={dataBeltHref("monitoring")}
-                className="ml-auto pr-1 text-[11px] text-primary transition hover:text-primary/80"
+                className="ml-auto pr-1 text-xs text-primary transition hover:text-primary/80"
               >
                 View all runs
               </Link>
@@ -1015,7 +1028,7 @@ function PipelineEditor({
       ) : null}
 
       {shareOpen ? (
-        <ShareDialog pipelineName={pipeline.name} onClose={() => setShareOpen(false)} />
+        <ShareDialog pipelineId={pipeline.id} pipelineName={pipeline.name} onClose={() => setShareOpen(false)} />
       ) : null}
       {deployOpen ? (
         <DeployDialog
