@@ -6,7 +6,7 @@
 <img src="./UI-Server/public/assets/logoA.png" alt="AakaarIO Logo" width="200" />
 
 <!-- Animated typing tagline -->
-<a href="https://quiet-pup-summary.ngrok-free.app/">
+<a href="https://aakaario.com/">
   <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=600&size=22&pause=1000&color=FF7A18&center=true&vCenter=true&width=760&lines=Turn+a+plain-English+idea+into+a+live+app.;A+pipeline+of+specialized+AI+agents.;No+coding.+No+servers.+No+DevOps.;Fully+Automated+%E2%80%A2+Quality-Assured+%E2%80%A2+Always+Maintained" alt="Typing SVG" />
 </a>
 
@@ -20,15 +20,42 @@
 [![Gemini](https://img.shields.io/badge/Model-Gemini-0a0a0a?style=for-the-badge&logo=googlegemini&logoColor=FF7A18&labelColor=0a0a0a)](https://ai.google.dev/)
 [![Claude](https://img.shields.io/badge/Model-Claude-0a0a0a?style=for-the-badge&logo=anthropic&logoColor=FF7A18&labelColor=0a0a0a)](https://www.anthropic.com/)
 
-[![License](https://img.shields.io/badge/License-MIT-FF7A18?style=for-the-badge&labelColor=0a0a0a)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-FF7A18?style=for-the-badge&labelColor=0a0a0a)](UI-Server/LICENSE)
+[![CI](https://github.com/AakaarIO/AakaarIO_Web/actions/workflows/ci.yml/badge.svg)](https://github.com/AakaarIO/AakaarIO_Web/actions/workflows/ci.yml)
+[![Deploy](https://github.com/AakaarIO/AakaarIO_Web/actions/workflows/deploy.yml/badge.svg)](https://github.com/AakaarIO/AakaarIO_Web/actions/workflows/deploy.yml)
+[![Release](https://img.shields.io/badge/Release-v0.2.0-FF7A18?style=for-the-badge&labelColor=0a0a0a)](https://github.com/AakaarIO/AakaarIO_Web/releases)
 [![Status](https://img.shields.io/badge/Status-Active_Development-FF7A18?style=for-the-badge&labelColor=0a0a0a)](#-roadmap)
 [![PRs](https://img.shields.io/badge/PRs-Welcome-FF7A18?style=for-the-badge&labelColor=0a0a0a)](#-contributing)
 
 <br/>
 
-[**🌐 Live Demo**](https://quiet-pup-summary.ngrok-free.app/) &nbsp;•&nbsp; [**📖 Documentation**](#-table-of-contents) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start-guide) &nbsp;•&nbsp; [**📧 Contact**](https://www.instagram.com/aakaar.io)
+[**🌐 aakaario.com**](https://aakaario.com/) &nbsp;•&nbsp; [**📖 Documentation**](#-table-of-contents) &nbsp;•&nbsp; [**🚀 Quick Start**](#-quick-start-guide) &nbsp;•&nbsp; [**📧 Contact**](https://www.instagram.com/aakaar.io)
 
 </div>
+
+---
+
+## 🌐 Live Site
+
+Production runs at **[aakaario.com](https://aakaario.com/)** and updates automatically on every merge to `main`.
+
+| Page | Link |
+| :--- | :--- |
+| 🏠 Home | [aakaario.com](https://aakaario.com/) |
+| 💰 Pricing | [/pricing](https://aakaario.com/pricing) |
+| 🧩 Templates | [/templates](https://aakaario.com/templates) |
+| 🖼️ Gallery | [/gallery](https://aakaario.com/gallery) |
+| 🔑 Log in · Sign up | [/login](https://aakaario.com/login) · [/signup](https://aakaario.com/signup) |
+| ✍️ Describe your app | [/prompt-entry](https://aakaario.com/prompt-entry) |
+| 🗂️ Workspace | [/workspace](https://aakaario.com/workspace) |
+| 🎨 Editor · Code | [/editor](https://aakaario.com/editor) · [/code](https://aakaario.com/code) |
+| 🚀 Deployer · Deployments | [/deployer](https://aakaario.com/deployer) · [/deployments](https://aakaario.com/deployments) |
+| 🩺 Maintenance | [/maintenance](https://aakaario.com/maintenance) |
+| ⚙️ Settings | [/settings](https://aakaario.com/settings) |
+| 🪐 ORION CRM | [/orion](https://aakaario.com/orion) |
+| ❤️ Health | [/health](https://aakaario.com/health) |
+
+Pages after login need an account.
 
 ---
 
@@ -51,6 +78,7 @@
 ## 📑 Table of Contents
 
 - [YC demo login and reviewer guide](docs/YC_DEMO_ACCESS.md)
+- [🌐 Live Site](#-live-site)
 - [🎯 What is AakaarIO?](#-what-is-aakaario)
 - [🤖 The AI Agent Pipeline](#-the-ai-agent-pipeline)
 - [🧠 Boss Agent — The Quality Gatekeeper](#-boss-agent--the-quality-gatekeeper)
@@ -68,6 +96,8 @@
 - [📚 API Reference](#-api-reference)
 - [🔒 Security](#-security)
 - [🔮 Roadmap](#-roadmap)
+- [🔁 How Code Goes Live (CI/CD & Releases)](#-how-code-goes-live-cicd--releases)
+- [🤖 Working with AI Agents (Herdr)](#-working-with-ai-agents-herdr)
 - [🤝 Contributing](#-contributing)
 - [📄 License](#-license)
 
@@ -628,7 +658,14 @@ AakaarIO/
 ├── 📚 docs/                      # runbooks (payments, QA tracker, deployer)
 │   └── diagrams/                 #   animated SVGs + build.py that generates them
 │
-└── .github/workflows/            # CI/CD pipelines
+├── 🚢 deploy/ec2/                # deploy.sh (with auto-rollback), smoke tests, server setup
+├── compose.yaml · compose.prod.yaml  # the production stack (Caddy + all services)
+│
+└── .github/
+    ├── workflows/                # ci · deploy · release · pr-title
+    ├── rulesets/main.json        # branch protection (applied on the Team plan)
+    ├── dependabot.yml            # weekly minor/patch updates, one PR per area
+    └── CODEOWNERS                # maintainers who review every PR
 ```
 
 ---
@@ -766,7 +803,7 @@ AakaarIO is built security-first:
 - 🌐 **Network Hardening** — CORS allow-listing + Trusted-Host enforcement.
 - 📋 **Security Headers** — HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, XSS protection.
 
-> Found a vulnerability? Please **do not** open a public issue — contact the team privately via the links below.
+> Found a vulnerability? Please **do not** open a public issue. Follow [SECURITY.md](SECURITY.md) to report it privately.
 
 ---
 
@@ -784,6 +821,48 @@ We are actively transforming AakaarIO into a fully hosted **PaaS (Platform as a 
 
 ---
 
+## 🔁 How Code Goes Live (CI/CD & Releases)
+
+```
+branch → pull request → CI green + maintainer review → squash-merge to main → deploy to aakaario.com
+```
+
+| Workflow | Runs on | What it does |
+| :--- | :--- | :--- |
+| **CI** (`ci.yml`) | every PR | Tests and builds only the parts that changed (API, UI, Orion, Orion web, deploy scripts) plus a secret scan. The **CI passed** check must be green to merge. |
+| **PR title** (`pr-title.yml`) | every PR | Title must be a [Conventional Commit](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `chore:`… |
+| **Deploy to production** (`deploy.yml`) | merge to `main` | Runs CI again, sends the commit to the EC2 server, rebuilds with Docker Compose and smoke-tests. If the smoke test fails it rolls back by itself. Can also be run by hand (**deploy** or **rollback**) from the Actions tab. |
+| **Release** (`release.yml`) | merge to `main` | Keeps a "release x.y.z" PR open with the changelog. Merging it tags the version and publishes a [GitHub Release](https://github.com/AakaarIO/AakaarIO_Web/releases). |
+| **Dependabot** | weekly | One grouped PR per area with minor/patch updates. Major upgrades are done by hand as planned PRs. |
+
+**Versions:** `feat:` bumps the minor version, `fix:` the patch. The current version is in [`version.txt`](version.txt) and the history in [`CHANGELOG.md`](CHANGELOG.md).
+
+**Who can merge:** only the maintainers in [`CODEOWNERS`](.github/CODEOWNERS). Everyone else opens issues and PRs from a fork.
+
+**Secrets:** real `.env` files never go in git; only `*.example` files are tracked. Production server secrets live in the GitHub `production` environment, which only `main` can use.
+
+---
+
+## 🤖 Working with AI Agents (Herdr)
+
+We run several Claude Code agents side by side in [Herdr](https://herdr.dev) (workspace `AakaarIO`). Each agent has a name and its own pane:
+
+| Agent | Role |
+| :--- | :--- |
+| `agent-1` | Planner: plans, reviews every diff, opens PRs, watches CI and deploys |
+| `agent-2` | Builder: implements one clear task at a time and reports back |
+
+```bash
+herdr agent list                         # see agents and their state
+herdr agent prompt agent-2 '<task>'      # hand a task to an agent
+herdr agent read agent-2                 # read what it did
+herdr agent wait agent-2                 # wait until it finishes
+```
+
+Agents follow the same rules as people: a branch and a PR for every change, never push to `main`, never commit `.env` files. Longer notes on the workflow are in [`docs/brain/agent-workflow.md`](docs/brain/agent-workflow.md).
+
+---
+
 ## 🤝 Contributing
 
 We welcome contributions of all kinds! 🎉 Nobody pushes to `main` directly: every change goes through a pull request that passes CI and is approved by a maintainer. Merging to `main` deploys the site automatically.
@@ -794,7 +873,7 @@ Read **[CONTRIBUTING.md](CONTRIBUTING.md)** before opening your first PR. Found 
 
 ## 📄 License
 
-Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
+Distributed under the **MIT License**. See [`UI-Server/LICENSE`](UI-Server/LICENSE) for details.
 
 ---
 
@@ -811,7 +890,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for details.
 
 Built with ❤️ by the **AakaarIO Team**
 
-[🌐 Website](https://quiet-pup-summary.ngrok-free.app/) &nbsp;•&nbsp; [📧 Contact](https://www.instagram.com/aakaar.io)
+[🌐 Website](https://aakaario.com/) &nbsp;•&nbsp; [📧 Contact](https://www.instagram.com/aakaar.io)
 
 <sub>⭐ If you find this project useful, consider giving it a star!</sub>
 
