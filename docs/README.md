@@ -13,7 +13,9 @@ add a line to the [changelog](brain/changelog.md).
 5. **Why is it built this way?** See [Decisions and rules](brain/decisions-and-rules.md).
 6. **What's left to do?** See [Open items](brain/open-items.md).
 7. **AWS: what we run there and how to operate it?** See [AWS](brain/aws.md).
-8. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
+8. **ORION features and test checklist?** See [ORION features](brain/orion-features.md).
+9. **Architecture review (DDIA) and the plan for user data?** See [System design](brain/system-design.md).
+10. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
 
 Each note starts with a **Links** line: the notes it depends on and the notes that depend
 on it. Follow those to move through the map.
@@ -36,6 +38,9 @@ graph LR
   Agents[Agent workflow] --> Decisions
   Agents --> Open
   Map --> AWS[AWS]
+  Map --> SD[System design]
+  Features --> OF[ORION features]
+  SD --> Open
   AWS --> Ops
   Map --> Deep[Deep docs]
   Deep --> ACE[ace/ credit engine]
