@@ -18,6 +18,20 @@
 	}
 }
 
+# Where ORION (the CRM web app) lives. ORION_MODE=path (local default): served
+# here at /crm. ORION_MODE=subdomain (production): ORION is on orion.<domain>
+# and old /crm links redirect there.
+(crm_path) {
+	handle /crm* {
+		reverse_proxy orion-web:3000
+	}
+}
+(crm_subdomain) {
+	handle_path /crm* {
+		redir https://orion.{$DOMAIN}{uri} permanent
+	}
+}
+
 {$DOMAIN::8088} {
 	encode zstd gzip
 
@@ -57,9 +71,7 @@
 		reverse_proxy databelt-api:8001
 	}
 
-	handle /crm* {
-		reverse_proxy orion-web:3000
-	}
+	import crm_{$ORION_MODE:path}
 
 	handle {
 		root * /srv/aakaario
