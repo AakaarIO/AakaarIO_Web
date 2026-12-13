@@ -116,6 +116,15 @@ class Settings(BaseSettings):
     # user:read:user). Unset -> Sync-up offers Google Meet and pasted links only.
     zoom_client_id: str | None = None
     zoom_client_secret: SecretStr = SecretStr("")
+    # ORION's GitHub App (docs/GITHUB_SETUP.md), for bug reports that become
+    # issues. Unset -> the GitHub page says it isn't set up.
+    github_app_slug: str | None = None
+    github_client_id: str | None = None
+    github_client_secret: SecretStr = SecretStr("")
+    github_private_key: SecretStr = SecretStr("")  # PEM; "\\n" for line breaks is fine
+    github_webhook_secret: SecretStr = SecretStr("")
+    github_api_url: str = "https://api.github.com"
+    github_web_url: str = "https://github.com"
 
     # ── monitoring (Phase 9) ─────────────────────────────────────────────
     # Unset -> a worker process does not start a standalone metrics HTTP

@@ -6,10 +6,13 @@ from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
+from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
-from apps.crm_api.models.task import Task, TaskStatus
+from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team, TeamMember
+from apps.crm_api.models.vault import VaultBlob, VaultFile, VaultFolder, VaultGrant
+from apps.crm_api.models.work_session import SessionReport, WorkSession
 
 __all__ = [
     "AutomationStore",
@@ -18,13 +21,22 @@ __all__ = [
     "Contact",
     "Deal",
     "DealStatus",
+    "GithubConnection",
+    "GithubLink",
     "Lead",
     "LeadStatus",
     "PipelineStage",
+    "SessionReport",
     "SyncRoom",
     "SyncRoomMember",
     "Task",
+    "TaskEvent",
     "TaskStatus",
     "Team",
     "TeamMember",
+    "VaultBlob",
+    "VaultFile",
+    "VaultFolder",
+    "VaultGrant",
+    "WorkSession",
 ]

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { pendingInvite } from "@/features/access/api";
 import { exchangeAakaarioToken } from "@/features/auth/api";
 import styles from "@/features/auth/components/auth-screen.module.css";
 import { aakaarioUrl } from "@/shared/lib/aakaario";
@@ -18,7 +19,7 @@ import { withBase } from "@/shared/lib/base-path";
 export default function SSOPage() {
   const router = useRouter();
   const ran = useRef(false);
-  const [state, setState] = useState<{ kind: "working" | "upgrade" | "error"; message?: string }>({
+  const [state, setState] = useState<{ kind: "working" | "upgrade" | "invite" | "error"; message?: string }>({
     kind: "working",
   });
 
@@ -31,10 +32,16 @@ export default function SSOPage() {
       queueMicrotask(() => setState({ kind: "error", message: "This sign-in link is incomplete." }));
       return;
     }
-    exchangeAakaarioToken(token)
-      .then(() => router.replace("/dashboard"))
+    const invite = pendingInvite.get();
+    exchangeAakaarioToken(token, invite)
+      .then(() => {
+        pendingInvite.set(null);
+        router.replace("/panel");
+      })
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.status === 402) setState({ kind: "upgrade" });
+        // Wrong account, or a link that ran out: say which. The link stays, so they can switch account.
+        if (invite && error instanceof ApiError && error.status === 409) setState({ kind: "invite", message: error.message });
+        else if (error instanceof ApiError && error.status === 402) setState({ kind: "upgrade", message: error.message });
         else setState({ kind: "error", message: error instanceof Error ? error.message : "Sign-in failed." });
       });
   }, [router]);
@@ -56,10 +63,18 @@ export default function SSOPage() {
         ) : state.kind === "upgrade" ? (
           <>
             <header className={styles.header}>
-              <h1>The CRM is part of Premium</h1>
-              <p>Upgrade your AakaarIO plan to manage customers, deals and app health here.</p>
+              <h1>No ORION workspace for this account</h1>
+              <p>{state.message} If your company uses ORION, ask an Admin there for an invitation link.</p>
             </header>
-            <a className={styles.primary} href={aakaarioUrl("/workspace/crm")}>See Premium</a>
+            <a className={styles.primary} href={aakaarioUrl("/workspace/crm")}>Back to AakaarIO</a>
+          </>
+        ) : state.kind === "invite" ? (
+          <>
+            <header className={styles.header}>
+              <h1>You haven’t joined yet</h1>
+              <p>{state.message}</p>
+            </header>
+            <a className={styles.primary} href={aakaarioUrl("/workspace/crm?join=1")}>Use a different account</a>
           </>
         ) : (
           <>

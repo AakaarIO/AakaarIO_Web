@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/shared/lib/utils";
 import { useAppStore } from "@/store/app-store";
 import {
+  DATA_BELT_NEEDS,
   dataBeltNavItems,
   mainNavItems,
   secondaryNavItems,
@@ -19,6 +20,7 @@ import {
 import { OrionLogo } from "@/shared/components/layout/orion-logo";
 import { PlanBadge } from "@/shared/components/layout/plan-badge";
 import { aakaarioUrl } from "@/shared/lib/aakaario";
+import { MANAGER, OWNER, useCan, useMe } from "@/features/access/api";
 import { useAuthStore } from "@/store/auth-store";
 import { ArrowRight, Building2, ChevronDown, ChevronLeft, ChevronRight, Database, Sparkles, X } from "lucide-react";
 
@@ -73,6 +75,12 @@ function NavLink({
 
 export function Sidebar() {
   const pathname = usePathname();
+  const can = useCan();
+  const level = useMe().data?.level ?? 1;
+  const mainItems = mainNavItems
+    .filter((item) => can(item.needs))
+    .map((item) => (item.href === "/panel" && level >= MANAGER ? { ...item, label: "Admin Panel" } : item));
+  const toolItems = secondaryNavItems.filter((item) => can(item.needs));
   const accountEmail = useAuthStore((state) => state.user?.email);
   const { sidebarOpen, sidebarCollapsed, toggleSidebarCollapse, setSidebarOpen } =
     useAppStore();
@@ -186,7 +194,7 @@ export function Sidebar() {
 
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
           <ul className="flex flex-col gap-1">
-            {mainNavItems.map((item) => (
+            {mainItems.map((item) => (
               <li key={item.href}>
                 <NavLink item={item} collapsed={iconOnly} onNavigate={close} />
               </li>
@@ -200,7 +208,7 @@ export function Sidebar() {
               auto-opens when one of its routes is active. */}
           {iconOnly ? (
             <ul className="flex flex-col gap-1">
-              {secondaryNavItems.map((item) => (
+              {toolItems.map((item) => (
                 <li key={item.href}>
                   <NavLink item={item} collapsed onNavigate={close} />
                 </li>
@@ -224,7 +232,7 @@ export function Sidebar() {
               </button>
               {toolsOpen && (
                 <ul className="mt-1 flex flex-col gap-1">
-                  {secondaryNavItems.map((item) => (
+                  {toolItems.map((item) => (
                     <li key={item.href}>
                       <NavLink item={item} collapsed={false} onNavigate={close} />
                     </li>
@@ -233,6 +241,7 @@ export function Sidebar() {
               )}
             </>
           )}
+          {can(DATA_BELT_NEEDS) ? <>
           <div className="my-3 h-px bg-sidebar-border" />
 
           {/* Data Belt — the data platform group. Collapsed by default:
@@ -288,11 +297,13 @@ export function Sidebar() {
               )}
             </>
           )}
+          </> : null}
         </nav>
 
 
         <div className="shrink-0 px-3 pb-3">
-          <div className="mb-2"><PlanBadge compact={iconOnly} /></div>
+          {/* Plan and billing belong to the Owner. */}
+          {level >= OWNER ? <div className="mb-2"><PlanBadge compact={iconOnly} /></div> : null}
           {/* Back to the builder: the CRM and AakaarIO are one product. */}
           <a
             href={aakaarioUrl("/prompt-entry")}

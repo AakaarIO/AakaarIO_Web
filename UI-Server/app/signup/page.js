@@ -25,6 +25,7 @@ import styles from '@/components/login/login.module.css';
 import { caretRect, rectOf } from '@/components/login/authDom';
 import { rememberNext, takeNext } from '@/lib/authReturn';
 import { useSingleFlight } from '@/lib/singleFlight';
+import { passwordProblem } from '@/lib/password';
 
 // Same Google mark as the login page.
 function GoogleG() {
@@ -206,13 +207,11 @@ export default function SignUpPage() {
 
     // RegEx Patterns
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // any symbol counts (@ # $ ! - _ . …), the same rule as the server
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,128}$/;
 
     // Validate form inputs
     if (!formData.fullName) newInvalidFields.push('fullName');
     if (!formData.email || !emailRegex.test(formData.email)) newInvalidFields.push('email');
-    if (!formData.password || !passwordRegex.test(formData.password)) newInvalidFields.push('password');
+    if (passwordProblem(formData.password)) newInvalidFields.push('password');
     if (!formData.confirmPassword || formData.password !== formData.confirmPassword) newInvalidFields.push('confirmPassword');
     if (!agreeToTerms) newInvalidFields.push('agreeToTerms');
 
@@ -221,7 +220,7 @@ export default function SignUpPage() {
       // say what is wrong, not only which field
       if (newInvalidFields.includes('fullName')) setError('Please enter your name.');
       else if (newInvalidFields.includes('email')) setError('Please enter a valid email address.');
-      else if (newInvalidFields.includes('password')) setError('Your password needs 8+ characters with upper and lower case, a number and a symbol, and no spaces.');
+      else if (newInvalidFields.includes('password')) setError(passwordProblem(formData.password));
       else if (newInvalidFields.includes('confirmPassword')) setError('The two passwords don’t match.');
       else setError('Please accept the Terms of Service and Privacy Policy.');
       const first = FIELDS.find((f) => newInvalidFields.includes(f));
@@ -368,7 +367,6 @@ export default function SignUpPage() {
                   onFocus={() => focusField('password')}
                   onBlur={blurField}
                   aria-invalid={invalidFields.includes('password') || undefined}
-                  aria-describedby="signup-password-hint"
                 />
                 <button type="button" className={styles.eye} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
@@ -384,9 +382,6 @@ export default function SignUpPage() {
                   <span className={styles.strengthLabel}>{strengthLabel(strengthScore)}</span>
                 </div>
               )}
-              <p id="signup-password-hint" className={styles.hint}>
-                At least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _).
-              </p>
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-confirm">
                 Confirm password

@@ -16,6 +16,8 @@
 import { API_BASE, ENDPOINTS, authHeaders } from '@/lib/api';
 
 export const CRM_PATH = '/workspace/crm';
+// ORION's invitation page sends people here with ?join=1: sign in, then straight back.
+export const JOIN_KEY = 'orion:join';
 // set by the header's Orion pill when it plays its warp, so the launcher skips the long splash
 export const WARP_KEY = 'orion:warped';
 
@@ -38,7 +40,8 @@ async function call(path, method = 'GET') {
 
 export const orionApi = {
   status: () => call('/status'),
-  signIn: () => call('/sso', 'POST'),
+  // member: joining a company's ORION, with no ORION plan of one's own
+  signIn: ({ member = false } = {}) => call(`/sso${member ? '?member=true' : ''}`, 'POST'),
 };
 
 // Signing in to (or creating) the AakaarIO account from inside ORION — the
@@ -54,6 +57,9 @@ async function account(path, fields) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // Two-step verification is on for this account: the form asks for the code next.
+    if (data.code === 'TOTP_REQUIRED') throw Object.assign(new Error('Enter the 6-digit code from your authenticator app.'), { code: data.code });
+    if (data.code === 'TOTP_INVALID') throw Object.assign(new Error('That code isn’t right. Codes change every 30 seconds.'), { code: data.code });
     if (path === ENDPOINTS.login && (res.status === 401 || res.status === 404)) throw new Error('That email and password don’t match.');
     if (res.status === 429) throw new Error('Too many attempts — please wait a minute and try again.');
     const detail = typeof data.detail === 'string' ? data.detail : data.detail?.message || '';
@@ -69,7 +75,7 @@ async function account(path, fields) {
 }
 
 export const aakaarioAccount = {
-  signIn: (email, password) => account(ENDPOINTS.login, { email, password }),
+  signIn: (email, password, totp) => account(ENDPOINTS.login, { email, password, ...(totp ? { totp } : {}) }),
   signUp: (fullname, email, password) => account(ENDPOINTS.signup, { fullname, email, password }),
   googleUrl: () => (process.env.NEXT_PUBLIC_API_GOOGLE_AUTH ? new URL(process.env.NEXT_PUBLIC_API_GOOGLE_AUTH, API_BASE).toString() : ''),
 };

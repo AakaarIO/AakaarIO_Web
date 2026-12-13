@@ -18,8 +18,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, Eye, EyeOff, HeartPulse, Loader2, Lock, Mail, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
 import { setNext } from '@/lib/authReturn';
-import { CRM_PATH, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
-import { EMAIL_RE, POLICY, POLICY_TEXT, strength, strengthLabel, strengthTone } from '@/lib/password';
+import { CRM_PATH, JOIN_KEY, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
+import { EMAIL_RE, passwordProblem, strength, strengthLabel, strengthTone } from '@/lib/password';
 import s from './crm.module.css';
 import { useSingleFlight } from '@/lib/singleFlight';
 
@@ -28,6 +28,13 @@ const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait
 const STEP_MIN = 650; // ms per setup step, so each one can be followed
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORION_PLAN = { orion_pro: 'ORION Pro', orion_basic: 'ORION Basic' };
+const isJoining = () => {
+  try {
+    return sessionStorage.getItem(JOIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const FEATURES = [
@@ -170,6 +177,8 @@ function AccountForm({ onSignedIn }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [agree, setAgree] = useState(false);
+  const [askCode, setAskCode] = useState(false); // two-step verification is on for this account
+  const [totp, setTotp] = useState('');
   const [bad, setBad] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -179,6 +188,7 @@ function AccountForm({ onSignedIn }) {
 
   const pick = (m) => {
     setMode(m);
+    setAskCode(false);
     setBad([]);
     setError('');
     setTimeout(() => formRef.current?.querySelector('input:not([type=checkbox])')?.focus(), 30);
@@ -195,7 +205,7 @@ function AccountForm({ onSignedIn }) {
     const miss = [];
     if (creating && !name.trim()) miss.push('name');
     if (!EMAIL_RE.test(email.trim())) miss.push('email');
-    if (creating ? !POLICY.test(password) : !password) miss.push('password');
+    if (creating ? passwordProblem(password) : !password) miss.push('password');
     if (creating && (!confirm || confirm !== password)) miss.push('confirm');
     if (creating && !agree) miss.push('agree');
     if (miss.length) {
@@ -204,7 +214,7 @@ function AccountForm({ onSignedIn }) {
       setError(
         first === 'name' ? 'Enter your full name.'
           : first === 'email' ? 'Enter a valid email address.'
-            : first === 'password' ? (creating ? POLICY_TEXT : 'Enter your password.')
+            : first === 'password' ? (creating ? passwordProblem(password) : 'Enter your password.')
               : first === 'confirm' ? 'The two passwords don’t match.'
                 : 'Please accept the Terms of Service and Privacy Policy.',
       );
@@ -213,10 +223,16 @@ function AccountForm({ onSignedIn }) {
     setBusy(true);
     try {
       if (creating) await aakaarioAccount.signUp(name.trim(), email.trim(), password);
-      else await aakaarioAccount.signIn(email.trim(), password);
+      else await aakaarioAccount.signIn(email.trim(), password, askCode ? totp : undefined);
       await onSignedIn();
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'TOTP_REQUIRED') {
+        setAskCode(true);
+        setTimeout(() => formRef.current?.querySelector('#orion-totp')?.focus(), 30);
+      } else {
+        setError(err.message);
+      }
+      setTotp('');
       setBusy(false);
     }
   };
@@ -263,14 +279,16 @@ function AccountForm({ onSignedIn }) {
             <Secret id="orion-password" label="Password" value={password} onChange={edit('password', setPassword)} invalid={bad.includes('password')} autoComplete="new-password" placeholder="Create a password" />
             <Secret id="orion-confirm" label="Confirm password" value={confirm} onChange={edit('confirm', setConfirm)} invalid={bad.includes('confirm')} autoComplete="new-password" placeholder="Repeat it" />
           </div>
-          <div className={s.meter} aria-live="polite">
-            <div aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <span key={i} data-on={password && i <= n ? strengthTone(n) : undefined} />
-              ))}
+          {password && (
+            <div className={s.meter} aria-live="polite">
+              <div aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <span key={i} data-on={i <= n ? strengthTone(n) : undefined} />
+                ))}
+              </div>
+              <small>{strengthLabel(n)}</small>
             </div>
-            <small>{password ? strengthLabel(n) : POLICY_TEXT}</small>
-          </div>
+          )}
           <label className={s.terms} data-invalid={bad.includes('agree') ? 'true' : undefined}>
             <input type="checkbox" checked={agree} onChange={(e) => edit('agree', setAgree)(e.target.checked)} />
             <span>I agree to the Terms of Service and Privacy Policy.</span>
@@ -278,6 +296,11 @@ function AccountForm({ onSignedIn }) {
         </>
       ) : (
         <Secret id="orion-password" label="Password" value={password} onChange={edit('password', setPassword)} invalid={bad.includes('password')} autoComplete="current-password" placeholder="Your AakaarIO password" />
+      )}
+      {askCode && (
+        <Field id="orion-totp" label="Code from your authenticator app" Icon={ShieldCheck}>
+          <input id="orion-totp" inputMode="numeric" autoComplete="one-time-code" value={totp} onChange={(e) => edit('totp', setTotp)(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" />
+        </Field>
       )}
 
       {error && (
@@ -315,7 +338,7 @@ function AccountForm({ onSignedIn }) {
   );
 }
 
-function SignIn({ st, notice, onContinue, onSwitch, onRecheck, onSignedIn, busy }) {
+function SignIn({ st, notice, joining, onContinue, onJoin, onSwitch, onRecheck, onSignedIn, busy }) {
   const signedOut = !st;
   const first = st?.account?.name?.split(/\s+/)[0] || 'there';
   return (
@@ -325,7 +348,7 @@ function SignIn({ st, notice, onContinue, onSwitch, onRecheck, onSignedIn, busy 
         Sign in to <span>ORION</span>
       </h1>
       <p className={s.subtitle}>
-        {signedOut ? 'With your AakaarIO account — one account for building and for your customers.' : 'Use your AakaarIO account — no new password, nothing to set up.'}
+        {joining ? 'Sign in with the email address you were invited on to join your company.' : signedOut ? 'With your AakaarIO account — one account for building and for your customers.' : 'Use your AakaarIO account — no new password, nothing to set up.'}
       </p>
 
       {signedOut ? (
@@ -354,10 +377,21 @@ function SignIn({ st, notice, onContinue, onSwitch, onRecheck, onSignedIn, busy 
               Continue as {first} <ArrowRight size={16} aria-hidden="true" />
             </button>
           )}
-          {!st.entitled && (
-            <Link href="/pricing" className={s.primary}>
-              See plans with ORION <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+          {!st.entitled && joining && (
+            <button type="button" className={s.primary} onClick={onJoin} disabled={busy}>
+              {busy && <Loader2 size={16} className={s.spin} aria-hidden="true" />}
+              Join as {first} <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          )}
+          {!st.entitled && !joining && (
+            <>
+              <Link href="/pricing" className={s.primary}>
+                See plans with ORION <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <button type="button" className={s.link} onClick={onJoin} disabled={busy}>
+                <Users size={14} aria-hidden="true" /> My company already uses ORION
+              </button>
+            </>
           )}
           {st.entitled && !(st.configured && st.online) && (
             <button type="button" className={s.primary} onClick={onRecheck} disabled={busy}>
@@ -482,8 +516,47 @@ export default function OrionLauncher() {
     setWarp(true);
   }, []);
 
+  // Came from an ORION invitation. Remembered for this tab, because Google
+  // sign-in leaves the page and comes back without the query string.
+  const [joining, setJoining] = useState(false);
+  useIsoLayoutEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get('join') === '1') sessionStorage.setItem(JOIN_KEY, '1');
+      if (sessionStorage.getItem(JOIN_KEY) === '1') setJoining(true);
+    } catch {
+      /* storage blocked */
+    }
+  }, []);
+
+  // Into ORION as a member of someone's company: ORION checks the invitation
+  // or the existing membership, so no plan is needed here.
+  const join = async () => {
+    setBusy(true);
+    try {
+      const { redirect } = await orionApi.signIn({ member: true });
+      try {
+        sessionStorage.removeItem(JOIN_KEY);
+      } catch {
+        /* storage blocked */
+      }
+      window.location.assign(redirect);
+    } catch (e) {
+      setBusy(false);
+      if (e.status === 401) {
+        setSt(null);
+        return;
+      }
+      setNotice(
+        <div className={s.notice} data-tone="warn">
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{e.message}</span>
+        </div>,
+      );
+    }
+  };
+
   const noticeFor = (data) =>
-    !data.entitled ? (
+    isJoining() && !data.entitled ? null : !data.entitled ? (
       <div className={s.notice} data-tone="warn">
         <AlertCircle size={15} aria-hidden="true" />
         <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Max, Enterprise and Ecosystem — Max can be bought on the pricing page.</span>
@@ -570,6 +643,7 @@ export default function OrionLauncher() {
     setSt(data);
     setNotice(noticeFor(data));
     if (data.available) setup(data);
+    else if (isJoining()) join();
   };
 
   const setup = async (from = st) => {
@@ -658,7 +732,7 @@ export default function OrionLauncher() {
           </section>
 
           {phase === 'signin' ? (
-            <SignIn st={st} notice={notice} onContinue={() => setup()} onSwitch={switchAccount} onRecheck={recheck} onSignedIn={signedIn} busy={busy} />
+            <SignIn st={st} notice={notice} joining={joining} onContinue={() => setup()} onJoin={join} onSwitch={switchAccount} onRecheck={recheck} onSignedIn={signedIn} busy={busy} />
           ) : (
             <Setup steps={steps} failed={failed} onRetry={() => setup()} onBack={() => boot({ splash: false })} />
           )}

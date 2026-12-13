@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from apps.crm_api.routers import (
+    access,
     analytics,
     auth,
     automation_store,
@@ -16,11 +17,15 @@ from apps.crm_api.routers import (
     companies,
     contacts,
     deals,
+    github,
     leads,
+    performance,
     pipeline_stages,
+    sessions,
     syncup,
     tasks,
     teams,
+    vault,
 )
 from shared.api import create_app
 
@@ -40,6 +45,11 @@ app: FastAPI = create_app(
         calendar.router,
         teams.router,
         syncup.router,
+        access.router,
+        sessions.router,
+        performance.router,
+        vault.router,
+        github.router,
     ],
     service="crm-api",
     port=8000,

@@ -46,6 +46,19 @@ def handoff_token(*, uid: str, email: str, name: str, plan: str, is_admin: bool 
     return jwt.encode(claims, ORION_SSO_PRIVATE_KEY, algorithm="EdDSA")
 
 
+STEP_UP_AUDIENCE = "orion-step-up"
+
+
+def step_up_token(uid: str) -> str:
+    """Says "this person just entered a correct 2FA code", for ORION's vault.
+    A different audience from the sign-in token: neither works as the other."""
+    if not ORION_SSO_PRIVATE_KEY:
+        raise SSONotConfigured("ORION_SSO_PRIVATE_KEY is not set")
+    now = datetime.now(timezone.utc)
+    claims = {"iss": ISSUER, "aud": STEP_UP_AUDIENCE, "sub": uid, "iat": now, "exp": now + TTL, "jti": secrets.token_urlsafe(16)}
+    return jwt.encode(claims, ORION_SSO_PRIVATE_KEY, algorithm="EdDSA")
+
+
 def generate_keypair() -> tuple[str, str]:
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey

@@ -2,7 +2,9 @@
 
 import { useAppStore } from "@/store/app-store";
 import { useAuthStore } from "@/store/auth-store";
-import { planName, usePlan } from "@/features/crm/api";
+import { switchWorkspace, useMe, useWorkspaces } from "@/features/access/api";
+import { friendlyError } from "@/shared/lib/friendly-error";
+import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { aakaarioUrl } from "@/shared/lib/aakaario";
@@ -11,11 +13,12 @@ import { ArrowLeft, Bell, CalendarDays, ChevronDown, Menu, Search } from "lucide
 export function Header() {
   const email = useAuthStore((state) => state.user?.email ?? "");
   const local = email.split("@")[0] ?? "";
-  const displayName = local
+  const me = useMe().data;
+  const displayName = me?.full_name || (local
     ? local.split(/[._-]/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join(" ")
-    : "Account";
+    : "Account");
   const initials = displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
-  const planLabel = planName(usePlan().data?.plan);
+  const workspaces = useWorkspaces().data ?? [];
   const router = useRouter();
   const { setCommandPaletteOpen, setNotificationPanelOpen, toggleSidebar } =
     useAppStore();
@@ -53,6 +56,18 @@ export function Header() {
         </kbd>
       </button>
 
+      {/* Only for people who belong to more than one company. */}
+      {workspaces.length > 1 ? (
+        <select
+          aria-label="Workspace"
+          value={workspaces.find((w) => w.current)?.id}
+          onChange={(event) => switchWorkspace(event.target.value).catch((error: unknown) => toast.error(friendlyError(error)))}
+          className="orion-glass-control pointer-events-auto h-11 w-40 shrink-0 truncate rounded-xl px-3 text-xs text-foreground max-md:hidden"
+        >
+          {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name} · {w.level_name}</option>)}
+        </select>
+      ) : null}
+
       <div className="orion-floating-actions pointer-events-auto ml-auto flex shrink-0 items-center gap-2 px-1.5 py-0.5">
         <button
           type="button"
@@ -89,7 +104,7 @@ export function Header() {
               {displayName}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {planLabel ?? "Workspace admin"}
+              {me?.level_name ?? "\u00a0"}
             </span>
           </span>
           <ChevronDown className="hidden h-4 w-4 text-muted-foreground md:block" />

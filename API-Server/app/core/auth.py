@@ -26,7 +26,7 @@ def get_2FA_uri(user: User) -> str|None:
     if user is not None:
         uri = TOTP(str(user.twoFA_secret)).provisioning_uri(
             name=user.email,
-            issuer_name="IntelAICanvas"
+            issuer_name="AakaarIO"
         )
         return uri
 

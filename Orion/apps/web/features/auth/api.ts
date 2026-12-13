@@ -83,11 +83,11 @@ interface SSOExchange extends TokenPair {
 }
 
 /** Second half of the AakaarIO hand-off: one-time token -> Orion session. */
-export async function exchangeAakaarioToken(token: string) {
+export async function exchangeAakaarioToken(token: string, invite: string | null = null) {
   const tokens = await crmApi<SSOExchange>("/api/v1/auth/sso/aakaario", {
     method: "POST",
     anonymous: true,
-    body: { token },
+    body: { token, invite },
   });
   const me = await crmApi<PrincipalRead>("/api/v1/auth/me", {
     anonymous: true,

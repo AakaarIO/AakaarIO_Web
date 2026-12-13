@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shared.auth_rbac.levels import OWNER
 from shared.auth_rbac.permissions import sync_catalog
 from shared.auth_rbac.repository import PermissionRepository, RoleRepository, UserRepository
 from shared.auth_rbac.service import AuthService
@@ -97,6 +98,10 @@ async def bootstrap(
         await roles.assign_to_user(user_id=user.id, role_id=role.id)
     elif ADMIN_ROLE not in await _role_names_for(session, roles, user.id):
         await roles.assign_to_user(user_id=user.id, role_id=role.id)
+
+    if created_user or user.level < OWNER:
+        user.level = OWNER  # the operator's admin runs the workspace
+        await session.flush()
 
     return BootstrapResult(
         workspace_id=workspace.id,

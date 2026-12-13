@@ -1,7 +1,7 @@
 """Settings — the workspace, its plan, members and roles, security, audit.
 
     GET  /api/v1/workspace                               workspace, plan, entitlements          workspace:read
-    PATCH /api/v1/workspace                              rename                                 workspace:admin
+    PATCH /api/v1/workspace                              rename                                 workspace:admin, Owner
     GET  /api/v1/workspace/members                       members with their roles               workspace:read
     GET  /api/v1/workspace/roles                         roles with their permissions           workspace:read
     PUT  /api/v1/workspace/members/{user_id}/roles       set a member's roles                   workspace:admin
@@ -10,8 +10,9 @@
 
 Everything is workspace-scoped and server-authorised; the response is the
 state actually stored after the change. The plan and entitlements come from
-AakaarIO and are read-only here. Role changes refuse to leave the workspace
-without an administrator.
+AakaarIO and are read-only here. Administrator access follows a person's level
+(shared/auth_rbac/levels.py) and is changed in the access panel; here you can
+only add or remove other roles, for people below your own level.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.audit.service import AuditService
+from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import get_current_principal, require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.models.audit import AuditLog
@@ -69,6 +71,8 @@ async def get_workspace(db: Db, principal: Read) -> dict[str, Any]:
 
 @router.patch("")
 async def rename_workspace(payload: WorkspacePatch, db: Db, principal: Admin) -> dict[str, Any]:
+    if principal.level < levels.OWNER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an Owner can rename the workspace")
     w = await db.get(Workspace, principal.workspace_id, with_for_update=True)
     if w is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found")
@@ -112,13 +116,6 @@ async def list_members(db: Db, principal: Read) -> list[dict[str, Any]]:
             for u in users]
 
 
-async def _admins(db: AsyncSession, ws: uuid.UUID, roles: dict[uuid.UUID, dict[str, Any]]) -> set[uuid.UUID]:
-    admin_roles = [rid for rid, r in roles.items() if r["is_admin"]]
-    rows = (await db.execute(select(UserRole.user_id).join(User, User.id == UserRole.user_id)
-                             .where(UserRole.role_id.in_(admin_roles or [uuid.uuid4()]), User.workspace_id == ws, User.is_active.is_(True)))).scalars()
-    return set(rows)
-
-
 @router.put("/members/{user_id}/roles")
 async def set_roles(user_id: uuid.UUID, payload: RolesIn, db: Db, principal: Admin) -> dict[str, Any]:
     ws = principal.workspace_id
@@ -130,12 +127,10 @@ async def set_roles(user_id: uuid.UUID, payload: RolesIn, db: Db, principal: Adm
     unknown = wanted - set(roles)
     if unknown:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Role not found")  # includes another workspace's roles
-    # serialise role changes per workspace so two admins can't demote each other at once
-    await db.execute(select(Workspace.id).where(Workspace.id == ws).with_for_update())
-    admins = await _admins(db, ws, roles)
-    stays_admin = any(roles[r]["is_admin"] for r in wanted)
-    if user.id in admins and not stays_admin and len(admins) <= 1:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This is the only administrator — give someone else an admin role first")
+    if user.id != principal.user_id and not levels.can_manage(principal, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only change people below your own level")
+    if any(roles[r]["is_admin"] for r in wanted) != (user.level >= levels.ADMIN):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Administrator access follows a person's level. Change it in the Admin panel, under People & Access")
     current = set((await db.execute(select(UserRole.role_id).where(UserRole.user_id == user.id, UserRole.role_id.in_(list(roles))))).scalars())
     await db.execute(delete(UserRole).where(UserRole.user_id == user.id, UserRole.role_id.in_(list(current - wanted) or [uuid.uuid4()])))
     for rid in wanted - current:

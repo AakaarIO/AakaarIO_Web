@@ -1,0 +1,382 @@
+"""GitHub: connect, choose repositories, send tasks, hear back.
+
+GET    /api/v1/github                        connection and settings      Admin+
+GET    /api/v1/github/authorize              GitHub sign-in link          Admin+
+POST   /api/v1/github/callback               finish signing in            Admin+
+POST   /api/v1/github/connect                pick one of several accounts Admin+
+PUT    /api/v1/github/repositories           which ones, and their boards Admin+
+DELETE /api/v1/github                        disconnect                   Admin+
+GET    /api/v1/github/targets                where I can report a bug     tasks:write
+POST   /api/v1/github/tasks/{id}             make an issue for a task     may edit it
+POST   /api/v1/github/tasks/{id}/refresh     ask GitHub / try again       may see it
+POST   /api/v1/github/webhook                from GitHub, signed
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import uuid
+from typing import Annotated, Any
+
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    status,
+)
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.crm_api.models.github import GithubConnection, GithubLink
+from apps.crm_api.routers.tasks import to_read
+from apps.crm_api.schemas.task import TaskRead
+from apps.crm_api.services import github_sync
+from apps.crm_api.services.task import TaskService
+from apps.crm_api.services.work import reach_of
+from shared.audit.service import AuditService
+from shared.auth_rbac import levels
+from shared.auth_rbac.dependencies import require_permission
+from shared.auth_rbac.rate_limit import shared_limiter
+from shared.auth_rbac.service import Principal
+from shared.config.settings import get_settings
+from shared.db.session import get_session
+from shared.integrations import github
+from shared.integrations.connected_account import STATE_TTL, StateError, make_state, read_state
+
+router = APIRouter(prefix="/api/v1/github", tags=["github"])
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
+AdminUp = Annotated[Principal, Depends(levels.require_level(levels.ADMIN))]
+TaskRead_ = Annotated[Principal, Depends(require_permission("tasks", "read"))]
+TaskWrite = Annotated[Principal, Depends(require_permission("tasks", "write"))]
+MAX_WEBHOOK = 5 * 1024 * 1024
+
+
+class CallbackIn(BaseModel):
+    code: str = Field(min_length=1, max_length=500)
+    state: str = Field(min_length=10, max_length=2000)
+    redirect_uri: str = Field(max_length=500)
+
+
+class ConnectIn(BaseModel):
+    choice: str = Field(min_length=10, max_length=200_000)
+
+
+class RepoIn(BaseModel):
+    id: int
+    board: int | None = Field(default=None, ge=1)
+
+
+class RepositoriesIn(BaseModel):
+    repositories: list[RepoIn] = Field(max_length=50)
+
+
+class LinkIn(BaseModel):
+    repo_id: int
+
+
+def _bad(exc: Exception) -> HTTPException:
+    if isinstance(exc, github.NotConfiguredError):
+        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    return HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+
+
+# ── settings ──────────────────────────────────────────────────────────────
+async def _settings(db: AsyncSession, p: Principal) -> dict[str, Any]:
+    out: dict[str, Any] = {"configured": github.configured(), "connected": False}
+    if not out["configured"]:
+        return out
+    out["install_url"] = github.install_url()
+    conn = await github_sync.connection_of(db, p.workspace_id)
+    if conn is None:
+        return out
+    out |= {
+        "connected": True,
+        "account": conn.account,
+        "account_type": conn.account_type,
+        "repositories": conn.available,
+        "chosen": conn.chosen,
+        "boards": [],
+        "boards_error": None,
+    }
+    try:
+        out["boards"] = await github.boards(conn.installation_id, conn.account, conn.account_type)
+    except (github.GithubError, github.NotConfiguredError) as exc:
+        out["boards_error"] = (
+            "GitHub doesn't let apps use boards on a personal account. Issues still work; "
+            "move the repository to an organization to use a board"
+            if conn.account_type != "Organization" and getattr(exc, "status", 0) in (403, 404)
+            else str(exc)
+        )
+    return out
+
+
+@router.get("")
+async def get_settings_(db: Db, p: AdminUp) -> dict[str, Any]:
+    return await _settings(db, p)
+
+
+@router.get("/authorize")
+async def authorize(
+    p: AdminUp, redirect_uri: Annotated[str, Query(max_length=500)]
+) -> dict[str, str]:
+    try:
+        state = make_state("github", p.workspace_id, p.user_id, redirect_uri)
+        return {"url": github.authorize_url(state, redirect_uri)}
+    except github.NotConfiguredError as exc:
+        raise _bad(exc) from exc
+
+
+async def _connect(db: AsyncSession, p: Principal, found: dict[str, Any]) -> None:
+    conn = (
+        await db.execute(
+            select(GithubConnection)
+            .where(GithubConnection.workspace_id == p.workspace_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if conn is None:
+        conn = GithubConnection(workspace_id=p.workspace_id, created_by=p.user_id)
+        db.add(conn)
+    same = conn.installation_id == found["id"]
+    ids = {r["id"] for r in found["repositories"]}
+    conn.installation_id, conn.account = found["id"], found["account"]
+    conn.account_type, conn.available = found["account_type"], found["repositories"]
+    conn.chosen = [c for c in (conn.chosen or []) if c["id"] in ids] if same else []
+    conn.status = "connected"
+    await db.flush()
+    await AuditService(db, p.workspace_id).record(
+        action="github.connected",
+        entity_type="github",
+        entity_id=conn.id,
+        actor_id=p.user_id,
+        after={"account": conn.account, "repositories": len(ids)},
+    )
+
+
+@router.post("/callback")
+async def callback(payload: CallbackIn, db: Db, p: AdminUp) -> dict[str, Any]:
+    """Back from GitHub. Connects when there's one account to choose from."""
+    try:
+        nonce = read_state("github", payload.state, p.workspace_id, p.user_id, payload.redirect_uri)
+        if not await shared_limiter().once(f"github-oauth:{nonce}", ttl_seconds=STATE_TTL + 60):
+            raise StateError("This connection link was already used. Start again")
+        token = await github.exchange_code(payload.code, payload.redirect_uri)
+        found = [
+            {**i, "repositories": await github.my_repositories(token, i["id"])}
+            for i in (await github.my_installations(token))[:10]
+        ]
+    except (StateError, github.GithubError, github.NotConfiguredError) as exc:
+        raise _bad(exc) from exc
+    if len(found) == 1:
+        await _connect(db, p, found[0])
+        return {"connected": True, "choices": []}
+    # None yet: the app still has to be installed. Several: the person picks one.
+    # Each choice is signed, so only what GitHub just told us can come back.
+    return {
+        "connected": False,
+        "choices": [
+            {
+                "account": i["account"],
+                "repositories": len(i["repositories"]),
+                "choice": f"{json.dumps(i)}\n{make_state(_purpose(i), p.workspace_id, p.user_id, '')}",
+            }
+            for i in found
+        ],
+    }
+
+
+def _purpose(found: dict[str, Any]) -> str:
+    return "github-choice:" + hashlib.sha256(json.dumps(found).encode()).hexdigest()
+
+
+@router.post("/connect")
+async def connect(payload: ConnectIn, db: Db, p: AdminUp) -> dict[str, Any]:
+    try:
+        data, _, proof = payload.choice.rpartition("\n")
+        found = json.loads(data)
+        read_state(_purpose(found), proof, p.workspace_id, p.user_id, "")
+    except (ValueError, StateError) as exc:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "That choice expired. Connect GitHub again"
+        ) from exc
+    await _connect(db, p, found)
+    return await _settings(db, p)
+
+
+@router.put("/repositories")
+async def choose(payload: RepositoriesIn, db: Db, p: AdminUp) -> dict[str, Any]:
+    conn = await github_sync.connection_of(db, p.workspace_id)
+    if conn is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Connect GitHub first")
+    known = {r["id"] for r in conn.available}
+    if any(r.id not in known for r in payload.repositories):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "That repository isn't available to ORION"
+        )
+    titles: dict[int, str] = {}
+    if any(r.board for r in payload.repositories):
+        try:
+            rows = await github.boards(conn.installation_id, conn.account, conn.account_type)
+        except (github.GithubError, github.NotConfiguredError) as exc:
+            raise _bad(exc) from exc
+        titles = {b["number"]: b["title"] for b in rows}
+    if any(r.board and r.board not in titles for r in payload.repositories):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That board isn't there any more")
+    seen = {r.id: r for r in payload.repositories}
+    conn.chosen = [
+        {"id": r.id, "board": r.board, "board_title": titles.get(r.board or 0)}
+        for r in seen.values()
+    ]
+    await db.flush()
+    names = {r["id"]: r["name"] for r in conn.available}
+    await AuditService(db, p.workspace_id).record(
+        action="github.repositories_chosen",
+        entity_type="github",
+        entity_id=conn.id,
+        actor_id=p.user_id,
+        after={"repositories": [names[i] for i in seen]},
+    )
+    return await _settings(db, p)
+
+
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect(db: Db, p: AdminUp) -> None:
+    """Existing issues stay on GitHub, and their links stay on the tasks."""
+    conn = await github_sync.connection_of(db, p.workspace_id)
+    if conn is None:
+        return
+    await AuditService(db, p.workspace_id).record(
+        action="github.disconnected",
+        entity_type="github",
+        entity_id=conn.id,
+        actor_id=p.user_id,
+        before={"account": conn.account},
+    )
+    await db.delete(conn)
+    await db.flush()
+
+
+# ── tasks ─────────────────────────────────────────────────────────────────
+@router.get("/targets")
+async def targets(db: Db, p: TaskWrite) -> list[dict[str, Any]]:
+    conn = await github_sync.connection_of(db, p.workspace_id)
+    rows = [github_sync.chosen_repo(conn, c["id"]) for c in conn.chosen] if conn else []
+    return [
+        {"id": r["id"], "name": r["name"], "private": r["private"], "board": r["board_title"]}
+        for r in rows
+        if r
+    ]
+
+
+@router.post("/tasks/{task_id}", response_model=TaskRead)
+async def make_issue(
+    task_id: uuid.UUID, payload: LinkIn, db: Db, p: TaskWrite, background: BackgroundTasks
+) -> TaskRead:
+    reach = await reach_of(db, p)
+    task = await TaskService(db, reach).get(task_id, lock=True)
+    if task is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    if not reach.may_edit(task):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't send this task to GitHub")
+    existing = await db.execute(select(GithubLink.id).where(GithubLink.task_id == task.id))
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This task already has a GitHub issue")
+    link = await github_sync.link_task(db, task, payload.repo_id, p.user_id)
+    if link is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "That repository isn't open for reporting"
+        )
+    background.add_task(github_sync.send_soon, link.id)
+    return (await to_read(db, reach, [task]))[0]
+
+
+@router.post("/tasks/{task_id}/refresh", response_model=TaskRead)
+async def refresh(task_id: uuid.UUID, db: Db, p: TaskRead_) -> TaskRead:
+    """Send what's waiting, or ask GitHub where the issue stands."""
+    reach = await reach_of(db, p)
+    task = await TaskService(db, reach).get(task_id)
+    link = None
+    if task is not None:
+        found = await db.execute(select(GithubLink).where(GithubLink.task_id == task.id))
+        link = found.scalar_one_or_none()
+    if task is None or link is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    if not await shared_limiter().hit(f"github-refresh:{p.user_id}", limit=20):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many checks. Wait a minute")
+    if link.status == "synced":
+        try:
+            await github_sync.check(db, link)
+        except (github.GithubError, github.NotConfiguredError) as exc:
+            raise _bad(exc) from exc
+    else:
+        link.status = "pending"
+        await db.flush()
+        claimed = await github_sync.claim(db, link.id, now_please=True)
+        if claimed is not None:  # otherwise it's being sent this very moment
+            await github_sync.send(db, claimed)
+    await db.refresh(task)
+    return (await to_read(db, reach, [task]))[0]
+
+
+# ── webhook ───────────────────────────────────────────────────────────────
+@router.post("/webhook", status_code=status.HTTP_204_NO_CONTENT)
+async def webhook(
+    request: Request,
+    db: Db,
+    x_hub_signature_256: Annotated[str, Header()] = "",
+    x_github_event: Annotated[str, Header()] = "",
+) -> None:
+    secret = get_settings().github_webhook_secret.get_secret_value()
+    if not secret:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_WEBHOOK:
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Too large")
+    expected = "sha256=" + hmac.new(secret.encode(), bytes(body), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, x_hub_signature_256):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Bad signature")
+    try:
+        data = json.loads(bytes(body))
+        installation = int(data["installation"]["id"])
+    except (ValueError, KeyError, TypeError):
+        return  # a ping, or something we didn't ask for
+    action = data.get("action")
+    if x_github_event == "installation" and action in ("deleted", "suspend"):
+        await db.execute(
+            update(GithubConnection)
+            .where(GithubConnection.installation_id == installation)
+            .values(status="removed")
+        )
+        return
+    if x_github_event != "issues" or action not in ("closed", "reopened"):
+        return
+    links = await db.execute(
+        select(GithubLink.id)
+        .join(
+            GithubConnection,
+            # The signature proves GitHub sent it; this proves it's about this workspace.
+            (GithubConnection.workspace_id == GithubLink.workspace_id)
+            & (GithubConnection.installation_id == installation)
+            & (GithubConnection.status == "connected"),
+        )
+        .where(
+            GithubLink.repo_id == int(data["repository"]["id"]),
+            GithubLink.issue_number == int(data["issue"]["number"]),
+        )
+    )
+    got = github.issue(data["issue"])
+    who = str((data.get("sender") or {}).get("login") or "")[:100] or None
+    for link_id in list(links.scalars()):
+        await github_sync.heard(db, link_id, state=got["state"], at=got["at"], by=who)
+
+
+__all__ = ["router"]

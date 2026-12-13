@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { getInitials } from "@/shared/lib/utils";
 import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
+import { useCan } from "@/features/access/api";
 import { PeoplePicker } from "./people-picker";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
@@ -131,6 +132,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
 
 export function TeamWorkspace() {
   const confirm = useConfirm();
+  const canCreate = useCan()("teams:write");
   const teamsQuery = useTeams();
   const peopleQuery = usePeople();
   const { remove } = useTeamMutations();
@@ -166,9 +168,11 @@ export function TeamWorkspace() {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">Team</h1>
           <p className="mt-0.5 text-xs text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
         </div>
-        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold">
-          <Plus className="h-3.5 w-3.5" /> New team
-        </button>
+        {canCreate ? (
+          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold">
+            <Plus className="h-3.5 w-3.5" /> New team
+          </button>
+        ) : null}
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -197,8 +201,8 @@ export function TeamWorkspace() {
           <EmptyState icon={UsersRound} title="No team matches your search" description="Try another name, or clear the search."
             action={{ label: "Clear search", icon: X, onClick: () => setQuery("") }} />
         ) : (
-          <EmptyState icon={UsersRound} title="No teams yet" description="Create your first team to group people and give it a lead."
-            action={{ label: "Create team", onClick: () => setEditing(null) }} />
+          <EmptyState icon={UsersRound} title="No teams yet" description={canCreate ? "Create your first team to group people and give it a lead." : "An Admin can create teams."}
+            action={canCreate ? { label: "Create team", onClick: () => setEditing(null) } : undefined} />
         )
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

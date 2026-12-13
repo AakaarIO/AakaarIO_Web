@@ -265,6 +265,16 @@ def init2FA(request: Request, uid: str, session: SessionDep, current: CurrentUse
     if user is None:
         return JSONResponse(status_code=404, content={"statusText": "User not found"})
 
+    # Once 2FA is on, the secret is never shown again: a stolen session could
+    # otherwise read it here and pass every later 2FA check.
+    if user.twofa_confirmed:
+        return JSONResponse(status_code=409, content={"code": "TWOFA_ON", "statusText": "Two-step verification is already on"})
+    # A fresh secret each time, so a code scanned earlier by someone else is useless.
+    user.twoFA_secret = random_base32()
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+
     twoFA_qr_uri = get_2FA_uri(user)
     stats, qr_code = get_qrcode(data=twoFA_qr_uri)
 
@@ -279,7 +289,7 @@ async def verify2FA(request: Request, uid: str, session: SessionDep, current: Cu
     require_self(current, uid)
 
     req_data = await request.json()
-    code = req_data.get("code")
+    code = str(req_data.get("code") or "").replace(" ", "")
 
     if verify2FAcode(uid, code, session):
         # The authenticator works: from now on a password sign-in needs a code (F8).

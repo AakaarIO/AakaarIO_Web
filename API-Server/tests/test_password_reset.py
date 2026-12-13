@@ -142,7 +142,7 @@ class TestForgotPassword:
         w.signup()
         w.forgot("Ann.Lee@Example.com")
         token = w.verify("Ann.Lee@Example.com", w.code()).json()["reset_token"]
-        for weak in ("short1!", "alllowercase1!", "NoNumbers!!", "NoSymbols123", "Spaces Not1!"):
+        for weak in ("short1!", " " * 12):
             r = w.reset(token, weak)
             assert r.status_code == 422 and r.json()["code"] == "WEAK_PASSWORD", weak
         assert w.reset(token, "Original1!").json()["code"] == "SAME_PASSWORD"
@@ -199,6 +199,7 @@ class TestChangePassword:
         assert w.login("Ann.Lee@Example.com", GOOD) == 200 and w.login("Ann.Lee@Example.com", "Original1!") == 401
 
 
-def test_policy_matches_the_signup_form():
-    assert pr.POLICY.match("Original1!") and not pr.POLICY.match("original1!")
+def test_only_length_is_required():
+    for fine in ("Original1!", "original", "12345678", "four plain words here"):
+        pr.check_policy(fine)
     assert datetime.now() < datetime.now() + pr.CODE_TTL

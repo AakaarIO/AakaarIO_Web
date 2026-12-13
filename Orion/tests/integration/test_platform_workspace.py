@@ -45,6 +45,7 @@ async def _role(session: AsyncSession, ws: Workspace, user: User, name: str, onl
 
 @pytest.fixture
 async def admin(session, workspace, user) -> str:
+    user.level = 5  # Owner
     return await _role(session, workspace, user, "admin")
 
 
@@ -57,6 +58,7 @@ async def viewer(session, workspace, user_password) -> str:
 @pytest.fixture
 async def outsider(session, other_workspace, user_password) -> str:
     u = await AuthService(session, other_workspace.id).register_user(email="eve@globex.example.com", full_name="Eve", password=user_password)
+    u.level = 5
     return await _role(session, other_workspace, u, "admin")
 
 
@@ -262,7 +264,7 @@ async def test_settings_rename_roles_audit_and_sign_out(belt_client: AsyncClient
     members = (await belt_client.get("/api/v1/workspace/members", headers=H(admin))).json()
     me = next(m for m in members if m["is_you"])
     vic = next(m for m in members if m["email"] == "vic@acme.example.com")
-    # the only admin can't demote themselves
+    # an administrator can't drop their own admin role here
     r = await belt_client.put(f"/api/v1/workspace/members/{me['id']}/roles", headers=H(admin), json={"role_ids": [viewer_role["id"]]})
     assert r.status_code == 409
     # another workspace's role id is not usable here
@@ -270,12 +272,14 @@ async def test_settings_rename_roles_audit_and_sign_out(belt_client: AsyncClient
     r = await belt_client.put(f"/api/v1/workspace/members/{vic['id']}/roles", headers=H(admin), json={"role_ids": [other_roles[0]["id"]]})
     assert r.status_code == 404
     assert (await belt_client.put(f"/api/v1/workspace/members/{vic['id']}/roles", headers=H(outsider), json={"role_ids": []})).status_code == 404
+    # admin access follows the person's level (test_access_levels.py), so it can't be handed out here
     r = await belt_client.put(f"/api/v1/workspace/members/{vic['id']}/roles", headers=H(admin), json={"role_ids": [admin_role["id"], viewer_role["id"]]})
-    assert r.status_code == 200 and {x["name"] for x in r.json()["roles"]} == {"admin", "viewer"}
-    # with a second admin, the first may step down
-    assert (await belt_client.put(f"/api/v1/workspace/members/{me['id']}/roles", headers=H(admin), json={"role_ids": [viewer_role["id"]]})).status_code == 200
+    assert r.status_code == 409
+    assert (await belt_client.put(f"/api/v1/workspace/members/{vic['id']}/roles", headers=H(admin), json={"role_ids": []})).json()["roles"] == []
+    r = await belt_client.put(f"/api/v1/workspace/members/{vic['id']}/roles", headers=H(admin), json={"role_ids": [viewer_role["id"]]})
+    assert r.status_code == 200 and {x["name"] for x in r.json()["roles"]} == {"viewer"}
 
-    audit = (await belt_client.get("/api/v1/workspace/audit?limit=20&action=member", headers=H(viewer))).json()  # vic is the admin now
+    audit = (await belt_client.get("/api/v1/workspace/audit?limit=20&action=member", headers=H(admin))).json()
     assert audit["total"] >= 2 and all(i["action"].startswith("member") for i in audit["items"])
 
     out = await belt_client.post("/api/v1/workspace/me/sign-out-everywhere", headers=H(viewer))

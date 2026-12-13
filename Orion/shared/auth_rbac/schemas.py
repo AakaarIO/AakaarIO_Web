@@ -63,6 +63,12 @@ class PrincipalRead(BaseModel):
     # Display name (from AakaarIO for SSO users); empty when unknown.
     full_name: str = ""
     permissions: list[str]
+    # Access level: 5 Owner, 4 Admin, 3 Manager, 2 Team Lead, 1 Employee.
+    level: int = 1
+    level_name: str = "Employee"
+    workspace_name: str = ""
+    # Whether the Secure Vault exists for this person (it stays hidden otherwise).
+    vault: bool = False
     # ORION plan of this workspace (None for operator workspaces).
     plan: str | None = None
     plan_expires_at: datetime | None = None

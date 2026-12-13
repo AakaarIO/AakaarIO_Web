@@ -38,10 +38,11 @@ CODE_TTL = timedelta(minutes=10)
 TOKEN_TTL = timedelta(minutes=15)
 RESEND_AFTER = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
-# Same rule as the sign-up form (app/signup/page.js) — now also enforced here.
-# Any symbol counts (@ # $ ! - _ . …): a fixed short list rejected strong passwords.
-POLICY = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,128}\Z")
-POLICY_TEXT = "Use at least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _), and no spaces."
+# Length is the only rule; the forms show how strong a password is but don't demand
+# a mix of characters. Sign-up, reset and change share this (UI-Server/lib/password.js).
+MIN_LENGTH, MAX_LENGTH = 8, 128
+POLICY_TEXT = f"Use at least {MIN_LENGTH} characters."
+TOO_LONG_TEXT = f"Use at most {MAX_LENGTH} characters."
 GENERIC = "If an account exists for that email, we've sent a 6-digit code. It expires in 10 minutes."
 
 
@@ -70,7 +71,10 @@ def _find_user(session: Session, email: str) -> User | None:
 
 
 def check_policy(password: str) -> None:
-    if not POLICY.match(password or ""):
+    password = password or ""
+    if len(password) > MAX_LENGTH:
+        raise PasswordError("WEAK_PASSWORD", TOO_LONG_TEXT, 422)
+    if len(password.strip()) < MIN_LENGTH:  # eight spaces are not a password
         raise PasswordError("WEAK_PASSWORD", POLICY_TEXT, 422)
 
 

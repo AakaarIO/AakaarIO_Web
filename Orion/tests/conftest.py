@@ -266,6 +266,7 @@ async def crm_user(session: AsyncSession, workspace: Workspace, user: User) -> U
         "tasks",
         "pipeline_stages",
     )
+    user.level = 5  # approves their own work
     role = await roles.create(name="crm-user", description="Full CRM access")
     for code in codes:
         resource, _, action = code.partition(":")

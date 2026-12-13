@@ -8,7 +8,9 @@ user. Orion verifies it with the PUBLIC key only, then finds or provisions:
   sales pipeline, and
 * the user (same email as their AakaarIO account, no Orion password),
 
-and returns an ordinary Orion token pair. The same AakaarIO account always
+and returns an ordinary Orion token pair. People invited into someone else's
+workspace need no ORION plan of their own: an invitation link, or an existing
+membership, signs them into the company's workspace under its plan. The same AakaarIO account always
 lands in the same workspace; provisioning is idempotent and race-safe.
 """
 
@@ -25,6 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.audit.service import AuditService
+from shared.auth_rbac import invites, levels
 from shared.auth_rbac.permissions import sync_catalog
 from shared.auth_rbac.plans import PlanLimitError, apply_claims, enforce_seat, is_expired
 from shared.auth_rbac.rate_limit import shared_limiter
@@ -59,6 +62,10 @@ class NotEntitledError(SSOError):
     """Valid token, but the AakaarIO plan does not include the CRM."""
 
 
+class InvitationError(SSOError):
+    """The invitation can't be accepted; the message says why and is user-safe."""
+
+
 @dataclass(frozen=True, slots=True)
 class SSOResult:
     user: User
@@ -84,9 +91,12 @@ def _verify(token: str) -> dict:
         )
     except jwt.PyJWTError as exc:
         raise SSOError("invalid sign-in link") from exc
-    if not claims.get("admin") and claims.get("plan") not in settings.aakaario_crm_plans:
-        raise NotEntitledError("The CRM is part of the Premium plan")
     return claims
+
+
+def _entitled(claims: dict) -> bool:
+    """Does this account's own AakaarIO plan include ORION?"""
+    return bool(claims.get("admin")) or claims.get("plan") in get_settings().aakaario_crm_plans
 
 
 async def _seed_workspace(session: AsyncSession, workspace: Workspace) -> uuid.UUID:
@@ -171,7 +181,23 @@ async def _workspace_for(
         return found, False, None
 
 
-async def exchange(session: AsyncSession, token: str) -> SSOResult:
+async def _signed_in(session: AsyncSession, user: User, workspace: Workspace) -> SSOResult:
+    """A member's session in a workspace that is not their own account's."""
+    if is_expired(workspace):
+        raise NotEntitledError("Your company's ORION plan has ended; ask its Owner to renew it")
+    await AuditService(session, workspace.id).record(
+        action="user.sso_signed_in",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        after={"provider": "aakaario", "member": True},
+    )
+    return SSOResult(
+        user=user, workspace=workspace, tokens=AuthService.issue_tokens(user), provisioned=False
+    )
+
+
+async def exchange(session: AsyncSession, token: str, invite: str | None = None) -> SSOResult:
     claims = _verify(token)
     # Single use: a hand-off token that leaked (screen share, history) is dead.
     ttl = max(1, int(claims["exp"]) - int(claims["iat"]) + 30)
@@ -182,6 +208,25 @@ async def exchange(session: AsyncSession, token: str) -> SSOResult:
     ref = f"aakaario:user:{uid}"
     email = str(claims["email"]).lower()
     name = str(claims.get("name") or email.split("@")[0])[:200]
+
+    if invite:
+        try:
+            joiner, company = await invites.accept(
+                session,
+                invite,
+                email=email,
+                name=name,
+                external_ref=ref,
+                password=SSO_ONLY_PASSWORD,
+            )
+        except (PlanLimitError, invites.InviteError) as exc:
+            raise InvitationError(str(exc)) from exc
+        return await _signed_in(session, joiner, company)
+    if not _entitled(claims):
+        joined = [m for m in await invites.memberships(session, ref) if m[1].external_ref != ref]
+        if not joined:
+            raise NotEntitledError("The CRM is part of the Premium plan")
+        return await _signed_in(session, *joined[0])
 
     workspace, provisioned, role_id = await _workspace_for(session, ref, name)
     apply_claims(workspace, claims)
@@ -204,6 +249,9 @@ async def exchange(session: AsyncSession, token: str) -> SSOResult:
         await roles.assign_to_user(user_id=user.id, role_id=role_id or role.id)  # type: ignore[union-attr]
     if not user.is_active:
         raise SSOError("this account is disabled")
+    if user.level != levels.OWNER:  # the account a workspace belongs to always owns it
+        user.level = levels.OWNER
+        await session.flush()
     if not provisioned:
         await _top_up_owner_role(session, workspace)
 
@@ -226,4 +274,4 @@ async def exchange(session: AsyncSession, token: str) -> SSOResult:
     )
 
 
-__all__ = ["NotEntitledError", "SSOError", "SSOResult", "exchange"]
+__all__ = ["InvitationError", "NotEntitledError", "SSOError", "SSOResult", "exchange"]

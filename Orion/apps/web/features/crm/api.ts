@@ -70,11 +70,38 @@ export interface ApiTask {
   title: string;
   description: string | null;
   due_date: string | null;
+  /** The first due date it was given; timing is judged by this one. */
+  original_due_date: string | null;
   status: "OPEN" | "COMPLETED";
+  stage: "todo" | "in_progress" | "review" | "done";
+  priority: "low" | "medium" | "high";
+  kind: "task" | "bug";
+  size: "S" | "M" | "L";
   completed_at: string | null;
+  submitted_at: string | null;
+  sent_back: number;
+  assigned_to: string | null;
+  assignee_name: string | null;
+  created_by: string | null;
+  session_id: string | null;
   lead_id: string | null;
   deal_id: string | null;
   created_at: string;
+  timeliness: "early" | "on_time" | "late" | null;
+  github: {
+    repo: string;
+    number: number | null;
+    url: string | null;
+    state: "open" | "closed" | null;
+    /** Whether GitHub has been told the latest. */
+    status: "pending" | "synced" | "failed";
+    board: "none" | "wanted" | "added" | "refused";
+    error: string | null;
+  } | null;
+  /** What the signed-in person may do with it. */
+  can_edit: boolean;
+  can_move: boolean;
+  can_approve: boolean;
 }
 
 // ── status mapping (UI <-> API) ──────────────────────────────────────────────
@@ -160,7 +187,11 @@ export function useStages() {
 
 export function useTasks() {
   const enabled = useSignedIn();
-  return useQuery({ queryKey: keys.tasks, queryFn: () => listAll<ApiTask>("/api/v1/tasks"), enabled });
+  return useQuery({ queryKey: keys.tasks, queryFn: () => listAll<ApiTask>("/api/v1/tasks"),
+    enabled,
+    // A new issue number arrives a moment after the task is saved.
+    refetchInterval: (query) => (query.state.data?.some((t) => t.github?.status === "pending" && !t.github.error) ? 3_000 : false),
+  });
 }
 
 // ── mutations ────────────────────────────────────────────────────────────────
@@ -233,40 +264,7 @@ export function useDealMutations() {
   return { create, update, transition, remove };
 }
 
-type TaskInput = { title: string; description?: string; due_date?: string | null };
-
-export function useTaskMutations() {
-  const client = useQueryClient();
-  const create = useMutation({
-    mutationFn: (body: TaskInput) => crmApi<ApiTask>("/api/v1/tasks", { method: "POST", body }),
-    ...optimisticList<ApiTask, TaskInput>(client, keys.tasks, (list, body) => [
-      {
-        id: tempId(), title: body.title, description: body.description ?? null, due_date: body.due_date ?? null,
-        status: "OPEN", completed_at: null, lead_id: null, deal_id: null, created_at: nowIso(),
-      },
-      ...list,
-    ], "Couldn't create the task"),
-  });
-  const update = useMutation({
-    mutationFn: ({ id, ...body }: TaskInput & { id: string }) =>
-      crmApi<ApiTask>(`/api/v1/tasks/${id}`, { method: "PATCH", body }),
-    ...optimisticList<ApiTask, TaskInput & { id: string }>(
-      client, keys.tasks, (list, { id, ...patch }) => byId(list, id, patch), "Couldn't save the task",
-    ),
-  });
-  const complete = useMutation({
-    mutationFn: (id: string) => crmApi<ApiTask>(`/api/v1/tasks/${id}/complete`, { method: "POST" }),
-    ...optimisticList<ApiTask, string>(
-      client, keys.tasks, (list, id) => byId(list, id, { status: "COMPLETED", completed_at: nowIso() }),
-      "Couldn't complete the task",
-    ),
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => crmApi<void>(`/api/v1/tasks/${id}`, { method: "DELETE" }),
-    ...optimisticList<ApiTask, string>(client, keys.tasks, without, "Couldn't delete the task"),
-  });
-  return { create, update, complete, remove };
-}
+// Task changes live in features/tasks/api.ts.
 
 // ── pipeline stages as the deal screens render them ─────────────────────────
 const STAGE_PALETTE = [
