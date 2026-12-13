@@ -23,14 +23,14 @@ services:
         NEXT_PUBLIC_BASE_PATH: ""
   aakaario-api:
     environment:
-      ORION_WEB_URL: https://orion.${DOMAIN:?set DOMAIN in .env}
+      ORION_WEB_URL: https://orion.${DOMAIN:-localhost}
       ORION_INTERNAL_WEB_URL: http://orion-web:3000
   crm-api:
     environment:
-      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN}"]'
+      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN:-localhost}"]'
   databelt-api:
     environment:
-      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN}"]'
+      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN:-localhost}"]'
 
 volumes:
   caddy-data:
