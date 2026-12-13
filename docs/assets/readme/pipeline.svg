@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" width="1200" height="200" role="img" aria-label="AI agent pipeline: Discovery, Blueprint, Frontend, Backend, Connect, Deploy, Maintain">
+<style>.n{font:600 15px -apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif;fill:#e8e8e8}.i{font:700 12px ui-monospace,Menlo,Consolas,monospace;fill:#ff8c1a}.h{font:600 12px ui-monospace,Menlo,Consolas,monospace;fill:#8a8a8a;letter-spacing:3px}</style>
+<rect width="1200" height="200" rx="16" fill="#0a0a0a"/>
+<text class="h" x="600.0" y="34" text-anchor="middle">IDEA  →  AGENT PIPELINE  →  LIVE APP</text>
+<line x1="90" y1="100" x2="1110" y2="100" stroke="#ff6b00" stroke-opacity=".25" stroke-width="2"/>
+<circle cx="90" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="0.0s" repeatCount="indefinite"/></circle>
+<text class="i" x="90" y="104" text-anchor="middle">0</text>
+<text class="n" x="90" y="152" text-anchor="middle">Discovery</text>
+<circle cx="260" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="0.5s" repeatCount="indefinite"/></circle>
+<text class="i" x="260" y="104" text-anchor="middle">1</text>
+<text class="n" x="260" y="152" text-anchor="middle">Blueprint</text>
+<circle cx="430" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="1.0s" repeatCount="indefinite"/></circle>
+<text class="i" x="430" y="104" text-anchor="middle">2</text>
+<text class="n" x="430" y="152" text-anchor="middle">Frontend</text>
+<circle cx="600" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="1.5s" repeatCount="indefinite"/></circle>
+<text class="i" x="600" y="104" text-anchor="middle">3</text>
+<text class="n" x="600" y="152" text-anchor="middle">Backend</text>
+<circle cx="770" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="2.0s" repeatCount="indefinite"/></circle>
+<text class="i" x="770" y="104" text-anchor="middle">4</text>
+<text class="n" x="770" y="152" text-anchor="middle">Connect</text>
+<circle cx="940" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="2.5s" repeatCount="indefinite"/></circle>
+<text class="i" x="940" y="104" text-anchor="middle">5</text>
+<text class="n" x="940" y="152" text-anchor="middle">Deploy</text>
+<circle cx="1110" cy="100" r="22" fill="#141414" stroke="#ff6b00" stroke-opacity=".5"><animate attributeName="stroke-opacity" values=".35;1;.35" dur="3.5s" begin="3.0s" repeatCount="indefinite"/></circle>
+<text class="i" x="1110" y="104" text-anchor="middle">6</text>
+<text class="n" x="1110" y="152" text-anchor="middle">Maintain</text>
+<circle r="6" fill="#ff8c1a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M90,100 H1110"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.05;.95;1" dur="3.5s" repeatCount="indefinite"/></circle>
+</svg>

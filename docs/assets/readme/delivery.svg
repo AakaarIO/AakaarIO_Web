@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 150" width="1200" height="150" role="img" aria-label="Delivery: branch, pull request, CI, squash-merge, deploy, smoke test, live">
+<style>.n{font:600 14px -apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif;fill:#e8e8e8}</style>
+<rect width="1200" height="150" rx="16" fill="#0a0a0a"/>
+<line x1="90" y1="70" x2="1110" y2="70" stroke="#ff6b00" stroke-opacity=".25" stroke-width="2" stroke-dasharray="6 6"><animate attributeName="stroke-dashoffset" values="12;0" dur=".6s" repeatCount="indefinite"/></line>
+<rect x="81" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="0.0s" repeatCount="indefinite"/></rect>
+<text class="n" x="90" y="112" text-anchor="middle">Branch</text>
+<rect x="251" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="0.4s" repeatCount="indefinite"/></rect>
+<text class="n" x="260" y="112" text-anchor="middle">Pull request</text>
+<rect x="421" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="0.8s" repeatCount="indefinite"/></rect>
+<text class="n" x="430" y="112" text-anchor="middle">CI checks</text>
+<rect x="591" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="1.2000000000000002s" repeatCount="indefinite"/></rect>
+<text class="n" x="600" y="112" text-anchor="middle">Squash-merge</text>
+<rect x="761" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="1.6s" repeatCount="indefinite"/></rect>
+<text class="n" x="770" y="112" text-anchor="middle">Deploy</text>
+<rect x="931" y="61" width="18" height="18" rx="5" fill="#141414" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="2.0s" repeatCount="indefinite"/></rect>
+<text class="n" x="940" y="112" text-anchor="middle">Smoke test</text>
+<rect x="1101" y="61" width="18" height="18" rx="5" fill="#ff6b00" stroke="#ff6b00"><animate attributeName="fill-opacity" values=".4;1;.4" dur="2.8s" begin="2.4000000000000004s" repeatCount="indefinite"/></rect>
+<text class="n" x="1110" y="112" text-anchor="middle">Live</text>
+</svg>

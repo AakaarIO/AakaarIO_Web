@@ -41,8 +41,11 @@ jobs:
               - 'UI-Server/**'
               - '.github/workflows/ci.yml'
             orion:
-              - 'Orion/**'
-              - '!Orion/apps/web/**'
+              # Everything in Orion except apps/web (that is orion_web).
+              - 'Orion/*'
+              - 'Orion/!(apps)/**'
+              - 'Orion/apps/*'
+              - 'Orion/apps/!(web)/**'
               - '.github/workflows/ci.yml'
             orion_web:
               - 'Orion/apps/web/**'
