@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.2.0...v0.3.0) (2026-12-13)
+
+
+### Features
+
+* orion.aakaario.com forwards to ORION at /crm ([#92](https://github.com/AakaarIO/AakaarIO_Web/issues/92)) ([7d2e742](https://github.com/AakaarIO/AakaarIO_Web/commit/7d2e742539dc8a202a64e15878604c30e503220c))
+
+
+### Bug Fixes
+
+* **orion:** bring Data Belt fixes from test into main ([#94](https://github.com/AakaarIO/AakaarIO_Web/issues/94)) ([68aa7f5](https://github.com/AakaarIO/AakaarIO_Web/commit/68aa7f51494b577a026e46338b307217b7202812))
+
 ## [0.2.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.1.0...v0.2.0) (2026-12-13)
 
 
