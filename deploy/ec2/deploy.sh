@@ -37,14 +37,14 @@ main() {
     ./start.sh --build --no-gateway
     deploy/ec2/smoke.sh --internal
     echo "Ready for the DNS switch. Afterwards run: deploy/ec2/deploy.sh"
-  elif ./start.sh --build && deploy/ec2/smoke.sh "$(public_url)"; then
+  elif ./start.sh --build && reload_gateway "$previous" "$target" && deploy/ec2/smoke.sh "$(public_url)"; then
     :
   else
     echo "Deploy of $target FAILED." >&2
     if [ -n "$previous" ] && [ "$previous" != "$target" ]; then
       echo "Going back to $previous" >&2
       git checkout --quiet --detach "$previous"
-      ./start.sh --build && deploy/ec2/smoke.sh "$(public_url)" \
+      ./start.sh --build && reload_gateway "$target" "$previous" && deploy/ec2/smoke.sh "$(public_url)" \
         || echo "The previous version failed its checks too: see docker compose logs" >&2
     fi
     exit 1
@@ -56,6 +56,16 @@ main() {
   fi
   install_backup_cron
   echo "Deployed $target"
+}
+
+# The production Caddyfile is bind-mounted, so compose doesn't see it change,
+# and git replaces the file, so the running container keeps the old copy.
+# Recreate the gateway whenever it changed (a second or two of downtime).
+reload_gateway() {
+  if [ -z "$1" ] || ! git diff --quiet "$1" "$2" -- deploy/ec2/Caddyfile; then
+    echo "Caddyfile changed: recreating the gateway"
+    docker compose up -d --force-recreate --no-deps gateway
+  fi
 }
 
 public_url() { grep -E '^PUBLIC_URL=' .env | tail -1 | cut -d= -f2- | sed -e "s/^'//" -e "s/'$//"; }
