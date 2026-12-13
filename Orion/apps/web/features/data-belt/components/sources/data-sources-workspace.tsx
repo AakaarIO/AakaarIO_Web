@@ -444,6 +444,16 @@ function NewSourceForm({ onDone }: { onDone: () => void }) {
       return;
     }
 
+    if (type === "CSV") {
+      // The upload stores the file and returns its path; the connector needs it in config.
+      const filePath = values.file_path?.trim();
+      if (!filePath) {
+        toast.error("Choose a CSV file first");
+        return;
+      }
+      config.file_path = filePath;
+    }
+
     if (type === "API") {
       config.auth_type = authType;
       if (authType === "header" || authType === "query") config.auth_name = authName.trim();

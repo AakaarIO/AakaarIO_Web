@@ -85,7 +85,7 @@ def _check(workspace_id: Any, m: MetricIn) -> dict[str, Any]:
     warnings: list[str] = []
     dims = list(dict.fromkeys(m.dimensions))
     for d in dims:
-        if not re.match(IDENT, d):
+        if not re.fullmatch(IDENT, d):
             errors.append(f"dimension '{d}' isn't a valid column name")
     try:
         cols = _relation_columns(workspace_id, m.database, m.schema_, m.table)
