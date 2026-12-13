@@ -145,6 +145,28 @@ class CredentialVault:
         return plaintext.decode("utf-8")
 
 
+def seal_file(data: bytes, *, context: str) -> tuple[bytes, bytes]:
+    """Encrypt a file with its own key. Returns (wrapped key, ciphertext).
+
+    `context` (which workspace, which file) is authenticated with the data, so
+    bytes or keys moved to another row no longer open.
+    """
+    dek, nonce = AESGCM.generate_key(256), os.urandom(NONCE_BYTES)
+    ciphertext = nonce + AESGCM(dek).encrypt(nonce, data, context.encode())
+    key_nonce = os.urandom(NONCE_BYTES)
+    master = LocalMasterKeyProvider().get_key()
+    return key_nonce + AESGCM(master).encrypt(key_nonce, dek, context.encode()), ciphertext
+
+
+def open_file(wrapped_key: bytes, ciphertext: bytes, *, context: str) -> bytes:
+    master, aad = LocalMasterKeyProvider().get_key(), context.encode()
+    try:
+        dek = AESGCM(master).decrypt(wrapped_key[:NONCE_BYTES], wrapped_key[NONCE_BYTES:], aad)
+        return AESGCM(dek).decrypt(ciphertext[:NONCE_BYTES], ciphertext[NONCE_BYTES:], aad)
+    except InvalidTag as exc:
+        raise VaultError("failed to open file: wrong key, or it was changed") from exc
+
+
 def scrub_secret_values(text: str, secrets: Iterable[str]) -> str:
     """Replace every occurrence of any known plaintext secret in `text` with
     `REDACTED_CREDENTIAL`.
@@ -172,5 +194,7 @@ __all__ = [
     "LocalMasterKeyProvider",
     "MasterKeyProvider",
     "VaultError",
+    "open_file",
     "scrub_secret_values",
+    "seal_file",
 ]

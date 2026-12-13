@@ -12,6 +12,7 @@ import {
   Unplug,
   Zap,
   CircleAlert,
+  Github,
   Radio,
   LayoutGrid,
   Server,
@@ -19,6 +20,8 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
+import { ADMIN, useMe } from "@/features/access/api";
+import { useGithub } from "@/features/github/api";
 import Link from "next/link";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -42,6 +45,26 @@ function PlanConnectorNotice() {
         <Link href="/plan" className="ml-auto font-medium text-primary">Upgrade to Pro →</Link>
       )}
     </div>
+  );
+}
+
+/** The one connector here that is really connected; the cards below are previews. */
+function GithubCard() {
+  const admin = (useMe().data?.level ?? 1) >= ADMIN;
+  const { data } = useGithub(admin);
+  if (!admin) return null;
+  const count = data?.chosen?.length ?? 0;
+  return (
+    <Link href="/connectors/github" className="orion-panel orion-panel-hover flex flex-wrap items-center gap-4 p-4 transition">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-foreground text-background"><Github className="h-6 w-6" aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-foreground">GitHub</span>
+        <span className="block text-xs text-muted-foreground">
+          {!data ? "Checking…" : !data.configured ? "Not set up on this server yet" : !data.connected ? "Turn bugs reported in ORION into GitHub issues" : `Connected to ${data.account} · ${count === 1 ? "1 repository" : `${count} repositories`} open for reporting`}
+        </span>
+      </span>
+      <span className="text-xs font-medium text-primary">{data?.connected ? "Manage" : "Open"}</span>
+    </Link>
   );
 }
 
@@ -210,6 +233,7 @@ export default function ConnectorsPage() {
       </div>
 
       <PlanConnectorNotice />
+      <GithubCard />
 
       {/* View toggle: Apps vs MCP servers */}
       <div className="flex w-full gap-1 rounded-full border border-foreground/10 bg-foreground/[0.04] p-1 sm:w-auto sm:self-start">

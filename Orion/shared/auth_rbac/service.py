@@ -40,6 +40,8 @@ class Principal:
     workspace_id: uuid.UUID
     email: str
     permissions: frozenset[str]
+    #: 5 Owner … 1 Employee (shared/auth_rbac/levels.py)
+    level: int = 1
 
     def has_permission(self, resource: str, action: str) -> bool:
         return f"{resource}:{action}" in self.permissions
@@ -71,6 +73,7 @@ class AuthService:
             workspace_id=user.workspace_id,
             email=user.email,
             permissions=permissions,
+            level=user.level,
         )
 
     # ── state-changing ────────────────────────────────────────────────────

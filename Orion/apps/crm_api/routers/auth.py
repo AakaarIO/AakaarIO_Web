@@ -15,9 +15,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shared.auth_rbac import aakaario_sso
+from apps.crm_api.services.vault import has_access
+from shared.auth_rbac import aakaario_sso, invites, levels
 from shared.auth_rbac.dependencies import CurrentPrincipal
-from shared.auth_rbac.plans import PlanLimitError
+from shared.auth_rbac.plans import PlanLimitError, is_expired
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.schemas import (
     LoginRequest,
@@ -31,9 +32,12 @@ from shared.auth_rbac.service import (
     AuthenticationError,
     AuthService,
     DuplicateUserError,
+    Principal,
 )
 from shared.auth_rbac.tokens import TokenError, decode_refresh_token
 from shared.config.settings import get_settings
+from shared.db.models.user import User
+from shared.db.models.workspace import Workspace
 from shared.db.session import get_session
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -193,6 +197,8 @@ async def logout_all(
 
 class SSOExchangeRequest(BaseModel):
     token: str = Field(min_length=20, max_length=4096)
+    # The secret from an invitation link, when joining someone's workspace.
+    invite: str | None = Field(default=None, min_length=20, max_length=200)
 
 
 class SSOExchangeResponse(TokenPairResponse):
@@ -213,9 +219,11 @@ async def sso_aakaario(
     if not await shared_limiter().hit(f"sso-ip:{_client_ip(request)}", limit=30):
         raise _TOO_MANY
     try:
-        result = await aakaario_sso.exchange(session, payload.token)
+        result = await aakaario_sso.exchange(session, payload.token, payload.invite)
     except aakaario_sso.NotEntitledError as exc:
         raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=str(exc)) from exc
+    except aakaario_sso.InvitationError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except aakaario_sso.SSOError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
     return SSOExchangeResponse(
@@ -232,9 +240,6 @@ async def me(
     principal: CurrentPrincipal,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> PrincipalRead:
-    from shared.db.models.user import User
-    from shared.db.models.workspace import Workspace
-
     workspace = await session.get(Workspace, principal.workspace_id)
     user = await session.get(User, principal.user_id)
     return PrincipalRead(
@@ -243,10 +248,74 @@ async def me(
         email=principal.email,
         full_name=(user.full_name if user and user.workspace_id == principal.workspace_id else "") or "",
         permissions=sorted(principal.permissions),
+        level=principal.level,
+        level_name=levels.LEVEL_NAMES[principal.level],
+        workspace_name=workspace.name if workspace else "",
+        vault=await has_access(session, principal),
         plan=workspace.plan if workspace else None,
         plan_expires_at=workspace.plan_expires_at if workspace else None,
         entitlements=(workspace.entitlements or {}) if workspace else {},
     )
+
+
+class WorkspaceChoice(BaseModel):
+    id: uuid.UUID
+    name: str
+    level_name: str
+    current: bool
+
+
+class SwitchRequest(BaseModel):
+    workspace_id: uuid.UUID
+
+
+async def _my_workspaces(
+    session: AsyncSession, principal: Principal
+) -> list[tuple[User, Workspace]]:
+    """Memberships of the same AakaarIO account. Only SSO sets `external_ref`,
+    so sharing an email address is never enough to appear here."""
+    user = await AuthService(session, principal.workspace_id).get_user(principal.user_id)
+    if user is None or not user.external_ref:
+        return []
+    return await invites.memberships(session, user.external_ref)
+
+
+@router.get("/workspaces", response_model=list[WorkspaceChoice], summary="Workspaces I belong to")
+async def my_workspaces(
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> list[WorkspaceChoice]:
+    return [
+        WorkspaceChoice(
+            id=w.id,
+            name=w.name,
+            level_name=levels.LEVEL_NAMES[u.level],
+            current=w.id == principal.workspace_id,
+        )
+        for u, w in await _my_workspaces(session, principal)
+    ]
+
+
+@router.post("/switch", response_model=TokenPairResponse, summary="Open another of my workspaces")
+async def switch_workspace(
+    payload: SwitchRequest,
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> TokenPairResponse:
+    for user, workspace in await _my_workspaces(session, principal):
+        if workspace.id != payload.workspace_id:
+            continue
+        if is_expired(workspace):
+            raise HTTPException(
+                status.HTTP_402_PAYMENT_REQUIRED, "That workspace's ORION plan has ended"
+            )
+        tokens = AuthService.issue_tokens(user)
+        return TokenPairResponse(
+            access_token=tokens.access_token,
+            refresh_token=tokens.refresh_token,
+            expires_in=get_settings().access_token_ttl_seconds,
+        )
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found")
 
 
 __all__ = ["router"]

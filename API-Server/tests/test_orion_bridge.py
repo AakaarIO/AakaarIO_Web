@@ -106,6 +106,22 @@ class TestAccess:
         set_account(c.uid, "enterprise", status)
         assert c.post(f"{P}/sso", headers=c.hdrs).status_code == 402
 
+    def test_an_invited_person_needs_no_plan_and_gets_no_access_from_the_token(self, c, public_key):
+        set_account(c.uid, "start")
+        claims = jwt.decode(token_of(c.post(f"{P}/sso?member=true", headers=c.hdrs)), public_key, algorithms=["EdDSA"], audience="orion", issuer="aakaario")
+        # ORION doesn't count "member" as a plan: it only opens a company they were invited to
+        assert claims["plan"] == "member" and claims["ent"] == {} and claims["admin"] is False and "ws" not in claims
+        assert claims["email"] == EMAIL and claims["sub"] == c.uid
+
+    def test_joining_does_not_downgrade_someone_with_their_own_plan(self, c, public_key):
+        set_account(c.uid, "enterprise")
+        claims = jwt.decode(token_of(c.post(f"{P}/sso?member=true", headers=c.hdrs)), public_key, algorithms=["EdDSA"], audience="orion", issuer="aakaario")
+        assert claims["plan"] == "orion_pro"
+
+    def test_a_suspended_account_cannot_join_either(self, c, public_key):
+        set_account(c.uid, "start", "suspended")
+        assert c.post(f"{P}/sso?member=true", headers=c.hdrs).status_code == 402
+
     def test_not_configured_is_reported_not_crashed(self, c, monkeypatch):
         monkeypatch.setattr(sso, "ORION_SSO_PRIVATE_KEY", "")
         set_account(c.uid, "enterprise")
@@ -209,3 +225,38 @@ class TestHandoffToken:
             jwt.decode(token, other_pub, algorithms=["EdDSA"], audience="orion")
         with pytest.raises(jwt.InvalidAlgorithmError):
             jwt.decode(token, public_key, algorithms=["HS256"], audience="orion")
+
+
+class TestVaultConfirmation:
+    """A 2FA code checked again before ORION's vault opens."""
+
+    def person(self, c, confirmed=True):
+        import pyotp
+        secret = pyotp.random_base32()
+        with Session(c.engine) as s:
+            s.add(User(uid=UUID(c.uid), fullname="Ann Lee", email=EMAIL, password="x", twoFA_secret=secret, twofa_confirmed=confirmed))
+            s.commit()
+        return pyotp.TOTP(secret)
+
+    def test_a_right_code_gives_a_proof_that_is_not_a_sign_in(self, c, public_key):
+        code = self.person(c).now()
+        r = c.post(f"{P}/verify", json={"code": f"{code[:3]} {code[3:]}"}, headers=c.hdrs)
+        url, _, token = r.json()["redirect"].partition("#verified=")
+        assert url == "https://aakaar.example/crm/vault"
+        claims = jwt.decode(token, public_key, algorithms=["EdDSA"], audience="orion-step-up", issuer="aakaario")
+        assert claims["sub"] == c.uid and claims["exp"] - claims["iat"] == 60
+        with pytest.raises(jwt.InvalidAudienceError):
+            jwt.decode(token, public_key, algorithms=["EdDSA"], audience="orion", issuer="aakaario")
+
+    def test_wrong_codes_and_accounts_without_2fa_get_nothing(self, c, public_key):
+        self.person(c, confirmed=False)
+        assert c.get(f"{P}/verify", headers=c.hdrs).json()["twofa"] is False
+        assert c.post(f"{P}/verify", json={"code": "123456"}, headers=c.hdrs).json()["code"] == "TWOFA_OFF"
+        with Session(c.engine) as s:
+            user = s.get(User, EMAIL)
+            user.twofa_confirmed = True
+            s.add(user)
+            s.commit()
+        assert c.post(f"{P}/verify", json={"code": "000000"}, headers=c.hdrs).json()["code"] == "TOTP_INVALID"
+        assert c.post(f"{P}/verify", json={"code": "000000"}).status_code == 401
+        assert [c.post(f"{P}/verify", json={"code": "000000"}, headers=c.hdrs).status_code for _ in range(6)][-1] == 429

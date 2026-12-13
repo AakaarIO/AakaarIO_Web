@@ -6,6 +6,7 @@ from shared.db.base import Base
 from shared.db.models.api_key import ApiKey, ApiKeyScope
 from shared.db.models.audit import AuditLog
 from shared.db.models.ingested_event import IngestedEvent
+from shared.db.models.invite import WorkspaceInvite
 from shared.db.models.log_entry import LogEntry, LogLevel
 from shared.db.models.rbac import Permission, Role, RolePermission, UserRole
 from shared.db.models.run import Run
@@ -30,5 +31,6 @@ __all__ = [
     "UserRole",
     "WebhookSubscription",
     "Workspace",
+    "WorkspaceInvite",
     "WorkspaceSetting",
 ]

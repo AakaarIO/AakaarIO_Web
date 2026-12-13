@@ -10,6 +10,7 @@ import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 import { cn } from "@/shared/lib/utils";
 import { maxLength, required, rules } from "@/shared/lib/validators";
 import { useAuthStore } from "@/store/auth-store";
+import { OWNER, useMe } from "@/features/access/api";
 
 /**
  * First sign-in questionnaire: company, team size, what they sell and their
@@ -54,6 +55,7 @@ const STEP_RULES = [
 ] as const;
 
 export function OnboardingDialog() {
+  const me = useMe().data;
   const [profile, setProfile] = useOnboardingProfile();
   // usePersistedState starts from the default until storage is read; wait a tick
   const [ready, setReady] = useState(false);
@@ -62,6 +64,8 @@ export function OnboardingDialog() {
     return () => window.clearTimeout(id);
   }, []);
 
+  // Only an Owner sets the company up; people who join one already have it.
+  if (me?.level !== OWNER) return null;
   if (!ready || profile.status !== "pending") return null;
   return (
     <Questionnaire

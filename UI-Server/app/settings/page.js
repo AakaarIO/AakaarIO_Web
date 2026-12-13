@@ -481,6 +481,11 @@ export default function SettingsPage() {
                 desc={account ? 'Change your password, or reset it with a code sent to your email.' : 'Forgot your password? Reset it with a code sent to your email.'}
               >
                 {account === undefined ? <Row icon={KeyRound} title="Checking…" /> : <PasswordCard key={account ? 'in' : 'out'} account={account} />}
+                {account && (
+                  <Row icon={KeyRound} title="Two-step verification" desc="A code from your phone when you sign in. ORION’s vault needs it.">
+                    <Link href="/workspace/verify?setup=1" className={s.btn}>Set up or check</Link>
+                  </Row>
+                )}
               </Card>
 
               <Card id="billing" eyebrow="06 · Billing" title="Plan & billing" desc="Your plan, add-ons, usage and orders. Prices exclude GST.">

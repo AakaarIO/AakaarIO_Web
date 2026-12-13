@@ -18,6 +18,8 @@ import s from './kit.module.css';
 export const BUILDING = ['A website', 'An online store', 'A web app or SaaS', 'A CRM or internal tool', 'Something else'];
 export const TEAM_SIZES = ['Just me', '2–10', '11–50', '51+'];
 const APP_PAGES = ['/prompt-entry', '/workspace', '/deployments', '/deployer', '/settings', '/maintenance', '/code'];
+// Passing through to ORION: someone invited by their company, or confirming a 2FA code, isn't here to build.
+const ORION_PAGES = ['/workspace/crm', '/workspace/verify'];
 const EMPTY = { status: 'pending', building: '', details: '', teamSize: '' };
 
 export function useOnboarding() {
@@ -45,6 +47,7 @@ export default function Onboarding() {
   }, []);
   if (!ready || uid === 'guest' || profile.status !== 'pending') return null;
   if (!APP_PAGES.some((p) => pathname.startsWith(p))) return null;
+  if (ORION_PAGES.some((p) => pathname.startsWith(p))) return null;
   return (
     <Questions
       initial={profile}

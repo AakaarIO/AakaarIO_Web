@@ -27,6 +27,7 @@ import { rememberNext, takeNext } from '@/lib/authReturn';
 import { useSingleFlight } from '@/lib/singleFlight';
 import FieldError from '@/components/kit/FieldError';
 import { friendlyError } from '@/lib/friendlyError';
+import { passwordProblem } from '@/lib/password';
 
 // Same Google mark as the login page.
 function GoogleG() {
@@ -211,13 +212,11 @@ export default function SignUpPage() {
 
     // RegEx Patterns
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    // any symbol counts (@ # $ ! - _ . …), the same rule as the server
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d\s])\S{8,128}$/;
 
     // Validate form inputs
     if (!formData.fullName) newInvalidFields.push('fullName');
     if (!formData.email || !emailRegex.test(formData.email)) newInvalidFields.push('email');
-    if (!formData.password || !passwordRegex.test(formData.password)) newInvalidFields.push('password');
+    if (passwordProblem(formData.password)) newInvalidFields.push('password');
     if (!formData.confirmPassword || formData.password !== formData.confirmPassword) newInvalidFields.push('confirmPassword');
     if (!agreeToTerms) newInvalidFields.push('agreeToTerms');
 
@@ -278,12 +277,7 @@ export default function SignUpPage() {
     const v = formData[f];
     if (f === 'fullName') return v.trim() ? null : 'Please enter your name.';
     if (f === 'email') return !v.trim() ? 'Please enter your email address.' : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : 'That doesn’t look like an email address. Check for a missing @ or dot.';
-    if (f === 'password') {
-      if (!v) return 'Please choose a password.';
-      if (/\s/.test(v)) return 'Passwords can’t contain spaces.';
-      const missing = [v.length < 8 && '8+ characters', !/[a-z]/.test(v) && 'a lower-case letter', !/[A-Z]/.test(v) && 'an upper-case letter', !/\d/.test(v) && 'a number', !/[^A-Za-z\d\s]/.test(v) && 'a symbol'].filter(Boolean);
-      return missing.length ? `Add ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : null;
-    }
+    if (f === 'password') return passwordProblem(v) || null;
     if (f === 'confirmPassword') return !v ? 'Please type your password again.' : v === formData.password ? null : 'The two passwords don’t match yet.';
     if (f === 'agreeToTerms') return agreeToTerms ? null : 'Please accept the Terms of Service and Privacy Policy to continue.';
     return null;
@@ -389,7 +383,7 @@ export default function SignUpPage() {
                   onFocus={() => focusField('password')}
                   onBlur={() => { blurField(); reveal('password'); }}
                   aria-invalid={bad('password') ? true : undefined}
-                  aria-describedby={shownMsg('password') ? 'signup-password-error signup-password-hint' : 'signup-password-hint'}
+                  aria-describedby={shownMsg('password') ? 'signup-password-error' : undefined}
                 />
                 <button type="button" className={styles.eye} onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'}>
                   {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
@@ -406,9 +400,6 @@ export default function SignUpPage() {
                   <span className={styles.strengthLabel}>{strengthLabel(strengthScore)}</span>
                 </div>
               )}
-              <p id="signup-password-hint" className={styles.hint}>
-                At least 8 characters, with upper and lower case, a number and a symbol (like @ # $ ! - _).
-              </p>
 
               <label className={`${styles.label} ${styles.labelGap}`} htmlFor="signup-confirm">
                 Confirm password

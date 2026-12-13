@@ -36,7 +36,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         password: String(form.get("password") ?? ""),
         workspaceId: String(form.get("workspace") ?? "").trim() || undefined,
       });
-      router.push("/dashboard");
+      router.push("/panel");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong");
     } finally {

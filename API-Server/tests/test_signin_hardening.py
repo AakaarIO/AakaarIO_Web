@@ -69,15 +69,12 @@ class TestRevocableSessions:
 
 
 class TestPasswordRule:
-    @pytest.mark.parametrize("pw", ["Hash#tag99", "Dash-ed-1A", "Under_s1Core", "Dot.ted1A"])
-    def test_any_symbol_counts(self, w, pw):
+    @pytest.mark.parametrize("pw", ["Hash#tag99", "Dash-ed-1A", "alllowercase", "four plain words", "short1A!"])
+    def test_no_mix_of_characters_is_required(self, w, pw):
         r = w.c.post(f"{U}/signup", data={"fullname": "Ann", "email": "ann@example.com", "password": pw})
         assert r.status_code == 200, r.text
 
-    @pytest.mark.parametrize("pw", ["short1A!", "alllower1!", "NoNumber!!", "NoSymbol12"])
+    @pytest.mark.parametrize("pw", ["short1!", "a" * 129])
     def test_sign_up_enforces_the_same_rule_as_reset(self, w, pw):
         r = w.c.post(f"{U}/signup", data={"fullname": "Ann", "email": "ann@example.com", "password": pw})
-        if pw == "short1A!":  # exactly 8 characters with every class is allowed
-            assert r.status_code == 200
-        else:
-            assert r.status_code == 422 and r.json()["code"] == "WEAK_PASSWORD"
+        assert r.status_code == 422 and r.json()["code"] == "WEAK_PASSWORD"

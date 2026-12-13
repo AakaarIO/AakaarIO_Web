@@ -4,16 +4,19 @@ import {
   Blocks,
   BrainCircuit,
   Calendar,
+  CalendarRange,
   CheckSquare,
   Contact,
   Heart,
   LayoutDashboard,
   Mail,
   Settings,
+  ShieldCheck,
   Sparkles,
   Target,
   TrendingUp,
   UsersRound,
+  Vault,
   Video,
   Workflow,
   type LucideIcon,
@@ -29,10 +32,14 @@ export interface NavItem {
   href: string;
   icon: LucideIcon;
   badge?: string;
+  /** Hidden from people without this permission (the server refuses them anyway). */
+  needs?: string;
 }
 
 /** Primary CRM destinations — the sidebar's main group. */
 export const mainNavItems: NavItem[] = [
+  // The sidebar names this one after the person's level.
+  { label: "My Panel", href: "/panel", icon: ShieldCheck },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Leads", href: "/leads", icon: Target },
   { label: "Team", href: "/team", icon: UsersRound },
@@ -40,12 +47,17 @@ export const mainNavItems: NavItem[] = [
   { label: "Deals", href: "/deals", icon: BarChart3 },
   { label: "Contacts & Companies", href: "/contacts", icon: Contact },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
+  { label: "Sessions", href: "/sessions", icon: CalendarRange },
+  { label: "Vault", href: "/vault", icon: Vault, needs: "vault" },
   { label: "Calendar", href: "/calendar", icon: Calendar },
   { label: "Reports", href: "/reports", icon: BarChart3 },
-  { label: "Analytics", href: "/analytics", icon: TrendingUp },
+  { label: "Analytics", href: "/analytics", icon: TrendingUp, needs: "analytics:read" },
   { label: "AI Assistant", href: "/ai", icon: Sparkles, badge: "NEW" },
-  { label: "Automations", href: "/automations", icon: Workflow },
+  { label: "Automations", href: "/automations", icon: Workflow, needs: "automations:read" },
 ];
+
+/** Below this permission the whole Data Belt group is hidden. */
+export const DATA_BELT_NEEDS = "pipelines:write";
 
 /** Data platform surfaces. Scaffolded routes — see features/data-belt. */
 export const dataBeltNavItems: NavItem[] = dataBeltSections.map((section) => ({
@@ -58,7 +70,7 @@ export const dataBeltNavItems: NavItem[] = dataBeltSections.map((section) => ({
 export const secondaryNavItems: NavItem[] = [
   { label: "Intelligence", href: "/intelligence", icon: BrainCircuit },
   { label: "Emails", href: "/emails", icon: Mail },
-  { label: "Connectors", href: "/connectors", icon: Blocks },
+  { label: "Connectors", href: "/connectors", icon: Blocks, needs: "integrations:read" },
   { label: "Habits", href: "/habits", icon: Heart },
   { label: "Notifications", href: "/notifications", icon: Bell },
   { label: "Settings", href: "/settings", icon: Settings },

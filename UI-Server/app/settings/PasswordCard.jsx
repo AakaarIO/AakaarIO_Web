@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, CheckCircle2, Eye, EyeOff, KeyRound, Mail } from 'lucide-react';
-import { EMAIL_RE, POLICY, POLICY_TEXT, passwordApi, strength, strengthLabel, strengthTone } from '@/lib/password';
+import { EMAIL_RE, passwordApi, passwordProblem, strength, strengthLabel, strengthTone } from '@/lib/password';
 import p from './password.module.css';
 import s from './settings.module.css';
 import { friendlyError } from '@/lib/friendlyError';
@@ -49,7 +49,7 @@ function NewPassword({ password, setPassword, confirm, setConfirm, invalid, clea
   return (
     <>
       <Secret id="pw-new" label="New password" value={password} onChange={(v) => { setPassword(v); clear('password'); }} invalid={invalid.includes('password')}
-              inputRef={firstRef} autoComplete="new-password" placeholder="Create a new password" hint={POLICY_TEXT} />
+              inputRef={firstRef} autoComplete="new-password" placeholder="Create a new password" />
       {password && (
         <div className={p.meter} aria-live="polite">
           <div aria-hidden="true">
@@ -173,9 +173,9 @@ export default function PasswordCard({ account }) {
     e.preventDefault();
     const bad = [];
     if (step === 'change' && !current) bad.push('current');
-    if (!POLICY.test(password)) bad.push('password');
+    if (passwordProblem(password)) bad.push('password');
     if (!confirm || confirm !== password) bad.push('confirm');
-    if (bad.length) return fail(bad.includes('current') ? 'Enter your current password.' : bad.includes('password') ? POLICY_TEXT : 'The two passwords don’t match.', bad);
+    if (bad.length) return fail(bad.includes('current') ? 'Enter your current password.' : bad.includes('password') ? passwordProblem(password) : 'The two passwords don’t match.', bad);
     return run(async () => {
       try {
         if (step === 'change') await passwordApi.change(current, password);

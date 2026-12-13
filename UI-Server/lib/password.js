@@ -10,9 +10,9 @@
 const API = () => `${(process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '')}/api/v1/app/user/auth/password`;
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Same rule as sign-up — and the server enforces it too.
-export const POLICY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-export const POLICY_TEXT = 'At least 8 characters, with upper and lower case, a number and a symbol (@$!%*?&).';
+// Length is the only rule, and the server enforces the same one. The strength
+// meter informs; it never blocks. Returns what to fix, or '' when it's fine.
+export const passwordProblem = (p) => (!p ? 'Choose a password.' : p.trim().length < 8 ? 'Use at least 8 characters.' : p.length > 128 ? 'Use at most 128 characters.' : '');
 
 export const strength = (p) => [p.length >= 8, /[A-Z]/.test(p), /[a-z]/.test(p), /\d/.test(p), /[^A-Za-z0-9]/.test(p)].filter(Boolean).length;
 export const strengthTone = (n) => (n <= 2 ? 'weak' : n <= 3 ? 'medium' : n <= 4 ? 'strong' : 'great');

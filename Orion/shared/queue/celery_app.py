@@ -49,6 +49,9 @@ def create_celery_app() -> Celery:
             "workers.streaming_worker.tasks",
             "workers.webhook_worker.tasks",
             "workers.crm_mapping_worker.tasks",
+            "workers.session_worker.tasks",
+            "workers.vault_worker.tasks",
+            "workers.github_worker.tasks",
         ],
     )
     app.conf.update(
@@ -83,6 +86,10 @@ def create_celery_app() -> Celery:
         },
         beat_schedule={
             "ingest-sweep": {"task": "ingest.sweep", "schedule": 60.0},
+            "session-reports": {"task": "sessions.save_reports", "schedule": 60 * 60},
+            "github-send": {"task": "github.send", "schedule": 60},
+            "github-check": {"task": "github.check", "schedule": 60 * 60},
+            "vault-purge": {"task": "vault.purge", "schedule": 24 * 60 * 60},
             "lakehouse-compaction-sweep": {
                 "task": "optimize.compact_all",
                 "schedule": 24 * 60 * 60,

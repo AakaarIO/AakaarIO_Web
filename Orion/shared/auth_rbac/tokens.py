@@ -108,6 +108,29 @@ def create_refresh_token(
     )
 
 
+def create_ticket(
+    *,
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    purpose: str,
+    ttl: timedelta,
+    token_version: int,
+) -> str:
+    """Short-lived proof that someone just confirmed who they are, for one
+    purpose. Its own type, so it is never accepted as an access token."""
+    return _create_token(
+        user_id=user_id,
+        workspace_id=workspace_id,
+        token_type=f"ticket:{purpose}",
+        ttl=ttl,
+        token_version=token_version,
+    )
+
+
+def decode_ticket(token: str, *, purpose: str) -> TokenClaims:
+    return _decode(token, expected_type=f"ticket:{purpose}")
+
+
 def _decode(token: str, *, expected_type: str) -> TokenClaims:
     settings = get_settings()
     try:
@@ -162,6 +185,8 @@ __all__ = [
     "TokenError",
     "create_access_token",
     "create_refresh_token",
+    "create_ticket",
     "decode_access_token",
     "decode_refresh_token",
+    "decode_ticket",
 ]

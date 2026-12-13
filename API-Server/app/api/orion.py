@@ -5,6 +5,11 @@
 #                                   configured, and the AakaarIO data ORION starts from
 #   POST /api/v1/app/orion/sso      one-click hand-off: a signed, 60-second, single-use token
 #                                   that signs the user into ORION (same account, no second login)
+#        ?member=true               for people invited into a company's ORION: no plan of their own
+#                                   needed. The token then grants nothing by itself; ORION lets them
+#                                   in only with an invitation or an existing membership.
+#
+#   GET/POST /api/v1/app/orion/verify  a 2FA code, checked again before ORION's vault opens
 #
 # Access comes from the price book (feature "crm"): included on Max (ORION Basic),
 # Enterprise and Ecosystem (ORION Pro), or the contract add-on "orion_crm" (app/billing/checkout.py).
@@ -17,12 +22,14 @@ import httpx
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlmodel import Session, func, select
 
 from app.billing import checkout, pricebook as pb, service as billing
 from app.core.config import ORION_INTERNAL_WEB_URL, ORION_WEB_URL, limiter
 from app.core.deps import CurrentUser
 from app.core import sso
+from app.core.auth import verify2FAcode
 from app.maintenance.models import MaintProject
 from app.models import SessionDep
 from app.models.user import User
@@ -50,6 +57,10 @@ ORION_ENTITLEMENTS = {
         "support": "Priority chat, 4 business hours", "max_users": 60, "users_included": 20,
     },
 }
+
+
+# Not an ORION plan: tells ORION this account only comes as someone's team member.
+MEMBER_PLAN = "member"
 
 
 _reach: dict = {"url": None, "ok": False, "at": 0.0}
@@ -125,7 +136,7 @@ def orion_status(current: CurrentUser, session: SessionDep):
 
 @orionAPI.post("/sso")
 @limiter.limit("20/minute")
-def orion_sso(request: Request, current: CurrentUser, session: SessionDep):
+def orion_sso(request: Request, current: CurrentUser, session: SessionDep, member: bool = False):
     """
     Returns a URL that signs the user into ORION. The token travels in the URL
     *fragment*, which browsers never send to servers, so it can't end up in
@@ -133,21 +144,55 @@ def orion_sso(request: Request, current: CurrentUser, session: SessionDep):
     """
     uid = current["uid"]
     entitled, plan = _entitled(uid)
-    if not entitled:
+    joining = member and not entitled and billing.account(uid).status != "suspended"
+    if not entitled and not joining:
         return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Max, Enterprise and Ecosystem.")
     if sso.ORION_SSO_PRIVATE_KEY and not _crm_reachable():
         return _error(503, "CRM_OFFLINE", f"ORION’s CRM app isn’t answering at {ORION_WEB_URL}. Start it, then try again.")
     orion_plan = ORION_PLAN_FOR.get(plan, "orion_basic")
+    access = ({"plan": MEMBER_PLAN} if joining else
+              {"plan": orion_plan, "entitlements": {**ORION_ENTITLEMENTS[orion_plan], "plan": orion_plan},
+               "workspace": _workspace(session, uid)})
     try:
         token = sso.handoff_token(
             uid=uid, email=current["email"], name=_profile(session, current)["name"],
-            plan=orion_plan, entitlements={**ORION_ENTITLEMENTS[orion_plan], "plan": orion_plan},
-            workspace=_workspace(session, uid),
+            **access,
         )
     except sso.SSONotConfigured:
         log.warning("ORION hand-off requested but ORION_SSO_PRIVATE_KEY is not set")
         return _error(503, "NOT_CONFIGURED", "The CRM isn’t connected on this server yet.")
     return {"redirect": f"{ORION_WEB_URL}/sso#token={token}"}
+
+
+class VerifyIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+def _me(session: Session, current: dict) -> User | None:
+    return session.exec(select(User).where(User.email == current["email"])).first()
+
+
+@orionAPI.get("/verify")
+def verify_status(current: CurrentUser, session: SessionDep):
+    """Can this account confirm it's them with a 2FA code yet?"""
+    user = _me(session, current)
+    return {"uid": current["uid"], "email": current["email"], "twofa": bool(user and user.twofa_confirmed)}
+
+
+@orionAPI.post("/verify")
+@limiter.limit("5/minute")
+def verify(request: Request, body: VerifyIn, current: CurrentUser, session: SessionDep):
+    """A correct 2FA code -> back to ORION's vault with a one-minute, single-use proof."""
+    user = _me(session, current)
+    if user is None or not user.twofa_confirmed:
+        return _error(409, "TWOFA_OFF", "Set up two-step verification first.")
+    if not verify2FAcode(str(user.uid), body.code.replace(" ", ""), session):
+        return _error(422, "TOTP_INVALID", "That code isn’t right. Codes change every 30 seconds.")
+    try:
+        token = sso.step_up_token(str(user.uid))
+    except sso.SSONotConfigured:
+        return _error(503, "NOT_CONFIGURED", "The CRM isn’t connected on this server yet.")
+    return {"redirect": f"{ORION_WEB_URL}/vault#verified={token}"}
 
 
 def install(app: FastAPI) -> None:

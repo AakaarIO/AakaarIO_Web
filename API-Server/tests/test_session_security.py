@@ -104,6 +104,25 @@ def test_confirmed_2fa_is_required_at_sign_in(c):
     assert login(c, totp=pyotp.TOTP(secret).now()).status_code == 200
 
 
+def test_the_2fa_secret_is_never_shown_once_it_is_on(c):
+    token = login(c).json()["token"]
+    url = f"{P}/auth/2fa/{c.uid}"
+
+    def secret():
+        with Session(c.engine) as s:
+            return s.get(User, "ann@example.com").twoFA_secret
+
+    before = secret()
+    assert c.get(url, headers=hdr(token)).json()["data"].startswith("data:image/png")
+    assert secret() != before  # a fresh one each time it's shown
+    code = pyotp.TOTP(secret()).now()
+    assert c.post(url, json={"code": f"{code[:3]} {code[3:]}"}, headers=hdr(token)).status_code == 200
+    on = secret()
+    r = c.get(url, headers=hdr(token))
+    assert r.status_code == 409 and r.json()["code"] == "TWOFA_ON" and "data" not in r.json()
+    assert secret() == on  # and asking again doesn't break the phone that's set up
+
+
 def _google_sign_in(c, monkeypatch):
     """Run the Google callback with Google itself faked out."""
     from urllib.parse import parse_qs, urlparse

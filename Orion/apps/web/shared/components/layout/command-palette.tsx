@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "@/store/app-store";
 import { mainNavItems, secondaryNavItems } from "@/shared/constants/navigation";
+import { useCan } from "@/features/access/api";
 import { fullName, useCompanies, useContacts, useDeals, useLeads, useTasks } from "@/features/crm/api";
 import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 import { startNewItem } from "@/shared/components/layout/keyboard-shortcuts";
@@ -110,6 +111,7 @@ function useRecords(): RecordItem[] {
 }
 
 function PaletteBody() {
+  const can = useCan();
   const router = useRouter();
   const pathname = usePathname();
   const setOpen = useAppStore((state) => state.setCommandPaletteOpen);
@@ -210,7 +212,7 @@ function PaletteBody() {
             ) : null}
 
             <Command.Group heading="Pages" className={groupClass}>
-              {[...mainNavItems, ...secondaryNavItems].map((item) => (
+              {[...mainNavItems, ...secondaryNavItems].filter((item) => can(item.needs)).map((item) => (
                 <Command.Item key={item.href} value={`page ${item.label} ${item.href}`} onSelect={() => go(item.href)} className={itemClass}>
                   <item.icon className="h-4 w-4 text-muted-foreground" />
                   <span>{item.label}</span>
