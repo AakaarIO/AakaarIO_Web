@@ -7,12 +7,30 @@ services:
       - "80:80"
       - "443:443"
       - "443:443/udp"
+    environment:
+      ORION_MODE: subdomain
     command: ["caddy", "run", "--config", "/etc/caddy/Prod.Caddyfile", "--adapter", "caddyfile"]
     volumes:
       - ./deploy/ec2/Caddyfile:/etc/caddy/Prod.Caddyfile:ro
       # Certificates survive rebuilds (Let's Encrypt rate-limits re-issuing).
       - caddy-data:/data
       - caddy-config:/config
+
+  # ORION lives at the root of orion.<domain> (deploy/ec2/Caddyfile), not /crm.
+  orion-web:
+    build:
+      args:
+        NEXT_PUBLIC_BASE_PATH: ""
+  aakaario-api:
+    environment:
+      ORION_WEB_URL: https://orion.${DOMAIN:?set DOMAIN in .env}
+      ORION_INTERNAL_WEB_URL: http://orion-web:3000
+  crm-api:
+    environment:
+      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN}"]'
+  databelt-api:
+    environment:
+      ORION_CORS_ORIGINS: '["${PUBLIC_URL}", "https://orion.${DOMAIN}"]'
 
 volumes:
   caddy-data:
