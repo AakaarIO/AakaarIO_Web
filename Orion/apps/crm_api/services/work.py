@@ -87,6 +87,17 @@ class Reach:
     def may_assign(self, user_id: uuid.UUID) -> bool:
         return user_id == self.me or self.is_responsible_for(user_id)
 
+    def sees_performance_of(self, user: User) -> bool:
+        """Your own; as a Manager or above, people you manage. An Admin sees
+        everyone but the Owner."""
+        if user.workspace_id != self.workspace_id:
+            return False
+        if user.id == self.me or self.level == levels.OWNER:
+            return True
+        if self.level < levels.MANAGER or user.level == levels.OWNER:
+            return False
+        return self.is_responsible_for(user.id)
+
     # ── tasks ─────────────────────────────────────────────────────────────
     def visible(self) -> ColumnElement[bool]:
         if self.manages is None:

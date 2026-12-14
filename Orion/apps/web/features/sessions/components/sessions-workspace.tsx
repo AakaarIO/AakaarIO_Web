@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarRange, ChevronLeft, ChevronRight, Flag, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Building2, CalendarRange, ChevronLeft, ChevronRight, Flag, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { ADMIN, MANAGER, TEAM_LEAD, useMe } from "@/features/access/api";
@@ -32,13 +32,22 @@ const addDays = (iso: string, days: number) => {
 };
 const reportName = (r: Pick<Report, "kind" | "week">) => (r.kind === "final" ? KIND.final : `Week ${r.week} · ${KIND[r.kind]}`);
 
-function Health({ progress }: { progress: Progress }) {
+export function Health({ progress }: { progress: Progress }) {
   const { label, tone } = HEALTH[progress.health];
   return <span className={cn("shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium", tone)}>{label}</span>;
 }
 
+/** Whose session it is: a team's, or the whole company's by name. */
+export function Owner({ session, link = false }: { session: WorkSession; link?: boolean }) {
+  const company = useMe().data?.workspace_name;
+  const look = "inline-flex items-center gap-1 rounded-md border border-border bg-foreground/[0.04] px-1.5 py-0.5 text-xs font-medium text-foreground";
+  if (!session.team) return <span className={look}><Building2 className="h-3 w-3 text-primary" aria-hidden="true" />{company || "Whole company"}</span>;
+  const body = <><UsersRound className="h-3 w-3 text-primary" aria-hidden="true" />{session.team.name} team</>;
+  return link ? <Link href={`/team?id=${session.team.id}`} className={cn(look, "hover:border-primary/40")}>{body}</Link> : <span className={look}>{body}</span>;
+}
+
 /** Done, waiting for approval, and where the session should be by now. */
-function Bar({ progress, expected = true }: { progress: Progress; expected?: boolean }) {
+export function Bar({ progress, expected = true }: { progress: Progress; expected?: boolean }) {
   const review = progress.total ? (100 * progress.review) / progress.total : 0;
   return (
     <div>
@@ -94,7 +103,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <label className="block text-xs text-muted-foreground">Goal <span className="opacity-70">(optional)</span><input maxLength={2000} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="What should be true at the end?" className={field} /></label>
         <label className="block text-xs text-muted-foreground">Team
           <select required={(me?.level ?? 0) < ADMIN} value={team} onChange={(e) => setTeam(e.target.value)} className={field}>
-            <option value="">{(me?.level ?? 0) >= ADMIN ? "Whole company" : "Choose a team"}</option>
+            <option value="">{(me?.level ?? 0) >= ADMIN ? `${me?.workspace_name || "Whole company"} (everyone)` : "Choose a team"}</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
@@ -150,7 +159,7 @@ function TaskList({ title, tasks, tone }: { title: string; tasks: SessionTask[];
   );
 }
 
-function ReportCard({ report, open }: { report: Report; open: boolean }) {
+export function ReportCard({ report, open }: { report: Report; open: boolean }) {
   return (
     <details open={open} className="orion-panel p-4">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -192,7 +201,7 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5"><h1 className="text-xl font-semibold tracking-tight text-foreground">{s.name}</h1><Health progress={s.progress} /></div>
-          <p className="mt-0.5 text-xs text-muted-foreground">{s.team?.name ?? "Whole company"} · {shortDay(s.starts_on)} to {shortDay(s.ends_on)} · {s.days} days · {STATE[s.state]}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><Owner session={s} link /> {shortDay(s.starts_on)} to {shortDay(s.ends_on)} · {s.days} days · {STATE[s.state]}</p>
           {s.goal ? <p className="mt-2 max-w-prose text-sm text-foreground">{s.goal}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -295,7 +304,7 @@ export function SessionsWorkspace() {
           <ul className="grid gap-3 lg:grid-cols-2">
             {running.map((s) => (
               <li key={s.id}><button type="button" onClick={() => open(s.id)} className="orion-panel orion-panel-hover w-full p-4 text-left transition">
-                <span className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-foreground">{s.name}</span><span className="text-xs text-muted-foreground">{s.team?.name ?? "Whole company"} · {shortDay(s.starts_on)} – {shortDay(s.ends_on)} · {STATE[s.state]}</span></span><Health progress={s.progress} /></span>
+                <span className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-foreground">{s.name}</span><span className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><Owner session={s} /> {shortDay(s.starts_on)} – {shortDay(s.ends_on)} · {STATE[s.state]}</span></span><Health progress={s.progress} /></span>
                 <span className="mt-3 block"><Bar progress={s.progress} expected={s.state === "active"} /></span>
               </button></li>
             ))}
@@ -304,7 +313,7 @@ export function SessionsWorkspace() {
       <MonthView onOpen={open} />
       {closed.length ? (
         <section className="orion-panel p-4"><h2 className="text-sm font-semibold text-foreground">Closed sessions</h2>
-          <ul className="mt-1 divide-y divide-border">{closed.map((s) => <li key={s.id}><button type="button" onClick={() => open(s.id)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm text-foreground hover:text-primary"><span className="min-w-0 truncate">{s.name} <span className="text-xs text-muted-foreground">{s.team?.name ?? "Whole company"}</span></span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDay(s.ends_on)} · {s.progress.percent}% done</span></button></li>)}</ul>
+          <ul className="mt-1 divide-y divide-border">{closed.map((s) => <li key={s.id}><button type="button" onClick={() => open(s.id)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm text-foreground hover:text-primary"><span className="min-w-0 truncate">{s.name} <Owner session={s} /></span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDay(s.ends_on)} · {s.progress.percent}% done</span></button></li>)}</ul>
         </section>
       ) : null}
       {creating ? <CreateDialog onClose={() => setCreating(false)} onCreated={(s) => { setCreating(false); open(s.id); }} /> : null}

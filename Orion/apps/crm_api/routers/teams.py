@@ -28,6 +28,8 @@ from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.team import SyncRoom, Team, TeamMember
 from apps.crm_api.services import meetings
 from apps.crm_api.services.syncup import team_user_ids, workspace_users
+from apps.crm_api.services.work import reach_of
+from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.models.user import User
@@ -105,6 +107,15 @@ class PersonOut(BaseModel):
 
 class MemberOut(PersonOut):
     role: str
+    level: int
+    level_name: str
+    # Whether the caller may open this person's performance.
+    performance: bool
+
+
+class ManagerOut(BaseModel):
+    id: uuid.UUID
+    name: str
 
 
 class TeamOut(BaseModel):
@@ -112,7 +123,11 @@ class TeamOut(BaseModel):
     name: str
     description: str | None
     members: list[MemberOut]
+    #: The Managers (or above) these people report to, directly or through a lead.
+    managers: list[ManagerOut]
     can_manage: bool
+    # Whether the caller may see the team's tasks and sessions.
+    can_see_work: bool
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
@@ -172,9 +187,28 @@ async def _set_members(db: AsyncSession, p: Principal, team: Team, members: list
     await db.flush()
 
 
+def _managers(members: list[User], everyone: dict[uuid.UUID, User]) -> list[ManagerOut]:
+    found: dict[uuid.UUID, User] = {}
+    for person in members:
+        who: User | None = person
+        # Levels only go up along a reporting line, so this always ends.
+        while who is not None and who.level < levels.MANAGER:
+            who = everyone.get(who.manager_id) if who.manager_id else None
+        if who is not None and who.is_active:
+            found[who.id] = who
+    return [ManagerOut(id=u.id, name=u.full_name or u.email) for u in found.values()]
+
+
 async def _out(db: AsyncSession, p: Principal, teams: list[Team]) -> list[TeamOut]:
     if not teams:
         return []
+    reach = await reach_of(db, p)
+    everyone = {
+        u.id: u
+        for u in (
+            await db.execute(select(User).where(User.workspace_id == p.workspace_id))
+        ).scalars()
+    }
     rows = (
         await db.execute(
             select(TeamMember.team_id, TeamMember.role, User.id, User.full_name, User.email)
@@ -186,7 +220,15 @@ async def _out(db: AsyncSession, p: Principal, teams: list[Team]) -> list[TeamOu
     by_team: dict[uuid.UUID, list[MemberOut]] = {t.id: [] for t in teams}
     for r in rows:
         by_team[r.team_id].append(
-            MemberOut(id=r.id, name=r.full_name or r.email, email=r.email, role=r.role)
+            MemberOut(
+                id=r.id,
+                name=r.full_name or r.email,
+                email=r.email,
+                role=r.role,
+                level=everyone[r.id].level,
+                level_name=levels.LEVEL_NAMES[everyone[r.id].level],
+                performance=reach.sees_performance_of(everyone[r.id]),
+            )
         )
     writer = p.has_permission("teams", "write")
     return [
@@ -195,6 +237,10 @@ async def _out(db: AsyncSession, p: Principal, teams: list[Team]) -> list[TeamOu
             name=t.name,
             description=t.description,
             members=by_team[t.id],
+            managers=_managers([everyone[m.id] for m in by_team[t.id]], everyone),
+            can_see_work=reach.everything
+            or t.id in reach.teams
+            or any(reach.is_responsible_for(m.id) for m in by_team[t.id]),
             can_manage=writer or any(m.id == p.user_id and m.role == "lead" for m in by_team[t.id]),
         )
         for t in teams
