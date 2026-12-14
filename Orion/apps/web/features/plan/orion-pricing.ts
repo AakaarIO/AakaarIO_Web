@@ -1,21 +1,20 @@
 /**
- * ORION pricing — from "ORION_Pricing_Architecture.xlsx" (sheets: ORION Plans,
- * Feature Matrix, ORION Add-ons, Price Calculator; prices checked 19–20 Sep 2026).
- * The same figures are in AakaarIO's price book (API-Server/app/billing/pricebook.py),
- * where ORION is billed. Prices are monthly, in ₹, excluding GST (18%).
+ * ORION pricing. Plans are for a whole company, by the month or the year, with
+ * GST in the price (Basic ₹800 / ₹8,000, Pro ₹1,800 / ₹18,000; set 14 Dec 2026). Add-ons are monthly and exclude GST
+ * (18%), from "ORION_Pricing_Architecture.xlsx". The same figures are in AakaarIO's
+ * price book (API-Server/app/billing/pricebook.py), where ORION is billed: change both.
  */
 
 export type OrionPlanId = "orion_basic" | "orion_pro";
 
+export type Period = "month" | "year";
+
 export interface OrionPlan {
   id: OrionPlanId;
   name: string;
-  priceLabel: string; // as the sheet states it
-  base: number; // base price used by the estimator (includes `usersIncluded`)
-  usd: string;
+  price: Record<Period, number>; // ₹ for the whole company, GST included
   usersIncluded: number;
-  extraUser: number; // ₹ per extra user / month
-  maxUsers: number;
+  maxUsers: number; // with Workforce seat packs
   audience: string;
   offering: string;
   highlights: string[];
@@ -27,16 +26,13 @@ export const ORION_PLANS: OrionPlan[] = [
   {
     id: "orion_basic",
     name: "ORION Basic",
-    priceLabel: "₹8,000–₹12,000",
-    base: 8000,
-    usd: "from $99",
+    price: { month: 800, year: 8000 },
     usersIncluded: 10,
-    extraUser: 700,
     maxUsers: 25,
     audience: "Small sales teams replacing spreadsheets and WhatsApp follow-ups.",
     offering: "CRM: leads, contacts, companies, deals, pipeline, tasks, activities, reports and dashboards.",
     highlights: [
-      "10 users included · ₹700 per extra user, up to 25",
+      "10 people included · Workforce packs add more, up to 25",
       "Nova AI Basic — 500 queries / month",
       "Workforce: 10 seats",
       "Intelligence: standard reports",
@@ -50,16 +46,13 @@ export const ORION_PLANS: OrionPlan[] = [
   {
     id: "orion_pro",
     name: "ORION Pro",
-    priceLabel: "≈ ₹20,000+",
-    base: 20000,
-    usd: "from $259",
+    price: { month: 1800, year: 18000 },
     usersIncluded: 20,
-    extraUser: 900,
     maxUsers: 60,
     audience: "Growing teams that need automation and Google / Microsoft workflows.",
     offering: "Advanced CRM and workflows, API and webhooks, advanced pipelines and reporting — everything in Basic.",
     highlights: [
-      "20 users included · ₹900 per extra user, up to 60",
+      "20 people included · Workforce packs add more, up to 60",
       "Nova AI Pro — 2,000 queries / month",
       "Workforce: 20 seats",
       "Intelligence Pro — 10–15 reports / dashboards",
@@ -146,14 +139,14 @@ export const ESTIMATOR = {
   storage: { None: 0, Basic: 599, Pro: 999, Max: 1799 } as Record<string, number>,
   whatsapp: 999,
   gst: 0.18,
-  annualDiscount: 0.2,
 };
 
 export const PRICING_NOTES = [
-  "Prices are per month and exclude GST (18%). Annual billing is 20% off; monthly is at list.",
+  "Plans are paid by the month (30 days) or the year for your whole company, and the price includes GST. Nothing renews by itself.",
+  "Add-ons are monthly and exclude GST (18%).",
   "Above 60 users, Data Belt at scale, dedicated infrastructure or an SLA → AakaarIO Enterprise / Ecosystem.",
   "WhatsApp is a pass-through: Meta charges per delivered template message, billed at cost +15%.",
-  "ORION is billed through your AakaarIO account — plans and add-ons are managed in AakaarIO billing.",
+  "ORION is billed through your AakaarIO account. AakaarIO Max includes ORION Basic; Enterprise and Ecosystem include ORION Pro.",
 ];
 
 /** ₹ per month of one unit, for the cart estimate (the server prices the order). */

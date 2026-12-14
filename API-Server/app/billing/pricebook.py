@@ -13,8 +13,8 @@ Feature states: included · limited · manual · addon · optional · custom · 
 
 from __future__ import annotations
 
-VERSION = "2026-10-17.1"
-EFFECTIVE_FROM = "2026-10-17"
+VERSION = "2026-12-14.1"
+EFFECTIVE_FROM = "2026-12-14"
 SOURCES = ["Aakaario_Pricing_Architecture.docx", "Aakaario_Pricing_Architecture.xlsx", "ORION_Pricing_Architecture.xlsx"]
 ANNUAL_DISCOUNT = 0.20
 GST_RATE = 0.18
@@ -274,17 +274,36 @@ DATA_BELT_CONFIGS = [
     {"id": "scale", "name": "Scale", "price_inr": 236000, "volume": "≈5,000 GB", "connectors": "≈40", "runs": "24 runs/day", "cdc": True, "streaming": True},
 ]
 
+# ORION on its own, for a whole company: paid by the month or the year, GST already
+# inside the price. It opens ORION and nothing else — no AakaarIO plan, no AI credits.
+# Sold online by billing/checkout.py; Max, Enterprise and Ecosystem still include ORION.
+#   users      people included (Workforce seat packs add more)
+#   max_users  the most people the plan can hold, packs included
+ORION_PLANS = {
+    "orion_basic": {"name": "ORION Basic", "price_inr": {"month": 800, "year": 8000}, "users": 10, "max_users": 25},
+    "orion_pro": {"name": "ORION Pro", "price_inr": {"month": 1800, "year": 18000}, "users": 20, "max_users": 60},
+}
+# days in one paid term, and how long before its end it can be renewed
+ORION_TERMS = {"month": {"days": 30, "renew_days": 7}, "year": {"days": 365, "renew_days": 30}}
+# what a subscription row is called → (plan, term)
+ORION_SUBS = {**{p: (p, "year") for p in ORION_PLANS}, **{f"{p}_month": (p, "month") for p in ORION_PLANS}}
+
+
+def _orion_offer(pid: str, **includes) -> dict:
+    y = ORION_PLANS[pid]
+    return {"id": pid, "name": y["name"], "price_inr": y["price_inr"], "gst_included": True,
+            "users": f"{y['users']} people included; Workforce packs add more, up to {y['max_users']}", **includes}
+
+
 ORION = {
     "standalone": [
-        {"id": "orion_basic", "name": "ORION Basic", "price": "₹8,000–₹12,000 / month", "price_usd": "from $99", "users": "10 included (₹700/user extra, up to 25)",
-         "nova": "Nova AI Basic — 500 queries/month", "workforce": "10 seats", "intelligence": "Basic reports", "automation": "Add-on",
-         "connectors": "Basic connectors + Git; others as add-ons", "support": "Email, 24-hour response"},
-        {"id": "orion_pro", "name": "ORION Pro", "price": "≈ ₹20,000+ / month", "price_usd": "from $259", "users": "20 included (₹900/user extra, up to 60)",
-         "nova": "Nova AI Pro — 2,000 queries/month", "workforce": "20 seats", "intelligence": "Pro — 10–15 reports/dashboards", "automation": "10,000 runs/month included",
-         "connectors": "Google Workspace, Microsoft 365, Git; Slack/Jira/Notion/MCP as add-ons", "support": "Priority chat, 4-business-hour response"},
+        _orion_offer("orion_basic", nova="Nova AI Basic — 500 queries/month", workforce="10 seats", intelligence="Basic reports", automation="Add-on",
+                     connectors="Basic connectors + Git; others as add-ons", support="Email, 24-hour response"),
+        _orion_offer("orion_pro", nova="Nova AI Pro — 2,000 queries/month", workforce="20 seats", intelligence="Pro — 10–15 reports/dashboards", automation="10,000 runs/month included",
+                     connectors="Google Workspace, Microsoft 365, Git; Slack/Jira/Notion/MCP as add-ons", support="Priority chat, 4-business-hour response"),
     ],
     "boundaries": [
-        "ORION is a capability inside higher AakaarIO plans, not a separate AakaarIO tier.",
+        "ORION Basic and Pro can be bought on their own, by the month or the year, for your whole company. They open ORION only — building apps needs an AakaarIO plan.",
         "Enterprise includes the ORION package: CRM, Nova AI (Pro-level), Workforce, Intelligence, Automation and business connectors.",
         "Ecosystem includes ORION Max/Extreme and Nova AI Max.",
         "Max includes ORION CRM at the ORION Basic level; Nova AI, extra seats and Automation are add-ons.",
@@ -310,7 +329,7 @@ POLICIES = [
     {"id": "rollover", "title": "Credit rollover", "rule": "Start and Starter credits don't roll over. Pro and Max carry up to 20% of monthly credits for one month.", "enforced": False},
     {"id": "addons_change", "title": "Add-ons on plan change", "rule": "Add-ons the new plan isn't eligible for end at the cycle end; their data is kept for 30 days.", "enforced": False},
     {"id": "failed_payment", "title": "Failed payments", "rule": "7-day grace period, then read-only mode. Apps keep running for 14 days, then the account is suspended. Customer data is never deleted for non-payment before 60 days.", "enforced": False},
-    {"id": "tax", "title": "Taxes", "rule": "Prices exclude taxes. GST at 18% is added for customers in India; international tax treatment depends on your location.", "enforced": True},
+    {"id": "tax", "title": "Taxes", "rule": "Prices exclude taxes, except ORION Basic and Pro bought on their own, which already include GST. GST at 18% is added for customers in India; international tax treatment depends on your location.", "enforced": True},
 ]
 
 DEVELOPER_COMPARISON = {"developer_inr_year": [600000, 1800000], "plan": "pro"}

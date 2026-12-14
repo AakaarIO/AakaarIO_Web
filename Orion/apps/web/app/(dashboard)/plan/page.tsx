@@ -1,31 +1,32 @@
 "use client";
 
 /**
- * ORION plans — what "Upgrade to Pro" opens. Plans, a price estimator, the
- * feature matrix and the add-ons, all from the ORION pricing sheet
- * (features/plan/orion-pricing.ts). ORION is billed through AakaarIO, so the
- * plan buttons continue to AakaarIO's pricing at its ORION section.
+ * ORION plans — what "Upgrade to Pro" opens. The two plans, a price
+ * estimator, the feature matrix and the add-ons (features/plan/orion-pricing.ts).
+ * ORION is billed through AakaarIO, so the Owner's plan buttons continue to
+ * AakaarIO's ORION checkout; everyone else is told to ask the Owner.
  */
 
 import { ArrowUpRight, Check, Minus, Sparkles } from "lucide-react";
 import { useState } from "react";
 
+import { OWNER, useMe } from "@/features/access/api";
 import { planName, usePlan } from "@/features/crm/api";
 import { OrionAddonShop } from "@/features/plan/addon-cart";
 import { PriceEstimator } from "@/features/plan/estimator";
 import {
-  ESTIMATOR,
   FEATURE_MATRIX,
   ORION_PLANS,
   PRICING_NOTES,
   inr,
   type Cell,
   type OrionPlanId,
+  type Period,
 } from "@/features/plan/orion-pricing";
 import { aakaarioUrl } from "@/shared/lib/aakaario";
 import { cn } from "@/shared/lib/utils";
 
-const ORION_BILLING = aakaarioUrl("/pricing#orion");
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
 
 function currentPlanId(plan: string | null | undefined): OrionPlanId | null {
   if (plan === "orion_pro" || plan === "premium") return "orion_pro";
@@ -44,7 +45,10 @@ function CellMark({ value }: { value: Cell }) {
 export default function PlanPage() {
   const { data } = usePlan();
   const current = currentPlanId(data?.plan);
-  const [annual, setAnnual] = useState(false);
+  const [per, setPer] = useState<Period>("year");
+  const { data: me } = useMe();
+  const isOwner = me?.level === OWNER;
+  const until = data?.plan_expires_at ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,21 +58,21 @@ export default function PlanPage() {
           <p className="mt-0.5 text-sm text-muted-foreground">
             {current ? (
               <>
-                You’re on <span className="font-medium text-foreground">{planName(data?.plan)}</span>.
+                You’re on <span className="font-medium text-foreground">{planName(data?.plan)}</span>{until && `, paid until ${day(until)}`}.
                 {current === "orion_basic"
                   ? " Upgrade to Pro for automation, Google and Microsoft workflows and more seats."
                   : " Add capacity with add-ons whenever you need it."}
               </>
             ) : (
-              "Two plans, priced for Indian teams. Billed through your AakaarIO account."
+              "Two plans for your whole company. GST is included in the price."
             )}
           </p>
         </div>
-        <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Billing period">
-          {([["Monthly", false], ["Annual · save 20%", true]] as const).map(([label, value]) => (
-            <button key={label} type="button" role="radio" aria-checked={annual === value} onClick={() => setAnnual(value)}
+        <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Pay by">
+          {([["month", "Monthly"], ["year", "Yearly, 2 months free"]] as const).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={per === id} onClick={() => setPer(id)}
               className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition",
-                annual === value ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
+                per === id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
               {label}
             </button>
           ))}
@@ -80,7 +84,6 @@ export default function PlanPage() {
         {ORION_PLANS.map((p) => {
           const isCurrent = p.id === current;
           const isPro = p.id === "orion_pro";
-          const price = annual ? p.base * (1 - ESTIMATOR.annualDiscount) : p.base;
           return (
             <article key={p.id} className={cn("orion-panel relative flex flex-col p-5", isPro && "ring-1 ring-primary/40")}>
               <div className="flex items-start justify-between gap-3">
@@ -101,13 +104,11 @@ export default function PlanPage() {
               </div>
 
               <p className="mt-4 flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-2xl font-semibold text-foreground">{annual ? `from ${inr(price)}` : p.priceLabel}</span>
-                <span className="text-xs text-muted-foreground">/ month · {p.usd} · ex-GST</span>
+                <span className="text-2xl font-semibold text-foreground">{inr(p.price[per])}</span>
+                <span className="text-xs text-muted-foreground">a {per} · GST included</span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {annual
-                  ? `Billed yearly at 20% off list (${p.priceLabel} / month).`
-                  : `Base ${inr(p.base)} with ${p.usersIncluded} users; ${inr(p.extraUser)} per extra user.`}
+                One price for your whole company, with {p.usersIncluded} people included.
               </p>
               <p className="mt-3 text-sm text-foreground/90">{p.offering}</p>
 
@@ -120,23 +121,31 @@ export default function PlanPage() {
                 ))}
               </ul>
 
-              <a
-                href={ORION_BILLING}
-                className={cn(
-                  "mt-5 flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition active:scale-[0.99]",
-                  isPro && !isCurrent ? "bg-primary text-primary-foreground hover:brightness-110" : "border border-border text-foreground hover:bg-foreground/[0.06]",
-                )}
-              >
-                {isCurrent ? "Manage in AakaarIO billing" : isPro && current === "orion_basic" ? "Upgrade to ORION Pro" : `Get ${p.name}`}
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              {isOwner ? (
+                <a
+                  href={aakaarioUrl(`/workspace/orion-plan?plan=${p.id}&per=${per}`)}
+                  className={cn(
+                    "mt-5 flex h-10 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition active:scale-[0.99]",
+                    isPro && !isCurrent ? "bg-primary text-primary-foreground hover:brightness-110" : "border border-border text-foreground hover:bg-foreground/[0.06]",
+                  )}
+                >
+                  {isCurrent ? "View or renew" : isPro && current === "orion_basic" ? "Upgrade to ORION Pro" : `Get ${p.name}`}
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              ) : (
+                me && (
+                  <p className="mt-5 text-sm text-muted-foreground">
+                    {isCurrent ? "Your workspace’s Owner manages this plan." : "Ask your workspace’s Owner to change the plan."}
+                  </p>
+                )
+              )}
             </article>
           );
         })}
       </section>
 
       {/* ── estimator (plan + every add-on → cart) ── */}
-      <PriceEstimator current={current} annual={annual} />
+      <PriceEstimator current={current} per={per} />
 
       {/* ── feature matrix ── */}
       <section id="compare" className="orion-panel overflow-hidden" aria-labelledby="compare-title">

@@ -5,7 +5,7 @@
 > tested, and mapped to code below. Remaining gaps are listed honestly in §9.
 >
 > **Product decisions** (2026-10-11, updated 2026-10-12): the CRM is sold as
-> **ORION Basic** (₹8,000/mo · $99) and **ORION Pro** (₹20,000/mo · $259) via
+> **ORION Basic** (₹800 a month or ₹8,000 a year, GST included) and **ORION Pro** (₹1,800 a month or ₹18,000 a year, GST included) via
 > Razorpay, with a 14-day no-card trial (§2.5); the Deploy Agent ships apps to **AWS**; Orion stays a separate app
 > served on the **same domain** (`/crm`), reskinned as part of AakaarIO, with
 > the user's AakaarIO email (single sign-on, no second password).
@@ -127,7 +127,7 @@ replayed deliveries (`app/api/orion.py`) and acts in
 
 | | ORION Basic | ORION Pro |
 |---|---|---|
-| Price (ex-GST; +18% on INR) | ₹8,000/mo · $99 | ₹20,000/mo · $259 |
+| Price for the whole company (GST included) | ₹800 a month or ₹8,000 a year | ₹1,800 a month or ₹18,000 a year |
 | Users | 10 incl. (+₹700, max 25) | 20 incl. (+₹900, max 60) |
 | Nova AI | 500 queries/mo | 2,000 queries/mo |
 | Automation | add-on | 10,000 runs/mo |

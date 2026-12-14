@@ -21,6 +21,7 @@ const METER = { nova_queries: 'Nova AI queries', automation_runs: 'Automation ru
 const EVENT = {
   activate: 'Activated',
   renew: 'Renewed',
+  upgrade: 'Upgraded',
   cancel: 'Set to cancel',
   resume: 'Cancellation undone',
   quantity: 'Quantity change scheduled',
@@ -57,7 +58,7 @@ function AddonRow({ sub, busy, onAction }) {
   const contract = sub.source === 'contract';
   const what = sub.per_app ? sub.apps.map((a) => a.name).join(', ') : sub.quantity > 1 ? `× ${sub.quantity}` : '';
   const facts = [
-    contract ? 'Included by contract' : `${inr(sub.monthly_inr)}/month`,
+    contract ? 'Included by contract' : sub.orion_inr ? `${inr(sub.orion_inr)}/${sub.interval}, GST included` : `${inr(sub.monthly_inr)}/month`,
     active ? (sub.period_end ? `${sub.cancel_at_period_end ? 'ends' : 'paid through'} ${day(sub.period_end)}` : null) : `${sub.status} ${day(sub.period_end)}`,
     sub.pending_quantity ? `changes to ${sub.pending_quantity} at renewal (${inr(sub.next_monthly_inr)}/month)` : null,
     sub.seats ? `+${sub.seats} seats` : null,
@@ -91,12 +92,13 @@ function AddonRow({ sub, busy, onAction }) {
               )}
             </span>
           )}
-          {(sub.status === 'expired' || (active && !sub.cancel_at_period_end)) && (
+          {sub.renewable !== false && (sub.status === 'expired' || (active && !sub.cancel_at_period_end)) && (
             <button type="button" className={s.btn} disabled={busy} onClick={() => onAction('renew', sub)}>
               Renew
             </button>
           )}
           {active &&
+            !sub.orion_inr && // a paid term simply ends; there is nothing to cancel
             (sub.cancel_at_period_end ? (
               <button type="button" className={s.btn} disabled={busy} onClick={() => onAction('resume', sub)}>
                 Keep it
@@ -150,7 +152,7 @@ export default function BillingCard({ signedIn }) {
       } else if (kind === 'renew') {
         const order = await pricingApi.renew(sub.id);
         const paid = await payOrder(order);
-        setNotice({ ok: paid.status === 'paid', text: paid.status === 'paid' ? `${sub.name} renewed — order #${paid.id}.` : paid.note });
+        setNotice({ ok: paid.status === 'paid', text: paid.status === 'paid' ? `${sub.name} renewed — order #${paid.id}.${sub.orion_inr ? ' Open ORION once to switch the new dates on for your company.' : ''}` : paid.note });
       }
       await load();
     } catch (e) {
@@ -182,6 +184,7 @@ export default function BillingCard({ signedIn }) {
 
   const { me, addons, usage, orders, events } = data;
   const held = addons.items.filter((x) => x.status === 'active');
+  const monthly = held.filter((x) => !x.orion_inr);
 
   return (
     <>
@@ -202,9 +205,9 @@ export default function BillingCard({ signedIn }) {
         icon={Puzzle}
         title="Add-ons"
         desc={
-          held.length
-            ? `${inr(addons.recurring_inr)}/month + GST for ${held.length} add-on${held.length === 1 ? '' : 's'} · next renewals ${inr(addons.next_renewal_inr)}/month${addons.orion_seats ? ` · ${addons.orion_seats} ORION seats` : ''}`
-            : 'No add-ons yet.'
+          monthly.length
+            ? `${inr(addons.recurring_inr)}/month + GST for ${monthly.length} add-on${monthly.length === 1 ? '' : 's'} · next renewals ${inr(addons.next_renewal_inr)}/month${addons.orion_seats ? ` · ${addons.orion_seats} ORION seats` : ''}`
+            : 'No monthly add-ons yet.'
         }
       >
         <Link href="/pricing#addons" className={s.btn}>

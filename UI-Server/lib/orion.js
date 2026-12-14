@@ -6,7 +6,7 @@
 // /workspace/crm, which asks the API for a one-time sign-in link and lands the
 // user in the CRM already signed in, with the same account.
 //
-//   GET  /api/v1/app/orion/status  → { available, entitled, plan, planName, orionPlan, configured, online, crmUrl, upgradeRequired,
+//   GET  /api/v1/app/orion/status  → { available, entitled, plan, planName, orionPlan, orionUntil, orionEnded, configured, online, crmUrl, upgradeRequired,
 //                                      account: { name, email }, workspace: { live_apps, monitored_projects } }
 //   POST /api/v1/app/orion/sso     → { redirect }   402 UPGRADE_REQUIRED · 503 NOT_CONFIGURED / CRM_OFFLINE · 401 signed out
 //   (404 NOT_AVAILABLE: the API predates ORION)
@@ -16,6 +16,8 @@
 import { API_BASE, ENDPOINTS, authHeaders } from '@/lib/api';
 
 export const CRM_PATH = '/workspace/crm';
+// ORION on its own, by the month or year
+export const ORION_PLAN_PATH = '/workspace/orion-plan';
 // ORION's invitation page sends people here with ?join=1: sign in, then straight back.
 export const JOIN_KEY = 'orion:join';
 // set by the header's Orion pill when it plays its warp, so the launcher skips the long splash

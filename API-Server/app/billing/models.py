@@ -96,7 +96,7 @@ class BillingOrder(SQLModel, table=True):
     __tablename__ = "billing_orders"
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: str = Field(index=True, max_length=64)
-    kind: str = Field(max_length=16)                       # addons · renewal · credits
+    kind: str = Field(max_length=16)                       # addons · renewal · credits · plan · orion
     lines: list = Field(sa_column=Column(JSON))            # [{addon_id|credits, name, quantity, unit_paise, amount_paise, app_ids, billing}]
     cart_key: str = Field(max_length=200, index=True)      # identical carts reuse one pending order
     subtotal_paise: int
@@ -147,7 +147,7 @@ class AddonSubscription(SQLModel, table=True):
     addon_id: str = Field(max_length=32)
     quantity: int = 1
     app_ids: Optional[list] = Field(default=None, sa_column=Column(JSON))
-    status: str = Field(default="active", max_length=16)   # active · expired · cancelled
+    status: str = Field(default="active", max_length=16)   # active · expired · cancelled · upgraded
     source: str = Field(default="order", max_length=16)    # order · contract
     order_id: Optional[int] = None
     period_start: datetime = Field(default_factory=_now)

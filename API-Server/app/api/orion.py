@@ -12,7 +12,8 @@
 #   GET/POST /api/v1/app/orion/verify  a 2FA code, checked again before ORION's vault opens
 #
 # Access comes from the price book (feature "crm"): included on Max (ORION Basic),
-# Enterprise and Ecosystem (ORION Pro), or the contract add-on "orion_crm" (app/billing/checkout.py).
+# Enterprise and Ecosystem (ORION Pro), the contract add-on "orion_crm", or an ORION
+# plan bought on its own — checkout.orion_access() decides (app/billing/checkout.py).
 # The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
 
 import logging
@@ -39,9 +40,8 @@ log = logging.getLogger("aakaario.api.orion")
 
 orionAPI = APIRouter(prefix="/api/v1/app/orion", tags=["ORION CRM"])
 
-# ORION only understands its own plan names. Enterprise and Ecosystem include the
-# ORION package (Pro level); Max includes ORION Basic. One mapping, in app/billing/checkout.py.
-ORION_PLAN_FOR = checkout.ORION_PLAN_FOR
+# What each ORION plan allows. A plan bought on its own has a lower max_users
+# (the people it includes plus any seat packs): checkout.orion_access() works that out.
 ORION_ENTITLEMENTS = {
     "orion_basic": {
         "crm": True, "pipelines": "single", "reports": "basic", "nova_queries": 500, "workforce_seats": 10,
@@ -86,12 +86,11 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"code": code, "message": message})
 
 
-def _entitled(uid: str) -> tuple[bool, str]:
-    """(CRM usable, AakaarIO plan id). A read-only or suspended account can't open it."""
+def _access(uid: str) -> tuple[dict, str]:
+    """(what the account may use in ORION, AakaarIO plan id). A read-only or suspended account can't open it."""
     acc = billing.account(uid)
-    if acc.status in ("read_only", "suspended"):
-        return False, acc.plan_id
-    return checkout.has_orion_crm(uid, acc.plan_id), acc.plan_id
+    access = checkout.orion_access(uid, acc.plan_id)
+    return ({**access, "level": None} if acc.status in ("read_only", "suspended") else access), acc.plan_id
 
 
 def _profile(session: Session, current: dict) -> dict:
@@ -116,7 +115,8 @@ def _workspace(session: Session, uid: str) -> dict:
 @orionAPI.get("/status")
 def orion_status(current: CurrentUser, session: SessionDep):
     uid = current["uid"]
-    entitled, plan = _entitled(uid)
+    access, plan = _access(uid)
+    entitled = access["level"] is not None
     configured = bool(sso.ORION_SSO_PRIVATE_KEY)
     online = configured and entitled and _crm_reachable()
     return {
@@ -124,7 +124,10 @@ def orion_status(current: CurrentUser, session: SessionDep):
         "entitled": entitled,
         "plan": plan,
         "planName": pb.PLANS.get(plan, {}).get("name", plan.title()),
-        "orionPlan": ORION_PLAN_FOR.get(plan, "orion_basic") if entitled else None,
+        "orionPlan": access["level"],
+        # an ORION plan bought on its own: when it ends, or that it has ended
+        "orionUntil": access["until"].isoformat() if entitled and access["until"] else None,
+        "orionEnded": None if entitled else checkout.orion_ended(uid),
         "configured": configured,
         "online": online,
         "crmUrl": ORION_WEB_URL,
@@ -143,20 +146,24 @@ def orion_sso(request: Request, current: CurrentUser, session: SessionDep, membe
     proxy or access logs.
     """
     uid = current["uid"]
-    entitled, plan = _entitled(uid)
+    access, plan = _access(uid)
+    entitled = access["level"] is not None
     joining = member and not entitled and billing.account(uid).status != "suspended"
     if not entitled and not joining:
-        return _error(402, "UPGRADE_REQUIRED", "ORION CRM isn’t on your plan. It’s included in Max, Enterprise and Ecosystem.")
+        return _error(402, "UPGRADE_REQUIRED", "ORION isn’t on your account. Get ORION Basic or Pro, or an AakaarIO plan that includes it.")
     if sso.ORION_SSO_PRIVATE_KEY and not _crm_reachable():
         return _error(503, "CRM_OFFLINE", f"ORION’s CRM app isn’t answering at {ORION_WEB_URL}. Start it, then try again.")
-    orion_plan = ORION_PLAN_FOR.get(plan, "orion_basic")
-    access = ({"plan": MEMBER_PLAN} if joining else
-              {"plan": orion_plan, "entitlements": {**ORION_ENTITLEMENTS[orion_plan], "plan": orion_plan},
-               "workspace": _workspace(session, uid)})
+    if joining:
+        grants = {"plan": MEMBER_PLAN}
+    else:
+        level = access["level"]
+        people = {"max_users": access["max_users"]} if access["max_users"] else {}
+        grants = {"plan": level, "entitlements": {**ORION_ENTITLEMENTS[level], **people, "plan": level},
+                  "plan_expires_at": access["until"], "workspace": _workspace(session, uid)}
     try:
         token = sso.handoff_token(
             uid=uid, email=current["email"], name=_profile(session, current)["name"],
-            **access,
+            **grants,
         )
     except sso.SSONotConfigured:
         log.warning("ORION hand-off requested but ORION_SSO_PRIVATE_KEY is not set")

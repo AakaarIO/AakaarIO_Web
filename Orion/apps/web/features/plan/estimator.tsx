@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * "Estimate your monthly price" — the ORION pricing sheet's calculator with the
- * full add-on catalogue. The plan part (base + extra users) is the subscription;
- * the add-ons can go straight into the cart (store/addon-cart-store), which is
- * paid in AakaarIO billing. Add-ons are billed monthly, so the annual discount
- * applies to the plan only.
+ * "Estimate your price" — the plan (by the month or year, GST included) plus monthly
+ * add-ons (GST added). The add-ons can go straight into the cart
+ * (store/addon-cart-store), which is paid in AakaarIO billing. People beyond the
+ * plan's own come from Workforce seat packs.
  */
 
 import { ArrowUpRight, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { OWNER, useMe } from "@/features/access/api";
 import { addonById, addonStatus, planLabel } from "@/features/plan/addon-cart";
-import { ADDON_PRICE, ESTIMATOR, ORION_PLANS, inr, type OrionPlanId } from "@/features/plan/orion-pricing";
+import { ADDON_PRICE, ESTIMATOR, ORION_PLANS, inr, type OrionPlanId, type Period } from "@/features/plan/orion-pricing";
 import { aakaarioUrl } from "@/shared/lib/aakaario";
 import { cn } from "@/shared/lib/utils";
 import { useAddonCart } from "@/store/addon-cart-store";
@@ -64,10 +64,10 @@ const TIER_ID: Record<string, Record<string, string>> = {
   storage: { Basic: "storage_basic", Pro: "storage_pro", Max: "storage_max" },
 };
 
-export function PriceEstimator({ current, annual }: { current: OrionPlanId | null; annual: boolean }) {
+export function PriceEstimator({ current, per }: { current: OrionPlanId | null; per: Period }) {
+  const isOwner = useMe().data?.level === OWNER; // only the Owner buys a plan
   const [estPlan, setEstPlan] = useState<OrionPlanId>(current ?? "orion_pro");
   const plan = ORION_PLANS.find((p) => p.id === estPlan)!;
-  const [users, setUsers] = useState(plan.usersIncluded);
   const [std, setStd] = useState(0);
   const [prem, setPrem] = useState(0);
   const [mcp, setMcp] = useState(0);
@@ -92,9 +92,7 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
   const storagePick = storageOptions.includes(storage) ? storage : "None";
 
   const pickPlan = (id: OrionPlanId) => {
-    const p = ORION_PLANS.find((x) => x.id === id)!;
     setEstPlan(id);
-    setUsers((u) => Math.min(p.maxUsers, Math.max(p.usersIncluded, u)));
     setNote(null);
   };
   const touch = <T,>(fn: (v: T) => void) => (v: T) => {
@@ -118,12 +116,12 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
     return lines;
   }, [std, mcp, prem, automation, wf10, wf25, wf50, novaPick, intelPick, storagePick, whatsapp]);
 
-  const extraUsers = Math.max(0, users - plan.usersIncluded);
-  const planMonthly = plan.base + extraUsers * plan.extraUser;
-  const planBilled = annual ? planMonthly * (1 - ESTIMATOR.annualDiscount) : planMonthly;
+  const people = plan.usersIncluded + wf10 * 10 + wf25 * 25 + wf50 * 50;
+  const tooMany = people > plan.maxUsers;
   const addonsMonthly = addons.reduce((t, [id, q]) => t + (ADDON_PRICE[id] ?? 0) * q, 0);
-  const total = planBilled + addonsMonthly;
-  const gst = total * ESTIMATOR.gst;
+  const gst = addonsMonthly * ESTIMATOR.gst;
+  const monthly = per === "month";
+  const total = plan.price[per] + (addonsMonthly + gst) * (monthly ? 1 : 12);
 
   const addToCart = () => {
     const skipped: string[] = [];
@@ -157,13 +155,17 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
     <section id="estimate" className="orion-panel grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)]" aria-labelledby="estimate-title">
       <div className="flex flex-col gap-3.5">
         <div>
-          <h2 id="estimate-title" className="text-[15px] font-semibold text-foreground">Estimate your monthly price</h2>
-          <p className="mt-0.5 text-[11.5px] text-muted-foreground">The pricing sheet’s calculator, with every ORION add-on. Add your choices to the cart when you’re ready.</p>
+          <h2 id="estimate-title" className="text-[15px] font-semibold text-foreground">Estimate your price</h2>
+          <p className="mt-0.5 text-[11.5px] text-muted-foreground">Your plan plus any monthly add-ons. Add your choices to the cart when you’re ready.</p>
         </div>
 
         <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Plan &amp; team</p>
         <Choice label="Plan" options={["ORION Basic", "ORION Pro"]} value={plan.name} set={(v) => pickPlan(v === "ORION Basic" ? "orion_basic" : "orion_pro")} />
-        <Stepper label="CRM users" value={users} set={touch(setUsers)} min={plan.usersIncluded} max={plan.maxUsers} hint={`${plan.usersIncluded} included · ${inr(plan.extraUser)} per extra user · up to ${plan.maxUsers}`} />
+        <p className={cn("text-[11.5px]", tooMany ? "text-amber-400" : "text-muted-foreground")} role="status">
+          {tooMany
+            ? `${people} people is more than ${plan.name} can hold (${plan.maxUsers}). ${basic ? "Choose ORION Pro or fewer seat packs." : "Choose fewer seat packs, or talk to us about Enterprise."}`
+            : `Room for ${people} people: ${plan.usersIncluded} included${people > plan.usersIncluded ? `, ${people - plan.usersIncluded} from seat packs` : ""}. Seat packs add more, up to ${plan.maxUsers}.`}
+        </p>
 
         <p className="mt-2 border-t border-border pt-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Add-ons</p>
         <Stepper label="Standard connectors" value={std} set={touch(setStd)} max={20 - mcp} hint={`Slack, Notion and similar · ₹499 each · beyond the plan’s ${conn}`} />
@@ -190,16 +192,14 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
       </div>
 
       <div className="flex flex-col rounded-xl border border-border bg-foreground/[0.02] p-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Price build · per month</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">What you pay</p>
 
-        <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Plan</p>
+        <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{monthly ? "Plan, every month" : "Plan, once a year"}</p>
         <ul className="mt-1.5 flex flex-col gap-1.5">
-          <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">{plan.name} ({plan.usersIncluded} users)</span><span className="tabular-nums text-foreground">{inr(plan.base)}</span></li>
-          {extraUsers > 0 && <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Extra users × {extraUsers}</span><span className="tabular-nums text-foreground">{inr(extraUsers * plan.extraUser)}</span></li>}
-          {annual && <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">Annual billing −20%</span><span className="tabular-nums text-primary">−{inr(planMonthly - planBilled)}</span></li>}
+          <li className="flex justify-between gap-3 text-sm"><span className="text-muted-foreground">{plan.name}, GST included</span><span className="tabular-nums text-foreground">{inr(plan.price[per])}</span></li>
         </ul>
 
-        <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Add-ons</p>
+        <p className="mt-3 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Add-ons, every month</p>
         {addons.length === 0 ? (
           <p className="mt-1.5 text-[11.5px] text-muted-foreground">None yet — pick some on the left.</p>
         ) : (
@@ -220,17 +220,14 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
         )}
 
         <div className="mt-3 border-t border-border pt-3">
-          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Plan</span><span className="tabular-nums">{inr(planBilled)}</span></div>
-          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Add-ons</span><span className="tabular-nums">{inr(addonsMonthly)}</span></div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-sm text-foreground">Total, ex-GST</span>
+          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Add-ons a month</span><span className="tabular-nums">{inr(addonsMonthly)}</span></div>
+          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>GST on add-ons, 18%</span><span className="tabular-nums">{inr(gst)}</span></div>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="text-sm text-foreground">{monthly ? "Total a month" : "First year in total"}</span>
             <span className="text-2xl font-semibold tabular-nums text-foreground" aria-live="polite">{inr(total)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-[11.5px] text-muted-foreground"><span>GST 18%</span><span className="tabular-nums">{inr(gst)}</span></div>
-          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Total incl. GST</span><span className="tabular-nums">{inr(total + gst)}</span></div>
-          <div className="flex justify-between text-[11.5px] text-muted-foreground"><span>Per user</span><span className="tabular-nums">{inr(total / users)}</span></div>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">{addonsMonthly > 0 ? (monthly ? "The plan and these add-ons, GST included." : "The plan plus 12 months of these add-ons, GST included.") : "GST included. Nothing else to pay."}</p>
         </div>
-        {annual && <p className="mt-2 text-[10.5px] text-muted-foreground">Add-ons are billed monthly; the annual discount applies to the plan.</p>}
 
         {note && <p className="mt-3 rounded-lg border border-primary/30 bg-primary/[0.07] px-3 py-2 text-[11.5px] text-foreground" role="status">{note}</p>}
 
@@ -239,9 +236,11 @@ export function PriceEstimator({ current, annual }: { current: OrionPlanId | nul
             className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-primary/50 text-sm font-semibold text-foreground transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
             <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" /> Add these add-ons to cart
           </button>
-          <a href={aakaarioUrl("/pricing#orion")} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:brightness-110">
-            {current && current !== estPlan ? `Change to ${planLabel(estPlan)}` : `Continue with ${plan.name}`} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
+          {isOwner && (
+            <a href={aakaarioUrl(`/workspace/orion-plan?plan=${estPlan}&per=${per}`)} className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:brightness-110">
+              {current && current !== estPlan ? `Change to ${planLabel(estPlan)}` : `Continue with ${plan.name}`} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          )}
         </div>
       </div>
     </section>
