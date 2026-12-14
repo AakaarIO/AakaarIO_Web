@@ -140,6 +140,8 @@ def validate() -> list[str]:
             problems.append(f"add-on {a['id']}: a tier is bought once, not in quantity")
         if "unlimited" in (a.get("quota") or "").lower() and "fair use" not in a["quota"].lower():
             problems.append(f"add-on {a['id']}: 'unlimited' must state its fair-use limit")
+    if {o["id"] for o in pb.ORION["standalone"]} != set(pb.ORION_PLANS):
+        problems.append("ORION offers and ORION_PLANS disagree")
     # top-ups must not undercut a plan's own per-credit rate
     for pid, p in pb.PLANS.items():
         if p.get("topup_inr") and p["credits"]["amount"]:

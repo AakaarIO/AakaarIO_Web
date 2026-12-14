@@ -301,7 +301,7 @@ export default function PricingPage() {
             </Section>
 
             {/* G — ORION */}
-            <Section id="orion" kicker="ORION" title="ORION and AakaarIO" lead="ORION is AakaarIO’s business-operations layer — CRM, Nova AI, Workforce, Intelligence and Automation. It comes with Enterprise and Ecosystem, and teams that only need the CRM can start standalone.">
+            <Section id="orion" kicker="ORION" title="ORION and AakaarIO" lead="ORION is AakaarIO’s business-operations layer — CRM, Nova AI, Workforce, Intelligence and Automation. It comes with Max, Enterprise and Ecosystem, or on its own by the month or year.">
               <Orion book={book} />
             </Section>
 

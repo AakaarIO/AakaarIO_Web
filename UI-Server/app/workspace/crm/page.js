@@ -5,7 +5,7 @@
  *
  *   1. splash   ORION's mark while we ask the API who's signing in and what the plan includes
  *   2. sign in  "Continue as …" with the AakaarIO account — and exactly what ORION will receive
- *               (signed out: continue with AakaarIO; no CRM on the plan: see plans;
+ *               (signed out: continue with AakaarIO; no ORION yet, or its year ended: get it;
  *               bridge not configured: said plainly)
  *   3. set up   verify the account → apply the plan → bring in the AakaarIO data →
  *               open the workspace (a one-time, 60-second sign-in link to the CRM)
@@ -18,7 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import Link from 'next/link';
 import { AlertCircle, ArrowLeft, ArrowRight, BarChart3, Boxes, Check, CreditCard, Eye, EyeOff, HeartPulse, Loader2, Lock, Mail, RotateCcw, ShieldCheck, UserRound, Users, Workflow } from 'lucide-react';
 import { setNext } from '@/lib/authReturn';
-import { CRM_PATH, JOIN_KEY, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
+import { CRM_PATH, JOIN_KEY, ORION_PLAN_PATH, WARP_KEY, aakaarioAccount, orionApi } from '@/lib/orion';
 import { EMAIL_RE, passwordProblem, strength, strengthLabel, strengthTone } from '@/lib/password';
 import s from './crm.module.css';
 import { useSingleFlight } from '@/lib/singleFlight';
@@ -29,6 +29,12 @@ const SPLASH_MIN = 1500; // ms — long enough to read, short enough not to wait
 const STEP_MIN = 650; // ms per setup step, so each one can be followed
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORION_PLAN = { orion_pro: 'ORION Pro', orion_basic: 'ORION Basic' };
+const day = (iso) => new Date(`${iso}Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+// ORION bought on its own has an end date; otherwise ORION comes with the AakaarIO plan.
+const planLine = (st) => {
+  const orion = ORION_PLAN[st.orionPlan] || 'ORION';
+  return st.orionUntil ? `${orion} · paid until ${day(st.orionUntil)}` : `${st.planName} → ${orion}`;
+};
 const isJoining = () => {
   try {
     return sessionStorage.getItem(JOIN_KEY) === '1';
@@ -114,7 +120,7 @@ function Shares({ st }) {
   const ws = st.workspace || {};
   const rows = [
     { Icon: UserRound, label: 'Profile', value: `${st.account.name} · ${st.account.email}` },
-    { Icon: CreditCard, label: 'Plan', value: st.entitled ? `${st.planName} → ${ORION_PLAN[st.orionPlan] || 'ORION'}` : st.planName },
+    { Icon: CreditCard, label: 'Plan', value: st.entitled ? planLine(st) : st.planName },
     { Icon: Boxes, label: 'Your apps', value: `${plural(ws.live_apps || 0, 'live app')} · ${plural(ws.monitored_projects || 0, 'monitored project')}` },
   ];
   return (
@@ -386,8 +392,8 @@ function SignIn({ st, notice, joining, onContinue, onJoin, onSwitch, onRecheck, 
           )}
           {!st.entitled && !joining && (
             <>
-              <Link href="/pricing" className={s.primary}>
-                See plans with ORION <ArrowRight size={16} aria-hidden="true" />
+              <Link href={ORION_PLAN_PATH} className={s.primary}>
+                {st.orionEnded ? 'Renew ORION' : 'Get ORION'} <ArrowRight size={16} aria-hidden="true" />
               </Link>
               <button type="button" className={s.link} onClick={onJoin} disabled={busy}>
                 <Users size={14} aria-hidden="true" /> My company already uses ORION
@@ -463,7 +469,7 @@ function stepsFor(st) {
   const ws = st.workspace || {};
   return [
     { id: 'account', label: 'Verifying your AakaarIO account', detail: st.account.email, state: 'pending' },
-    { id: 'plan', label: 'Applying your plan', detail: `${st.planName} → ${ORION_PLAN[st.orionPlan] || 'ORION'}`, state: 'pending' },
+    { id: 'plan', label: 'Applying your plan', detail: planLine(st), state: 'pending' },
     { id: 'data', label: 'Bringing in your data', detail: `${plural(ws.live_apps || 0, 'live app')} · ${plural(ws.monitored_projects || 0, 'monitored project')}`, state: 'pending' },
     { id: 'open', label: 'Opening your workspace', detail: 'Signing you in to ORION', state: 'pending' },
   ];
@@ -560,7 +566,11 @@ export default function OrionLauncher() {
     isJoining() && !data.entitled ? null : !data.entitled ? (
       <div className={s.notice} data-tone="warn">
         <AlertCircle size={15} aria-hidden="true" />
-        <span>ORION CRM isn’t on your {data.planName} plan. It’s included in Max, Enterprise and Ecosystem — Max can be bought on the pricing page.</span>
+        <span>
+          {data.orionEnded
+            ? `${data.orionEnded.name} ended on ${day(data.orionEnded.ended)}. Renew it to open ORION again.`
+            : 'You don’t have ORION yet. Basic is ₹800 a month or ₹8,000 a year, and Pro is ₹1,800 a month or ₹18,000 a year, for your whole company with GST included.'}
+        </span>
       </div>
     ) : !data.configured ? (
       <div className={s.notice} data-tone="warn">

@@ -917,6 +917,10 @@
   color: var(--ink);
 }
 
+.orionCard .secondary {
+  margin-top: 16px;
+}
+
 /* ── Data Belt ── */
 .dbGrid,
 .orionGrid {

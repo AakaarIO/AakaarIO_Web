@@ -12,6 +12,7 @@
 #   POST /checkout/orders                             open a payment order for add-ons
 #   POST /checkout/credits/preview · /checkout/credits  the same for extra AI credits
 #   POST /checkout/plan/preview · /checkout/plan        the same for a month of Starter or Pro
+#   GET  /orion · POST /checkout/orion                  ORION on its own: your options, and an order for a month or year
 #   POST /checkout/verify                             confirm a Checkout.js payment (signature + provider fetch)
 #   POST /webhooks/razorpay                           provider callback (HMAC-verified, de-duplicated, public)
 #   GET  /me/addons · /me/orders · /me/usage · /me/billing-events
@@ -117,6 +118,11 @@ class PlanIn(BaseModel):
     interval: Literal["month", "year"] = "month"
 
 
+class OrionIn(BaseModel):
+    plan_id: Literal["orion_basic", "orion_pro"]
+    interval: Literal["month", "year"]
+
+
 class QuantityIn(BaseModel):
     quantity: int = Field(ge=1, le=1000)
 
@@ -164,6 +170,17 @@ def plan_preview(request: Request, body: PlanIn, user: CurrentUser):
 @limiter.limit("10/minute")
 def plan_order(request: Request, body: PlanIn, user: CurrentUser):
     return checkout.create_plan_order(_uid(user), body.plan_id, body.interval)
+
+
+@pricingAPI.get("/orion")
+def orion_offers(user: CurrentUser):
+    return checkout.orion_offers(_uid(user))
+
+
+@pricingAPI.post("/checkout/orion", status_code=201)
+@limiter.limit("10/minute")
+def orion_order(request: Request, body: OrionIn, user: CurrentUser):
+    return checkout.create_orion_order(_uid(user), body.plan_id, body.interval)
 
 
 @pricingAPI.post("/checkout/verify")

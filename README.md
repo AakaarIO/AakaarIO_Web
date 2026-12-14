@@ -534,7 +534,7 @@ The ORION orb in the header opens the CRM with the same account and no second pa
 - **Asymmetric keys:**AakaarIO signs with `ORION_SSO_PRIVATE_KEY`; ORION verifies with `ORION_AAKAARIO_SSO_PUBLIC_KEY`. A breach of ORION can't mint AakaarIO logins.
 - **Short and single-use:**60-second expiry, a unique `jti` remembered in Redis, carried in the URL fragment so it never reaches server logs.
 - **Idempotent provisioning:**one AakaarIO user always maps to one ORION workspace (`external_ref = aakaario:user:<uid>`).
-- **Who gets in:**Max (ORION Basic), Enterprise and Ecosystem (ORION Pro), checked by `checkout.has_orion_crm()`.
+- **Who gets in:**Max (ORION Basic), Enterprise and Ecosystem (ORION Pro), or ORION bought on its own (Basic ₹800 a month or ₹8,000 a year, Pro ₹1,800 or ₹18,000, GST included; `/workspace/orion-plan`). Decided by `checkout.orion_access()`.
 
 ### Durable background jobs
 

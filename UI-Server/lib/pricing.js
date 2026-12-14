@@ -61,6 +61,9 @@ export const pricingApi = {
   // a month of Starter or Pro (INR, monthly) — plans the book marks `buy_online`
   planPreview: (planId) => call('/checkout/plan/preview', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
   planOrder: (planId) => call('/checkout/plan', { method: 'POST', body: { plan_id: planId, interval: 'month' } }),
+  // ORION on its own, by the month or year: what this account can buy now, and an order for it
+  orionOffers: () => call('/orion'),
+  orionOrder: (planId, interval) => call('/checkout/orion', { method: 'POST', body: { plan_id: planId, interval } }),
   verify: (body) => call('/checkout/verify', { method: 'POST', body }),
   reconcile: () => call('/checkout/reconcile', { method: 'POST' }),
   myAddons: () => call('/me/addons'),

@@ -3,7 +3,7 @@
 The flow:
   1. cart → `preview()`        validated and priced on the server
   2.      → `create_*_order()` a billing_orders row plus a Razorpay order
-     (add-ons, renewals, extra credits, and a month of Starter or Pro)
+     (add-ons, renewals, extra credits, a month of an AakaarIO plan, a month or year of ORION)
   3. browser pays (Checkout.js) → `verify()`, or Razorpay's webhook → `webhook()`
   4. both end in `_fulfil()`, which moves the order to `paid` once, and only
      after the payment's signature, status, amount and currency are checked.
@@ -103,7 +103,31 @@ ORION_PLAN_FOR = {"enterprise": "orion_pro", "ecosystem": "orion_pro"}
 
 
 def orion_plan(plan_id: str) -> str:
+    """The ORION plan an AakaarIO plan maps to. What an account really has is orion_level()."""
     return ORION_PLAN_FOR.get(plan_id, "orion_basic")
+
+
+ORION_RANK = {None: 0, "orion_basic": 1, "orion_pro": 2}
+
+
+def _orion_name(level: str) -> str:
+    return pb.ORION_PLANS[level]["name"]
+
+
+def _orion_level(sub: AddonSubscription) -> str:
+    return pb.ORION_SUBS[sub.addon_id][0]
+
+
+def _orion_sub(active: list[AddonSubscription]) -> AddonSubscription | None:
+    """The ORION plan this account bought on its own, if it has one."""
+    own = [x for x in active if x.addon_id in pb.ORION_SUBS]
+    return max(own, key=lambda x: ORION_RANK[_orion_level(x)]) if own else None
+
+
+def _orion_included(active: list[AddonSubscription], plan_id: str) -> str | None:
+    """The ORION plan this account has without buying one: from its AakaarIO plan or a contract."""
+    crm = next(f for f in pb.FEATURES if f["id"] == "crm")["values"][plan_id]["state"]
+    return orion_plan(plan_id) if crm == "included" or any(x.addon_id == "orion_crm" for x in active) else None
 
 
 def _self_serve(plan_id: str) -> bool:
@@ -112,9 +136,27 @@ def _self_serve(plan_id: str) -> bool:
 
 
 def has_orion_crm(user_id: str, plan_id: str | None = None) -> bool:
+    return orion_access(user_id, plan_id)["level"] is not None
+
+
+def orion_access(user_id: str, plan_id: str | None = None) -> dict:
+    """What this account may use in ORION, and why: the better of what its AakaarIO
+    plan (or contract) includes and the ORION plan it bought on its own.
+
+    `until` is set only when nothing but the bought plan gives access, so when that
+    ends ORION closes. An account whose AakaarIO plan includes ORION stays open and
+    goes back to the included level at its next sign-in."""
     plan_id = plan_id or account(user_id).plan_id
-    crm = next(f for f in pb.FEATURES if f["id"] == "crm")["values"][plan_id]["state"]
-    return crm == "included" or any(s.addon_id == "orion_crm" for s in _active(user_id))
+    active = [x for x in _active(user_id) if x.period_end is None or x.period_end > _now()]
+    included, own = _orion_included(active, plan_id), _orion_sub(active)
+    bought = _orion_level(own) if own else None
+    level = max(included, bought, key=ORION_RANK.get)
+    alone = included is None and own is not None
+    y = pb.ORION_PLANS.get(level)
+    return {"level": level, "included": included, "bought": bought, "standalone": alone,
+            "until": own.period_end if alone else None,
+            # a plan bought on its own holds its included people plus any seat packs
+            "max_users": min(y["max_users"], y["users"] + _seats(active)) if alone else None}
 
 
 def _seats(subs) -> int:
@@ -144,7 +186,7 @@ def _eligible(a: dict, plan_id: str, user_id: str) -> None:
         raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {pb.PLANS[plan_id]['name']}.")
     # A workspace with ORION CRM may also buy ORION add-ons by its ORION plan (ORION
     # pricing sheet). That only adds to what the AakaarIO plan allows, never removes.
-    op = orion_plan(plan_id) if a.get("orion") and has_orion_crm(user_id, plan_id) else None
+    op = (orion_access(user_id, plan_id)["level"] or orion_plan(plan_id)) if a.get("orion") and has_orion_crm(user_id, plan_id) else None
     orion_name = "ORION Pro" if op == "orion_pro" else "ORION Basic"
     if op and op in a.get("orion_included", []):
         raise BillingError("ALREADY_INCLUDED", f"{a['name']} is already included in {orion_name}.")
@@ -154,7 +196,7 @@ def _eligible(a: dict, plan_id: str, user_id: str) -> None:
             raise BillingError("NOT_ELIGIBLE", f"{a['name']} is for {need} — your workspace is on {orion_name}.", 403)
         raise BillingError("NOT_ELIGIBLE", f"{a['name']} is available on {_plan_names(a['eligible'])} — you're on {pb.PLANS[plan_id]['name']}.", 403)
     if a.get("requires") == "ORION CRM" and not has_orion_crm(user_id, plan_id):
-        raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. ORION CRM comes with Max, Enterprise and Ecosystem.", 403)
+        raise BillingError("REQUIRES_ORION", f"{a['name']} works on ORION CRM data. Get ORION Basic or Pro, or an AakaarIO plan that includes it.", 403)
 
 
 def _validate(user_id: str, items: list[dict]) -> tuple[list[dict], str]:
@@ -205,15 +247,35 @@ def _validate(user_id: str, items: list[dict]) -> tuple[list[dict], str]:
         lines.append({"addon_id": a["id"], "name": a["name"], "quantity": qty, "unit_paise": unit, "amount_paise": unit * qty,
                       "app_ids": app_ids, "billing": "recurring", "unit": a["unit"]})
     added = sum((ADDON[x["addon_id"]].get("seats") or 0) * x["quantity"] for x in lines)
-    cap = POLICY["orion_seat_cap"].get(acc.plan_id)
-    if added and cap and POLICY["orion_seats_included"] + _seats(active) + added > cap:
-        raise BillingError("SEAT_CAP", f"{pb.PLANS[acc.plan_id]['name']} supports up to {cap} ORION seats. Above that is Enterprise — talk to our team.", 409)
+    included, cap, owner = _seat_rules(user_id, acc.plan_id)
+    if added and cap and included + _seats(active) + added > cap:
+        raise BillingError("SEAT_CAP", f"{owner} supports up to {cap} ORION seats. Above that is {'ORION Pro' if owner == 'ORION Basic' else 'Enterprise — talk to our team'}.", 409)
     return lines, acc.plan_id
 
 
+def _seat_rules(user_id: str, plan_id: str) -> tuple[int, int | None, str]:
+    """(seats included, most seats allowed, the plan that sets them)."""
+    acc = orion_access(user_id, plan_id)
+    if acc["standalone"]:
+        y = pb.ORION_PLANS[acc["level"]]
+        return y["users"], y["max_users"], y["name"]
+    return POLICY["orion_seats_included"], POLICY["orion_seat_cap"].get(plan_id), pb.PLANS[plan_id]["name"]
+
+
+def _totals(lines: list[dict]) -> tuple[int, int, int]:
+    """(subtotal, GST, total) in paise. Most prices are before GST; a line marked
+    `gst_included` (ORION on its own) is what the customer pays, so GST is taken out of it."""
+    amount = sum(x["amount_paise"] for x in lines)
+    if all(x.get("gst_included") for x in lines):
+        rate = 100 + round(pb.GST_RATE * 100)
+        net = (amount * 100 + rate // 2) // rate
+        return net, amount - net, amount
+    gst = _gst(amount)
+    return amount, gst, amount + gst
+
+
 def _summary(lines: list[dict], plan_id: str) -> dict:
-    subtotal = sum(x["amount_paise"] for x in lines)
-    gst = _gst(subtotal)
+    subtotal, gst, total = _totals(lines)
     return {
         "plan": plan_id,
         "price_book_version": pb.VERSION,
@@ -224,7 +286,7 @@ def _summary(lines: list[dict], plan_id: str) -> dict:
         "subtotal_inr": _rupees(subtotal),
         "gst_inr": _rupees(gst),
         "gst_rate": pb.GST_RATE,
-        "total_inr": _rupees(subtotal + gst),
+        "total_inr": _rupees(total),
         "period_days": POLICY["period_days"],
     }
 
@@ -303,6 +365,132 @@ def create_plan_order(user_id: str, plan_id: str, interval: str = "month") -> di
     return _open_order(user_id, "plan", lines, current)
 
 
+# ── ORION on its own: Basic or Pro for a whole company, by the month or year ─
+# Held as an AddonSubscription (pb.ORION_SUBS names them) whose period is the paid
+# term, so it expires, shows in billing and is audited like everything else.
+# It never touches the AakaarIO plan or its credits.
+
+
+def _term(interval: str) -> timedelta:
+    return timedelta(days=pb.ORION_TERMS[interval]["days"])
+
+
+def _renew_from(sub: AddonSubscription):
+    return sub.period_end - timedelta(days=pb.ORION_TERMS[pb.ORION_SUBS[sub.addon_id][1]]["renew_days"])
+
+
+def _orion_lines(user_id: str, level: str, interval: str) -> tuple[list[dict], str]:
+    sku = next((k for k, v in pb.ORION_SUBS.items() if v == (level, interval)), None)
+    if not sku:
+        raise BillingError("UNKNOWN_PLAN", "That ORION plan doesn't exist.", 404)
+    y = pb.ORION_PLANS[level]
+    acc = account(user_id)
+    if acc.status in ("read_only", "suspended"):
+        raise BillingError("ACCOUNT_RESTRICTED", "Your account is restricted — contact support to change plans.", 403)
+    _sweep(user_id)
+    active = _active(user_id)
+    included, own = _orion_included(active, acc.plan_id), _orion_sub(active)
+    if ORION_RANK[included] >= ORION_RANK[level]:
+        raise BillingError("ALREADY_INCLUDED", f"Your {pb.PLANS[acc.plan_id]['name']} account already includes {_orion_name(included)}.", 409)
+    if own and own.source != "order":
+        raise BillingError("CONTRACT_PLAN", "Your ORION plan is part of a contract — your account manager changes it.", 409)
+    price, credit, mode = y["price_inr"][interval], 0, "new"
+    if own:
+        had, had_per = pb.ORION_SUBS[own.addon_id]
+        until = f"{_orion_name(had)} is paid until {own.period_end:%d %b %Y}."
+        if own.addon_id == sku:
+            mode = "renewal"
+            if _now() < _renew_from(own):
+                raise BillingError("RENEW_EARLY", f"{until} You can renew from {_renew_from(own):%d %b %Y}.", 409)
+        elif ORION_RANK[had] > ORION_RANK[level]:
+            raise BillingError("PLAN_DOWNGRADE", f"{until} You can choose {y['name']} when it ends.", 409)
+        elif had_per == "year" and interval == "month":
+            # a paid year is worth more than a month, so it can't be turned into one
+            raise BillingError("YEAR_RUNNING", f"{until} You can pay by the month when it ends" + (f", or upgrade to {y['name']} by the year now." if had != level else "."), 409)
+        else:
+            # up a plan, or from monthly to yearly: the days not used yet come off the
+            # price, and the new term starts today
+            mode = "upgrade" if had != level else "switch"
+            days = max(0, (own.period_end - _now()).days)
+            credit = min(price - 1, pb.ORION_PLANS[had]["price_inr"][had_per] * days // pb.ORION_TERMS[had_per]["days"])
+    paise = (price - credit) * 100
+    what = {"new": "", "renewal": ", renewal", "upgrade": ", upgrade", "switch": ", from monthly to yearly"}[mode]
+    return [{"addon_id": sku, "name": f"{y['name']} — 1 {interval}{what}", "quantity": 1, "unit_paise": paise, "amount_paise": paise, "gst_included": True,
+             "billing": "recurring", "unit": f"per {interval}", "interval": interval, "mode": mode, "list_inr": price, "credit_inr": credit,
+             "subscription_id": own.id if own else None, "was_until": own.period_end.isoformat() if own else None}], acc.plan_id
+
+
+def create_orion_order(user_id: str, level: str, interval: str) -> dict:
+    lines, plan_id = _orion_lines(user_id, level, interval)
+    return _open_order(user_id, "orion", lines, plan_id)
+
+
+def orion_offers(user_id: str) -> dict:
+    """Everything the ORION plan page shows: what the account has, and for each plan
+    and term either its price today or the reason it can't be bought now."""
+    acc = account(user_id)
+    _sweep(user_id)
+    access = orion_access(user_id, acc.plan_id)
+    own = _orion_sub(_active(user_id))
+    offers = []
+    for level, y in pb.ORION_PLANS.items():
+        terms = {}
+        for interval, term in pb.ORION_TERMS.items():
+            t = {"price_inr": y["price_inr"][interval], "quote": None, "blocked": None}
+            try:
+                lines, plan_id = _orion_lines(user_id, level, interval)
+                t["quote"] = {**_summary(lines, plan_id), "period_days": term["days"]}
+            except BillingError as e:
+                t["blocked"] = {"code": e.code, "message": e.message}
+            terms[interval] = t
+        offers.append({"id": level, "name": y["name"], "users": y["users"], "max_users": y["max_users"], "terms": terms})
+    return {"aakaario_plan": acc.plan_id, "aakaario_plan_name": pb.PLANS[acc.plan_id]["name"], "level": access["level"], "included": access["included"],
+            "standalone": access["standalone"], "payments": payments_on(), "offers": offers,
+            "bought": {"id": _orion_level(own), "name": _orion_name(_orion_level(own)), "interval": pb.ORION_SUBS[own.addon_id][1],
+                       "until": own.period_end.isoformat() if own.period_end else None} if own else None}
+
+
+def orion_ended(user_id: str) -> dict | None:
+    """The last ORION plan of its own that ran out, so ORION's door can say "renew" rather than "buy"."""
+    with session() as s:
+        sub = s.exec(select(AddonSubscription).where(AddonSubscription.user_id == user_id, AddonSubscription.addon_id.in_(list(pb.ORION_SUBS)),
+                                                     AddonSubscription.status != "upgraded", AddonSubscription.period_end < _now())
+                     .order_by(AddonSubscription.period_end.desc())).first()
+    return {"id": _orion_level(sub), "name": _orion_name(_orion_level(sub)), "ended": sub.period_end.isoformat()} if sub else None
+
+
+def _fulfil_orion(s, order: BillingOrder, now) -> None:
+    """Start, extend or upgrade the ORION plan that was paid for."""
+    x, uid = order.lines[0], order.user_id
+    level, interval = pb.ORION_SUBS[x["addon_id"]]
+    lock_user(s, uid)   # two orders paid at once must not both start a plan
+    acc = s.get(BillingAccount, uid)
+    active = [a for a in s.exec(select(AddonSubscription).where(AddonSubscription.user_id == uid, AddonSubscription.status == "active")).all()
+              if a.period_end is None or a.period_end > now]
+    own = _orion_sub(active)
+    same = own is not None and own.id == x["subscription_id"] and own.period_end and own.period_end.isoformat() == x["was_until"]
+    if ORION_RANK[_orion_included(active, acc.plan_id)] >= ORION_RANK[level] or (own and not same):
+        # paid, but the account changed since checkout — never charge twice quietly; flag for a refund
+        order.status, order.status_note = "conflict", "Paid but not applied: your ORION plan changed since checkout. Our team will refund or apply it."
+        s.add(order)
+        _event(s, uid, "conflict", x["addon_id"], order_id=order.id, reason="ORION_PLAN_CHANGED")
+        log.error("order %s paid but the ORION plan changed", order.id)
+        return
+    if own and x["mode"] == "renewal":
+        own.period_end, own.cancel_at_period_end, own.updated_at = own.period_end + _term(interval), False, now
+        s.add(own)
+        _event(s, uid, "renew", own.addon_id, own.id, order.id, until=own.period_end.isoformat())
+        return
+    if own:
+        own.status, own.period_end, own.updated_at = "upgraded", now, now
+        s.add(own)
+        _event(s, uid, "upgrade", own.addon_id, own.id, order.id, to=x["addon_id"], credit_inr=x["credit_inr"])
+    sub = AddonSubscription(user_id=uid, addon_id=x["addon_id"], order_id=order.id, period_start=now, period_end=now + _term(interval))
+    s.add(sub)
+    s.flush()
+    _event(s, uid, "activate", x["addon_id"], sub.id, order.id, until=sub.period_end.isoformat())
+
+
 # ── orders ────────────────────────────────────────────────────────────────
 def _cart_key(kind: str, lines: list[dict]) -> str:
     parts = sorted(f"{x.get('addon_id') or x.get('plan_id') or 'credits'}*{x['quantity']}@{','.join(sorted(x.get('app_ids') or []))}#{x.get('subscription_id') or ''}" for x in lines)
@@ -350,9 +538,8 @@ def _open_order(user_id: str, kind: str, lines: list[dict], plan_id: str) -> dic
         raise BillingError(*NOT_CONFIGURED)
     key = _cart_key(kind, lines)
     ids = {x.get("addon_id") or x.get("subscription_id") for x in lines}
-    subtotal = sum(x["amount_paise"] for x in lines)
-    gst = _gst(subtotal)
-    order = BillingOrder(user_id=user_id, kind=kind, lines=lines, cart_key=key, subtotal_paise=subtotal, gst_paise=gst, total_paise=subtotal + gst,
+    subtotal, gst, total = _totals(lines)
+    order = BillingOrder(user_id=user_id, kind=kind, lines=lines, cart_key=key, subtotal_paise=subtotal, gst_paise=gst, total_paise=total,
                          plan_id=plan_id, price_book_version=pb.VERSION)
     same = None
     with session() as s:
@@ -430,6 +617,8 @@ def _own_sub(user_id: str, sub_id: int) -> AddonSubscription:
 def create_renewal_order(user_id: str, sub_id: int) -> dict:
     _sweep(user_id)
     sub = _own_sub(user_id, sub_id)
+    if sub.addon_id in pb.ORION_SUBS:
+        return create_orion_order(user_id, *pb.ORION_SUBS[sub.addon_id])
     a = ADDON.get(sub.addon_id)
     if sub.source != "order" or not a:
         raise BillingError("NOT_RENEWABLE", "This add-on is part of your contract.")
@@ -631,6 +820,8 @@ def _fulfil(order_id: int, payment_id: str) -> dict:
             _event(s, uid, "renew", sub.addon_id, sub.id, order.id, quantity=sub.quantity, until=sub.period_end.isoformat())
         elif order.kind == "plan":
             _fulfil_plan(s, order, now)
+        elif order.kind == "orion":
+            _fulfil_orion(s, order, now)
         s.commit()
         s.refresh(order)
         return order_dict(order)
@@ -710,6 +901,8 @@ def resume(user_id: str, sub_id: int) -> dict:
 def change_quantity(user_id: str, sub_id: int, quantity: int) -> dict:
     """Quantity changes take effect at the next renewal (POLICY['quantity_change'])."""
     sub = _active_own(user_id, sub_id)
+    if sub.addon_id in pb.ORION_SUBS:
+        raise BillingError("FIXED_QUANTITY", "An ORION plan covers your whole company — add people with Workforce seat packs.")
     a = ADDON[sub.addon_id]
     if a.get("per_app"):
         raise BillingError("PER_APP", "Maintenance follows the apps it covers — add apps with a new purchase, or cancel.")
@@ -719,11 +912,10 @@ def change_quantity(user_id: str, sub_id: int, quantity: int) -> dict:
     if not 1 <= quantity <= cap:
         raise BillingError("BAD_QUANTITY", f"{a['name']}: choose between 1 and {cap}.")
     if a.get("seats"):
-        acc = account(user_id)
-        seat_cap = POLICY["orion_seat_cap"].get(acc.plan_id)
+        included, seat_cap, owner = _seat_rules(user_id, account(user_id).plan_id)
         others = [x for x in _active(user_id) if x.id != sub.id]
-        if seat_cap and POLICY["orion_seats_included"] + _seats(others) + a["seats"] * quantity > seat_cap:
-            raise BillingError("SEAT_CAP", f"That would pass the {seat_cap}-seat limit on {pb.PLANS[acc.plan_id]['name']}.", 409)
+        if seat_cap and included + _seats(others) + a["seats"] * quantity > seat_cap:
+            raise BillingError("SEAT_CAP", f"That would pass the {seat_cap}-seat limit on {owner}.", 409)
     sub.pending_quantity = None if quantity == sub.quantity else quantity
     return _save(sub, "quantity", current=sub.quantity, next=quantity)
 
@@ -804,13 +996,18 @@ def order_dict(o: BillingOrder) -> dict:
 
 
 def sub_dict(sub: AddonSubscription, apps: dict | None = None) -> dict:
-    a = ADDON.get(sub.addon_id) or {"name": CONTRACT_ONLY.get(sub.addon_id, sub.addon_id), "price_inr": 0, "unit": "contract"}
+    level, per = pb.ORION_SUBS.get(sub.addon_id, (None, None))
+    a = ADDON.get(sub.addon_id) or {"name": _orion_name(level) if level else CONTRACT_ONLY.get(sub.addon_id, sub.addon_id), "price_inr": 0,
+                                    "unit": f"per {per}" if level else "contract"}
     nxt = sub.pending_quantity or sub.quantity
     return {"id": sub.id, "addon_id": sub.addon_id, "name": a["name"], "category": a.get("category"), "status": sub.status, "source": sub.source,
             "quantity": sub.quantity, "pending_quantity": sub.pending_quantity, "max_qty": a.get("max_qty", 1), "per_app": bool(a.get("per_app")),
             "apps": [{"id": x, "name": (apps or {}).get(x, x)} for x in (sub.app_ids or [])],
             "monthly_inr": a["price_inr"] * sub.quantity if sub.source == "order" else None,
             "next_monthly_inr": a["price_inr"] * nxt if sub.source == "order" and not sub.cancel_at_period_end else 0,
+            # ORION bought on its own: its price (GST included) for one `interval`; not part of the monthly add-on totals
+            "orion_inr": pb.ORION_PLANS[level]["price_inr"][per] if level and sub.source == "order" else None, "interval": per,
+            "renewable": sub.status == "active" and sub.period_end is not None and _now() >= _renew_from(sub) if level else None,
             "unit": a["unit"], "seats": (a.get("seats") or 0) * sub.quantity or None,
             "period_start": sub.period_start.isoformat(), "period_end": sub.period_end.isoformat() if sub.period_end else None,
             "cancel_at_period_end": sub.cancel_at_period_end}
@@ -825,7 +1022,7 @@ def my_addons(user_id: str) -> dict:
     active = [x for x in items if x["status"] == "active"]
     return {"items": items, "recurring_inr": sum(x["monthly_inr"] or 0 for x in active),
             "next_renewal_inr": sum(x["next_monthly_inr"] for x in active), "gst_rate": pb.GST_RATE,
-            "orion_seats": (POLICY["orion_seats_included"] + sum(x["seats"] or 0 for x in active)) if has_orion_crm(user_id) else None,
+            "orion_seats": (_seat_rules(user_id, account(user_id).plan_id)[0] + sum(x["seats"] or 0 for x in active)) if has_orion_crm(user_id) else None,
             "policy": POLICY}
 
 
@@ -839,7 +1036,7 @@ def my_orders(user_id: str, limit: int = 50) -> list[dict]:
 def my_events(user_id: str, limit: int = 100) -> list[dict]:
     with session() as s:
         rows = s.exec(select(EntitlementEvent).where(EntitlementEvent.user_id == user_id).order_by(EntitlementEvent.id.desc()).limit(limit)).all()
-    return [{"kind": e.kind, "addon_id": e.addon_id, "name": (ADDON.get(e.addon_id) or {}).get("name") or CONTRACT_ONLY.get(e.addon_id or "", None),
+    return [{"kind": e.kind, "addon_id": e.addon_id, "name": (ADDON.get(e.addon_id) or pb.ORION_PLANS.get(pb.ORION_SUBS.get(e.addon_id, ("",))[0]) or {}).get("name") or CONTRACT_ONLY.get(e.addon_id or "", None),
              "subscription_id": e.subscription_id, "order_id": e.order_id, "detail": e.detail, "at": e.at.isoformat()} for e in rows]
 
 
@@ -850,7 +1047,8 @@ def status(user_id: str) -> dict:
     active = _active(user_id)
     plan = pb.PLANS[acc.plan_id]
     return {
-        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id), "orion_plan": orion_plan(acc.plan_id),
+        "plan": acc.plan_id, "plan_name": plan["name"], "orion_crm": has_orion_crm(user_id, acc.plan_id),
+        "orion_plan": orion_access(user_id, acc.plan_id)["level"] or orion_plan(acc.plan_id),
         "active": [{"addon_id": x.addon_id, "quantity": x.quantity, "app_ids": x.app_ids or []} for x in active],
         "apps": [{"id": k, "name": v} for k, v in _apps(user_id).items()],
         "payments": payments_on(),

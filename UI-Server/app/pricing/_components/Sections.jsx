@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { ChevronDown } from 'lucide-react';
 import { inr, money, num } from '@/lib/pricing';
 import s from '../pricing.module.css';
@@ -54,7 +55,7 @@ export function Orion({ book }) {
           <article key={o.id} className={s.orionCard}>
             <h3>{o.name}</h3>
             <p className={s.orionPrice}>
-              {o.price} <small>· {o.price_usd}</small>
+              {inr(o.price_inr.month)} / month <small>or {inr(o.price_inr.year)} / year · GST included</small>
             </p>
             <dl>
               <dt>Users</dt>
@@ -72,6 +73,9 @@ export function Orion({ book }) {
               <dt>Support</dt>
               <dd>{o.support}</dd>
             </dl>
+            <Link href={`/workspace/orion-plan?plan=${o.id}`} className={s.secondary}>
+              Get {o.name}
+            </Link>
           </article>
         ))}
       </div>
@@ -80,7 +84,7 @@ export function Orion({ book }) {
           <li key={b}>{b}</li>
         ))}
       </ul>
-      <p className={s.disclaimer}>Standalone ORION prices are reference offers for teams that only need the CRM — they aren’t AakaarIO plan tiers. Prices exclude GST.</p>
+      <p className={s.disclaimer}>One payment covers your whole company. Prices are in ₹ and include GST. ORION add-ons are monthly and exclude GST.</p>
     </div>
   );
 }
@@ -142,7 +146,7 @@ export function Faq({ book }) {
     ['Do my apps stay live if I downgrade?', <Policy key="downgrade" book={book} id="downgrade" />],
     ['What happens if a payment fails?', <Policy key="failed_payment" book={book} id="failed_payment" />],
     ['Are GST and other taxes included?', <Policy key="tax" book={book} id="tax" />],
-    ['What’s included in ORION?', <>ORION is AakaarIO’s business-operations layer: CRM, Nova AI, Workforce, Intelligence, Automation and business connectors. Enterprise includes the ORION package; Ecosystem includes ORION Max/Extreme; on Max, ORION CRM is an eligible add-on. Teams that only need the CRM can start with ORION Basic or Pro.</>],
+    ['What’s included in ORION?', <>ORION is AakaarIO’s business-operations layer: CRM, Nova AI, Workforce, Intelligence, Automation and business connectors. Enterprise includes the ORION package; Ecosystem includes ORION Max/Extreme; Max includes ORION Basic. Teams that only need ORION can buy it on its own: Basic is ₹800 a month or ₹8,000 a year, and Pro is ₹1,800 a month or ₹18,000 a year, for the whole company with GST included.</>],
     ['Is Data Belt included?', <>Only in Ecosystem. It’s an add-on on Max (from ₹25,000/month) and optional on Enterprise, priced by data volume, connectors, pipelines, CDC, streaming and infrastructure.</>],
     ['Can I use my own domain?', <>Custom domains are included on Pro and above. Starter and Builder apps use an aakaario.app subdomain.</>],
     ['What support and uptime commitments are there?', <>Support: community and docs on Start, best-effort email on Starter and Builder, priority support on Pro and Max, priority enterprise support with a shared CSM on Enterprise, and a dedicated support engineer on Ecosystem. Self-serve plans have no published response-time commitment. Uptime targets are 99.5% best-effort on Max, 99.9% on Enterprise and 99.95% on Ecosystem; contractual SLA terms are agreed per Enterprise or Ecosystem contract. We don’t currently offer contractual data-residency commitments on self-serve plans.</>],
