@@ -127,6 +127,24 @@ async def test_an_employee_hands_in_and_someone_above_approves(
     assert (await _patch(crm_client, co, "manager", own, stage="done")).json()["stage"] == "done"
 
 
+async def test_a_bug_nobody_has_yet_reaches_the_reporters_lead_and_manager(
+    crm_client: AsyncClient, co: Company, team: str
+) -> None:
+    bug = await _task(crm_client, co, "emp", None, title="Checkout button misaligned", kind="bug")
+
+    async def sees(who: str) -> bool:
+        items = (await crm_client.get(T, headers=co.h(who))).json()["items"]
+        return bug["id"] in {t["id"] for t in items}
+
+    assert await sees("lead") and await sees("manager") and await sees("owner")
+    assert not await sees("manager2") and not await sees("emp2")  # another line
+    # and whoever runs the reporter's work can hand it to someone
+    r = await _patch(crm_client, co, "lead", bug, assigned_to=co.ids["emp"])
+    assert r.status_code == 200 and r.json()["assigned_to"] == co.ids["emp"]
+    r = await crm_client.get(f"{T}/{bug['id']}", headers=co.h("manager2"))
+    assert r.status_code == 404
+
+
 async def test_clearing_and_validating_fields(
     crm_client: AsyncClient, co: Company, team: str
 ) -> None:
@@ -255,7 +273,7 @@ async def test_reports_are_saved_once_with_the_figures_of_the_day(
     assert (mid["done"], mid["total"], mid["late"]) == (1, 3, 2)
     assert (week["done"], week["total"], week["percent"]) == (2, 3, 67)
     assert {t["title"] for t in week["finished"]} == {"day 2", "day 5"}
-    assert week["health"] == "at_risk" and "1 late" in week["summary"]
+    assert week["health"] == "at_risk" and "1 overdue" in week["summary"]
     assert got["progress"]["total"] == 4 and got["progress"]["added_later"] == 1
 
     # reopening later changes today's figures, never the saved report

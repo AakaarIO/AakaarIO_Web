@@ -227,10 +227,12 @@ export function AssistantOrb() {
             }}
             onAsk={() =>
               ask(
-                `Brief me across ${aiConnectors
-                  .filter((connector) => connector.status === "connected")
-                  .map((connector) => connector.name)
-                  .join(", ")}. What changed and what should I do next?`,
+                liveCount
+                  ? `Brief me across ${aiConnectors
+                      .filter((connector) => connector.status === "connected")
+                      .map((connector) => connector.name)
+                      .join(", ")}. What changed and what should I do next?`
+                  : "Brief me on my workspace. What changed and what should I do next?",
               )
             }
           />

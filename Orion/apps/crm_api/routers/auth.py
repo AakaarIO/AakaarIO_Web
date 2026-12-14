@@ -29,10 +29,12 @@ from shared.auth_rbac.schemas import (
     UserRead,
 )
 from shared.auth_rbac.service import (
+    AmbiguousWorkspaceError,
     AuthenticationError,
     AuthService,
     DuplicateUserError,
     Principal,
+    find_workspace,
 )
 from shared.auth_rbac.tokens import TokenError, decode_refresh_token
 from shared.config.settings import get_settings
@@ -45,6 +47,8 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 # Pre-auth there is no token to read tenancy from, so the workspace is named
 # explicitly. Every authenticated request derives it from the token instead.
 WorkspaceHeader = Annotated[uuid.UUID, Header(alias="X-Workspace-Id")]
+# Sign-in may leave it out: the credentials then say which workspace it is.
+OptionalWorkspaceHeader = Annotated[uuid.UUID | None, Header(alias="X-Workspace-Id")]
 
 _INVALID_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -107,7 +111,7 @@ async def login(
     payload: LoginRequest,
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
-    workspace_id: WorkspaceHeader,
+    workspace_id: OptionalWorkspaceHeader = None,
 ) -> TokenPairResponse:
     settings = get_settings()
     limiter = shared_limiter()
@@ -117,16 +121,25 @@ async def login(
         f"login-ip:{_client_ip(request)}", limit=settings.login_rate_limit_per_minute
     ):
         raise _TOO_MANY
-    account = f"login-fail:{workspace_id}:{payload.email.lower()}"
+    account = f"login-fail:{workspace_id or 'any'}:{payload.email.lower()}"
     if (
         await limiter.count(account, window_seconds=settings.login_lockout_seconds)
         >= settings.login_max_failures
     ):
         raise _TOO_MANY
 
-    service = AuthService(session, workspace_id)
     try:
+        if workspace_id is None:
+            workspace_id = await find_workspace(
+                session, email=payload.email, password=payload.password
+            )
+        service = AuthService(session, workspace_id)
         _, tokens = await service.authenticate(email=payload.email, password=payload.password)
+    except AmbiguousWorkspaceError as exc:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This account is in more than one workspace. Enter the Workspace ID to choose one.",
+        ) from exc
     except AuthenticationError as exc:
         await limiter.hit(account, limit=10**9, window_seconds=settings.login_lockout_seconds)
         raise _INVALID_CREDENTIALS from exc

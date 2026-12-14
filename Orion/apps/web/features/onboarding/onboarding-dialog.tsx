@@ -69,7 +69,8 @@ export function OnboardingDialog() {
   if (!ready || profile.status !== "pending") return null;
   return (
     <Questionnaire
-      initial={profile}
+      // The workspace already has a name: start from it instead of a blank box.
+      initial={{ ...profile, company: profile.company || me.workspace_name || "" }}
       onFinish={(answers) => {
         setProfile({ ...answers, status: "done", completedAt: new Date().toISOString() });
         toast.success(`Welcome aboard${answers.company ? `, ${answers.company}` : ""}!`);

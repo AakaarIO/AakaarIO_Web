@@ -58,7 +58,6 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { BrandLogo } from "@/shared/components/ui/brand-logo";
 import { ConnectorBoard } from "@/features/ai/components/connector-board";
-import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
 const suggestions = [
   {
@@ -170,7 +169,6 @@ function buildNovaResponse(prompt: string, connectors: AIConnector[]) {
 }
 
 export default function AIPage() {
-  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [input, setInput] = useState(() => searchParams.get("prompt") ?? "");
@@ -192,7 +190,7 @@ export default function AIPage() {
   const [activeCategory, setActiveCategory] = useState<
     ConnectorCategory | "all"
   >("all");
-  const [connectorStates, setConnectorStates] = useState(() =>
+  const [connectorStates] = useState(() =>
     Object.fromEntries(
       aiConnectors.map((connector) => [connector.id, connector.status]),
     ),
@@ -241,21 +239,12 @@ export default function AIPage() {
     });
   }, [conversation, isResponding]);
 
-  async function toggleConnector(connector: AIConnector) {
-    if (
-      connectorStates[connector.id] === "connected" &&
-      !(await confirm({ title: `Disconnect ${connector.name}?`, description: "Nova stops reading from it until you connect it again.", confirmLabel: "Disconnect" }))
-    )
-      return;
-    setConnectorStates((current) => ({
-      ...current,
-      [connector.id]:
-        current[connector.id] === "connected" ? "available" : "connected",
-    }));
+  /** Connectors are previews for now: say so instead of faking a connection. */
+  function toggleConnector(connector: AIConnector) {
     setSelectedConnectorId(connector.id);
-    toast.success(
-      `${connector.name} ${connectorStates[connector.id] === "connected" ? "disconnected" : "connected"}`,
-    );
+    toast.info(`${connector.name} isn't available yet`, {
+      description: "This connector is coming soon. Nothing was connected.",
+    });
   }
 
   function applyPrompt(prompt: string) {
@@ -636,13 +625,13 @@ export default function AIPage() {
                         <Button
                           type="button"
                           size="sm"
-                          variant={isConnected ? "outline" : "default"}
+                          variant="outline"
                           onClick={(event) => {
                             event.stopPropagation();
                             toggleConnector(connector);
                           }}
                         >
-                          {isConnected ? "Disconnect" : "Connect"}
+                          {isConnected ? "Connected" : "Coming soon"}
                         </Button>
                       </div>
                     </div>

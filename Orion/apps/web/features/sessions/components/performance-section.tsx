@@ -69,7 +69,7 @@ export function PerformanceProfile({ id, onBack }: { id: string; onBack?: () => 
             <KpiCard label="Finished" value={p.done.toLocaleString()} note={`Size points: ${p.points}`} icon={CheckCircle2} color="#22c55e" />
             <KpiCard label="In time" value={inTime(p)} note={p.on_time_percent === null ? "Nothing with a due date yet" : `${p.early} early, ${p.on_time} on time`} icon={Timer} color="#6aa9ff" />
             <KpiCard label="Finished late" value={p.late.toLocaleString()} note={p.late ? `${plural(p.average_delay_days, "day")} late on average` : "None"} icon={AlarmClock} color="#ef4444" />
-            <KpiCard label="Open now" value={p.open.toLocaleString()} note={`${p.overdue} late, ${p.in_review} in review`} icon={ClipboardList} color="#f5b84a" />
+            <KpiCard label="Open now" value={p.open.toLocaleString()} note={`${p.overdue} overdue, ${p.in_review} in review`} icon={ClipboardList} color="#f5b84a" />
           </div>
           <p className="text-xs text-muted-foreground">
             Timing is judged by the first due date and the day work was handed in. Due dates were extended {plural(p.extensions, "time")}, and work was sent back {plural(p.sent_back, "time")}.
@@ -97,7 +97,7 @@ export function PerformanceProfile({ id, onBack }: { id: string; onBack?: () => 
 }
 
 type SortKey = "name" | "done" | "points" | "early" | "on_time" | "late" | "on_time_percent" | "average_delay_days" | "overdue";
-const COLUMNS: [SortKey, string][] = [["name", "Name"], ["done", "Finished"], ["points", "Size points"], ["early", "Early"], ["on_time", "On time"], ["late", "Late"], ["on_time_percent", "In time"], ["average_delay_days", "Avg delay"], ["overdue", "Late now"]];
+const COLUMNS: [SortKey, string][] = [["name", "Name"], ["done", "Finished"], ["points", "Size points"], ["early", "Early"], ["on_time", "On time"], ["late", "Late"], ["on_time_percent", "In time"], ["average_delay_days", "Avg delay"], ["overdue", "Overdue now"]];
 
 /** Everyone the signed-in person manages. Sorted as they choose; nobody is ranked. */
 export function PerformanceSection() {
