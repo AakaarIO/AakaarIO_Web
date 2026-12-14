@@ -168,16 +168,6 @@ async def _profile(db: AsyncSession, user: User, days: int) -> dict[str, Any]:
     }
 
 
-def _may_see(p: Principal, user: User, manages: frozenset[uuid.UUID] | None) -> bool:
-    if user.workspace_id != p.workspace_id:
-        return False
-    if user.id == p.user_id or p.level == levels.OWNER:
-        return True
-    if user.level == levels.OWNER:  # an Admin sees everyone but the Owner
-        return False
-    return manages is None or user.id in manages
-
-
 @router.get("")
 async def everyone(db: Db, p: ManagerUp, days: Days = 30) -> dict[str, Any]:
     reach = await reach_of(db, p)
@@ -190,7 +180,7 @@ async def everyone(db: Db, p: ManagerUp, days: Days = 30) -> dict[str, Any]:
                 .order_by(User.full_name, User.email)
             )
         ).scalars()
-        if _may_see(p, u, reach.manages)
+        if reach.sees_performance_of(u)
     ]
     last = today()
     first = last - timedelta(days=days - 1)
@@ -220,7 +210,7 @@ async def mine(db: Db, p: Anyone, days: Days = 30) -> dict[str, Any]:
 @router.get("/{user_id}")
 async def one(user_id: uuid.UUID, db: Db, p: ManagerUp, days: Days = 30) -> dict[str, Any]:
     user = await db.get(User, user_id)
-    if user is None or not _may_see(p, user, (await reach_of(db, p)).manages):
+    if user is None or not (await reach_of(db, p)).sees_performance_of(user):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Person not found")
     if user.id != p.user_id:
         await AuditService(db, p.workspace_id).record(

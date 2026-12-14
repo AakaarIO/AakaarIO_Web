@@ -417,5 +417,32 @@ async def test_numbers_cannot_be_dressed_up(
     assert idle["on_time_percent"] is None  # nothing to judge isn't 0%
 
 
+async def test_a_team_shows_its_manager_and_what_the_caller_may_open(
+    crm_client: AsyncClient, co: Company, team: str
+) -> None:
+    async def view(who: str) -> dict:
+        rows = (await crm_client.get("/api/v1/teams", headers=co.h(who))).json()
+        return next(t for t in rows if t["id"] == team)
+
+    got = await view("owner")
+    # emp reports to lead, who reports to the manager
+    assert [m["id"] for m in got["managers"]] == [co.ids["manager"]]
+    assert {m["name"]: m["level_name"] for m in got["members"]} == {
+        "Lead": "Team Lead",
+        "Emp": "Employee",
+    }
+
+    async def opens(who: str) -> tuple[bool, set[str]]:
+        t = await view(who)
+        return t["can_see_work"], {m["name"] for m in t["members"] if m["performance"]}
+
+    assert await opens("admin") == (True, {"Lead", "Emp"})
+    assert await opens("manager") == (True, {"Lead", "Emp"})
+    assert await opens("manager2") == (False, set())
+    assert await opens("lead") == (True, {"Lead"})  # their own only
+    assert await opens("emp") == (True, {"Emp"})
+    assert await opens("emp2") == (False, set())
+
+
 def test_day_boundary_is_indian_time() -> None:
     assert start_of(date(2026, 12, 14)) == datetime(2026, 12, 13, 18, 30, tzinfo=UTC)

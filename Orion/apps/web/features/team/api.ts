@@ -19,6 +19,10 @@ export interface Person {
 
 export interface TeamMember extends Person {
   role: TeamRole;
+  level: number;
+  level_name: string;
+  /** Whether you may open this person's performance. */
+  performance: boolean;
 }
 
 export interface Team {
@@ -26,7 +30,11 @@ export interface Team {
   name: string;
   description: string | null;
   members: TeamMember[];
+  /** The Managers (or above) these people report to. */
+  managers: { id: string; name: string }[];
   can_manage: boolean;
+  /** Whether you may see the team's tasks and sessions. */
+  can_see_work: boolean;
 }
 
 export interface TeamInput {
@@ -112,13 +120,13 @@ export function useTeamMutations() {
   const toMembers = (members: TeamInput["members"]): TeamMember[] =>
     members.flatMap(({ user_id, role }) => {
       const person = people().find((p) => p.id === user_id);
-      return person ? [{ ...person, role }] : [];
+      return person ? [{ level: 1, level_name: "", performance: false, ...person, role }] : [];
     });
   const create = useMutation({
     mutationFn: (body: TeamInput) => crmApi<Team>("/api/v1/teams", { method: "POST", body }),
     ...optimisticList<Team, TeamInput>(client, keys.teams, (list, body) => [
       ...list,
-      { id: tempId(), name: body.name, description: body.description, members: toMembers(body.members), can_manage: true },
+      { id: tempId(), name: body.name, description: body.description, members: toMembers(body.members), managers: [], can_manage: true, can_see_work: true },
     ], "Couldn't create the team", [keys.rooms]),
   });
   const update = useMutation({

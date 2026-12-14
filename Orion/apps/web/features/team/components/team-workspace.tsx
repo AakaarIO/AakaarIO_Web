@@ -2,12 +2,16 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Pencil, Plus, Search, Star, Trash2, UserRound, Users, UsersRound, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
-import { getInitials } from "@/shared/lib/utils";
+import { cn, getInitials } from "@/shared/lib/utils";
+import { useSessions, type WorkSession } from "@/features/sessions/api";
+import { Owner } from "@/features/sessions/components/sessions-workspace";
+import { TeamDetail } from "./team-detail";
 import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
 import { useCan } from "@/features/access/api";
 import { PeoplePicker } from "./people-picker";
@@ -82,17 +86,18 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
   );
 }
 
-function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; onDelete: () => void }) {
+function TeamCard({ team, sessions, onEdit, onDelete }: { team: Team; sessions: WorkSession[]; onEdit: () => void; onDelete: () => void }) {
   const leads = team.members.filter((m) => m.role === "lead");
+  const managers = team.managers.filter((m) => !leads.some((l) => l.id === m.id)); // said once when they also lead it
   return (
-    <article className="neon-panel flex flex-col rounded-2xl p-4">
+    <article className="neon-panel relative flex flex-col rounded-2xl p-4 transition hover:border-primary/35">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold text-foreground">{team.name}</h2>
+          <h2 className="truncate text-sm font-semibold"><Link href={`/team?id=${team.id}`} className="text-foreground after:absolute after:inset-0 after:rounded-2xl hover:text-primary focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary">{team.name}</Link></h2>
           <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{team.description || "No description yet."}</p>
         </div>
         {team.can_manage ? (
-          <div className="flex shrink-0 gap-1">
+          <div className="relative z-10 flex shrink-0 gap-1">
             <button type="button" onClick={onEdit} aria-label={`Edit ${team.name}`} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -105,6 +110,7 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
       <p className="mt-3 text-xs text-muted-foreground">
         {team.members.length} {team.members.length === 1 ? "member" : "members"}
         {leads.length ? ` · led by ${leads.map((l) => l.name).join(", ")}` : " · no lead yet"}
+        {managers.length ? ` · ${managers.length === 1 ? "manager" : "managers"} ${managers.map((m) => m.name).join(", ")}` : ""}
       </p>
       <ul className="mt-3 flex-1 space-y-1.5" aria-label={`${team.name} members`}>
         {team.members.slice(0, 6).map((m) => (
@@ -123,7 +129,17 @@ function TeamCard({ team, onEdit, onDelete }: { team: Team; onEdit: () => void; 
         {team.members.length > 6 ? <li className="text-xs text-muted-foreground">+{team.members.length - 6} more</li> : null}
         {team.members.length === 0 ? <li className="text-xs text-muted-foreground">No members yet.</li> : null}
       </ul>
-      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control mt-4 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-foreground">
+      {team.can_see_work ? (
+        <div className="relative z-10 mt-4 space-y-2 border-t border-border pt-3">
+          {sessions.length ? sessions.map((s) => (
+            <Link key={s.id} href={`/sessions?id=${s.id}`} className="block rounded-lg px-1 py-0.5 hover:bg-foreground/[0.04]">
+              <span className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate font-medium text-foreground">{s.name}</span><span className={cn("shrink-0 tabular-nums text-muted-foreground", s.progress.health === "at_risk" && "text-destructive")}>{s.progress.health === "at_risk" ? "At risk · " : ""}{s.progress.percent}%</span></span>
+              <span className="mt-1 flex items-center gap-2"><Owner session={s} /><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full bg-emerald-500" style={{ width: `${s.progress.percent}%` }} /></span></span>
+            </Link>
+          )) : <p className="text-xs text-muted-foreground">No session is running.</p>}
+        </div>
+      ) : null}
+      <Link href={`/sync-up?team=${team.id}`} className="orion-glass-control relative z-10 mt-3 flex h-8 items-center justify-center gap-2 rounded-lg text-xs text-foreground">
         <Video className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Sync-up capsules
       </Link>
     </article>
@@ -135,6 +151,9 @@ export function TeamWorkspace() {
   const canCreate = useCan()("teams:write");
   const teamsQuery = useTeams();
   const peopleQuery = usePeople();
+  const openId = useSearchParams().get("id");
+  // A company-wide session is every team's session too.
+  const running = (useSessions().data ?? []).filter((s) => s.state === "active" || s.state === "ended");
   const { remove } = useTeamMutations();
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query);
@@ -160,6 +179,8 @@ export function TeamWorkspace() {
     if (!(await confirm({ title: `Delete “${team.name}”?`, description: "Its Sync-up capsules and their meetings are deleted too.", confirmLabel: "Delete team" }))) return;
     remove.mutate(team.id, { onSuccess: () => toast.success("Team deleted") });
   }
+
+  if (openId && teamsQuery.data) return <TeamDetail key={openId} team={teams.find((t) => t.id === openId)} />;
 
   return (
     <div className="space-y-3">
@@ -206,7 +227,7 @@ export function TeamWorkspace() {
         )
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map((team) => <TeamCard key={team.id} team={team} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}
+          {shown.map((team) => <TeamCard key={team.id} team={team} sessions={running.filter((s) => !s.team || s.team.id === team.id).sort((a, b) => Number(!a.team) - Number(!b.team))} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}
         </div>
       )}
 
