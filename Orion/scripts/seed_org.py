@@ -12,6 +12,11 @@ Passwords are read from the file and never printed or logged; keep the file
 out of git (the repo .gitignore already ignores *.csv)
 and delete it once everyone has signed in and changed their password.
 
+Everyone created (or reset) here must choose their own password on first
+sign-in. With --send-welcome each of them also gets an email with the ORION
+link, their role and the starting password; someone who already changed their
+password is skipped, so re-running never mails a stale password.
+
 Idempotent: an existing person keeps their password (pass
 --reset-passwords to set it again) and gets the level from the file.
 Reporting lines are filled only where empty: Admins and Managers report to
@@ -30,13 +35,14 @@ from pathlib import Path
 from sqlalchemy import select
 
 from shared.auth_rbac import levels
-from shared.auth_rbac.password import hash_password
+from shared.auth_rbac.password import hash_password, verify_password
 from shared.auth_rbac.permissions import sync_catalog
 from shared.auth_rbac.repository import UserRepository
 from shared.auth_rbac.service import AuthService
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_sessionmaker
+from shared.notifications.email import email_ready, send_email, welcome_body
 
 ROLE_LEVELS = {
     "owner group": levels.OWNER,
@@ -72,6 +78,8 @@ def read_members(path: Path) -> list[dict[str, str]]:
 
 async def seed(args: argparse.Namespace) -> int:
     members = read_members(Path(args.csv))
+    if args.send_welcome and not email_ready():
+        raise SystemExit("--send-welcome needs ORION_SMTP_HOST and ORION_SMTP_FROM set")
     async with get_sessionmaker()() as db:
         await sync_catalog(db)
         ws = (
@@ -96,9 +104,11 @@ async def seed(args: argparse.Namespace) -> int:
                 user = await AuthService(db, ws.id).register_user(
                     email=m["email"], full_name=m["name"], password=m["password"]
                 )
+                user.must_change_password = True
             elif args.reset_passwords:
                 user.hashed_password = hash_password(m["password"])
                 user.token_version += 1
+                user.must_change_password = True
             await levels.apply_level(db, user, m["level"])
             people.append(user)
             print(
@@ -121,6 +131,34 @@ async def seed(args: argparse.Namespace) -> int:
             if user.manager_id is None and boss is not None and boss.id != user.id:
                 user.manager_id = boss.id
         await db.commit()
+
+        if args.send_welcome:
+            sent = 0
+            for m, user in zip(members, people, strict=True):
+                # only while the starting password from the file is still theirs
+                if not user.must_change_password or not verify_password(
+                    m["password"], user.hashed_password
+                ):
+                    print(f"  skipped    {m['email']}  (already chose a password)")
+                    continue
+                try:
+                    send_email(
+                        m["email"],
+                        f"You're invited to {ws.name} on ORION",
+                        welcome_body(
+                            name=user.full_name,
+                            workspace=ws.name,
+                            role=levels.LEVEL_NAMES[user.level],
+                            url=args.url,
+                            email=m["email"],
+                            password=m["password"],
+                        ),
+                    )
+                    sent += 1
+                    print(f"  emailed    {m['email']}")
+                except Exception as exc:  # keep going; report who missed out
+                    print(f"  FAILED     {m['email']}  ({type(exc).__name__})")
+            print(f"{sent} welcome emails sent.")
     print(f"{len(members)} people set up. Delete the CSV once they have signed in.")
     return 0
 
@@ -133,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace", default="AakaarIO")
     parser.add_argument("--slug", default="aakaario")
     parser.add_argument("--reset-passwords", action="store_true")
+    parser.add_argument("--send-welcome", action="store_true", help="email each person their link")
+    parser.add_argument("--url", default="https://orion.aakaario.com/login")
     return asyncio.run(seed(parser.parse_args(argv)))
 
 

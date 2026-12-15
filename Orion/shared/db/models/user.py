@@ -45,6 +45,11 @@ class User(WorkspaceEntity):
 
     # 5 Owner, 4 Admin, 3 Manager, 2 Team Lead, 1 Employee (shared/auth_rbac/levels.py).
     level: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1, server_default="1")
+    # Set when an admin gave them a starting password; ORION asks them to pick
+    # their own before anything else.
+    must_change_password: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     # Who they report to; always someone at a higher level, so there are no cycles.
     manager_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True

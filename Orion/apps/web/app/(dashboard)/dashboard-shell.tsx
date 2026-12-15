@@ -12,11 +12,14 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { selectIsSignedIn, useAuthStore } from "@/store/auth-store";
 import { useVisualViewport } from "@/shared/hooks/use-visual-viewport";
+import { useMe } from "@/features/access/api";
+import { ChangePasswordGate } from "@/features/auth/components/change-password-gate";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const hydrated = useAuthStore((state) => state.hydrated);
   const signedIn = useAuthStore(selectIsSignedIn);
+  const me = useMe().data;
   useVisualViewport();
 
   // The CRM belongs to a signed-in (Premium) AakaarIO account. Data endpoints
@@ -33,6 +36,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+
+  if (me?.must_change_password) return <ChangePasswordGate />;
 
   return (
     /* orion-space sets the shared brand colours. The CRM tools keep a plain,

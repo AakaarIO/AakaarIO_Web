@@ -21,6 +21,8 @@ export interface Me {
   workspace_name: string;
   /** Whether the Secure Vault exists for this person. */
   vault: boolean;
+  /** A starting password is still in use: the app asks for a new one first. */
+  must_change_password?: boolean;
 }
 
 export interface LevelOption {

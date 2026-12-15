@@ -69,6 +69,8 @@ class PrincipalRead(BaseModel):
     workspace_name: str = ""
     # Whether the Secure Vault exists for this person (it stays hidden otherwise).
     vault: bool = False
+    # A starting password is still in use; the app sends them to change it.
+    must_change_password: bool = False
     # ORION plan of this workspace (None for operator workspaces).
     plan: str | None = None
     plan_expires_at: datetime | None = None
