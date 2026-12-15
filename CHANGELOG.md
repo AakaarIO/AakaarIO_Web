@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.5.0...v0.5.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **auth:** 2FA secrets use the app's key when SECRET_KEY isn't set ([0fb1304](https://github.com/AakaarIO/AakaarIO_Web/commit/0fb1304489c29ebb02d06d9177fd6c4aff7b059e))
+
 ## [0.5.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
