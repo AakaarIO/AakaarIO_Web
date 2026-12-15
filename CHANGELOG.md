@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.6.0...v0.7.0) (2026-12-15)
+
+
+### Features
+
+* **orion:** show the Workspace ID in the welcome email ([8bf5892](https://github.com/AakaarIO/AakaarIO_Web/commit/8bf58927d54578791003af3b13a6ab486a3977b9))
+
 ## [0.6.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.5.1...v0.6.0) (2026-12-15)
 
 
