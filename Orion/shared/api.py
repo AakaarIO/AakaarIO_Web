@@ -7,9 +7,11 @@ routers they mount.
 
 from __future__ import annotations
 
+import asyncio
 import time
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -26,11 +28,19 @@ from shared.monitoring.metrics import (
 )
 
 
-@asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    yield
-    # Return pooled connections on shutdown so reloads do not leak them.
-    await dispose_engine()
+def _lifespan_with(
+    background: Sequence[Callable[[], Coroutine[Any, Any, None]]],
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        tasks = [asyncio.create_task(start()) for start in background]
+        yield
+        for task in tasks:
+            task.cancel()
+        # Return pooled connections on shutdown so reloads do not leak them.
+        await dispose_engine()
+
+    return _lifespan
 
 
 def create_app(
@@ -41,13 +51,14 @@ def create_app(
     service: str,
     port: int,
     version: str = "0.1.0",
+    background: Sequence[Callable[[], Coroutine[Any, Any, None]]] = (),
 ) -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=title,
         description=description,
         version=version,
-        lifespan=_lifespan,
+        lifespan=_lifespan_with(background),
         # Interactive docs are a discovery surface; keep them out of prod.
         docs_url=None if settings.is_production else "/docs",
         redoc_url=None if settings.is_production else "/redoc",

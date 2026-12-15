@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,9 +23,11 @@ import {
   EdgeLabelRenderer,
   Handle,
   MarkerType,
+  MiniMap,
   Position,
   ReactFlow,
-  getBezierPath,
+  getSmoothStepPath,
+  useNodesState,
   type Connection,
   type Edge as FlowEdge,
   type EdgeProps,
@@ -83,7 +85,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
   const tone = categoryMeta[node.category].tone;
   const state = nodeStateMeta[node.state];
   const handleClass =
-    "!h-3 !w-3 !border-2 !border-[#0b1220] !bg-muted-foreground transition-transform hover:!scale-150 hover:!bg-primary";
+    "!h-3 !w-3 !border-2 !border-[#101213] !bg-[#7b8188] transition-transform hover:!scale-150 hover:!bg-primary";
 
   return (
     <div
@@ -102,16 +104,12 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
 
       <article
         className={cn(
-          "flex h-full w-full cursor-grab select-none flex-col justify-center gap-1.5 rounded-xl border bg-[#0b1220] px-3 py-2 text-left transition active:cursor-grabbing",
-          selected ? "border-primary/70 ring-1 ring-primary/40" : "border-border hover:border-primary/40",
+          "flex h-full w-full cursor-grab select-none flex-col justify-center gap-1.5 rounded-xl border bg-[#101213] px-3 py-2 text-left transition-[border-color,box-shadow] duration-150 active:cursor-grabbing",
+          selected ? "border-primary/70 ring-1 ring-primary/40" : "border-foreground/12 hover:border-foreground/30",
           issue === "error" && !selected && "border-destructive/60",
           node.state === "running" && "animate-pulse ring-1 ring-info/50",
         )}
-        style={{
-          boxShadow: selected
-            ? `0 0 0 1px ${tone}55, 0 8px 22px rgba(2,6,18,0.5)`
-            : "0 4px 14px rgba(2, 6, 18, 0.45)",
-        }}
+        style={{ boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)" }}
       >
         <span className="flex items-center gap-2.5">
           <span
@@ -185,7 +183,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
               run();
             }}
             className={cn(
-              "nodrag grid h-6 w-6 place-items-center rounded-md border border-border bg-[#0b1220] text-muted-foreground transition hover:text-foreground",
+              "nodrag grid h-6 w-6 place-items-center rounded-md border border-border bg-[#101213] text-muted-foreground transition hover:text-foreground",
               danger ? "hover:border-destructive/60 hover:text-destructive" : "hover:border-primary/50",
             )}
           >
@@ -210,7 +208,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
           event.stopPropagation();
           onAppendAfter(node.id);
         }}
-        className="nodrag absolute -right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-[#0b1220] text-muted-foreground opacity-0 transition hover:border-primary hover:text-primary group-hover:opacity-100"
+        className="nodrag absolute -right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-[#101213] text-muted-foreground opacity-0 transition hover:border-primary hover:text-primary group-hover:opacity-100"
       >
         <Plus className="h-3 w-3" />
       </button>
@@ -218,7 +216,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
   );
 }
 
-const pipelineNodeTypes = { pipeline: PipelineNodeCard };
+const pipelineNodeTypes = { pipeline: memo(PipelineNodeCard) };
 
 /* ── edge ─────────────────────────────────────────────────────────────────── */
 
@@ -242,7 +240,8 @@ function InsertableEdge({
   markerEnd,
   data,
 }: EdgeProps<PipelineFlowEdge>) {
-  const [path, labelX, labelY] = getBezierPath({
+  const [path, labelX, labelY] = getSmoothStepPath({
+    borderRadius: 16,
     sourceX,
     sourceY,
     targetX,
@@ -261,8 +260,9 @@ function InsertableEdge({
         markerEnd={markerEnd}
         style={{
           stroke: tone,
-          strokeWidth: hovered ? 2.4 : 1.6,
-          strokeOpacity: data?.dimmed ? 0.12 : hovered ? 1 : 0.45,
+          strokeWidth: hovered ? 2.5 : 1.75,
+          strokeOpacity: data?.dimmed ? 0.12 : hovered ? 1 : 0.6,
+          transition: "stroke-opacity 150ms, stroke-width 150ms",
         }}
       />
       {hovered ? (
@@ -276,7 +276,7 @@ function InsertableEdge({
               title="Insert a step here"
               aria-label="Insert a step into this connection"
               onClick={data?.onInsert}
-              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#0b1220] text-muted-foreground shadow-md transition hover:border-primary hover:text-primary"
+              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#101213] text-muted-foreground shadow-md transition hover:border-primary hover:text-primary"
             >
               <Plus className="h-3 w-3" />
             </button>
@@ -285,7 +285,7 @@ function InsertableEdge({
               title="Remove this connection"
               aria-label="Remove this connection"
               onClick={data?.onDelete}
-              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#0b1220] text-muted-foreground shadow-md transition hover:border-destructive/60 hover:text-destructive"
+              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#101213] text-muted-foreground shadow-md transition hover:border-destructive/60 hover:text-destructive"
             >
               <Trash2 className="h-2.5 w-2.5" />
             </button>
@@ -320,6 +320,7 @@ export function PipelineGraph({
   onDelete,
   onDropItem,
   onTidy,
+  fitKey,
 }: {
   nodes: CanvasNode[];
   edges: [string, string][];
@@ -339,6 +340,8 @@ export function PipelineGraph({
   /** A palette item dropped onto the canvas, with canvas-space coordinates. */
   onDropItem: (paletteItemId: string, at: Point) => void;
   onTidy: () => void;
+  /** Changes when the canvas is resized (full screen): show everything again. */
+  fitKey: string;
 }) {
   const [flow, setFlow] = useState<ReactFlowInstance<PipelineFlowNode, PipelineFlowEdge> | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -367,7 +370,7 @@ export function PipelineGraph({
     return map;
   }, [issues]);
 
-  const flowNodes = useMemo<PipelineFlowNode[]>(
+  const drawn = useMemo<PipelineFlowNode[]>(
     () =>
       nodes.map((node) => ({
         id: node.id,
@@ -386,6 +389,18 @@ export function PipelineGraph({
       })),
     [nodes, positions, selectedId, matches, issueByNode, onConfigure, onDuplicate, onDelete, onAppendAfter],
   );
+
+  // React Flow moves the cards while they are dragged; the pipeline hears once,
+  // at the end. Without this a card only jumped to its place on release.
+  const [flowNodes, setFlowNodes, onFlowNodes] = useNodesState<PipelineFlowNode>([]);
+  useEffect(() => setFlowNodes((now) => {
+    const sizes = new Map(now.map((node) => [node.id, node.measured]));
+    return drawn.map((node) => ({ ...node, measured: sizes.get(node.id) }));
+  }), [drawn, setFlowNodes]);
+  useEffect(() => {
+    const t = window.setTimeout(() => void flow?.fitView({ padding: 0.2, minZoom: 0.35, maxZoom: 1.1, duration: 300 }), 120);
+    return () => window.clearTimeout(t);
+  }, [flow, fitKey]);
 
   const flowEdges = useMemo<PipelineFlowEdge[]>(() => {
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -449,8 +464,9 @@ export function PipelineGraph({
         onMove={(_, viewport) => setZoom(viewport.zoom)}
         onNodeClick={(_, node) => onSelect(node.id)}
         onNodeDoubleClick={(_, node) => onConfigure(node.id)}
-        onNodeDragStop={(_, node) =>
-          onMoveNode(node.id, Math.round(node.position.x / 12) * 12, Math.round(node.position.y / 12) * 12)
+        onNodesChange={onFlowNodes}
+        onNodeDragStop={(_, __, moved) =>
+          moved.forEach((node) => onMoveNode(node.id, Math.round(node.position.x / 8) * 8, Math.round(node.position.y / 8) * 8))
         }
         onEdgeMouseEnter={(_, edge) => setHoveredEdge(edge.id)}
         onEdgeMouseLeave={() => setHoveredEdge(null)}
@@ -460,8 +476,7 @@ export function PipelineGraph({
         }}
         minZoom={0.2}
         maxZoom={1.75}
-        snapToGrid
-        snapGrid={[12, 12]}
+        connectionRadius={32}
         panOnDrag={tool === "pan" ? true : [1, 2]}
         selectionOnDrag={tool === "select"}
         panOnScroll
@@ -478,6 +493,17 @@ export function PipelineGraph({
       >
         {showGrid ? (
           <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="rgba(109, 117, 116,.24)" />
+        ) : null}
+        {nodes.length > 6 ? (
+          <MiniMap
+            pannable
+            zoomable
+            ariaLabel="Overview of the pipeline"
+            nodeColor={(node) => categoryMeta[(node as PipelineFlowNode).data.node.category].tone}
+            nodeBorderRadius={12}
+            maskColor="rgba(0, 0, 0, 0.55)"
+            style={{ width: 168, height: 104, background: "#101213", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}
+          />
         ) : null}
       </ReactFlow>
 
@@ -547,7 +573,7 @@ export function PipelineGraph({
 
       {/* ── validation ───────────────────────────────────────────────────── */}
       {issues.length > 0 ? (
-        <details className="absolute right-3 top-3 w-60">
+        <details className="absolute right-3 top-3 z-10 w-60">
           <summary
             className={cn(
               "orion-glass-control flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium",

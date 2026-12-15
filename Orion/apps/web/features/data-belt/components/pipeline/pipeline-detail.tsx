@@ -1,7 +1,8 @@
 "use client";
 
 import { SkeletonCard } from "@/shared/components/ui/skeleton";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -13,7 +14,6 @@ import {
   LogIn,
   Maximize,
   Minimize,
-  MoreHorizontal,
   Play,
   Plus,
   Rocket,
@@ -27,7 +27,6 @@ import { cn } from "@/shared/lib/utils";
 import { dataBeltHref } from "../../constants/sections";
 import {
   bottomTabs,
-  canvasTabs,
   categoryDefaultLabel,
   iconForNodeType,
   paletteGroups,
@@ -120,14 +119,15 @@ function BeltState({
  * fully loaded one. Everything below this point is real: the graph, its runs
  * and every edit go through the Data Belt API.
  */
-export function PipelineDetail() {
+export function PipelineDetail({ id }: { id?: string }) {
   const { hydrated, signedIn } = useBackendSession();
   const pipelines = usePipelines();
   const sources = useDataSources();
   const [openId, setOpenId] = useState<string | null>(null);
 
   const list = pipelines.data?.items ?? [];
-  const activeId = openId ?? list[0]?.id ?? null;
+  // The one in the address, unless the address names none that exists.
+  const activeId = openId ?? (list.some((item) => item.id === id) ? id! : (list[0]?.id ?? null));
   const detail = usePipeline(activeId);
   const createStarter = useCreateStarterPipeline();
 
@@ -275,13 +275,13 @@ function PipelineEditor({
   const dirtyRef = useRef(false);
 
   // ── view / chrome state ──────────────────────────────────────────────
-  const [outerTab, setOuterTab] = useState<(typeof canvasTabs)[number]>("Pipeline");
   const [bottomTab, setBottomTab] = useState<(typeof bottomTabs)[number]>("Run History");
   const [viewMode, setViewMode] = useState<"canvas" | "list">("canvas");
   const [canvasQuery, setCanvasQuery] = useState("");
   const [paletteCollapsed, setPaletteCollapsed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const canvasPanelRef = useRef<HTMLDivElement>(null);
+  const canvasPanelRef = useRef<HTMLDivElement>(null); // the palette and canvas: both go full screen
+  const resultsRef = useRef<HTMLDivElement>(null);
 
   const [editMode, setEditMode] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -572,7 +572,6 @@ function PipelineEditor({
       });
       return;
     }
-    setOuterTab("Pipeline");
     setBottomTab("Run History");
     setSelectedRunId(null);
     try {
@@ -581,7 +580,9 @@ function PipelineEditor({
       const run = await runMutation.mutateAsync();
       setSelectedRunId(run.id);
       if (run.state === "SUCCESS") {
+        setBottomTab("Output");
         toast.success("Run finished", {
+          action: { label: "See the output", onClick: showOutput },
           description: `${formatRows(run.records_processed)} records · ${formatDuration(
             runDurationMs(run),
           )}`,
@@ -594,6 +595,12 @@ function PipelineEditor({
         description: error instanceof Error ? error.message : "Unknown error",
       });
     }
+  }
+
+  function showOutput() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    setBottomTab("Output");
+    window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   }
 
   /** The rail's Edit affordance jumps to the panel it actually edits. */
@@ -614,6 +621,9 @@ function PipelineEditor({
   }
 
   const saving = saveGraph.isPending || updateMeta.isPending;
+  // In full screen the browser shows only the canvas element, so a drawer must be
+  // drawn inside it to be seen.
+  const onScreen = (what: ReactNode) => (isFullscreen && canvasPanelRef.current ? createPortal(what, canvasPanelRef.current) : what);
 
   return (
     <div className="flex min-h-full flex-col gap-3">
@@ -644,7 +654,7 @@ function PipelineEditor({
                   : "bg-muted-foreground/12 text-muted-foreground",
               )}
             >
-              {pipeline.is_active ? "Active" : "Draft"}
+              {pipeline.is_active ? "Live" : "Draft"}
             </span>
             {saving ? (
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -731,7 +741,7 @@ function PipelineEditor({
             className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition hover:brightness-110 active:scale-[0.98]"
           >
             <Rocket className="h-4 w-4" />
-            {pipeline.is_active ? "Deployed" : "Deploy"}
+            {pipeline.is_active ? "Deploy again" : "Deploy"}
           </button>
         </div>
       </header>
@@ -746,36 +756,6 @@ function PipelineEditor({
         onEdit={editDetails}
       />
 
-      {/* ── route-level tabs ─────────────────────────────────────────── */}
-      <nav className="flex shrink-0 gap-1 border-b border-border">
-        {canvasTabs.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setOuterTab(item)}
-            className={cn(
-              "border-b-2 px-3 py-2 text-sm font-medium transition",
-              outerTab === item
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {item}
-          </button>
-        ))}
-      </nav>
-
-      {outerTab !== "Pipeline" ? (
-        <section className="orion-panel grid min-h-0 flex-1 place-items-center p-5 text-center">
-          <div>
-            <p className="text-sm font-semibold text-foreground">{outerTab}</p>
-            <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-              This tab is scaffolded. The Pipeline canvas is the surface that is built; the rest
-              are stated here rather than filled with numbers that would not mean anything.
-            </p>
-          </div>
-        </section>
-      ) : (
         <>
           {/* The canvas is sized to the screen, not to its contents: 100dvh
               less the chrome above it (72px top bar, header, run rail, tabs
@@ -783,7 +763,13 @@ function PipelineEditor({
               ~40px so the panel below peeks in and shows there is more to
               scroll to. Clamped so it stays usable on a short laptop and
               does not become a wasteland on a tall desktop. */}
-          <div className="flex h-[clamp(300px,calc(100dvh-320px),700px)] shrink-0 gap-3">
+          <div
+            ref={canvasPanelRef}
+            className={cn(
+              "flex h-[clamp(300px,calc(100dvh-320px),700px)] shrink-0 gap-3",
+              isFullscreen && "!h-full bg-background p-3",
+            )}
+          >
             <NodePalette
               onAdd={addNode}
               collapsed={paletteCollapsed}
@@ -794,13 +780,7 @@ function PipelineEditor({
                 a drawer instead of permanently reserving a third column for
                 it, which is what was squeezing the graph narrow. */}
             <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div
-                ref={canvasPanelRef}
-                className={cn(
-                  "orion-panel flex min-h-0 flex-1 flex-col overflow-hidden",
-                  isFullscreen && "bg-background",
-                )}
-              >
+              <div className="orion-panel flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">
                   {viewMode === "list" ? (
                     <div className="min-w-0">
@@ -838,8 +818,27 @@ function PipelineEditor({
                         <span className="text-primary">· Latest</span>
                       </button>
                     ) : null}
+                    {isFullscreen ? (
+                      <>
+                        {shownRun ? (
+                          <span role="status" className="mr-1 text-xs text-muted-foreground">
+                            {runMutation.isPending ? "Running…" : shownRun.state === "SUCCESS" ? `Finished: ${formatRows(shownRun.records_processed)} records` : shownRun.state === "FAILED" ? "The last run failed" : "Running…"}
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={runPipeline}
+                          disabled={runMutation.isPending}
+                          className="orion-add-widget mr-1 flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold disabled:opacity-60"
+                        >
+                          {runMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}
+                          Run
+                        </button>
+                      </>
+                    ) : null}
                     <button
                       type="button"
+                      title={isFullscreen ? "Exit full screen" : "Full screen"}
                       aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                       onClick={toggleFullscreen}
                       className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"
@@ -857,14 +856,6 @@ function PipelineEditor({
                     >
                       <List className="h-3 w-3" />
                       {viewMode === "canvas" ? "View as List" : "View as Canvas"}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Canvas options"
-                      onClick={() => toast.info("Canvas options are not built yet")}
-                      className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"
-                    >
-                      <MoreHorizontal className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -889,10 +880,11 @@ function PipelineEditor({
                       onDelete={deleteNode}
                       onDropItem={dropNode}
                       onTidy={tidyLayout}
+                      fitKey={`${isFullscreen}-${paletteCollapsed}-${nodes.length}`}
                     />
                     <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border px-3 py-2">
                       <span className="text-xs text-muted-foreground">
-                        Drag a handle to connect · hover a wire to insert
+                        Drag from a dot to connect. Point at a line to add a step inside it.
                       </span>
                       <PipelineLegend
                         present={presentCategories}
@@ -919,7 +911,7 @@ function PipelineEditor({
               A sibling of the canvas row, not a child of it, so it keeps its
               natural height: run history gets its whole table rather than a
               260px window onto it. */}
-          <div className="orion-panel flex shrink-0 flex-col overflow-hidden">
+          <div ref={resultsRef} className="orion-panel flex shrink-0 flex-col overflow-hidden">
             <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border px-2">
               {bottomTabs.map((item) => (
                 <button
@@ -954,7 +946,7 @@ function PipelineEditor({
                 />
               ) : null}
               {bottomTab === "Logs" ? <LogsPanel runId={shownRun?.id ?? null} /> : null}
-              {bottomTab === "Data Preview" ? (
+              {bottomTab === "Output" ? (
                 <DataPreviewPanel table={warehouseTableFor(pipeline)} />
               ) : null}
               {bottomTab === "Metrics" ? <MetricsPanel runs={runs} /> : null}
@@ -989,10 +981,9 @@ function PipelineEditor({
             </div>
           </div>
         </>
-      )}
 
       {/* ── node inspector drawer ───────────────────────────────────────── */}
-      {inspectorNode ? (
+      {inspectorNode ? onScreen(
         <>
           <button
             type="button"
@@ -1011,10 +1002,10 @@ function PipelineEditor({
               onClose={() => setInspectorNodeId(null)}
             />
           </div>
-        </>
+        </>,
       ) : null}
 
-      {insertTarget ? (
+      {insertTarget ? onScreen(
         <InsertNodeDialog
           title={insertTarget.kind === "edge" ? "Insert a step" : "Add the next step"}
           subtitle={
@@ -1024,7 +1015,7 @@ function PipelineEditor({
           }
           onPick={insertPicked}
           onClose={() => setInsertTarget(null)}
-        />
+        />,
       ) : null}
 
       {shareOpen ? (
@@ -1039,7 +1030,10 @@ function PipelineEditor({
             updateMeta.mutate(
               { is_active: true },
               {
-                onSuccess: () => toast.success(`${pipeline.name} is now active`),
+                onSuccess: () => {
+                  setDeployOpen(false);
+                  void runPipeline().then(showOutput);
+                },
                 onError: (error) =>
                   toast.error("Could not activate", { description: error.message }),
               },

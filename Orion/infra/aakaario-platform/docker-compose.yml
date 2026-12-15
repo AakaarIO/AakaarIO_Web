@@ -25,6 +25,12 @@ x-orion-env: &orion-env
   ORION_ALLOW_OPEN_REGISTRATION: "false"
   ORION_CORS_ORIGINS: '["${PUBLIC_URL:-http://localhost:8080}"]'
   ORION_METRICS_TOKEN: ${METRICS_TOKEN}
+  ORION_GEMINI_API_KEY: ${ORION_GEMINI_API_KEY:-}
+  # Automations' "Send Email" step: the same mail account as AakaarIO's.
+  ORION_SMTP_HOST: ${SMTP_HOST:-}
+  ORION_SMTP_USER: ${SMTP_USER:-}
+  ORION_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  ORION_SMTP_FROM: ${SMTP_FROM:-${SMTP_USER:-}}
 
 x-aakaario-env: &aakaario-env
   # "local" allows the demo checkout below; deployed stacks use staging/production.

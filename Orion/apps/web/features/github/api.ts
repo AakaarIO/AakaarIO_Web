@@ -22,6 +22,8 @@ export interface GithubSettings {
   repositories?: Repository[];
   /** Open for reporting; the first is suggested. */
   chosen?: { id: number; board: number | null; board_title: string | null }[];
+  /** Repositories Nova may read. */
+  readable?: number[];
   boards?: { number: number; title: string }[];
   boards_error?: string | null;
 }
@@ -65,8 +67,8 @@ export function useGithubMutations() {
     refreshSettings: onSuccess,
     pick: useMutation({ mutationFn: (choice: string) => crmApi<GithubSettings>("/api/v1/github/connect", { method: "POST", body: { choice } }), onSuccess }),
     choose: useMutation({
-      mutationFn: (repositories: { id: number; board: number | null }[]) => crmApi<GithubSettings>("/api/v1/github/repositories", { method: "PUT", body: { repositories } }),
-      onSuccess,
+      mutationFn: (body: { repositories: { id: number; board: number | null }[]; readable: number[] }) => crmApi<GithubSettings>("/api/v1/github/repositories", { method: "PUT", body }),
+      onSuccess: () => Promise.all([onSuccess(), client.invalidateQueries({ queryKey: ["orion", "nova"] })]),
     }),
     disconnect: useMutation({ mutationFn: () => crmApi<void>("/api/v1/github", { method: "DELETE" }), onSuccess }),
     send: useMutation({ mutationFn: ({ task, repo_id }: { task: string; repo_id: number }) => crmApi<ApiTask>(`/api/v1/github/tasks/${task}`, { method: "POST", body: { repo_id } }), onSuccess: tasks }),

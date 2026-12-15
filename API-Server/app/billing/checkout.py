@@ -156,7 +156,12 @@ def orion_access(user_id: str, plan_id: str | None = None) -> dict:
     return {"level": level, "included": included, "bought": bought, "standalone": alone,
             "until": own.period_end if alone else None,
             # a plan bought on its own holds its included people plus any seat packs
-            "max_users": min(y["max_users"], y["users"] + _seats(active)) if alone else None}
+            "max_users": min(y["max_users"], y["users"] + _seats(active)) if alone else None,
+            # Nova questions a month from add-ons, on top of the plan's own
+            "nova_extra": sum((ADDON[x.addon_id].get("allowance") or 0) * x.quantity for x in active
+                              if ADDON.get(x.addon_id, {}).get("meter") == "nova_queries"),
+            "runs_extra": sum((ADDON[x.addon_id].get("runs") or 0) * x.quantity for x in active
+                              if ADDON.get(x.addon_id, {}).get("meter") == "automation_runs")}
 
 
 def _seats(subs) -> int:

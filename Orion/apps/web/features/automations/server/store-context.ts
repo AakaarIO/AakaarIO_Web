@@ -26,6 +26,9 @@ export class StoreAuthError extends Error {
 /** The workspace's ORION plan does not include this (e.g. running workflows on Basic). */
 export class StorePlanError extends Error {}
 
+/** The workflow can't run as it is. The message names the first problem. */
+export class StoreInvalidError extends Error {}
+
 export class StoreConflictError extends Error {
   constructor() {
     super("Automations changed in another session. Reload and try again.");
@@ -64,6 +67,7 @@ export async function withStore(request: Request, handler: () => Promise<Respons
   } catch (error) {
     if (error instanceof StoreAuthError) return NextResponse.json({ error: error.message }, { status: error.status });
     if (error instanceof StoreConflictError) return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error instanceof StoreInvalidError) return NextResponse.json({ error: error.message }, { status: 422 });
     if (error instanceof StorePlanError) return NextResponse.json({ error: error.message }, { status: 402 });
     console.error("automation route failed", error);
     return NextResponse.json({ error: "Automation request failed" }, { status: 500 });

@@ -577,7 +577,15 @@ async def test_expired_plan_is_blocked(crm_client: AsyncClient, sso_keys) -> Non
 
 
 async def test_basic_cannot_run_workflows_but_pro_can(crm_client: AsyncClient, sso_keys) -> None:
-    doc = {"automations": [{"id": "a1", "status": "Active"}], "runs": [], "audit": []}
+    # One that can really run: an unfinished one is refused on any plan.
+    flow = {
+        "nodes": [
+            {"id": "t", "type": "Lead Created", "category": "trigger"},
+            {"id": "k", "type": "Create Task", "category": "action", "config": {"taskTitle": "Call"}},
+        ],
+        "edges": [{"id": "e", "source": "t", "target": "k"}],
+    }
+    doc = {"automations": [{"id": "a1", "status": "Active", **flow}], "runs": [], "audit": []}
     basic = await _sso(crm_client, sso_keys, plan="orion_basic", ent=BASIC_ENT)
     r = await crm_client.put(
         "/api/v1/automation-store",

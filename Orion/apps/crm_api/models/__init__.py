@@ -1,13 +1,14 @@
 """CRM domain models, imported here so Alembic autogenerate and the app both
 see a fully populated metadata from a single import."""
 
-from apps.crm_api.models.automation import AutomationStore
+from apps.crm_api.models.automation import AutomationEvent, AutomationRun, AutomationStore
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage, NovaUsage
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team, TeamMember
@@ -15,6 +16,8 @@ from apps.crm_api.models.vault import VaultBlob, VaultFile, VaultFolder, VaultGr
 from apps.crm_api.models.work_session import SessionReport, WorkSession
 
 __all__ = [
+    "AutomationEvent",
+    "AutomationRun",
     "AutomationStore",
     "CalendarEvent",
     "Company",
@@ -25,6 +28,10 @@ __all__ = [
     "GithubLink",
     "Lead",
     "LeadStatus",
+    "NovaChat",
+    "NovaMessage",
+    "NovaModelUsage",
+    "NovaUsage",
     "PipelineStage",
     "SessionReport",
     "SyncRoom",

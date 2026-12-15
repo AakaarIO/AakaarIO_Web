@@ -157,8 +157,12 @@ def orion_sso(request: Request, current: CurrentUser, session: SessionDep, membe
         grants = {"plan": MEMBER_PLAN}
     else:
         level = access["level"]
-        people = {"max_users": access["max_users"]} if access["max_users"] else {}
-        grants = {"plan": level, "entitlements": {**ORION_ENTITLEMENTS[level], **people, "plan": level},
+        plan_gives = ORION_ENTITLEMENTS[level]
+        ours = {"max_users": access["max_users"] or plan_gives["max_users"],
+                "nova_queries": plan_gives["nova_queries"] + access["nova_extra"],
+                "automation": plan_gives["automation"] or access["runs_extra"] > 0,
+                "automation_runs": plan_gives["automation_runs"] + access["runs_extra"]}
+        grants = {"plan": level, "entitlements": {**plan_gives, **ours, "plan": level},
                   "plan_expires_at": access["until"], "workspace": _workspace(session, uid)}
     try:
         token = sso.handoff_token(

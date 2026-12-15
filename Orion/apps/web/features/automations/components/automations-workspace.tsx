@@ -9,7 +9,7 @@ import {
   Plus, Search, Sparkles, Trash2, Workflow,
 } from "lucide-react";
 import { toast } from "sonner";
-import { fetchAutomations, removeAutomation, runAutomation, updateAutomation } from "../api";
+import { fetchAutomations, removeAutomation, testAutomation, updateAutomation } from "../api";
 import type { Automation, AutomationStatus } from "../types";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { cn } from "@/shared/lib/utils";
@@ -73,11 +73,11 @@ function AutomationOverview({
   const radius = 36;
   const circumference = 2 * Math.PI * radius;
   return (
-    <section className="orion-panel flex min-h-[150px] flex-col p-4">
+    <section className="orion-panel flex min-h-[150px] flex-col p-4 md:row-span-2">
       <div className="flex items-center justify-between"><h2 className="text-xs font-semibold">Automation Overview</h2><button onClick={() => onStatusChange("All")} className="text-primary" aria-label="Show all automations"><Activity className="h-4 w-4" /></button></div>
-      <div className="mt-3 flex flex-1 items-center justify-center gap-5">
-        <div className="relative h-24 w-24 shrink-0" onMouseLeave={() => setHovered(null)}>
-          <svg viewBox="0 0 96 96" className="h-24 w-24 -rotate-90" role="img" aria-label={`${total} automations: ${chartSegments.map((segment) => `${segment.count} ${segment.label.toLowerCase()}`).join(", ")}`}>
+      <div className="mt-3 flex flex-1 items-center justify-center gap-5 md:gap-8 xl:gap-5">
+        <div className="relative h-24 w-24 shrink-0 md:h-36 md:w-36 xl:h-24 xl:w-24" onMouseLeave={() => setHovered(null)}>
+          <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" role="img" aria-label={`${total} automations: ${chartSegments.map((segment) => `${segment.count} ${segment.label.toLowerCase()}`).join(", ")}`}>
             <circle cx="48" cy="48" r={radius} fill="none" stroke="#183033" strokeWidth="16" />
             {chartSegments.filter((segment) => segment.count > 0).map((segment) => (
               <circle
@@ -220,7 +220,7 @@ function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh:
         await updateAutomation(automation.id, { status: nextStatus });
         toast.success(`Automation ${nextStatus.toLowerCase()}`);
       } else if (action === "test") {
-        const { run } = await runAutomation(automation.id);
+        const run = await testAutomation(automation.id);
         toast.success(`Test ${run.status.toLowerCase()} in ${run.durationMs} ms`);
       } else if (await confirm({ title: `Delete “${automation.name}”?`, description: "Its run history goes with it. This can't be undone.", confirmLabel: "Delete automation" })) {
         await removeAutomation(automation.id);
@@ -298,22 +298,21 @@ export function AutomationsWorkspace() {
     const failed = automations.reduce((sum, item) => sum + item.failedRuns, 0);
     return [
       { label: "Active Automations", value: automations.filter((item) => item.status === "Active").length, note: `${automations.length.toLocaleString()} in total`, icon: Workflow, tone: "text-primary bg-primary/10", filter: "Active" as FilterStatus },
-      { label: "Runs This Month", value: runs.toLocaleString(), note: "Across all workflows", icon: Activity, tone: "text-[#57a5ff] bg-[#267bd8]/10", filter: "All" as FilterStatus },
-      { label: "Tasks Automated", value: automations.reduce((sum, item) => sum + item.tasksAutomated, 0).toLocaleString(), note: "Done without a person", icon: CheckCircle2, tone: "text-success bg-success/10", filter: "All" as FilterStatus },
-      { label: "Hours Saved", value: `${Math.round(automations.reduce((sum, item) => sum + item.hoursSaved, 0))}h`, note: "This month", icon: Clock3, tone: "text-warning bg-warning/10", filter: "All" as FilterStatus },
+      { label: "Runs", value: runs.toLocaleString(), note: "Across all workflows", icon: Activity, tone: "text-[#57a5ff] bg-[#267bd8]/10", filter: "All" as FilterStatus },
+      { label: "Tasks Created", value: automations.reduce((sum, item) => sum + item.tasksAutomated, 0).toLocaleString(), note: "Done without a person", icon: CheckCircle2, tone: "text-success bg-success/10", filter: "All" as FilterStatus },
       { label: "Success Rate", value: runs ? `${(((runs - failed) / runs) * 100).toFixed(1)}%` : "—", note: "Across all workflows", icon: BarChart3, tone: "text-[#a983ff] bg-[#7d5ae8]/10", filter: "All" as FilterStatus },
       { label: "Failed Runs", value: failed, note: failed ? "Requires review" : "No failures", icon: AlertTriangle, tone: "text-destructive bg-destructive/10", filter: "Error" as FilterStatus },
     ];
   }, [automations]);
 
   return (
-    <div className="space-y-3 pb-4">
+    <div className="space-y-3 pb-20 xl:pb-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-xl font-semibold">Automations</h1><p className="mt-1 text-xs text-muted-foreground">Automate repetitive work and keep your CRM moving.</p></div>
         <div className="flex gap-2"><Link href="/automations/templates" className="orion-glass-control flex h-9 items-center gap-2 rounded-xl px-4 text-xs font-medium"><Sparkles className="h-4 w-4 text-primary" />Templates</Link><button onClick={() => router.push("/automations/new")} className="flex h-9 items-center gap-2 rounded-xl border border-primary/60 bg-primary/85 px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary"><Plus className="h-4 w-4" />Create Automation</button></div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5">
         {stats.map(({ label, value, note, icon, tone, filter }) => <KpiCard key={label} label={label} value={String(value)} note={note} icon={icon} tone={tone} active={status === filter && filter !== "All"} onClick={() => setStatus(filter)} />)}
       </section>
 
@@ -344,10 +343,10 @@ export function AutomationsWorkspace() {
           ) : null}
         </main>
 
-        <aside className="space-y-3"><AutomationOverview automations={automations} onStatusChange={setStatus} />
+        <aside className="grid content-start gap-3 md:grid-cols-2 xl:flex xl:flex-col"><AutomationOverview automations={automations} onStatusChange={setStatus} />
           <section className="orion-panel p-3"><div className="flex items-center justify-between"><h2 className="text-xs font-semibold">Top Performing</h2><button onClick={() => setStatus("All")} className="text-xs text-primary">View all</button></div><ol className="mt-3 space-y-2.5">{automations.toSorted((a, b) => b.successRate - a.successRate).slice(0, 5).map((item, index) => <li key={item.id} className="flex items-center gap-2 text-xs"><span className="text-primary">{index + 1}</span><button onClick={() => router.push(`/automations/${item.id}`)} className="min-w-0 flex-1 truncate text-left hover:text-primary">{item.name}</button><b className="text-success">{item.successRate}%</b></li>)}</ol></section>
           <section className="orion-panel p-3"><h2 className="text-xs font-semibold">Automation Categories</h2><div className="mt-3 space-y-2">{[...new Set(automations.map((item) => item.category))].map((item) => <button key={item} onClick={() => setCategory(item)} className="flex w-full items-center gap-2 text-xs"><span className="grid h-6 w-6 place-items-center rounded-md bg-primary/10 text-primary"><Workflow className="h-3 w-3" /></span><span className="flex-1 text-left text-muted-foreground">{item}</span><b>{automations.filter((automation) => automation.category === item).length}</b></button>)}</div></section>
-          <section className="orion-panel p-3"><h2 className="text-xs font-semibold">Getting Started</h2><div className="mt-3 space-y-2"><button onClick={() => router.push("/automations/new")} className="orion-glass-control flex w-full items-center gap-2 rounded-lg p-2 text-left text-xs"><Play className="h-4 w-4 text-primary" /><span className="flex-1">Create your first workflow<span className="block text-xs text-primary">Open builder</span></span></button><Link href="/automations/templates" className="orion-glass-control flex items-center gap-2 rounded-lg p-2 text-xs"><BookOpen className="h-4 w-4 text-[#8270ef]" /><span>Automation best practices<span className="block text-xs text-primary">Use a template</span></span></Link></div></section>
+          <section className="orion-panel p-3 md:col-span-2"><h2 className="text-xs font-semibold">Getting Started</h2><div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-1"><button onClick={() => router.push("/automations/new")} className="orion-glass-control flex w-full items-center gap-2 rounded-lg p-2 text-left text-xs"><Play className="h-4 w-4 text-primary" /><span className="flex-1">Create your first workflow<span className="block text-xs text-primary">Open builder</span></span></button><Link href="/automations/templates" className="orion-glass-control flex items-center gap-2 rounded-lg p-2 text-xs"><BookOpen className="h-4 w-4 text-[#8270ef]" /><span>Automation best practices<span className="block text-xs text-primary">Use a template</span></span></Link></div></section>
         </aside>
       </div>
     </div>

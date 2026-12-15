@@ -2,9 +2,9 @@
    the AI panel and the integrations offered on the dashboard. */
 
 export const aiSuggestions = [
+  "What is late?",
   "Show me leads by source",
-  "What's my forecast?",
-  "Top performing campaigns",
+  "Which deals have gone quiet?",
 ];
 
 export interface Integration {

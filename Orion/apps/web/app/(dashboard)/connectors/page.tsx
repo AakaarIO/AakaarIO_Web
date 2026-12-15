@@ -60,7 +60,7 @@ function GithubCard() {
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-foreground">GitHub</span>
         <span className="block text-xs text-muted-foreground">
-          {!data ? "Checking…" : !data.configured ? "Not set up on this server yet" : !data.connected ? "Turn bugs reported in ORION into GitHub issues" : `Connected to ${data.account} · ${count === 1 ? "1 repository" : `${count} repositories`} open for reporting`}
+          {!data ? "Checking…" : !data.configured ? "Not set up on this server yet" : !data.connected ? "Report bugs to GitHub, and let Nova read your repositories" : `Connected to ${data.account} · ${count === 1 ? "1 repository" : `${count} repositories`} open for reporting · ${data.readable?.length ?? 0} for Nova`}
         </span>
       </span>
       <span className="text-xs font-medium text-primary">{data?.connected ? "Manage" : "Open"}</span>
@@ -228,7 +228,7 @@ export default function ConnectorsPage() {
       <div className="flex flex-col gap-1">
         <h2 className="text-2xl font-bold tracking-tight">Connectors</h2>
         <p className="text-sm text-muted-foreground">
-          Connect your apps and MCP servers so Nova can read, summarize, and act across your whole workspace.
+          GitHub connects today, and Nova can read the repositories you choose. The other apps below are previews and don’t exchange data yet.
         </p>
       </div>
 

@@ -601,6 +601,12 @@ body {
 .orion-dashboard-stage {
   background: transparent;
 }
+/* Floats over a page without letting it show through. */
+.orion-solid { border: 1px solid rgba(255, 255, 255, 0.12); background: #0d0e0f; }
+[data-theme="light"] .orion-solid { border-color: rgba(20, 38, 72, 0.12); background: #fff; }
+/* Behind the floating top bar, so scrolled content never shows through it. */
+.orion-topstrip { background: linear-gradient(#060707 78%, transparent); }
+[data-theme="light"] .orion-topstrip { background: linear-gradient(#f5f7fb 78%, transparent); }
 
 .orion-dashboard-sidebar {
   border-color: rgba(255, 255, 255, 0.05);
@@ -765,6 +771,9 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
   .min-h-dvh {
     min-height: calc(100dvh / var(--orion-zoom));
   }
+  .orion-builder {
+    --room: calc(100dvh / var(--orion-zoom));
+  }
   .h-\[calc\(100dvh-76px\)\] {
     height: calc(100dvh / var(--orion-zoom) - 76px);
   }
@@ -779,6 +788,21 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
   .xl\:min-h-\[calc\(100dvh-315px\)\] {
     min-height: calc(100dvh / var(--orion-zoom) - 315px);
   }
+}
+
+/* The automation builder fills what is left under the floating top bar exactly
+   (4.5rem above, .75rem below), so the page never scrolls beneath that bar. */
+.orion-builder {
+  height: calc(var(--room, 100dvh) - 5.25rem - env(safe-area-inset-bottom));
+}
+
+/* A step Nova has just placed. */
+@keyframes orion-node-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+}
+.orion-node-enter { animation: orion-node-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .orion-node-enter { animation: none; }
 }
 
 /* ============================================================================

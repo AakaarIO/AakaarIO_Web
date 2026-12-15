@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -9,7 +10,8 @@ import {
   type DragEvent as ReactDragEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
@@ -55,10 +57,12 @@ import {
 import {
   Background,
   BackgroundVariant,
+  ConnectionLineType,
   Handle,
   MarkerType,
   Position,
   ReactFlow,
+  useNodesState,
   type Connection,
   type Edge as FlowEdge,
   type Node as FlowNode,
@@ -68,41 +72,43 @@ import {
 import "@xyflow/react/dist/style.css";
 import { toast } from "sonner";
 import {
+  automationFetch,
   createAutomation,
   fetchAutomation,
   fetchRuns,
   removeAutomation,
-  runAutomation,
+  fetchCatalog,
+  runNow,
+  testAutomation,
   updateAutomation,
 } from "../api";
-import {
-  categoryForNode,
-  createSeedAutomation,
-  defaultAutomationSettings,
-  nodeCatalog,
-  nodePresetFor,
-} from "../constants";
+import { defaultAutomationSettings } from "../constants";
+import { categoryOf, isReady, isSupported, library, starting, stepHint, summary } from "../steps";
 import type {
   Automation,
   AutomationEdge,
   AutomationNode,
   AutomationRun,
+  AutomationRunStatus,
   ValidationIssue,
 } from "../types";
 import { NodeConfigPanel } from "./node-config-panel";
+import { NovaBuildPanel, type NovaFlow, type NovaTurn } from "./nova-build-panel";
+import { RunResults, RunSteps } from "./run-results";
+import { withBase } from "@/shared/lib/base-path";
 import { cn } from "@/shared/lib/utils";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { Skeleton, SkeletonCard } from "@/shared/components/ui/skeleton";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 
-type BuilderTab = "Builder" | "Analytics" | "Versions" | "Settings";
+type BuilderTab = "Builder" | "Results" | "Analytics" | "Versions" | "Settings";
 type Snapshot = { nodes: AutomationNode[]; edges: AutomationEdge[] };
 
 function blankAutomation(): Automation {
   const now = new Date().toISOString();
   return {
     id: "",
-    workspaceId: "orion-solutions",
+    workspaceId: "",
     name: "Untitled Automation",
     description: "",
     status: "Draft",
@@ -110,7 +116,7 @@ function blankAutomation(): Automation {
     nodes: [],
     edges: [],
     settings: defaultAutomationSettings,
-    createdBy: "Alex Morgan",
+    createdBy: "",
     createdAt: now,
     updatedAt: now,
     version: 1,
@@ -161,16 +167,19 @@ function localValidation(automation: Automation): ValidationIssue[] {
             : "Add a workflow trigger",
         },
   );
-  const incomplete = automation.nodes.filter((node) => !node.configured);
+  automation.nodes.filter((node) => !isSupported(node.type)).forEach((node) =>
+    issues.push({ id: `soon-${node.id}`, level: "error", message: `${node.title} isn’t available yet`, nodeId: node.id }),
+  );
+  const incomplete = automation.nodes.filter((node) => isSupported(node.type) && !isReady(node.type, node.config));
   issues.push(
     incomplete.length
       ? {
           id: "config",
           level: "error",
-          message: `${incomplete.length} node${incomplete.length === 1 ? "" : "s"} need configuration`,
+          message: incomplete.length === 1 ? `${incomplete[0].title} isn’t filled in` : `${incomplete.length} steps aren’t filled in`,
           nodeId: incomplete[0].id,
         }
-      : { id: "config", level: "success", message: "All nodes configured" },
+      : { id: "config", level: "success", message: "Every step is filled in" },
   );
   const connected = new Set(
     automation.edges.flatMap((edge) => [edge.source, edge.target]),
@@ -183,19 +192,19 @@ function localValidation(automation: Automation): ValidationIssue[] {
       ? {
           id: "orphan",
           level: "error",
-          message: `${orphans.length} orphan node${orphans.length === 1 ? "" : "s"}`,
+          message: orphans.length === 1 ? `${orphans[0].title} isn’t connected` : `${orphans.length} steps aren’t connected`,
           nodeId: orphans[0].id,
         }
-      : { id: "connections", level: "success", message: "Connections valid" },
+      : { id: "connections", level: "success", message: "Every step is connected" },
   );
   automation.nodes
     .filter((node) => node.type === "Condition")
     .forEach((node) => {
-      if (automation.edges.filter((edge) => edge.source === node.id).length < 2)
+      if (automation.edges.filter((edge) => edge.source === node.id).length < 1)
         issues.push({
           id: `branch-${node.id}`,
           level: "error",
-          message: `${node.title} needs TRUE and FALSE paths`,
+          message: `${node.title} needs a Yes or No path`,
           nodeId: node.id,
         });
     });
@@ -204,6 +213,10 @@ function localValidation(automation: Automation): ValidationIssue[] {
 
 type WorkflowFlowData = Record<string, unknown> & {
   node: AutomationNode;
+  /** What this step did in the run being shown. */
+  ran?: AutomationRunStatus;
+  /** Just placed by Nova. */
+  entering?: boolean;
   onDelete: (id: string) => void;
   onDuplicate: (id: string) => void;
   onAddAfter: (id: string) => void;
@@ -211,24 +224,25 @@ type WorkflowFlowData = Record<string, unknown> & {
 type WorkflowFlowNode = FlowNode<WorkflowFlowData, "workflow">;
 
 function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
-  const { node, onDelete, onDuplicate, onAddAfter } = data;
+  const { node, ran, entering, onDelete, onDuplicate, onAddAfter } = data;
   const tone = nodeTone(node.category);
   return (
     <article
       data-workflow-node
       className={cn(
-        "group w-[240px] cursor-grab select-none rounded-xl border bg-[#0f1112]/95 shadow-[0_14px_34px_rgba(0,0,0,.34)] backdrop-blur-xl transition-[box-shadow,border-color] active:cursor-grabbing",
+        "group w-[248px] cursor-grab select-none rounded-xl border bg-[#101213] shadow-[0_8px_24px_rgba(0,0,0,.35)] transition-[box-shadow,border-color] duration-150 hover:border-foreground/25 active:cursor-grabbing",
         tone.border,
         selected &&
           "ring-2 ring-primary/45 shadow-[0_18px_45px_rgba(0,0,0,.45)]",
-        node.state === "running" && "animate-pulse ring-2 ring-primary/60",
+        entering && "orion-node-enter ring-2 ring-primary/60",
+        ran === "Running" && "ring-2 ring-primary/60",
       )}
     >
       <Handle
         type="target"
         position={Position.Left}
         className={cn(
-          "!h-4 !w-4 !border-2 !border-[#0c0d0d] transition-transform hover:!scale-125",
+          "!h-3 !w-3 !border-2 !border-[#101213] transition-transform hover:!scale-150",
           tone.handle,
         )}
         aria-label={`Connect into ${node.title}`}
@@ -251,9 +265,9 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block truncate text-xs">{node.title}</b>
-          <span className="text-xs uppercase tracking-[.12em] text-muted-foreground">
-            {node.category}
+          <b className="block truncate text-sm font-semibold">{node.title}</b>
+          <span className="block truncate text-xs text-muted-foreground">
+            {node.title === node.type ? (node.category === "trigger" ? "Starts it" : node.category === "logic" ? "Decides" : "Does") : node.type}
           </span>
         </span>
         <button
@@ -277,30 +291,22 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
           <Trash2 className="h-3.5 w-3.5" />
         </button>
       </header>
-      <div className="p-3">
-        <p className="line-clamp-2 min-h-8 text-xs leading-relaxed text-muted-foreground">
-          {node.config.description ||
-            (node.configured
-              ? "Configured and ready"
-              : "Select this node to configure its settings")}
-        </p>
-        <div className="mt-2 flex items-center gap-1.5 text-xs">
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              node.configured ? "bg-success" : "bg-warning",
-            )}
-          />
-          <span className={node.configured ? "text-success" : "text-warning"}>
-            {node.configured ? "Configured" : "Needs configuration"}
-          </span>
-        </div>
+      <div className="px-3 pb-3 pt-2.5">
+        <p className="line-clamp-2 text-xs leading-relaxed text-foreground/80">{summary(node)}</p>
+        {ran ? (
+          <p className={cn("mt-2 flex items-center gap-1.5 text-xs", ran === "Failed" ? "text-destructive" : ran === "Waiting" ? "text-warning" : ran === "Running" ? "text-primary" : "text-success")}>
+            {ran === "Failed" ? <AlertTriangle className="h-3 w-3" aria-hidden="true" /> : ran === "Success" ? <Check className="h-3 w-3" aria-hidden="true" /> : <Clock3 className="h-3 w-3" aria-hidden="true" />}
+            {ran === "Success" ? "Done in the last run" : ran === "Failed" ? "Failed in the last run" : ran}
+          </p>
+        ) : !isSupported(node.type) || !isReady(node.type, node.config) ? (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-warning"><Circle className="h-2 w-2 fill-current" aria-hidden="true" />{isSupported(node.type) ? "Needs filling in" : "Not available yet"}</p>
+        ) : null}
       </div>
       <Handle
         type="source"
         position={Position.Right}
         className={cn(
-          "!h-4 !w-4 !border-2 !border-[#0c0d0d] transition-transform hover:!scale-125",
+          "!h-3 !w-3 !border-2 !border-[#101213] transition-transform hover:!scale-150",
           tone.handle,
         )}
         aria-label={`Connect from ${node.title}`}
@@ -319,7 +325,7 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
   );
 }
 
-const workflowNodeTypes = { workflow: WorkflowNodeCard };
+const workflowNodeTypes = { workflow: memo(WorkflowNodeCard) };
 
 function WorkflowAnalytics({
   automation,
@@ -555,18 +561,10 @@ function WorkflowAnalytics({
               <div className="grid grid-cols-2 gap-3 border-y border-border/70 py-3">
                 <div>
                   <span className="text-xs text-muted-foreground">
-                    Tasks automated
+                    Tasks created
                   </span>
                   <b className="mt-1 block text-lg">
                     {automation.tasksAutomated.toLocaleString()}
-                  </b>
-                </div>
-                <div>
-                  <span className="text-xs text-muted-foreground">
-                    Hours saved
-                  </span>
-                  <b className="mt-1 block text-lg">
-                    {automation.hoursSaved.toLocaleString()}h
                   </b>
                 </div>
               </div>
@@ -755,17 +753,22 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
   const [tab, setTab] = useState<BuilderTab>("Builder");
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
   const [validationOpen, setValidationOpen] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [activationOpen, setActivationOpen] = useState(false);
-  const [novaOpen, setNovaOpen] = useState(false);
-  const [novaPrompt, setNovaPrompt] = useState("");
+  const params = useSearchParams();
+  const [novaOpen, setNovaOpen] = useState(() => params.get("nova") !== null);
+  const [novaTurns, setNovaTurns] = useState<NovaTurn[]>([]);
+  const [entering, setEntering] = useState<string | null>(null);
+  const [justActivated, setJustActivated] = useState(false);
+  const { data: catalog } = useQuery({ queryKey: ["orion", "automation-catalog"], queryFn: fetchCatalog, staleTime: 60_000 });
   const [lastRun, setLastRun] = useState<AutomationRun | null>(null);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [future, setFuture] = useState<Snapshot[]>([]);
   const hydratedRef = useRef(false);
   const savedSignatureRef = useRef("");
-  const canvasRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null); // the library, canvas and panels: all of it goes full screen
 
   const signature = useCallback(
     (item: Automation) =>
@@ -832,21 +835,21 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       if (!hydratedRef.current) return automation;
       setSaving(true);
       try {
-        const payload = {
-          ...automation,
-          status:
-            automation.status === "Active"
-              ? ("Draft" as const)
-              : automation.status,
-        };
+        const payload = automation;
         const result = automation.id
           ? await updateAutomation(automation.id, payload)
           : await createAutomation(payload);
         savedSignatureRef.current = signature(result.automation);
-        setAutomation(result.automation);
+        // Changed while it was being saved (Nova is quick): keep that, and save again.
+        setAutomation((now) =>
+          now === payload
+            ? result.automation
+            : { ...result.automation, name: now.name, description: now.description, nodes: now.nodes, edges: now.edges, settings: now.settings, status: now.status },
+        );
         setSavedAt(new Date().toISOString());
         if (!automation.id)
-          router.replace(`/automations/${result.automation.id}`);
+          // Not router.replace: that opens the page afresh and drops what's on screen.
+          window.history.replaceState(null, "", withBase(`/automations/${result.automation.id}`));
         if (!silent) toast.success("Draft saved");
         return result.automation;
       } catch (error) {
@@ -857,7 +860,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         setSaving(false);
       }
     },
-    [automation, router, signature],
+    [automation, signature],
   );
 
   useEffect(() => {
@@ -879,42 +882,36 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
     position?: { x: number; y: number },
     sourceId?: string,
   ) => {
-    const category = categoryForNode(title);
+    const category = categoryOf(title);
     if (
       category === "trigger" &&
       automation.nodes.some((node) => node.category === "trigger")
     )
-      return toast.error("A workflow can have only one trigger");
+      return toast.error("It already has a trigger. Delete that one first to use another");
     recordHistory();
     const index = automation.nodes.length;
-    const source = automation.nodes.find((node) => node.id === sourceId);
-    const preset = nodePresetFor(title);
+    // Placed after the chosen step, or at the end, so a click is enough.
+    const ends = automation.nodes.filter((node) => node.type !== "Stop Workflow" && !automation.edges.some((edge) => edge.source === node.id));
+    const source = automation.nodes.find((node) => node.id === sourceId) ?? (category === "trigger" || position ? undefined : ends.at(-1));
+    const branches = source?.type === "Condition" ? automation.edges.filter((edge) => edge.source === source.id) : [];
+    const config = starting(title);
     const node: AutomationNode = {
       id: crypto.randomUUID(),
-      type: preset.type,
+      type: title,
       category,
       title,
       x: position?.x ?? (source ? source.x + 340 : 100 + (index % 5) * 300),
-      y: position?.y ?? (source ? source.y : 120 + Math.floor(index / 5) * 190),
-      configured: ![
-        "Condition",
-        "Branch",
-        "Switch",
-        "Filter",
-        "Send Email",
-        "Create Task",
-        "Assign Lead",
-        "Assign Deal",
-        "Wait / Delay",
-        "HTTP Request",
-        "Webhook",
-        "MCP Client",
-        "MCP Server Trigger",
-      ].includes(preset.type),
-      config: preset.config,
+      y: position?.y ?? (source ? source.y + branches.length * 190 : 120 + Math.floor(index / 5) * 190),
+      configured: isReady(title, config),
+      config,
     };
-    const nextEdge = sourceId
-      ? { id: crypto.randomUUID(), source: sourceId, target: node.id }
+    const nextEdge = source
+      ? {
+          id: crypto.randomUUID(),
+          source: source.id,
+          target: node.id,
+          ...(source.type === "Condition" ? { label: branches.some((edge) => edge.label === "TRUE") ? "FALSE" : "TRUE" } : {}),
+        }
       : null;
     setAutomation((current) => ({
       ...current,
@@ -950,7 +947,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       { x: event.clientX, y: event.clientY },
       { snapToGrid: true },
     );
-    const category = categoryForNode(title);
+    const category = categoryOf(title);
     const candidates =
       category === "trigger"
         ? []
@@ -1044,7 +1041,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
     const label =
       source?.type === "Condition"
         ? sourceEdges.length
-          ? "FALSE"
+          ? sourceEdges.some((edge) => edge.label === "TRUE") ? "FALSE" : "TRUE"
           : "TRUE"
         : undefined;
     changeGraph(automation.nodes, [
@@ -1120,10 +1117,9 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
     });
     setAutomation((current) => ({
       ...current,
-      status: current.status === "Active" ? "Draft" : current.status,
       nodes: next,
     }));
-    toast.success("Workflow arranged");
+    window.setTimeout(fitCanvas, 60);
   };
 
   const fitCanvas = () => {
@@ -1175,34 +1171,41 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
   }, []);
 
   const test = async () => {
+    if (testing) return;
+    setTesting(true);
     try {
       const saved = await save(true);
-      const { run } = await runAutomation(saved.id, "test");
+      const run = await testAutomation(saved.id);
       setLastRun(run);
       setTestOpen(true);
       setRuns((items) => [run, ...items]);
-      toast.success("Test run completed");
     } catch (error) {
       setValidationOpen(true);
-      toast.error(error instanceof Error ? error.message : "Test failed");
+      toast.error(error instanceof Error ? error.message : "The test couldn’t run");
+    } finally {
+      setTesting(false);
     }
   };
   const activate = async () => {
     if (issues.some((issue) => issue.level === "error")) {
       setValidationOpen(true);
       setActivationOpen(false);
-      return toast.error("Resolve validation errors before activation");
+      return toast.error("Put the marked steps right first");
     }
     try {
       const saved = await save(true);
       const { automation: active } = await updateAutomation(saved.id, {
         status: "Active",
       });
+      savedSignatureRef.current = signature(active);
       setAutomation(active);
       setActivationOpen(false);
-      toast.success("Automation activated");
+      setJustActivated(true);
+      setTab("Results");
+      toast.success("It’s on");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Activation failed");
+      setActivationOpen(false);
+      toast.error(error instanceof Error ? error.message : "It couldn’t be activated");
     }
   };
   const pause = async () => {
@@ -1216,37 +1219,44 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
     );
   };
 
-  const buildWithNova = () => {
-    if (!novaPrompt.trim())
-      return toast.error("Describe what you want to automate");
-    const generated = createSeedAutomation("nova-preview");
+  // Nova's steps land here one at a time (nova-build-panel.tsx).
+  const novaStarts = (clear: boolean) => {
     recordHistory();
+    setSelectedId(null);
+    setAutomation((current) => ({ ...current, ...(clear ? { nodes: [], edges: [] } : {}), status: clear || current.status === "Active" ? "Draft" : current.status }));
+  };
+  const novaFlow = ({ nodes, edges, id, name, description }: NovaFlow) => {
+    setEntering(id ?? null);
+    setAutomation((current) => ({ ...current, nodes, edges, name: name || current.name, description: description ?? current.description }));
+    window.setTimeout(() => void flowInstance?.fitView({ padding: 0.25, minZoom: 0.35, maxZoom: 0.95, duration: 450 }), 80);
+  };
+  const novaStep = (node: AutomationNode, edge?: AutomationEdge, named?: { name: string; description: string }) => {
+    setEntering(node.id);
     setAutomation((current) => ({
       ...current,
-      name:
-        current.name === "Untitled Automation"
-          ? "High Value Lead Follow-up"
-          : current.name,
-      description: novaPrompt.trim(),
-      status: "Draft",
-      nodes: generated.nodes,
-      edges: generated.edges,
+      ...(named ? { name: current.name === "Untitled Automation" || !current.name ? named.name : current.name, description: named.description } : {}),
+      nodes: [...current.nodes.filter((item) => item.id !== node.id), node],
+      edges: edge ? [...current.edges.filter((item) => item.target !== edge.target), edge] : current.edges,
     }));
-    setNovaOpen(false);
-    setNovaPrompt("");
-    toast.success(
-      "Nova created a draft for review — activation remains manual",
-    );
+    window.setTimeout(() => void flowInstance?.fitView({ padding: 0.25, minZoom: 0.35, maxZoom: 0.95, duration: 450 }), 80);
   };
 
   useEffect(() => {
-    if (tab === "Analytics" && automation.id)
-      void fetchRuns(automation.id).then((result) => setRuns(result.runs));
-  }, [tab, automation.id]);
+    // Results come from the server; keep them fresh while they're on screen.
+    if (!automation.id || (tab !== "Results" && tab !== "Analytics" && automation.status !== "Active")) return;
+    let live = true;
+    const load = () => void fetchRuns(automation.id).then((result) => live && setRuns(result)).catch(() => undefined);
+    load();
+    const timer = window.setInterval(load, tab === "Results" ? 4000 : 15000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [tab, automation.id, automation.status]);
 
   const filteredCatalog = useMemo(
     () =>
-      Object.entries(nodeCatalog)
+      Object.entries(library)
         .map(
           ([group, items]) =>
             [
@@ -1259,30 +1269,46 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         .filter(([, items]) => items.length),
     [debouncedSearch],
   );
-  const flowNodes: WorkflowFlowNode[] = automation.nodes.map((node) => ({
-    id: node.id,
-    type: "workflow",
-    position: { x: node.x, y: node.y },
-    data: {
-      node,
-      onDelete: deleteNode,
-      onDuplicate: duplicateNode,
-      onAddAfter: (id: string) => setNodePicker({ sourceId: id }),
-    },
-    selected: selectedId === node.id,
-  }));
+  const shownRun = runs.find((run) => run.mode === "live") ?? null;
+  const actions = useRef({ deleteNode, duplicateNode });
+  useEffect(() => {
+    actions.current = { deleteNode, duplicateNode };
+  });
+  const drawn = useMemo<WorkflowFlowNode[]>(() => {
+    const ran = new Map(automation.status === "Active" ? shownRun?.steps.map((step) => [step.nodeId, step.status]) : []);
+    return automation.nodes.map((node) => ({
+      id: node.id,
+      type: "workflow",
+      position: { x: node.x, y: node.y },
+      data: {
+        node,
+        ran: ran.get(node.id),
+        entering: entering === node.id,
+        onDelete: (id: string) => actions.current.deleteNode(id),
+        onDuplicate: (id: string) => actions.current.duplicateNode(id),
+        onAddAfter: (id: string) => setNodePicker({ sourceId: id }),
+      },
+      selected: selectedId === node.id,
+    }));
+  }, [automation.nodes, automation.status, shownRun, entering, selectedId]);
+  const [flowNodes, setFlowNodes, onFlowNodes] = useNodesState<WorkflowFlowNode>([]);
+  useEffect(() => setFlowNodes((now) => {
+    const sizes = new Map(now.map((node) => [node.id, node.measured]));
+    return drawn.map((node) => ({ ...node, measured: sizes.get(node.id) }));
+  }), [drawn, setFlowNodes]);
   const flowEdges = useMemo<FlowEdge[]>(
     () =>
       automation.edges.map((edge) => ({
         id: edge.id,
         source: edge.source,
         target: edge.target,
-        label: edge.label,
-        type: "default",
+        label: edge.label === "TRUE" ? "Yes" : edge.label === "FALSE" ? "No" : edge.label,
+        type: "smoothstep",
+        pathOptions: { borderRadius: 16 },
         animated: automation.status === "Active",
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: selectedEdgeId === edge.id ? "#f0b642" : "#cb6e2c",
+          color: selectedEdgeId === edge.id ? "#f0b642" : automation.status === "Active" ? "#ff6b00" : "#5c6166",
         },
         style: {
           stroke:
@@ -1290,13 +1316,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               ? "#f0b642"
               : automation.status === "Active"
                 ? "var(--c-main, #ff6b00)"
-                : "#8f603f",
-          strokeWidth: selectedEdgeId === edge.id ? 3 : 2,
+                : "#5c6166",
+          strokeWidth: selectedEdgeId === edge.id ? 2.5 : 1.75,
         },
-        labelStyle: {
-          fill: edge.label === "TRUE" ? "#d47531" : "#e27782",
-          fontSize: 10,
-        },
+        labelStyle: { fill: "#e7e8ec", fontSize: 12, fontWeight: 600 },
+        labelBgStyle: { fill: "#17191b" },
+        labelBgPadding: [8, 4] as [number, number],
+        labelBgBorderRadius: 8,
       })),
     [automation.edges, automation.status, selectedEdgeId],
   );
@@ -1367,7 +1393,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
 
   if (loading)
     return (
-      <div role="status" aria-label="Loading workflow" className="flex h-[calc(100dvh-76px)] min-h-[650px] flex-col gap-3">
+      <div role="status" aria-label="Loading workflow" className="orion-builder flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <Skeleton className="h-9 w-9" />
           <Skeleton className="h-6 w-56" />
@@ -1381,16 +1407,17 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       </div>
     );
   return (
-    <div className="-mx-3 -mb-3 -mt-1 flex h-[calc(100dvh-76px)] min-h-[650px] flex-col overflow-hidden sm:-mx-4">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-[#0a0c0c]/90 px-4 py-3 backdrop-blur-xl">
+    <div className="orion-builder -mx-3 flex flex-col overflow-hidden sm:-mx-4">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-2.5">
         <Link
           href="/automations"
           className="grid h-9 w-9 place-items-center rounded-lg border border-border text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[180px] flex-1">
           <input
+            aria-label="Automation name"
             value={automation.name}
             onChange={(event) =>
               setAutomation((current) => ({
@@ -1413,14 +1440,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             >
               {automation.status}
             </span>
-            <span>Version {automation.version}</span>
+            <span className="hidden sm:inline">Version {automation.version}</span>
             <span>
               {saving ? "Saving…" : savedAt ? "Saved just now" : "Not saved"}
             </span>
           </div>
         </div>
-        <nav className="hidden items-center gap-1 rounded-lg border border-border p-1 lg:flex">
-          {(["Builder", "Analytics", "Versions", "Settings"] as const).map(
+        <nav aria-label="Automation" className="order-last flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-border p-1 xl:order-none xl:w-auto">
+          {(["Builder", "Results", "Analytics", "Versions", "Settings"] as const).map(
             (item) => (
               <button
                 key={item}
@@ -1438,7 +1465,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           )}
         </nav>
         <button
-          onClick={() => setNovaOpen(true)}
+          onClick={() => { setTab("Builder"); setSelectedId(null); setNovaOpen(true); }}
           className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
         >
           <Bot className="h-4 w-4 text-primary" />
@@ -1454,11 +1481,21 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         </button>
         <button
           onClick={() => void test()}
+          disabled={testing || !automation.nodes.length}
           className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
         >
           <FlaskConical className="h-4 w-4" />
-          Test
+          {testing ? "Testing…" : "Test"}
         </button>
+        {automation.status === "Active" && automation.nodes.some((node) => node.type === "Scheduled Trigger") ? (
+          <button
+            onClick={() => void runNow(automation.id).then((run) => { setRuns((items) => [run, ...items]); setTab("Results"); }).catch((error) => toast.error(error instanceof Error ? error.message : "It couldn’t run"))}
+            className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-xs"
+          >
+            <Play className="h-4 w-4" />
+            Run now
+          </button>
+        ) : null}
         {automation.status === "Active" ? (
           <button
             onClick={() => void pause()}
@@ -1479,19 +1516,20 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       </header>
 
       {tab === "Builder" ? (
-        <div className="relative flex min-h-0 flex-1">
-          <aside className="hidden w-[220px] shrink-0 flex-col border-r border-border bg-[#0c0d0d]/90 lg:flex">
+        <div ref={canvasRef} className="relative flex min-h-0 flex-1 bg-[#0a0b0c] fullscreen:h-screen fullscreen:w-screen">
+          <aside aria-label="Steps" className="hidden w-[232px] shrink-0 flex-col border-r border-border bg-[#0c0d0d]/90 lg:flex">
             <div className="border-b border-border p-3">
-              <h2 className="text-xs font-semibold">Node library</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Drag nodes onto the canvas · auto-connect enabled.
+              <h2 className="text-sm font-semibold">Steps</h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Click to add, or drag onto the canvas.
               </p>
               <label className="orion-glass-control mt-3 flex h-8 items-center gap-2 rounded-lg px-2">
                 <Search className="h-3.5 w-3.5 text-muted-foreground" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search nodes..."
+                  placeholder="Search steps"
+                  aria-label="Search steps"
                   className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                 />
               </label>
@@ -1499,7 +1537,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {filteredCatalog.map(([group, items]) => (
                 <section key={group} className="mb-4">
-                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">
+                  <h3 className="mb-1.5 text-xs font-semibold text-muted-foreground">
                     {group}
                   </h3>
                   <div className="space-y-1">
@@ -1507,18 +1545,13 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       <button
                         key={item}
                         draggable
-                        aria-label={`Drag ${item} to canvas`}
-                        title="Drag to canvas"
+                        title={stepHint[item] ?? item}
                         onDragStart={(event) => startLibraryDrag(event, item)}
                         onDragEnd={() => {
                           setDraggedNodeType(null);
                           setIsDragOverCanvas(false);
                         }}
-                        onClick={() =>
-                          toast.info(
-                            "Drag this node onto the canvas to place it",
-                          )
-                        }
+                        onClick={() => addNode(item, undefined, selectedId ?? undefined)}
                         className={cn(
                           "group flex w-full cursor-grab items-center gap-2 rounded-lg border p-2 text-left text-xs transition-colors active:cursor-grabbing",
                           draggedNodeType === item
@@ -1529,29 +1562,22 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         <span
                           className={cn(
                             "grid h-6 w-6 shrink-0 place-items-center rounded-md",
-                            group === "Triggers"
+                            group === "Starts when"
                               ? "bg-primary/10 text-primary"
-                              : group === "Logic"
+                              : group === "Decide"
                                 ? "bg-[#7f68e8]/10 text-[#9d8af4]"
-                                : group === "MCP Connectors"
-                                  ? "bg-primary/10 text-primary"
-                                  : "bg-warning/10 text-warning",
+                                : "bg-warning/10 text-warning",
                           )}
                         >
-                          {group === "Triggers" ? (
+                          {group === "Starts when" ? (
                             <Zap className="h-3 w-3" />
-                          ) : group === "Logic" ? (
+                          ) : group === "Decide" ? (
                             <GitBranch className="h-3 w-3" />
-                          ) : group === "MCP Connectors" ? (
-                            <Server className="h-3 w-3" />
                           ) : (
                             <Play className="h-3 w-3" />
                           )}
                         </span>
                         <span className="truncate">{item}</span>
-                        <span className="ml-auto text-xs text-muted-foreground/70">
-                          Drag
-                        </span>
                       </button>
                     ))}
                   </div>
@@ -1561,8 +1587,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           </aside>
 
           <div
-            ref={canvasRef}
-            className="relative min-w-0 flex-1 overflow-hidden bg-[#070809] fullscreen:h-dvh fullscreen:w-screen"
+            className={cn("relative hidden min-w-0 flex-1 overflow-hidden transition-[margin] duration-200 lg:block", selected ? "lg:mr-[340px]" : novaOpen && "lg:mr-[356px]")}
           >
             <div className="absolute left-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-border bg-[#0d0f0f]/92 p-1 shadow-xl backdrop-blur-xl">
               <button
@@ -1672,17 +1697,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             </div>
             <button
               onClick={() =>
-                setNodePicker({
-                  position: flowInstance?.screenToFlowPosition({
-                    x: window.innerWidth * 0.58,
-                    y: window.innerHeight * 0.48,
-                  }),
-                })
+                setNodePicker({ sourceId: selectedId ?? undefined })
               }
               className="absolute right-4 top-4 z-30 flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-lg"
             >
               <Plus className="h-4 w-4" />
-              Add node
+              Add step
             </button>
             {selectedEdgeId ? (
               <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-[#11160e]/95 px-3 py-2 text-xs text-warning shadow-xl">
@@ -1753,47 +1773,21 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   setSelectedId(null);
                   setSelectedEdgeId(null);
                 }}
+                onNodesChange={onFlowNodes}
                 onNodeDragStart={() => recordHistory()}
-                onNodesChange={(changes) => {
-                  const positions = new Map(
-                    changes.flatMap((change) =>
-                      change.type === "position" && change.position
-                        ? [[change.id, change.position] as const]
-                        : [],
-                    ),
-                  );
-                  if (!positions.size) return;
+                onNodeDragStop={(_, __, moved) => {
+                  const at = new Map(moved.map((node) => [node.id, node.position]));
                   setAutomation((current) => ({
                     ...current,
-                    status:
-                      current.status === "Active" ? "Draft" : current.status,
-                    nodes: current.nodes.map((node) => {
-                      const position = positions.get(node.id);
-                      return position
-                        ? { ...node, x: position.x, y: position.y }
-                        : node;
+                    nodes: current.nodes.map((item) => {
+                      const to = at.get(item.id);
+                      return to ? { ...item, x: Math.round(to.x / 8) * 8, y: Math.round(to.y / 8) * 8 } : item;
                     }),
                   }));
                 }}
-                onNodeDragStop={(_, node) =>
-                  setAutomation((current) => ({
-                    ...current,
-                    nodes: current.nodes.map((item) =>
-                      item.id === node.id
-                        ? {
-                            ...item,
-                            x: Math.round(node.position.x / 12) * 12,
-                            y: Math.round(node.position.y / 12) * 12,
-                          }
-                        : item,
-                    ),
-                  }))
-                }
                 defaultViewport={{ x: 72, y: 90, zoom: 0.8 }}
                 minZoom={0.2}
                 maxZoom={1.75}
-                snapToGrid
-                snapGrid={[12, 12]}
                 panOnDrag={canvasTool === "pan" ? true : [1, 2]}
                 selectionOnDrag={canvasTool === "select"}
                 panOnScroll
@@ -1803,6 +1797,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 autoPanOnNodeDrag
                 autoPanOnConnect
                 autoPanSpeed={22}
+                connectionRadius={32}
+                connectionLineType={ConnectionLineType.SmoothStep}
                 connectionLineStyle={{ stroke: "var(--c-main, #ff6b00)", strokeWidth: 2 }}
                 deleteKeyCode={null}
                 fitViewOptions={{ padding: 0.22, minZoom: 0.35, maxZoom: 1.1 }}
@@ -1816,7 +1812,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 />
               </ReactFlow>
             </div>
-            {!automation.nodes.length ? (
+            {!automation.nodes.length && !novaOpen ? (
               <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
                 <div
                   className={cn(
@@ -1830,20 +1826,19 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   <h3 className="mt-3 text-sm font-semibold">
                     {isDragOverCanvas && draggedNodeType
                       ? `Drop ${draggedNodeType} here`
-                      : "Build your workflow"}
+                      : "Start with what sets it off"}
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                     {isDragOverCanvas
-                      ? "Release to place this node at the cursor position."
-                      : "Add a trigger, connect logic and actions, or connect an MCP server."}
+                      ? "Let go to place it here."
+                      : "Pick a trigger on the left, or describe it and let Nova build it."}
                   </p>
                   <button
-                    onClick={() =>
-                      setNodePicker({ position: { x: 120, y: 120 } })
-                    }
-                    className="pointer-events-auto mt-4 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                    onClick={() => setNovaOpen(true)}
+                    className="pointer-events-auto mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
                   >
-                    Add first node
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Build with Nova
                   </button>
                 </div>
               </div>
@@ -1859,6 +1854,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <NodeConfigPanel
               key={selected.id}
               node={selected}
+              trigger={automation.nodes.find((node) => node.category === "trigger")?.type ?? ""}
+              catalog={catalog}
               automationId={automation.id || undefined}
               onClose={() => setSelectedId(null)}
               onSave={(next) => {
@@ -1869,6 +1866,18 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 );
                 setSelectedId(null);
               }}
+            />
+          ) : null}
+          {novaOpen && !selected ? (
+            <NovaBuildPanel
+              current={automation}
+              turns={novaTurns}
+              onTurns={setNovaTurns}
+              initial={params.get("nova") ?? ""}
+              onStart={novaStarts}
+              onStep={novaStep}
+              onFlow={novaFlow}
+              onClose={() => { setNovaOpen(false); setEntering(null); }}
             />
           ) : null}
           {nodePicker ? (
@@ -1884,9 +1893,9 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     <Plus className="h-5 w-5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-sm font-semibold">Add workflow node</h2>
+                    <h2 className="text-sm font-semibold">Add a step</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Search CRM actions, logic, triggers, and MCP integrations.
+                      It’s connected for you.
                     </p>
                   </div>
                   <button
@@ -1903,7 +1912,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                       autoFocus
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search nodes, actions, or MCP..."
+                      placeholder="Search steps"
+                      aria-label="Search steps"
                       className="min-w-0 flex-1 bg-transparent text-xs outline-none"
                     />
                   </label>
@@ -1930,20 +1940,16 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                             <span
                               className={cn(
                                 "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-                                item.includes("MCP")
-                                  ? "bg-primary/12 text-primary"
-                                  : group === "Triggers"
-                                    ? "bg-primary/10 text-primary"
-                                    : group === "Logic"
-                                      ? "bg-[#7f68e8]/10 text-[#9d8af4]"
-                                      : "bg-warning/10 text-warning",
+                                group === "Starts when"
+                                  ? "bg-primary/10 text-primary"
+                                  : group === "Decide"
+                                    ? "bg-[#7f68e8]/10 text-[#9d8af4]"
+                                    : "bg-warning/10 text-warning",
                               )}
                             >
-                              {item.includes("MCP") ? (
-                                <Server className="h-4 w-4" />
-                              ) : group === "Triggers" ? (
+                              {group === "Starts when" ? (
                                 <Zap className="h-4 w-4" />
-                              ) : group === "Logic" ? (
+                              ) : group === "Decide" ? (
                                 <GitBranch className="h-4 w-4" />
                               ) : (
                                 <Play className="h-4 w-4" />
@@ -1954,11 +1960,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                                 {item}
                               </b>
                               <span className="text-xs text-muted-foreground">
-                                {item === "MCP Client"
-                                  ? "Call tools from an external MCP server"
-                                  : item === "MCP Server Trigger"
-                                    ? "Expose this workflow to MCP clients"
-                                    : `Add ${group.toLowerCase()} node`}
+                                {stepHint[item] ?? ""}
                               </span>
                             </span>
                             <Plus className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-primary" />
@@ -1974,7 +1976,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:hidden">
             <div className="mb-3 flex gap-2">
               <button
-                onClick={() => addNode("Lead Created")}
+                onClick={() => setNodePicker({})}
                 className="rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground"
               >
                 Add step
@@ -1997,15 +1999,29 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     {index + 1}
                   </span>
                   <span className="flex-1">
-                    <b className="block text-xs">{node.title}</b>
-                    <span className="text-xs text-muted-foreground">
-                      {node.type}
+                    <b className="block truncate text-sm">{node.title}</b>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {summary(node)}
                     </span>
                   </span>
                   <ChevronDown className="h-4 w-4 text-muted-foreground" />
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "Results" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="mx-auto max-w-5xl space-y-3">
+            {justActivated ? (
+              <p role="status" className="flex items-start gap-2 rounded-xl border border-success/25 bg-success/10 px-4 py-3 text-sm text-foreground">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+                <span>It’s on. From now, {automation.nodes.some((node) => node.type === "Scheduled Trigger") ? `it runs ${(automation.nodes.find((node) => node.type === "Scheduled Trigger")?.config.schedule ?? "").toLowerCase()}` : `it runs each time this happens: ${automation.trigger.toLowerCase()}`}. Every run shows here with what each step did, and links to what it made.</span>
+              </p>
+            ) : null}
+            <RunResults runs={runs} active={automation.status === "Active"} waitingFor={automation.trigger} onTest={() => void test()} />
           </div>
         </div>
       ) : null}
@@ -2153,7 +2169,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                         }))
                       )
                         return;
-                      const response = await fetch(
+                      const response = await automationFetch(
                         `/api/automations/${automation.id}/versions/${version.id}/restore`,
                         { method: "POST" },
                       );
@@ -2179,10 +2195,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       {tab === "Settings" ? (
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           <section className="orion-panel mx-auto max-w-3xl p-5">
-            <h2 className="text-sm font-semibold">Execution & notifications</h2>
+            <h2 className="text-sm font-semibold">How it runs</h2>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <label className="text-xs text-muted-foreground">
-                Retry policy
+                When another system can’t be reached
                 <select
                   value={automation.settings.retryPolicy}
                   onChange={(event) =>
@@ -2204,7 +2220,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 </select>
               </label>
               <label className="text-xs text-muted-foreground">
-                Maximum retries
+                How many times to try again
                 <input
                   type="number"
                   min={0}
@@ -2223,7 +2239,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 />
               </label>
               <label className="text-xs text-muted-foreground">
-                When paused
+                When you pause it, runs that are waiting
                 <select
                   value={automation.settings.executionPolicy}
                   onChange={(event) =>
@@ -2239,209 +2255,35 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                 >
                   <option value="finish-running">
-                    Finish running jobs safely
+                    Finish what they started
                   </option>
-                  <option value="cancel-running">Cancel running jobs</option>
+                  <option value="cancel-running">Stop</option>
                 </select>
               </label>
-              <div className="space-y-3 rounded-xl border border-border p-3">
-                {[
-                  ["notifyOnFailure", "Notify when automation fails"],
-                  ["notifyOnPause", "Notify when automation is paused"],
-                ].map(([key, label]) => (
-                  <label
-                    key={key}
-                    className="flex items-center justify-between gap-3 text-xs"
-                  >
-                    <span>{label}</span>
-                    <input
-                      type="checkbox"
-                      checked={
-                        automation.settings[
-                          key as "notifyOnFailure" | "notifyOnPause"
-                        ]
-                      }
-                      onChange={(event) =>
-                        setAutomation((current) => ({
-                          ...current,
-                          settings: {
-                            ...current.settings,
-                            [key]: event.target.checked,
-                          },
-                        }))
-                      }
-                      className="accent-primary"
-                    />
-                  </label>
-                ))}
-              </div>
+              <label className="text-xs text-muted-foreground">
+                Switch it off after this many failures in a row
+                <input
+                  type="number"
+                  min={1}
+                  max={25}
+                  value={automation.settings.failureThreshold ?? 3}
+                  onChange={(event) =>
+                    setAutomation((current) => ({
+                      ...current,
+                      settings: { ...current.settings, failureThreshold: Number(event.target.value) },
+                    }))
+                  }
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
+                />
+              </label>
             </div>
-            <section className="mt-5 border-t border-border pt-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-xs font-semibold">
-                    Reliability & guardrails
-                  </h3>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Set limits that keep high-volume workflows predictable and
-                    safe.
-                  </p>
-                </div>
-                <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
-                  Advanced
-                </span>
-              </div>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                <label className="text-xs text-muted-foreground">
-                  Execution timeout
-                  <input
-                    type="number"
-                    min={1000}
-                    max={300000}
-                    step={1000}
-                    value={automation.settings.timeoutMs ?? 30000}
-                    onChange={(event) =>
-                      setAutomation((current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          timeoutMs: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
-                  />
-                  <span className="mt-1 block text-xs">
-                    Milliseconds before a run is stopped
-                  </span>
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Concurrent runs
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={automation.settings.concurrencyLimit ?? 5}
-                    onChange={(event) =>
-                      setAutomation((current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          concurrencyLimit: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
-                  />
-                  <span className="mt-1 block text-xs">
-                    Maximum executions running at once
-                  </span>
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Failure circuit breaker
-                  <input
-                    type="number"
-                    min={1}
-                    max={25}
-                    value={automation.settings.failureThreshold ?? 3}
-                    onChange={(event) =>
-                      setAutomation((current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          failureThreshold: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
-                  />
-                  <span className="mt-1 block text-xs">
-                    Pause and notify after this many failures
-                  </span>
-                </label>
-                <label className="text-xs text-muted-foreground">
-                  Audit retention
-                  <input
-                    type="number"
-                    min={7}
-                    max={730}
-                    value={automation.settings.auditRetentionDays ?? 90}
-                    onChange={(event) =>
-                      setAutomation((current) => ({
-                        ...current,
-                        settings: {
-                          ...current.settings,
-                          auditRetentionDays: Number(event.target.value),
-                        },
-                      }))
-                    }
-                    className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
-                  />
-                  <span className="mt-1 block text-xs">
-                    Days to retain execution history
-                  </span>
-                </label>
-              </div>
-              <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                {[
-                  [
-                    "notifyOnSuccess",
-                    "Success updates",
-                    "Notify after successful runs",
-                  ],
-                  [
-                    "notifyOnRecovery",
-                    "Recovery updates",
-                    "Notify when a workflow recovers",
-                  ],
-                  [
-                    "manualApproval",
-                    "Manual approval",
-                    "Hold live runs for approval",
-                  ],
-                ].map(([key, label, description]) => (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 hover:border-primary/30"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={
-                        automation.settings[
-                          key as
-                            | "notifyOnSuccess"
-                            | "notifyOnRecovery"
-                            | "manualApproval"
-                        ] ?? false
-                      }
-                      onChange={(event) =>
-                        setAutomation((current) => ({
-                          ...current,
-                          settings: {
-                            ...current.settings,
-                            [key]: event.target.checked,
-                          },
-                        }))
-                      }
-                      className="mt-0.5 accent-primary"
-                    />
-                    <span>
-                      <b className="block text-xs">{label}</b>
-                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                        {description}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </section>
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <button
                 onClick={async () => {
                   if (
                     await confirm({
                       title: `Delete ${automation.name}?`,
-                      description: "Its versions and run history go with it. This can't be undone.",
+                      description: "Runs that are waiting stop too. This can't be undone.",
                       confirmLabel: "Delete automation",
                     })
                   )
@@ -2463,51 +2305,6 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
         </div>
       ) : null}
 
-      {novaOpen ? (
-        <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
-          <section className="orion-panel w-full max-w-xl p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="flex items-center gap-2 text-xs font-semibold">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  Build with Nova
-                </span>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Describe what you want to automate.
-                </p>
-              </div>
-              <button onClick={() => setNovaOpen(false)}>
-                <X className="h-4 w-4 text-muted-foreground" />
-              </button>
-            </div>
-            <textarea
-              value={novaPrompt}
-              onChange={(event) => setNovaPrompt(event.target.value)}
-              rows={6}
-              className="orion-glass-control mt-4 w-full resize-none rounded-xl p-3 text-xs outline-none focus:border-primary/40"
-              placeholder="When a high-value lead comes from the website, assign it to Sarah, send a welcome email, wait two days, and create a follow-up task if they haven't replied."
-            />
-            <div className="mt-3 rounded-lg border border-warning/20 bg-warning/5 p-3 text-xs text-warning">
-              Nova creates a reviewable draft and never activates it
-              automatically.
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={() => setNovaOpen(false)}
-                className="rounded-lg border border-border px-4 py-2 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={buildWithNova}
-                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
-              >
-                Create draft workflow
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : null}
       {activationOpen ? (
         <div className="fixed inset-0 z-[100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm">
           <section className="orion-panel w-full max-w-md p-5">
@@ -2517,10 +2314,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             <h2 className="mt-4 text-base font-semibold">
               Activate automation?
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              This workflow will begin processing new matching records. Existing
-              records are not processed automatically.
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              It will really create, change and send things for every new match. Records you already have aren’t touched. Results appear in the Results tab.
             </p>
+            {catalog?.refusal ? <p role="alert" className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-foreground">{catalog.refusal}.</p> : null}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setActivationOpen(false)}
@@ -2530,7 +2327,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               </button>
               <button
                 onClick={() => void activate()}
-                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"
+                disabled={Boolean(catalog?.refusal)}
+                className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"
               >
                 Activate
               </button>
@@ -2543,59 +2341,16 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           <section className="orion-panel max-h-[85dvh] w-full max-w-lg overflow-y-auto p-5">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs uppercase tracking-[.16em] text-primary">
-                  Test execution
-                </span>
-                <h2 className="mt-1 text-base font-semibold">
-                  {lastRun.status} · {lastRun.durationMs} ms
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  John Smith — Acme Corporation
+                <h2 className="text-base font-semibold">What it would do</h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  Tried on {lastRun.triggerRecord === "Sample" ? "a made-up record" : lastRun.triggerRecord}. Nothing was changed or sent.
                 </p>
               </div>
-              <button onClick={() => setTestOpen(false)}>
+              <button type="button" aria-label="Close" onClick={() => setTestOpen(false)}>
                 <X className="h-4 w-4 text-muted-foreground" />
               </button>
             </div>
-            <div className="mt-5 space-y-2">
-              {lastRun.steps.map((step, index) => (
-                <div key={step.id} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <span
-                      className={cn(
-                        "grid h-6 w-6 place-items-center rounded-full",
-                        step.status === "Waiting"
-                          ? "bg-warning/10 text-warning"
-                          : "bg-success/10 text-success",
-                      )}
-                    >
-                      {step.status === "Waiting" ? (
-                        <Clock3 className="h-3.5 w-3.5" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                    </span>
-                    {index < lastRun.steps.length - 1 ? (
-                      <span className="h-7 w-px bg-border" />
-                    ) : null}
-                  </div>
-                  <div>
-                    <b className="block text-xs">{step.nodeTitle}</b>
-                    <span className="text-xs text-muted-foreground">
-                      {step.message}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-5 flex justify-end">
-              <Link
-                href={`/automations/${automation.id}/runs`}
-                className="rounded-lg border border-primary/25 px-4 py-2 text-xs text-primary"
-              >
-                View run history
-              </Link>
-            </div>
+            <div className="mt-5"><RunSteps run={lastRun} /></div>
           </section>
         </div>
       ) : null}

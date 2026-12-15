@@ -388,20 +388,10 @@ export const categoryDefaultLabel: Record<NodeCategory, string> = {
   utility: "New Node",
 };
 
-export const canvasTabs = [
-  "Overview",
-  "Pipeline",
-  "Runs",
-  "Data Quality",
-  "Schema",
-  "Lineage",
-  "Settings",
-] as const;
-
 export const bottomTabs = [
   "Run History",
   "Logs",
-  "Data Preview",
+  "Output",
   "Metrics",
   "Alerts",
   "Details",

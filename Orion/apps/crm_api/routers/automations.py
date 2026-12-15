@@ -1,0 +1,218 @@
+"""Running automations, and what they did.
+
+GET    /api/v1/automations/catalog        steps that work here, people, stages     automations:read
+GET    /api/v1/automations/recipes        ready-made ones                          automations:read
+GET    /api/v1/automations/stats          runs per automation                      automations:read
+GET    /api/v1/automations/{id}/runs      results, newest first                    automations:read
+GET    /api/v1/automations/{id}/check     why it can't be activated, if it can't   automations:read
+POST   /api/v1/automations/{id}/test      dry run: changes and sends nothing       automations:write
+POST   /api/v1/automations/{id}/run       run it now (scheduled or MCP)            automations:write
+
+The workflows themselves are in /api/v1/automation-store.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+from sqlalchemy import case, func, literal_column, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.crm_api.models.automation import AutomationRun
+from apps.crm_api.models.pipeline_stage import PipelineStage
+from apps.crm_api.routers.automation_store import _Caller, _caller
+from apps.crm_api.services import automation, nova_build
+from apps.crm_api.services import automation_steps as steps
+from shared.auth_rbac.rate_limit import shared_limiter
+from shared.db.models.user import User
+from shared.db.session import get_session
+from shared.integrations import gemini
+
+router = APIRouter(prefix="/api/v1/automations", tags=["automations"])
+Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
+Read = Annotated[_Caller, Depends(_caller("read"))]
+Write = Annotated[_Caller, Depends(_caller("write"))]
+
+
+class RunIn(BaseModel):
+    #: Values from an MCP client, usable in steps by name.
+    data: dict[str, str] = Field(default_factory=dict, max_length=50)
+
+
+def out(r: AutomationRun) -> dict[str, Any]:
+    end = r.finished_at or (None if r.status in automation.OPEN else r.updated_at)
+    return {
+        "id": str(r.id),
+        "automationId": r.automation_id,
+        "mode": r.mode,
+        "status": {"queued": "Running"}.get(r.status, r.status.title()),
+        "startedAt": r.created_at.isoformat(),
+        "finishedAt": end.isoformat() if end else None,
+        "durationMs": sum(s.get("durationMs", 0) for s in r.steps),
+        "triggerRecord": r.record_name or ("Run by hand" if r.mode == "live" else "Sample"),
+        "resumesAt": r.resume_at.isoformat() if r.resume_at else None,
+        "steps": r.steps,
+        "error": r.error,
+    }
+
+
+async def _find(db: AsyncSession, c: _Caller, automation_id: str) -> dict[str, Any]:
+    a = await automation.find(db, c.workspace_id, automation_id)
+    if a is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Automation not found")
+    return a
+
+
+def _check(a: dict[str, Any], *, dry: bool) -> None:
+    found = steps.problems(a.get("nodes") or [], a.get("edges") or [])
+    if dry:  # a test sends nothing, so email and Nova needn't be set up yet
+        found = [p for p in found if "set up on this server" not in p["message"]]
+    if found:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, found[0]["message"])
+
+
+@router.get("/catalog")
+async def catalog(db: Db, c: Read) -> dict[str, Any]:
+    people = await db.execute(
+        select(User.full_name, User.email)
+        .where(User.workspace_id == c.workspace_id, User.is_active.is_(True))
+        .order_by(User.full_name)
+    )
+    stages = await db.execute(
+        select(PipelineStage.name)
+        .where(PipelineStage.workspace_id == c.workspace_id, PipelineStage.is_lost.is_(False))
+        .order_by(PipelineStage.order)
+    )
+    return {
+        "triggers": list(steps.TRIGGERS),
+        "logic": sorted(steps.LOGIC),
+        "actions": list(steps.ACTIONS),
+        "schedules": list(steps.SCHEDULES),
+        "people": [name or email for name, email in people],
+        "stages": list(stages.scalars()),
+        "email_ready": steps.email_ready(),
+        "nova_ready": gemini.configured(),
+        "refusal": await automation.refusal(db, c.workspace_id),
+    }
+
+
+@router.get("/recipes")
+async def recipes(_c: Read) -> list[dict[str, Any]]:
+    """Ready-made automations. Each is made only of steps that work here."""
+    out = []
+    for ident, name, description, _, _ in nova_build.RECIPES:
+        d = nova_build.recipe(ident)
+        out.append({"id": ident, "name": name, "description": description, "nodes": d.nodes, "edges": d.edges})
+    return out
+
+
+@router.get("/stats")
+async def stats(db: Db, c: Read) -> dict[str, dict[str, Any]]:
+    live = AutomationRun.mode == "live"
+    rows = await db.execute(
+        select(
+            AutomationRun.automation_id,
+            func.count().label("total"),
+            func.count().filter(AutomationRun.status == "failed").label("failed"),
+            func.count().filter(AutomationRun.status == "success").label("success"),
+            func.max(AutomationRun.created_at).label("last"),
+            func.coalesce(
+                func.sum(
+                    func.jsonb_array_length(
+                        func.jsonb_path_query_array(
+                            AutomationRun.steps,
+                            literal_column(
+                                """'$[*] ? (@.type == "Create Task" && @.status == "Success")'::jsonpath"""
+                            ),
+                        )
+                    )
+                ),
+                0,
+            ).label("tasks"),
+            func.max(case((AutomationRun.status.in_(automation.OPEN), 1), else_=0)).label("open"),
+        )
+        .where(AutomationRun.workspace_id == c.workspace_id, live, AutomationRun.status != "cancelled")
+        .group_by(AutomationRun.automation_id)
+    )
+    return {
+        r.automation_id: {
+            "total": r.total,
+            "failed": r.failed,
+            "success": r.success,
+            "last": r.last.isoformat(),
+            "tasks": int(r.tasks),
+            "open": bool(r.open),
+        }
+        for r in rows
+    }
+
+
+@router.get("/{automation_id}/runs")
+async def runs(
+    automation_id: str, db: Db, c: Read, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[dict[str, Any]]:
+    rows = await db.execute(
+        select(AutomationRun)
+        .where(
+            AutomationRun.workspace_id == c.workspace_id,
+            AutomationRun.automation_id == automation_id,
+        )
+        .order_by(AutomationRun.created_at.desc())
+        .limit(limit)
+    )
+    return [out(r) for r in rows.scalars()]
+
+
+@router.get("/{automation_id}/check")
+async def check(automation_id: str, db: Db, c: Read) -> dict[str, Any]:
+    a = await _find(db, c, automation_id)
+    return {
+        "problems": steps.problems(a.get("nodes") or [], a.get("edges") or []),
+        "refusal": await automation.refusal(db, c.workspace_id),
+    }
+
+
+@router.post("/{automation_id}/test")
+async def test(automation_id: str, db: Db, c: Write) -> dict[str, Any]:
+    a = await _find(db, c, automation_id)
+    _check(a, dry=True)
+    if not await shared_limiter().hit(f"automation-test:{c.workspace_id}", limit=30):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tests. Wait a minute")
+    return out(await automation.try_out(db, c.workspace_id, a))
+
+
+@router.post("/{automation_id}/run")
+async def run_now(automation_id: str, payload: RunIn, db: Db, c: Write) -> dict[str, Any]:
+    a = await _find(db, c, automation_id)
+    trigger = automation.trigger_of(a)
+    if a.get("status") != "Active":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Activate the automation first")
+    if not trigger or steps.TRIGGERS.get(trigger["type"]):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This automation runs by itself when a record changes"
+        )
+    _check(a, dry=False)
+    if no := await automation.refusal(db, c.workspace_id):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, no)
+    run = automation.new_run(
+        a,
+        c.workspace_id,
+        "live",
+        record_name="Run by hand" if trigger["type"] == "Scheduled Trigger" else "MCP request",
+        data={
+            **{steps.key_of(k): v[:2000] for k, v in payload.data.items()},
+            "today": datetime.now(UTC).date().isoformat(),
+        },
+    )
+    run.status = "running"
+    run.lease_until = datetime.now(UTC) + automation.LEASE
+    db.add(run)
+    await db.commit()
+    await automation.execute(db, run)
+    return out(await db.get_one(AutomationRun, run.id, populate_existing=True))
+
+
+__all__ = ["router"]
