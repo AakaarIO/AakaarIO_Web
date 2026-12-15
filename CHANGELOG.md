@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.7.0...v0.8.0) (2026-12-15)
+
+
+### Features
+
+* **orion:** email everyone their Workspace ID, without a password ([beba2d7](https://github.com/AakaarIO/AakaarIO_Web/commit/beba2d775b1c592c3f04c513ba40c92cc22e7576))
+
 ## [0.7.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.6.0...v0.7.0) (2026-12-15)
 
 
