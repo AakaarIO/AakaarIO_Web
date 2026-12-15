@@ -97,7 +97,14 @@ class AuthService:
             return None
         if token_version is not None and token_version != (user.token_version or 0):
             return None
-        permissions = await self._roles.permission_codes_for_user(user.id)
+        from shared.aegis.pdp import effective_permissions
+
+        permissions = await effective_permissions(
+            self._session,
+            self._workspace_id,
+            user.id,
+            await self._roles.permission_codes_for_user(user.id),
+        )
         return Principal(
             user_id=user.id,
             workspace_id=user.workspace_id,

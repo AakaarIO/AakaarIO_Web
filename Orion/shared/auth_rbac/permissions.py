@@ -85,6 +85,9 @@ CATALOG: tuple[PermissionSpec, ...] = (
     PermissionSpec("teams", "write", "Create, rename and delete teams; change members and leads"),
     PermissionSpec("syncup", "read", "Open the Sync-up rooms you can access and their meetings"),
     PermissionSpec("syncup", "write", "Create Sync-up rooms and schedule meetings in them"),
+    # ORION AEGIS — organisation structure, access policies, agent identities
+    PermissionSpec("aegis", "read", "View departments, the permission matrix, policies and agents"),
+    PermissionSpec("aegis", "write", "Manage departments, access policies and agent identities"),
 )
 
 
