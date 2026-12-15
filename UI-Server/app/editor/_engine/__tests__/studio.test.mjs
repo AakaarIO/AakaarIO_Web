@@ -62,7 +62,7 @@ test('inline style assembly and export helpers', () => {
   const el = { customGradient: { background: 'red', borderRadius: '4px' }, css: { background: 'blue', fontSize: 18 }, effects: { opacity: 50 } };
   assert.deepEqual(elementInlineStyle(el), { background: 'blue', borderRadius: '4px', fontSize: 18, opacity: 0.5 });
   assert.equal(cssText({ fontSize: 18, fontWeight: 700, lineHeight: 1.2, backgroundColor: '#fff' }), 'font-size: 18px; font-weight: 700; line-height: 1.2; background-color: #fff;');
-  assert.deepEqual(jsxStyleEntries({ fontFamily: "'Lora'", fontSize: 18 }), ["fontFamily: '\\'Lora\\''", 'fontSize: 18']);
+  assert.deepEqual(jsxStyleEntries({ fontFamily: "'Lora'", fontSize: 18 }), ['fontFamily: "\'Lora\'"', 'fontSize: 18']);
   assert.equal(forAIContext([{ type: 'image', content: 'data:huge' }])[0].content, '[image]');
 });
 
