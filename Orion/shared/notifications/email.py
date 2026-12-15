@@ -57,4 +57,25 @@ The {workspace} team
 """
 
 
-__all__ = ["email_ready", "send_email", "welcome_body"]
+def workspace_id_body(*, name: str, workspace: str, workspace_id: str, url: str, email: str) -> str:
+    """The sign-in details again, with the Workspace ID and without any password."""
+    return f"""Hi {name},
+
+Here are your sign-in details for {workspace} on ORION, now with the Workspace ID.
+
+Sign in here: {url}
+Email: {email}
+Workspace ID: {workspace_id}
+
+Under "Workspace admin sign-in", enter your email and your password. If you
+haven't signed in yet, use the starting password from your welcome email; ORION
+will then ask you to choose your own. Add the Workspace ID if ORION asks for it
+(only needed if you belong to more than one).
+
+This email has no password in it. If you weren't expecting it, ignore it.
+
+The {workspace} team
+"""
+
+
+__all__ = ["email_ready", "send_email", "welcome_body", "workspace_id_body"]
