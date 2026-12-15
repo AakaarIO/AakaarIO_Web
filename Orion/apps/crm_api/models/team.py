@@ -30,6 +30,13 @@ class Team(WorkspaceEntity):
 
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # AEGIS: the department this team sits in, which sets its Manager's scope
+    department_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("departments.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
 
 class TeamMember(WorkspaceEntity):

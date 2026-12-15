@@ -14,8 +14,9 @@ add a line to the [changelog](brain/changelog.md).
 6. **What's left to do?** See [Open items](brain/open-items.md).
 7. **AWS: what we run there and how to operate it?** See [AWS](brain/aws.md).
 8. **ORION features and test checklist?** See [ORION features](brain/orion-features.md).
-9. **Architecture review (DDIA) and the plan for user data?** See [System design](brain/system-design.md).
-10. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
+9. **Who can do what in ORION (AEGIS)?** See [ORION AEGIS](brain/orion-aegis.md).
+10. **Architecture review (DDIA) and the plan for user data?** See [System design](brain/system-design.md).
+11. **Working with AI agents on this repo?** See [Agent workflow](brain/agent-workflow.md).
 
 Each note starts with a **Links** line: the notes it depends on and the notes that depend
 on it. Follow those to move through the map.

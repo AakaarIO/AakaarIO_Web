@@ -3,6 +3,7 @@
 """
 
 from shared.db.base import Base
+from shared.db.models.aegis import AccessPolicy, AgentIdentity, Department, DepartmentManager
 from shared.db.models.api_key import ApiKey, ApiKeyScope
 from shared.db.models.audit import AuditLog
 from shared.db.models.ingested_event import IngestedEvent
@@ -16,6 +17,10 @@ from shared.db.models.workspace import Workspace
 from shared.db.models.workspace_setting import WorkspaceSetting
 
 __all__ = [
+    "AccessPolicy",
+    "AgentIdentity",
+    "Department",
+    "DepartmentManager",
     "ApiKey",
     "ApiKeyScope",
     "AuditLog",

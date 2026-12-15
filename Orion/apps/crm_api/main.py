@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from apps.crm_api.routers import (
+    aegis,
     access,
     analytics,
     auth,
@@ -36,6 +37,7 @@ app: FastAPI = create_app(
     title="ORION CRM API",
     description="Business operations: leads, deals, contacts, companies, tasks, automations.",
     routers=[
+        aegis.router,
         auth.router,
         leads.router,
         contacts.router,

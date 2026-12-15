@@ -58,6 +58,7 @@ _MANAGER = _LEAD | {
     "sources:read",
     "pipelines:read",
     "semantic:read",
+    "aegis:read",
 }
 #: level -> (role name, permissions); None means the whole catalog.
 LEVEL_ROLES: dict[int, tuple[str, frozenset[str] | None]] = {
@@ -106,8 +107,27 @@ async def reach(db: AsyncSession, actor: Principal) -> set[uuid.UUID] | None:
     if actor.level >= ADMIN:
         return None
     if actor.level == MANAGER:
-        return await reporting_line(db, actor.workspace_id, actor.user_id) | {actor.user_id}
+        line = await reporting_line(db, actor.workspace_id, actor.user_id)
+        return line | await department_members(db, actor) | {actor.user_id}
     return {actor.user_id}
+
+
+async def department_members(db: AsyncSession, actor: Principal) -> set[uuid.UUID]:
+    """AEGIS: people on the teams of the departments `actor` manages."""
+    from apps.crm_api.models.team import Team, TeamMember
+    from shared.db.models.aegis import DepartmentManager
+
+    rows = await db.execute(
+        select(TeamMember.user_id)
+        .join(Team, Team.id == TeamMember.team_id)
+        .join(DepartmentManager, DepartmentManager.department_id == Team.department_id)
+        .where(
+            DepartmentManager.user_id == actor.user_id,
+            DepartmentManager.workspace_id == actor.workspace_id,
+            Team.workspace_id == actor.workspace_id,
+        )
+    )
+    return set(rows.scalars())
 
 
 async def _level_role(db: AsyncSession, workspace_id: uuid.UUID, level: int) -> Role:
@@ -201,6 +221,7 @@ __all__ = [
     "TEAM_LEAD",
     "apply_level",
     "can_manage",
+    "department_members",
     "grantable_levels",
     "names",
     "reach",
