@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.5.0...v0.6.0) (2026-12-15)
+
+
+### Features
+
+* **orion:** AEGIS access control - departments, deny and JIT policies, agent identities ([#104](https://github.com/AakaarIO/AakaarIO_Web/issues/104)) ([b764155](https://github.com/AakaarIO/AakaarIO_Web/commit/b764155ef17cbea6c642fa980f8c948c1941fe48))
+
+
+### Bug Fixes
+
+* **auth:** 2FA secrets use the app's key when SECRET_KEY isn't set ([0fb1304](https://github.com/AakaarIO/AakaarIO_Web/commit/0fb1304489c29ebb02d06d9177fd6c4aff7b059e))
+
 ## [0.5.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
