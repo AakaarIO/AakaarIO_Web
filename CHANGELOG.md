@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### Features
+
+* **orion:** access levels, sessions, performance, secure vault and GitHub issues ([30c7905](https://github.com/AakaarIO/AakaarIO_Web/commit/30c7905dfca657e959f1285bf4d3f41dcc57f4c0))
+* **orion:** buy ORION on its own, by the month or the year ([2a608ed](https://github.com/AakaarIO/AakaarIO_Web/commit/2a608ed43bb5d56307e287e4e11bda9bbf63aa99))
+* **orion:** Nova on Gemini, automations that really run, and a pro pipeline canvas ([483bd51](https://github.com/AakaarIO/AakaarIO_Web/commit/483bd51e624e4b113a69be246faa0c0dfc219c1d))
+* **orion:** team pages with sessions, reports and each person's work ([b454864](https://github.com/AakaarIO/AakaarIO_Web/commit/b454864525985dbe27fa392731e6d31cb033aa5f))
+
+
+### Bug Fixes
+
+* **orion:** move ORION web to Next.js 16.5.1 ([1cdab0c](https://github.com/AakaarIO/AakaarIO_Web/commit/1cdab0cee200fbc5121fe876e116f7bb16c4a6ef))
+
 ## [0.4.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.3.0...v0.4.0) (2026-12-15)
 
 
