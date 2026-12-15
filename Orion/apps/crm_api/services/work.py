@@ -17,7 +17,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
-from sqlalchemy import ColumnElement, or_, select, true
+from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.task import Task
@@ -105,6 +105,12 @@ class Reach:
         return or_(
             Task.assigned_to.in_(self.manages | self.teammates | {self.me}),
             Task.created_by == self.me,
+            # Nobody's yet (e.g. a reported bug): it reaches the reporter's
+            # leads and managers, and their team's board, not just the Admins.
+            and_(
+                Task.assigned_to.is_(None),
+                Task.created_by.in_(self.manages | self.teammates),
+            ),
             Task.session_id.in_(
                 select(WorkSession.id).where(
                     WorkSession.workspace_id == self.workspace_id,
@@ -117,6 +123,12 @@ class Reach:
         """Title, due date, assignee… — everything but just moving it along."""
         if self.is_responsible_for(task.assigned_to):
             return True
+        if (
+            task.assigned_to is None
+            and task.created_by is not None
+            and (self.is_responsible_for(task.created_by))
+        ):
+            return True  # so whoever runs the reporter's work can hand it out
         mine = task.assigned_to in (None, self.me)
         return mine and (
             task.created_by == self.me

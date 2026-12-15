@@ -58,7 +58,7 @@ export function Bar({ progress, expected = true }: { progress: Progress; expecte
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">
         <span className="font-medium text-foreground">{progress.done} of {progress.total} done</span>
-        {progress.review ? ` · ${progress.review} in review` : ""}{progress.late ? <span className="text-destructive"> · {progress.late} late</span> : null}
+        {progress.review ? ` · ${progress.review} in review` : ""}{progress.late ? <span className="text-destructive"> · {progress.late} overdue</span> : null}
         {expected && progress.total ? ` · ${progress.expected}% expected by now` : ""}
       </p>
     </div>
@@ -172,7 +172,7 @@ export function ReportCard({ report, open }: { report: Report; open: boolean }) 
         <Bar progress={report} />
         <div className="grid gap-4 md:grid-cols-3">
           <TaskList title={report.kind === "final" ? "Finished" : "Finished this week"} tasks={report.finished} />
-          <TaskList title="Late" tasks={report.late_tasks} tone="text-destructive" />
+          <TaskList title="Overdue" tasks={report.late_tasks} tone="text-destructive" />
           <TaskList title={report.kind === "final" ? "Not finished" : "Still to do"} tasks={report.next_tasks} />
         </div>
       </div>
@@ -218,14 +218,14 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
           <Bar progress={s.progress} expected={s.state === "active"} />
           {s.progress.added_later ? <p className="mt-2 text-xs text-muted-foreground">{s.progress.added_later} of these {s.progress.added_later === 1 ? "was" : "were"} added after the session started.</p> : null}
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <TaskList title="Late" tasks={s.progress.late_tasks} tone="text-destructive" />
+            <TaskList title="Overdue" tasks={s.progress.late_tasks} tone="text-destructive" />
             <TaskList title="Still to do" tasks={s.progress.next_tasks} />
           </div>
         </section>
         {s.progress.people?.length ? (
           <section className="orion-panel p-4"><h2 className="text-sm font-semibold text-foreground">By person</h2>
             <table className="mt-2 w-full text-sm">
-              <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Name</th><th className="py-1.5 text-right font-medium">Done</th><th className="py-1.5 text-right font-medium">Late</th></tr></thead>
+              <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1.5 font-medium">Name</th><th className="py-1.5 text-right font-medium">Done</th><th className="py-1.5 text-right font-medium">Overdue</th></tr></thead>
               <tbody className="divide-y divide-border">{s.progress.people.map((p) => <tr key={p.id ?? "none"} className="tabular-nums"><td className="py-2 text-foreground">{p.name}</td><td className="py-2 text-right text-muted-foreground">{p.done} of {p.total}</td><td className={cn("py-2 text-right text-muted-foreground", p.late > 0 && "font-medium text-destructive")}>{p.late}</td></tr>)}</tbody>
             </table>
           </section>

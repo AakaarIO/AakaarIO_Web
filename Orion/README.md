@@ -925,8 +925,8 @@ Before installing, make sure you have:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/priyangshu24/Orion.git
-cd Orion
+git clone https://github.com/AakaarIO/AakaarIO_Web.git
+cd AakaarIO_Web/Orion
 ```
 
 ### 2. Install dependencies

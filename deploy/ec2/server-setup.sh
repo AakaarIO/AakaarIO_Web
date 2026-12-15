@@ -50,5 +50,5 @@ cat "$key.pub"
 echo
 echo "Then log in again as $user and run:"
 echo "  GIT_SSH_COMMAND='ssh -i $key -o StrictHostKeyChecking=accept-new' \\"
-echo "    git clone git@github.com:priyangshu24/AakaarIO.git $dir"
+echo "    git clone git@github.com:AakaarIO/AakaarIO_Web.git $dir"
 echo "  git -C $dir config core.sshCommand 'ssh -i $key'"

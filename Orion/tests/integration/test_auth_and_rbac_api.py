@@ -100,6 +100,80 @@ async def test_login_is_scoped_to_the_named_workspace(
     assert response.status_code == 401
 
 
+@pytest.fixture
+def fresh_login_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests sign in several times: start from an empty per-IP count."""
+    from shared.auth_rbac import rate_limit
+
+    monkeypatch.setattr(rate_limit, "_shared", None)
+
+
+async def test_login_without_a_workspace_id_finds_the_one_it_opens(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    workspace: Workspace,
+    other_workspace: Workspace,
+    fresh_login_limits: None,
+) -> None:
+    """The sign-in form may leave Workspace ID empty: the credentials say which."""
+    from shared.auth_rbac.service import AuthService
+
+    email, password = f"solo-{uuid.uuid4().hex[:8]}@example.com", "correct-horse-battery"
+    await AuthService(session, workspace.id).register_user(
+        email=email, full_name="Solo", password=password
+    )
+    # The same address elsewhere, with another password, doesn't make it ambiguous.
+    await AuthService(session, other_workspace.id).register_user(
+        email=email, full_name="Solo", password="another-password-1"
+    )
+
+    ok = await crm_client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert ok.status_code == 200, ok.text
+    me = await crm_client.get("/api/v1/auth/me", headers=_auth(ok.json()["access_token"]))
+    assert me.json()["workspace_id"] == str(workspace.id)
+
+    other = await crm_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "another-password-1"}
+    )
+    me = await crm_client.get("/api/v1/auth/me", headers=_auth(other.json()["access_token"]))
+    assert me.json()["workspace_id"] == str(other_workspace.id)
+
+
+async def test_login_without_a_workspace_id_reveals_nothing_and_asks_when_ambiguous(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    workspace: Workspace,
+    other_workspace: Workspace,
+    fresh_login_limits: None,
+) -> None:
+    from shared.auth_rbac.service import AuthService
+
+    email, password = f"twice-{uuid.uuid4().hex[:8]}@example.com", "correct-horse-battery"
+    for ws in (workspace, other_workspace):
+        await AuthService(session, ws.id).register_user(
+            email=email, full_name="Twice", password=password
+        )
+    nobody = f"nobody-{uuid.uuid4().hex[:8]}@example.com"
+    unknown = await crm_client.post(
+        "/api/v1/auth/login", json={"email": nobody, "password": "not-the-password"}
+    )
+    wrong = await crm_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "not-the-password"}
+    )
+    assert unknown.status_code == wrong.status_code == 401
+    assert unknown.json() == wrong.json()
+
+    both = await crm_client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert both.status_code == 409
+    assert "Workspace ID" in both.json()["detail"]
+    named = await crm_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+        headers={"X-Workspace-Id": str(other_workspace.id)},
+    )
+    assert named.status_code == 200
+
+
 async def test_password_material_is_never_serialised(
     crm_client: AsyncClient, workspace: Workspace, user: User, user_password: str
 ) -> None:

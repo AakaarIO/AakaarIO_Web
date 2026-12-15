@@ -4,6 +4,8 @@ from app.models import (
 from app.models.user import User
 
 from pyotp import TOTP
+
+from app.core.totp_secret import reveal
 from qrcode import QRCode
 
 from base64 import b64encode
@@ -15,7 +17,7 @@ from io import BytesIO
 def verify2FAcode(uid: str, code: str, session: SessionDep) -> bool:
     user = get_user_by_id(uid, session)
     if user is not None:
-        totp = TOTP(str(user.twoFA_secret))
+        totp = TOTP(str(reveal(user.twoFA_secret)))
         if totp.verify(code):
             return True
 
@@ -24,7 +26,7 @@ def verify2FAcode(uid: str, code: str, session: SessionDep) -> bool:
 
 def get_2FA_uri(user: User) -> str|None:
     if user is not None:
-        uri = TOTP(str(user.twoFA_secret)).provisioning_uri(
+        uri = TOTP(str(reveal(user.twoFA_secret))).provisioning_uri(
             name=user.email,
             issuer_name="AakaarIO"
         )
