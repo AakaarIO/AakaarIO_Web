@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.5.1...v0.6.0) (2026-12-15)
+
+
+### Features
+
+* **orion:** welcome email and first sign-in password change ([#106](https://github.com/AakaarIO/AakaarIO_Web/issues/106)) ([6d4b9c2](https://github.com/AakaarIO/AakaarIO_Web/commit/6d4b9c2169a0cdb5437f7e924d0f1a500e8b201e))
+
+
+### Bug Fixes
+
+* **orion:** ship operator scripts in the crm-api image ([aa3926c](https://github.com/AakaarIO/AakaarIO_Web/commit/aa3926c0050455a345e515343b40aa46ba17aacf))
+* **orion:** ship operator scripts in the crm-api image ([f371fc6](https://github.com/AakaarIO/AakaarIO_Web/commit/f371fc6b3a7e392301f2d13c750f37933492b369))
+
 ## [0.5.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.5.0...v0.5.1) (2026-12-15)
 
 
