@@ -3,6 +3,7 @@
 // lib/pricing.js — the pricing API (API-Server/app/billing). The price book is
 // the single source for every price, credit, feature and add-on on /pricing.
 
+import { refreshCredits } from './creditsLive';
 import { ApiError, authToken } from './sitehost';
 
 const BASE = '/api/v1/app/pricing';
@@ -41,6 +42,8 @@ async function call(path, { method = 'GET', body, signal } = {}) {
   return data;
 }
 
+let settling = null;
+
 export const pricingApi = {
   /** All four variants at once, so the toggles switch instantly: { 'INR:month': book, … }. */
   async allBooks(signal) {
@@ -49,7 +52,16 @@ export const pricingApi = {
     return Object.fromEntries(combos.map(([c, i], n) => [`${c}:${i}`, books[n]]));
   },
   inquiry: (body) => call('/inquiries', { method: 'POST', body }),
-  me: () => call('/me'),
+  // Settle any paid-but-unconfirmed order first (tab closed after paying, webhook
+  // missed), so a returning buyer sees the plan they paid for. Once per page load.
+  me: async () => {
+    if (authToken())
+      settling ||= call('/checkout/reconcile', { method: 'POST' })
+        .then((r) => r?.settled?.length && refreshCredits())
+        .catch(() => null);
+    await settling;
+    return call('/me');
+  },
   signedIn: () => !!authToken(),
 
   // add-ons & extra credits — validated and priced by the server (billing/checkout.py)
@@ -143,6 +155,7 @@ export async function payOrder(order, prefill = {}) {
       handler: async (resp) => {
         try {
           resolve(await pricingApi.verify({ order_id: order.id, ...resp }));
+          refreshCredits();
         } catch (e) {
           reject(e);
         }
@@ -155,7 +168,10 @@ export async function payOrder(order, prefill = {}) {
           try {
             const { settled } = await pricingApi.reconcile();
             const paid = settled?.find((o) => o.id === order.id);
-            if (paid) return resolve(paid);
+            if (paid) {
+              refreshCredits();
+              return resolve(paid);
+            }
           } catch {
             /* fall through to the dismissal message */
           }

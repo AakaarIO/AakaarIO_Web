@@ -14,7 +14,7 @@ class User(SQLModel, table=True):
     verification_code: str|None = Field(default=None, max_length=6, nullable=True)
     code_expires_at: datetime|None = Field(default=None, nullable=True)
 
-    twoFA_secret: str|None = Field(default=None, max_length=32, nullable=True)
+    twoFA_secret: str|None = Field(default=None, max_length=255, nullable=True)  # sealed: app/core/totp_secret.py
     # Legacy flag, never read: sign-in asks for a code when twofa_confirmed is set.
     is_2FA_enabled: bool = Field(default=False)
 

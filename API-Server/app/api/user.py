@@ -37,6 +37,7 @@ from datetime import datetime, timedelta
 from secrets import randbelow, token_urlsafe
 from pydantic import EmailStr
 from pyotp import random_base32
+from app.core.totp_secret import reveal, seal as seal_totp
 from passlib.hash import pbkdf2_sha256 as secure_password
 
 
@@ -97,7 +98,7 @@ async def signup(request: Request, session: SessionDep):
         uid=uuid4(),
         fullname=data.fullname,
         email=data.email,
-        twoFA_secret=random_base32(),
+        twoFA_secret=seal_totp(random_base32()),
         password=secure_password.hash(data.password),
     )
     events.user_registered(session, user.uid, email=user.email, fullname=user.fullname)  # commits with the user
@@ -201,7 +202,7 @@ async def google_callback(request: Request, session: SessionDep, code: str | Non
             uid=uuid4(),
             fullname=profile['name'],
             email=profile['email'],
-            twoFA_secret=random_base32(),
+            twoFA_secret=seal_totp(random_base32()),
             password=secure_password.hash(token_urlsafe(32)),
             email_verified=True,
         )
@@ -270,7 +271,7 @@ def init2FA(request: Request, uid: str, session: SessionDep, current: CurrentUse
     if user.twofa_confirmed:
         return JSONResponse(status_code=409, content={"code": "TWOFA_ON", "statusText": "Two-step verification is already on"})
     # A fresh secret each time, so a code scanned earlier by someone else is useless.
-    user.twoFA_secret = random_base32()
+    user.twoFA_secret = seal_totp(random_base32())
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -279,8 +280,12 @@ def init2FA(request: Request, uid: str, session: SessionDep, current: CurrentUse
     stats, qr_code = get_qrcode(data=twoFA_qr_uri)
 
     # The QR image carries the secret for the authenticator app to read. The
-    # raw seed is deliberately NOT echoed in the JSON body.
-    return JSONResponse(status_code=stats, content={"data": qr_code})
+    # same key is sent as text, in groups of four, for anyone who can't scan:
+    # it is exactly what the QR encodes, and only while 2FA is being set up
+    # (once it's on, this answers 409 above and never shows either again).
+    key = reveal(user.twoFA_secret) or ""
+    setup_key = " ".join(key[i:i + 4] for i in range(0, len(key), 4))
+    return JSONResponse(status_code=stats, content={"data": qr_code, "setup_key": setup_key})
 
 
 @userAPI.post('/auth/2fa/{uid}')

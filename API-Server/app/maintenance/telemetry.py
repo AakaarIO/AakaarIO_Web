@@ -22,7 +22,7 @@ import threading
 import time
 from collections import defaultdict
 
-from sqlmodel import select
+from sqlmodel import func, select
 
 from app.maintenance.models import MaintProject, MaintSignal, utcnow
 from app.maintenance.service import MaintError, session
@@ -31,6 +31,7 @@ KINDS = {"js_error", "resource_error", "request_failed", "vital", "order_ok", "o
 VITALS = {"LCP", "CLS", "INP", "TTFB", "FCP"}
 MAX_EVENTS = 50
 HOURLY_CAP = 20000
+MAX_SIGNAL_ROWS = 5000  # distinct signals kept per project; the key is public, so this bounds the table
 _counts: dict[str, list] = defaultdict(lambda: [0.0, 0])
 _lock = threading.Lock()
 
@@ -71,6 +72,7 @@ def ingest(key: str, payload: dict) -> dict:
         release = str(payload.get("release") or "")[:60]
         accepted = 0
         now = utcnow()
+        rows_now = s.exec(select(func.count()).select_from(MaintSignal).where(MaintSignal.project_id == proj.id)).one()
         for e in events:
             if not isinstance(e, dict) or e.get("type") not in KINDS:
                 continue
@@ -91,6 +93,9 @@ def ingest(key: str, payload: dict) -> dict:
             fp = hashlib.sha1(fp_src.encode()).hexdigest()[:24]
             row = s.exec(select(MaintSignal).where(MaintSignal.project_id == proj.id, MaintSignal.fingerprint == fp)).first()
             if not row:
+                if rows_now >= MAX_SIGNAL_ROWS:
+                    continue  # a new kind of event, but the project is full — known ones keep counting
+                rows_now += 1
                 row = MaintSignal(project_id=proj.id, fingerprint=fp, kind=kind, message=msg, route=route, release=release, first_seen=now)
             row.count += 1
             row.window_count += 1

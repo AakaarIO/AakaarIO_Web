@@ -317,7 +317,7 @@ class TestMetering:
         t = begin(uid, 100, action="generate_full")
         call(t.id, out=10_000, agent="frontend")                                       # $0.10, priced from the book
         call(t.id, out=5_000, agent="backend", model=("anthropic", "claude-haiku-4-5"))  # $0.025
-        call(t.id, out=1_000, agent="backend", model=("google", "gemini-flash-lite-latest"))  # unpriced → fallback (Sonnet): $0.01
+        call(t.id, out=1_000, agent="backend", model=("google", "gemini-unpriced-model"))  # unpriced → fallback (Sonnet): $0.01
         r = ace.finish(t.id)
         assert r["captured_credits"] == 14                           # $0.135 → 13.5 → 14
         assert {i["price_source"] for i in r["invocations"]} == {"BOOK", "FALLBACK"}
@@ -386,7 +386,7 @@ class TestMetering:
         with session() as s:
             short_app = intelligence.estimate(s, "agents.pipeline", "Build a full CRM with login, payments and admin dashboard")
             long_q = intelligence.estimate(s, "design.arix", "Explain " + "what this hero section does and why, " * 40)
-        assert short_app["complexity"] in ("HIGH", "VERY_HIGH") and short_app["maxCredits"] >= 40
+        assert short_app["complexity"] in ("HIGH", "VERY_HIGH") and short_app["maxCredits"] > long_q["maxCredits"]
         assert long_q["taskType"] == "EXPLAIN" and long_q["complexity"] == "LOW"
         assert set(short_app) >= {"taskType", "complexity", "agents", "estimatedInputTokens", "estimatedCachedTokens",
                                   "estimatedOutputTokens", "estimatedModelCostUsd", "estimatedCredits", "confidence", "breakdown"}
@@ -607,9 +607,12 @@ def test_metered_endpoint_end_to_end(db, monkeypatch, fail):
         assert receipt["invocations"][0]["status"] == "FAILED"
     else:
         # 2,000 fresh × $2/M + 3,000 output × $10/M = $0.034 → 4 credits (fallback-priced Gemini)
-        assert r.status_code == 200 and r.headers["X-Credits-Charged"] == "4"
+        # 3,000 output tokens of gemini-flash-lite-latest at Google's price ($2.50 / 1M),
+        # not the Sonnet fallback it used to be billed at ($10 / 1M → 4 credits).
+        assert r.status_code == 200 and r.headers["X-Credits-Charged"] == "1"
         assert receipt["invocations"][0]["usage_source"] == "PROVIDER" and receipt["tokens"]["output"] == 3000
-        assert bal(uid)["available"] == 496
+        assert receipt["invocations"][0]["price_source"] == "BOOK"
+        assert bal(uid)["available"] == 499
 
 
 # ── concurrency on Postgres (the production database) ────────────────────

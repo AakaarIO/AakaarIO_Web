@@ -25,24 +25,25 @@ interface PrincipalRead {
 
 /**
  * Pre-auth there is no token to read tenancy from, so the workspace is named
- * explicitly. `make bootstrap` prints the id to put in `.env.local`.
+ * explicitly: typed in, or NEXT_PUBLIC_WORKSPACE_ID (`make bootstrap` prints it).
  */
+function workspaceOf(workspaceId?: string): string {
+  return workspaceId?.trim() || WORKSPACE_ID;
+}
+
 function requireWorkspace(workspaceId?: string): string {
-  const id = workspaceId?.trim() || WORKSPACE_ID;
-  if (!id) {
-    throw new Error(
-      "No workspace configured. Run `make bootstrap` and set NEXT_PUBLIC_WORKSPACE_ID in apps/web/.env.local.",
-    );
-  }
+  const id = workspaceOf(workspaceId);
+  if (!id) throw new Error("Enter your Workspace ID to create an account.");
   return id;
 }
 
 export async function login(input: { email: string; password: string; workspaceId?: string }) {
-  const workspaceId = requireWorkspace(input.workspaceId);
+  // No Workspace ID: the server finds the one workspace these credentials open.
+  const workspaceId = workspaceOf(input.workspaceId);
   const tokens = await crmApi<TokenPair>("/api/v1/auth/login", {
     method: "POST",
     anonymous: true,
-    headers: { "X-Workspace-Id": workspaceId },
+    headers: workspaceId ? { "X-Workspace-Id": workspaceId } : {},
     body: { email: input.email, password: input.password },
   });
   // /auth/me needs the token, but the store is not populated yet — pass it by hand.

@@ -35,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from html.parser import HTMLParser
 from typing import Optional
@@ -45,6 +46,20 @@ import httpx
 from app.maintenance import crew_tools, tasks
 from app.maintenance.models import MaintIncident, MaintProject, MaintTask, iso, utcnow
 from app.maintenance.service import MaintError, log_activity, session
+
+
+def _tag_json(obj) -> str:
+    """JSON for use inside a prompt tag: `<` is written as \\u003c, so a stored value can't
+    contain a closing tag. It is still valid JSON and reads the same."""
+    return json.dumps(obj).replace("<", "\\u003c")
+
+
+def _file_block(path: str, content: str) -> str:
+    """One <file> block for the prompt. A file that contains a closing </file> tag (or a
+    path with a quote) must not be able to end the block and start fake instructions."""
+    safe_path = str(path).replace('"', "").replace("<", "").replace(">", "")
+    safe_content = re.sub(r"</(\s*)file", r"<\\/\1file", str(content), flags=re.IGNORECASE)
+    return f'<file path="{safe_path}">\n{safe_content}\n</file>\n'
 
 NOT_CODE = {
     "dns:": "a DNS record — it's changed at your DNS provider, not in the app's code",
@@ -77,12 +92,19 @@ def _llm(messages: list, max_tokens: int = 6000) -> str:
 
     if not OPENROUTER_API_KEY:
         raise ModelUnavailable("No AI model is configured on the API server (OPENROUTER_API_KEY), so I can't write code.")
+    from app.ace import adapters as ace_adapters
+    from app.ace.models import now as ace_now
+
+    started = ace_now()
     try:
         r = httpx.post("https://openrouter.ai/api/v1/chat/completions", timeout=120,
                        headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "HTTP-Referer": "https://aakaar.io", "X-Title": "AakaarIO Bolt"},
                        json={"model": ARIX_MODEL, "temperature": 0.2, "max_tokens": max_tokens, "messages": messages, "reasoning": {"enabled": False}})
     except httpx.HTTPError as e:
+        ace_adapters.report_openrouter(ARIX_MODEL, "bolt", "", error=e, started_at=started)
         raise ModelUnavailable(f"Couldn't reach the AI model ({type(e).__name__}).") from None
+    # Metered against the maintenance job's credit task (bound in resume()).
+    ace_adapters.report_openrouter(ARIX_MODEL, "bolt", json.dumps(messages)[:200000], response=r, started_at=started)
     if r.status_code >= 400:
         raise ModelUnavailable(f"The AI model answered HTTP {r.status_code}.")
     try:
@@ -194,14 +216,23 @@ def _script_hosts(files: dict) -> set:
 # ── the flow ─────────────────────────────────────────────────────────────────
 def resume(task_id: str) -> None:
     """Run whatever step the task is at (idempotent: the lease prevents duplicates)."""
+    from app.maintenance import credits
+
     t = tasks.acquire(task_id, ("NEW", "ANALYZING", "IMPLEMENTING", "VALIDATING", "RETRYING"))
     if not t:
         return
     try:
-        if t.status in ("NEW", "ANALYZING"):
-            _analyze(t)
-        elif t.status in ("IMPLEMENTING", "RETRYING", "VALIDATING"):
-            _implement_loop(t)
+        if t.status == "NEW":
+            try:
+                credits.reserve(t)   # max(350, estimate), held — not charged
+            except credits.AceError as e:
+                _block(t, f"not enough credits to start this repair — {e.message}")
+                return
+        with credits.bound(t.id):
+            if t.status in ("NEW", "ANALYZING"):
+                _analyze(t)
+            elif t.status in ("IMPLEMENTING", "RETRYING", "VALIDATING"):
+                _implement_loop(t)
     except Exception as e:  # noqa: BLE001 — never leave a task silently stuck
         t = tasks.get(task_id)
         if t.status not in tasks.TERMINAL:
@@ -306,9 +337,9 @@ def propose(t: MaintTask, review: dict) -> dict:
     ctx = _context_files(t, files)
     listing = "\n".join(f"{p} ({len(b)} bytes)" for p, b in sorted(files.items())[:300])
     prompt = (
-        f"<handoff>{json.dumps({k: t.handoff.get(k) for k in ('summary', 'severity', 'facts', 'likely_causes', 'unknowns', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
+        f"<handoff>{_tag_json({k: t.handoff.get(k) for k in ('summary', 'severity', 'facts', 'likely_causes', 'unknowns', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
         f"Files in the live release:\n{listing}\n"
-        + "".join(f'<file path="{p}">\n{c}\n</file>\n' for p, c in ctx.items())
+        + "".join(_file_block(p, c) for p, c in ctx.items())
         + 'Propose how to fix it. JSON: {"summary": str, "steps": [str] (max 6), "files": [paths to change or create], "risks": [str]}'
     )
     data = _json(_llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], 1500))
@@ -392,13 +423,16 @@ def _attempt(t: MaintTask) -> MaintTask:
     ctx = _context_files(t, live, t.approach.get("files"))
     previous = [{"attempt": a["n"], "summary": a.get("summary"), "failed_checks": [c for c in a.get("checks", []) if c["status"] != "passed"]} for a in t.attempts]
     prompt = (
-        f"<handoff>{json.dumps({k: t.handoff.get(k) for k in ('summary', 'facts', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
+        f"<handoff>{_tag_json({k: t.handoff.get(k) for k in ('summary', 'facts', 'recommended_action', 'suggested_tests', 'success_criteria')})}</handoff>\n"
         f"Approved approach: {json.dumps({k: t.approach.get(k) for k in ('summary', 'steps', 'files')})}\n"
         + (f"Previous attempts FAILED these checks — change your approach to fix them, don't repeat it: {json.dumps(previous)}\n" if previous else "")
-        + "".join(f'<file path="{p}">\n{c}\n</file>\n' for p, c in ctx.items())
+        + "".join(_file_block(p, c) for p, c in ctx.items())
         + 'Implement it. JSON: {"summary": str, "files": [{"path": str, "content": str (the COMPLETE new file)}]} — at most 10 files, only text files.'
     )
-    data = _json(_llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], 12000))
+    from app.maintenance import credits
+
+    with credits.correction(n, t.retry_count, t.max_retries):
+        data = _json(_llm([{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], 12000))
     from app.sitehost import sourcefs
 
     candidate = dict(live)

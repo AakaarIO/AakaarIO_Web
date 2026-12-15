@@ -59,6 +59,8 @@ def recover_once() -> dict:
         try:
             if t.action == "boss.run":
                 done[_follow_boss(t)] += 1
+            elif t.action == "maintenance.bolt":
+                done[_follow_maintenance(t)] += 1
             elif t.status == TaskStatus.PAUSED:
                 if last < n - PAUSE_HOLD:
                     engine.finish(t.id, "user_cancel", "Budget approval never came")
@@ -90,6 +92,27 @@ def _follow_boss(t: Task) -> str:
         workflow._settle_credits(run, (run.transitions or [{}])[-1].get("why", "") if run.transitions else "")
         return "boss_settled"
     return "kept"   # running, blocked on the user, or awaiting release: the reservation stays
+
+
+def _follow_maintenance(t: Task) -> str:
+    """A maintenance job waits on people (approve the approach, publish), so its
+    hold isn't stale just because it's quiet: settle only once the job ended."""
+    from app.maintenance import credits, tasks as mtasks
+
+    task_id = (t.idempotency_key or "").split(":", 1)[-1]
+    try:
+        job = mtasks.get(task_id)
+    except Exception:  # noqa: BLE001
+        job = None
+    if job is None:
+        if t.created_at < now() - timedelta(minutes=5):
+            engine.finish(t.id, "platform_failure", "The maintenance job was never created")
+            return "request_settled"
+        return "kept"
+    if job.status in mtasks.TERMINAL:
+        credits.settle(job.id, job.status, "settled by recovery")
+        return "request_settled"
+    return "kept"
 
 
 def reconcile_once() -> dict:

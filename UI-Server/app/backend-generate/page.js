@@ -28,7 +28,8 @@ function FileExplorer({ files }) {
       code: f.code.replace(/`/g, '\\`').replace(/\$/g, '\\$')
     }));
 
-    const filesJson = JSON.stringify(safeFiles);
+    // `<` as \u003c: a closing script tag inside a file can't end the <script> block early.
+    const filesJson = JSON.stringify(safeFiles).replace(/</g, '\\u003c');
 
     const html = `<!DOCTYPE html>
 <html>

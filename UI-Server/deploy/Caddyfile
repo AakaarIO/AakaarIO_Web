@@ -47,6 +47,15 @@
 		reverse_proxy aakaario-api:8000
 	}
 
+	# The product itself (not the hosted sites, which are their owners'):
+	# no framing by other sites (clickjacking), and HTTPS-only once seen.
+	# Browsers ignore HSTS on plain-http localhost, so this is safe locally.
+	@app not host *.{$SITES_DOMAIN:localhost} *.*.{$SITES_DOMAIN:localhost}
+	header @app {
+		X-Frame-Options SAMEORIGIN
+		Strict-Transport-Security "max-age=31536000"
+	}
+
 	# Metrics are scraped on the private network, never through the edge.
 	@metrics path /metrics /orion/*/metrics
 	handle @metrics {

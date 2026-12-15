@@ -101,7 +101,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <label>
               <span>Workspace ID</span>
               <span className={styles.input}>
-                <input name="workspace" placeholder="Printed by shared.bootstrap" autoComplete="off" />
+                <input name="workspace" placeholder="Optional: only if you belong to several" autoComplete="off" />
               </span>
             </label>
             {error ? <p role="alert" className={styles.error}>{error}</p> : null}

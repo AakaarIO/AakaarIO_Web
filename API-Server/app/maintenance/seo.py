@@ -437,7 +437,8 @@ def _claim(audit_id: str, worker: str) -> Optional[MaintSeoAudit]:
             return None
         res = s.execute(update(MaintSeoAudit).where(MaintSeoAudit.id == audit_id, MaintSeoAudit.status.in_(("queued", "running")),
                                                     or_(MaintSeoAudit.lease_until.is_(None), MaintSeoAudit.lease_until < now))  # type: ignore[union-attr]
-                        .values(status="running", lease_until=now + LEASE, attempts=MaintSeoAudit.attempts + 1, started_at=now))
+                       .values(status="running", lease_until=now + LEASE, attempts=MaintSeoAudit.attempts + 1, started_at=now)
+.execution_options(synchronize_session=False))
         s.commit()
         if res.rowcount != 1:
             return None

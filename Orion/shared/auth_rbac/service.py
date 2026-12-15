@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.audit.service import AuditService
@@ -24,6 +25,35 @@ class AuthenticationError(Exception):
 
 class DuplicateUserError(Exception):
     """That email is already registered in this workspace."""
+
+
+class AmbiguousWorkspaceError(Exception):
+    """These credentials open more than one workspace; the caller must pick one."""
+
+
+# Most workspaces one email can sign in to without a Workspace ID.
+_MAX_WORKSPACES_PER_EMAIL = 10
+
+
+async def find_workspace(session: AsyncSession, *, email: str, password: str) -> uuid.UUID:
+    """The one workspace these credentials open, for a sign-in with no Workspace ID.
+
+    Raises `AuthenticationError` (the same as a wrong password, so nothing is
+    revealed about which addresses exist) when none matches, and
+    `AmbiguousWorkspaceError` only when the password is right in several.
+    """
+    rows = await session.execute(
+        select(User.workspace_id, User.hashed_password)
+        .where(User.email == email.lower(), User.is_active.is_(True))
+        .limit(_MAX_WORKSPACES_PER_EMAIL)
+    )
+    matches = [ws for ws, hashed in rows.all() if verify_password(password, hashed)]
+    if not matches:
+        verify_password(password, _DUMMY_HASH)  # keep the unknown-email path as slow
+        raise AuthenticationError("invalid credentials")
+    if len(matches) > 1:
+        raise AmbiguousWorkspaceError("credentials match several workspaces")
+    return matches[0]
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,9 +216,11 @@ _DUMMY_HASH = "$2b$12$WJ3cM4JfqfB4A0G8Yy1kMOaVJm0xk3n1eVQ2wQ2nT5cK1kq3H8oC."
 
 
 __all__ = [
+    "AmbiguousWorkspaceError",
     "AuthService",
     "AuthenticationError",
     "DuplicateUserError",
     "Principal",
     "TokenPair",
+    "find_workspace",
 ]

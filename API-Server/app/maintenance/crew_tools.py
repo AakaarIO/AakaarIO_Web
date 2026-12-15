@@ -76,10 +76,12 @@ def _seo_check(base_url: str, path: str = "/", cross_page: bool = False) -> list
 
 
 def _read_release_files(owner_uid: str, deployment_id: str) -> dict:
+    from app.sitehost import engine as site
     from app.sitehost import sourcefs
     from app.sitehost.runtime import ctx
     from app.sitehost.sites import artifact_dir
 
+    site.get_deployment(owner_uid, deployment_id)  # raises NOT_FOUND unless this owner's release
     root = artifact_dir(ctx, deployment_id)
     return sourcefs.read_tree(root) if root.is_dir() else {}
 

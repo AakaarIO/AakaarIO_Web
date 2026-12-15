@@ -393,9 +393,23 @@ async def _change_level(
         select(User).where(User.manager_id == user.id, User.level >= user.level)
     )
     for r in reports.scalars():
-        r.manager_id = boss.id if boss and boss.level > r.level else None
+        r.manager_id = await _first_above(db, user, r.level)
     if boss is not None and boss.level <= user.level:
-        user.manager_id = None
+        # Their old boss is now level with or below them: they report to the
+        # next person up that line instead of dropping out of it.
+        user.manager_id = await _first_above(db, boss, user.level)
+
+
+async def _first_above(db: AsyncSession, start: User, level: int) -> uuid.UUID | None:
+    """The nearest person in `start`'s reporting line (from `start` up) above `level`."""
+    seen: set[uuid.UUID] = set()
+    current: User | None = start
+    while current is not None and current.id not in seen:  # a cycle can't loop forever
+        if current.level > level and current.is_active:
+            return current.id
+        seen.add(current.id)
+        current = await db.get(User, current.manager_id) if current.manager_id else None
+    return None
 
 
 @router.patch("/people/{user_id}")

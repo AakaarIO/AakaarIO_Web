@@ -28,7 +28,7 @@ async function call(path, { method = 'GET', body, step } = {}) {
 
 export const twoStep = {
   status: () => call('/orion/verify'), // { uid, email, twofa }
-  qr: async (uid) => (await call(`/user/auth/2fa/${uid}`)).data,
+  setup: async (uid) => { const r = await call(`/user/auth/2fa/${uid}`); return { qr: r.data, key: r.setup_key || '' }; },
   confirm: (uid, code) =>
     call(`/user/auth/2fa/${uid}`, { method: 'POST', body: { code }, step: 'confirm' }).catch((e) => {
       // A wrong code answers 401 here; it isn't a sign-in problem.

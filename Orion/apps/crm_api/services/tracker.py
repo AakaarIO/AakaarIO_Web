@@ -143,7 +143,7 @@ def measure(
         if waiting:
             parts.append(f"{len(waiting)} waiting for approval")
         if late:
-            parts.append(f"{len(late)} late")
+            parts.append(f"{len(late)} overdue")
         summary = ", ".join(parts) + "."
         if remaining and as_of >= session.ends_on:
             summary += f" {_count(len(remaining), 'task')} unfinished."

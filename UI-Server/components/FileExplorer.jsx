@@ -9,8 +9,14 @@ export default function FileExplorer({ files }) {
   if (!files || files.length === 0) return null;
 
   // Escape backticks and backslashes to safely embed code in JS template literal
+  // `<` becomes \x3c so generated text can never contain a closing script tag and end the
+  // <script> block early (it is still the same character once the string is read).
   const escapeCode = (code) =>
-    code.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+    String(code ?? '').replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$').replace(/</g, '\\x3c');
+
+  // For the file list written as HTML (file names come from the model).
+  const escapeHtml = (text) =>
+    String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Build file tree HTML — group by folder
   const buildFileTree = () => {
@@ -19,7 +25,7 @@ export default function FileExplorer({ files }) {
            onclick="selectFile(${i})"
            id="file-item-${i}">
         <span class="file-icon">📄</span>
-        <span class="file-name" title="${file.filename}">${file.filename}</span>
+        <span class="file-name" title="${escapeHtml(file.filename)}">${escapeHtml(file.filename)}</span>
       </div>
     `).join('');
   };
@@ -224,7 +230,13 @@ export default function FileExplorer({ files }) {
       const item = document.createElement('div');
       item.className = 'file-item' + (i === 0 ? ' active' : '');
       item.id = 'file-item-' + i;
-      item.innerHTML = '<span>📄</span><span class="file-name" title="' + file.filename + '">' + file.filename + '</span>';
+      const icon = document.createElement('span');
+      icon.textContent = '📄';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'file-name';
+      nameEl.title = file.filename;
+      nameEl.textContent = file.filename;
+      item.append(icon, nameEl);
       item.onclick = () => selectFile(i);
       sidebar.appendChild(item);
     });

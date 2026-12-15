@@ -6,12 +6,8 @@ import { aiConnectors, connectorCategories } from "@/features/ai";
 import type { AIConnector, ConnectorStatus } from "@/features/ai";
 import {
   Search,
-  Plus,
   RefreshCw,
-  Settings2,
-  Unplug,
   Zap,
-  CircleAlert,
   Github,
   Radio,
   LayoutGrid,
@@ -23,7 +19,6 @@ import { usePlan } from "@/features/crm/api";
 import { ADMIN, useMe } from "@/features/access/api";
 import { useGithub } from "@/features/github/api";
 import Link from "next/link";
-import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 
 /** Which connectors each ORION plan includes (pricing sheet, Sep 2026). */
@@ -154,7 +149,7 @@ const statusMeta: Record<
     cls: "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25",
   },
   available: {
-    label: "Available",
+    label: "Not connected",
     dot: "bg-zinc-400",
     cls: "bg-white/5 text-muted-foreground ring-white/15",
   },
@@ -174,8 +169,7 @@ const syncMeta = {
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
 
 export default function ConnectorsPage() {
-  const confirm = useConfirm();
-  const [connectors, setConnectors] = useState<AIConnector[]>(aiConnectors);
+  const connectors: AIConnector[] = aiConnectors;
   const [category, setCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"apps" | "mcp">("apps");
@@ -201,24 +195,9 @@ export default function ConnectorsPage() {
     needs_attention: connectors.filter((c) => c.status === "needs_attention").length,
   };
 
-  function setStatus(id: string, status: ConnectorStatus) {
-    setConnectors((current) =>
-      current.map((c) =>
-        c.id === id
-          ? {
-              ...c,
-              status,
-              syncState: status === "connected" ? "live" : "paused",
-              lastSynced: status === "connected" ? "Just now" : "Not connected",
-            }
-          : c
-      )
-    );
-  }
-
   const stats = [
     { label: "Connected", value: counts.connected, dot: "bg-emerald-400" },
-    { label: "Available", value: counts.available, dot: "bg-zinc-400" },
+    { label: "Not connected", value: counts.available, dot: "bg-zinc-400" },
     { label: "Needs attention", value: counts.needs_attention, dot: "bg-amber-400" },
   ];
 
@@ -362,45 +341,13 @@ export default function ConnectorsPage() {
                     {c.lastSynced}
                   </span>
 
-                  {c.status === "connected" ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        className="flex h-8 items-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/[0.05] px-3 text-xs font-medium transition-colors hover:bg-foreground/10"
-                      >
-                        <Settings2 className="h-3.5 w-3.5" />
-                        Manage
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (await confirm({ title: `Disconnect ${c.name}?`, description: "Syncing stops until you connect it again.", confirmLabel: "Disconnect" })) setStatus(c.id, "available");
-                        }}
-                        aria-label={`Disconnect ${c.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
-                      >
-                        <Unplug className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : c.status === "needs_attention" ? (
-                    <button
-                      type="button"
-                      onClick={() => setStatus(c.id, "connected")}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-amber-500/90 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-amber-500"
-                    >
-                      <CircleAlert className="h-3.5 w-3.5" />
-                      Reconnect
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setStatus(c.id, "connected")}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Connect
-                    </button>
-                  )}
+                  {/* Previews: nothing here connects yet, so nothing pretends to. */}
+                  <span
+                    title="This connector isn't available yet"
+                    className="flex h-8 items-center rounded-lg border border-foreground/10 px-3 text-xs font-medium text-muted-foreground"
+                  >
+                    Coming soon
+                  </span>
                 </div>
               </div>
             );

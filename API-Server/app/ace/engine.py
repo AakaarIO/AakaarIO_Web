@@ -49,7 +49,9 @@ def begin(*, owner_id: str, user_id: str, action: str, prompt: str = "", context
         policy = config.active_policy(s)
         fx = config.active_fx(s)
         est = intelligence.estimate(s, action, prompt, context_tokens)
-        reserve = max(1, int(max_credits if max_credits is not None else est["maxCredits"]))
+        minimum = config.minimum_reservation(action)
+        # R = max(minimum, estimate): the minimum only sizes the hold (§8.5).
+        reserve = max(1, minimum, int(max_credits if max_credits is not None else est["maxCredits"]))
         t = Task(idempotency_key=idempotency_key, owner_id=owner_id, user_id=user_id, workspace_id=owner_id,
                  project_id=(project_id or None) and str(project_id)[:120], action=action, task_type=est["taskType"],
                  complexity=est["complexity"], status=TaskStatus.ESTIMATED, estimated_credits=est["estimatedCredits"],
@@ -71,6 +73,8 @@ def begin(*, owner_id: str, user_id: str, action: str, prompt: str = "", context
                      idempotency_key=f"reserve:{t.id}", task_id=t.id, reservation_id=res.id,
                      note=f"Reserved for {action}", meta={"estimate": est["estimatedCredits"], "max": reserve})
         t.reserved_credits = reserve
+        t.breakdown = {**(t.breakdown or {}), "reservation": {"estimate": est["estimatedCredits"], "estimate_max": est["maxCredits"],
+                                                               "minimum_reservation": minimum, "reserved": reserve}}
         t.status = TaskStatus.RUNNING
         t.started_at = t.heartbeat_at = now()
         s.add(t)
@@ -285,6 +289,41 @@ def refund(task_id: str, credits: int, *, reason: str, approved_by: str, idempot
 
 
 # ── read models ───────────────────────────────────────────────────────────
+def _itemise(invs: list, fx_micro: int) -> dict:
+    """The receipt's cost breakdown (credit architecture §12, §18):
+
+        C_provider = C_model + C_tools + C_media + C_external     (what the customer is rated on)
+        absorbed   = internal retries, at full cost, paid by AakaarIO
+        infra      = Type C hosting / storage / domains — shown, never in credits
+    """
+    from .metering import CREDITED
+
+    by_cat = {c: 0 for c in ("MODEL", "TOOL", "MEDIA", "EXTERNAL")}
+    by_agent: dict[str, int] = {}
+    absorbed = infra = 0
+    absorbed_calls = 0
+    for i in invs:
+        if i.billable and i.category in CREDITED:
+            by_cat[i.category] += i.billed_usd_pico
+            by_agent[i.agent] = by_agent.get(i.agent, 0) + i.billed_usd_pico
+        elif i.absorbed:
+            absorbed += i.cost_usd_pico
+            absorbed_calls += 1
+        elif i.category == "INFRA":
+            infra += i.cost_usd_pico
+    provider = sum(by_cat.values())
+    usd = calc.fmt_usd
+    return {
+        "provider_cost_usd": usd(provider),
+        "provider_cost_inr": calc.fmt_inr(calc.usd_to_inr_pico(provider, fx_micro)),
+        "model_usd": usd(by_cat["MODEL"]), "tools_usd": usd(by_cat["TOOL"]),
+        "media_usd": usd(by_cat["MEDIA"]), "external_usd": usd(by_cat["EXTERNAL"]),
+        "by_agent_usd": {a: usd(v) for a, v in sorted(by_agent.items())},
+        "absorbed_retries": {"calls": absorbed_calls, "cost_usd": usd(absorbed), "charged": False},
+        "infrastructure": {"cost_usd": usd(infra), "in_credits": False},
+    }
+
+
 def receipt(task_id: str) -> dict:
     with session() as s:
         t = s.get(Task, task_id)
@@ -301,10 +340,13 @@ def receipt(task_id: str) -> dict:
             "tokens": {"fresh_input": sum(i.fresh_input_tokens for i in invs if i.billable),
                        "cached_input": sum(i.cached_input_tokens for i in invs if i.billable),
                        "output": sum(i.output_tokens for i in invs if i.billable)},
-            "invocations": [{"agent": i.agent, "provider": i.provider, "model": i.model, "status": i.status,
-                             "usage_source": i.usage_source, "price_source": i.price_source, "billable": i.billable,
+            "usage": _itemise(invs, t.fx_micro),
+            "invocations": [{"agent": i.agent, "provider": i.provider, "model": i.model, "category": i.category,
+                             "status": i.status, "usage_source": i.usage_source, "price_source": i.price_source,
+                             "billable": i.billable, "absorbed": i.absorbed, "retry_reason": i.retry_reason or None,
                              "fresh_input_tokens": i.fresh_input_tokens, "cached_input_tokens": i.cached_input_tokens,
                              "output_tokens": i.output_tokens} for i in invs],
+            "reservation": (t.breakdown or {}).get("reservation"),
             "settlement": (t.breakdown or {}).get("settlement"),
             "created_at": t.created_at.isoformat(), "settled_at": t.settled_at.isoformat() if t.settled_at else None,
         }

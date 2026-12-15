@@ -37,10 +37,36 @@ class Binding:
 
 
 _current: ContextVar[Optional[Binding]] = ContextVar("ace_task", default=None)
+_retry: ContextVar[Optional[str]] = ContextVar("ace_internal_retry", default=None)
+
+# Usage categories (see Invocation.category). INFRA is Type C: tracked and shown
+# on the receipt, never converted into AI credits.
+MODEL, TOOL, MEDIA, EXTERNAL, INFRA = "MODEL", "TOOL", "MEDIA", "EXTERNAL", "INFRA"
+CATEGORIES = (MODEL, TOOL, MEDIA, EXTERNAL, INFRA)
+CREDITED = (MODEL, TOOL, MEDIA, EXTERNAL)
 
 
 def current() -> Optional[Binding]:
     return _current.get()
+
+
+@contextlib.contextmanager
+def internal_retry(reason: str) -> Iterator[None]:
+    """Everything metered inside is an internal retry: recorded at full cost for
+    FinOps, absorbed by AakaarIO, never billed (credit architecture §11).
+
+    Use it for work the customer didn't ask for twice: an output-format
+    re-prompt, a Boss / Bolt correction after AakaarIO's own checks failed.
+    Never for new work the customer requested — that is a new operation."""
+    token = _retry.set(reason[:48] or "internal_retry")
+    try:
+        yield
+    finally:
+        _retry.reset(token)
+
+
+def retrying() -> Optional[str]:
+    return _retry.get()
 
 
 @contextlib.contextmanager
@@ -95,9 +121,12 @@ def _record(*, provider, model, agent, fresh, cached, output, source, status, re
         else:
             billed = cost
         # Billable: provider-confirmed (or explicitly estimated) usage of a call that ran.
-        # A failed or uncertain call is kept for reconciliation but never billed.
-        billable = status == SUCCEEDED and task is not None
+        # A failed or uncertain call is kept for reconciliation but never billed;
+        # an internal retry is kept at full cost and absorbed.
+        retry = _retry.get()
+        billable = status == SUCCEEDED and task is not None and retry is None
         inv = Invocation(invocation_key=key or f"inv_{uuid4().hex}", task_id=task_id, agent=agent[:48], provider=provider[:24],
+                         category=MODEL, absorbed=retry is not None and status == SUCCEEDED, retry_reason=(retry or "")[:48],
                          model=model[:96], provider_request_id=(request_id or None) and str(request_id)[:120], status=status,
                          usage_source=source, fresh_input_tokens=fresh, cached_input_tokens=cached, output_tokens=output,
                          price_id=price.id, price_version=price.version, price_source=price.source, fx_version=fx_version,
@@ -118,6 +147,48 @@ def _record(*, provider, model, agent, fresh, cached, output, source, status, re
                                           "status": status, "usage_source": source, "fresh": fresh, "cached": cached,
                                           "output": output, "price_source": price.source})
         return inv
+
+
+def record_usage_event(*, category: str, provider: str, name: str, cost_usd_pico: int, agent: str = "unknown",
+                       quantity: int = 1, status: str = SUCCEEDED, event_key: Optional[str] = None,
+                       task_id: Optional[str] = None, note: str = "") -> Optional[Invocation]:
+    """Record a non-token cost: a tool call, a generated image, a paid third-party
+    API, or an infrastructure charge. `cost_usd_pico` is what the provider charged
+    AakaarIO for it — set by server code from the provider's own report, never
+    taken from a browser. TOOL / MEDIA / EXTERNAL are rated into credits like
+    model usage; INFRA is recorded and shown, never charged in credits.
+    Like record_invocation, it never raises into the caller."""
+    if category not in CATEGORIES or category == MODEL:
+        raise ValueError(f"use record_invocation for model tokens; unknown category {category!r}")
+    try:
+        cost = max(0, int(cost_usd_pico))
+        b = _current.get()
+        task_id = task_id or (b.task_id if b else None)
+        retry = _retry.get()
+        with session() as s:
+            task = s.get(Task, task_id) if task_id else None
+            fx_version, fx_micro = (task.fx_version, task.fx_micro) if task and task.fx_version else _fx(s)
+            billable = status == SUCCEEDED and task is not None and retry is None and category in CREDITED
+            inv = Invocation(invocation_key=event_key or f"evt_{uuid4().hex}", task_id=task_id, agent=agent[:48],
+                             provider=provider[:24], model=name[:96], category=category, status=status,
+                             usage_source=PROVIDER, output_tokens=0, price_source="EVENT", fx_version=fx_version,
+                             fx_micro=fx_micro, cost_usd_pico=cost, cost_inr_pico=calc.usd_to_inr_pico(cost, fx_micro),
+                             billed_usd_pico=cost if category in CREDITED else 0, billable=billable,
+                             absorbed=retry is not None and status == SUCCEEDED, retry_reason=(retry or "")[:48],
+                             error=(note or "")[:240] if quantity == 1 else f"x{quantity} {note}"[:240])
+            s.add(inv)
+            try:
+                s.commit()
+            except IntegrityError:
+                s.rollback()
+                log.info("ACE: duplicate usage event %s ignored", event_key)
+                return None
+            if b is not None and inv.id is not None:
+                b.invocations.append(inv.id)
+            return inv
+    except Exception:  # noqa: BLE001
+        log.exception("ACE: could not record a %s event (%s/%s)", category, provider, name)
+        return None
 
 
 def _fx(s):

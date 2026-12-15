@@ -399,6 +399,14 @@ class TestSeoToBolt:
     def test_high_risk_needs_an_admin_and_gone_issues_are_rejected(self, w, monkeypatch):
         site = {**GOOD, "about.html": GOOD["about.html"].replace("<head>", '<head><meta name="robots" content="noindex">')}
         pid = connected_shop(w, site)["id"]
+        # Two Bolt jobs are open at once and each holds max(350, estimate) credits,
+        # so the owner needs more than the 500 trial credits.
+        from app.ace import wallet
+        from app.billing import service as billing
+
+        owner = w.users["alice"]["uid"]
+        billing.account(owner)
+        wallet.run(lambda s: wallet.grant(s, owner, 2000, idempotency_key=f"test-seo:{owner}", source="test"))
         w.post(f"/projects/{pid}/members", {"email": "bob@example.com", "role": "developer"})
         run_audit(w, pid)
         f = next(x for x in findings(w, pid) if x["rule"] == "index.noindex")

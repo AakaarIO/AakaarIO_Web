@@ -265,6 +265,31 @@ async def test_reporting_lines_always_point_upwards(crm_client: AsyncClient, co:
     assert boss["emp"] == co.ids["lead"]
 
 
+async def test_a_promotion_to_the_bosss_level_keeps_them_in_the_line(
+    crm_client: AsyncClient, co: Company
+) -> None:
+    """emp reports to lead. Made a Team Lead too, they move up to lead's
+    manager instead of reporting to nobody, so that manager still sees them,
+    also after being made an Employee again."""
+
+    async def change(level: int) -> None:
+        r = await crm_client.patch(
+            f"{API}/people/{co.ids['emp']}", headers=co.h("owner"), json={"level": level}
+        )
+        assert r.status_code == 200, r.text
+
+    async def emp_boss() -> str | None:
+        rows = (await crm_client.get(f"{API}/people", headers=co.h("owner"))).json()
+        return next(r["manager_id"] for r in rows if r["id"] == co.ids["emp"])
+
+    await change(2)
+    assert await emp_boss() == co.ids["manager"]
+    await change(1)
+    assert await emp_boss() == co.ids["manager"]
+    seen = (await crm_client.get(f"{API}/people", headers=co.h("manager"))).json()
+    assert co.ids["emp"] in {r["id"] for r in seen}
+
+
 # ── owners and deactivation ───────────────────────────────────────────────
 async def test_there_is_always_an_owner(crm_client: AsyncClient, co: Company) -> None:
     url, h = f"{API}/people/{co.ids['owner']}", co.h("owner")

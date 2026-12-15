@@ -26,6 +26,7 @@ export default function VerifyPage() {
   const [phase, setPhase] = useState('loading');
   const [me, setMe] = useState(null);
   const [qr, setQr] = useState('');
+  const [setupKey, setSetupKey] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,7 +51,9 @@ export default function VerifyPage() {
       if (who.twofa) {
         setPhase(fromSettings.current ? 'on' : 'code');
       } else {
-        setQr(await twoStep.qr(who.uid));
+        const setup = await twoStep.setup(who.uid);
+        setQr(setup.qr);
+        setSetupKey(setup.key);
         setPhase('setup');
       }
     } catch (e) {
@@ -150,6 +153,12 @@ export default function VerifyPage() {
                 Scan this with an authenticator app, such as Google Authenticator or Microsoft Authenticator, then type the code it shows for {me?.email}.
               </p>
               {qr && <img src={qr} alt="QR code for your authenticator app" width={184} height={184} style={{ display: 'block', margin: '4px auto 14px', borderRadius: 10, background: '#fff', padding: 8 }} />}
+              {setupKey && (
+                <p className={s.fine} style={{ justifyContent: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+                  Can’t scan it? Enter this key in the app instead:
+                  <code style={{ fontFamily: 'ui-monospace, monospace', letterSpacing: '0.06em', userSelect: 'all', color: 'inherit' }}>{setupKey}</code>
+                </p>
+              )}
               {form('Turn it on')}
               <p className={s.fine}>
                 <ShieldCheck size={13} aria-hidden="true" />
