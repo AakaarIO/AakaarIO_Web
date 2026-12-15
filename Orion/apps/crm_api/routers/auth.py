@@ -19,6 +19,8 @@ from apps.crm_api.services.vault import has_access
 from shared.auth_rbac import aakaario_sso, invites, levels
 from shared.auth_rbac.dependencies import CurrentPrincipal
 from shared.auth_rbac.plans import PlanLimitError, is_expired
+from shared.audit.service import AuditService
+from shared.auth_rbac.password import hash_password, verify_password
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.schemas import (
     LoginRequest,
@@ -208,6 +210,49 @@ async def logout_all(
     )
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
+
+
+@router.post(
+    "/change-password",
+    response_model=TokenPairResponse,
+    summary="Change your password; signs out every other session",
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    principal: CurrentPrincipal,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> TokenPairResponse:
+    if not await shared_limiter().hit(f"pw-change:{principal.user_id}", limit=10):
+        raise _TOO_MANY
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a password different from the current one"
+        )
+    user = await session.get(User, principal.user_id)
+    if user is None or not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password isn't right")
+    user.hashed_password = hash_password(payload.new_password)
+    user.must_change_password = False
+    user.token_version = (user.token_version or 0) + 1  # other sessions end now
+    await session.flush()
+    await AuditService(session, principal.workspace_id).record(
+        action="user.password_changed",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+    )
+    tokens = AuthService.issue_tokens(user)
+    return TokenPairResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
+    )
+
+
 class SSOExchangeRequest(BaseModel):
     token: str = Field(min_length=20, max_length=4096)
     # The secret from an invitation link, when joining someone's workspace.
@@ -265,6 +310,7 @@ async def me(
         level_name=levels.LEVEL_NAMES[principal.level],
         workspace_name=workspace.name if workspace else "",
         vault=await has_access(session, principal),
+        must_change_password=bool(user and user.must_change_password),
         plan=workspace.plan if workspace else None,
         plan_expires_at=workspace.plan_expires_at if workspace else None,
         entitlements=(workspace.entitlements or {}) if workspace else {},
