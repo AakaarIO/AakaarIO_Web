@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+
+### Features
+
+* ORION can use its own Google OAuth client for Calendar and Meet ([#100](https://github.com/AakaarIO/AakaarIO_Web/issues/100)) ([d74ca28](https://github.com/AakaarIO/AakaarIO_Web/commit/d74ca285ea2c75e1178791ce448e6159f877ffcf))
+* serve ORION on orion.aakaario.com ([#96](https://github.com/AakaarIO/AakaarIO_Web/issues/96)) ([003df18](https://github.com/AakaarIO/AakaarIO_Web/commit/003df18846cc0a681d8a6f8515a0f4e51a1f8dd8))
+
+
+### Bug Fixes
+
+* **deploy:** recreate the gateway when the production Caddyfile changes ([#98](https://github.com/AakaarIO/AakaarIO_Web/issues/98)) ([59e95e6](https://github.com/AakaarIO/AakaarIO_Web/commit/59e95e6152cc7d6e3f5c632cba6acac94afca1c3))
+
 ## [0.3.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.2.0...v0.3.0) (2026-12-13)
 
 
