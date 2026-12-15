@@ -51,6 +51,7 @@ def create_celery_app() -> Celery:
             "workers.crm_mapping_worker.tasks",
             "workers.session_worker.tasks",
             "workers.vault_worker.tasks",
+            "workers.automation_worker.tasks",
             "workers.github_worker.tasks",
         ],
     )
@@ -87,6 +88,7 @@ def create_celery_app() -> Celery:
         beat_schedule={
             "ingest-sweep": {"task": "ingest.sweep", "schedule": 60.0},
             "session-reports": {"task": "sessions.save_reports", "schedule": 60 * 60},
+            "automations": {"task": "automations.work", "schedule": 30},
             "github-send": {"task": "github.send", "schedule": 60},
             "github-check": {"task": "github.check", "schedule": 60 * 60},
             "vault-purge": {"task": "vault.purge", "schedule": 24 * 60 * 60},

@@ -22,8 +22,13 @@ settings instead.
 | Webhook URL | `https://orion.aakaario.com/orion/crm/api/v1/github/webhook` |
 | Webhook secret | A long random string. Keep it for step 3 |
 
-**Repository permissions:** Issues → *Read and write*. (Metadata → *Read-only*
-is added by GitHub.)
+**Repository permissions:** Issues → *Read and write*. Contents → *Read-only*
+and Pull requests → *Read-only*, so Nova can answer questions about code and
+releases. (Metadata → *Read-only* is added by GitHub.)
+
+If the app already exists, add those two and save. GitHub then asks each account
+that installed it to accept the new permissions; until they do, Nova says it
+isn't allowed to read that repository.
 
 **Organization permissions:** Projects → *Read and write*. Needed only to put
 issues on a project board.
@@ -69,7 +74,13 @@ Restart ORION. **Connectors → GitHub** then offers *Connect GitHub*.
 1. Install the app on the account that holds the repositories, choosing which
    ones it may use.
 2. In ORION: **Connectors → GitHub → Connect GitHub**.
-3. Tick the repositories people may report to, and a board if you use one.
+3. For each repository tick **Report bugs**, **Nova can read**, or both, and pick
+   a board if you use one.
+
+**Nova can read** opens that repository to everyone in the company through Nova,
+whatever their GitHub access, and sends what Nova reads to Google's AI. It is off
+until an Admin ticks it. Nova never writes to GitHub, and refuses files that
+usually hold secrets (`.env`, `.pem`, `.key` and similar).
 
 ## Good to know
 

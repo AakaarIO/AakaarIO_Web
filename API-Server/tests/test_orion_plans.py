@@ -128,6 +128,22 @@ class TestOnlyOrion:
         r = o.post(f"{P}/checkout/preview", json={"items": [{"addon_id": "wf_25"}]}, headers=o.hdrs)
         assert err(r) == "SEAT_CAP"
 
+    def test_nova_addons_raise_the_questions_a_month(self, o):
+        buy(o, "orion_pro")
+        assert claims(o)["ent"]["nova_queries"] == 2000
+        r = o.post(f"{P}/checkout/orders", json={"items": [{"addon_id": "nova_max"}]}, headers=o.hdrs).json()
+        assert settle(o, r)["status"] == "paid"
+        assert claims(o)["ent"]["nova_queries"] == 4000
+
+    def test_the_automation_addon_turns_automations_on(self, o):
+        buy(o, "orion_basic")
+        ent = claims(o)["ent"]
+        assert (ent["automation"], ent["automation_runs"]) == (False, 0)
+        r = o.post(f"{P}/checkout/orders", json={"items": [{"addon_id": "automation", "quantity": 2}]}, headers=o.hdrs).json()
+        assert settle(o, r)["status"] == "paid"
+        ent = claims(o)["ent"]
+        assert (ent["automation"], ent["automation_runs"]) == (True, 20000)
+
     def test_orion_addons_follow_the_bought_plan(self, o):
         prev = lambda a: o.post(f"{P}/checkout/preview", json={"items": [{"addon_id": a}]}, headers=o.hdrs)  # noqa: E731
         assert err(prev("nova_pro")) == "NOT_ELIGIBLE"            # no ORION at all yet

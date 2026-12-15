@@ -23,6 +23,10 @@ export type AutomationNodeConfig = {
   assignee?: string;
   taskTitle?: string;
   priority?: string;
+  dueInDays?: number;
+  hour?: number;
+  status?: string;
+  stage?: string;
   delayValue?: number;
   delayUnit?: "minutes" | "hours" | "days";
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -86,6 +90,11 @@ export type AutomationStepRun = {
   startedAt: string;
   durationMs: number;
   message: string;
+  /** Where to see what it made. */
+  href?: string;
+  /** Text it wrote or sent. */
+  output?: string;
+  branch?: "TRUE" | "FALSE";
   error?: string;
 };
 
@@ -95,7 +104,8 @@ export type AutomationRun = {
   mode: "test" | "live";
   status: AutomationRunStatus;
   startedAt: string;
-  finishedAt: string;
+  finishedAt: string | null;
+  resumesAt?: string | null;
   durationMs: number;
   triggerRecord: string;
   steps: AutomationStepRun[];
@@ -130,6 +140,7 @@ export type Automation = {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  activatedAt?: string;
   version: number;
   lastRun: string | null;
   successRate: number;

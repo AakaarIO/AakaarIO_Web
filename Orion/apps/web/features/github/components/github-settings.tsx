@@ -24,24 +24,28 @@ function ConnectButton({ label }: { label: string }) {
   );
 }
 
-/** Which repositories people may report to, and the board each one uses. */
+/** Which repositories people may report to (and the board each uses), and which Nova may read. */
 function Repositories({ data }: { data: GithubSettings }) {
   const { choose } = useGithubMutations();
   const [chosen, setChosen] = useState<Map<number, number | null>>(() => new Map((data.chosen ?? []).map((c) => [c.id, c.board])));
   const [first, setFirst] = useState<number | null>(data.chosen?.[0]?.id ?? null);
+  const [readable, setReadable] = useState<Set<number>>(() => new Set(data.readable));
   const repositories = data.repositories ?? [];
   const main = first !== null && chosen.has(first) ? first : ([...chosen.keys()][0] ?? null);
   const set = (change: (map: Map<number, number | null>) => void) => setChosen((current) => { const next = new Map(current); change(next); return next; });
 
   function save() {
     const rows = [...chosen].map(([id, board]) => ({ id, board })).sort((a, b) => Number(b.id === main) - Number(a.id === main));
-    choose.mutate(rows, { onSuccess: () => toast.success("Repositories saved"), onError: failed });
+    choose.mutate({ repositories: rows, readable: [...readable] }, { onSuccess: () => toast.success("Repositories saved"), onError: failed });
   }
 
   return (
     <section className="orion-panel p-4">
-      <h2 className="text-sm font-semibold text-foreground">Where can people report to?</h2>
-      <p className="mt-0.5 text-xs text-muted-foreground">Everyone who can create tasks can send a bug to the repositories you tick, even without a GitHub account.</p>
+      <h2 className="text-sm font-semibold text-foreground">Choose repositories</h2>
+      <dl className="mt-1 grid max-w-prose gap-1 text-xs text-muted-foreground">
+        <div><dt className="inline font-medium text-foreground">Report bugs: </dt><dd className="inline">everyone who can create tasks can send a bug there, even without a GitHub account.</dd></div>
+        <div><dt className="inline font-medium text-foreground">Nova can read: </dt><dd className="inline">anyone in your company can ask Nova about its code, issues, pull requests and board, and what Nova reads is sent to Google’s AI to answer. Leave it off for code not everyone should see.</dd></div>
+      </dl>
       {data.boards_error ? <p role="status" className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">{data.boards_error}.</p> : null}
       {repositories.length ? (
         <ul className="mt-3 divide-y divide-border">
@@ -49,11 +53,12 @@ function Repositories({ data }: { data: GithubSettings }) {
             const on = chosen.has(repo.id);
             return (
               <li key={repo.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 text-sm">
-                <label className="flex min-w-0 flex-1 basis-56 items-center gap-2.5 text-foreground">
-                  <input type="checkbox" checked={on} onChange={() => set((map) => { if (!map.delete(repo.id)) map.set(repo.id, null); })} className="h-4 w-4 accent-primary" />
+                <span className="flex min-w-0 flex-1 basis-56 items-center gap-2.5 text-foreground">
                   <span className="truncate">{repo.name}</span>
                   {repo.private ? <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Private" /> : <span className="shrink-0 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 text-xs text-amber-500">Public</span>}
-                </label>
+                </span>
+                <label className="flex min-h-8 items-center gap-2 text-xs text-foreground"><input type="checkbox" aria-label={`Report bugs to ${repo.name}`} checked={on} onChange={() => set((map) => { if (!map.delete(repo.id)) map.set(repo.id, null); })} className="h-4 w-4 accent-primary" />Report bugs</label>
+                <label className="flex min-h-8 items-center gap-2 text-xs text-foreground"><input type="checkbox" aria-label={`Nova can read ${repo.name}`} checked={readable.has(repo.id)} onChange={() => setReadable((now) => { const next = new Set(now); if (!next.delete(repo.id)) next.add(repo.id); return next; })} className="h-4 w-4 accent-primary" />Nova can read</label>
                 {on && data.boards?.length ? (
                   <select aria-label={`Board for ${repo.name}`} value={chosen.get(repo.id) ?? ""} onChange={(e) => set((map) => map.set(repo.id, Number(e.target.value) || null))} className="orion-glass-control h-8 rounded-lg px-2 text-xs">
                     <option value="">No board</option>{data.boards.map((b) => <option key={b.number} value={b.number}>{b.title}</option>)}
@@ -115,7 +120,7 @@ export function GithubSettingsPage() {
     <div className="space-y-4">
       <Link href="/connectors" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" />Connectors</Link>
       <header><h1 className="text-xl font-semibold tracking-tight text-foreground">GitHub</h1>
-        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">Bugs reported in ORION become GitHub issues. Finishing the task closes the issue, and closing the issue sends the task for review.</p></header>
+        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">Bugs reported in ORION become GitHub issues, and Nova can answer questions about the repositories you open to it.</p></header>
 
       {isLoading || busy ? <div className="orion-panel h-40 animate-pulse" aria-busy="true" aria-label="Connecting" />
         : isError || !data ? <div role="alert" className="orion-panel p-6 text-center text-sm text-muted-foreground">{friendlyError(error)} <button type="button" onClick={() => refetch()} className="text-primary">Try again</button></div>
@@ -141,7 +146,7 @@ export function GithubSettingsPage() {
               <p className="flex items-center gap-2.5 text-sm text-foreground"><Github className="h-5 w-5" aria-hidden="true" /><span>Connected to <b className="font-semibold">{data.account}</b><span className="block text-xs text-muted-foreground">{data.account_type === "Organization" ? "Organization" : "Personal account"}</span></span></p>
               <div className="flex gap-2"><ConnectButton label="Update access" /><button type="button" onClick={onDisconnect} className={quiet}><Unplug className="h-3.5 w-3.5" />Disconnect</button></div>
             </section>
-            <Repositories key={JSON.stringify([data.account, data.chosen, data.repositories?.length])} data={data} />
+            <Repositories key={JSON.stringify([data.account, data.chosen, data.readable, data.repositories?.length])} data={data} />
           </>
         )}
     </div>

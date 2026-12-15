@@ -9,10 +9,13 @@ app signs for, held in memory only.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 import httpx
 import jwt
@@ -67,10 +70,17 @@ def _explain(status: int, what: str) -> str:
 
 
 async def _send(
-    method: str, url: str, token: str, what: str, *, json: object = None, params: Any = None
+    method: str,
+    url: str,
+    token: str,
+    what: str,
+    *,
+    json: object = None,
+    params: Any = None,
+    accept: str = "application/vnd.github+json",
 ) -> Any:
     headers = {
-        "Accept": "application/vnd.github+json",
+        "Accept": accept,
         "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": API_VERSION,
         "User-Agent": "ORION",
@@ -296,11 +306,173 @@ async def update_issue(
     )
 
 
+# ── reading, for Nova ─────────────────────────────────────────────────────
+# Read-only, and everything is cut to a size a model can use.
+MAX_FILE = 20_000
+_SECRET = re.compile(r"(^|/)(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks))$", re.I)
+
+
+def web_url() -> str:
+    return get_settings().github_web_url.rstrip("/")
+
+
+def board_page(account: str, account_type: str, number: int) -> str:
+    return f"{'orgs' if account_type == 'Organization' else 'users'}/{account}/projects/{number}"
+
+
+def _who(user: dict[str, Any] | None) -> str | None:
+    return (user or {}).get("login")
+
+
+async def activity(installation_id: int, repo: str, since: datetime) -> dict[str, Any]:
+    iso = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    commits = await _act(
+        installation_id, "GET", f"/repos/{repo}/commits", "read the commits",
+        params={"since": iso, "per_page": 50},
+    )  # fmt: skip
+    pulls = await _act(
+        installation_id, "GET", f"/repos/{repo}/pulls", "read the pull requests",
+        params={"state": "all", "sort": "updated", "direction": "desc", "per_page": 50},
+    )  # fmt: skip
+
+    def pull(p: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "number": p["number"], "title": p["title"], "by": _who(p.get("user")),
+            "url": p["html_url"], "draft": bool(p.get("draft")), "merged": p.get("merged_at"),
+            "opened": p["created_at"],
+        }  # fmt: skip
+
+    return {
+        "commits": [
+            {
+                "message": c["commit"]["message"].splitlines()[0][:200] if c["commit"]["message"] else "",
+                "by": _who(c.get("author")) or (c["commit"].get("author") or {}).get("name"),
+                "at": (c["commit"].get("author") or {}).get("date"),
+                "url": c["html_url"],
+            }
+            for c in commits
+        ],
+        "merged_pull_requests": [pull(p) for p in pulls if (p.get("merged_at") or "") >= iso],
+        "open_pull_requests": [pull(p) for p in pulls if p["state"] == "open"][:25],
+    }
+
+
+async def issues(installation_id: int, repo: str, state: str, label: str) -> list[dict[str, Any]]:
+    rows = await _act(
+        installation_id, "GET", f"/repos/{repo}/issues", "read the issues",
+        params={"state": state, "per_page": 40, **({"labels": label} if label else {})},
+    )  # fmt: skip
+    return [
+        {
+            "number": r["number"], "title": r["title"], "state": r["state"], "url": r["html_url"],
+            "by": _who(r.get("user")), "assigned_to": [_who(a) for a in r.get("assignees") or []],
+            "labels": [x["name"] for x in r.get("labels") or [] if isinstance(x, dict)],
+            "opened": r["created_at"], "text": (r.get("body") or "")[:400],
+        }
+        for r in rows
+        if "pull_request" not in r
+    ]  # fmt: skip
+
+
+async def search_code(installation_id: int, repo: str, text: str) -> list[dict[str, Any]]:
+    # Quoted, so words can't turn into qualifiers such as repo:someone/else.
+    words = re.sub(r'["\\]', " ", text).strip()[:150]
+    if not words:
+        return []
+    got = await _act(
+        installation_id, "GET", "/search/code", "search the code",
+        params={"q": f'"{words}" repo:{repo}', "per_page": 12},
+        accept="application/vnd.github.text-match+json",
+    )  # fmt: skip
+    return [
+        {
+            "path": i["path"],
+            "url": i["html_url"],
+            "snippets": [m["fragment"][:500] for m in (i.get("text_matches") or [])[:2]],
+        }
+        for i in got.get("items") or []
+        if str((i.get("repository") or {}).get("full_name", "")).lower() == repo.lower()
+        and not _SECRET.search(i["path"])
+    ]
+
+
+async def read_path(installation_id: int, repo: str, path: str) -> dict[str, Any]:
+    parts = [p for p in path.strip().split("/") if p]
+    if any(p in (".", "..") for p in parts):  # would climb out of this repository
+        raise GithubError("That isn't a path inside the repository")
+    clean = "/".join(parts)
+    if _SECRET.search(clean):
+        raise GithubError("Nova doesn't open files that usually hold secrets")
+    got = await _act(
+        installation_id, "GET", f"/repos/{repo}/contents/{quote(clean)}", "open that path"
+    )
+    if isinstance(got, list):
+        return {
+            "folder": clean or "/",
+            "entries": [f"{e['name']}/" if e["type"] == "dir" else e["name"] for e in got[:200]],
+        }
+    if got.get("encoding") != "base64":
+        raise GithubError("That file is too large to read")
+    try:
+        text = base64.b64decode(got.get("content") or "").decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError) as exc:
+        raise GithubError("That file isn't text") from exc
+    return {
+        "file": clean, "url": got["html_url"], "text": text[:MAX_FILE],
+        "cut_short": len(text) > MAX_FILE,
+    }  # fmt: skip
+
+
+def _plain(value: Any) -> str | None:
+    """A field's value as text; GitHub wraps some of them ({"name": {"raw": …}})."""
+    while isinstance(value, dict):
+        value = value.get("name") or value.get("raw") or value.get("title")
+    return str(value) if value is not None else None
+
+
+async def board_items(
+    installation_id: int, account: str, account_type: str, board: int
+) -> list[dict[str, Any]]:
+    base = f"{_boards_path(account, account_type)}/{board}"
+    what = "read the project board"
+    fields = await _act(
+        installation_id, "GET", f"{base}/fields", what, params={"per_page": 100}
+    )
+    wanted = [f for f in fields if f.get("name") in ("Title", "Status")]
+    rows = await _act(
+        installation_id, "GET", f"{base}/items", what,
+        params={"per_page": 100, **({"fields": ",".join(str(f["id"]) for f in wanted)} if wanted else {})},
+    )  # fmt: skip
+    out = []
+    for r in rows:
+        if r.get("archived_at"):
+            continue
+        content = r.get("content") or {}
+        have = {f.get("name"): _plain(f.get("value")) for f in r.get("fields") or []}
+        url = content.get("html_url") or ""
+        found = re.match(re.escape(web_url()) + r"/([^/]+/[^/]+)/", url)
+        out.append(
+            {
+                "title": content.get("title") or have.get("Title") or "Untitled",
+                "status": have.get("Status"),
+                "type": r.get("content_type"),
+                "state": content.get("state"),
+                "url": url or None,
+                # None only for a draft, which belongs to no repository
+                "repository": found[1] if found else (None if r.get("content_type") == "DraftIssue" else "?"),
+            }
+        )
+    return out
+
+
 __all__ = [
     "GithubError",
     "NotConfiguredError",
+    "activity",
     "add_to_board",
     "authorize_url",
+    "board_items",
+    "board_page",
     "boards",
     "client",
     "configured",
@@ -310,7 +482,11 @@ __all__ = [
     "get_issue",
     "install_url",
     "issue",
+    "issues",
     "my_installations",
     "my_repositories",
+    "read_path",
+    "search_code",
     "update_issue",
+    "web_url",
 ]

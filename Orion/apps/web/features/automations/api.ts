@@ -1,6 +1,7 @@
 import { withBase } from "@/shared/lib/base-path";
 import { useAuthStore } from "@/store/auth-store";
-import type { Automation, AutomationRun, ValidationIssue } from "./types";
+import { crmApi } from "@/shared/lib/api-client";
+import type { Automation, AutomationEdge, AutomationNode, AutomationRun } from "./types";
 
 /** Same-origin call to the automation routes, with the session's token. */
 export function automationFetch(path: string, init: RequestInit = {}) {
@@ -20,7 +21,7 @@ export async function fetchAutomations() {
 }
 
 export async function fetchAutomation(id: string) {
-  return json<{ automation: Automation; validation: ValidationIssue[] }>(await automationFetch(`/api/automations/${id}`, { cache: "no-store" }));
+  return json<{ automation: Automation }>(await automationFetch(`/api/automations/${id}`, { cache: "no-store" }));
 }
 
 export async function createAutomation(input: Partial<Automation>) {
@@ -28,7 +29,7 @@ export async function createAutomation(input: Partial<Automation>) {
 }
 
 export async function updateAutomation(id: string, input: Partial<Automation> & { operation?: string }) {
-  return json<{ automation: Automation; validation?: ValidationIssue[] }>(await automationFetch(`/api/automations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
+  return json<{ automation: Automation }>(await automationFetch(`/api/automations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }));
 }
 
 export async function removeAutomation(id: string) {
@@ -36,10 +37,28 @@ export async function removeAutomation(id: string) {
   if (!response.ok) throw new Error("Could not delete automation");
 }
 
-export async function runAutomation(id: string, mode: "test" | "live" = "test") {
-  return json<{ run: AutomationRun; validation: ValidationIssue[] }>(await automationFetch(`/api/automations/${id}/execute`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode }) }));
-}
+/** Dry run on the newest matching record: says what each step would do. */
+export const testAutomation = (id: string) => crmApi<AutomationRun>(`/api/v1/automations/${id}/test`, { method: "POST", body: {} });
+/** Scheduled automations only: the others run by themselves. */
+export const runNow = (id: string) => crmApi<AutomationRun>(`/api/v1/automations/${id}/run`, { method: "POST", body: {} });
+export const fetchRuns = (id: string) => crmApi<AutomationRun[]>(`/api/v1/automations/${id}/runs`);
 
-export async function fetchRuns(id: string) {
-  return json<{ runs: AutomationRun[] }>(await automationFetch(`/api/automations/${id}/runs`, { cache: "no-store" }));
+export interface Catalog {
+  schedules: string[];
+  people: string[];
+  stages: string[];
+  email_ready: boolean;
+  nova_ready: boolean;
+  /** Why this company can't run automations, if it can't (plan, monthly limit). */
+  refusal: string | null;
 }
+export const fetchCatalog = () => crmApi<Catalog>("/api/v1/automations/catalog");
+
+export interface Recipe {
+  id: string;
+  name: string;
+  description: string;
+  nodes: AutomationNode[];
+  edges: AutomationEdge[];
+}
+export const fetchRecipes = () => crmApi<Recipe[]>("/api/v1/automations/recipes");

@@ -160,9 +160,8 @@ export function DeployDialog({
             </button>
           </header>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            This replaces the currently active version with{" "}
-            <span className="text-foreground">{version}</span> and applies to the next
-            scheduled run. This cannot be undone from here.
+            This marks the pipeline as live, runs it once now and shows you the output.
+            It doesn’t repeat by itself yet: press <span className="text-foreground">Run</span> whenever you want fresh data.
           </p>
           <div className="mt-4 flex gap-2">
             <button

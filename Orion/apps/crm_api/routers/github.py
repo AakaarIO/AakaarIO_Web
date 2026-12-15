@@ -75,6 +75,8 @@ class RepoIn(BaseModel):
 
 class RepositoriesIn(BaseModel):
     repositories: list[RepoIn] = Field(max_length=50)
+    #: Repositories Nova may read. Left out: unchanged.
+    readable: list[int] | None = Field(default=None, max_length=50)
 
 
 class LinkIn(BaseModel):
@@ -102,6 +104,7 @@ async def _settings(db: AsyncSession, p: Principal) -> dict[str, Any]:
         "account_type": conn.account_type,
         "repositories": conn.available,
         "chosen": conn.chosen,
+        "readable": conn.readable or [],
         "boards": [],
         "boards_error": None,
     }
@@ -149,6 +152,7 @@ async def _connect(db: AsyncSession, p: Principal, found: dict[str, Any]) -> Non
     conn.installation_id, conn.account = found["id"], found["account"]
     conn.account_type, conn.available = found["account_type"], found["repositories"]
     conn.chosen = [c for c in (conn.chosen or []) if c["id"] in ids] if same else []
+    conn.readable = [i for i in (conn.readable or []) if i in ids] if same else []
     conn.status = "connected"
     await db.flush()
     await AuditService(db, p.workspace_id).record(
@@ -216,7 +220,7 @@ async def choose(payload: RepositoriesIn, db: Db, p: AdminUp) -> dict[str, Any]:
     if conn is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect GitHub first")
     known = {r["id"] for r in conn.available}
-    if any(r.id not in known for r in payload.repositories):
+    if any(i not in known for i in [*(r.id for r in payload.repositories), *(payload.readable or [])]):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "That repository isn't available to ORION"
         )
@@ -234,6 +238,8 @@ async def choose(payload: RepositoriesIn, db: Db, p: AdminUp) -> dict[str, Any]:
         {"id": r.id, "board": r.board, "board_title": titles.get(r.board or 0)}
         for r in seen.values()
     ]
+    if payload.readable is not None:
+        conn.readable = sorted(set(payload.readable))
     await db.flush()
     names = {r["id"]: r["name"] for r in conn.available}
     await AuditService(db, p.workspace_id).record(
@@ -241,7 +247,10 @@ async def choose(payload: RepositoriesIn, db: Db, p: AdminUp) -> dict[str, Any]:
         entity_type="github",
         entity_id=conn.id,
         actor_id=p.user_id,
-        after={"repositories": [names[i] for i in seen]},
+        after={
+            "repositories": [names[i] for i in seen],
+            "nova_may_read": [names[i] for i in conn.readable or [] if i in names],
+        },
     )
     return await _settings(db, p)
 

@@ -1,70 +1,144 @@
 "use client";
 
-import { automationFetch } from "@/features/automations/api";
-import { withBase } from "@/shared/lib/base-path";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Check, ClipboardCopy, Plus, Trash2, X } from "lucide-react";
-import type { AutomationNode, AutomationNodeConfig, ConditionRule } from "../types";
+
+import { withBase } from "@/shared/lib/base-path";
 import { cn } from "@/shared/lib/utils";
+import type { Catalog } from "../api";
+import { conditionFields, isReady, recordOf } from "../steps";
+import type { AutomationNode, AutomationNodeConfig, ConditionRule } from "../types";
 
-const inputClass = "orion-glass-control h-9 w-full rounded-lg px-3 text-xs outline-none focus:border-primary/45";
-const textAreaClass = "orion-glass-control w-full resize-none rounded-lg px-3 py-2 text-xs outline-none focus:border-primary/45";
+const field = "orion-glass-control h-9 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/45";
+const area = "orion-glass-control w-full resize-y rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/45";
 
-function newRule(): ConditionRule {
-  return { id: crypto.randomUUID(), field: "Lead Score", operator: "greater_than", value: "70", join: "AND" };
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return <label className="block text-xs text-muted-foreground"><span className="mb-1.5 block">{label}</span>{children}{hint ? <span className="mt-1 block leading-relaxed">{hint}</span> : null}</label>;
 }
 
-export function NodeConfigPanel({ node, automationId, onClose, onSave }: { node: AutomationNode; automationId?: string; onClose: () => void; onSave: (node: AutomationNode) => void }) {
+/** One step's settings. Only what the engine really uses (services/automation_steps.py). */
+export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose, onSave }: {
+  node: AutomationNode;
+  /** The workflow's trigger type: decides which values steps can use. */
+  trigger: string;
+  catalog?: Catalog;
+  automationId?: string;
+  onClose: () => void;
+  onSave: (node: AutomationNode) => void;
+}) {
   const [title, setTitle] = useState(node.title);
   const [config, setConfig] = useState<AutomationNodeConfig>(node.config);
-  const [mcpConnecting, setMcpConnecting] = useState(false);
-  const [mcpError, setMcpError] = useState("");
   const [copied, setCopied] = useState(false);
-  const set = <K extends keyof AutomationNodeConfig>(key: K, value: AutomationNodeConfig[K]) => setConfig((current) => ({ ...current, [key]: value }));
-  const setRule = (id: string, patch: Partial<ConditionRule>) => set("conditions", (config.conditions ?? []).map((rule) => rule.id === id ? { ...rule, ...patch } : rule));
-  const needsConditions = ["Condition", "Branch", "Switch", "Filter"].includes(node.type);
-  const isEmail = node.type === "Send Email";
-  const isTask = node.type === "Create Task";
-  const isDelay = node.type === "Wait / Delay";
-  const isHttp = ["HTTP Request", "Webhook"].includes(node.type);
-  const isAssign = ["Assign Lead", "Assign Deal"].includes(node.type);
-  const isSchedule = node.type === "Scheduled Trigger";
-  const isMcpClient = node.type === "MCP Client";
-  const isMcpTrigger = node.type === "MCP Server Trigger";
-  const requiredReady = isEmail ? Boolean(config.to && config.subject) : isTask ? Boolean(config.taskTitle && config.assignee) : isDelay ? Boolean(config.delayValue && config.delayUnit) : isHttp ? Boolean(config.url && config.method) : needsConditions ? Boolean(config.conditions?.length) : isAssign ? Boolean(config.assignee) : isMcpClient ? Boolean(config.mcpEndpoint && config.mcpTool) : isMcpTrigger ? Boolean(config.mcpTool) : true;
-  const discoverMcp = async () => {
-    if (!config.mcpEndpoint) return setMcpError("Enter an MCP endpoint first");
-    setMcpConnecting(true); setMcpError("");
-    try {
-      const response = await automationFetch("/api/automations/mcp/discover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: config.mcpEndpoint, credentialEnv: config.mcpCredentialEnv }) });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "Could not connect to MCP server");
-      setConfig((current) => ({ ...current, mcpTransport: "streamable-http", mcpTools: body.tools, mcpTool: body.tools.some((tool: { name: string }) => tool.name === current.mcpTool) ? current.mcpTool : body.tools[0]?.name }));
-    } catch (error) { setMcpError(error instanceof Error ? error.message : "Could not connect to MCP server"); }
-    finally { setMcpConnecting(false); }
-  };
+  const fieldsId = useId();
+  const set = <K extends keyof AutomationNodeConfig>(key: K, value: AutomationNodeConfig[K]) => setConfig((c) => ({ ...c, [key]: value }));
+  const text = (key: "taskTitle" | "to" | "subject" | "url" | "stage", placeholder?: string) => <input value={config[key] ?? ""} onChange={(e) => set(key, e.target.value)} placeholder={placeholder} className={field} />;
+  const pick = (key: keyof AutomationNodeConfig, options: readonly (string | [string, string])[], empty?: string) => (
+    <select value={String(config[key] ?? "")} onChange={(e) => set(key, e.target.value as never)} className={field}>
+      {empty !== undefined ? <option value="">{empty}</option> : null}
+      {options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o}>{o}</option>))}
+    </select>
+  );
+  const number = (key: "dueInDays" | "delayValue" | "hour", min: number, max: number) => <input type="number" min={min} max={max} value={config[key] ?? ""} onChange={(e) => set(key, e.target.value === "" ? undefined : Number(e.target.value))} className={field} />;
+
+  const record = recordOf(trigger);
+  const fields = conditionFields(trigger);
+  const values = fields.slice(0, 4).map((f) => `{{${f.toLowerCase().replace(" ", ".").replaceAll(" ", "_")}}}`).join("  ");
+  const hint = record ? `You can use: ${values}` : undefined;
+  const people: [string, string][] = [...(record && record !== "contact" ? [["Record owner", "Whoever owns the record"] as [string, string]] : []), ...(catalog?.people ?? []).map((p) => [p, p] as [string, string])];
+  const rules = config.conditions ?? [];
+  const setRule = (id: string, patch: Partial<ConditionRule>) => set("conditions", rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const ready = isReady(node.type, config) && Boolean(title.trim());
+  const kind = node.type;
 
   return (
-    <aside className="flex h-full min-h-0 w-[330px] shrink-0 flex-col border-l border-border bg-[#061113]/95 backdrop-blur-xl max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-40">
-      <header className="flex items-start gap-3 border-b border-border p-4"><span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl text-xs font-bold", node.category === "trigger" ? "bg-primary/12 text-primary" : node.category === "logic" ? "bg-[#7f68e8]/12 text-[#9b87f5]" : "bg-warning/12 text-warning")}>{node.category === "trigger" ? "T" : node.category === "logic" ? "IF" : "A"}</span><div className="min-w-0 flex-1"><p className="text-xs uppercase tracking-[.16em] text-muted-foreground">{node.category} configuration</p><h2 className="mt-1 truncate text-sm font-semibold">{node.type}</h2></div><button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5"><X className="h-4 w-4" /></button></header>
+    <aside aria-label={`${node.title} settings`} className="absolute inset-y-0 right-0 z-40 flex w-[340px] max-w-full flex-col border-l border-border bg-[#0c0d0d]/97 backdrop-blur-xl">
+      <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div className="min-w-0"><p className="text-xs text-muted-foreground">{kind}</p><h2 className="truncate text-sm font-semibold text-foreground">{title || "Untitled step"}</h2></div>
+        <button type="button" onClick={onClose} aria-label="Close settings" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground"><X className="h-4 w-4" /></button>
+      </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-        <label className="block text-xs text-muted-foreground">Node name<input value={title} onChange={(event) => setTitle(event.target.value)} className={`${inputClass} mt-1.5`} /></label>
-        <label className="block text-xs text-muted-foreground">Description<textarea value={config.description ?? ""} onChange={(event) => set("description", event.target.value)} rows={2} className={`${textAreaClass} mt-1.5`} placeholder="Explain what this step does" /></label>
+        <Row label="Name"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={field} /></Row>
 
-        {node.category === "trigger" ? <label className="block text-xs text-muted-foreground">CRM object<select value={config.object ?? "Lead"} onChange={(event) => set("object", event.target.value)} className={`${inputClass} mt-1.5`}><option>Lead</option><option>Deal</option><option>Contact</option><option>Task</option><option>Activity</option></select></label> : null}
-        {isSchedule ? <label className="block text-xs text-muted-foreground">Schedule<select value={config.schedule ?? "Every day at 9:00 AM"} onChange={(event) => set("schedule", event.target.value)} className={`${inputClass} mt-1.5`}><option>Every day at 9:00 AM</option><option>Every Monday</option><option>First day of every month</option><option>Every 4 hours</option><option>Custom schedule</option></select></label> : null}
+        {kind === "Scheduled Trigger" ? <Row label="When it runs" hint="India time">{pick("schedule", catalog?.schedules ?? [], "Choose")}</Row> : null}
+        {kind === "MCP Server Trigger" ? (
+          <>
+            <Row label="Tool name"><input value={config.mcpTool ?? ""} onChange={(e) => set("mcpTool", e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "_"))} placeholder="create_lead_task" className={`${field} font-mono`} /></Row>
+            <Row label="Input schema (JSON)"><textarea value={config.mcpInput ?? "{}"} onChange={(e) => set("mcpInput", e.target.value)} rows={5} className={`${area} font-mono text-xs`} /></Row>
+            {automationId ? <button type="button" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}${withBase(`/api/mcp/automations/${automationId}`)}`); setCopied(true); setTimeout(() => setCopied(false), 1600); }} className="orion-glass-control flex h-9 w-full items-center justify-center gap-2 rounded-lg text-xs text-foreground">{copied ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy its MCP address"}</button> : null}
+          </>
+        ) : null}
+        {node.category === "trigger" && record ? <p className="text-sm text-muted-foreground">Starts the moment this happens in ORION. Nothing else to set.</p> : null}
 
-        {needsConditions ? <section><div className="flex items-center justify-between"><h3 className="text-xs font-semibold">Conditions</h3><span className="text-xs text-muted-foreground">Nested logic supported</span></div><div className="mt-2 space-y-2">{(config.conditions ?? []).map((rule, index) => <div key={rule.id} className="rounded-xl border border-border bg-foreground/[.02] p-2.5">{index ? <select value={rule.join} onChange={(event) => setRule(rule.id, { join: event.target.value as ConditionRule["join"] })} className="mb-2 rounded-md border border-primary/20 bg-primary/10 px-2 py-1 text-xs text-primary"><option>AND</option><option>OR</option></select> : <span className="mb-2 block text-xs font-semibold text-primary">IF</span>}<div className="grid grid-cols-[1fr_110px] gap-2"><select value={rule.field} onChange={(event) => setRule(rule.id, { field: event.target.value })} className={inputClass}><option>Lead Score</option><option>Lead Source</option><option>Lead Status</option><option>Country</option><option>Email Reply</option><option>Deal Amount</option></select><select value={rule.operator} onChange={(event) => setRule(rule.id, { operator: event.target.value as ConditionRule["operator"] })} className={inputClass}><option value="equals">equals</option><option value="not_equals">not equals</option><option value="greater_than">greater than</option><option value="less_than">less than</option><option value="contains">contains</option></select></div><div className="mt-2 flex gap-2"><input value={rule.value} onChange={(event) => setRule(rule.id, { value: event.target.value })} className={inputClass} placeholder="Value" /><button onClick={() => set("conditions", (config.conditions ?? []).filter((item) => item.id !== rule.id))} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-destructive/20 text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" /></button></div></div>)}<button onClick={() => set("conditions", [...(config.conditions ?? []), newRule()])} className="flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-primary/30 text-xs text-primary hover:bg-primary/5"><Plus className="h-3.5 w-3.5" />Add condition</button></div></section> : null}
+        {kind === "Condition" || kind === "Filter" ? (
+          <section>
+            <p className="text-xs text-muted-foreground">{kind === "Condition" ? "If this is true, go to Yes. Otherwise go to No." : "Continue only if this is true."}</p>
+            <datalist id={fieldsId}>{fields.map((f) => <option key={f} value={f} />)}</datalist>
+            <div className="mt-2 space-y-2">
+              {rules.map((r, i) => (
+                <div key={r.id} className="rounded-xl border border-border p-2.5">
+                  {i ? <select aria-label="Join" value={r.join} onChange={(e) => setRule(r.id, { join: e.target.value as ConditionRule["join"] })} className="orion-glass-control mb-2 h-8 rounded-lg px-2 text-xs"><option value="AND">and</option><option value="OR">or</option></select> : null}
+                  <div className="grid grid-cols-2 gap-2">
+                    <input aria-label="Field" list={fieldsId} value={r.field} onChange={(e) => setRule(r.id, { field: e.target.value })} className={field} />
+                    <select aria-label="Comparison" value={r.operator} onChange={(e) => setRule(r.id, { operator: e.target.value as ConditionRule["operator"] })} className={field}><option value="equals">is</option><option value="not_equals">is not</option><option value="greater_than">is more than</option><option value="less_than">is less than</option><option value="contains">contains</option></select>
+                  </div>
+                  <div className="mt-2 flex gap-2"><input aria-label="Value" value={r.value} onChange={(e) => setRule(r.id, { value: e.target.value })} className={field} /><button type="button" aria-label="Remove condition" onClick={() => set("conditions", rules.filter((x) => x.id !== r.id))} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button></div>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => set("conditions", [...rules, { id: crypto.randomUUID(), field: fields[0] ?? "", operator: "equals", value: "", join: "AND" }])} className="orion-glass-control mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-foreground"><Plus className="h-3.5 w-3.5" />Add a condition</button>
+          </section>
+        ) : null}
+        {kind === "Wait / Delay" ? <div className="grid grid-cols-2 gap-2"><Row label="Wait for">{number("delayValue", 1, 365)}</Row><Row label="Unit">{pick("delayUnit", [["minutes", "Minutes"], ["hours", "Hours"], ["days", "Days"]], "Choose")}</Row></div> : null}
 
-        {isEmail ? <section className="space-y-3"><label className="block text-xs text-muted-foreground">From<input value={config.from ?? "Alex Morgan"} onChange={(event) => set("from", event.target.value)} className={`${inputClass} mt-1.5`} /></label><label className="block text-xs text-muted-foreground">To<input value={config.to ?? ""} onChange={(event) => set("to", event.target.value)} className={`${inputClass} mt-1.5`} placeholder="{{lead.email}}" /></label><label className="block text-xs text-muted-foreground">Subject<input value={config.subject ?? ""} onChange={(event) => set("subject", event.target.value)} className={`${inputClass} mt-1.5`} placeholder="Welcome {{lead.first_name}}" /></label><label className="block text-xs text-muted-foreground">Email template<select value={config.template ?? "Custom message"} onChange={(event) => set("template", event.target.value)} className={`${inputClass} mt-1.5`}><option>Custom message</option><option>Welcome lead</option><option>Proposal follow-up</option><option>Meeting summary</option></select></label><label className="block text-xs text-muted-foreground">Message<textarea value={config.message ?? ""} onChange={(event) => set("message", event.target.value)} rows={5} className={`${textAreaClass} mt-1.5`} placeholder="Hi {{lead.first_name}}," /></label><p className="text-xs leading-relaxed text-muted-foreground">Variables: {"{{lead.first_name}}"}, {"{{lead.email}}"}, {"{{lead.company}}"}, {"{{deal.amount}}"}, {"{{owner.name}}"}</p></section> : null}
-        {isTask ? <section className="space-y-3"><label className="block text-xs text-muted-foreground">Task title<input value={config.taskTitle ?? ""} onChange={(event) => set("taskTitle", event.target.value)} className={`${inputClass} mt-1.5`} placeholder="Follow up with {{lead.first_name}}" /></label><label className="block text-xs text-muted-foreground">Assigned to<select value={config.assignee ?? ""} onChange={(event) => set("assignee", event.target.value)} className={`${inputClass} mt-1.5`}><option value="">Choose assignee</option><option>Lead Owner</option><option>Sarah Johnson</option><option>Alex Morgan</option><option>Revenue Team</option></select></label><label className="block text-xs text-muted-foreground">Priority<select value={config.priority ?? "Medium"} onChange={(event) => set("priority", event.target.value)} className={`${inputClass} mt-1.5`}><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option></select></label></section> : null}
-        {isAssign ? <label className="block text-xs text-muted-foreground">Assign to<select value={config.assignee ?? ""} onChange={(event) => set("assignee", event.target.value)} className={`${inputClass} mt-1.5`}><option value="">Choose owner</option><option>Sarah Johnson</option><option>Alex Morgan</option><option>Michael Brown</option><option>Round robin — Revenue Team</option></select></label> : null}
-        {isDelay ? <div className="grid grid-cols-[1fr_130px] gap-2"><label className="block text-xs text-muted-foreground">Wait for<input type="number" min={1} value={config.delayValue ?? 1} onChange={(event) => set("delayValue", Number(event.target.value))} className={`${inputClass} mt-1.5`} /></label><label className="block text-xs text-muted-foreground">Unit<select value={config.delayUnit ?? "days"} onChange={(event) => set("delayUnit", event.target.value as AutomationNodeConfig["delayUnit"])} className={`${inputClass} mt-1.5`}><option value="minutes">Minutes</option><option value="hours">Hours</option><option value="days">Days</option></select></label></div> : null}
-        {isHttp ? <section className="space-y-3"><div className="grid grid-cols-[90px_1fr] gap-2"><label className="block text-xs text-muted-foreground">Method<select value={config.method ?? "POST"} onChange={(event) => set("method", event.target.value as AutomationNodeConfig["method"])} className={`${inputClass} mt-1.5`}><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></label><label className="block text-xs text-muted-foreground">URL<input value={config.url ?? ""} onChange={(event) => set("url", event.target.value)} className={`${inputClass} mt-1.5`} placeholder="https://api.example.com/hook" /></label></div><label className="block text-xs text-muted-foreground">Headers<textarea value={config.headers ?? ""} onChange={(event) => set("headers", event.target.value)} rows={3} className={`${textAreaClass} mt-1.5`} placeholder={'{"Authorization":"Bearer {{secret.api_key}}"}'} /></label><label className="block text-xs text-muted-foreground">Body<textarea value={config.body ?? ""} onChange={(event) => set("body", event.target.value)} rows={4} className={`${textAreaClass} mt-1.5`} placeholder={'{"lead":"{{lead.email}}"}'} /></label><button type="button" className="orion-glass-control h-9 w-full rounded-lg text-xs text-muted-foreground" title="Connect an integration before sending live HTTP requests">Test Request — integration required</button></section> : null}
-        {isMcpClient ? <section className="space-y-3 rounded-xl border border-primary/20 bg-primary/[.025] p-3"><div><h3 className="text-xs font-semibold text-primary">MCP server connection</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Streamable HTTP connection. Secrets remain in server environment variables and are never saved in the workflow.</p></div><label className="block text-xs text-muted-foreground">MCP endpoint<input type="url" value={config.mcpEndpoint ?? ""} onChange={(event) => set("mcpEndpoint", event.target.value)} className={`${inputClass} mt-1.5`} placeholder="https://mcp.example.com/mcp" /></label><label className="block text-xs text-muted-foreground">Bearer credential variable (MCP_CRED_*) <span className="text-muted-foreground/60">(optional)</span><input value={config.mcpCredentialEnv ?? ""} onChange={(event) => set("mcpCredentialEnv", event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, ""))} className={`${inputClass} mt-1.5 font-mono`} placeholder="MCP_CRED_NOTION" /></label><button type="button" disabled={mcpConnecting || !config.mcpEndpoint} onClick={() => void discoverMcp()} className="flex h-9 w-full items-center justify-center rounded-lg border border-primary/30 bg-primary/10 text-xs font-semibold text-primary disabled:opacity-40">{mcpConnecting ? "Connecting..." : config.mcpTools?.length ? `Refresh ${config.mcpTools.length} tools` : "Connect & load tools"}</button>{mcpError ? <p className="rounded-lg border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">{mcpError}</p> : null}{config.mcpTools?.length ? <label className="block text-xs text-muted-foreground">Tool<select value={config.mcpTool ?? ""} onChange={(event) => set("mcpTool", event.target.value)} className={`${inputClass} mt-1.5`}><option value="">Choose a tool</option>{config.mcpTools.map((tool) => <option key={tool.name} value={tool.name}>{tool.name}</option>)}</select><span className="mt-1.5 block text-xs leading-relaxed">{config.mcpTools.find((tool) => tool.name === config.mcpTool)?.description}</span></label> : null}<label className="block text-xs text-muted-foreground">Tool input (JSON)<textarea value={config.mcpInput ?? "{}"} onChange={(event) => set("mcpInput", event.target.value)} rows={4} className={`${textAreaClass} mt-1.5 font-mono`} placeholder={'{"query":"{{lead.company}}"}'} /></label><label className="block text-xs text-muted-foreground">Timeout (milliseconds)<input type="number" min={1000} max={120000} step={1000} value={config.mcpTimeoutMs ?? 30000} onChange={(event) => set("mcpTimeoutMs", Number(event.target.value))} className={`${inputClass} mt-1.5`} /></label></section> : null}
-        {isMcpTrigger ? <section className="space-y-3 rounded-xl border border-primary/20 bg-primary/[.025] p-3"><div><h3 className="text-xs font-semibold text-primary">Expose workflow as an MCP tool</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">External MCP clients can discover and start this workflow after activation.</p></div>{automationId ? <div><span className="text-xs text-muted-foreground">Streamable HTTP endpoint</span><div className="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-background/40 p-2"><code className="min-w-0 flex-1 truncate text-xs text-foreground">/api/mcp/automations/{automationId}</code><button type="button" title="Copy MCP endpoint" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}${withBase(`/api/mcp/automations/${automationId}`)}`); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }} className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary">{copied ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}</button></div><p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">MCP clients authenticate with a workspace API key (Settings → API keys) sent as <code>Authorization: Bearer orion_…</code>.</p></div> : <p className="rounded-lg border border-warning/20 bg-warning/5 p-2 text-xs text-warning">Save this automation once to generate its MCP endpoint.</p>}<label className="block text-xs text-muted-foreground">Tool name<input value={config.mcpTool ?? ""} onChange={(event) => set("mcpTool", event.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "_"))} className={`${inputClass} mt-1.5 font-mono`} placeholder="create_crm_lead" /></label><label className="block text-xs text-muted-foreground">Input schema (JSON)<textarea value={config.mcpInput ?? '{\n  "type": "object",\n  "properties": {}\n}'} onChange={(event) => set("mcpInput", event.target.value)} rows={6} className={`${textAreaClass} mt-1.5 font-mono`} /></label></section> : null}
+        {kind === "Create Task" ? (
+          <>
+            <Row label="Task title" hint={hint}>{text("taskTitle", "Call {{lead.name}}")}</Row>
+            <Row label="Details"><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={3} className={area} /></Row>
+            <Row label="Give it to">{pick("assignee", people, "Nobody yet")}</Row>
+            <div className="grid grid-cols-2 gap-2"><Row label="Due in (days)">{number("dueInDays", 0, 365)}</Row><Row label="Priority">{pick("priority", ["Low", "Medium", "High"])}</Row></div>
+          </>
+        ) : null}
+        {kind === "Assign Lead" ? <Row label="Give the lead to">{pick("assignee", (catalog?.people ?? []), "Choose")}</Row> : null}
+        {kind === "Update Lead" ? <Row label="New status">{pick("status", [["NEW", "New"], ["CONTACTED", "Contacted"], ["QUALIFIED", "Qualified"], ["DISQUALIFIED", "Disqualified"]], "Choose")}</Row> : null}
+        {kind === "Change Deal Stage" ? <Row label="Move to">{pick("stage", catalog?.stages ?? [], "Choose")}</Row> : null}
+        {kind === "Create Calendar Event" ? (
+          <>
+            <Row label="Title" hint={hint}>{text("subject", "Call {{lead.name}}")}</Row>
+            <div className="grid grid-cols-2 gap-2"><Row label="In how many days">{number("dueInDays", 0, 365)}</Row><Row label="Hour (0 to 23)">{number("hour", 0, 23)}</Row></div>
+          </>
+        ) : null}
+        {kind === "Send Email" ? (
+          <>
+            {catalog && !catalog.email_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Email isn’t set up on this server yet. You can build and test this, but not activate it.</p> : null}
+            <Row label="To">{text("to", "{{lead.email}}")}</Row>
+            <Row label="Subject">{text("subject")}</Row>
+            <Row label="Message" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={7} className={area} /></Row>
+          </>
+        ) : null}
+        {kind === "Send Slack Notification" ? (
+          <>
+            <Row label="Slack webhook address" hint="In Slack: Apps → Incoming Webhooks → choose the channel, then copy its address.">{text("url", "https://hooks.slack.com/services/…")}</Row>
+            <Row label="Message" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={4} className={area} /></Row>
+          </>
+        ) : null}
+        {kind === "AI / Nova Action" ? (
+          <>
+            {catalog && !catalog.nova_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Nova isn’t set up on this server yet. You can build and test this, but not activate it.</p> : null}
+            <Row label="What should Nova write?" hint="Later steps can use the result as {{nova.text}}."><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder="A short, friendly first email to this lead" className={area} /></Row>
+          </>
+        ) : null}
+        {kind === "HTTP Request" ? (
+          <>
+            <div className="grid grid-cols-[100px_1fr] gap-2"><Row label="Method">{pick("method", ["POST", "GET", "PUT", "PATCH", "DELETE"])}</Row><Row label="Address">{text("url", "https://…")}</Row></div>
+            <Row label="Headers (JSON)" hint="Anyone who can edit automations can read these."><textarea value={config.headers ?? ""} onChange={(e) => set("headers", e.target.value)} rows={2} className={`${area} font-mono text-xs`} /></Row>
+            <Row label="Body (JSON)" hint={hint}><textarea value={config.body ?? ""} onChange={(e) => set("body", e.target.value)} rows={5} placeholder={'{"email": "{{lead.email}}"}'} className={`${area} font-mono text-xs`} /></Row>
+          </>
+        ) : null}
       </div>
-      <footer className="flex items-center justify-between gap-2 border-t border-border p-4"><span className={cn("text-xs", requiredReady ? "text-success" : "text-warning")}>{requiredReady ? "Ready to save" : "Complete required fields"}</span><div className="flex gap-2"><button onClick={onClose} className="h-9 rounded-lg border border-border px-3 text-xs text-muted-foreground">Cancel</button><button disabled={!requiredReady || !title.trim()} onClick={() => onSave({ ...node, title: title.trim(), configured: true, config })} className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40">Save node</button></div></footer>
+      <footer className="flex items-center justify-between gap-2 border-t border-border p-3">
+        <span className={cn("text-xs", ready ? "text-muted-foreground" : "text-warning")}>{ready ? "" : "Something is still missing"}</span>
+        <button type="button" disabled={!title.trim()} onClick={() => onSave({ ...node, title: title.trim(), configured: ready, config })} className="orion-add-widget h-9 rounded-lg px-4 text-xs font-semibold disabled:opacity-50">Save step</button>
+      </footer>
     </aside>
   );
 }

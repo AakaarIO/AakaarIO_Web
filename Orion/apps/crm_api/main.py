@@ -13,12 +13,14 @@ from apps.crm_api.routers import (
     analytics,
     auth,
     automation_store,
+    automations,
     calendar,
     companies,
     contacts,
     deals,
     github,
     leads,
+    nova,
     performance,
     pipeline_stages,
     sessions,
@@ -27,6 +29,7 @@ from apps.crm_api.routers import (
     teams,
     vault,
 )
+from apps.crm_api.services.automation import automation_ticker
 from shared.api import create_app
 
 app: FastAPI = create_app(
@@ -42,6 +45,7 @@ app: FastAPI = create_app(
         pipeline_stages.router,
         analytics.router,
         automation_store.router,
+        automations.router,
         calendar.router,
         teams.router,
         syncup.router,
@@ -50,7 +54,9 @@ app: FastAPI = create_app(
         performance.router,
         vault.router,
         github.router,
+        nova.router,
     ],
+    background=[automation_ticker],
     service="crm-api",
     port=8000,
 )

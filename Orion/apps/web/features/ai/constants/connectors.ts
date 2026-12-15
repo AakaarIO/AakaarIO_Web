@@ -156,28 +156,3 @@ export const aiConnectors: AIConnector[] = [
     gradient: "bg-purple-500",
   },
 ];
-
-export const connectorInsights = [
-  "Slack mentions, Jira blockers, and GitHub PRs are linked into one daily priority brief.",
-  "Google Calendar can reserve focus time automatically when urgent Jira tickets are detected.",
-  "GitHub commits can be matched to Jira issues and summarized into release notes.",
-  "Meeting notes can become tasks, follow-up emails, and CRM activity logs in one flow.",
-];
-
-export const connectorPlaybooks = [
-  {
-    title: "Daily command briefing",
-    description: "Summarize Slack, Jira, GitHub, Calendar, and Email into one morning plan.",
-    connectors: ["Slack", "Jira", "GitHub", "Calendar", "Gmail"],
-  },
-  {
-    title: "Meeting to execution",
-    description: "Turn Meet transcripts into Jira tickets, Slack follow-ups, and calendar reminders.",
-    connectors: ["Google Meet", "Jira", "Slack", "Calendar"],
-  },
-  {
-    title: "Release readiness",
-    description: "Combine GitHub PRs, Linear/Jira scope, and docs into a launch checklist.",
-    connectors: ["GitHub", "Jira", "Linear", "Notion"],
-  },
-];

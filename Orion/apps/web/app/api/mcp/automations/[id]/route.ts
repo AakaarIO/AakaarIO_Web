@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { executeAutomation, getAutomation } from "@/features/automations/server/automation-store";
+import { getAutomation, runForMcp } from "@/features/automations/server/automation-store";
 import { withStore } from "@/features/automations/server/store-context";
 
 type Context = { params: Promise<{ id: string }> };
@@ -42,10 +42,9 @@ async function handle(request: Request, context: Context) {
     if (body.params?.name !== tool.name) return rpc(body.id, undefined, { code: -32602, message: `Unknown tool: ${body.params?.name ?? "missing"}` });
     if (automation.status !== "Active") return rpc(body.id, undefined, { code: -32002, message: "Activate this workflow before calling its MCP tool" });
     const record = Object.fromEntries(Object.entries(body.params.arguments ?? {}).map(([key, value]) => [key, typeof value === "object" ? JSON.stringify(value) : String(value)]));
-    const execution = await executeAutomation(id, "live", record);
-    if (!execution || !("run" in execution) || !execution.run) return rpc(body.id, undefined, { code: -32003, message: "Workflow execution failed validation" });
-    const run = execution.run;
-    return rpc(body.id, { content: [{ type: "text", text: JSON.stringify({ runId: run.id, status: run.status, steps: run.steps.length }) }], isError: run.status === "Failed" });
+    const run = await runForMcp(id, record);
+    if (!run) return rpc(body.id, undefined, { code: -32003, message: "The workflow couldn't be started" });
+    return rpc(body.id, { content: [{ type: "text", text: JSON.stringify({ runId: run.id, status: run.status, steps: run.steps.map((step) => step.message) }) }], isError: run.status === "Failed" });
   }
   return rpc(body.id, undefined, { code: -32601, message: `Method not found: ${body.method}` });
 }

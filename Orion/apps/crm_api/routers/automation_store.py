@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.automation import AutomationStore
+from apps.crm_api.services import automation, automation_steps
 from shared.auth_rbac.api_key_service import authenticate
 from shared.auth_rbac.dependencies import get_current_principal
 from shared.auth_rbac.rate_limit import shared_limiter
@@ -143,6 +144,20 @@ async def write_store(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail="Running workflows is part of ORION Pro (or the Automation add-on)",
         )
+    # Only what can really run may be switched on. One that was already on and
+    # hasn't changed is left alone.
+    before = await automation.store_of(session, ws)
+    running = {a["id"]: automation.graph_of(a) for a in automation.active(before.document if before else {})}
+    for a in active:
+        if running.get(a.get("id")) == automation.graph_of(a):
+            continue
+        found = automation_steps.problems(a.get("nodes") or [], a.get("edges") or [])
+        if found:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"{a.get('name') or 'This automation'} can't be activated yet. {found[0]['message']}",
+            )
+    waiting_for = automation.listening(payload.document)
     if payload.version == 0:
         created = (
             await session.execute(
@@ -150,6 +165,7 @@ async def write_store(
                 .values(
                     workspace_id=ws,
                     document=payload.document,
+                    listening=waiting_for,
                     version=1,
                     created_by=principal.user_id,
                 )
@@ -163,7 +179,11 @@ async def write_store(
         await session.execute(
             update(AutomationStore)
             .where(AutomationStore.workspace_id == ws, AutomationStore.version == payload.version)
-            .values(document=payload.document, version=AutomationStore.version + 1)
+            .values(
+                document=payload.document,
+                listening=waiting_for,
+                version=AutomationStore.version + 1,
+            )
             .returning(AutomationStore.version)
         )
     ).scalar_one_or_none()

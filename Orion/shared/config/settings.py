@@ -126,6 +126,25 @@ class Settings(BaseSettings):
     github_api_url: str = "https://api.github.com"
     github_web_url: str = "https://github.com"
 
+    # ── Nova, the AI assistant (docs/NOVA_SETUP.md) ──────────────────────
+    # A Google Gemini key. Unset -> Nova says it isn't set up.
+    gemini_api_key: SecretStr = SecretStr("")
+    # Other models for a kind of work, as JSON: {"analysis.answer": ["gemini-4-hydrogen"]}.
+    # The kinds are in apps/crm_api/services/nova_models.py.
+    nova_models: dict[str, list[str]] = {}
+    gemini_api_url: str = "https://generativelanguage.googleapis.com/v1beta"
+
+    # ── automations ──────────────────────────────────────────────────────
+    # Run schedules and waits inside the CRM API instead of Celery. For one local
+    # server only; deployed environments have the worker and beat.
+    automation_ticker: bool = False
+    # Mail for the "Send Email" step. Unset -> the step says email isn't set up.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str | None = None
+
     # ── monitoring (Phase 9) ─────────────────────────────────────────────
     # Unset -> a worker process does not start a standalone metrics HTTP
     # server (both API processes always expose `/metrics` regardless,

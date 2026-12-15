@@ -2,152 +2,42 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  ArrowUpRight,
-  CalendarDays,
-  Circle,
-  Database,
-  FileText,
-  Github,
-  Layers,
-  Mail,
-  MessageSquare,
-  Send,
-  Sparkles,
-  SquareKanban,
-  Users,
-  Video,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, Send, Sparkles, X } from "lucide-react";
 
+import { useCan } from "@/features/access/api";
+import { useNova } from "@/features/nova/api";
+import { SourceGraph } from "@/features/nova/components/source-graph";
+import { novaSources, playbooks } from "@/features/nova/sources";
 import { cn } from "@/shared/lib/utils";
-import {
-  aiConnectors,
-  connectorPlaybooks,
-  type AIConnector,
-  type ConnectorCategory,
-} from "@/features/ai";
-import { ConnectorBoard } from "@/features/ai/components/connector-board";
 
-const connectorIconMap: Record<string, LucideIcon> = {
-  slack: MessageSquare,
-  jira: SquareKanban,
-  github: Github,
-  "google-calendar": CalendarDays,
-  "google-meet": Video,
-  gmail: Mail,
-  notion: FileText,
-  salesforce: Database,
-  hubspot: Users,
-  "google-drive": Layers,
-  linear: Circle,
-  "microsoft-teams": MessageSquare,
-};
-
-const categoryIconMap: Record<ConnectorCategory, LucideIcon> = {
-  communication: MessageSquare,
-  "project-management": SquareKanban,
-  code: Github,
-  calendar: CalendarDays,
-  documents: FileText,
-  crm: Database,
-  storage: Layers,
-};
-
-function iconFor(connector: AIConnector) {
-  return connectorIconMap[connector.id] ?? categoryIconMap[connector.category];
-}
-
-/**
- * What the user is looking at right now, so the assistant can offer prompts
- * about this page instead of the same four generic ones everywhere.
- */
+/** Questions about the page someone is on. Nova can answer each from ORION's data. */
 const pageContext: Record<string, { label: string; prompts: string[] }> = {
-  "/dashboard": {
-    label: "Dashboard",
-    prompts: [
-      "Summarise what changed across my workspace today",
-      "Which deals need attention this week?",
-    ],
-  },
-  "/leads": {
-    label: "Leads",
-    prompts: [
-      "Which leads should I prioritise today?",
-      "Draft a first-touch email for my newest lead",
-    ],
-  },
-  "/deals": {
-    label: "Deals",
-    prompts: [
-      "Which deals are at risk of slipping?",
-      "Summarise my pipeline by stage",
-    ],
-  },
-  "/contacts": {
-    label: "Contacts",
-    prompts: [
-      "Who have I not contacted in 30 days?",
-      "Draft a check-in note for my top account",
-    ],
-  },
-  "/tasks": {
-    label: "Tasks",
-    prompts: [
-      "What is blocked and who owns it?",
-      "Turn my overdue tasks into a plan for today",
-    ],
-  },
-  "/calendar": {
-    label: "Calendar",
-    prompts: [
-      "Where is my focus time this week?",
-      "Prepare me for my next meeting",
-    ],
-  },
-  "/reports": {
-    label: "Reports",
-    prompts: [
-      "What stands out in this month's numbers?",
-      "Draft a summary of this report for the team",
-    ],
-  },
-  "/analytics": {
-    label: "Analytics",
-    prompts: [
-      "Explain the biggest change in conversion",
-      "Which channel is trending down?",
-    ],
-  },
+  "/leads": { label: "Leads", prompts: ["Which leads should I call first?", "How many new leads are there, and from where?"] },
+  "/deals": { label: "Deals", prompts: ["Which open deals have gone quiet?", "Summarise the pipeline by stage"] },
+  "/contacts": { label: "Contacts", prompts: ["Which contacts have no company?", "Find contacts by company"] },
+  "/tasks": { label: "Tasks", prompts: ["What is late, and who has it?", "What is due this week?"] },
+  "/calendar": { label: "Calendar", prompts: ["What meetings are there this week?", "What is on tomorrow?"] },
+  "/sessions": { label: "Sessions", prompts: ["Which sessions are at risk?", "What is late in the running sessions?"] },
+  "/team": { label: "Team", prompts: ["Who has the most open work?", "Who has room for more work?"] },
 };
-
-const fallbackContext = {
-  label: "Workspace",
-  prompts: [
-    "Brief me across Slack, Jira, GitHub, and Calendar",
-    "Find blockers and create follow-up actions",
-  ],
-};
+const fallback = { label: "your workspace", prompts: ["What needs my attention today?", "What is late, and who has it?"] };
 
 export function AssistantOrb() {
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
+  const can = useCan();
+  const { data: nova } = useNova();
+  const sources = nova ? novaSources(nova, can) : [];
+  const connected = sources.filter((s) => s.state === "connected").length;
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const context = useMemo(() => {
-    const key = Object.keys(pageContext).find(
-      (route) => pathname === route || pathname.startsWith(`${route}/`),
-    );
-    return key ? pageContext[key] : fallbackContext;
+    const key = Object.keys(pageContext).find((route) => pathname === route || pathname.startsWith(`${route}/`));
+    return key ? pageContext[key] : fallback;
   }, [pathname]);
-
-  const liveCount = aiConnectors.filter(
-    (connector) => connector.status === "connected",
-  ).length;
 
   // Cmd/Ctrl+J toggles the assistant. The command palette already owns K.
   useEffect(() => {
@@ -177,13 +67,15 @@ export function AssistantOrb() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  function ask(prompt: string) {
-    const value = prompt.trim();
-    if (!value) return;
+  function go(prompt?: string) {
     setInput("");
     setOpen(false);
-    router.push(`/ai?prompt=${encodeURIComponent(value)}`);
+    router.push(prompt ? `/ai?prompt=${encodeURIComponent(prompt)}` : "/ai");
   }
+
+  // Nova is already there: its own page, and the automation builder (whose
+  // corner this button would cover).
+  if (pathname === "/ai" || /^\/automations\/(?!templates$)[^/]+$/.test(pathname)) return null;
 
   return (
     <>
@@ -192,100 +84,35 @@ export function AssistantOrb() {
           ref={panelRef}
           role="dialog"
           aria-label="Nova assistant"
-          className="neon-panel fixed bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 max-h-[calc(100dvh-8rem-var(--keyboard-inset))] overflow-y-auto z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating"
+          className="orion-solid fixed bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 max-h-[calc(100dvh-8rem-var(--keyboard-inset))] overflow-y-auto z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating"
         >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <Sparkles className="h-4 w-4 text-primary" />
-                Nova
-              </p>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                {liveCount} sources live · viewing {context.label}
-              </p>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />Nova</p>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{!nova ? "Connecting…" : !nova.ready ? "Not set up on this server yet" : `${connected} connected · looking at ${context.label}`}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Close assistant"
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"><X className="h-4 w-4" /></button>
           </header>
 
-          <ConnectorBoard
-            compact
-            connectors={aiConnectors}
-            iconFor={iconFor}
-            flowCount={connectorPlaybooks.length}
-            onSelect={(connector) => {
-              // Close before navigating; the panel is an overlay, not a place
-              // you should arrive on the next page still holding.
-              setOpen(false);
-              router.push(`/ai?connector=${encodeURIComponent(connector.id)}`);
-            }}
-            onAsk={() =>
-              ask(
-                liveCount
-                  ? `Brief me across ${aiConnectors
-                      .filter((connector) => connector.status === "connected")
-                      .map((connector) => connector.name)
-                      .join(", ")}. What changed and what should I do next?`
-                  : "Brief me on my workspace. What changed and what should I do next?",
-              )
-            }
-          />
+          {nova ? (
+            <SourceGraph compact sources={sources} selected="" busy={false}
+              stats={[{ value: connected, label: "Connected" }, { value: nova.repositories.length, label: nova.repositories.length === 1 ? "Repository" : "Repositories" }, { value: nova.limit === null ? nova.used : Math.max(0, nova.limit - nova.used).toLocaleString("en-IN"), label: nova.limit === null ? "Asked" : "Left" }]}
+              onAsk={() => go(playbooks[0].ask)}
+              onSelect={(id) => { const s = sources.find((x) => x.id === id); go(s?.ask); }} />
+          ) : null}
 
           <div className="flex flex-col gap-1.5">
             {context.prompts.map((prompt) => (
-              <button
-                key={prompt}
-                type="button"
-                onClick={() => ask(prompt)}
-                className="flex items-center gap-2 rounded-xl border border-border/70 bg-foreground/[0.03] px-3 py-2 text-left text-xs text-muted-foreground transition hover:border-primary/30 hover:text-foreground"
-              >
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <span className="truncate">{prompt}</span>
-              </button>
+              <button key={prompt} type="button" onClick={() => go(prompt)} className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2 text-left text-sm text-foreground/90 transition hover:border-primary/40"><Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />{prompt}</button>
             ))}
           </div>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              ask(input);
-            }}
-            className="orion-glass-control flex items-center gap-2 rounded-xl px-3 py-2 transition"
-          >
-            <input
-              ref={inputRef}
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder={`Ask about ${context.label.toLowerCase()}...`}
-              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
-            />
-            <button
-              type="submit"
-              aria-label="Send to Nova"
-              disabled={!input.trim()}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
+          <form onSubmit={(event) => { event.preventDefault(); if (input.trim()) go(input.trim()); }} className="orion-glass-control flex items-center gap-2 rounded-xl px-3 py-2 transition">
+            <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} aria-label="Ask Nova" placeholder={`Ask about ${context.label.toLowerCase()}`} className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
+            <button type="submit" aria-label="Send to Nova" disabled={!input.trim()} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5" /></button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              router.push("/ai");
-            }}
-            className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-primary transition hover:text-primary/80"
-          >
-            Open full assistant
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
+          <button type="button" onClick={() => go()} className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-primary transition hover:text-primary/80">Open full assistant<ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </div>
       ) : null}
 
@@ -302,11 +129,6 @@ export function AssistantOrb() {
       >
         <span className="absolute inset-0 rounded-full bg-primary/15 blur-md" />
         <Sparkles className="relative h-6 w-6 text-primary" />
-        {liveCount > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
-            {liveCount}
-          </span>
-        ) : null}
       </button>
     </>
   );

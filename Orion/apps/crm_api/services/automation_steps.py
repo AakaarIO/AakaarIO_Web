@@ -1,0 +1,510 @@
+"""The steps an automation can really do, and the ones it can't yet.
+
+Each step renders its settings with the run's data ("{{lead.first_name}}"), then
+either does the thing (live) or says what it would do (test). A step that only
+touches ORION's database commits together with the run's progress, so it can't
+happen twice. One that reaches outside (`external`) is marked as started first:
+if the process dies midway ORION stops rather than send it again.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import smtplib
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.models.company import Company
+from apps.crm_api.models.contact import Contact
+from apps.crm_api.models.deal import Deal
+from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.pipeline_stage import PipelineStage
+from apps.crm_api.models.task import Task
+from apps.crm_api.services.work import IST, today
+from shared.config.settings import get_settings
+from shared.db.models.user import User
+from shared.integrations import gemini
+from shared.net.egress import EgressError, guarded_request
+
+TRIGGERS = {
+    "Lead Created": "lead", "Lead Updated": "lead", "Lead Status Changed": "lead",
+    "Deal Created": "deal", "Deal Stage Changed": "deal", "Deal Won": "deal", "Deal Lost": "deal",
+    "Contact Created": "contact", "Contact Updated": "contact",
+    "Task Created": "task", "Task Completed": "task",
+    "Scheduled Trigger": "", "MCP Server Trigger": "",
+}  # fmt: skip
+LOGIC = {"Condition", "Filter", "Wait / Delay", "Stop Workflow"}
+SCHEDULES = (
+    "Every hour", "Every 4 hours", "Every day at 9:00 AM", "Every Monday at 9:00 AM",
+    "First day of every month at 9:00 AM",
+)  # fmt: skip
+RECORDS: dict[str, Any] = {"lead": Lead, "deal": Deal, "contact": Contact, "task": Task}
+PLACES = {"lead": "/leads", "deal": "/deals", "contact": "/contacts", "task": "/tasks"}
+_VAR = re.compile(r"\{\{\s*([\w. ]+?)\s*\}\}")
+
+
+class StepError(Exception):
+    """Said to the person in the run's results. `retry`: trying later may work."""
+
+    def __init__(self, message: str, *, retry: bool = False) -> None:
+        super().__init__(message)
+        self.retry = retry
+
+
+@dataclass
+class Done:
+    said: str
+    href: str | None = None
+    output: str | None = None
+    data: dict[str, Any] | None = None
+
+
+# ── data ──────────────────────────────────────────────────────────────────
+def key_of(field: str) -> str:
+    """"Lead Score" and "lead.score" are the same field."""
+    k = re.sub(r"[\s_]+", "_", field.strip().lower())
+    head, _, rest = k.partition("_")
+    return f"{head}.{rest}" if "." not in k and rest and head in {*RECORDS, "owner", "nova"} else k
+
+
+def render(text: str | None, data: dict[str, Any]) -> str:
+    def fill(m: re.Match[str]) -> str:
+        value = data.get(key_of(m[1]))
+        return "" if value is None else str(value)
+
+    return _VAR.sub(fill, text or "").strip()
+
+
+async def load(
+    db: AsyncSession, workspace_id: uuid.UUID, kind: str, record_id: uuid.UUID
+) -> tuple[str, dict[str, Any]] | None:
+    """The record as it is now: (its name, the values steps can use)."""
+    model = RECORDS[kind]
+    r = (
+        await db.execute(select(model).where(model.id == record_id, model.workspace_id == workspace_id))
+    ).scalar_one_or_none()
+    if r is None:
+        return None
+
+    async def named(m: Any, ident: uuid.UUID | None) -> Any:
+        return await db.get(m, ident) if ident else None
+
+    d: dict[str, Any] = {"today": today().isoformat()}
+    owner: User | None = None
+    if kind in ("lead", "contact"):
+        name = f"{r.first_name} {r.last_name}".strip()
+        d |= {f"{kind}.first_name": r.first_name, f"{kind}.last_name": r.last_name,
+              f"{kind}.name": name, f"{kind}.email": r.email, f"{kind}.phone": r.phone}  # fmt: skip
+        if kind == "lead":
+            owner = await named(User, r.owner_id)
+            d |= {"lead.company": r.company_name, "lead.source": r.source, "lead.score": r.score,
+                  "lead.status": r.status.value}  # fmt: skip
+        else:
+            company = await named(Company, r.company_id)
+            d |= {"contact.title": r.title, "contact.company": company.name if company else None}
+    elif kind == "deal":
+        name = r.name
+        stage, company, contact = (
+            await named(PipelineStage, r.stage_id), await named(Company, r.company_id), await named(Contact, r.contact_id)
+        )  # fmt: skip
+        d |= {"deal.name": r.name, "deal.amount": float(r.amount), "deal.status": r.status.value,
+              "deal.stage": stage.name if stage else None, "deal.company": company.name if company else None,
+              "deal.contact": f"{contact.first_name} {contact.last_name}".strip() if contact else None,
+              "deal.email": contact.email if contact else None}  # fmt: skip
+        owner = await named(User, r.created_by)
+    else:
+        name = r.title
+        owner = await named(User, r.assigned_to)
+        d |= {"task.title": r.title, "task.priority": r.priority, "task.stage": r.stage,
+              "task.kind": r.kind, "task.due": r.due_date.isoformat() if r.due_date else None}  # fmt: skip
+    if owner:
+        d |= {"owner.name": owner.full_name or owner.email, "owner.email": owner.email, "owner.id": str(owner.id)}
+    return name[:300], d
+
+
+def matches(rules: list[dict[str, Any]], data: dict[str, Any]) -> tuple[bool, str]:
+    """Do the conditions hold? Also says what was compared."""
+    result, said = True, []
+    for i, rule in enumerate(rules):
+        actual, want = data.get(key_of(str(rule.get("field", "")))), render(str(rule.get("value", "")), data)
+        a, w, op = str("" if actual is None else actual).strip().lower(), want.lower(), rule.get("operator")
+        if op in ("greater_than", "less_than"):
+            try:
+                x, y = float(a), float(w)
+                hit = x > y if op == "greater_than" else x < y
+            except ValueError:
+                hit = False
+        else:
+            hit = {"equals": a == w, "not_equals": a != w, "contains": w in a}.get(str(op), False)
+        result = hit if i == 0 else (result or hit) if rule.get("join") == "OR" else (result and hit)
+        said.append(f"{rule.get('field')} is {actual if actual not in (None, '') else 'empty'}")
+    return result, ", ".join(said) or "No conditions"
+
+
+async def person(db: AsyncSession, ws: uuid.UUID, who: str, data: dict[str, Any]) -> User | None:
+    """A teammate by name or email; "Record owner" is whoever owns the record."""
+    who = render(who, data).strip()
+    if not who or who.lower() == "unassigned":
+        return None
+    if who.lower() in ("record owner", "lead owner", "deal owner", "owner"):
+        if not data.get("owner.id"):
+            return None
+        found = await db.get(User, uuid.UUID(data["owner.id"]))
+        return found if found and found.is_active and found.workspace_id == ws else None
+    rows = list(
+        (
+            await db.execute(
+                select(User).where(
+                    User.workspace_id == ws, User.is_active.is_(True),
+                    (func.lower(User.full_name) == who.lower()) | (func.lower(User.email) == who.lower()),
+                )
+            )
+        ).scalars()
+    )  # fmt: skip
+    if len(rows) != 1:
+        raise StepError(f"{'Nobody' if not rows else 'More than one person'} here is called {who}")
+    return rows[0]
+
+
+# ── actions ───────────────────────────────────────────────────────────────
+@dataclass
+class Ctx:
+    db: AsyncSession
+    workspace_id: uuid.UUID
+    data: dict[str, Any]
+    record_type: str | None
+    record_id: uuid.UUID | None
+    live: bool
+
+    def text(self, value: Any) -> str:
+        return render(str(value or ""), self.data)
+
+
+async def _record(c: Ctx, kind: str) -> Any:
+    if c.record_type != kind or c.record_id is None:
+        raise StepError(f"This step needs a {kind}, but this automation started from {c.record_type or 'a schedule'}")
+    r = await c.db.get(RECORDS[kind], c.record_id)
+    if r is None or r.workspace_id != c.workspace_id:
+        raise StepError(f"That {kind} was deleted")
+    return r
+
+
+async def create_task(c: Ctx, cfg: dict[str, Any]) -> Done:
+    title = c.text(cfg.get("taskTitle"))[:200]
+    if not title:
+        raise StepError("The task has no title")
+    who = await person(c.db, c.workspace_id, str(cfg.get("assignee") or ""), c.data)
+    days = cfg.get("dueInDays")
+    due = today() + timedelta(days=max(0, min(int(days), 365))) if days not in (None, "") else None
+    to = f" for {who.full_name or who.email}" if who else ", not given to anyone"
+    when = f", due {due:%d %b}" if due else ""
+    if not c.live:
+        return Done(f"Would create “{title}”{to}{when}")
+    priority = str(cfg.get("priority") or "medium").lower()
+    task = Task(
+        workspace_id=c.workspace_id, title=title, description=c.text(cfg.get("message")) or None,
+        assigned_to=who.id if who else None, due_date=due,
+        priority=priority if priority in ("low", "medium", "high") else "medium",
+        lead_id=c.record_id if c.record_type == "lead" else None,
+        deal_id=c.record_id if c.record_type == "deal" else None,
+    )  # fmt: skip
+    c.db.add(task)
+    await c.db.flush()
+    return Done(f"Created “{title}”{to}{when}", "/tasks")
+
+
+async def assign_lead(c: Ctx, cfg: dict[str, Any]) -> Done:
+    who = await person(c.db, c.workspace_id, str(cfg.get("assignee") or ""), c.data)
+    if who is None:
+        raise StepError("Choose who to give the lead to")
+    lead, name = await _record(c, "lead"), who.full_name or who.email
+    if not c.live:
+        return Done(f"Would give the lead to {name}")
+    lead.owner_id = who.id
+    return Done(f"Gave the lead to {name}", "/leads", data={"owner.name": name, "owner.email": who.email, "owner.id": str(who.id)})
+
+
+async def update_lead(c: Ctx, cfg: dict[str, Any]) -> Done:
+    want = str(cfg.get("status") or "").upper()
+    if want not in ("NEW", "CONTACTED", "QUALIFIED", "DISQUALIFIED"):  # converting needs its own form
+        raise StepError("Choose the new status: New, Contacted, Qualified or Disqualified")
+    lead = await _record(c, "lead")
+    if not c.live:
+        return Done(f"Would change the lead’s status to {want.title()}")
+    lead.status = LeadStatus(want)
+    return Done(f"Changed the lead’s status to {want.title()}", "/leads", data={"lead.status": want})
+
+
+async def change_stage(c: Ctx, cfg: dict[str, Any]) -> Done:
+    from apps.crm_api.services.deal import DealService
+
+    name = c.text(cfg.get("stage"))
+    stage = (
+        await c.db.execute(
+            select(PipelineStage).where(
+                PipelineStage.workspace_id == c.workspace_id, func.lower(PipelineStage.name) == name.lower()
+            )
+        )
+    ).scalar_one_or_none()
+    if stage is None:
+        raise StepError(f"There is no deal stage called {name or '(empty)'}")
+    if stage.is_lost:
+        raise StepError("Moving a deal to lost needs a reason, so a person has to do it")
+    deal = await _record(c, "deal")
+    if not c.live:
+        return Done(f"Would move the deal to {stage.name}")
+    await DealService(c.db, c.workspace_id).transition_stage(
+        deal.id, stage_id=stage.id, lost_reason=None, actor_id=None
+    )
+    return Done(f"Moved the deal to {stage.name}", "/deals", data={"deal.stage": stage.name})
+
+
+async def calendar_event(c: Ctx, cfg: dict[str, Any]) -> Done:
+    title = c.text(cfg.get("subject"))[:200] or "Follow-up"
+    days, hour = int(cfg.get("dueInDays") or 1), int(cfg.get("hour") or 10)
+    day = datetime.now(IST).date() + timedelta(days=max(0, min(days, 365)))
+    start = datetime(day.year, day.month, day.day, max(0, min(hour, 23)), tzinfo=IST).astimezone(UTC)
+    when = f"{start.astimezone(IST):%d %b at %H:%M}"
+    if not c.live:
+        return Done(f"Would add “{title}” to the calendar on {when}")
+    c.db.add(
+        CalendarEvent(workspace_id=c.workspace_id, title=title, start_at=start,
+                      end_at=start + timedelta(minutes=30), notes=c.text(cfg.get("message")) or None)
+    )  # fmt: skip
+    return Done(f"Added “{title}” to the calendar on {when}", "/calendar")
+
+
+def email_ready() -> bool:
+    s = get_settings()
+    return bool(s.smtp_host and s.smtp_from)
+
+
+def _smtp(to: str, subject: str, body: str) -> None:  # replaced in tests
+    s = get_settings()
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = s.smtp_from, to, subject
+    m.set_content(body)
+    with smtplib.SMTP(str(s.smtp_host), s.smtp_port, timeout=20) as server:
+        if s.smtp_port != 25:
+            server.starttls()
+        if s.smtp_user:
+            server.login(s.smtp_user, s.smtp_password.get_secret_value())
+        server.send_message(m)
+
+
+async def send_email(c: Ctx, cfg: dict[str, Any]) -> Done:
+    to, subject = c.text(cfg.get("to")), " ".join(c.text(cfg.get("subject")).split())[:200]
+    body = c.text(cfg.get("message"))
+    if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", to):
+        raise StepError(f"{'There is no email address' if not to else to + ' isn’t an email address'} to send to")
+    if not c.live:
+        return Done(f"Would email {to}: “{subject}”", output=body[:2000])
+    if not email_ready():
+        raise StepError("Email isn't set up on this server yet, so nothing was sent")
+    try:
+        await asyncio.to_thread(_smtp, to, subject, body)
+    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPAuthenticationError, smtplib.SMTPSenderRefused) as exc:
+        raise StepError("The mail server refused this email") from exc
+    except (OSError, smtplib.SMTPException) as exc:
+        raise StepError("The mail server couldn't be reached", retry=True) from exc
+    return Done(f"Emailed {to}: “{subject}”", output=body[:2000])
+
+
+async def _post(method: str, url: str, headers: dict[str, str], body: bytes | None) -> tuple[int, str]:
+    def go() -> tuple[int, str]:
+        status, _, raw = guarded_request(
+            method, url, headers=headers, content=body, timeout=15.0, max_bytes=200_000, follow_redirects=False
+        )
+        return status, raw.decode("utf-8", "replace")
+
+    try:
+        return await asyncio.to_thread(go)
+    except EgressError as exc:
+        raise StepError("That address couldn't be reached, or isn't a public one", retry=True) from exc
+
+
+def _body(template: str, data: dict[str, Any]) -> str:
+    """Fill a JSON body so a quote or line break in a name can't break or extend it."""
+    try:
+        parsed = json.loads(template)
+    except ValueError:
+        return render(template, data)
+
+    def walk(x: Any) -> Any:
+        if isinstance(x, str):
+            return render(x, data)
+        if isinstance(x, dict):
+            return {k: walk(v) for k, v in x.items()}
+        return [walk(v) for v in x] if isinstance(x, list) else x
+
+    return json.dumps(walk(parsed), ensure_ascii=False)
+
+
+async def http_request(c: Ctx, cfg: dict[str, Any]) -> Done:
+    method, url = str(cfg.get("method") or "POST").upper(), c.text(cfg.get("url"))
+    if method not in ("GET", "POST", "PUT", "PATCH", "DELETE") or not url.startswith("https://"):
+        raise StepError("Use an address that starts with https://")
+    host = url.split("/")[2]
+    try:
+        headers = {str(k): str(v) for k, v in json.loads(cfg.get("headers") or "{}").items()}
+    except (ValueError, AttributeError) as exc:
+        raise StepError("The headers aren't valid JSON") from exc
+    body = _body(str(cfg.get("body") or ""), c.data) if method != "GET" else ""
+    if not c.live:
+        return Done(f"Would send {method} to {host}", output=body[:2000] or None)
+    status, text = await _post(method, url, {"Content-Type": "application/json", **headers}, body.encode() or None)
+    if status >= 400:
+        raise StepError(f"{host} answered {status}", retry=status >= 500 or status == 429)
+    return Done(f"{host} answered {status}", output=text[:2000], data={"response.text": text[:4000]})
+
+
+async def slack(c: Ctx, cfg: dict[str, Any]) -> Done:
+    url, message = str(cfg.get("url") or "").strip(), c.text(cfg.get("message"))
+    if not url.startswith("https://hooks.slack.com/"):
+        raise StepError("Add the Slack channel's incoming webhook address (https://hooks.slack.com/…)")
+    if not message:
+        raise StepError("The message is empty")
+    if not c.live:
+        return Done("Would post to Slack", output=message[:2000])
+    status, _ = await _post("POST", url, {"Content-Type": "application/json"}, json.dumps({"text": message}).encode())
+    if status >= 400:
+        raise StepError(f"Slack answered {status}", retry=status >= 500 or status == 429)
+    return Done("Posted to Slack", output=message[:2000])
+
+
+async def nova_writes(c: Ctx, cfg: dict[str, Any]) -> Done:
+    ask = c.text(cfg.get("message"))
+    if not ask:
+        raise StepError("Tell Nova what to write")
+    if not gemini.configured():
+        raise StepError("Nova isn't set up on this server yet")
+    if not c.live:
+        return Done("Would ask Nova to write it. Use it in later steps as {{nova.text}}", output=ask[:2000])
+    facts = "\n".join(f"{k}: {v}" for k, v in c.data.items() if v not in (None, "") and not k.endswith(".id"))
+    from apps.crm_api.services import nova  # it builds on this module
+
+    try:
+        text = await nova.writes(c.workspace_id, ask, facts)
+    except gemini.ModelError as exc:
+        raise StepError(str(exc), retry="used up" not in str(exc)) from exc
+    if not text:
+        raise StepError("Nova didn't write anything", retry=True)
+    return Done("Nova wrote the text", output=text[:4000], data={"nova.text": text[:4000]})
+
+
+Act = Callable[[Ctx, dict[str, Any]], Awaitable[Done]]
+
+
+@dataclass(frozen=True)
+class Action:
+    run: Act
+    needs: tuple[str, ...]  # settings it can't work without
+    record: str = ""  # works only on this kind of record
+    external: bool = False
+
+
+ACTIONS: dict[str, Action] = {
+    "Create Task": Action(create_task, ("taskTitle",)),
+    "Assign Lead": Action(assign_lead, ("assignee",), "lead"),
+    "Update Lead": Action(update_lead, ("status",), "lead"),
+    "Change Deal Stage": Action(change_stage, ("stage",), "deal"),
+    "Create Calendar Event": Action(calendar_event, ("subject",)),
+    "Send Email": Action(send_email, ("to", "subject", "message"), external=True),
+    "Send Slack Notification": Action(slack, ("url", "message"), external=True),
+    "HTTP Request": Action(http_request, ("url",), external=True),
+    "AI / Nova Action": Action(nova_writes, ("message",), external=True),
+}
+
+
+# ── checking a workflow ───────────────────────────────────────────────────
+def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Why this workflow can't run, if it can't. Each names its step."""
+    out: list[dict[str, str]] = []
+
+    def bad(node: dict[str, Any] | None, message: str) -> None:
+        out.append({"node": str(node["id"]) if node else "", "message": message})
+
+    ids = {n["id"]: n for n in nodes}
+    triggers = [n for n in nodes if n.get("category") == "trigger"]
+    if len(triggers) != 1:
+        bad(None, "Add one trigger" if not triggers else "Use only one trigger")
+        return out
+    start, outgoing = triggers[0], {i: [e for e in edges if e["source"] == i and e["target"] in ids] for i in ids}
+    record = TRIGGERS.get(start["type"])
+    if record is None:
+        bad(start, f"“{start['type']}” isn't available yet")
+    if start["type"] == "Scheduled Trigger" and (start.get("config") or {}).get("schedule") not in SCHEDULES:
+        bad(start, "Choose when it runs")
+    if len(nodes) == 1:
+        bad(start, "Add a step after the trigger")
+    reached, todo = set(), [start["id"]]
+    while todo:
+        i = todo.pop()
+        if i not in reached:
+            reached.add(i)
+            todo += [e["target"] for e in outgoing[i]]
+    path: set[str] = set()
+    clear: set[str] = set()
+
+    def loops(i: str) -> bool:
+        if i in path:
+            return True
+        if i in clear:
+            return False
+        path.add(i)
+        found = any(loops(e["target"]) for e in outgoing[i])
+        path.discard(i)
+        clear.add(i)
+        return found
+
+    if loops(start["id"]):
+        bad(None, "The steps go round in a circle")
+    for n in nodes:
+        kind, cfg, title = n["type"], n.get("config") or {}, n.get("title") or n["type"]
+        if n is start:
+            continue
+        if n["id"] not in reached:
+            bad(n, f"“{title}” isn't connected")
+        if kind in ("Condition", "Filter"):
+            rules = cfg.get("conditions") or []
+            if not rules or any(not str(r.get("field") or "").strip() for r in rules):
+                bad(n, f"“{title}” needs a condition")
+            labels = {e.get("label") for e in outgoing[n["id"]]}
+            if kind == "Condition" and "TRUE" not in labels and "FALSE" not in labels:
+                bad(n, f"“{title}” needs a Yes or No path")
+        elif kind == "Wait / Delay":
+            if not cfg.get("delayValue") or cfg.get("delayUnit") not in ("minutes", "hours", "days"):
+                bad(n, f"“{title}” needs a length of time")
+        elif kind in LOGIC:
+            pass
+        elif action := ACTIONS.get(kind):
+            missing = [x for x in action.needs if not str(cfg.get(x) or "").strip()]
+            if missing:
+                bad(n, f"“{title}” isn't filled in")
+            if action.record and record is not None and action.record != record:
+                bad(n, f"“{title}” works on a {action.record}, but this starts from {record or 'a schedule'}")
+            if kind == "Send Email" and not email_ready():
+                bad(n, "Email isn't set up on this server yet")
+            if kind == "AI / Nova Action" and not gemini.configured():
+                bad(n, "Nova isn't set up on this server yet")
+        else:
+            bad(n, f"“{kind}” isn't available yet")
+        if kind != "Condition" and len(outgoing[n["id"]]) > 1:
+            bad(n, f"“{title}” can lead to one step only. Use a Condition to split")
+    return out
+
+
+__all__ = [
+    "ACTIONS", "LOGIC", "PLACES", "RECORDS", "SCHEDULES", "TRIGGERS", "Ctx", "Done", "StepError",
+    "email_ready", "key_of", "load", "matches", "problems", "render",
+]  # fmt: skip

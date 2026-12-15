@@ -491,4 +491,5 @@ async def test_only_people_who_can_edit_a_task_send_it(
     ).status_code == 200
     await _send(session)
     assert len(gh.issues) == 1
-    assert (await session.execute(select(Task.id))).scalar_one()
+    mine = select(Task.id).where(Task.workspace_id == co.workspace_id)
+    assert (await session.execute(mine)).scalar_one()

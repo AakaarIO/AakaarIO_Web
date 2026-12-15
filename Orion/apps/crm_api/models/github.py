@@ -46,6 +46,8 @@ class GithubConnection(WorkspaceEntity):
     )
     # The ones people may report to, the usual one first: [{id, board, board_title}]
     chosen: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    # Repository ids Nova may read. Empty until an Admin says so.
+    readable: Mapped[list[int]] = mapped_column(JSONB, nullable=False, server_default="[]")
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="connected")
 
 
