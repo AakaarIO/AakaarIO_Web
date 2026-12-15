@@ -148,6 +148,7 @@ async def seed(args: argparse.Namespace) -> int:
                         welcome_body(
                             name=user.full_name,
                             workspace=ws.name,
+                            workspace_id=str(ws.id),
                             role=levels.LEVEL_NAMES[user.level],
                             url=args.url,
                             email=m["email"],

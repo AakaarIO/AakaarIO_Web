@@ -29,7 +29,14 @@ def send_email(to: str, subject: str, body: str) -> None:
 
 
 def welcome_body(
-    *, name: str, workspace: str, role: str, url: str, email: str, password: str
+    *,
+    name: str,
+    workspace: str,
+    workspace_id: str,
+    role: str,
+    url: str,
+    email: str,
+    password: str,
 ) -> str:
     return f"""Hi {name},
 
@@ -38,6 +45,10 @@ You've been added to {workspace} on ORION as {role}.
 Sign in here: {url}
 Email: {email}
 Starting password: {password}
+Workspace ID: {workspace_id}
+
+Under "Workspace admin sign-in", enter your email and password. Add the
+Workspace ID if ORION asks for it (only needed if you belong to more than one).
 
 ORION will ask you to choose your own password the first time you sign in.
 If you weren't expecting this, reply to this email and ignore the link.
