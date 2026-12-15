@@ -34,6 +34,12 @@ def _fernet(secret: str) -> Fernet:
 def _key() -> str:
     secret = (os.getenv("TWOFA_SECRETS_KEY") or os.getenv("SECRET_KEY") or "").strip()
     if not secret or secret == "None":
+        # The app's own key: the one set for the server, or, when nothing is
+        # set (a local run, CI), the random key it made for this process.
+        from app.core.config import SECRET_KEY
+
+        secret = SECRET_KEY
+    if not secret or secret == "None":
         raise TotpSecretError("No encryption key: set TWOFA_SECRETS_KEY (or SECRET_KEY).")
     return secret
 
