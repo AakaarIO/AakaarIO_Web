@@ -36,6 +36,8 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY shared ./shared
 COPY apps/crm_api ./apps/crm_api
+# operator scripts (python -m scripts.seed_org ...); scripts/ is a package
+COPY scripts ./scripts
 # apps/crm_api/routers/analytics.py serves CRM metrics through the shared
 # semantic layer in apps/databelt_api, so the runtime needs that package too
 # (without it the image could not start).
