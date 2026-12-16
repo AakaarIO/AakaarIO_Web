@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { companyLogoStorageKey } from "@/shared/components/company-brand";
+import { crmApi } from "@/shared/lib/api-client";
 import {
   Activity,
   AlertTriangle,
@@ -153,18 +156,12 @@ export function CompanyWorkspace() {
   const k = o?.kpis;
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight text-foreground">
-            <Building2 className="h-5 w-5 text-primary" />
-            {o?.workspace.name ?? "Your company"}
-          </h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Plan, spending, people, work, connectors and documents, live.</p>
+      <header className="flex flex-wrap items-center gap-4">
+        <CompanyLogo name={o?.workspace.name ?? ""} logo={o?.workspace.logo ?? null} />
+        <div className="min-w-0">
+          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{o?.workspace.name ?? "Your company"}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">Plan, spending, people, work, connectors and documents.</p>
         </div>
-        <span className="flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground" aria-live="polite">
-          <span className={cn("h-2 w-2 rounded-full", overview.isError ? "bg-destructive" : "bg-success shadow-[0_0_8px_rgba(34,197,94,.6)] motion-safe:animate-pulse")} />
-          {overview.isError ? "Can't reach ORION" : overview.dataUpdatedAt ? `Live · updated ${ago(new Date(overview.dataUpdatedAt).toISOString(), now)}` : "Connecting…"}
-        </span>
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Company at a glance">
@@ -194,6 +191,111 @@ export function CompanyWorkspace() {
       {tab === "people" ? <PeopleTab now={now} /> : null}
       {tab === "work" ? <WorkTab /> : null}
     </div>
+  );
+}
+
+// ── company logo ─────────────────────────────────────────────────────────
+/** Shrink to at most 256 px and re-encode, so any photo fits the 300 KB limit. */
+async function toLogo(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, 256 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("This browser can't prepare the image");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const webp = canvas.toDataURL("image/webp", 0.9);
+    return webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+const noStore = () => () => {};
+
+function CompanyLogo({ name, logo }: { name: string; logo: string | null }) {
+  const client = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  // A logo uploaded for this company in Contacts & Companies, until one is saved here.
+  const local = useSyncExternalStore(
+    noStore,
+    () => (name ? localStorage.getItem(companyLogoStorageKey(name)) : null),
+    () => null,
+  );
+  const shown = logo ?? local;
+  const initials = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+
+  async function upload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return void toast.error("Use a PNG, JPEG or WebP image");
+    setBusy(true);
+    try {
+      await crmApi("/api/v1/company/logo", { method: "PUT", body: { data_url: await toLogo(file) } });
+      await client.invalidateQueries({ queryKey: ["orion", "company"] });
+      toast.success("Company logo updated");
+    } catch (caught) {
+      toast.error(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    try {
+      await crmApi("/api/v1/company/logo", { method: "DELETE" });
+      await client.invalidateQueries({ queryKey: ["orion", "company"] });
+      toast.success("Company logo removed");
+    } catch (caught) {
+      toast.error(friendlyError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="group relative shrink-0">
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={upload} />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+        title={shown ? "Change logo" : "Upload logo"}
+        aria-label={shown ? "Change company logo" : "Upload company logo"}
+        className="relative grid h-14 w-14 place-items-center overflow-hidden rounded-2xl border border-border bg-foreground/[0.04] outline-none transition hover:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary"
+      >
+        {shown ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a data: URL the user uploaded
+          <img src={shown} alt={`${name} logo`} className="h-full w-full object-contain p-1.5" />
+        ) : (
+          <span className="text-lg font-semibold text-primary">{initials}</span>
+        )}
+        <span className="absolute inset-0 grid place-items-center bg-black/60 text-[11px] font-medium text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          {busy ? "Saving…" : shown ? "Change" : "Upload"}
+        </span>
+      </button>
+      {logo ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void remove()}
+          aria-label="Remove company logo"
+          title="Remove logo"
+          className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full border border-border bg-background text-[11px] text-muted-foreground opacity-0 transition hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
   );
 }
 

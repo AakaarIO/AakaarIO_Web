@@ -200,3 +200,41 @@ async def test_owner_only_folders_stay_private_from_admins(
     owner = (await crm_client.get(f"{API}/documents", headers=co.h("owner"))).json()
     assert {f["name"] for f in owner["folders"]} == {"Contracts", "Board pack"}
     assert {f["name"] for f in owner["recent"]} == {"msa.pdf", "salaries.xlsx"}
+
+
+PNG_1PX = (
+    "data:image/png;base64,"
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
+
+
+async def test_company_logo_is_shared_and_checked(
+    crm_client: AsyncClient,
+    co: Company,  # noqa: F811
+) -> None:
+    import base64
+
+    h = co.h("admin")
+    assert (await crm_client.get(f"{API}/overview", headers=h)).json()["workspace"]["logo"] is None
+
+    r = await crm_client.put(f"{API}/logo", headers=h, json={"data_url": PNG_1PX})
+    assert r.status_code == 200, r.text
+    # everyone who opens the page sees the same logo
+    seen = (await crm_client.get(f"{API}/overview", headers=co.h("owner"))).json()
+    assert seen["workspace"]["logo"] == PNG_1PX
+
+    fake_png = "data:image/png;base64," + base64.b64encode(b"<svg onload=alert(1)>").decode()
+    svg = "data:image/svg+xml;base64," + base64.b64encode(b"<svg></svg>").decode()
+    huge = (
+        "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 310_000).decode()
+    )
+    for bad in (fake_png, svg, huge, "not a data url at all, nope"):
+        assert (
+            await crm_client.put(f"{API}/logo", headers=h, json={"data_url": bad})
+        ).status_code == 422
+    assert (
+        await crm_client.put(f"{API}/logo", headers=co.h("manager"), json={"data_url": PNG_1PX})
+    ).status_code == 403
+
+    assert (await crm_client.delete(f"{API}/logo", headers=h)).status_code == 204
+    assert (await crm_client.get(f"{API}/overview", headers=h)).json()["workspace"]["logo"] is None

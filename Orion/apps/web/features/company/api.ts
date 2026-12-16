@@ -39,6 +39,8 @@ export interface Overview {
     expires_at: string | null;
     days_left: number | null;
     plan_monthly_inr: number;
+    /** Data URL saved on the server, shared by everyone; null when none. */
+    logo: string | null;
   };
   seats: Limit;
   usage: { nova_questions: Limit; automation_runs: Limit };

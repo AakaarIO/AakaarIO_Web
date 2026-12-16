@@ -17,6 +17,8 @@ computed from the live tables on each request; nothing here is cached or made up
 
 from __future__ import annotations
 
+import base64
+import binascii
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
@@ -51,6 +53,7 @@ from shared.db.models.invite import WorkspaceInvite
 from shared.db.models.user import User
 from shared.db.models.webhook import WebhookSubscription
 from shared.db.models.workspace import Workspace
+from shared.db.models.workspace_setting import WorkspaceSetting
 from shared.db.session import get_session
 
 router = APIRouter(prefix="/api/v1/company", tags=["company"])
@@ -173,6 +176,93 @@ def _when(at: datetime | date | None) -> str | None:
     return at.isoformat() if at else None
 
 
+# ── company logo ──────────────────────────────────────────────────────────
+LOGO_KEY = "company_logo"
+LOGO_MAX_BYTES = 300_000
+# The file's first bytes must match what it claims to be.
+LOGO_MAGIC = {
+    "image/png": (b"\x89PNG\r\n\x1a\n",),
+    "image/jpeg": (b"\xff\xd8\xff",),
+    "image/webp": (b"RIFF",),
+}
+
+
+async def _logo(db: AsyncSession, workspace_id: uuid.UUID) -> str | None:
+    row = (
+        await db.execute(
+            select(WorkspaceSetting).where(
+                WorkspaceSetting.workspace_id == workspace_id, WorkspaceSetting.key == LOGO_KEY
+            )
+        )
+    ).scalar_one_or_none()
+    value = row.value if row else None
+    return value.get("data") if isinstance(value, dict) else None
+
+
+class LogoIn(BaseModel):
+    data_url: str = Field(min_length=30, max_length=420_000)
+
+    @field_validator("data_url")
+    @classmethod
+    def _image(cls, value: str) -> str:
+        head, _, body = value.partition(",")
+        kind = head.removeprefix("data:").removesuffix(";base64")
+        if not head.startswith("data:") or not head.endswith(";base64") or kind not in LOGO_MAGIC:
+            raise ValueError("Use a PNG, JPEG or WebP image")
+        try:
+            raw = base64.b64decode(body, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise ValueError("That image couldn't be read") from exc
+        if len(raw) > LOGO_MAX_BYTES:
+            raise ValueError("Use an image under 300 KB")
+        if not raw.startswith(LOGO_MAGIC[kind]) or (kind == "image/webp" and raw[8:12] != b"WEBP"):
+            raise ValueError("That file isn't the image type it says it is")
+        return value
+
+
+@router.put("/logo")
+async def set_logo(payload: LogoIn, db: Db, p: AdminUp) -> dict[str, str | None]:
+    row = (
+        await db.execute(
+            select(WorkspaceSetting).where(
+                WorkspaceSetting.workspace_id == p.workspace_id, WorkspaceSetting.key == LOGO_KEY
+            )
+        )
+    ).scalar_one_or_none()
+    value = {"data": payload.data_url, "updated_at": datetime.now(UTC).isoformat()}
+    if row is None:
+        db.add(WorkspaceSetting(workspace_id=p.workspace_id, key=LOGO_KEY, value=value))
+    else:
+        row.value = value
+    await db.flush()
+    await AuditService(db, p.workspace_id).record(
+        action="company.logo_changed",
+        entity_type="workspace",
+        entity_id=p.workspace_id,
+        actor_id=p.user_id,
+    )
+    return {"logo": payload.data_url}
+
+
+@router.delete("/logo", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_logo(db: Db, p: AdminUp) -> None:
+    row = (
+        await db.execute(
+            select(WorkspaceSetting).where(
+                WorkspaceSetting.workspace_id == p.workspace_id, WorkspaceSetting.key == LOGO_KEY
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None:
+        await db.delete(row)
+        await AuditService(db, p.workspace_id).record(
+            action="company.logo_removed",
+            entity_type="workspace",
+            entity_id=p.workspace_id,
+            actor_id=p.user_id,
+        )
+
+
 # ── overview ──────────────────────────────────────────────────────────────
 EVENT_LABEL = {
     "user.authenticated": "signed in",
@@ -186,6 +276,8 @@ EVENT_LABEL = {
     "company.expense_added": "added an expense",
     "company.expense_changed": "changed an expense",
     "company.expense_removed": "removed an expense",
+    "company.logo_changed": "changed the company logo",
+    "company.logo_removed": "removed the company logo",
 }
 
 
@@ -317,6 +409,7 @@ async def overview(db: Db, p: AdminUp) -> dict[str, Any]:
             "expires_at": _when(expires),
             "days_left": (expires - now).days if expires else None,
             "plan_monthly_inr": round(plan_inr, 2),
+            "logo": await _logo(db, wid),
         },
         "seats": {"used": people_total, "limit": ent.get("max_users")},
         "usage": {
