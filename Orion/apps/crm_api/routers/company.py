@@ -1101,11 +1101,53 @@ VAULT_PURPOSE = "vault"  # the Secure Vault's 15-minute unlock (routers/vault.py
 
 def _can_see(p: Principal, d: CompanyDocument) -> bool:
     """Owner: everything. Otherwise every Admin, or only the chosen people."""
-    if p.level >= levels.OWNER or d.created_by == p.user_id:
+    return _may_see(p, d.created_by, d.visibility, d.allowed)
+
+
+def _may_see(p: Principal, created_by: Any, visibility: Any, allowed: Any) -> bool:
+    if p.level >= levels.OWNER or (created_by and str(created_by) == str(p.user_id)):
         return True
-    if d.visibility == "admins":
+    if visibility == "admins":
         return p.level >= levels.ADMIN
-    return str(p.user_id) in {str(x) for x in (d.allowed or [])}
+    return str(p.user_id) in {str(x) for x in (allowed or [])}
+
+
+async def redact_document_audit(
+    db: AsyncSession, p: Principal, rows: list[AuditLog]
+) -> set[uuid.UUID]:
+    """Audit row ids whose document details this person may not read.
+
+    A document that still exists is judged by its current access; a removed one
+    by the access recorded with the event. Events too old to carry it are hidden
+    from everyone but the Owner.
+    """
+    docs = [r for r in rows if r.entity_type == "company_document"]
+    if not docs or p.level >= levels.OWNER:
+        return set()
+    live = {
+        d.id: d
+        for d in (
+            await db.execute(
+                select(CompanyDocument).where(
+                    CompanyDocument.workspace_id == p.workspace_id,
+                    CompanyDocument.id.in_({r.entity_id for r in docs if r.entity_id}),
+                )
+            )
+        ).scalars()
+    }
+    hidden = set()
+    for r in docs:
+        d = live.get(r.entity_id) if r.entity_id else None
+        if d is not None:
+            ok = _can_see(p, d)
+        else:
+            snap = (r.after or {}).get("access") if isinstance(r.after, dict) else None
+            ok = isinstance(snap, dict) and _may_see(
+                p, snap.get("created_by"), snap.get("visibility"), snap.get("allowed")
+            )
+        if not ok:
+            hidden.add(r.id)
+    return hidden
 
 
 def _can_manage(p: Principal, d: CompanyDocument) -> bool:
@@ -1363,7 +1405,17 @@ async def _record_doc(db: AsyncSession, p: Principal, action: str, d: CompanyDoc
         entity_type="company_document",
         entity_id=d.id,
         actor_id=p.user_id,
-        after={"name": d.name, "storage": d.storage, "visibility": d.visibility},
+        after={
+            "name": d.name,
+            "storage": d.storage,
+            "visibility": d.visibility,
+            # Kept so the event stays private after the document is deleted.
+            "access": {
+                "created_by": str(d.created_by) if d.created_by else None,
+                "visibility": d.visibility,
+                "allowed": [str(x) for x in (d.allowed or [])],
+            },
+        },
     )
 
 

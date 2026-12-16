@@ -343,3 +343,41 @@ async def test_vault_documents_need_the_unlock(
         "storage"
     ] == "normal"
     assert (await crm_client.get(url, headers=co.h("admin"))).status_code == 200
+
+
+async def test_activity_log_keeps_private_documents_private(
+    crm_client: AsyncClient,
+    co: Company,  # noqa: F811
+) -> None:
+    """The shared activity log must not reveal a document someone can't see."""
+    audit = "/api/v1/access/audit?limit=100"
+
+    def doc_names(r):  # type: ignore[no-untyped-def]
+        return {
+            (i["after"] or {}).get("name")
+            for i in r.json()["items"]
+            if i["action"].startswith("company.document")
+        } - {None}
+
+    private = await _upload(
+        crm_client, co.h("admin"), "salaries.xlsx", b"secret sheet", visibility="people"
+    )
+    assert private.status_code == 201
+    shared = await _upload(crm_client, co.h("admin"), "q4.pdf", b"numbers")
+    assert shared.status_code == 201
+
+    assert doc_names(await crm_client.get(audit, headers=co.h("admin2"))) == {"q4.pdf"}
+    assert doc_names(await crm_client.get(audit, headers=co.h("owner"))) == {
+        "salaries.xlsx",
+        "q4.pdf",
+    }
+    assert doc_names(await crm_client.get(audit, headers=co.h("admin"))) == {
+        "salaries.xlsx",
+        "q4.pdf",
+    }
+
+    # still private after it's deleted
+    pid = private.json()["id"]
+    assert (await crm_client.delete(f"{DOCS}/{pid}", headers=co.h("admin"))).status_code == 204
+    assert doc_names(await crm_client.get(audit, headers=co.h("admin2"))) == {"q4.pdf"}
+    assert "salaries.xlsx" in doc_names(await crm_client.get(audit, headers=co.h("owner")))

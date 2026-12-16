@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.models.team import Team, TeamMember
+from apps.crm_api.routers.company import redact_document_audit
 from shared.audit.service import AuditService
 from shared.auth_rbac import invite_signup, invites, levels, login_codes
 from shared.auth_rbac.dependencies import get_current_principal
@@ -211,8 +212,10 @@ async def _task_counts(
     return {k: int(v) for k, v in row._mapping.items()}
 
 
-async def _audit_rows(db: AsyncSession, stmt: Any) -> list[dict[str, Any]]:
+async def _audit_rows(db: AsyncSession, p: Principal, stmt: Any) -> list[dict[str, Any]]:
     rows = list((await db.execute(stmt)).scalars())
+    # Company documents: details only for people who may see that document.
+    hidden = await redact_document_audit(db, p, rows)
     ids = {r.actor_id for r in rows if r.actor_id} | {
         r.entity_id for r in rows if r.entity_type == "user" and r.entity_id
     }
@@ -226,8 +229,8 @@ async def _audit_rows(db: AsyncSession, stmt: Any) -> list[dict[str, Any]]:
             "action": r.action,
             "actor": people.get(r.actor_id, "Former member") if r.actor_id else "System",
             "about": people.get(r.entity_id) if r.entity_type == "user" and r.entity_id else None,
-            "before": r.before,
-            "after": r.after,
+            "before": None if r.id in hidden else r.before,
+            "after": None if r.id in hidden else r.after,
             "at": r.created_at.isoformat(),
         }
         for r in rows
@@ -332,6 +335,7 @@ async def overview(db: Db, p: Anyone) -> dict[str, Any]:
     out["teams"] = await _team_rows(db, p)
     out["recent_changes"] = await _audit_rows(
         db,
+        p,
         select(AuditLog)
         .where(AuditLog.workspace_id == p.workspace_id, AuditLog.action.startswith("access."))
         .order_by(AuditLog.created_at.desc())
@@ -779,7 +783,7 @@ async def audit(
         )
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     page = base.order_by(AuditLog.created_at.desc(), AuditLog.id).limit(limit).offset(offset)
-    return {"total": total, "items": await _audit_rows(db, page)}
+    return {"total": total, "items": await _audit_rows(db, p, page)}
 
 
 __all__ = ["router"]
