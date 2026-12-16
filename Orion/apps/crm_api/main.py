@@ -9,14 +9,15 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from apps.crm_api.routers import (
-    aegis,
     access,
+    aegis,
     analytics,
     auth,
     automation_store,
     automations,
     calendar,
     companies,
+    company,
     contacts,
     deals,
     github,
@@ -42,6 +43,7 @@ app: FastAPI = create_app(
         leads.router,
         contacts.router,
         companies.router,
+        company.router,
         deals.router,
         tasks.router,
         pipeline_stages.router,

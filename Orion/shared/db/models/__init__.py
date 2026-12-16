@@ -6,6 +6,7 @@ from shared.db.base import Base
 from shared.db.models.aegis import AccessPolicy, AgentIdentity, Department, DepartmentManager
 from shared.db.models.api_key import ApiKey, ApiKeyScope
 from shared.db.models.audit import AuditLog
+from shared.db.models.company_expense import CompanyExpense
 from shared.db.models.ingested_event import IngestedEvent
 from shared.db.models.invite import WorkspaceInvite
 from shared.db.models.log_entry import LogEntry, LogLevel
@@ -26,6 +27,7 @@ __all__ = [
     "ApiKeyScope",
     "AuditLog",
     "Base",
+    "CompanyExpense",
     "IngestedEvent",
     "LogEntry",
     "LogLevel",

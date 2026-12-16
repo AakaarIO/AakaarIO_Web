@@ -119,7 +119,13 @@ export function useCan() {
   const stored = useAuthStore((state) => state.permissions);
   const held = data?.permissions ?? stored;
   // "vault" isn't a permission: it depends on level and on folders shared with you.
-  return (code?: string) => !code || (code === "vault" ? Boolean(data?.vault) : held.includes(code));
+  return (code?: string) => {
+    if (!code) return true;
+    if (code === "vault") return Boolean(data?.vault);
+    // The Company page shows spending and everyone's work: Owners and Admins.
+    if (code === "company") return (data?.level ?? 0) >= ADMIN;
+    return held.includes(code);
+  };
 }
 
 export function useOverview() {

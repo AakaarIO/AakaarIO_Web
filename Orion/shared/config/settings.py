@@ -210,6 +210,16 @@ class Settings(BaseSettings):
     login_code_max_attempts: int = 5
     login_code_resend_seconds: int = 30
     login_code_max_sends: int = 5  # per email, per login_lockout_seconds
+    # Company page: AI cost estimate. US$ per 1M tokens (input, output) by model
+    # name prefix; set ORION_AI_PRICES to your real prices. And $ -> ₹.
+    ai_prices: dict[str, tuple[float, float]] = {
+        "gemini-3.1-flash-lite": (0.10, 0.40),
+        "gemini-3.5-flash-lite": (0.10, 0.40),
+        "gemini-3.6-flash": (0.30, 2.50),
+        "gemini-4": (1.25, 10.00),
+        "gemini": (0.30, 2.50),
+    }
+    usd_to_inr: float = 85.0
     # Ingest edge (§5.2): bounded batches only.
     ingest_max_events: int = 500
     ingest_max_bytes: int = 1_000_000

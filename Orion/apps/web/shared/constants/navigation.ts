@@ -3,6 +3,7 @@ import {
   Bell,
   Blocks,
   BrainCircuit,
+  Building2,
   Calendar,
   CalendarRange,
   CheckSquare,
@@ -42,6 +43,7 @@ export const mainNavItems: NavItem[] = [
   // The sidebar names this one after the person's level.
   { label: "My Panel", href: "/panel", icon: ShieldCheck },
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Company", href: "/company", icon: Building2, needs: "company" },
   { label: "Leads", href: "/leads", icon: Target },
   { label: "Team", href: "/team", icon: UsersRound },
   { label: "Sync-up", href: "/sync-up", icon: Video },
