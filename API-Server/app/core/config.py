@@ -105,6 +105,9 @@ ORION_INTERNAL_WEB_URL: str = (getenv('ORION_INTERNAL_WEB_URL') or '').strip().r
 # prints both values.
 ORION_INGEST_URL: str = (getenv('ORION_INGEST_URL') or '').strip()
 ORION_INGEST_API_KEY: str = (getenv('ORION_INGEST_API_KEY') or '').strip()
+# Shared with ORION: lets ORION's servers send their emails (sign-in codes,
+# invitations, alerts) through AakaarIO's mail account. Empty = mail relay off.
+ORION_MAIL_SECRET: str = (getenv('ORION_MAIL_SECRET') or '').strip()
 
 # Site Host engine (app/sitehost). Hosted sites are served on their own host
 # names, <slug>.<SITEHOST_SITES_DOMAIN>, so untrusted site code runs on a

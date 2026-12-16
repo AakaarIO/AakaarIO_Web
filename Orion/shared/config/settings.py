@@ -144,6 +144,11 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: SecretStr = SecretStr("")
     smtp_from: str | None = None
+    # Preferred: hand every email to AakaarIO, which sends it with its own mail
+    # account (POST /api/v1/app/orion/mail). The SMTP settings above are only
+    # used when this isn't set.
+    aakaario_mail_url: str | None = None
+    aakaario_mail_secret: SecretStr = SecretStr("")
 
     # ── monitoring (Phase 9) ─────────────────────────────────────────────
     # Unset -> a worker process does not start a standalone metrics HTTP
@@ -198,9 +203,22 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     login_max_failures: int = 10
     login_lockout_seconds: int = 900
+    # Password sign-in needs a 6-digit code emailed to the person as well.
+    # Unset = on everywhere except the automated tests.
+    login_email_code: bool | None = None
+    login_code_ttl_seconds: int = 600
+    login_code_max_attempts: int = 5
+    login_code_resend_seconds: int = 30
+    login_code_max_sends: int = 5  # per email, per login_lockout_seconds
     # Ingest edge (§5.2): bounded batches only.
     ingest_max_events: int = 500
     ingest_max_bytes: int = 1_000_000
+
+    @property
+    def email_code_required(self) -> bool:
+        if self.login_email_code is not None:
+            return self.login_email_code
+        return self.environment != "test"
 
     @property
     def open_registration(self) -> bool:

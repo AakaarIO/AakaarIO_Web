@@ -11,23 +11,31 @@
 #
 #   GET/POST /api/v1/app/orion/verify  a 2FA code, checked again before ORION's vault opens
 #
+#   POST /api/v1/app/orion/mail   ORION's servers hand their emails (sign-in codes, invitations,
+#                                 alerts, automation emails) to AakaarIO, which sends them with
+#                                 its own mail account. Server-to-server only: needs the shared
+#                                 ORION_MAIL_SECRET as a bearer token.
+#
 # Access comes from the price book (feature "crm"): included on Max (ORION Basic),
 # Enterprise and Ecosystem (ORION Pro), the contract add-on "orion_crm", or an ORION
 # plan bought on its own — checkout.orion_access() decides (app/billing/checkout.py).
 # The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
 
+import hmac
 import logging
 import time
 
 import httpx
 
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlmodel import Session, func, select
 
 from app.billing import checkout, pricebook as pb, service as billing
-from app.core.config import ORION_INTERNAL_WEB_URL, ORION_WEB_URL, limiter
+from app.core import email as mailer
+from app.core.config import ORION_INTERNAL_WEB_URL, ORION_MAIL_SECRET, ORION_WEB_URL, limiter
 from app.core.deps import CurrentUser
 from app.core import sso
 from app.core.auth import verify2FAcode
@@ -204,6 +212,36 @@ def verify(request: Request, body: VerifyIn, current: CurrentUser, session: Sess
     except sso.SSONotConfigured:
         return _error(503, "NOT_CONFIGURED", "The CRM isn’t connected on this server yet.")
     return {"redirect": f"{ORION_WEB_URL}/vault#verified={token}"}
+
+
+class MailIn(BaseModel):
+    to: EmailStr
+    subject: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=20_000)
+    html: str | None = Field(default=None, max_length=200_000)
+
+
+@orionAPI.post("/mail", status_code=202)
+@limiter.limit("300/minute")
+async def mail(request: Request, body: MailIn):
+    """Send one email for ORION. Only ORION's servers hold the secret."""
+    secret = ORION_MAIL_SECRET
+    if not secret:
+        return _error(503, "NOT_CONFIGURED", "The ORION mail relay isn't set up on this server.")
+    given = request.headers.get("authorization", "")
+    if not given.startswith("Bearer ") or not hmac.compare_digest(
+        given.removeprefix("Bearer ").encode(), secret.encode()
+    ):
+        return _error(401, "UNAUTHORIZED", "Not allowed.")
+    subject = " ".join(body.subject.split())  # no line breaks in a header
+    try:
+        await run_in_threadpool(
+            mailer.send_email, str(body.to), subject, body.text, body.html, "ORION by AakaarIO"
+        )
+    except Exception as exc:  # the SMTP server said no, or couldn't be reached
+        log.warning("ORION mail to a recipient failed: %s", type(exc).__name__)
+        return _error(502, "MAIL_FAILED", "The mail server didn't accept the email.")
+    return {"sent": True}
 
 
 def install(app: FastAPI) -> None:

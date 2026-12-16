@@ -157,3 +157,24 @@
     min-height: calc(100dvh / 0.85); /* the CRM is drawn at 85% (app/globals.css) */
   }
 }
+
+.codeNote { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: #a1a1aa; }
+.codeNote strong { color: #e6e6ea; font-weight: 600; }
+.input input.codeInput {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4em;
+}
+.codeActions { display: flex; justify-content: space-between; gap: 12px; }
+.codeActions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-light, #ffb347);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.codeActions button:disabled { color: #70707a; cursor: default; }
+
+
+.primary:disabled { opacity: 0.55; cursor: default; filter: none; }

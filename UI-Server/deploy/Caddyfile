@@ -56,8 +56,9 @@
 		Strict-Transport-Security "max-age=31536000"
 	}
 
-	# Metrics are scraped on the private network, never through the edge.
-	@metrics path /metrics /orion/*/metrics
+	# Metrics, and the ORION -> AakaarIO mail relay, are reached on the private
+	# network only, never through the edge.
+	@metrics path /metrics /orion/*/metrics /api/v1/app/orion/mail
 	handle @metrics {
 		respond "Not found" 404
 	}

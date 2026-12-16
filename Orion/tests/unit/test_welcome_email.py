@@ -1,30 +1,84 @@
-from shared.notifications.email import welcome_body, workspace_id_body
+from datetime import UTC, datetime
+
+import pytest
+
+from shared.notifications import account_mail, templates
 
 
-def test_welcome_email_has_the_sign_in_details() -> None:
-    body = welcome_body(
+def test_welcome_email_has_the_sign_in_details_and_no_workspace_id() -> None:
+    mail = templates.welcome(
         name="Nia",
         workspace="AakaarIO",
-        workspace_id="3f1c2a9e-0000-4000-8000-000000000001",
         role="Employee",
         url="https://orion.aakaario.com/login",
         email="nia@example.com",
         password="Start-Here-123",
     )
-    assert "Email: nia@example.com" in body
-    assert "Starting password: Start-Here-123" in body
-    assert "Workspace ID: 3f1c2a9e-0000-4000-8000-000000000001" in body
-    assert "https://orion.aakaario.com/login" in body
+    for body in (mail.text, mail.html):
+        assert "nia@example.com" in body
+        assert "Start-Here-123" in body
+        assert "https://orion.aakaario.com/login" in body
+        assert "Workspace ID" not in body
+    assert "6-digit code" in mail.text
 
 
-def test_workspace_id_email_has_no_password() -> None:
-    body = workspace_id_body(
-        name="Nia",
-        workspace="AakaarIO",
-        workspace_id="3f1c2a9e-0000-4000-8000-000000000001",
-        url="https://orion.aakaario.com/login",
+def test_code_email() -> None:
+    mail = templates.code(code="042917", minutes=10, purpose="login")
+    assert mail.subject.startswith("042917")
+    assert "042917" in mail.text and "042917" in mail.html
+    assert "Never share this code" in mail.text
+
+
+def test_everything_from_outside_is_escaped() -> None:
+    mail = templates.invitation(
+        workspace='<script>alert("x")</script>',
+        inviter="Eve <b>",
+        role="Employee",
         email="nia@example.com",
+        url='https://orion.aakaario.com/join#invite=abc"onmouseover="x',
+        expires_at=datetime(2026, 12, 23, tzinfo=UTC),
     )
-    assert "Workspace ID: 3f1c2a9e-0000-4000-8000-000000000001" in body
-    assert "Email: nia@example.com" in body
-    assert "Starting password:" not in body
+    assert "<script>" not in mail.html
+    assert "Eve <b>" not in mail.html
+    assert '"onmouseover="' not in mail.html
+
+
+@pytest.mark.parametrize(
+    ("requested", "expected"),
+    [
+        ("https://orion.aakaario.com", "https://orion.aakaario.com"),
+        ("https://aakaario.com/crm", "https://aakaario.com/crm"),
+        ("https://www.aakaario.com/crm/", "https://www.aakaario.com/crm"),
+        ("http://localhost:3000", "http://localhost:3000"),
+        ("https://evil.example.com", "https://aakaario.com/crm"),
+        ("https://aakaario.com.evil.example", "https://aakaario.com/crm"),
+        ("https://evilaakaario.com", "https://aakaario.com/crm"),
+        ("http://orion.aakaario.com", "https://aakaario.com/crm"),
+        ("https://user:pw@orion.aakaario.com", "https://aakaario.com/crm"),
+        ("https://orion.aakaario.com/a/../b", "https://aakaario.com/crm"),
+        ("javascript:alert(1)", "https://aakaario.com/crm"),
+        (None, "https://aakaario.com/crm"),
+    ],
+)
+def test_links_in_emails_only_point_at_our_own_hosts(
+    monkeypatch: pytest.MonkeyPatch, requested: str | None, expected: str
+) -> None:
+    from shared.config.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "aakaario_app_url", "https://aakaario.com")
+    monkeypatch.setattr(get_settings(), "cors_origins", ["http://localhost:3000"])
+    assert account_mail.app_base(requested) == expected
+
+
+def test_device_names() -> None:
+    chrome_win = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    )
+    safari_iphone = (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
+        "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    )
+    assert account_mail.device_of(chrome_win) == "Chrome on Windows"
+    assert account_mail.device_of(safari_iphone) == "Safari on iPhone"
+    assert account_mail.device_of(None) == "Unknown device"

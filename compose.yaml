@@ -22,7 +22,11 @@ x-orion-env: &orion-env
   ORION_ALLOW_OPEN_REGISTRATION: "false"
   ORION_GOOGLE_CLIENT_ID: ${ORION_GOOGLE_CLIENT_ID:-${GOOGLE_CLIENT_ID:-}}
   ORION_GOOGLE_CLIENT_SECRET: ${ORION_GOOGLE_CLIENT_SECRET:-${GOOGLE_CLIENT_SECRET:-}}
-  # Mail (welcome emails, the automations "Send Email" step): AakaarIO's SMTP account
+  # Mail: every ORION email (sign-in codes, invitations, alerts, the automations
+  # "Send Email" step) is handed to AakaarIO, which sends it with its own account.
+  ORION_AAKAARIO_MAIL_URL: http://aakaario-api:8000/api/v1/app/orion/mail
+  ORION_AAKAARIO_MAIL_SECRET: ${ORION_MAIL_SECRET:-}
+  # Fallback only, used when the relay above isn't set: AakaarIO's SMTP account directly
   ORION_SMTP_HOST: ${ORION_SMTP_HOST:-${SMTP_HOST:-}}
   ORION_SMTP_PORT: ${ORION_SMTP_PORT:-${SMTP_PORT:-587}}
   ORION_SMTP_USER: ${ORION_SMTP_USER:-${SMTP_USER:-}}
@@ -55,6 +59,7 @@ x-aakaario-env: &aakaario-env
   ORION_SSO_PRIVATE_KEY: ${AAKAARIO_SSO_PRIVATE_KEY:-}
   ORION_INGEST_URL: http://databelt-api:8001/api/v1/ingest/events
   ORION_INGEST_API_KEY: ${ORION_INGEST_API_KEY:-}
+  ORION_MAIL_SECRET: ${ORION_MAIL_SECRET:-}  # ORION's servers send their email through AakaarIO
   SITEHOST_SITES_DOMAIN: ${SITES_DOMAIN:-localhost}
   SITEHOST_SITES_PORT: ${PUBLIC_PORT:-8080}
   SITEHOST_DATA_DIR: /app/Database/deployments

@@ -1,5 +1,9 @@
 import { crmApi, WORKSPACE_ID } from "@/shared/lib/api-client";
 import { useAuthStore } from "@/store/auth-store";
+import { BASE_PATH } from "@/shared/lib/base-path";
+
+/** Where ORION is open right now, for links in the emails the server sends. */
+export const appBase = () => (typeof window === "undefined" ? undefined : `${window.location.origin}${BASE_PATH}`);
 
 interface TokenPair {
   access_token: string;
@@ -37,15 +41,8 @@ function requireWorkspace(workspaceId?: string): string {
   return id;
 }
 
-export async function login(input: { email: string; password: string; workspaceId?: string }) {
-  // No Workspace ID: the server finds the one workspace these credentials open.
-  const workspaceId = workspaceOf(input.workspaceId);
-  const tokens = await crmApi<TokenPair>("/api/v1/auth/login", {
-    method: "POST",
-    anonymous: true,
-    headers: workspaceId ? { "X-Workspace-Id": workspaceId } : {},
-    body: { email: input.email, password: input.password },
-  });
+/** Store a fresh session: the token pair plus who it belongs to. */
+export async function finishSignIn(tokens: TokenPair) {
   // /auth/me needs the token, but the store is not populated yet — pass it by hand.
   const me = await crmApi<PrincipalRead>("/api/v1/auth/me", {
     anonymous: true,
@@ -59,6 +56,73 @@ export async function login(input: { email: string; password: string; workspaceI
     permissions: me.permissions,
   });
   return me;
+}
+
+/** One-step sign-in. Only the automated tests allow it; everywhere else the
+ * server answers 403 and the emailed code (startLogin/verifyLogin) is used. */
+export async function login(input: { email: string; password: string; workspaceId?: string }) {
+  const workspaceId = workspaceOf(input.workspaceId);
+  const tokens = await crmApi<TokenPair>("/api/v1/auth/login", {
+    method: "POST",
+    anonymous: true,
+    headers: workspaceId ? { "X-Workspace-Id": workspaceId } : {},
+    body: { email: input.email, password: input.password },
+  });
+  return finishSignIn(tokens);
+}
+
+export interface LoginStart {
+  challenge: string;
+  email_hint: string;
+  expires_in: number;
+  resend_in: number;
+}
+
+export interface WorkspaceOption {
+  id: string;
+  name: string;
+  level_name: string;
+}
+
+interface LoginVerify {
+  access_token: string | null;
+  refresh_token: string | null;
+  token_type: string;
+  expires_in: number | null;
+  choose: WorkspaceOption[];
+}
+
+/** Step 1: email + password. On success ORION emails a 6-digit code. */
+export function startLogin(input: { email: string; password: string }) {
+  return crmApi<LoginStart>("/api/v1/auth/login/start", {
+    method: "POST",
+    anonymous: true,
+    body: input,
+  });
+}
+
+/** Step 2: the code. Either signs in, or lists the workspaces to pick from
+ * (then call again with the same code and the chosen workspaceId). */
+export async function verifyLogin(input: {
+  challenge: string;
+  code: string;
+  workspaceId?: string;
+}): Promise<{ signedIn: true } | { signedIn: false; choose: WorkspaceOption[] }> {
+  const result = await crmApi<LoginVerify>("/api/v1/auth/login/verify", {
+    method: "POST",
+    anonymous: true,
+    body: { challenge: input.challenge, code: input.code, workspace_id: input.workspaceId ?? null, app_base: appBase() },
+  });
+  if (!result.access_token || !result.refresh_token) {
+    return { signedIn: false, choose: result.choose };
+  }
+  await finishSignIn({
+    access_token: result.access_token,
+    refresh_token: result.refresh_token,
+    token_type: result.token_type,
+    expires_in: result.expires_in ?? 0,
+  });
+  return { signedIn: true };
 }
 
 export async function register(input: {
@@ -88,7 +152,7 @@ export async function exchangeAakaarioToken(token: string, invite: string | null
   const tokens = await crmApi<SSOExchange>("/api/v1/auth/sso/aakaario", {
     method: "POST",
     anonymous: true,
-    body: { token, invite },
+    body: { token, invite, app_base: appBase() },
   });
   const me = await crmApi<PrincipalRead>("/api/v1/auth/me", {
     anonymous: true,

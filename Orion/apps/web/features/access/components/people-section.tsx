@@ -108,13 +108,19 @@ function LinkReady({ invite, onClose }: { invite: InviteWithLink; onClose: () =>
     }
   }
   return (
-    <Dialog title="Invitation link ready" about={`Send this link to ${invite.email}. ORION doesn't email it for you.`} onClose={onClose}>
+    <Dialog
+      title={invite.emailed ? "Invitation sent" : "Invitation link ready"}
+      about={invite.emailed
+        ? `We emailed ${invite.email} an invitation. You can also copy the link and send it yourself.`
+        : `ORION couldn't email ${invite.email} right now. Copy the link and send it to them yourself.`}
+      onClose={onClose}
+    >
       <label className="mt-4 block text-xs text-muted-foreground">
         Link
         <input readOnly value={link} onFocus={(event) => event.target.select()} className={cn(field, "font-mono text-xs")} />
       </label>
       <p className="mt-3 text-xs text-muted-foreground">
-        It works once, until {day(invite.expires_at)}, and only for someone signing in to AakaarIO as {invite.email}. We won&apos;t show it again; you can make a new one any time.
+        It works once, until {day(invite.expires_at)}, and only for {invite.email}: they confirm that address with a code before they join. We won&apos;t show it again; &ldquo;Renew&rdquo; sends a fresh one and stops this one.
       </p>
       <footer className="mt-5 flex justify-end gap-2">
         <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Done</button>
@@ -143,7 +149,7 @@ function InviteDialog({ options, people, asManager, onClose, onReady }: {
     invite.mutate({ email: email.trim(), level, manager_id: valid ? managerId : null }, { onSuccess: onReady });
   }
   return (
-    <Dialog title="Invite someone" about="They join this workspace on the company's plan. They only need a free AakaarIO account." onClose={onClose}>
+    <Dialog title="Invite someone" about="We email them an invitation. They choose a password and confirm their email with a code, then join on the company's plan." onClose={onClose}>
       <form onSubmit={submit} className="mt-4 space-y-4">
         <label className="block text-xs text-muted-foreground">
           Work email
@@ -153,7 +159,7 @@ function InviteDialog({ options, people, asManager, onClose, onReady }: {
         <Failure error={invite.error} />
         <footer className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
-          <button type="submit" disabled={invite.isPending} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">{invite.isPending ? "Creating…" : "Create link"}</button>
+          <button type="submit" disabled={invite.isPending} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">{invite.isPending ? "Sending…" : "Send invitation"}</button>
         </footer>
       </form>
     </Dialog>

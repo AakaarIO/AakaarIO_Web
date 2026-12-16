@@ -35,6 +35,7 @@ import type {
   LeadStatus,
 } from "../types";
 import { useAuthStore } from "@/store/auth-store";
+import { usePeople } from "@/features/team/api";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
 import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
@@ -62,7 +63,16 @@ const statusTabs: Array<{ id: LeadStatus | "all"; label: string }> = [
   { id: "lost", label: "Lost" },
 ];
 
-const sources: LeadSource[] = ["AakaarIO", "Website", "LinkedIn", "Referral", "Cold Call", "Event"];
+const DEFAULT_SOURCES: LeadSource[] = ["AakaarIO", "Website", "LinkedIn", "Referral", "Cold Call", "Event"];
+
+/** The usual sources plus any your leads already have (imports, AakaarIO, automations). */
+function sourcesOf(leads: Lead[]): LeadSource[] {
+  const seen = new Set<string>(DEFAULT_SOURCES);
+  for (const lead of leads) if (lead.source) seen.add(lead.source);
+  return [...seen];
+}
+
+type Owner = { id: string; name: string };
 
 const columnLabels: Record<LeadColumn, string> = {
   company: "Company",
@@ -100,8 +110,8 @@ const LEAD_RULES = {
 
 const trimLead = (draft: LeadDraft): LeadDraft => ({ ...draft, name: draft.name.trim(), email: draft.email.trim(), company: draft.company.trim() });
 
-function LeadDialog({ lead, onClose, onSave, onAutosave }: {
-  lead: Lead | null; onClose: () => void; onSave: (draft: LeadDraft) => void;
+function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
+  lead: Lead | null; sources: LeadSource[]; owners: Owner[]; onClose: () => void; onSave: (draft: LeadDraft) => void;
   /** Editing an existing lead: changes save by themselves. */
   onAutosave?: (draft: LeadDraft) => Promise<unknown>;
 }) {
@@ -112,6 +122,7 @@ function LeadDialog({ lead, onClose, onSave, onAutosave }: {
     status: lead?.status ?? "new",
     score: lead?.score ?? 50,
     source: lead?.source ?? "Website",
+    ownerId: lead?.ownerId ?? null,
   }));
 
   useEffect(() => {
@@ -174,6 +185,12 @@ function LeadDialog({ lead, onClose, onSave, onAutosave }: {
               {Object.entries(statusMeta).map(([id, meta]) => <option key={id} value={id}>{meta.label}</option>)}
             </select>
           </label>
+          <label className="text-xs font-medium text-muted-foreground">Owner
+            <select value={draft.ownerId ?? ""} onChange={(event) => setDraft((current) => ({ ...current, ownerId: event.target.value || null }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50">
+              <option value="">Unassigned</option>
+              {owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}
+            </select>
+          </label>
           <label className="text-xs font-medium text-muted-foreground">Lead score: {draft.score}
             <input type="range" min="0" max="100" value={draft.score} onChange={(event) => setDraft((current) => ({ ...current, score: Number(event.target.value) }))} className="mt-3 w-full accent-primary" />
           </label>
@@ -216,7 +233,11 @@ function LeadDetails({ lead, onClose, onEdit }: { lead: Lead; onClose: () => voi
           ].map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium text-foreground">{value}</dd></div>)}
         </dl>
         <div className="mt-auto grid grid-cols-2 gap-2 pt-6">
-          <button type="button" onClick={() => toast.success(`Email draft opened for ${lead.name}`)} className="rounded-lg border border-border px-3 py-2 text-xs text-foreground transition hover:bg-foreground/[0.06]">Send email</button>
+          {lead.email ? (
+            <a href={`mailto:${encodeURIComponent(lead.email)}`} className="rounded-lg border border-border px-3 py-2 text-center text-xs text-foreground transition hover:bg-foreground/[0.06]">Send email</a>
+          ) : (
+            <button type="button" disabled title="This lead has no email address" className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground opacity-60">Send email</button>
+          )}
           <button type="button" onClick={onEdit} className="orion-add-widget rounded-lg px-3 py-2 text-xs font-semibold text-primary-foreground">Edit lead</button>
         </div>
       </aside>
@@ -232,6 +253,16 @@ export function LeadsWorkspace() {
   // Real CRM data (AakaarIO customers arrive here through the ingest pipeline).
   const leadsQuery = useLeads();
   const mutations = useLeadMutations();
+  // Teammates' names for the Owner column; without permission to list the team,
+  // you still see yourself by name and others as "Teammate".
+  const peopleQuery = usePeople();
+  const myName = useAuthStore((state) => state.user?.fullName ?? "Me");
+  const owners = useMemo<Owner[]>(() => {
+    const list = (peopleQuery.data ?? []).map((person) => ({ id: person.id, name: person.id === myId ? `${person.name} (me)` : person.name }));
+    if (myId && !list.some((owner) => owner.id === myId)) list.unshift({ id: myId, name: `${myName} (me)` });
+    return list;
+  }, [peopleQuery.data, myId, myName]);
+  const ownerName = useMemo(() => new Map(owners.map((owner) => [owner.id, owner.name])), [owners]);
   const { hidden, remove } = useUndoDelete();
   const leads = useMemo<Lead[]>(
     () =>
@@ -243,11 +274,13 @@ export function LeadsWorkspace() {
         status: leadStatusToUi(row.status),
         score: row.score,
         source: (row.source === "aakaario" ? "AakaarIO" : row.source ?? "Website") as LeadSource,
-        owner: row.owner_id ? (row.owner_id === myId ? "Me" : "Assigned") : "Unassigned",
+        owner: row.owner_id ? ownerName.get(row.owner_id) ?? "Teammate" : "Unassigned",
+        ownerId: row.owner_id ?? null,
         createdAt: row.created_at.slice(0, 10),
       })),
-    [leadsQuery.data, myId],
+    [leadsQuery.data, ownerName],
   );
+  const sources = useMemo(() => sourcesOf(leads), [leads]);
   const [activeStatus, setActiveStatus] = useState<LeadStatus | "all">(
     statusTabs.some((item) => item.id === requestedStatus) ? requestedStatus as LeadStatus : "all",
   );
@@ -292,14 +325,14 @@ export function LeadsWorkspace() {
     },
     {
       id: "owner", header: columnLabels.owner, sortValue: (lead) => lead.owner, searchValue: (lead) => lead.owner,
-      filter: { value: (lead) => lead.owner, options: ["Me", "Assigned", "Unassigned"].map((item) => ({ value: item, label: item })) },
+      filter: { value: (lead) => lead.owner, options: [...new Set(leads.map((lead) => lead.owner))].sort().map((item) => ({ value: item, label: item })) },
       cell: (lead) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6 ring-1 ring-border"><AvatarFallback className="text-xs">{getInitials(lead.owner)}</AvatarFallback></Avatar>{lead.owner}</span>,
     },
     {
       id: "createdAt", header: columnLabels.createdAt, sortValue: (lead) => lead.createdAt,
       cell: (lead) => <span className="text-muted-foreground">{formatDate(lead.createdAt)}</span>,
     },
-  ], []);
+  ], [leads, sources]);
 
   function changeStatus(status: LeadStatus | "all") {
     setActiveStatus(status);
@@ -312,6 +345,7 @@ export function LeadsWorkspace() {
       company_name: draft.company || null,
       score: draft.score,
       source: draft.source === "AakaarIO" ? "aakaario" : draft.source,
+      owner_id: draft.ownerId,
     };
     // the list updates at once; a failed save rolls back with its own toast
     if (editingLead) {
@@ -339,6 +373,7 @@ export function LeadsWorkspace() {
       company_name: draft.company || null,
       score: draft.score,
       source: draft.source === "AakaarIO" ? "aakaario" : draft.source,
+      owner_id: draft.ownerId,
       status: leadStatusToApi(draft.status),
     });
   }
@@ -416,8 +451,8 @@ export function LeadsWorkspace() {
             return <>
               <BulkSelect label="Change status" options={(Object.keys(statusMeta) as LeadStatus[]).map((id) => ({ value: id, label: statusMeta[id].label }))}
                 onChange={(value) => { clear(); void updateMany(ids, { status: leadStatusToApi(value as LeadStatus) }, `marked ${statusMeta[value as LeadStatus].label.toLowerCase()}`); }} />
-              <BulkSelect label="Assign owner" options={[...(myId ? [{ value: "me", label: "Assign to me" }] : []), { value: "none", label: "Unassign" }]}
-                onChange={(value) => { clear(); void updateMany(ids, { owner_id: value === "me" ? myId : null }, value === "me" ? "assigned to you" : "unassigned"); }} />
+              <BulkSelect label="Assign owner" options={[...owners.map((owner) => ({ value: owner.id, label: owner.name })), { value: "none", label: "Unassign" }]}
+                onChange={(value) => { clear(); void updateMany(ids, { owner_id: value === "none" ? null : value }, value === "none" ? "unassigned" : `assigned to ${ownerName.get(value) ?? "them"}`); }} />
               <BulkButton tone="danger" onClick={() => { clear(); deleteLeads(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
             </>;
           }}
@@ -432,7 +467,7 @@ export function LeadsWorkspace() {
         />
       </section>
 
-      {editingLead !== undefined ? <LeadDialog lead={editingLead} onClose={() => setEditingLead(undefined)} onSave={saveLead} onAutosave={editingLead ? (draft) => autosaveLead(editingLead.id, draft) : undefined} /> : null}
+      {editingLead !== undefined ? <LeadDialog lead={editingLead} sources={sources} owners={owners} onClose={() => setEditingLead(undefined)} onSave={saveLead} onAutosave={editingLead ? (draft) => autosaveLead(editingLead.id, draft) : undefined} /> : null}
       {detailLead ? <LeadDetails lead={detailLead} onClose={() => setDetailLead(null)} onEdit={() => { setEditingLead(detailLead); setDetailLead(null); }} /> : null}
     </div>
   );

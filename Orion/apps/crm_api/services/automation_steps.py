@@ -12,12 +12,10 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-import smtplib
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from email.message import EmailMessage
 from typing import Any
 
 from sqlalchemy import func, select
@@ -31,10 +29,10 @@ from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
 from apps.crm_api.services.work import IST, today
-from shared.config.settings import get_settings
 from shared.db.models.user import User
 from shared.integrations import gemini
 from shared.net.egress import EgressError, guarded_request
+from shared.notifications import email as mail
 
 TRIGGERS = {
     "Lead Created": "lead", "Lead Updated": "lead", "Lead Status Changed": "lead",
@@ -285,21 +283,12 @@ async def calendar_event(c: Ctx, cfg: dict[str, Any]) -> Done:
 
 
 def email_ready() -> bool:
-    s = get_settings()
-    return bool(s.smtp_host and s.smtp_from)
+    return mail.email_ready()
 
 
 def _smtp(to: str, subject: str, body: str) -> None:  # replaced in tests
-    s = get_settings()
-    m = EmailMessage()
-    m["From"], m["To"], m["Subject"] = s.smtp_from, to, subject
-    m.set_content(body)
-    with smtplib.SMTP(str(s.smtp_host), s.smtp_port, timeout=20) as server:
-        if s.smtp_port != 25:
-            server.starttls()
-        if s.smtp_user:
-            server.login(s.smtp_user, s.smtp_password.get_secret_value())
-        server.send_message(m)
+    """Through AakaarIO's mail relay when it is set up, else ORION's own SMTP."""
+    mail.send_email(to, subject, body)
 
 
 async def send_email(c: Ctx, cfg: dict[str, Any]) -> Done:
@@ -313,9 +302,9 @@ async def send_email(c: Ctx, cfg: dict[str, Any]) -> Done:
         raise StepError("Email isn't set up on this server yet, so nothing was sent")
     try:
         await asyncio.to_thread(_smtp, to, subject, body)
-    except (smtplib.SMTPRecipientsRefused, smtplib.SMTPAuthenticationError, smtplib.SMTPSenderRefused) as exc:
+    except mail.MailRefused as exc:
         raise StepError("The mail server refused this email") from exc
-    except (OSError, smtplib.SMTPException) as exc:
+    except (mail.MailUnavailable, OSError) as exc:
         raise StepError("The mail server couldn't be reached", retry=True) from exc
     return Done(f"Emailed {to}: “{subject}”", output=body[:2000])
 

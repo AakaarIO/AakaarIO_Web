@@ -1,6 +1,7 @@
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.utils import formataddr
 import os
 from dotenv import load_dotenv
 
@@ -12,16 +13,20 @@ SMTP_USER = os.getenv("SMTP_USER")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
 
 
-def send_email(receiver_email: str, subject: str, body: str):
+def send_email(receiver_email: str, subject: str, body: str, html: str | None = None,
+               from_name: str | None = None):
+    """Plain text, plus an HTML version when `html` is given (clients pick the best)."""
     try:
         print("Connecting SMTP...")
 
-        msg = MIMEMultipart()
-        msg["From"] = SMTP_USER
+        msg = MIMEMultipart("alternative") if html else MIMEMultipart()
+        msg["From"] = formataddr((from_name, SMTP_USER)) if from_name and SMTP_USER else SMTP_USER
         msg["To"] = receiver_email
         msg["Subject"] = subject
 
-        msg.attach(MIMEText(body, "plain"))
+        msg.attach(MIMEText(body, "plain", "utf-8"))
+        if html:
+            msg.attach(MIMEText(html, "html", "utf-8"))
 
         if not SMTP_HOST or not SMTP_USER:
             raise RuntimeError("SMTP isn't configured (SMTP_HOST / SMTP_USER)")

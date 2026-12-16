@@ -86,7 +86,7 @@ export interface Invite {
 }
 
 /** Only returned once, when the link is made. */
-export type InviteWithLink = Invite & { token: string };
+export type InviteWithLink = Invite & { token: string; emailed?: boolean };
 
 const keys = {
   me: ["orion", "access", "me"] as const,
@@ -159,11 +159,12 @@ export function useAccessMutations() {
     }),
     invite: useMutation({
       mutationFn: (body: { email: string; level: number; manager_id: string | null }) =>
-        crmApi<InviteWithLink>("/api/v1/access/invites", { method: "POST", body }),
+        crmApi<InviteWithLink>("/api/v1/access/invites", { method: "POST", body: { ...body, link_base: linkBase() } }),
       onSuccess,
     }),
     renew: useMutation({
-      mutationFn: (id: string) => crmApi<InviteWithLink>(`/api/v1/access/invites/${id}/renew`, { method: "POST" }),
+      mutationFn: (id: string) =>
+        crmApi<InviteWithLink>(`/api/v1/access/invites/${id}/renew`, { method: "POST", body: { link_base: linkBase() } }),
       onSuccess,
     }),
     revoke: useMutation({
@@ -177,6 +178,9 @@ export function useAccessMutations() {
   };
 }
 
+/** Where ORION is open, so the emailed link opens the same site. */
+const linkBase = () => `${window.location.origin}${withBase("")}`.replace(/\/$/, "");
+
 /** The secret sits in the URL fragment, which browsers never send to a server. */
 export const inviteLink = (token: string) => `${window.location.origin}${withBase("/join")}#invite=${token}`;
 
@@ -188,6 +192,24 @@ export interface InvitePreview {
   invited_by: string;
   expires_at: string;
 }
+
+export interface JoinStarted {
+  challenge: string;
+  email_hint: string;
+  expires_in: number;
+  resend_in: number;
+}
+
+/** Step 1 of joining: name + password; ORION emails a code to the invited address. */
+export const startJoin = (body: { token: string; name: string; password: string }) =>
+  crmApi<JoinStarted>("/api/v1/access/invites/join/start", { method: "POST", anonymous: true, body });
+
+/** Step 2: the code. Creates the account and returns a session. */
+export const verifyJoin = (body: { challenge: string; code: string; app_base?: string }) =>
+  crmApi<{ access_token: string; refresh_token: string; token_type: string; expires_in: number }>(
+    "/api/v1/access/invites/join/verify",
+    { method: "POST", anonymous: true, body },
+  );
 
 export const previewInvite = (token: string) =>
   crmApi<InvitePreview>("/api/v1/access/invites/preview", { method: "POST", anonymous: true, body: { token } });

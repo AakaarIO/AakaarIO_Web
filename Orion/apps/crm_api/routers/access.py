@@ -22,7 +22,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,16 +30,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.models.team import Team, TeamMember
 from shared.audit.service import AuditService
-from shared.auth_rbac import invites, levels
+from shared.auth_rbac import invite_signup, invites, levels, login_codes
 from shared.auth_rbac.dependencies import get_current_principal
 from shared.auth_rbac.plans import PlanLimitError, enforce_seat
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.service import Principal
+from shared.config.settings import get_settings
 from shared.db.models.audit import AuditLog
 from shared.db.models.invite import WorkspaceInvite
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_session
+from shared.notifications import account_mail
 
 router = APIRouter(prefix="/api/v1/access", tags=["access"])
 Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
@@ -60,10 +62,29 @@ class InviteIn(BaseModel):
     email: EmailStr
     level: int = Field(ge=1, le=5)
     manager_id: uuid.UUID | None = None
+    # Where ORION is open in the sender's browser (origin + base path), for
+    # the link in the email. Used only if it is one of this deployment's hosts.
+    link_base: str | None = Field(default=None, max_length=300)
+
+
+class RenewIn(BaseModel):
+    link_base: str | None = Field(default=None, max_length=300)
 
 
 class PreviewIn(BaseModel):
     token: str = Field(min_length=20, max_length=200)
+
+
+class JoinStartIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=10, max_length=72)
+
+
+class JoinVerifyIn(BaseModel):
+    challenge: str = Field(min_length=20, max_length=200)
+    code: str = Field(pattern=r"^\d{6}$")
+    app_base: str | None = Field(default=None, max_length=300)
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
@@ -506,6 +527,24 @@ async def _invites_out(
     ]
 
 
+async def _email_invite(
+    db: AsyncSession, p: Principal, i: WorkspaceInvite, secret: str, link_base: str | None
+) -> bool:
+    """Commit, then email the link. The link exists either way; the result
+    says whether the email went out."""
+    await db.commit()
+    workspace = await db.get(Workspace, p.workspace_id)
+    sender = await db.get(User, p.user_id)
+    return await account_mail.send_invitation(
+        to=i.email,
+        workspace=workspace.name if workspace else "your team",
+        inviter=(sender.full_name or sender.email) if sender else "Your team",
+        role=levels.LEVEL_NAMES[i.level],
+        url=f"{account_mail.app_base(link_base)}/join#invite={secret}",
+        expires_at=i.expires_at,
+    )
+
+
 async def _open_invite(db: AsyncSession, p: Principal, invite_id: uuid.UUID) -> WorkspaceInvite:
     i = (
         await db.execute(
@@ -604,18 +643,24 @@ async def create_invite(payload: InviteIn, db: Db, p: ManagerUp) -> dict[str, An
     db.add(i)
     await db.flush()
     await _record_invite(db, p, "access.invited", i)
-    return {**(await _invites_out(db, p, [i]))[0], "token": secret}
+    out = (await _invites_out(db, p, [i]))[0]
+    emailed = await _email_invite(db, p, i, secret, payload.link_base)
+    return {**out, "token": secret, "emailed": emailed}
 
 
 @router.post("/invites/{invite_id}/renew")
-async def renew_invite(invite_id: uuid.UUID, db: Db, p: ManagerUp) -> dict[str, Any]:
+async def renew_invite(
+    invite_id: uuid.UUID, db: Db, p: ManagerUp, payload: RenewIn | None = None
+) -> dict[str, Any]:
     i = await _open_invite(db, p, invite_id)
     secret, i.token_hash = invites.new_secret()  # the old link stops working
     i.expires_at = datetime.now(UTC) + invites.TTL
     i.created_by = p.user_id  # whoever renews it vouches for it
     await db.flush()
     await _record_invite(db, p, "access.invite_renewed", i)
-    return {**(await _invites_out(db, p, [i]))[0], "token": secret}
+    out = (await _invites_out(db, p, [i]))[0]
+    emailed = await _email_invite(db, p, i, secret, payload.link_base if payload else None)
+    return {**out, "token": secret, "emailed": emailed}
 
 
 @router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -643,6 +688,78 @@ async def preview_invite(payload: PreviewIn, request: Request, db: Db) -> dict[s
         "level_name": levels.LEVEL_NAMES[i.level],
         "invited_by": sender.full_name or sender.email,
         "expires_at": i.expires_at.isoformat(),
+    }
+
+
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+@router.post("/invites/join/start")
+async def join_start(payload: JoinStartIn, request: Request, db: Db) -> dict[str, Any]:
+    """Invitation link + name + password: email a code to the invited address."""
+    if not await shared_limiter().hit(f"invite-ip:{_ip(request)}", limit=30):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again in a minute."
+        )
+    try:
+        started = await invite_signup.start(
+            db, secret=payload.token, name=payload.name, password=payload.password, ip=_ip(request)
+        )
+    except invites.InviteError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except login_codes.TooSoonError as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"A code was just sent. You can ask for another in {exc.retry_after} seconds."
+            if exc.retry_after <= 120
+            else "Too many codes asked for. Try again in a few minutes.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    except login_codes.EmailUnavailableError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "ORION couldn't email your code right now. Try again shortly.",
+        ) from exc
+    return {
+        "challenge": started.challenge,
+        "email_hint": started.email_hint,
+        "expires_in": started.expires_in,
+        "resend_in": started.resend_in,
+    }
+
+
+@router.post("/invites/join/verify")
+async def join_verify(
+    payload: JoinVerifyIn, request: Request, db: Db, background: BackgroundTasks
+) -> dict[str, Any]:
+    """The emailed code: create the account, use up the invitation, sign in."""
+    if not await shared_limiter().hit(f"login-code-ip:{_ip(request)}", limit=30):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again in a minute."
+        )
+    try:
+        user, workspace, tokens = await invite_signup.finish(
+            db, challenge=payload.challenge, code=payload.code
+        )
+    except login_codes.CodeError as exc:
+        detail = str(exc)
+        if exc.remaining is not None:
+            detail += f" {exc.remaining} {'try' if exc.remaining == 1 else 'tries'} left."
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail) from exc
+    background.add_task(
+        account_mail.send_joined,
+        to=user.email,
+        name=user.full_name or user.email,
+        workspace=workspace.name,
+        role=levels.LEVEL_NAMES[user.level],
+        base=account_mail.app_base(payload.app_base),
+    )
+    return {
+        "access_token": tokens.access_token,
+        "refresh_token": tokens.refresh_token,
+        "token_type": "bearer",
+        "expires_in": get_settings().access_token_ttl_seconds,
     }
 
 

@@ -41,6 +41,7 @@ need AAKAARIO_SECRET_KEY "$(openssl rand -hex 48)"
 need ORION_JWT_SECRET "$(openssl rand -hex 48)"
 need ORION_VAULT_MASTER_KEY "$(openssl rand -base64 32)"
 need METRICS_TOKEN "$(openssl rand -hex 32)"
+need ORION_MAIL_SECRET "$(openssl rand -hex 32)"  # ORION -> AakaarIO mail relay
 need ORION_S3_SECRET_KEY "$(openssl rand -hex 24)"
 need ORION_ADMIN_EMAIL "admin@aakaario.test"
 need ORION_ADMIN_PASSWORD "$(openssl rand -hex 12)"

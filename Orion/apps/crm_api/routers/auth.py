@@ -11,16 +11,16 @@ import time
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.services.vault import has_access
-from shared.auth_rbac import aakaario_sso, invites, levels
-from shared.auth_rbac.dependencies import CurrentPrincipal
-from shared.auth_rbac.plans import PlanLimitError, is_expired
 from shared.audit.service import AuditService
+from shared.auth_rbac import aakaario_sso, invites, levels, login_codes
+from shared.auth_rbac.dependencies import CurrentPrincipal
 from shared.auth_rbac.password import hash_password, verify_password
+from shared.auth_rbac.plans import PlanLimitError, is_expired
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.schemas import (
     LoginRequest,
@@ -43,6 +43,7 @@ from shared.config.settings import get_settings
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_session
+from shared.notifications import account_mail
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -116,6 +117,11 @@ async def login(
     workspace_id: OptionalWorkspaceHeader = None,
 ) -> TokenPairResponse:
     settings = get_settings()
+    if settings.email_code_required:
+        # Password alone is not enough: /login/start + /login/verify instead.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Sign in with the code ORION emails you"
+        )
     limiter = shared_limiter()
     # Per-IP throttle plus a per-account failure lockout, both in Redis so
     # they hold across every replica (a per-process limit multiplies by N).
@@ -147,6 +153,159 @@ async def login(
         raise _INVALID_CREDENTIALS from exc
 
     return TokenPairResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
+    )
+
+
+class LoginStartResponse(BaseModel):
+    challenge: str
+    email_hint: str
+    expires_in: int
+    resend_in: int
+
+
+@router.post(
+    "/login/start",
+    response_model=LoginStartResponse,
+    summary="Check email and password, then email a 6-digit sign-in code",
+)
+async def login_start(
+    payload: LoginRequest,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> LoginStartResponse:
+    settings = get_settings()
+    limiter = shared_limiter()
+    ip = _client_ip(request)
+    if not await limiter.hit(f"login-ip:{ip}", limit=settings.login_rate_limit_per_minute):
+        raise _TOO_MANY
+    account = f"login-fail:any:{payload.email.lower()}"
+    if (
+        await limiter.count(account, window_seconds=settings.login_lockout_seconds)
+        >= settings.login_max_failures
+    ):
+        raise _TOO_MANY
+    try:
+        started = await login_codes.start(
+            session, email=payload.email, password=payload.password, ip=ip
+        )
+    except AuthenticationError as exc:
+        await limiter.hit(account, limit=10**9, window_seconds=settings.login_lockout_seconds)
+        raise _INVALID_CREDENTIALS from exc
+    except login_codes.TooSoonError as exc:
+        wait = exc.retry_after
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"A code was just sent. You can ask for another in {wait} seconds."
+            if wait <= 120
+            else "Too many codes asked for. Try again in a few minutes.",
+            headers={"Retry-After": str(wait)},
+        ) from exc
+    except login_codes.EmailUnavailableError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "ORION couldn't email your sign-in code right now. Try again shortly.",
+        ) from exc
+    return LoginStartResponse(
+        challenge=started.challenge,
+        email_hint=started.email_hint,
+        expires_in=started.expires_in,
+        resend_in=started.resend_in,
+    )
+
+
+class LoginVerifyRequest(BaseModel):
+    challenge: str = Field(min_length=20, max_length=200)
+    code: str = Field(pattern=r"^\d{6}$")
+    workspace_id: uuid.UUID | None = None
+    # Where ORION is open (origin + base path), for the link in the alert email.
+    app_base: str | None = Field(default=None, max_length=300)
+
+
+def _alert(
+    background: BackgroundTasks,
+    request: Request,
+    user: User,
+    workspace_name: str,
+    method: str,
+    app_base: str | None,
+) -> None:
+    """Queue the 'new sign-in' email; it never delays or fails the sign-in."""
+    background.add_task(
+        account_mail.send_signin_alert,
+        to=user.email,
+        user_id=str(user.id),
+        name=user.full_name or user.email,
+        workspace=workspace_name,
+        ip=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        method=method,
+        base=account_mail.app_base(app_base),
+    )
+
+
+class WorkspaceOption(BaseModel):
+    id: uuid.UUID
+    name: str
+    level_name: str
+
+
+class LoginVerifyResponse(BaseModel):
+    """Tokens, or (when the password opens several workspaces) the list to
+    pick from; send the same code again with the chosen workspace_id."""
+
+    access_token: str | None = None
+    refresh_token: str | None = None
+    token_type: str = "bearer"
+    expires_in: int | None = None
+    choose: list[WorkspaceOption] = Field(default_factory=list)
+
+
+@router.post(
+    "/login/verify",
+    response_model=LoginVerifyResponse,
+    summary="Exchange the emailed sign-in code for a session",
+)
+async def login_verify(
+    payload: LoginVerifyRequest,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+    background: BackgroundTasks,
+) -> LoginVerifyResponse:
+    if not await shared_limiter().hit(f"login-code-ip:{_client_ip(request)}", limit=30):
+        raise _TOO_MANY
+    try:
+        result = await login_codes.verify(
+            session,
+            challenge=payload.challenge,
+            code=payload.code,
+            workspace_id=payload.workspace_id,
+        )
+    except login_codes.CodeError as exc:
+        detail = str(exc)
+        if exc.remaining is not None:
+            detail += f" {exc.remaining} {'try' if exc.remaining == 1 else 'tries'} left."
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail) from exc
+    if isinstance(result, list):
+        return LoginVerifyResponse(
+            choose=[
+                WorkspaceOption(id=c.workspace_id, name=c.name, level_name=c.level_name)
+                for c in result
+            ]
+        )
+    user, tokens = result
+    workspace = await session.get(Workspace, user.workspace_id)
+    _alert(
+        background,
+        request,
+        user,
+        workspace.name if workspace else "ORION",
+        "Email, password and emailed code",
+        payload.app_base,
+    )
+    return LoginVerifyResponse(
         access_token=tokens.access_token,
         refresh_token=tokens.refresh_token,
         expires_in=get_settings().access_token_ttl_seconds,
@@ -257,6 +416,7 @@ class SSOExchangeRequest(BaseModel):
     token: str = Field(min_length=20, max_length=4096)
     # The secret from an invitation link, when joining someone's workspace.
     invite: str | None = Field(default=None, min_length=20, max_length=200)
+    app_base: str | None = Field(default=None, max_length=300)
 
 
 class SSOExchangeResponse(TokenPairResponse):
@@ -273,6 +433,7 @@ async def sso_aakaario(
     payload: SSOExchangeRequest,
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+    background: BackgroundTasks,
 ) -> SSOExchangeResponse:
     if not await shared_limiter().hit(f"sso-ip:{_client_ip(request)}", limit=30):
         raise _TOO_MANY
@@ -284,6 +445,7 @@ async def sso_aakaario(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except aakaario_sso.SSOError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+    _alert(background, request, result.user, result.workspace.name, "AakaarIO", payload.app_base)
     return SSOExchangeResponse(
         access_token=result.tokens.access_token,
         refresh_token=result.tokens.refresh_token,

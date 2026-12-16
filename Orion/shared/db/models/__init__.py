@@ -9,6 +9,7 @@ from shared.db.models.audit import AuditLog
 from shared.db.models.ingested_event import IngestedEvent
 from shared.db.models.invite import WorkspaceInvite
 from shared.db.models.log_entry import LogEntry, LogLevel
+from shared.db.models.login_code import LoginCode
 from shared.db.models.rbac import Permission, Role, RolePermission, UserRole
 from shared.db.models.run import Run
 from shared.db.models.user import User
@@ -28,6 +29,7 @@ __all__ = [
     "IngestedEvent",
     "LogEntry",
     "LogLevel",
+    "LoginCode",
     "Permission",
     "Role",
     "RolePermission",

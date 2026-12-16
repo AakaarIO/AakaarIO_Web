@@ -11,6 +11,7 @@ export interface Lead {
   score: number;
   source: LeadSource;
   owner: string;
+  ownerId: string | null;
   createdAt: string;
 }
 
@@ -25,4 +26,5 @@ export interface LeadDraft {
   status: LeadStatus;
   score: number;
   source: LeadSource;
+  ownerId: string | null;
 }

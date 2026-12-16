@@ -52,6 +52,7 @@ export function toLead(l: ApiLead, owners: Map<string, string>): Lead {
     score: l.score,
     source: l.source ?? "Other",
     owner: (l.owner_id && owners.get(l.owner_id)) || UNASSIGNED,
+    ownerId: l.owner_id ?? null,
     createdAt: l.created_at,
   };
 }

@@ -1,8 +1,8 @@
 """Workspace invitations: create a link, look at it, accept it.
 
-Accepting needs both halves: the secret link, and an AakaarIO sign-in with the
-invited email address. A forwarded link, or someone else signing up with that
-address, is not enough on its own.
+Accepting needs both halves: the secret link, and proof of the invited
+mailbox: either an AakaarIO sign-in with that address, or a code emailed to
+it (invite_signup.py). A forwarded link alone is not enough.
 """
 
 from __future__ import annotations
@@ -31,6 +31,10 @@ class InviteError(Exception):
 
 
 _GONE = "This invitation is no longer valid. Ask whoever invited you for a new link."
+_NOT_FOUND = (
+    "This invitation link isn't valid. It may be incomplete, or a newer invitation "
+    "replaced it. Open the latest email, or ask whoever invited you to send it again."
+)
 
 
 def new_secret() -> tuple[str, str]:
@@ -44,42 +48,66 @@ def _hash(secret: str) -> str:
 
 
 async def find_open(
-    db: AsyncSession, secret: str, *, lock: bool = False
+    db: AsyncSession,
+    secret: str | None = None,
+    *,
+    token_hash: str | None = None,
+    lock: bool = False,
 ) -> tuple[WorkspaceInvite, Workspace, User]:
     """The pending invitation behind a link, its workspace and who sent it.
 
-    An invitation is only as good as its sender: once they leave or lose the
-    level it took to send it, it stops working.
+    Only someone holding the link learns why it can't be used. An invitation
+    is only as good as its sender: once they leave or lose the level it took
+    to send it, it stops working.
     """
-    stmt = select(WorkspaceInvite).where(WorkspaceInvite.token_hash == _hash(secret))
-    invite = (
-        await db.execute(stmt.with_for_update() if lock else stmt)
-    ).scalar_one_or_none()
-    if invite is None or invite.status != "pending" or invite.expires_at <= datetime.now(UTC):
-        raise InviteError(_GONE)
+    digest = token_hash or _hash(secret or "")
+    stmt = select(WorkspaceInvite).where(WorkspaceInvite.token_hash == digest)
+    invite = (await db.execute(stmt.with_for_update() if lock else stmt)).scalar_one_or_none()
+    if invite is None:
+        raise InviteError(_NOT_FOUND)
+    if invite.status == "accepted":
+        raise InviteError("This invitation was already used. Sign in to ORION instead.")
+    if invite.status != "pending":
+        raise InviteError("This invitation was cancelled. Ask whoever invited you for a new one.")
+    if invite.expires_at <= datetime.now(UTC):
+        raise InviteError(
+            f"This invitation expired on {invite.expires_at:%d %b %Y}. "
+            "Ask whoever invited you to send it again."
+        )
     sender = await db.get(User, invite.created_by) if invite.created_by else None
-    if sender is None or not sender.is_active:
-        raise InviteError(_GONE)
-    if sender.level < levels.MANAGER or (
-        sender.level <= invite.level and sender.level != levels.OWNER
+    if (
+        sender is None
+        or not sender.is_active
+        or sender.level < levels.MANAGER
+        or (sender.level <= invite.level and sender.level != levels.OWNER)
     ):
-        raise InviteError(_GONE)
+        raise InviteError(
+            "The person who invited you can no longer add people. Ask an Admin to invite you again."
+        )
     workspace = await db.get(Workspace, invite.workspace_id)
     assert workspace is not None  # FK
     return invite, workspace, sender
 
 
 async def accept(
-    db: AsyncSession, secret: str, *, email: str, name: str, external_ref: str, password: str
+    db: AsyncSession,
+    secret: str | None = None,
+    *,
+    token_hash: str | None = None,
+    email: str,
+    name: str,
+    external_ref: str | None,
+    password: str,
 ) -> tuple[User, Workspace]:
-    invite, workspace, _ = await find_open(db, secret, lock=True)
+    """`password` is already hashed (or unusable, for AakaarIO-only accounts)."""
+    invite, workspace, _ = await find_open(db, secret, token_hash=token_hash, lock=True)
     if invite.email != email:
         raise InviteError(
             f"This invitation was sent to {invite.email}. Sign in to AakaarIO with that address."
         )
     users = UserRepository(db, workspace.id)
     if await users.get_by_email(email) is not None:
-        raise InviteError("You already have an account in this workspace.")
+        raise InviteError("You already have an account in this workspace. Sign in instead.")
     await db.execute(select(Workspace.id).where(Workspace.id == workspace.id).with_for_update())
     await enforce_seat(db, workspace.id)
 
@@ -119,4 +147,16 @@ async def memberships(db: AsyncSession, external_ref: str) -> list[tuple[User, W
     return [(u, w) for u, w in rows.all()]
 
 
-__all__ = ["TTL", "InviteError", "accept", "find_open", "memberships", "new_secret"]
+def token_hash(secret: str) -> str:
+    return _hash(secret)
+
+
+__all__ = [
+    "TTL",
+    "InviteError",
+    "accept",
+    "find_open",
+    "memberships",
+    "new_secret",
+    "token_hash",
+]
