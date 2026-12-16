@@ -51,6 +51,33 @@ class Glance:
     new_leads: int = 0
 
 
+# Motion for the mail apps that play CSS animation (Apple Mail, iOS, Samsung,
+# Outlook.com). Everywhere else the inline styles already show the finished
+# design, so nothing depends on it; reduced-motion settings switch it off.
+_MOTION = """
+:root{color-scheme:dark}
+body{margin:0;background:#060607}
+@keyframes oRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes oFade{from{opacity:0}to{opacity:1}}
+@keyframes oFlow{from{background-position:0% 50%}to{background-position:200% 50%}}
+@keyframes oPop{0%{opacity:0;transform:scale(.86)}
+70%{transform:scale(1.04)}100%{opacity:1;transform:none}}
+@keyframes oGlow{0%,100%{box-shadow:0 0 0 rgba(255,107,0,0)}
+50%{box-shadow:0 0 24px rgba(255,107,0,.55)}}
+@keyframes oDigits{from{opacity:0;letter-spacing:2px}to{opacity:1;letter-spacing:12px}}
+.o-card{animation:oRise .7s cubic-bezier(.2,.7,.2,1) both}
+.o-bar{background-size:200% 100%!important;animation:oFlow 3.2s linear infinite}
+.o-eyebrow{animation:oFade .6s .2s ease-out both}
+.o-stat{animation:oPop .55s ease-out both}
+.o-stat0{animation-delay:.35s}.o-stat1{animation-delay:.5s}.o-stat2{animation-delay:.65s}
+.o-btn{animation:oGlow 2.4s ease-in-out 1s infinite}
+.o-code{animation:oDigits .9s .3s ease-out both}
+@media (max-width:600px){.pad{padding:28px 22px!important}}
+@media (prefers-reduced-motion:reduce){
+.o-card,.o-bar,.o-eyebrow,.o-stat,.o-btn,.o-code{animation:none!important}}
+"""
+
+
 def _asset(name: str) -> str:
     """Email images live on the AakaarIO site (UI-Server/public/email/)."""
     return f"{get_settings().aakaario_app_url.rstrip('/')}/email/{name}"
@@ -70,7 +97,7 @@ def _eyebrow(text: str) -> str:
         f"margin:0 0 10px;font:700 11px/1 {FONT};letter-spacing:2.2px;"
         f"text-transform:uppercase;color:{ORANGE}"
     )
-    return f'<p style="{style}">{escape(text)}</p>'
+    return f'<p class="o-eyebrow" style="{style}">{escape(text)}</p>'
 
 
 def _p(text: str, *, small: bool = False) -> str:
@@ -86,7 +113,7 @@ def _button(label: str, url: str) -> str:
     )
     return (
         '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 6px">'
-        f'<tr><td bgcolor="{ORANGE}" style="border-radius:999px;background:{ORANGE};'
+        f'<tr><td class="o-btn" bgcolor="{ORANGE}" style="border-radius:999px;background:{ORANGE};'
         f'background-image:linear-gradient(90deg,{ORANGE},#FF8A2B)">'
         f'<a href="{escape(url, quote=True)}" style="{link}">{escape(label)} &rarr;</a>'
         "</td></tr></table>"
@@ -99,7 +126,7 @@ def _code_box(code: str) -> str:
         f"background:{WELL};text-align:center;font:800 36px/1 {MONO};"
         f"letter-spacing:12px;color:{ORANGE}"
     )
-    return f'<div style="{style}">{escape(code)}</div>'
+    return f'<div class="o-code" style="{style}">{escape(code)}</div>'
 
 
 def _facts(rows: list[tuple[str, str]]) -> str:
@@ -122,9 +149,9 @@ def _stats(items: list[tuple[str, int]]) -> str:
     label = f"display:block;margin-top:8px;font:12px/1.3 {FONT};color:{MUTED}"
     gap = '<td width="10" style="font-size:0;line-height:0">&nbsp;</td>'
     tds = gap.join(
-        f'<td width="33%" bgcolor="{WELL}" style="{cell}">'
+        f'<td class="o-stat o-stat{i}" width="33%" bgcolor="{WELL}" style="{cell}">'
         f'<span style="{number}">{value:,}</span><span style="{label}">{escape(name)}</span></td>'
-        for name, value in items
+        for i, (name, value) in enumerate(items)
     )
     return (
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
@@ -151,7 +178,7 @@ def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str 
     h1 = f"margin:0;font:800 26px/1.25 {FONT};letter-spacing:-0.3px;color:{HEAD}"
     foot = f"padding:24px 12px 0;font:12px/1.7 {FONT};color:{FAINT};text-align:center"
     hidden = "display:none;max-height:0;overflow:hidden;opacity:0;color:transparent"
-    orion_logo = escape(_asset("orion-logo.png"), quote=True)
+    orion_logo = escape(_asset("orion-logo-animated.gif"), quote=True)
     aakaario_mark = escape(_asset("aakaario-mark.png"), quote=True)
     # Shown as text when a mail app blocks images.
     logo_img = f"display:block;border:0;outline:none;{wordmark}"
@@ -162,8 +189,7 @@ def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str 
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
 <title>{escape(title)}</title>
-<style>:root{{color-scheme:dark}}body{{margin:0;background:{PAGE}}}
-@media (max-width:600px){{.pad{{padding:28px 22px!important}}}}</style></head>
+<style>{_MOTION}</style></head>
 <body bgcolor="{PAGE}" style="margin:0;padding:0;background:{PAGE}">
 <div style="{hidden}">{escape(preheader)}</div>
 <table {grid} bgcolor="{PAGE}" style="background:{PAGE}"><tr>
@@ -172,13 +198,13 @@ def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str 
 <tr><td style="padding:0 6px 22px">
 <table {grid}><tr>
 <td align="left" valign="middle">
-<img src="{orion_logo}" width="160" height="56" alt="ORION" style="{logo_img}"></td>
+<img src="{orion_logo}" width="160" height="68" alt="ORION" style="{logo_img}"></td>
 <td align="right" valign="middle" style="{by}">Powered by&nbsp;
 <img src="{aakaario_mark}" width="22" height="22" alt="" style="{mark_img}">&nbsp;<span
 style="color:{TEXT};font-weight:700">AakaarIO</span></td>
 </tr></table></td></tr>
-<tr><td bgcolor="{CARD}" style="{card}">
-<div style="{glow}">&nbsp;</div>
+<tr><td class="o-card" bgcolor="{CARD}" style="{card}">
+<div class="o-bar" style="{glow}">&nbsp;</div>
 <div class="pad" style="padding:38px 40px 36px">
 {_eyebrow(eyebrow) if eyebrow else ""}<h1 style="{h1}">{escape(title)}</h1>
 {body}

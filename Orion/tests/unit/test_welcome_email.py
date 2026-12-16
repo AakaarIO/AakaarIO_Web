@@ -118,6 +118,7 @@ def test_emails_carry_the_orion_and_aakaario_logos(monkeypatch) -> None:  # type
 
     monkeypatch.setattr(get_settings(), "aakaario_app_url", "https://aakaario.com/")
     mail = templates.code(code="482913", minutes=10, purpose="login")
-    assert 'src="https://aakaario.com/email/orion-logo.png"' in mail.html
+    assert 'src="https://aakaario.com/email/orion-logo-animated.gif"' in mail.html
+    assert "@keyframes" in mail.html and "prefers-reduced-motion" in mail.html
     assert 'src="https://aakaario.com/email/aakaario-mark.png"' in mail.html
     assert 'alt="ORION"' in mail.html  # readable when images are blocked
