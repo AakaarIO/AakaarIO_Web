@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.8.0...v0.9.0) (2026-12-16)
+
+
+### Features
+
+* **orion:** email OTP sign-in, emailed invitations, AakaarIO mail relay and live Leads ([c72e7e8](https://github.com/AakaarIO/AakaarIO_Web/commit/c72e7e827f35de540a95f625f7fb4a1cbd1d92fb))
+
 ## [0.8.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.7.0...v0.8.0) (2026-12-15)
 
 
