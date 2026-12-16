@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import time
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.lead import Lead
+from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.services.vault import has_access
+from apps.crm_api.services.work import today
 from shared.audit.service import AuditService
 from shared.auth_rbac import aakaario_sso, invites, levels, login_codes
 from shared.auth_rbac.dependencies import CurrentPrincipal
@@ -43,7 +48,7 @@ from shared.config.settings import get_settings
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_session
-from shared.notifications import account_mail
+from shared.notifications import account_mail, templates
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -224,15 +229,47 @@ class LoginVerifyRequest(BaseModel):
     app_base: str | None = Field(default=None, max_length=300)
 
 
-def _alert(
+async def _glance(session: AsyncSession, user: User) -> templates.Glance | None:
+    """The person's day at a glance for the sign-in email. Never fails a sign-in."""
+    try:
+        day = today()
+        mine = (
+            Task.workspace_id == user.workspace_id,
+            Task.assigned_to == user.id,
+            Task.status == TaskStatus.OPEN,
+        )
+        due_today = await session.scalar(
+            select(func.count()).select_from(Task).where(*mine, Task.due_date == day)
+        )
+        overdue = await session.scalar(
+            select(func.count()).select_from(Task).where(*mine, Task.due_date < day)
+        )
+        leads = select(func.count()).select_from(Lead).where(
+            Lead.workspace_id == user.workspace_id,
+            Lead.created_at >= datetime.now(UTC) - timedelta(days=7),
+        )
+        if user.level < levels.ADMIN:
+            leads = leads.where(Lead.owner_id == user.id)
+        new_leads = await session.scalar(leads)
+        return templates.Glance(
+            due_today=int(due_today or 0), overdue=int(overdue or 0), new_leads=int(new_leads or 0)
+        )
+    except Exception:  # the numbers are a nicety; the email still goes out
+        return None
+
+
+async def _alert(
     background: BackgroundTasks,
     request: Request,
+    session: AsyncSession,
     user: User,
     workspace_name: str,
     method: str,
     app_base: str | None,
+    *,
+    every_time: bool = True,
 ) -> None:
-    """Queue the 'new sign-in' email; it never delays or fails the sign-in."""
+    """Queue the welcome-back email; it never delays or fails the sign-in."""
     background.add_task(
         account_mail.send_signin_alert,
         to=user.email,
@@ -243,6 +280,8 @@ def _alert(
         user_agent=request.headers.get("user-agent"),
         method=method,
         base=account_mail.app_base(app_base),
+        glance=await _glance(session, user),
+        every_time=every_time,
     )
 
 
@@ -297,9 +336,10 @@ async def login_verify(
         )
     user, tokens = result
     workspace = await session.get(Workspace, user.workspace_id)
-    _alert(
+    await _alert(
         background,
         request,
+        session,
         user,
         workspace.name if workspace else "ORION",
         "Email, password and emailed code",
@@ -445,7 +485,16 @@ async def sso_aakaario(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except aakaario_sso.SSOError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
-    _alert(background, request, result.user, result.workspace.name, "AakaarIO", payload.app_base)
+    await _alert(
+        background,
+        request,
+        session,
+        result.user,
+        result.workspace.name,
+        "AakaarIO",
+        payload.app_base,
+        every_time=False,  # AakaarIO hands people over often: once per device a day
+    )
     return SSOExchangeResponse(
         access_token=result.tokens.access_token,
         refresh_token=result.tokens.refresh_token,

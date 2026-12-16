@@ -1,21 +1,35 @@
-"""ORION's transactional emails: one branded layout, a plain-text twin for each.
+"""ORION's transactional emails, in the product's own look: near-black
+surfaces, ORION orange, and a plain-text twin for every message.
 
 Every value is HTML-escaped before it goes into the markup, and links are
-only ever built by the server. The layout is table-based with inline styles,
-because that is what Gmail, Outlook and Apple Mail all render the same way.
+only ever built by the server. The layout is table-based with inline styles
+and bgcolor fallbacks, because that is what Gmail, Outlook and Apple Mail
+all render the same way. The page declares a dark colour scheme so mail
+apps keep the dark design instead of inverting it.
 """
 
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from html import escape
 
-BRAND = "#FF6B00"
-INK = "#18181b"
-MUTED = "#52525b"
-FAINT = "#a1a1aa"
-LINE = "#e4e4e7"
+from shared.config.settings import get_settings
+
+# The ORION palette (apps/web globals.css).
+ORANGE = "#FF6B00"
+ORANGE_SOFT = "#FFB347"
+PAGE = "#060607"
+CARD = "#111114"
+WELL = "#0A0A0C"
+LINE = "#26262B"
+TEXT = "#E6E6EA"
+HEAD = "#FAFAFA"
+MUTED = "#A1A1AA"
+FAINT = "#71717A"
+ON_ORANGE = "#160800"
+
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 FONT = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
@@ -28,82 +42,162 @@ class Email:
     html: str
 
 
+@dataclass(frozen=True, slots=True)
+class Glance:
+    """'Your day at a glance' numbers for the sign-in email."""
+
+    due_today: int = 0
+    overdue: int = 0
+    new_leads: int = 0
+
+
+def _asset(name: str) -> str:
+    """Email images live on the AakaarIO site (UI-Server/public/email/)."""
+    return f"{get_settings().aakaario_app_url.rstrip('/')}/email/{name}"
+
+
 def _when(at: datetime) -> str:
     at = at.astimezone(UTC)
     ist = at.astimezone(IST)
     return f"{ist:%d %b %Y, %H:%M} IST ({at:%H:%M} UTC)"
 
 
+# ── building blocks ───────────────────────────────────────────────────────
+
+
+def _eyebrow(text: str) -> str:
+    style = (
+        f"margin:0 0 10px;font:700 11px/1 {FONT};letter-spacing:2.2px;"
+        f"text-transform:uppercase;color:{ORANGE}"
+    )
+    return f'<p style="{style}">{escape(text)}</p>'
+
+
+def _p(text: str, *, small: bool = False) -> str:
+    size, color = ("13px", MUTED) if small else ("15px", TEXT)
+    style = f"margin:14px 0 0;font:{size}/1.65 {FONT};color:{color}"
+    return f'<p style="{style}">{text}</p>'
+
+
 def _button(label: str, url: str) -> str:
     link = (
-        "display:inline-block;padding:13px 28px;"
-        f"font:600 15px/1 {FONT};color:#ffffff;text-decoration:none;border-radius:999px"
+        "display:inline-block;padding:14px 30px;"
+        f"font:700 15px/1 {FONT};color:{ON_ORANGE};text-decoration:none;border-radius:999px"
     )
     return (
-        '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px">'
-        f'<tr><td style="border-radius:999px;background:{BRAND}">'
-        f'<a href="{escape(url, quote=True)}" style="{link}">{escape(label)}</a>'
+        '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 6px">'
+        f'<tr><td bgcolor="{ORANGE}" style="border-radius:999px;background:{ORANGE};'
+        f'background-image:linear-gradient(90deg,{ORANGE},#FF8A2B)">'
+        f'<a href="{escape(url, quote=True)}" style="{link}">{escape(label)} &rarr;</a>'
         "</td></tr></table>"
     )
 
 
 def _code_box(code: str) -> str:
     style = (
-        f"margin:24px 0 8px;padding:18px 0;border:1px solid {LINE};border-radius:14px;"
-        f"background:#fafafa;text-align:center;font:700 34px/1 {MONO};"
-        f"letter-spacing:10px;color:{INK}"
+        f"margin:24px 0 8px;padding:22px 0;border:1px solid #5C2A07;border-radius:16px;"
+        f"background:{WELL};text-align:center;font:800 36px/1 {MONO};"
+        f"letter-spacing:12px;color:{ORANGE}"
     )
     return f'<div style="{style}">{escape(code)}</div>'
 
 
 def _facts(rows: list[tuple[str, str]]) -> str:
-    key = f"padding:8px 0;color:{MUTED};width:38%;vertical-align:top"
-    value = f"padding:8px 0;color:{INK};font-weight:600"
+    key = f"padding:11px 0;color:{MUTED};width:40%;vertical-align:top;border-top:1px solid {LINE}"
+    value = f"padding:11px 0;color:{HEAD};font-weight:600;border-top:1px solid {LINE}"
     cells = "".join(
         f'<tr><td style="{key}">{escape(k)}</td><td style="{value}">{escape(v)}</td></tr>'
         for k, v in rows
     )
-    table = (
-        f"margin:20px 0 4px;border-top:1px solid {LINE};border-bottom:1px solid {LINE};"
-        f"font:14px/1.4 {FONT}"
-    )
+    table = f"margin:22px 0 4px;border-bottom:1px solid {LINE};font:14px/1.4 {FONT}"
     return f'<table role="presentation" width="100%" style="{table}">{cells}</table>'
 
 
-def _p(text: str, *, small: bool = False) -> str:
-    size, color = ("13px", MUTED) if small else ("15px", INK)
-    return f'<p style="margin:14px 0 0;font-size:{size};line-height:1.6;color:{color}">{text}</p>'
-
-
-def _layout(*, preheader: str, title: str, body: str, footer: str) -> str:
-    grid = 'role="presentation" width="100%" cellpadding="0" cellspacing="0"'
-    brand = f"padding:0 4px 18px;font:800 20px/1 {FONT};letter-spacing:3px;color:{INK}"
-    by = f"font-weight:500;font-size:12px;letter-spacing:0;color:{FAINT}"
-    card = (
-        f"background:#ffffff;border:1px solid {LINE};border-radius:18px;"
-        f"padding:36px 36px 32px;font-family:{FONT}"
+def _stats(items: list[tuple[str, int]]) -> str:
+    cell = (
+        f"padding:16px 8px;background:{WELL};border:1px solid {LINE};border-radius:14px;"
+        "text-align:center;vertical-align:top"
     )
-    bar = f"height:4px;width:44px;border-radius:4px;background:{BRAND};margin-bottom:22px"
-    foot = f"padding:20px 8px 0;font:12px/1.6 {FONT};color:{FAINT};text-align:center"
-    hidden = "display:none;max-height:0;overflow:hidden;opacity:0"
+    number = f"display:block;font:800 28px/1 {FONT};color:{ORANGE}"
+    label = f"display:block;margin-top:8px;font:12px/1.3 {FONT};color:{MUTED}"
+    gap = '<td width="10" style="font-size:0;line-height:0">&nbsp;</td>'
+    tds = gap.join(
+        f'<td width="33%" bgcolor="{WELL}" style="{cell}">'
+        f'<span style="{number}">{value:,}</span><span style="{label}">{escape(name)}</span></td>'
+        for name, value in items
+    )
+    return (
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        f'style="margin:22px 0 4px"><tr>{tds}</tr></table>'
+    )
+
+
+def _divider() -> str:
+    return f'<div style="height:1px;background:{LINE};margin:28px 0 4px;font-size:0">&nbsp;</div>'
+
+
+def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str = "") -> str:
+    grid = 'role="presentation" width="100%" cellpadding="0" cellspacing="0"'
+    wordmark = f"font:800 22px/1 {FONT};letter-spacing:4px;color:{HEAD}"
+    by = f"font:500 12px/1 {FONT};letter-spacing:0.3px;color:{FAINT};white-space:nowrap"
+    card = (
+        f"background:{CARD};border:1px solid {LINE};border-radius:22px;"
+        f"padding:0;font-family:{FONT};overflow:hidden"
+    )
+    glow = (
+        f"height:4px;background:{ORANGE};"
+        f"background-image:linear-gradient(90deg,{ORANGE},{ORANGE_SOFT},{ORANGE});font-size:0"
+    )
+    h1 = f"margin:0;font:800 26px/1.25 {FONT};letter-spacing:-0.3px;color:{HEAD}"
+    foot = f"padding:24px 12px 0;font:12px/1.7 {FONT};color:{FAINT};text-align:center"
+    hidden = "display:none;max-height:0;overflow:hidden;opacity:0;color:transparent"
+    orion_logo = escape(_asset("orion-logo.png"), quote=True)
+    aakaario_mark = escape(_asset("aakaario-mark.png"), quote=True)
+    # Shown as text when a mail app blocks images.
+    logo_img = f"display:block;border:0;outline:none;{wordmark}"
+    mark_img = "display:inline-block;border:0;vertical-align:middle"
+    mark_foot = "display:inline-block;border:0;margin:0 0 10px;opacity:0.9"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light only"><title>{escape(title)}</title></head>
-<body style="margin:0;padding:0;background:#f4f4f5">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<title>{escape(title)}</title>
+<style>:root{{color-scheme:dark}}body{{margin:0;background:{PAGE}}}
+@media (max-width:600px){{.pad{{padding:28px 22px!important}}}}</style></head>
+<body bgcolor="{PAGE}" style="margin:0;padding:0;background:{PAGE}">
 <div style="{hidden}">{escape(preheader)}</div>
-<table {grid} style="background:#f4f4f5"><tr><td align="center" style="padding:32px 12px">
-<table {grid} style="max-width:560px">
-<tr><td style="{brand}"><span style="color:{BRAND}">&#9679;</span> ORION
-<span style="{by}">by AakaarIO</span></td></tr>
-<tr><td style="{card}">
-<div style="{bar}"></div>
-<h1 style="margin:0;font-size:22px;line-height:1.3;color:{INK}">{escape(title)}</h1>
+<table {grid} bgcolor="{PAGE}" style="background:{PAGE}"><tr>
+<td align="center" style="padding:36px 12px 40px">
+<table {grid} style="max-width:580px">
+<tr><td style="padding:0 6px 22px">
+<table {grid}><tr>
+<td align="left" valign="middle">
+<img src="{orion_logo}" width="160" height="56" alt="ORION" style="{logo_img}"></td>
+<td align="right" valign="middle" style="{by}">Powered by&nbsp;
+<img src="{aakaario_mark}" width="22" height="22" alt="" style="{mark_img}">&nbsp;<span
+style="color:{TEXT};font-weight:700">AakaarIO</span></td>
+</tr></table></td></tr>
+<tr><td bgcolor="{CARD}" style="{card}">
+<div style="{glow}">&nbsp;</div>
+<div class="pad" style="padding:38px 40px 36px">
+{_eyebrow(eyebrow) if eyebrow else ""}<h1 style="{h1}">{escape(title)}</h1>
 {body}
-</td></tr>
-<tr><td style="{foot}">{footer}<br>
-ORION by AakaarIO &middot; This is an automated message; replies aren't read.</td></tr>
+</div></td></tr>
+<tr><td style="{foot}">
+<img src="{aakaario_mark}" width="28" height="28" alt="" style="{mark_foot}"><br>
+{footer}<br>
+<span style="color:#52525B">ORION by AakaarIO &middot; Ask more from your CRM &middot;
+This is an automated message; replies aren't read.</span></td></tr>
 </table></td></tr></table></body></html>"""
+
+
+def _link_fallback(url: str) -> str:
+    return _p(
+        "Button not working? Copy this link into your browser:<br>"
+        f'<a href="{escape(url, quote=True)}" style="color:{ORANGE};word-break:break-all">'
+        f"{escape(url)}</a>",
+        small=True,
+    )
 
 
 # ── the emails ────────────────────────────────────────────────────────────
@@ -121,11 +215,13 @@ def invitation(
     subject = f"{inviter} invited you to {workspace} on ORION"
     html = _layout(
         preheader=f"Join {workspace} on ORION as {role}.",
+        eyebrow="You're invited",
         title=f"Join {workspace} on ORION",
         body=(
             _p(
-                f"<strong>{escape(inviter)}</strong> invited you to work in "
-                f"<strong>{escape(workspace)}</strong> on ORION, the CRM by AakaarIO."
+                f"<strong style='color:{HEAD}'>{escape(inviter)}</strong> invited you to work in "
+                f"<strong style='color:{HEAD}'>{escape(workspace)}</strong> on ORION, the CRM "
+                "where your deals, tasks and team move together."
             )
             + _facts([("Your email", email), ("Your level", role), ("Expires", _when(expires_at))])
             + _button("Accept invitation", url)
@@ -134,15 +230,10 @@ def invitation(
                 "No AakaarIO account needed.",
                 small=True,
             )
-            + _p(
-                "Button not working? Copy this link into your browser:<br>"
-                f'<a href="{escape(url, quote=True)}" style="color:{BRAND};word-break:break-all">'
-                f"{escape(url)}</a>",
-                small=True,
-            )
+            + _link_fallback(url)
         ),
         footer=f"Sent to {escape(email)} because {escape(inviter)} invited this address. "
-        "If you weren't expecting it, you can ignore this email.",
+        "Not expecting it? You can ignore this email.",
     )
     text = f"""{inviter} invited you to {workspace} on ORION.
 
@@ -154,7 +245,7 @@ Accept the invitation:
 {url}
 
 You'll choose your password, then confirm it with a code we email you.
-If you weren't expecting this, ignore this email.
+Not expecting this? Ignore this email.
 
 ORION by AakaarIO
 """
@@ -166,20 +257,21 @@ def code(*, code: str, minutes: int, purpose: str, workspace: str | None = None)
     subject = f"{code} is your ORION {'confirmation' if joining else 'sign-in'} code"
     lead = (
         "Enter this code to confirm your email and join "
-        f"<strong>{escape(workspace or '')}</strong>."
+        f"<strong style='color:{HEAD}'>{escape(workspace or '')}</strong>."
         if joining
         else "Enter this code on the ORION sign-in page to finish signing in."
     )
     html = _layout(
         preheader=f"Your code is {code}. It expires in {minutes} minutes.",
-        title="Confirm your email" if joining else "Your sign-in code",
+        eyebrow="Confirm your email" if joining else "Verification",
+        title="Your confirmation code" if joining else "Your sign-in code",
         body=(
             _p(lead)
             + _code_box(code)
             + _p(f"It expires in {minutes} minutes and works once.", small=True)
             + _p(
-                "<strong>Never share this code.</strong> Nobody from ORION or AakaarIO will "
-                "ever ask for it.",
+                f"<strong style='color:{TEXT}'>Never share this code.</strong> Nobody from ORION "
+                "or AakaarIO will ever ask for it.",
                 small=True,
             )
             + (
@@ -215,15 +307,16 @@ def welcome(*, name: str, workspace: str, role: str, url: str, email: str, passw
     subject = f"Welcome to {workspace} on ORION"
     html = _layout(
         preheader=f"Your ORION account in {workspace} is ready.",
-        title=f"Welcome to {workspace}",
+        eyebrow="Welcome to the revolution",
+        title=f"Welcome to {workspace}, {name}",
         body=(
-            _p(f"Hi {escape(name)}, your ORION account is ready.")
+            _p("Your ORION account is ready. Here's everything you need to get in.")
             + _facts([("Email", email), ("Starting password", password), ("Level", role)])
             + _button("Sign in to ORION", url)
             + _p(
-                "Enter your email and password, press <strong>Verify</strong>, then type the "
-                "6-digit code we email you. The first time, ORION asks you to choose your own "
-                "password.",
+                "Enter your email and password, press "
+                f"<strong style='color:{TEXT}'>Verify</strong>, then type the 6-digit code "
+                "we email you. The first time, ORION asks you to choose your own password.",
                 small=True,
             )
         ),
@@ -247,13 +340,17 @@ The {workspace} team
 
 
 def joined(*, name: str, workspace: str, role: str, url: str) -> Email:
-    subject = f"You've joined {workspace} on ORION"
+    subject = f"Welcome to the revolution: you've joined {workspace}"
     html = _layout(
-        preheader=f"You're in. Welcome to {workspace}.",
-        title=f"Welcome to {workspace}",
+        preheader=f"You're in. Welcome to {workspace} on ORION.",
+        eyebrow="Welcome to the revolution",
+        title=f"You're in, {name}.",
         body=(
-            _p(f"Hi {escape(name)}, your account is ready and you're signed in.")
-            + _facts([("Workspace", workspace), ("Level", role)])
+            _p(
+                f"Welcome to <strong style='color:{HEAD}'>{escape(workspace)}</strong>. Your "
+                "deals, tasks, team and AI assistant now live in one place."
+            )
+            + _facts([("Workspace", workspace), ("Your level", role)])
             + _button("Open ORION", url)
             + _p(
                 "Next time, sign in with your email and password, then the 6-digit code we "
@@ -263,7 +360,7 @@ def joined(*, name: str, workspace: str, role: str, url: str) -> Email:
         ),
         footer="You received this because you joined a workspace on ORION.",
     )
-    text = f"""Hi {name},
+    text = f"""Welcome to the revolution, {name}.
 
 You've joined {workspace} on ORION as {role}.
 Open ORION: {url}
@@ -273,49 +370,137 @@ Next time, sign in with your email and password, then the 6-digit code we email 
     return Email(subject, text, html)
 
 
+# A different opening every sign-in: (eyebrow, headline, line). {first} is filled in.
+GREETINGS: tuple[tuple[str, str, str], ...] = (
+    (
+        "You're in",
+        "Welcome to the revolution, {first}.",
+        "Every deal, task and teammate, one sign-in away. Let's make it count.",
+    ),
+    (
+        "You're back",
+        "Back in command, {first}.",
+        "Your pipeline kept moving while you were away. Here's where things stand.",
+    ),
+    (
+        "Let's build momentum",
+        "You're in, {first}. Let's build momentum.",
+        "Small wins today become big numbers this quarter.",
+    ),
+    (
+        "Ready when you are",
+        "The future of your pipeline starts now.",
+        "Nova, your tasks and your team are ready. What will you move forward today?",
+    ),
+    (
+        "Welcome back",
+        "Let's make today legendary, {first}.",
+        "Great teams don't wait for momentum. They create it.",
+    ),
+    (
+        "Signed in",
+        "Good to see you, {first}.",
+        "Everything you need to close, follow up and lead is right where you left it.",
+    ),
+)
+
+
 def signin_alert(
-    *, name: str, workspace: str, at: datetime, ip: str, device: str, method: str, url: str
+    *,
+    name: str,
+    workspace: str,
+    at: datetime,
+    ip: str,
+    device: str,
+    method: str,
+    url: str,
+    glance: Glance | None = None,
+    greeting: int | None = None,
 ) -> Email:
-    subject = "New sign-in to your ORION account"
-    html = _layout(
-        preheader=f"Signed in to {workspace} at {_when(at)}.",
-        title="New sign-in to ORION",
-        body=(
-            _p(f"Hi {escape(name)}, your account was just used to sign in.")
-            + _facts(
+    """Welcome-back email after a sign-in: a fresh greeting, the day at a
+    glance, and the sign-in details so the person can spot a stranger."""
+    first = (name.split() or [name])[0] if "@" not in name else name.split("@")[0]
+    index = secrets.randbelow(len(GREETINGS)) if greeting is None else greeting
+    pick = GREETINGS[index % len(GREETINGS)]
+    eyebrow, headline, line = (part.replace("{first}", first) for part in pick)
+    subject = headline if len(headline) <= 70 else f"Welcome back to ORION, {first}"
+    g = glance or Glance()
+    body = (
+        _p(escape(line))
+        + (
+            ""
+            if glance is None
+            else _stats(
                 [
-                    ("Workspace", workspace),
-                    ("When", _when(at)),
-                    ("Device", device),
-                    ("IP address", ip),
-                    ("Signed in with", method),
+                    ("Due today", g.due_today),
+                    ("Overdue", g.overdue),
+                    ("New leads this week", g.new_leads),
                 ]
             )
-            + _p("If this was you, there's nothing to do.")
-            + _p(
-                "<strong>Not you?</strong> Change your password now: that also signs out "
-                "every other session. Then tell your workspace admin.",
-                small=True,
-            )
-            + _button("Review my account", url)
-        ),
-        footer="We send this for every new device or network that signs in to your account.",
+        )
+        + _button(f"Open {workspace}", url)
+        + _divider()
+        + _p(f"<strong style='color:{TEXT}'>Sign-in details</strong>", small=True)
+        + _facts(
+            [
+                ("Workspace", workspace),
+                ("When", _when(at)),
+                ("Device", device),
+                ("IP address", ip),
+                ("Signed in with", method),
+            ]
+        )
+        + _p(
+            f"<strong style='color:{TEXT}'>Not you?</strong> Change your password now: that "
+            "also signs out every other session. Then tell your workspace admin.",
+            small=True,
+        )
     )
-    text = f"""Hi {name},
+    html = _layout(
+        preheader=f"{line} Signed in to {workspace} at {_when(at)}.",
+        eyebrow=eyebrow,
+        title=headline,
+        body=body,
+        footer="We send this each time you sign in, so you always know when your account is used.",
+    )
+    numbers = (
+        ""
+        if glance is None
+        else f"""Your day at a glance
+  Due today: {g.due_today}
+  Overdue: {g.overdue}
+  New leads this week: {g.new_leads}
 
-Your ORION account was just used to sign in.
+"""
+    )
+    text = f"""{headline}
 
-Workspace: {workspace}
-When: {_when(at)}
-Device: {device}
-IP address: {ip}
-Signed in with: {method}
+{line}
 
-If this was you, there's nothing to do.
+{numbers}Open {workspace}: {url}
+
+Sign-in details
+  Workspace: {workspace}
+  When: {_when(at)}
+  Device: {device}
+  IP address: {ip}
+  Signed in with: {method}
+
 Not you? Change your password now (that signs out every other session),
-then tell your workspace admin: {url}
+then tell your workspace admin.
+
+ORION by AakaarIO
 """
     return Email(subject, text, html)
 
 
-__all__ = ["Email", "code", "invitation", "joined", "signin_alert", "welcome"]
+__all__ = [
+    "GREETINGS",
+    "Email",
+    "Glance",
+    "code",
+    "invitation",
+    "joined",
+    "signin_alert",
+    "welcome",
+]

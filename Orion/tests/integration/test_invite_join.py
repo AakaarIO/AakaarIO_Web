@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,6 +11,9 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.lead import Lead
+from apps.crm_api.models.task import Task
+from apps.crm_api.services.work import today
 from shared.auth_rbac import login_codes
 from shared.config.settings import get_settings
 from shared.db.models.invite import WorkspaceInvite
@@ -119,7 +123,7 @@ async def test_join_with_password_and_code(
     assert me["level"] == 1
 
     # the welcome email went out, the password hash is gone from the code row
-    assert any("You've joined Acme Corp" in m[1] for m in outbox)
+    assert any("Welcome to the revolution: you've joined Acme Corp" == m[1] for m in outbox)
     row = (
         await session.execute(select(LoginCode).where(LoginCode.purpose == "invite"))
     ).scalar_one()
@@ -205,7 +209,27 @@ async def test_weak_password_and_existing_member_are_refused(
     assert taken.status_code == 409  # already a member: no invitation at all
 
 
-async def test_a_sign_in_sends_one_alert_per_device(
+def _welcomes(outbox: list) -> list:
+    """Welcome-back emails (they carry the sign-in details)."""
+    return [m for m in outbox if "Sign-in details" in m[2]]
+
+
+async def _sign_in(c: AsyncClient, outbox: list, email: str, headers: dict, **extra: str) -> None:
+    r = await c.post(
+        "/api/v1/auth/login/start",
+        json={"email": email, "password": "correct-horse-1"},
+        headers=headers,
+    )
+    code = _code([m for m in outbox if "sign-in code" in m[1]][-1])
+    r = await c.post(
+        "/api/v1/auth/login/verify",
+        json={"challenge": r.json()["challenge"], "code": code, **extra},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+
+
+async def test_every_password_sign_in_gets_a_welcome(
     crm_client: AsyncClient,
     co: Company,  # noqa: F811
     outbox: list,
@@ -215,46 +239,43 @@ async def test_a_sign_in_sends_one_alert_per_device(
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36"}
     email = f"emp@{co.domain}.example.com"
     for _ in range(2):
-        r = await crm_client.post(
-            "/api/v1/auth/login/start",
-            json={"email": email, "password": "correct-horse-1"},
-            headers=headers,
-        )
-        code = _code([m for m in outbox if "sign-in code" in m[1]][-1])
-        r = await crm_client.post(
-            "/api/v1/auth/login/verify",
-            json={"challenge": r.json()["challenge"], "code": code},
-            headers=headers,
-        )
-        assert r.status_code == 200
-    alerts = [m for m in outbox if m[1] == "New sign-in to your ORION account"]
-    assert len(alerts) == 1  # the second sign-in from the same device didn't alert
+        await _sign_in(crm_client, outbox, email, headers)
+    welcomes = _welcomes(outbox)
+    assert len(welcomes) == 2 and all(m[0] == email for m in welcomes)
 
 
-async def test_first_sign_in_alert_content(
+async def test_welcome_shows_the_day_at_a_glance(
     crm_client: AsyncClient,
+    session: AsyncSession,
     co: Company,  # noqa: F811
     outbox: list,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(get_settings(), "login_rate_limit_per_minute", 10_000)
+    me = uuid.UUID(co.ids["lead"])
+    day = today()
+    session.add_all(
+        [
+            Task(workspace_id=co.workspace_id, title="Call Ravi", assigned_to=me, due_date=day),
+            Task(workspace_id=co.workspace_id, title="Send quote", assigned_to=me, due_date=day),
+            Task(
+                workspace_id=co.workspace_id,
+                title="Late one",
+                assigned_to=me,
+                due_date=day - timedelta(days=2),
+            ),
+            Task(workspace_id=co.workspace_id, title="Not mine", due_date=day),
+            Lead(workspace_id=co.workspace_id, first_name="Asha", last_name="K", owner_id=me),
+        ]
+    )
+    await session.flush()
+
     headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Mac OS X 14) Firefox/133.0"}
     email = f"lead@{co.domain}.example.com"
-    r = await crm_client.post(
-        "/api/v1/auth/login/start",
-        json={"email": email, "password": "correct-horse-1"},
-        headers=headers,
-    )
-    await crm_client.post(
-        "/api/v1/auth/login/verify",
-        json={
-            "challenge": r.json()["challenge"],
-            "code": _code(outbox[0]),
-            "app_base": "https://orion.aakaario.com",
-        },
-        headers=headers,
-    )
-    alert = next(m for m in outbox if m[1] == "New sign-in to your ORION account")
-    assert alert[0] == email
-    assert "Firefox on macOS" in alert[2] and "Acme Corp" in alert[2]
-    assert "https://orion.aakaario.com/settings" in alert[3]
+    await _sign_in(crm_client, outbox, email, headers, app_base="https://orion.aakaario.com")
+    to, subject, text, html = _welcomes(outbox)[0]
+    assert to == email
+    assert "Due today: 2" in text and "Overdue: 1" in text and "New leads this week: 1" in text
+    assert "Firefox on macOS" in text and "Acme Corp" in text
+    assert 'href="https://orion.aakaario.com"' in html
+    assert subject  # a greeting, different from sign-in to sign-in

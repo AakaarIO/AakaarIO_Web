@@ -82,3 +82,42 @@ def test_device_names() -> None:
     assert account_mail.device_of(chrome_win) == "Chrome on Windows"
     assert account_mail.device_of(safari_iphone) == "Safari on iPhone"
     assert account_mail.device_of(None) == "Unknown device"
+
+
+def test_sign_in_welcome_greets_differently_and_escapes() -> None:
+    at = datetime(2026, 12, 16, 9, 30, tzinfo=UTC)
+    seen = set()
+    for i in range(len(templates.GREETINGS)):
+        mail = templates.signin_alert(
+            name="Nia <b>Rao</b>",
+            workspace="Acme & Co",
+            at=at,
+            ip="49.37.12.8",
+            device="Chrome on Windows",
+            method="Email, password and emailed code",
+            url="https://orion.aakaario.com",
+            glance=templates.Glance(due_today=3, overdue=1, new_leads=12),
+            greeting=i,
+        )
+        seen.add(mail.subject)
+        assert "<b>Rao</b>" not in mail.html and "Acme &amp; Co" in mail.html
+        assert "Due today: 3" in mail.text and "New leads this week: 12" in mail.text
+        assert "Sign-in details" in mail.text and "49.37.12.8" in mail.html
+    assert len(seen) == len(templates.GREETINGS)  # every greeting is different
+    assert any("revolution" in s.lower() for s in seen)
+
+
+def test_emails_use_the_dark_orion_theme() -> None:
+    mail = templates.code(code="482913", minutes=10, purpose="login")
+    assert templates.PAGE in mail.html and templates.ORANGE in mail.html
+    assert 'name="color-scheme" content="dark"' in mail.html
+
+
+def test_emails_carry_the_orion_and_aakaario_logos(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from shared.config.settings import get_settings
+
+    monkeypatch.setattr(get_settings(), "aakaario_app_url", "https://aakaario.com/")
+    mail = templates.code(code="482913", minutes=10, purpose="login")
+    assert 'src="https://aakaario.com/email/orion-logo.png"' in mail.html
+    assert 'src="https://aakaario.com/email/aakaario-mark.png"' in mail.html
+    assert 'alt="ORION"' in mail.html  # readable when images are blocked

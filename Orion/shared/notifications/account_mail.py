@@ -118,12 +118,18 @@ async def send_signin_alert(
     user_agent: str | None,
     method: str,
     base: str,
+    glance: templates.Glance | None = None,
+    every_time: bool = True,
 ) -> None:
-    """'New sign-in' email, once per device and network every 12 hours."""
+    """The welcome-back email after a sign-in, with a fresh greeting, the day
+    at a glance and the sign-in details. Deliberate sign-ins (password + code)
+    get it every time; frequent hand-offs (every_time=False) at most once per
+    device and network every 12 hours."""
     device = device_of(user_agent)
-    key = hashlib.sha256(f"{user_id}|{ip}|{device}".encode()).hexdigest()
-    if not await shared_limiter().once(f"signin-alert:{key}", ttl_seconds=ALERT_EVERY_SECONDS):
-        return
+    if not every_time:
+        key = hashlib.sha256(f"{user_id}|{ip}|{device}".encode()).hexdigest()
+        if not await shared_limiter().once(f"signin-alert:{key}", ttl_seconds=ALERT_EVERY_SECONDS):
+            return
     await _deliver(
         to,
         templates.signin_alert(
@@ -133,7 +139,8 @@ async def send_signin_alert(
             ip=ip,
             device=device,
             method=method,
-            url=f"{base}/settings",
+            url=base,
+            glance=glance,
         ),
     )
 
