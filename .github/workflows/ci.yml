@@ -94,7 +94,9 @@ jobs:
     defaults: { run: { working-directory: Orion } }
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        # Docker Hub refuses GitHub's anonymous pulls at times; mirror.gcr.io is
+        # Google's copy of the same images, without that limit.
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_DB: orion_test
           POSTGRES_USER: orion
@@ -104,7 +106,7 @@ jobs:
           --health-cmd "pg_isready -U orion -d orion_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
-        image: redis:8-alpine
+        image: mirror.gcr.io/library/redis:8-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping"
