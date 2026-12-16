@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.10.0...v0.11.0) (2026-12-16)
+
+
+### Features
+
+* **orion:** live Company page for Owners and Admins ([f907f17](https://github.com/AakaarIO/AakaarIO_Web/commit/f907f17b32a36d9398bacf5151df865228de699c))
+
 ## [0.10.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.9.1...v0.10.0) (2026-12-16)
 
 
