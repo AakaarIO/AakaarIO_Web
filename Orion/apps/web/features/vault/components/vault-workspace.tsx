@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Crown, Download, FileText, Folder as FolderIcon, FolderPlus, History, Lock, Pencil, RotateCcw, ShieldCheck, Trash2, Upload, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -326,8 +327,24 @@ function Inside({ until }: { until: number }) {
   );
 }
 
+/** Set before sending someone here to unlock, so they go straight back afterwards. */
+export const VAULT_RETURN_KEY = "orion:vault-return";
+
 export function VaultWorkspace() {
   const { ticket, load } = useTicket();
+  const router = useRouter();
   useEffect(() => { load(); }, [load]);
+  // Unlocked for another page (e.g. a Vault document on the Company page): go back there.
+  useEffect(() => {
+    if (!ticket) return;
+    let back: string | null = null;
+    try {
+      back = sessionStorage.getItem(VAULT_RETURN_KEY);
+      sessionStorage.removeItem(VAULT_RETURN_KEY);
+    } catch {
+      /* storage blocked: stay here */
+    }
+    if (back && back.startsWith("/") && !back.startsWith("//")) router.replace(back);
+  }, [ticket, router]);
   return ticket ? <Inside until={ticket.until} /> : <Locked />;
 }

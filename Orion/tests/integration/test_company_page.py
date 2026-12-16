@@ -238,3 +238,108 @@ async def test_company_logo_is_shared_and_checked(
 
     assert (await crm_client.delete(f"{API}/logo", headers=h)).status_code == 204
     assert (await crm_client.get(f"{API}/overview", headers=h)).json()["workspace"]["logo"] is None
+
+
+DOCS = f"{API}/documents/files"
+
+
+async def _upload(c: AsyncClient, h: dict, name: str, body: bytes, **params: str):  # type: ignore[no-untyped-def]
+    return await c.post(
+        DOCS,
+        params={"name": name, **params},
+        content=body,
+        headers={**h, "Content-Type": "application/octet-stream"},
+    )
+
+
+async def test_documents_follow_their_access(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    from sqlalchemy import select
+
+    from shared.db.models.company_document import CompanyDocumentBlob
+
+    body = b"%PDF-1.7 quarterly numbers"
+    shared = await _upload(crm_client, co.h("admin"), "q4.pdf", body)
+    assert shared.status_code == 201, shared.text
+    private = await _upload(
+        crm_client, co.h("admin"), "salaries.xlsx", b"secret sheet", visibility="people"
+    )
+    assert private.status_code == 201
+
+    def names(r):  # type: ignore[no-untyped-def]
+        return {d["name"] for d in r.json()["documents"]}
+
+    assert names(await crm_client.get(DOCS, headers=co.h("owner"))) == {"q4.pdf", "salaries.xlsx"}
+    assert names(await crm_client.get(DOCS, headers=co.h("admin2"))) == {"q4.pdf"}
+    assert (await crm_client.get(DOCS, headers=co.h("manager"))).status_code == 403
+
+    # the hidden one can't be opened by guessing its id
+    pid = private.json()["id"]
+    assert (
+        await crm_client.get(f"{DOCS}/{pid}/content", headers=co.h("admin2"))
+    ).status_code == 404
+    got = await crm_client.get(f"{DOCS}/{shared.json()['id']}/content", headers=co.h("admin2"))
+    assert got.status_code == 200 and got.content == body
+    stored = (
+        await session.execute(
+            select(CompanyDocumentBlob.ciphertext).where(
+                CompanyDocumentBlob.document_id == uuid.UUID(shared.json()["id"])
+            )
+        )
+    ).scalar_one()
+    assert body not in stored  # encrypted at rest
+
+    # share it with Admin 2; only Admins can be chosen
+    change = {"visibility": "people", "allowed": [co.ids["admin2"]]}
+    r = await crm_client.patch(f"{DOCS}/{pid}", headers=co.h("admin"), json=change)
+    assert r.status_code == 200 and r.json()["allowed_names"] == ["Admin2"]
+    assert "salaries.xlsx" in names(await crm_client.get(DOCS, headers=co.h("admin2")))
+    bad = {"visibility": "people", "allowed": [co.ids["manager"]]}
+    assert (
+        await crm_client.patch(f"{DOCS}/{pid}", headers=co.h("admin"), json=bad)
+    ).status_code == 422
+    # Admin 2 can see it but not change it or delete it
+    assert (
+        await crm_client.patch(f"{DOCS}/{pid}", headers=co.h("admin2"), json=change)
+    ).status_code == 403
+    assert (await crm_client.delete(f"{DOCS}/{pid}", headers=co.h("admin2"))).status_code == 403
+    assert (await crm_client.delete(f"{DOCS}/{pid}", headers=co.h("admin"))).status_code == 204
+
+
+async def test_vault_documents_need_the_unlock(
+    crm_client: AsyncClient,
+    co: Company,  # noqa: F811
+) -> None:
+    from shared.auth_rbac import step_up
+
+    no = await _upload(crm_client, co.h("admin"), "board.pdf", b"x", storage="vault")
+    assert no.status_code == 403  # only the Owner chooses the Vault
+    made = await _upload(crm_client, co.h("owner"), "board.pdf", b"board minutes", storage="vault")
+    assert made.status_code == 201 and made.json()["storage"] == "vault"
+    url = f"{DOCS}/{made.json()['id']}/content"
+
+    locked = await crm_client.get(url, headers=co.h("owner"))
+    assert locked.status_code == 423
+    ticket = step_up.create_ticket(
+        user_id=uuid.UUID(co.ids["owner"]),
+        workspace_id=co.workspace_id,
+        purpose="vault",
+        ttl=step_up.TTL,
+        token_version=0,
+    )
+    opened = await crm_client.get(url, headers={**co.h("owner"), "X-Vault-Ticket": ticket})
+    assert opened.status_code == 200 and opened.content == b"board minutes"
+
+    # the Owner can move it back to Normal; an Admin can't move it
+    move = {"visibility": "admins", "allowed": [], "storage": "normal"}
+    doc = made.json()["id"]
+    assert (
+        await crm_client.patch(f"{DOCS}/{doc}", headers=co.h("admin"), json=move)
+    ).status_code == 403
+    assert (await crm_client.patch(f"{DOCS}/{doc}", headers=co.h("owner"), json=move)).json()[
+        "storage"
+    ] == "normal"
+    assert (await crm_client.get(url, headers=co.h("admin"))).status_code == 200

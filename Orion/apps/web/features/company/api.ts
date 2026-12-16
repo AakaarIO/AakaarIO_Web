@@ -1,7 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { crmApi } from "@/shared/lib/api-client";
+import { ApiError, CRM_API_URL, crmApi } from "@/shared/lib/api-client";
+import { friendlyApiMessage } from "@/shared/lib/friendly-error";
+import { useTicket } from "@/features/vault/api";
 import { useAuthStore } from "@/store/auth-store";
 
 /**
@@ -177,5 +179,101 @@ export function useExpenseMutations() {
       mutationFn: (id: string) => crmApi<void>(`/api/v1/company/expenses/${id}`, { method: "DELETE" }),
       onSuccess: refresh,
     }),
+  };
+}
+
+// ── company documents ────────────────────────────────────────────────────
+export interface CompanyDoc {
+  id: string;
+  name: string;
+  size: number;
+  storage: "normal" | "vault";
+  visibility: "admins" | "people";
+  allowed: string[];
+  allowed_names: string[];
+  note: string | null;
+  by: string;
+  at: string;
+  can_manage: boolean;
+}
+
+export interface CompanyDocs {
+  documents: CompanyDoc[];
+  admins: { id: string; name: string }[];
+  is_owner: boolean;
+  max_file: number;
+  used: number;
+  quota: number;
+}
+
+export const useCompanyDocs = () => useSection<CompanyDocs>("documents-files", "documents/files");
+
+async function bytes(path: string, init: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`${CRM_API_URL}/api/v1/company${path}`, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
+        "X-Vault-Ticket": useTicket.getState().ticket?.value ?? "",
+        "Content-Type": "application/octet-stream",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError(0, friendlyApiMessage(0, null));
+  }
+  if (response.ok) return response;
+  const payload: unknown = await response.json().catch(() => null);
+  throw new ApiError(response.status, friendlyApiMessage(response.status, payload), payload);
+}
+
+export interface UploadOptions {
+  storage: "normal" | "vault";
+  visibility: "admins" | "people";
+  allowed: string[];
+  note?: string;
+}
+
+export async function uploadCompanyDoc(file: File, opts: UploadOptions): Promise<CompanyDoc> {
+  const q = new URLSearchParams({
+    name: file.name,
+    storage: opts.storage,
+    visibility: opts.visibility,
+    allowed: opts.allowed.join(","),
+  });
+  if (opts.note) q.set("note", opts.note);
+  const r = await bytes(`/documents/files?${q.toString()}`, { method: "POST", body: file });
+  return (await r.json()) as CompanyDoc;
+}
+
+/** Saves the file; a Vault document without a fresh Vault unlock answers 423. */
+export async function downloadCompanyDoc(doc: CompanyDoc): Promise<void> {
+  const r = await bytes(`/documents/files/${doc.id}/content`, { method: "GET" });
+  const url = URL.createObjectURL(await r.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = doc.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function useDocMutations() {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: base });
+  return {
+    change: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; visibility: "admins" | "people"; allowed: string[]; storage?: "normal" | "vault" }) =>
+        crmApi<CompanyDoc>(`/api/v1/company/documents/files/${id}`, { method: "PATCH", body }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => crmApi<void>(`/api/v1/company/documents/files/${id}`, { method: "DELETE" }),
+      onSuccess: refresh,
+    }),
+    refresh,
   };
 }

@@ -19,14 +19,15 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,12 +41,13 @@ from apps.crm_api.models.vault import VaultFile, VaultFolder
 from apps.crm_api.models.work_session import SessionReport, WorkSession
 from apps.crm_api.services.work import IST, today
 from shared.audit.service import AuditService
-from shared.auth_rbac import levels
+from shared.auth_rbac import levels, step_up
 from shared.auth_rbac.service import Principal
 from shared.config.settings import get_settings
 from shared.db.models.aegis import Department
 from shared.db.models.api_key import ApiKey
 from shared.db.models.audit import AuditLog
+from shared.db.models.company_document import CompanyDocument, CompanyDocumentBlob
 from shared.db.models.company_expense import CompanyExpense
 from shared.db.models.ingested_event import IngestedEvent
 from shared.db.models.integration_connection import IntegrationConnection
@@ -55,6 +57,7 @@ from shared.db.models.webhook import WebhookSubscription
 from shared.db.models.workspace import Workspace
 from shared.db.models.workspace_setting import WorkspaceSetting
 from shared.db.session import get_session
+from shared.security.vault import VaultError, open_file, seal_file
 
 router = APIRouter(prefix="/api/v1/company", tags=["company"])
 
@@ -278,6 +281,10 @@ EVENT_LABEL = {
     "company.expense_removed": "removed an expense",
     "company.logo_changed": "changed the company logo",
     "company.logo_removed": "removed the company logo",
+    "company.document_added": "added a document",
+    "company.document_opened": "opened a document",
+    "company.document_access_changed": "changed who can see a document",
+    "company.document_removed": "removed a document",
 }
 
 
@@ -357,6 +364,11 @@ async def overview(db: Db, p: AdminUp) -> dict[str, Any]:
         select(func.count())
         .select_from(VaultFile)
         .where(VaultFile.workspace_id == wid, VaultFile.deleted_at.is_(None)),
+    ) + await _count(
+        db,
+        select(func.count())
+        .select_from(CompanyDocument)
+        .where(CompanyDocument.workspace_id == wid),
     )
     teams = await _count(db, select(func.count()).select_from(Team).where(Team.workspace_id == wid))
     nova_used = await _count(
@@ -1079,6 +1091,280 @@ async def remove_expense(expense_id: uuid.UUID, db: Db, p: AdminUp) -> None:
     e = await _own_expense(db, p, expense_id)
     await _record(db, p, "company.expense_removed", e)
     await db.delete(e)
+
+
+# ── company documents ─────────────────────────────────────────────────────
+DOC_MAX = 20 * 1024 * 1024
+DOC_QUOTA = 500 * 1024 * 1024
+VAULT_PURPOSE = "vault"  # the Secure Vault's 15-minute unlock (routers/vault.py)
+
+
+def _can_see(p: Principal, d: CompanyDocument) -> bool:
+    """Owner: everything. Otherwise every Admin, or only the chosen people."""
+    if p.level >= levels.OWNER or d.created_by == p.user_id:
+        return True
+    if d.visibility == "admins":
+        return p.level >= levels.ADMIN
+    return str(p.user_id) in {str(x) for x in (d.allowed or [])}
+
+
+def _can_manage(p: Principal, d: CompanyDocument) -> bool:
+    return p.level >= levels.OWNER or d.created_by == p.user_id
+
+
+async def _doc(db: AsyncSession, p: Principal, doc_id: uuid.UUID) -> CompanyDocument:
+    d = await db.get(CompanyDocument, doc_id)
+    if d is None or d.workspace_id != p.workspace_id or not _can_see(p, d):
+        # Not yours to know about: the same answer as "doesn't exist".
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
+    return d
+
+
+async def _admin_ids(db: AsyncSession, p: Principal, ids: list[str]) -> list[str]:
+    """Only active Admins of this workspace can be chosen (Owners always see)."""
+    wanted = set()
+    for raw in ids:
+        try:
+            wanted.add(uuid.UUID(str(raw)))
+        except ValueError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown person") from exc
+    if not wanted:
+        return []
+    found = (
+        (
+            await db.execute(
+                select(User.id).where(
+                    User.workspace_id == p.workspace_id,
+                    User.id.in_(wanted),
+                    User.is_active.is_(True),
+                    User.level >= levels.ADMIN,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if len(found) != len(wanted):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Only active Admins of this company can be chosen"
+        )
+    return sorted(str(x) for x in found)
+
+
+def _doc_out(d: CompanyDocument, names: dict[uuid.UUID, str], p: Principal) -> dict[str, Any]:
+    allowed = [str(x) for x in (d.allowed or [])]
+    return {
+        "id": str(d.id),
+        "name": d.name,
+        "size": d.size,
+        "storage": d.storage,
+        "visibility": d.visibility,
+        "allowed": allowed,
+        "allowed_names": [names.get(uuid.UUID(x), "—") for x in allowed],
+        "note": d.note,
+        "by": names.get(d.created_by, "") if d.created_by else "",
+        "at": _when(d.created_at),
+        "can_manage": _can_manage(p, d),
+    }
+
+
+async def _vault_unlocked(db: AsyncSession, p: Principal, ticket: str | None) -> bool:
+    return await step_up.holds(db, p, VAULT_PURPOSE, ticket)
+
+
+@router.get("/documents/files")
+async def list_documents(db: Db, p: AdminUp) -> dict[str, Any]:
+    rows = (
+        (
+            await db.execute(
+                select(CompanyDocument)
+                .where(CompanyDocument.workspace_id == p.workspace_id)
+                .order_by(CompanyDocument.created_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    names = await _names(db, p)
+    admins = (
+        await db.execute(
+            select(User.id, User.full_name, User.email, User.level)
+            .where(
+                User.workspace_id == p.workspace_id,
+                User.is_active.is_(True),
+                User.level == levels.ADMIN,
+            )
+            .order_by(User.full_name)
+        )
+    ).all()
+    used = sum(d.size for d in rows)
+    return {
+        "documents": [_doc_out(d, names, p) for d in rows if _can_see(p, d)],
+        "admins": [{"id": str(a.id), "name": a.full_name or a.email} for a in admins],
+        "is_owner": p.level >= levels.OWNER,
+        "max_file": DOC_MAX,
+        "used": used,
+        "quota": DOC_QUOTA,
+    }
+
+
+async def _read_body(request: Request) -> bytes:
+    too_big = HTTPException(
+        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, f"Files can be up to {DOC_MAX // 1024 // 1024} MB"
+    )
+    if int(request.headers.get("content-length") or 0) > DOC_MAX:
+        raise too_big
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > DOC_MAX:
+            raise too_big
+    return bytes(data)
+
+
+def _clean_name(raw: str) -> str:
+    name = "".join(ch for ch in raw if ch >= " " and ch not in '\\/:*?"<>|').strip(" .")
+    return name[:200]
+
+
+@router.post("/documents/files", status_code=status.HTTP_201_CREATED)
+async def upload_document(
+    request: Request,
+    db: Db,
+    p: AdminUp,
+    name: Annotated[str, Query(min_length=1, max_length=255)],
+    storage: Annotated[str, Query(pattern=r"^(normal|vault)$")] = "normal",
+    visibility: Annotated[str, Query(pattern=r"^(admins|people)$")] = "admins",
+    allowed: Annotated[str, Query(max_length=4000)] = "",
+    note: Annotated[str | None, Query(max_length=500)] = None,
+) -> dict[str, Any]:
+    if storage == "vault" and p.level < levels.OWNER:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the Owner can put documents in the Vault"
+        )
+    cleaned = _clean_name(name)
+    if not cleaned:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That file name can't be used")
+    people = await _admin_ids(db, p, [x for x in allowed.split(",") if x.strip()])
+    data = await _read_body(request)
+    if not data:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That file is empty")
+    await db.execute(select(Workspace.id).where(Workspace.id == p.workspace_id).with_for_update())
+    used = await _count(
+        db,
+        select(func.coalesce(func.sum(CompanyDocument.size), 0)).where(
+            CompanyDocument.workspace_id == p.workspace_id
+        ),
+    )
+    if used + len(data) > DOC_QUOTA:
+        raise HTTPException(
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            f"Company documents are full ({DOC_QUOTA // 1024 // 1024} MB)",
+        )
+    doc_id = uuid.uuid4()
+    wrapped, ciphertext = seal_file(data, context=f"{p.workspace_id}:doc:{doc_id}")
+    d = CompanyDocument(
+        id=doc_id,
+        workspace_id=p.workspace_id,
+        created_by=p.user_id,
+        name=cleaned,
+        size=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
+        storage=storage,
+        visibility=visibility,
+        allowed=people,
+        note=(note or "").strip() or None,
+        wrapped_key=wrapped,
+    )
+    db.add(d)
+    await db.flush()
+    db.add(CompanyDocumentBlob(document_id=doc_id, ciphertext=ciphertext))
+    await db.flush()
+    await _record_doc(db, p, "company.document_added", d)
+    return _doc_out(d, await _names(db, p), p)
+
+
+class DocumentAccessIn(BaseModel):
+    visibility: str = Field(pattern=r"^(admins|people)$")
+    allowed: list[str] = Field(default_factory=list, max_length=200)
+    storage: str | None = Field(default=None, pattern=r"^(normal|vault)$")
+
+
+@router.patch("/documents/files/{doc_id}")
+async def change_document(
+    doc_id: uuid.UUID, payload: DocumentAccessIn, db: Db, p: AdminUp
+) -> dict[str, Any]:
+    d = await _doc(db, p, doc_id)
+    if not _can_manage(p, d):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the Owner or whoever added it can change its access"
+        )
+    if payload.storage and payload.storage != d.storage and p.level < levels.OWNER:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the Owner can move documents to or from the Vault"
+        )
+    d.visibility = payload.visibility
+    d.allowed = await _admin_ids(db, p, payload.allowed)
+    if payload.storage:
+        d.storage = payload.storage
+    await db.flush()
+    await _record_doc(db, p, "company.document_access_changed", d)
+    return _doc_out(d, await _names(db, p), p)
+
+
+@router.get("/documents/files/{doc_id}/content")
+async def download_document(
+    doc_id: uuid.UUID,
+    db: Db,
+    p: AdminUp,
+    x_vault_ticket: Annotated[str | None, Header()] = None,
+) -> Response:
+    d = await _doc(db, p, doc_id)
+    if d.storage == "vault" and not await _vault_unlocked(db, p, x_vault_ticket):
+        raise HTTPException(status.HTTP_423_LOCKED, "Unlock the Vault to open this document")
+    sealed = (
+        await db.execute(
+            select(CompanyDocumentBlob.ciphertext).where(CompanyDocumentBlob.document_id == d.id)
+        )
+    ).scalar_one()
+    try:
+        data = open_file(d.wrapped_key, sealed, context=f"{p.workspace_id}:doc:{d.id}")
+    except VaultError as exc:
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR, "This document couldn't be opened"
+        ) from exc
+    await _record_doc(db, p, "company.document_opened", d)
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(d.name, safe='')}",
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": "sandbox; default-src 'none'",
+        },
+    )
+
+
+@router.delete("/documents/files/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(doc_id: uuid.UUID, db: Db, p: AdminUp) -> None:
+    d = await _doc(db, p, doc_id)
+    if not _can_manage(p, d):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Only the Owner or whoever added it can delete it"
+        )
+    await _record_doc(db, p, "company.document_removed", d)
+    await db.delete(d)
+
+
+async def _record_doc(db: AsyncSession, p: Principal, action: str, d: CompanyDocument) -> None:
+    await AuditService(db, p.workspace_id).record(
+        action=action,
+        entity_type="company_document",
+        entity_id=d.id,
+        actor_id=p.user_id,
+        after={"name": d.name, "storage": d.storage, "visibility": d.visibility},
+    )
 
 
 __all__ = ["router"]

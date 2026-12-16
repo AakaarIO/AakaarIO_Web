@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { companyLogoStorageKey } from "@/shared/components/company-brand";
-import { crmApi } from "@/shared/lib/api-client";
+import { ApiError, crmApi } from "@/shared/lib/api-client";
 import {
   Activity,
   AlertTriangle,
@@ -29,14 +30,19 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import {
+  downloadCompanyDoc,
+  uploadCompanyDoc,
   useAi,
+  useCompanyDocs,
   useConnectors,
+  useDocMutations,
   useDocuments,
   useExpenseMutations,
   useOverview,
   usePeople,
   useSpend,
   useWork,
+  type CompanyDoc,
   type Expense,
   type ExpenseInput,
   type Limit,
@@ -606,6 +612,181 @@ function ConnectorsTab({ now }: { now: number }) {
 }
 
 // ── documents ────────────────────────────────────────────────────────────
+type Access = { visibility: "admins" | "people"; allowed: string[] };
+
+function AccessPicker({ value, onChange, admins }: { value: Access; onChange: (v: Access) => void; admins: { id: string; name: string }[] }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-xs text-muted-foreground">Who can see it (the Owner always can)</legend>
+      <div className="flex flex-wrap gap-2">
+        {(["admins", "people"] as const).map((v) => (
+          <label key={v} className={cn("flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm", value.visibility === v ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground")}>
+            <input type="radio" name="doc-visibility" className="accent-primary" checked={value.visibility === v} onChange={() => onChange({ ...value, visibility: v })} />
+            {v === "admins" ? "All Admins" : "Only selected Admins"}
+          </label>
+        ))}
+      </div>
+      {value.visibility === "people" ? (
+        admins.length ? (
+          <div className="flex flex-wrap gap-2">
+            {admins.map((a) => {
+              const on = value.allowed.includes(a.id);
+              return (
+                <label key={a.id} className={cn("flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-xs", on ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground")}>
+                  <input type="checkbox" className="accent-primary" checked={on} onChange={() => onChange({ ...value, allowed: on ? value.allowed.filter((x) => x !== a.id) : [...value.allowed, a.id] })} />
+                  {a.name}
+                </label>
+              );
+            })}
+          </div>
+        ) : <p className="text-xs text-muted-foreground">There are no other Admins yet: only you and the Owner will see it.</p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+function rememberReturn() {
+  try {
+    sessionStorage.setItem("orion:vault-return", "/company#documents");
+  } catch {
+    /* storage blocked: they come back by hand */
+  }
+}
+
+function CompanyDocsPanel({ now }: { now: number }) {
+  const router = useRouter();
+  const openVault = () => {
+    rememberReturn();
+    router.push("/vault");
+  };
+  const q = useCompanyDocs();
+  const { change, remove, refresh } = useDocMutations();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [access, setAccess] = useState<Access>({ visibility: "admins", allowed: [] });
+  const [storage, setStorage] = useState<"normal" | "vault">("normal");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editAccess, setEditAccess] = useState<Access>({ visibility: "admins", allowed: [] });
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const d = q.data;
+  if (q.isError && !d) return <Failed error={q.error} retry={() => void q.refetch()} />;
+  if (!d) return <Loading />;
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (!file || !d) return;
+    if (file.size > d.max_file) return void toast.error(`Files can be up to ${Math.round(d.max_file / 1024 / 1024)} MB`);
+    setBusy(true);
+    try {
+      await uploadCompanyDoc(file, { storage: d.is_owner ? storage : "normal", ...access });
+      await refresh();
+      toast.success(`${file.name} added`);
+      setFile(null);
+      setAccess({ visibility: "admins", allowed: [] });
+      setStorage("normal");
+      if (fileInput.current) fileInput.current.value = "";
+    } catch (caught) {
+      toast.error(serverWords(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function open(doc: CompanyDoc) {
+    try {
+      await downloadCompanyDoc(doc);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 423) {
+        toast.message("This is a Vault document", {
+          description: "Confirm it's you in the Vault, then you'll come straight back here.",
+          action: { label: "Unlock", onClick: openVault },
+        });
+      } else toast.error(serverWords(caught));
+    }
+  }
+
+  return (
+    <Panel title={`Company documents · ${d.documents.length} · ${bytes(d.used)} of ${bytes(d.quota)}`} className="lg:col-span-3">
+      <form onSubmit={add} className="space-y-3 rounded-xl border border-border p-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <input ref={fileInput} id="doc-file" type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="max-w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-foreground/[0.08] file:px-3 file:py-2 file:text-sm file:text-foreground" />
+          {d.is_owner ? (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">Keep it in
+              <select id="doc-storage" value={storage} onChange={(e) => setStorage(e.target.value as "normal" | "vault")} className="orion-glass-control h-9 rounded-lg px-2 text-sm text-foreground">
+                <option value="normal">Normal</option>
+                <option value="vault">Vault (needs unlock to open)</option>
+              </select>
+            </label>
+          ) : null}
+        </div>
+        <AccessPicker value={access} onChange={setAccess} admins={d.admins} />
+        <button type="submit" disabled={!file || busy} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          <Plus className="h-4 w-4" />{busy ? "Adding…" : "Add document"}
+        </button>
+      </form>
+
+      <ul className="mt-3 divide-y divide-border">
+        {d.documents.map((doc) => (
+          <li key={doc.id} className="py-3 text-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <span className="flex min-w-0 items-start gap-2.5">
+                {doc.storage === "vault" ? <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> : <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />}
+                <span className="min-w-0">
+                  <span className="block truncate font-medium text-foreground">{doc.name}{doc.storage === "vault" ? <span className="ml-2 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Vault</span> : null}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {bytes(doc.size)} · {doc.by || "—"} · {ago(doc.at, now)} · {doc.visibility === "admins" ? "All Admins" : doc.allowed_names.length ? `Only ${doc.allowed_names.join(", ")}` : "Only the Owner and whoever added it"}
+                  </span>
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-wrap gap-1.5">
+                <button type="button" onClick={() => void open(doc)} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-foreground/[0.06]">Open</button>
+                {doc.can_manage ? (
+                  <>
+                    <button type="button" onClick={() => { setEditing(editing === doc.id ? null : doc.id); setEditAccess({ visibility: doc.visibility, allowed: doc.allowed }); }} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-foreground/[0.06]">Access</button>
+                    {d.is_owner ? (
+                      <button type="button" disabled={change.isPending} onClick={() => change.mutate({ id: doc.id, visibility: doc.visibility, allowed: doc.allowed, storage: doc.storage === "vault" ? "normal" : "vault" }, { onSuccess: () => toast.success(doc.storage === "vault" ? "Moved to Normal" : "Moved to the Vault"), onError: (e) => toast.error(serverWords(e)) })} className="rounded-lg border border-border px-2.5 py-1 text-xs text-foreground hover:bg-foreground/[0.06]">
+                        {doc.storage === "vault" ? "Move to Normal" : "Move to Vault"}
+                      </button>
+                    ) : null}
+                    {confirm === doc.id ? (
+                      <>
+                        <button type="button" onClick={() => remove.mutate(doc.id, { onSuccess: () => toast.success("Document removed"), onSettled: () => setConfirm(null) })} className="rounded-lg px-2.5 py-1 text-xs font-medium text-destructive">Delete</button>
+                        <button type="button" onClick={() => setConfirm(null)} className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground">Keep</button>
+                      </>
+                    ) : (
+                      <button type="button" aria-label={`Delete ${doc.name}`} onClick={() => setConfirm(doc.id)} className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                    )}
+                  </>
+                ) : null}
+              </span>
+            </div>
+            {editing === doc.id ? (
+              <div className="mt-3 space-y-3 rounded-xl border border-border p-3">
+                <AccessPicker value={editAccess} onChange={setEditAccess} admins={d.admins} />
+                <div className="flex gap-2">
+                  <button type="button" disabled={change.isPending} onClick={() => change.mutate({ id: doc.id, ...editAccess }, { onSuccess: () => { toast.success("Access updated"); setEditing(null); }, onError: (e) => toast.error(serverWords(e)) })} className="orion-add-widget rounded-lg px-3 py-1.5 text-xs font-semibold text-primary-foreground">Save access</button>
+                  <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground">Cancel</button>
+                </div>
+              </div>
+            ) : null}
+          </li>
+        ))}
+        {!d.documents.length ? <li className="py-4 text-sm text-muted-foreground">No company documents yet. Add contracts, policies or board papers above.</li> : null}
+      </ul>
+    </Panel>
+  );
+}
+
+/** The server's own words (who can be chosen, size limits, Vault rules). */
+function serverWords(caught: unknown): string {
+  if (caught instanceof ApiError && caught.status !== 0) {
+    const body = caught.detail as { detail?: unknown } | undefined;
+    if (body && typeof body.detail === "string") return body.detail;
+  }
+  return friendlyError(caught);
+}
+
 function DocumentsTab({ now }: { now: number }) {
   const q = useDocuments();
   const d = q.data;
@@ -613,7 +794,8 @@ function DocumentsTab({ now }: { now: number }) {
   if (!d) return <Loading />;
   return (
     <div className="grid gap-3 lg:grid-cols-3">
-      <Panel title={`Vault · ${num.format(d.total_files)} files · ${bytes(d.total_size)}`}>
+      <CompanyDocsPanel now={now} />
+      <Panel title={`Secure Vault folders · ${num.format(d.total_files)} files · ${bytes(d.total_size)}`}>
         <ul className="space-y-2 text-sm">
           {d.folders.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-2">
@@ -624,7 +806,7 @@ function DocumentsTab({ now }: { now: number }) {
           {!d.folders.length ? <li className="text-muted-foreground">The Vault is empty.</li> : null}
         </ul>
       </Panel>
-      <Panel title="Recently added" className="lg:col-span-2">
+      <Panel title="Recently added to the Vault" className="lg:col-span-2">
         {d.recent.length ? (
           <ul className="divide-y divide-border">
             {d.recent.map((f, i) => (
