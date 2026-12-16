@@ -65,6 +65,14 @@ reload_gateway() {
   if [ -z "$1" ] || ! git diff --quiet "$1" "$2" -- deploy/ec2/Caddyfile; then
     echo "Caddyfile changed: recreating the gateway"
     docker compose up -d --force-recreate --no-deps gateway
+    # Caddy takes a few seconds to load its config and certificates: the
+    # smoke test must not run before it answers again.
+    local url; url="$(public_url)"
+    for _ in $(seq 1 30); do
+      curl -sf -o /dev/null -m 5 "$url/" && return 0
+      sleep 2
+    done
+    echo "The gateway didn't answer within a minute" >&2
   fi
 }
 

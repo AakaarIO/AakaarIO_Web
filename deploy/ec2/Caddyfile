@@ -15,7 +15,7 @@ orion.{$DOMAIN} {
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
-	@metrics path /metrics /orion/*/metrics /api/v1/app/orion/mail
+	@metrics path /metrics /orion/*/metrics
 	handle @metrics {
 		respond "Not found" 404
 	}

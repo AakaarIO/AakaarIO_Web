@@ -109,7 +109,9 @@ services:
   orion-migrate:
     build: { context: ./Orion, dockerfile: infra/docker/Dockerfile.databelt-api }
     environment: *orion-env
-    command: ["alembic", "upgrade", "head"]
+    # alembic upgrade head, but a database newer than the code (after a
+    # rollback) is left as is instead of stopping everything that waits here.
+    command: ["python", "-m", "shared.db.migrate"]
     depends_on: { postgres: { condition: service_healthy } }
     restart: "no"
 
