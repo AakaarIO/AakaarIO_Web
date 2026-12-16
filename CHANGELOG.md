@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.10.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.9.1...v0.10.0) (2026-12-16)
+
+
+### Features
+
+* **orion:** AakaarIO mark as the "A" in emails, typed owners on contacts ([fea849f](https://github.com/AakaarIO/AakaarIO_Web/commit/fea849f7b118e6454f4b2e4dfa5750e1d7a64469))
+* **orion:** animated ORION emails ([2b70cb0](https://github.com/AakaarIO/AakaarIO_Web/commit/2b70cb0c98fcdbb3be0a587642cdeb3a88d4738a))
+* **orion:** dark ORION email design and a welcome email on every sign-in ([9b5b50d](https://github.com/AakaarIO/AakaarIO_Web/commit/9b5b50da367245f545a46ef9f4de48a3fc4ec9e1))
+* **orion:** manage your account inside ORION, no more trips to AakaarIO ([5021499](https://github.com/AakaarIO/AakaarIO_Web/commit/502149947b6bd0f91c2904698aee6e492e9964cd))
+* **orion:** working theme and accent colour in Settings ([43d23aa](https://github.com/AakaarIO/AakaarIO_Web/commit/43d23aaa6bc6cefe93f59f69fc3e119ce7d64623))
+
 ## [0.9.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.9.0...v0.9.1) (2026-12-16)
 
 
