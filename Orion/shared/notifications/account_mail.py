@@ -145,6 +145,13 @@ async def send_signin_alert(
     )
 
 
+async def send_email_changed(*, old: str, new: str, name: str, base: str) -> None:
+    await _deliver(
+        old,
+        templates.email_changed(name=name, old=old, new=new, at=datetime.now(UTC), url=base),
+    )
+
+
 async def send_joined(*, to: str, name: str, workspace: str, role: str, base: str) -> None:
     await _deliver(to, templates.joined(name=name, workspace=workspace, role=role, url=base))
 
@@ -174,6 +181,7 @@ async def send_invitation(
 __all__ = [
     "app_base",
     "device_of",
+    "send_email_changed",
     "send_invitation",
     "send_joined",
     "send_signin_alert",

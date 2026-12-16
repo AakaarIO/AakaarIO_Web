@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
 import {
   User,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
 import { ProfileCard } from "@/features/settings/components/profile-card";
+import { SecurityCard } from "@/features/settings/components/security-card";
 import { WorkspaceProfileCard } from "@/features/settings/components/workspace-profile-card";
 import { SHORTCUTS } from "@/shared/components/layout/keyboard-shortcuts";
 import { EmptyState } from "@/shared/components/ui/empty-state";
@@ -57,6 +58,11 @@ const notificationSettings = [
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("profile");
+  // Links can open a tab directly: /settings?tab=security
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted && tabs.some((tab) => tab.id === wanted)) queueMicrotask(() => setActiveTab(wanted));
+  }, []);
   // remembered on this device; each change is saved the moment it's made
   const [selectedTheme, setSelectedTheme] = usePersistedState("orion:settings:theme", "dark");
   const [selectedAccent, setSelectedAccent] = usePersistedState("orion:settings:accent", "indigo");
@@ -249,15 +255,13 @@ export default function SettingsPage() {
                   </Card>
                 )}
 
-                {(activeTab === "security" || activeTab === "language") && (
+                {activeTab === "security" && <SecurityCard />}
+
+                {activeTab === "language" && (
                   <EmptyState
-                    icon={activeTab === "security" ? Shield : Globe}
-                    title={activeTab === "security" ? "Sign-in and security live in your AakaarIO account" : "Orion is in English for now"}
-                    description={
-                      activeTab === "security"
-                        ? "Change your password and sign-in methods there; Orion uses the same account."
-                        : "More languages are on the way. Your date and number formats follow your browser."
-                    }
+                    icon={Globe}
+                    title="Orion is in English for now"
+                    description="More languages are on the way. Your date and number formats follow your browser."
                     action={{ label: "Back to profile", icon: User, onClick: () => setActiveTab("profile") }}
                   />
                 )}

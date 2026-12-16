@@ -233,7 +233,12 @@ async def exchange(session: AsyncSession, token: str, invite: str | None = None)
     if is_expired(workspace):
         raise NotEntitledError("Your ORION plan has ended; renew it in AakaarIO")
     users = UserRepository(session, workspace.id)
-    user = await users.get_by_email(email)
+    # The AakaarIO account first: someone may have changed their email in ORION.
+    user = (
+        await session.execute(
+            select(User).where(User.workspace_id == workspace.id, User.external_ref == ref)
+        )
+    ).scalars().first() or await users.get_by_email(email)
     if user is None:
         try:
             await enforce_seat(session, workspace.id)

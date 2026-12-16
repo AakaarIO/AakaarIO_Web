@@ -23,6 +23,11 @@ export interface Me {
   vault: boolean;
   /** A starting password is still in use: the app asks for a new one first. */
   must_change_password?: boolean;
+  /** False for accounts that have only signed in through AakaarIO so far. */
+  has_password?: boolean;
+  /** Linked to an AakaarIO account (can also arrive through "Continue with AakaarIO"). */
+  aakaario_linked?: boolean;
+  plan?: string | null;
 }
 
 export interface LevelOption {

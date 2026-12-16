@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -522,9 +522,208 @@ async def me(
         workspace_name=workspace.name if workspace else "",
         vault=await has_access(session, principal),
         must_change_password=bool(user and user.must_change_password),
+        has_password=bool(user and user.hashed_password != aakaario_sso.SSO_ONLY_PASSWORD),
+        aakaario_linked=bool(user and user.external_ref),
         plan=workspace.plan if workspace else None,
         plan_expires_at=workspace.plan_expires_at if workspace else None,
         entitlements=(workspace.entitlements or {}) if workspace else {},
+    )
+
+
+# ── your own account, edited in ORION ─────────────────────────────────────
+class ProfileUpdate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=200)
+
+
+@router.patch("/me", response_model=PrincipalRead, summary="Change your name")
+async def update_me(
+    payload: ProfileUpdate,
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> PrincipalRead:
+    name = " ".join(payload.full_name.split())
+    if not name or any(ord(ch) < 32 for ch in payload.full_name):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter your name")
+    user = await session.get(User, principal.user_id)
+    if user is None or user.workspace_id != principal.workspace_id:
+        raise _INVALID_CREDENTIALS
+    before = user.full_name
+    user.full_name = name
+    await session.flush()
+    await AuditService(session, principal.workspace_id).record(
+        action="user.name_changed",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        before={"full_name": before},
+        after={"full_name": name},
+    )
+    return await me(principal, session)
+
+
+class EmailChangeStart(BaseModel):
+    new_email: EmailStr
+
+
+class EmailChangeVerify(BaseModel):
+    challenge: str = Field(min_length=20, max_length=200)
+    code: str = Field(pattern=r"^\d{6}$")
+    app_base: str | None = Field(default=None, max_length=300)
+
+
+async def _email_taken(session: AsyncSession, workspace_id: uuid.UUID, email: str) -> bool:
+    found = await session.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.workspace_id == workspace_id, User.email == email)
+    )
+    return bool(found)
+
+
+@router.post(
+    "/email/start",
+    response_model=LoginStartResponse,
+    summary="Email a code to a new address before it becomes your sign-in email",
+)
+async def email_change_start(
+    payload: EmailChangeStart,
+    principal: CurrentPrincipal,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> LoginStartResponse:
+    if not await shared_limiter().hit(f"email-change:{principal.user_id}", limit=5):
+        raise _TOO_MANY
+    new = str(payload.new_email).strip().lower()
+    user = await session.get(User, principal.user_id)
+    if user is None or user.workspace_id != principal.workspace_id:
+        raise _INVALID_CREDENTIALS
+    if new == user.email:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That's already your email")
+    if await _email_taken(session, principal.workspace_id, new):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Someone in this workspace already uses that email"
+        )
+    try:
+        started = await login_codes.issue(
+            session,
+            email=new,
+            purpose="email",
+            accounts={str(user.id): int(user.token_version or 0)},
+            payload={"user_id": str(user.id)},
+            ip=_client_ip(request),
+        )
+    except login_codes.TooSoonError as exc:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            f"A code was just sent. You can ask for another in {exc.retry_after} seconds."
+            if exc.retry_after <= 120
+            else "Too many codes asked for. Try again in a few minutes.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    except login_codes.EmailUnavailableError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "ORION couldn't email the code right now. Try again shortly.",
+        ) from exc
+    return LoginStartResponse(
+        challenge=started.challenge,
+        email_hint=started.email_hint,
+        expires_in=started.expires_in,
+        resend_in=started.resend_in,
+    )
+
+
+@router.post("/email/verify", response_model=PrincipalRead, summary="Confirm your new email")
+async def email_change_verify(
+    payload: EmailChangeVerify,
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+    background: BackgroundTasks,
+) -> PrincipalRead:
+    try:
+        row = await login_codes.check(
+            session, challenge=payload.challenge, code=payload.code, purpose="email"
+        )
+    except login_codes.CodeError as exc:
+        detail = str(exc)
+        if exc.remaining is not None:
+            detail += f" {exc.remaining} {'try' if exc.remaining == 1 else 'tries'} left."
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail) from exc
+    user = await session.get(User, principal.user_id)
+    # The code belongs to this person, and nothing was revoked since it was sent.
+    if (
+        user is None
+        or (row.payload or {}).get("user_id") != str(user.id)
+        or row.accounts.get(str(user.id)) != int(user.token_version or 0)
+    ):
+        err = await login_codes.burn(session, row, "This code is for a different request.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(err))
+    if await _email_taken(session, principal.workspace_id, row.email):
+        err = await login_codes.burn(
+            session, row, "Someone in this workspace already uses that email."
+        )
+        raise HTTPException(status.HTTP_409_CONFLICT, str(err))
+    old = user.email
+    user.email = row.email
+    row.used_at = login_codes._now()
+    await session.flush()
+    await AuditService(session, principal.workspace_id).record(
+        action="user.email_changed",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
+        before={"email": old},
+        after={"email": row.email},
+    )
+    background.add_task(
+        account_mail.send_email_changed,
+        old=old,
+        new=row.email,
+        name=user.full_name or old,
+        base=account_mail.app_base(payload.app_base),
+    )
+    principal = Principal(
+        user_id=principal.user_id,
+        workspace_id=principal.workspace_id,
+        email=row.email,
+        permissions=principal.permissions,
+        level=principal.level,
+    )
+    return await me(principal, session)
+
+
+class SetPasswordRequest(BaseModel):
+    new_password: str = Field(min_length=10, max_length=72)
+
+
+@router.post(
+    "/password/set",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+    summary="Give an AakaarIO-only account a password for signing in to ORION directly",
+)
+async def set_password(
+    payload: SetPasswordRequest,
+    principal: CurrentPrincipal,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> None:
+    if not await shared_limiter().hit(f"pw-change:{principal.user_id}", limit=10):
+        raise _TOO_MANY
+    user = await session.get(User, principal.user_id)
+    if user is None or user.workspace_id != principal.workspace_id:
+        raise _INVALID_CREDENTIALS
+    if user.hashed_password != aakaario_sso.SSO_ONLY_PASSWORD:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "You already have a password. Change it instead."
+        )
+    user.hashed_password = hash_password(payload.new_password)
+    user.must_change_password = False
+    await session.flush()
+    await AuditService(session, principal.workspace_id).record(
+        action="user.password_set",
+        entity_type="user",
+        entity_id=user.id,
+        actor_id=user.id,
     )
 
 

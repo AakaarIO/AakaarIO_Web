@@ -284,6 +284,8 @@ ORION by AakaarIO
 
 
 def code(*, code: str, minutes: int, purpose: str, workspace: str | None = None) -> Email:
+    if purpose == "email":
+        return _email_change_code(code=code, minutes=minutes)
     joining = purpose == "invite"
     subject = f"{code} is your ORION {'confirmation' if joining else 'sign-in'} code"
     lead = (
@@ -330,6 +332,66 @@ def code(*, code: str, minutes: int, purpose: str, workspace: str | None = None)
 It expires in {minutes} minutes and works once.
 Never share this code. Nobody from ORION or AakaarIO will ever ask for it.
 {"" if joining else "Didn't try to sign in? Someone knows your ORION password. Change it now."}
+"""
+    return Email(subject, text, html)
+
+
+def _email_change_code(*, code: str, minutes: int) -> Email:
+    subject = f"{code} confirms your new ORION email"
+    html = _layout(
+        preheader=f"Your code is {code}. It expires in {minutes} minutes.",
+        eyebrow="Confirm your new email",
+        title="Confirm this address",
+        body=(
+            _p("Enter this code in ORION to make this your sign-in email.")
+            + _code_box(code)
+            + _p(f"It expires in {minutes} minutes and works once.", small=True)
+            + _p(
+                "Didn't ask for this? Ignore this email: nothing changes without the code.",
+                small=True,
+            )
+        ),
+        footer="You received this because someone asked to use this address on ORION.",
+    )
+    text = f"""Your code to confirm your new ORION email is:
+
+    {code}
+
+Enter it in ORION to make this your sign-in email.
+It expires in {minutes} minutes and works once.
+Didn't ask for this? Ignore this email: nothing changes without the code.
+"""
+    return Email(subject, text, html)
+
+
+def email_changed(*, name: str, old: str, new: str, at: datetime, url: str) -> Email:
+    """Sent to the OLD address, so a stranger can't quietly take the account."""
+    subject = "Your ORION sign-in email was changed"
+    html = _layout(
+        preheader=f"Your ORION email is now {new}.",
+        eyebrow="Account change",
+        title="Your sign-in email was changed",
+        body=(
+            _p(f"Hi {escape(name)}, the email on your ORION account was just changed.")
+            + _facts([("Old email", old), ("New email", new), ("When", _when(at))])
+            + _p(
+                f"<strong style='color:{TEXT}'>Not you?</strong> Contact your workspace admin "
+                "right away so they can lock the account.",
+                small=True,
+            )
+            + _button("Open ORION", url)
+        ),
+        footer=f"Sent to {escape(old)}, the address this account used until now.",
+    )
+    text = f"""Hi {name},
+
+The email on your ORION account was just changed.
+
+Old email: {old}
+New email: {new}
+When: {_when(at)}
+
+Not you? Contact your workspace admin right away so they can lock the account.
 """
     return Email(subject, text, html)
 
@@ -530,6 +592,7 @@ __all__ = [
     "Email",
     "Glance",
     "code",
+    "email_changed",
     "invitation",
     "joined",
     "signin_alert",

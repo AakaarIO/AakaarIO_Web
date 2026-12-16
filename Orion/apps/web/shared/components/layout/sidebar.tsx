@@ -19,10 +19,9 @@ import {
 } from "@/store/subscription-store";
 import { OrionLogo } from "@/shared/components/layout/orion-logo";
 import { PlanBadge } from "@/shared/components/layout/plan-badge";
-import { aakaarioUrl } from "@/shared/lib/aakaario";
 import { MANAGER, OWNER, useCan, useMe } from "@/features/access/api";
 import { useAuthStore } from "@/store/auth-store";
-import { ArrowRight, Building2, ChevronDown, ChevronLeft, ChevronRight, Database, Sparkles, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Database, Sparkles, X } from "lucide-react";
 
 function NavLink({
   item,
@@ -76,12 +75,17 @@ function NavLink({
 export function Sidebar() {
   const pathname = usePathname();
   const can = useCan();
-  const level = useMe().data?.level ?? 1;
+  const me = useMe().data;
+  const level = me?.level ?? 1;
   const mainItems = mainNavItems
     .filter((item) => can(item.needs))
     .map((item) => (item.href === "/panel" && level >= MANAGER ? { ...item, label: "Admin Panel" } : item));
   const toolItems = secondaryNavItems.filter((item) => can(item.needs));
-  const accountEmail = useAuthStore((state) => state.user?.email);
+  const storedUser = useAuthStore((state) => state.user);
+  const accountEmail = me?.email ?? storedUser?.email;
+  const accountName = me?.full_name || storedUser?.fullName || accountEmail?.split("@")[0] || "Your account";
+  const accountInitials =
+    accountName.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "?";
   const { sidebarOpen, sidebarCollapsed, toggleSidebarCollapse, setSidebarOpen } =
     useAppStore();
 
@@ -181,15 +185,15 @@ export function Sidebar() {
             iconOnly && "justify-center px-0"
           )}
         >
-          {/* The logo is a way home: back to the AakaarIO builder (plain link, it lives outside the CRM's base path). */}
-          <a
-            href={aakaarioUrl("/prompt-entry")}
-            title="Back to the AakaarIO builder"
-            aria-label="Back to the AakaarIO builder"
+          {/* The logo is the way home: ORION's dashboard. */}
+          <Link
+            href="/dashboard"
+            title="ORION dashboard"
+            aria-label="ORION dashboard"
             className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <OrionLogo showWordmark={!iconOnly} />
-          </a>
+          </Link>
         </div>
 
         <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
@@ -304,30 +308,28 @@ export function Sidebar() {
         <div className="shrink-0 px-3 pb-3">
           {/* Plan and billing belong to the Owner. */}
           {level >= OWNER ? <div className="mb-2"><PlanBadge compact={iconOnly} /></div> : null}
-          {/* Back to the builder: the CRM and AakaarIO are one product. */}
-          <a
-            href={aakaarioUrl("/prompt-entry")}
-            title="Back to the AakaarIO builder"
+          {/* Your account: name, email, password and sign-in, all in ORION settings. */}
+          <Link
+            href="/settings"
+            title="Your account settings"
             className={cn(
               "flex w-full items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.04] p-2 text-left transition hover:bg-foreground/[0.08]",
               iconOnly && "justify-center p-2"
             )}
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-              <Building2 className="h-4 w-4" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-xs font-semibold text-primary">
+              {accountInitials}
             </span>
             {!iconOnly && (
               <>
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block text-xs text-muted-foreground">Back to builder</span>
-                  <span className="block truncate text-sm font-medium text-foreground">
-                    {accountEmail ?? "AakaarIO"}
-                  </span>
+                  <span className="block truncate text-sm font-medium text-foreground">{accountName}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{accountEmail ?? "Your account"}</span>
                 </span>
                 <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground" />
               </>
             )}
-          </a>
+          </Link>
 
           <div className="mt-2 flex items-center justify-between gap-2">
             {!iconOnly && (

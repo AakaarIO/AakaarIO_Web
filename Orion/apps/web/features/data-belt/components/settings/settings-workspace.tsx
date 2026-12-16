@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 /**
  * Settings — `/api/v1/workspace`. Shows only what is stored and saves only
  * through the server (which re-checks permissions); success appears after the
@@ -128,8 +130,8 @@ function Security() {
       </section>
       <section className="orion-panel flex flex-col gap-1.5 p-3 text-xs">
         <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Shield className="h-3.5 w-3.5" /> Password and two-factor</span>
-        <p className="text-muted-foreground">Your account signs in through AakaarIO, so its password and two-factor settings live there.</p>
-        <a href={aakaarioUrl("/settings")} className="w-fit text-primary hover:underline">Open AakaarIO security settings →</a>
+        <p className="text-muted-foreground">Change your password and see how you sign in, right here in ORION. Every sign-in is confirmed with a code sent to your email.</p>
+        <Link href="/settings?tab=security" className="w-fit text-primary hover:underline">Open security settings →</Link>
       </section>
       <ConfirmTyped open={open} title="Sign out everywhere?" phrase="sign out" action="Sign out everywhere" busy={out.isPending}
         body="All of your sessions end immediately, including this one." onConfirm={() => out.mutate()} onClose={() => setOpen(false)} />
