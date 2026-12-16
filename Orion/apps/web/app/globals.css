@@ -868,3 +868,10 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
     transform: none;
   }
 }
+
+/* Text fields with typing suggestions (<input list>) stay plain text boxes:
+   no dropdown arrow, suggestions still appear as you type. */
+input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+  opacity: 0;
+}

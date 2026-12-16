@@ -182,7 +182,12 @@ def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str 
     aakaario_mark = escape(_asset("aakaario-mark.png"), quote=True)
     # Shown as text when a mail app blocks images.
     logo_img = f"display:block;border:0;outline:none;{wordmark}"
-    mark_img = "display:inline-block;border:0;vertical-align:middle"
+    # The mark is the brand's "A": it stands in for the first letter of AakaarIO.
+    mark_img = (
+        "display:inline-block;border:0;vertical-align:-3px;margin-right:1px;"
+        f"font:800 16px/1 {FONT};color:{ORANGE}"
+    )
+    brand_word = f"font:800 16px/1 {FONT};letter-spacing:0.2px;color:{HEAD};white-space:nowrap"
     mark_foot = "display:inline-block;border:0;margin:0 0 10px;opacity:0.9"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -199,9 +204,9 @@ def _layout(*, preheader: str, title: str, body: str, footer: str, eyebrow: str 
 <table {grid}><tr>
 <td align="left" valign="middle">
 <img src="{orion_logo}" width="160" height="68" alt="ORION" style="{logo_img}"></td>
-<td align="right" valign="middle" style="{by}">Powered by&nbsp;
-<img src="{aakaario_mark}" width="22" height="22" alt="" style="{mark_img}">&nbsp;<span
-style="color:{TEXT};font-weight:700">AakaarIO</span></td>
+<td align="right" valign="middle" style="{by}">Powered by&nbsp;&nbsp;<span
+style="{brand_word}"><img src="{aakaario_mark}" width="19" height="19" alt="A"
+style="{mark_img}">akaarIO</span></td>
 </tr></table></td></tr>
 <tr><td class="o-card" bgcolor="{CARD}" style="{card}">
 <div class="o-bar" style="{glow}">&nbsp;</div>
