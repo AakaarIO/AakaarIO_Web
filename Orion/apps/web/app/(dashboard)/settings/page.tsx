@@ -1,7 +1,9 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useTheme } from "next-themes";
+import { ACCENT_EVENT, DEFAULT_ACCENT, savedAccent, setAccent } from "@/shared/lib/accent";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
 import {
   User,
@@ -39,14 +41,32 @@ const themes = [
 ];
 
 const accentColors = [
+  { id: "ORION orange", color: DEFAULT_ACCENT },
   { id: "indigo", color: "#6366f1" },
   { id: "violet", color: "#8b5cf6" },
   { id: "blue", color: "#3b82f6" },
   { id: "cyan", color: "#06b6d4" },
   { id: "green", color: "#22c55e" },
-  { id: "orange", color: "#f59e0b" },
+  { id: "amber", color: "#f59e0b" },
   { id: "rose", color: "#f43f5e" },
 ];
+
+/** The accent in use right now (saved in this browser, shared with AakaarIO). */
+function useAccent(): [string, (color: string) => void] {
+  const color = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("storage", onChange);
+      window.addEventListener(ACCENT_EVENT, onChange);
+      return () => {
+        window.removeEventListener("storage", onChange);
+        window.removeEventListener(ACCENT_EVENT, onChange);
+      };
+    },
+    savedAccent,
+    () => DEFAULT_ACCENT,
+  );
+  return [color, setAccent];
+}
 
 const notificationSettings = [
   { label: "Email notifications", description: "Receive email updates", enabled: true },
@@ -64,8 +84,10 @@ export default function SettingsPage() {
     if (wanted && tabs.some((tab) => tab.id === wanted)) queueMicrotask(() => setActiveTab(wanted));
   }, []);
   // remembered on this device; each change is saved the moment it's made
-  const [selectedTheme, setSelectedTheme] = usePersistedState("orion:settings:theme", "dark");
-  const [selectedAccent, setSelectedAccent] = usePersistedState("orion:settings:accent", "indigo");
+  const { theme: chosenTheme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const selectedTheme = mounted ? chosenTheme ?? "dark" : "dark";
+  const [selectedAccent, setSelectedAccent] = useAccent();
   const [notify, setNotify] = usePersistedState<Record<string, boolean>>(
     "orion:settings:notifications",
     Object.fromEntries(notificationSettings.map((n) => [n.label, n.enabled])),
@@ -135,7 +157,7 @@ export default function SettingsPage() {
                     <Card>
                       <CardHeader>
                         <CardTitle>Theme</CardTitle>
-                        <CardDescription>Choose your preferred color scheme</CardDescription>
+                        <CardDescription>Dark, light, or follow your device. Saved in this browser.</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="grid gap-3 sm:grid-cols-3">
@@ -143,7 +165,8 @@ export default function SettingsPage() {
                             <button
                               key={theme.id}
                               type="button"
-                              onClick={() => setSelectedTheme(theme.id)}
+                              onClick={() => setTheme(theme.id)}
+                              aria-pressed={selectedTheme === theme.id}
                               className={cn(
                                 "flex flex-col items-center gap-2 rounded-xl border p-4 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                 selectedTheme === theme.id
@@ -162,7 +185,7 @@ export default function SettingsPage() {
                     <Card>
                       <CardHeader>
                         <CardTitle>Accent Color</CardTitle>
-                        <CardDescription>Personalize your interface</CardDescription>
+                        <CardDescription>Colours buttons, highlights and charts across ORION. Also used by AakaarIO on this site.</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="flex flex-wrap gap-3">
@@ -171,19 +194,21 @@ export default function SettingsPage() {
                               key={accent.id}
                               type="button"
                               aria-label={`Use ${accent.id} accent color`}
-                              onClick={() => setSelectedAccent(accent.id)}
+                              aria-pressed={selectedAccent === accent.color}
+                              title={accent.id[0].toUpperCase() + accent.id.slice(1)}
+                              onClick={() => setSelectedAccent(accent.color)}
                               className={cn(
                                 "flex h-10 w-10 items-center justify-center rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                                selectedAccent === accent.id && "ring-2 ring-offset-2 ring-offset-background"
+                                selectedAccent === accent.color && "ring-2 ring-offset-2 ring-offset-background"
                               )}
                               style={{
                                 backgroundColor: accent.color,
-                                boxShadow: selectedAccent === accent.id
+                                boxShadow: selectedAccent === accent.color
                                   ? `0 0 0 2px var(--color-background), 0 0 0 4px ${accent.color}`
                                   : undefined,
                               }}
                             >
-                              {selectedAccent === accent.id && <Check className="h-4 w-4 text-white" />}
+                              {selectedAccent === accent.color && <Check className="h-4 w-4 text-white" />}
                             </button>
                           ))}
                         </div>

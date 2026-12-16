@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import { Providers } from "@/providers";
+import { ACCENT_BOOT_SCRIPT } from "@/shared/lib/accent";
 import "./globals.css";
 
 const inter = Inter({
@@ -35,6 +36,8 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="stylesheet" href={`${BRAND_URL}/theme.css`} />
+        {/* The saved accent, painted before the first frame (no orange flash). */}
+        <script dangerouslySetInnerHTML={{ __html: ACCENT_BOOT_SCRIPT }} />
       </head>
       <body suppressHydrationWarning className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased`}>
         <Providers>{children}</Providers>

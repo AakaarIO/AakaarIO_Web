@@ -26,7 +26,7 @@ export function OrionLogo({
           width={40}
           height={40}
           priority
-          className="h-10 w-10 object-contain drop-shadow-[0_0_10px_rgba(255,107,0,0.35)]"
+          className="orion-logo-art h-10 w-10 object-contain drop-shadow-[0_0_10px_rgba(255,107,0,0.35)]"
         />
       </div>
     );
@@ -40,7 +40,7 @@ export function OrionLogo({
         width={168}
         height={58}
         priority
-        className="h-auto w-[168px] max-w-full object-contain"
+        className="orion-logo-art h-auto w-[168px] max-w-full object-contain"
       />
     </div>
   );
