@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.9.0...v0.9.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deploy:** stop failed deploys and rollbacks from taking the site down ([28bb671](https://github.com/AakaarIO/AakaarIO_Web/commit/28bb671185e9d248b5bfd33c2aa735bd1685b870))
+
 ## [0.9.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.8.0...v0.9.0) (2026-12-16)
 
 
