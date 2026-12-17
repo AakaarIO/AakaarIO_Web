@@ -306,7 +306,7 @@ async def test_email_template_shows_the_details(
     assert email.subject.startswith("Punched in at") and email.subject.endswith("· ORION")
     assert "Mumbai &lt;client site&gt;" in email.html  # escaped
     assert "Hi Emp," in email.text and "Location: Mumbai <client site>" in email.text
-    assert "/attendance" in email.html and "settings?tab=notifications" in email.html
+    assert "/team?view=attendance" in email.html and "settings?tab=notifications" in email.html
 
 
 # ── tasks ─────────────────────────────────────────────────────────────────

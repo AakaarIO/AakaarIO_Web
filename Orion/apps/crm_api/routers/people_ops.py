@@ -304,7 +304,7 @@ async def ask_leave(payload: LeaveIn, db: Db, p: Me, background: BackgroundTasks
         title="Your leave request was sent",
         body="You'll get an email as soon as it's approved or rejected.",
         facts=facts,
-        link="/leave",
+        link="/team?view=leave",
         entity_id=r.id,
     )
     await nt.notify(
@@ -316,7 +316,7 @@ async def ask_leave(payload: LeaveIn, db: Db, p: Me, background: BackgroundTasks
         title=f"{me} asked for {KIND_LABEL[r.kind].lower()}",
         body="Approve or reject it in ORION under Leave, Team requests.",
         facts=facts,
-        link="/leave?tab=team",
+        link="/team?view=leave&tab=team",
         entity_id=r.id,
         actor=p.user_id,
     )
@@ -373,7 +373,7 @@ async def _decide(
         title=f"Your leave was {verdict}",
         body=f"{by} {verdict} your request for {_when_text(r)}.",
         facts=facts,
-        link="/leave",
+        link="/team?view=leave",
         entity_id=r.id,
         actor=p.user_id,
     )
@@ -386,7 +386,7 @@ async def _decide(
         title=f"{person}'s leave was {verdict}",
         body=f"{by} {verdict} it.",
         facts=facts,
-        link="/leave?tab=team",
+        link="/team?view=leave&tab=team",
         entity_id=r.id,
         actor=p.user_id,
     )
@@ -457,7 +457,7 @@ async def cancel_leave(
         title="Your leave was cancelled",
         body=f"{by} cancelled the request for {_when_text(r)}.",
         facts=facts,
-        link="/leave",
+        link="/team?view=leave",
         entity_id=r.id,
         actor=p.user_id,
     )
@@ -470,7 +470,7 @@ async def cancel_leave(
         title=f"{person}'s leave was cancelled",
         body=f"{by} cancelled it.",
         facts=facts,
-        link="/leave?tab=team",
+        link="/team?view=leave&tab=team",
         entity_id=r.id,
         actor=p.user_id,
     )
@@ -572,7 +572,7 @@ async def _punch_notice(db: AsyncSession, p: Principal, a: AttendanceRecord, whi
         title=f"{word} at {_time(at)}",
         body=f"Your attendance for {_day(a.day)} is recorded.",
         facts=facts,
-        link="/attendance",
+        link="/team?view=attendance",
         entity_id=a.id,
         dedupe_key=f"attendance:{a.id}:{which}",
     )
@@ -585,7 +585,7 @@ async def _punch_notice(db: AsyncSession, p: Principal, a: AttendanceRecord, whi
         title=f"{person} {word.lower()} at {_time(at)}",
         body=f"Attendance for {_day(a.day)}.",
         facts=facts,
-        link="/attendance?tab=team",
+        link="/team?view=attendance&tab=team",
         entity_id=a.id,
         actor=p.user_id,
         dedupe_key=f"attendance:{a.id}:{which}",
