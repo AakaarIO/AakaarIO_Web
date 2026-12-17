@@ -17,14 +17,15 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field, model_validator
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from apps.crm_api.models.calendar_event import CalendarEvent
-from apps.crm_api.services import meetings
+from apps.crm_api.services import meetings, notices
+from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import visible_rooms
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.rate_limit import shared_limiter
@@ -114,14 +115,16 @@ async def list_events(db: Db, p: Read, start: Annotated[datetime, Query()], end:
 
 
 @router.post("/events", response_model=EventOut, status_code=status.HTTP_201_CREATED)
-async def create_event(payload: EventIn, db: Db, p: Write) -> EventOut:
+async def create_event(payload: EventIn, db: Db, p: Write, background: BackgroundTasks) -> EventOut:
     e = CalendarEvent(workspace_id=p.workspace_id, created_by=p.user_id, title=payload.title.strip(), kind=payload.kind,
                       account=payload.account, location=payload.location, notes=payload.notes, start_at=payload.start_at,
                       end_at=payload.end_at, invitees=sorted({str(i).lower() for i in payload.invitees}))
     db.add(e)
     await db.flush()
     warning = await meetings.publish(db, p.workspace_id, e, google_meet=payload.google_meet, new=True)
+    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=None, after=notices.snapshot(e))
     await db.commit()
+    background.add_task(nt.deliver_soon)
     await db.refresh(e)
     return _out(e, warning)
 
@@ -136,26 +139,32 @@ async def _get(db: AsyncSession, ws: uuid.UUID, event_id: uuid.UUID) -> Calendar
 
 
 @router.patch("/events/{event_id}", response_model=EventOut)
-async def update_event(event_id: uuid.UUID, payload: EventIn, db: Db, p: Write) -> EventOut:
+async def update_event(event_id: uuid.UUID, payload: EventIn, db: Db, p: Write, background: BackgroundTasks) -> EventOut:
     e = await _get(db, p.workspace_id, event_id)
+    before = notices.snapshot(e)
     e.title, e.kind, e.account, e.location, e.notes = payload.title.strip(), payload.kind, payload.account, payload.location, payload.notes
     e.start_at, e.end_at = payload.start_at, payload.end_at
     e.invitees = sorted({str(i).lower() for i in payload.invitees})
     warning = await meetings.publish(db, p.workspace_id, e, google_meet=payload.google_meet, new=False)
+    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=before, after=notices.snapshot(e))
     await db.commit()
+    background.add_task(nt.deliver_soon)
     await db.refresh(e)
     return _out(e, warning)
 
 
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_event(event_id: uuid.UUID, db: Db, p: Write) -> None:
+async def delete_event(event_id: uuid.UUID, db: Db, p: Write, background: BackgroundTasks) -> None:
     e = await _get(db, p.workspace_id, event_id)
+    before = notices.snapshot(e)
     try:
         await meetings.cancel(db, p.workspace_id, e)
     except meetings.ProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't cancel it: {exc}") from exc
+    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=before, after=None)
     await db.delete(e)
     await db.commit()
+    background.add_task(nt.deliver_soon)
 
 
 @router.get("/team")

@@ -1,0 +1,406 @@
+"""What tasks and meetings tell people (services/notify.py sends it).
+
+Tasks
+    assigned      the new assignee
+    changed       the assignee, when its title, details, due date or priority change
+    submitted     whoever manages the assignee: it's waiting for their review
+    completed     the assignee, whoever created it, and the assignee's managers
+    reopened      the assignee
+    overdue       the assignee and their managers, once per due date (worker, daily)
+Meetings
+    invited       ORION people on the invite list
+    changed       the same people, when the time, title, place or link changes
+    cancelled     everyone invited (and anyone taken off the list)
+    reminder      15 minutes before (worker), once per start time
+
+The person who made the change is never told about it.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.models.task import Task, TaskStatus
+from apps.crm_api.services import notify as nt
+from apps.crm_api.services.work import IST, today
+from shared.db.models.user import User
+
+PRIORITY = {"low": "Low", "medium": "Medium", "high": "High", "urgent": "Urgent"}
+REMIND_BEFORE = timedelta(minutes=15)
+
+
+async def _name(db: AsyncSession, user_id: uuid.UUID | None) -> str:
+    if user_id is None:
+        return "Nobody"
+    u = await db.get(User, user_id)
+    return (u.full_name or u.email) if u else "Former member"
+
+
+def _due(d: date | None) -> str:
+    return f"{d:%a, %d %b %Y}" if d else "No due date"
+
+
+async def _task_facts(db: AsyncSession, t: Task) -> list[tuple[str, str]]:
+    facts = [
+        ("Task", t.title),
+        ("Assigned to", await _name(db, t.assigned_to)),
+        ("Due", _due(t.due_date)),
+        ("Priority", PRIORITY.get(t.priority, t.priority.title())),
+    ]
+    if t.description:
+        facts.append(("Details", t.description[:280]))
+    return facts
+
+
+def _task_link(t: Task) -> str:
+    return f"/tasks?task={t.id}"
+
+
+async def task_changed(
+    db: AsyncSession,
+    t: Task,
+    *,
+    actor: uuid.UUID,
+    created: bool = False,
+    changed: set[str] | frozenset[str] = frozenset(),
+    old_assignee: uuid.UUID | None = None,
+    stage_from: str | None = None,
+) -> None:
+    ws = t.workspace_id
+    by = await _name(db, actor)
+    facts = await _task_facts(db, t)
+    common: dict[str, Any] = {
+        "workspace_id": ws,
+        "facts": facts,
+        "link": _task_link(t),
+        "entity_id": t.id,
+        "actor": actor,
+    }
+    newly_assigned = t.assigned_to and (created or ("assigned_to" in changed))
+    if newly_assigned:
+        await nt.notify(
+            db,
+            users=[t.assigned_to],
+            category="task",
+            event="task.assigned",
+            title=f"New task: {t.title}",
+            body=f"{by} assigned this task to you.",
+            **common,
+        )
+    if "assigned_to" in changed and old_assignee and old_assignee != t.assigned_to:
+        await nt.notify(
+            db,
+            users=[old_assignee],
+            category="task",
+            event="task.unassigned",
+            title=f"Task moved off your list: {t.title}",
+            body=f"{by} gave it to {await _name(db, t.assigned_to)}.",
+            **common,
+        )
+    details = {"title", "description", "due_date", "priority"} & set(changed)
+    if details and not newly_assigned and t.assigned_to:
+        what = ", ".join(
+            {
+                "title": "title",
+                "description": "details",
+                "due_date": "due date",
+                "priority": "priority",
+            }[k]
+            for k in sorted(details)
+        )
+        await nt.notify(
+            db,
+            users=[t.assigned_to],
+            category="task",
+            event="task.updated",
+            title=f"Task updated: {t.title}",
+            body=f"{by} changed the {what}.",
+            **common,
+        )
+    if stage_from is None or stage_from == t.stage:
+        return
+    managers = await nt.managers_of(db, ws, t.assigned_to) if t.assigned_to else set()
+    doer = await _name(db, t.assigned_to)
+    if t.stage == "review":
+        await nt.notify(
+            db,
+            users=managers,
+            category="team",
+            event="task.submitted",
+            title=f"{doer} finished a task for review",
+            body=f"“{t.title}” is waiting for your approval.",
+            **common,
+        )
+    elif t.stage == "done":
+        await nt.notify(
+            db,
+            users=[t.assigned_to, t.created_by],
+            category="task",
+            event="task.completed",
+            title=f"Task completed: {t.title}",
+            body=f"{by} marked it done.",
+            **common,
+        )
+        await nt.notify(
+            db,
+            users=managers - {t.created_by},
+            category="team",
+            event="task.completed",
+            title=f"{doer} completed a task",
+            body=f"“{t.title}” is done.",
+            **common,
+        )
+    elif stage_from in ("review", "done"):
+        await nt.notify(
+            db,
+            users=[t.assigned_to],
+            category="task",
+            event="task.reopened",
+            title=f"Task sent back: {t.title}",
+            body=f"{by} moved it back to {t.stage.replace('_', ' ')}.",
+            **common,
+        )
+
+
+async def overdue_tasks(db: AsyncSession) -> int:
+    """Each open task past its due date: once per due date, to the assignee and managers."""
+    rows = (
+        (
+            await db.execute(
+                select(Task)
+                .where(
+                    Task.status == TaskStatus.OPEN,
+                    Task.stage.not_in(("review", "done")),  # waiting for approval isn't late
+                    Task.due_date.is_not(None),
+                    Task.due_date < today(),
+                    Task.assigned_to.is_not(None),
+                    Task.due_date >= today() - timedelta(days=30),
+                )
+                .limit(2000)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    sent = 0
+    for t in rows:
+        assert t.due_date is not None and t.assigned_to is not None
+        late = (today() - t.due_date).days
+        key = f"task:{t.id}:overdue:{t.due_date.isoformat()}"
+        facts = [*await _task_facts(db, t), ("Days late", str(late))]
+        common: dict[str, Any] = {
+            "workspace_id": t.workspace_id,
+            "facts": facts,
+            "link": _task_link(t),
+            "entity_id": t.id,
+            "dedupe_key": key,
+        }
+        sent += await nt.notify(
+            db,
+            users=[t.assigned_to],
+            category="task",
+            event="task.overdue",
+            title=f"Overdue: {t.title}",
+            body=f"This was due {_due(t.due_date)}. Finish it or agree a new date.",
+            **common,
+        )
+        sent += await nt.notify(
+            db,
+            users=await nt.managers_of(db, t.workspace_id, t.assigned_to),
+            category="team",
+            event="task.overdue",
+            title=f"{await _name(db, t.assigned_to)} has an overdue task",
+            body=f"“{t.title}” was due {_due(t.due_date)}.",
+            **common,
+        )
+    return sent
+
+
+# ── meetings ──────────────────────────────────────────────────────────────
+@dataclass(frozen=True, slots=True)
+class MeetingSnapshot:
+    title: str
+    start_at: datetime
+    end_at: datetime
+    location: str | None
+    meet_url: str | None
+    invitees: frozenset[str]
+
+
+def snapshot(e: CalendarEvent) -> MeetingSnapshot:
+    return MeetingSnapshot(
+        e.title,
+        e.start_at,
+        e.end_at,
+        e.location,
+        e.meet_url,
+        frozenset(str(i).lower() for i in (e.invitees or [])),
+    )
+
+
+def _span(start: datetime, end: datetime) -> str:
+    s, f = start.astimezone(IST), end.astimezone(IST)
+    tail = f"{f:%I:%M %p}" if s.date() == f.date() else f"{f:%d %b, %I:%M %p}"
+    return f"{s:%a, %d %b %Y, %I:%M %p} to {tail} IST"
+
+
+async def _people(db: AsyncSession, ws: uuid.UUID, emails: set[str]) -> set[uuid.UUID]:
+    if not emails:
+        return set()
+    rows = await db.execute(
+        select(User.id).where(
+            User.workspace_id == ws,
+            User.is_active.is_(True),
+            func.lower(User.email).in_(emails),
+        )
+    )
+    return set(rows.scalars())
+
+
+def _meeting_facts(s: MeetingSnapshot, organiser: str) -> list[tuple[str, str]]:
+    facts = [("Meeting", s.title), ("When", _span(s.start_at, s.end_at)), ("Organiser", organiser)]
+    if s.location:
+        facts.append(("Where", s.location))
+    if s.meet_url:
+        facts.append(("Join", s.meet_url))
+    return facts
+
+
+async def meeting_changed(
+    db: AsyncSession,
+    ws: uuid.UUID,
+    *,
+    actor: uuid.UUID,
+    event_id: uuid.UUID,
+    before: MeetingSnapshot | None,
+    after: MeetingSnapshot | None,
+    link: str = "/calendar",
+) -> None:
+    """Call with before=None for a new meeting, after=None for a cancelled one."""
+    by = await _name(db, actor)
+    common: dict[str, Any] = {
+        "workspace_id": ws,
+        "link": link,
+        "entity_id": event_id,
+        "actor": actor,
+        "category": "meeting",
+    }
+    if after is None:
+        if before is None or before.start_at < datetime.now(UTC):
+            return
+        await nt.notify(
+            db,
+            users=await _people(db, ws, set(before.invitees)),
+            event="meeting.cancelled",
+            title=f"Cancelled: {before.title}",
+            body=f"{by} cancelled this meeting.",
+            facts=_meeting_facts(before, by),
+            **common,
+        )
+        return
+    if after.end_at < datetime.now(UTC):
+        return
+    facts = _meeting_facts(after, by)
+    old = set(before.invitees) if before else set()
+    added = await _people(db, ws, set(after.invitees) - old)
+    await nt.notify(
+        db,
+        users=added,
+        event="meeting.invited",
+        title=f"Invitation: {after.title}",
+        body=f"{by} invited you to a meeting.",
+        facts=facts,
+        **common,
+    )
+    if before is None:
+        return
+    removed = await _people(db, ws, old - set(after.invitees))
+    await nt.notify(
+        db,
+        users=removed,
+        event="meeting.cancelled",
+        title=f"Removed from: {before.title}",
+        body=f"{by} took you off this meeting.",
+        facts=_meeting_facts(before, by),
+        **common,
+    )
+    moved = (before.start_at, before.end_at) != (after.start_at, after.end_at)
+    edited = (before.title, before.location, before.meet_url) != (
+        after.title,
+        after.location,
+        after.meet_url,
+    )
+    if moved or edited:
+        stay = await _people(db, ws, set(after.invitees) & old)
+        body = (
+            f"{by} moved it. It was {_span(before.start_at, before.end_at)}."
+            if moved
+            else f"{by} changed the details."
+        )
+        await nt.notify(
+            db,
+            users=stay,
+            event="meeting.rescheduled" if moved else "meeting.updated",
+            title=f"{'Rescheduled' if moved else 'Updated'}: {after.title}",
+            body=body,
+            facts=facts,
+            **common,
+        )
+
+
+async def meeting_reminders(db: AsyncSession) -> int:
+    """Meetings starting within 15 minutes: one reminder per person per start time."""
+    now = datetime.now(UTC)
+    rows = (
+        (
+            await db.execute(
+                select(CalendarEvent)
+                .where(
+                    CalendarEvent.start_at > now,
+                    CalendarEvent.start_at <= now + REMIND_BEFORE,
+                )
+                .limit(500)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    sent = 0
+    for e in rows:
+        s = snapshot(e)
+        people = await _people(db, e.workspace_id, set(s.invitees))
+        if e.created_by:
+            people.add(e.created_by)
+        minutes = max(1, round((e.start_at - now).total_seconds() / 60))
+        sent += await nt.notify(
+            db,
+            workspace_id=e.workspace_id,
+            users=people,
+            category="meeting",
+            event="meeting.reminder",
+            title=f"In {minutes} min: {e.title}",
+            body="Your meeting is about to start."
+            + (" Join with the link below." if e.meet_url else ""),
+            facts=_meeting_facts(s, await _name(db, e.created_by)),
+            link="/calendar",
+            entity_id=e.id,
+            dedupe_key=f"meeting:{e.id}:remind:{e.start_at.isoformat()}",
+        )
+    return sent
+
+
+__all__ = [
+    "MeetingSnapshot",
+    "meeting_changed",
+    "meeting_reminders",
+    "overdue_tasks",
+    "snapshot",
+    "task_changed",
+]

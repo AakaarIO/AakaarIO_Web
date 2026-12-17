@@ -9,6 +9,12 @@ from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage, NovaUsage
+from apps.crm_api.models.people_ops import (
+    AttendanceRecord,
+    LeaveRequest,
+    Notification,
+    NotificationPreference,
+)
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team, TeamMember
@@ -16,6 +22,10 @@ from apps.crm_api.models.vault import VaultBlob, VaultFile, VaultFolder, VaultGr
 from apps.crm_api.models.work_session import SessionReport, WorkSession
 
 __all__ = [
+    "AttendanceRecord",
+    "LeaveRequest",
+    "Notification",
+    "NotificationPreference",
     "AutomationEvent",
     "AutomationRun",
     "AutomationStore",

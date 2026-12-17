@@ -191,6 +191,9 @@ class Settings(BaseSettings):
     aakaario_crm_plans: list[str] = ["orion_trial", "orion_basic", "orion_pro", "premium"]
     # Where the AakaarIO app lives (the CRM's "back to builder" link).
     aakaario_app_url: str = "http://localhost:8080"
+    # Where ORION's web app lives, for links in notification emails. Unset:
+    # the AakaarIO address + "/crm", the same as invitation links.
+    orion_web_url: str | None = None
 
     # ── hardening ────────────────────────────────────────────────────────
     # Open self-registration lets anyone holding a workspace id join that
