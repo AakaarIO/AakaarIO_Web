@@ -2,6 +2,7 @@
 
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
+import { joinAndOpen } from "@/features/meetings/join";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -34,6 +35,9 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+
+/** Saved on the server (not a just-added, still-saving copy). */
+const isSaved = (id: string) => !id.startsWith("temp-");
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
@@ -460,7 +464,17 @@ function EventDialog({
               Add Google Meet video link
             </label>
             {event?.meetUrl ? (
-              <a href={event.meetUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary">
+              <a
+                href={event.meetUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  if (!isSaved(event.id)) return;
+                  e.preventDefault();
+                  void joinAndOpen(event.id, event.meetUrl!);
+                }}
+                className="text-xs font-semibold text-primary"
+              >
                 Join Google Meet ↗
               </a>
             ) : (
@@ -772,24 +786,33 @@ function TimeGrid({
 }
 
 function MiniMonth({
-  days,
-  selectedDay,
-  todayDate,
-  onSelect,
+  anchor,
+  selected,
+  onPick,
+  onMonth,
 }: {
-  days: { label: string; date: number }[];
-  selectedDay: number;
-  todayDate: number;
-  onSelect: (index: number) => void;
+  /** Any day in the month to show (the week being viewed). */
+  anchor: Date;
+  selected: Date;
+  onPick: (day: Date) => void;
+  onMonth: (firstOfMonth: Date) => void;
 }) {
-  const blanks = Array.from({ length: 6 });
+  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const length = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
+  const blanks = Array.from({ length: first.getDay() });
+  const today = new Date().toDateString();
+  const label = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   return (
     <section className="orion-panel p-3">
       <header className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">August 2026</h3>
+        <h3 className="text-sm font-semibold text-foreground">{label}</h3>
         <div className="flex gap-1.5">
-          <ChevronLeft className="h-4 w-4 text-muted-foreground" />
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          <button type="button" aria-label="Previous month" onClick={() => onMonth(new Date(first.getFullYear(), first.getMonth() - 1, 1))}>
+            <ChevronLeft className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+          </button>
+          <button type="button" aria-label="Next month" onClick={() => onMonth(new Date(first.getFullYear(), first.getMonth() + 1, 1))}>
+            <ChevronRight className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+          </button>
         </div>
       </header>
       <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
@@ -801,28 +824,23 @@ function MiniMonth({
         {blanks.map((_, index) => (
           <span key={`b-${index}`} />
         ))}
-        {Array.from({ length: 31 }, (_, index) => index + 1).map((date) => {
-          const weekIndex = days.findIndex((day) => day.date === date);
-          return (
-            <button
-              key={date}
-              type="button"
-              onClick={() => {
-                if (weekIndex >= 0) onSelect(weekIndex);
-              }}
-              className={cn(
-                "mx-auto grid h-7 w-7 place-items-center rounded-full text-xs transition hover:bg-foreground/[0.06]",
-                date === todayDate
-                  ? "bg-primary font-semibold text-primary-foreground"
-                  : weekIndex === selectedDay
-                    ? "bg-foreground/[0.10] text-foreground"
-                    : "text-foreground",
-              )}
-            >
-              {date}
-            </button>
-          );
-        })}
+        {Array.from({ length }, (_, index) => new Date(first.getFullYear(), first.getMonth(), index + 1)).map((day) => (
+          <button
+            key={day.getDate()}
+            type="button"
+            onClick={() => onPick(day)}
+            className={cn(
+              "mx-auto grid h-7 w-7 place-items-center rounded-full text-xs transition hover:bg-foreground/[0.06]",
+              day.toDateString() === today
+                ? "bg-primary font-semibold text-primary-foreground"
+                : day.toDateString() === selected.toDateString()
+                  ? "bg-foreground/[0.10] text-foreground"
+                  : "text-foreground",
+            )}
+          >
+            {day.getDate()}
+          </button>
+        ))}
       </div>
     </section>
   );
@@ -1386,7 +1404,12 @@ export function CalendarWorkspace() {
                           href={event.meetUrl}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!isSaved(event.id) || !event.meetUrl) return;
+                            e.preventDefault();
+                            void joinAndOpen(event.id, event.meetUrl);
+                          }}
                           className="rounded-md bg-primary/12 px-2 py-1 text-xs font-semibold text-primary"
                         >
                           Join Meet
@@ -1417,13 +1440,12 @@ export function CalendarWorkspace() {
         </main>
         <aside className="min-h-0 space-y-3 overflow-y-auto">
           <MiniMonth
-            days={weekDays}
-            selectedDay={selectedDay}
-            todayDate={todayDate}
-            onSelect={(day) => {
-              setSelectedDay(day);
-              setView("day");
-            }}
+            anchor={addDays(weekStartLocal, Math.max(0, selectedDay))}
+            selected={addDays(weekStartLocal, Math.max(0, selectedDay))}
+            onPick={openDate}
+            onMonth={(day) =>
+              setWeekOffset(Math.round((mondayOf(day).getTime() - mondayOf(new Date()).getTime()) / (7 * 86_400_000)))
+            }
           />
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
@@ -1500,13 +1522,7 @@ export function CalendarWorkspace() {
               <h3 className="text-sm font-semibold text-foreground">
                 Your Schedule
               </h3>
-              <button
-                type="button"
-                onClick={() => toast.info("Schedule report opened")}
-                className="text-xs text-primary transition hover:text-primary/80"
-              >
-                View full report
-              </button>
+              <span className="text-xs text-muted-foreground">This week</span>
             </div>
             <div className="mt-3 flex items-center gap-4">
               <div
@@ -1524,12 +1540,18 @@ export function CalendarWorkspace() {
                 </div>
               </div>
               <div className="space-y-2">
-                {[
-                  ["Meetings", "44%", "#d66210"],
-                  ["Calls", "28%", "#f88838"],
-                  ["Tasks", "17%", "#9b7cff"],
-                  ["Reviews", "11%", "#f59e0b"],
-                ].map(([label, value, color]) => (
+                {events.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No events this week.</p>
+                ) : null}
+                {kinds
+                  .map((kind) => [kind, events.filter((e) => e.kind === kind).length] as const)
+                  .filter(([, n]) => n > 0)
+                  .map(([kind, n]) => [
+                    eventKindMeta[kind].label,
+                    `${n} · ${Math.round((100 * n) / events.length)}%`,
+                    eventKindMeta[kind].color,
+                  ])
+                  .map(([label, value, color]) => (
                   <div
                     key={label}
                     className="flex items-center gap-2 text-xs"

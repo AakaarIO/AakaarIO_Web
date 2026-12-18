@@ -11,37 +11,28 @@ import {
 } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Activity,
   Building2,
-  ChevronRight,
   Download,
-  EllipsisVertical,
-  ExternalLink,
-  FileText,
-  Linkedin,
-  Mail,
-  MessageSquareText,
   Phone,
   Search,
-  Star,
   Trash2,
   TrendingUp,
-  Upload,
   UserRound,
   UsersRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { CompanyBrand, companyLogoStorageKey } from "@/shared/components/company-brand";
+import { CompanyBrand } from "@/shared/components/company-brand";
 import { KpiCard, thisMonthNote } from "@/shared/components/ui/kpi-card";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
-import { fullName, splitName, useCompanies, useContacts } from "@/features/crm/api";
+import { fullName, splitName, useCompanies, useContacts, useDeals } from "@/features/crm/api";
 import { usePeople } from "@/features/team/api";
 import { useAuthStore } from "@/store/auth-store";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { crmApi } from "@/shared/lib/api-client";
 import type { CompanyDraft, CompanyRecord, ContactDraft, ContactRecord, ContactStatus, RelationshipView } from "../types";
+import { CompanyPanel, ContactPanel } from "./record-panels";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
 import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
@@ -119,123 +110,38 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="text-xs font-medium text-muted-foreground">{label}<span className="mt-1.5 block [&_.field]:h-10 [&_.field]:w-full [&_.field]:rounded-lg [&_.field]:border [&_.field]:border-border [&_.field]:bg-black/10 [&_.field]:px-3 [&_.field]:text-sm [&_.field]:text-foreground [&_.field]:outline-none [&_.field[aria-invalid]]:border-destructive/60">{children}</span></label>;
 }
 
-function ContactProfilePanel({ contact, company, onClose, onEdit, onDelete, onCompany, onAddNote, onStatusChange }: { contact: ContactRecord; company?: CompanyRecord; onClose: () => void; onEdit: () => void; onDelete: () => void; onCompany: () => void; onAddNote: (note: string) => void; onStatusChange: (status: ContactStatus) => void }) {
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const score = company ? Math.min(99, Math.round((company.score + (contact.status === "customer" ? 10 : 0)) / 1.05)) : 72;
-
-  function submitNote(event: FormEvent) {
-    event.preventDefault();
-    if (!note.trim()) return;
-    onAddNote(note.trim());
-    setNote("");
-    setNoteOpen(false);
-  }
-
-  return <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><aside aria-label={`${contact.name} details`} className="neon-panel absolute bottom-3 right-3 top-3 flex w-[320px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl shadow-floating">
-    <header className="flex h-12 items-center justify-between border-b border-border px-4"><h2 className="text-xs font-semibold text-foreground">Contact Details</h2><div className="flex items-center gap-1"><button type="button" aria-label="Open full profile" onClick={() => toast.info("Full profile view is ready")} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-primary"><ExternalLink className="h-3.5 w-3.5" /></button><button type="button" aria-label="Close" onClick={onClose} className="grid h-7 w-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><X className="h-4 w-4" /></button></div></header>
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5"><section className="flex items-start gap-3 py-4"><Avatar className="h-12 w-12 border-2 border-foreground/70 shadow-lg"><AvatarFallback className="bg-primary/10 text-sm font-semibold text-foreground">{getInitials(contact.name)}</AvatarFallback></Avatar><div className="min-w-0 pt-0.5"><h3 className="truncate text-sm font-semibold text-foreground">{contact.name}</h3><p className="mt-0.5 text-xs text-muted-foreground">{contact.title}</p><button type="button" onClick={onCompany} disabled={!company} className="mt-2 flex items-center gap-1.5 text-xs text-foreground hover:text-primary disabled:cursor-default"><Building2 className="h-3 w-3 text-muted-foreground" />{company?.name ?? "No company assigned"}</button></div></section>
-    <div className="relative flex gap-2 border-b border-border pb-4">{[[Mail, "Email"], [Phone, "Call"], [Linkedin, "LinkedIn"]].map(([Icon, label]) => <button key={label as string} type="button" aria-label={label as string} onClick={() => toast.success(`${label as string} action started for ${contact.name}`)} className="orion-glass-control grid h-9 w-11 place-items-center rounded-lg text-muted-foreground transition hover:border-primary/30 hover:text-primary"><Icon className="h-3.5 w-3.5" /></button>)}<button type="button" aria-label="More" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="orion-glass-control grid h-9 w-11 place-items-center rounded-lg text-muted-foreground hover:border-primary/30 hover:text-primary"><EllipsisVertical className="h-3.5 w-3.5" /></button>{menuOpen ? <div className="absolute left-[150px] top-11 z-20 w-32 rounded-lg border border-border bg-popover/95 p-1 shadow-floating backdrop-blur-xl"><button type="button" onClick={onEdit} className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-foreground hover:bg-foreground/[0.06]">Edit contact</button><button type="button" onClick={onDelete} className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-destructive hover:bg-destructive/10">Delete contact</button></div> : null}</div>
-    <section className="space-y-3 border-b border-border py-4 text-xs"><div className="grid grid-cols-[78px_1fr] items-center gap-2"><span className="text-muted-foreground">Status</span><select aria-label="Contact status" value={contact.status} onChange={(event) => onStatusChange(event.target.value as ContactStatus)} className="orion-add-widget h-8 w-[124px] justify-self-end rounded-lg px-2 text-xs capitalize outline-none">{statuses.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
-    <dl className="space-y-3">{[["Email", contact.email], ["Phone", contact.phone], ["Company Size", company?.size ?? "—"], ["Industry", company?.industry ?? "—"], ["Lead Source", "Website"]].map(([label, value]) => <div key={label} className="grid grid-cols-[78px_1fr] gap-2"><dt className="text-muted-foreground">{label}</dt><dd className="break-words text-foreground">{value}</dd></div>)}<div className="grid grid-cols-[78px_1fr] items-center gap-2"><dt className="text-muted-foreground">Owner</dt><dd className="flex items-center gap-2 text-foreground"><Avatar className="h-5 w-5"><AvatarFallback className="text-xs">{getInitials(contact.owner)}</AvatarFallback></Avatar>{contact.owner}</dd></div><div className="grid grid-cols-[78px_1fr] items-center gap-2"><dt className="text-muted-foreground">Score</dt><dd className="flex items-center gap-2 text-foreground"><span className="h-2 w-2 rounded-full bg-success shadow-[0_0_8px_rgba(34,197,94,.5)]" />{score}</dd></div><div className="grid grid-cols-[78px_1fr] items-start gap-2"><dt className="pt-1 text-muted-foreground">Tags</dt><dd className="flex flex-wrap gap-1.5">{contact.tags.map((tag, index) => <span key={tag} className={cn("rounded-full border px-2 py-1 text-xs", index ? "border-orange-400/20 bg-orange-400/10 text-orange-300" : "border-emerald-400/20 bg-emerald-400/10 text-emerald-300")}>{tag}</span>)}<button type="button" aria-label="Add tag" onClick={() => toast.info("Tag manager opened")} className="grid h-5 w-5 place-items-center rounded-full border border-border text-muted-foreground">+</button></dd></div></dl></section>
-    <section className="border-b border-border py-4"><div className="flex items-center justify-between"><h3 className="text-xs font-medium text-foreground">Notes</h3><button type="button" onClick={() => setNoteOpen((open) => !open)} className="text-xs text-primary">{noteOpen ? "Cancel" : "Add Note"}</button></div>{noteOpen ? <form onSubmit={submitNote} className="orion-glass-control mt-3 rounded-xl p-3"><textarea autoFocus value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add relationship context…" className="min-h-16 w-full resize-none bg-transparent text-xs text-foreground outline-none" /><div className="text-right"><button type="submit" className="rounded-md bg-primary/15 px-2.5 py-1 text-xs text-primary">Save note</button></div></form> : null}<div className="mt-3 space-y-2">{contact.notes.slice(0, 2).map((item, index) => <article key={`${item}-${index}`} className="orion-glass-control rounded-xl p-3"><p className="text-xs leading-4 text-foreground">{item}</p><p className="mt-2 text-xs text-muted-foreground">{contact.owner} · {index ? "Yesterday" : "Today, 10:30 AM"}</p></article>)}</div></section>
-    <section className="py-4"><div className="flex items-center justify-between"><h3 className="text-xs font-medium text-foreground">Attachments</h3><button type="button" onClick={() => toast.info("Showing all contact files")} className="text-xs text-primary">View all</button></div><div className="orion-glass-control mt-3 flex items-center gap-3 rounded-xl p-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/15 text-emerald-400"><FileText className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs text-foreground">{contact.name.toLowerCase().replaceAll(" ", "_")}_requirements.pdf</span><span className="text-xs text-muted-foreground">PDF · 2.4 MB</span></span><button type="button" aria-label="Download attachment" onClick={() => toast.success("Attachment download started")} className="grid h-7 w-7 place-items-center text-muted-foreground hover:text-primary"><Download className="h-3.5 w-3.5" /></button></div></section></div>
-  </aside></div>;
+/** What the server keeps for a contact or company: everything on the form. */
+function contactBody(value: ContactDraft) {
+  return {
+    ...splitName(value.name),
+    title: value.title.trim() || null,
+    email: value.email.trim() || null,
+    phone: value.phone.trim() || null,
+    company_id: value.companyId || null,
+    status: value.status,
+    owner: value.owner && value.owner !== "Unassigned" ? value.owner.trim() : "",
+  };
 }
 
-type CompanyTab = "overview" | "contacts" | "deals" | "activity" | "files";
-
-function CompanyProfilePanel({ company, contacts, followed, onFollow, onClose, onEdit, onDelete, onContact, onAddNote }: { company: CompanyRecord; contacts: ContactRecord[]; followed: boolean; onFollow: () => void; onClose: () => void; onEdit: () => void; onDelete: () => void; onContact: (id: string) => void; onAddNote: (note: string) => void }) {
-  const [tab, setTab] = useState<CompanyTab>("overview");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const logoInputRef = useRef<HTMLInputElement>(null);
-  const [uploadedLogo, setUploadedLogo] = useState<string | null>(null);
-
-  useEffect(() => {
-    const storedLogo = localStorage.getItem(companyLogoStorageKey(company.name));
-    startTransition(() => setUploadedLogo(storedLogo));
-  }, [company.name]);
-
-  function uploadLogo(file?: File) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return toast.error("Choose a PNG, JPG, WebP, or SVG logo");
-    if (file.size > 2 * 1024 * 1024) return toast.error("Logo must be 2 MB or smaller");
-    const reader = new FileReader();
-    reader.onload = () => {
-      const logo = typeof reader.result === "string" ? reader.result : null;
-      if (!logo) return;
-      localStorage.setItem(companyLogoStorageKey(company.name), logo);
-      window.dispatchEvent(new Event("orion-company-logo-updated"));
-      setUploadedLogo(logo);
-      toast.success("Company logo uploaded");
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function submitNote(event: FormEvent) {
-    event.preventDefault();
-    if (!note.trim()) return;
-    onAddNote(note.trim());
-    setNote("");
-    setNoteOpen(false);
-  }
-
-  const activity = [
-    ["Contract.pdf uploaded", "May 20, 2024"],
-    ["Follow-up email sent", "May 19, 2024"],
-    ["Deal stage updated to Proposal", "May 11, 2024"],
-  ];
-  const tabs: { id: CompanyTab; label: string }[] = [
-    { id: "overview", label: "Overview" },
-    { id: "contacts", label: `Contacts (${Math.max(contacts.length, 24)})` },
-    { id: "deals", label: `Deals (${company.deals})` },
-    { id: "activity", label: "Activity" },
-    { id: "files", label: "Files" },
-  ];
-
-  return <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><aside aria-label={`${company.name} details`} className="neon-panel absolute bottom-3 right-3 top-3 flex w-[460px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl shadow-floating">
-    <header className="px-5 pt-5"><div className="flex items-start gap-3"><input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(event) => { uploadLogo(event.target.files?.[0]); event.target.value = ""; }} /><button type="button" onClick={() => logoInputRef.current?.click()} aria-label={`Upload logo for ${company.name}`} title="Upload company logo" className="group relative shrink-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70">{uploadedLogo ? <img src={uploadedLogo} alt={`${company.name} logo`} className="h-12 w-12 rounded-lg border border-primary/20 bg-white object-contain p-1" /> : <CompanyBrand company={company.name} domain={company.website} showName={false} iconClassName="h-12 w-12 rounded-lg border border-primary/20 p-1.5" />}<span className="absolute inset-0 grid place-items-center rounded-lg bg-black/55 opacity-0 transition-opacity group-hover:opacity-100"><Upload className="h-4 w-4 text-white" /></span></button><div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold text-foreground">{company.name}</h2><div className="mt-1 flex flex-wrap items-center gap-2"><StatusBadge status={company.status} /><span className="text-xs text-muted-foreground">Since {formatDate(company.createdAt)}</span><button type="button" onClick={() => logoInputRef.current?.click()} className="text-xs text-primary hover:underline">Upload logo</button></div></div><button type="button" onClick={onFollow} aria-pressed={followed} className={cn("flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs", followed ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground")}><Star className={cn("h-3 w-3", followed && "fill-current")} />{followed ? "Following" : "Follow"}</button><button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"><X className="h-4 w-4" /></button></div>
-    <div className="relative mt-4 flex gap-2">{[[UserRound, "Contact"], [Mail, "Email"], [Phone, "Call"], [MessageSquareText, "Note"]].map(([Icon, label]) => <button key={label as string} type="button" onClick={() => label === "Note" ? setNoteOpen(true) : toast.success(`${label as string} action started for ${company.name}`)} className="grid w-12 place-items-center gap-1 rounded-lg border border-border bg-foreground/[0.02] py-2 text-xs text-muted-foreground hover:border-primary/25 hover:text-primary"><Icon className="h-3.5 w-3.5" />{label as string}</button>)}<button type="button" aria-label="More" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)} className="grid w-12 place-items-center gap-1 rounded-lg border border-border bg-foreground/[0.02] py-2 text-xs text-muted-foreground hover:border-primary/25 hover:text-primary"><EllipsisVertical className="h-3.5 w-3.5" />More</button>{menuOpen ? <div className="absolute right-0 top-12 z-30 w-36 rounded-lg border border-border bg-popover/95 p-1 shadow-floating backdrop-blur-xl"><button type="button" onClick={onEdit} className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-foreground hover:bg-foreground/[0.06]">Edit company</button><button type="button" onClick={onDelete} className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-destructive hover:bg-destructive/10">Delete company</button></div> : null}</div></header>
-    <nav className="mt-4 flex border-b border-border px-4">{tabs.map((item) => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={cn("whitespace-nowrap border-b-2 px-2 py-3 text-xs", tab === item.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{item.label}</button>)}</nav>
-    <div className="min-h-0 flex-1 overflow-y-auto p-4">{tab === "overview" ? <div className="space-y-4"><div className="grid grid-cols-[1.05fr_.95fr] gap-3"><dl className="space-y-3 px-1 text-xs">{[["Industry", company.industry], ["Company Size", company.size], ["Revenue", company.revenue], ["Website", company.website], ["Phone", company.phone], ["Headquarters", company.headquarters]].map(([label, value]) => <div key={label} className="grid grid-cols-[76px_1fr] gap-2"><dt className="text-muted-foreground">{label}</dt><dd className={cn("break-words text-foreground", label === "Website" && "text-primary")}>{value}</dd></div>)}<div className="grid grid-cols-[76px_1fr] items-center gap-2"><dt className="text-muted-foreground">Owner</dt><dd className="flex items-center gap-2 text-foreground"><Avatar className="h-5 w-5"><AvatarFallback className="text-xs">{getInitials(company.owner)}</AvatarFallback></Avatar>{company.owner}</dd></div><div className="grid grid-cols-[76px_1fr] gap-2"><dt className="pt-1 text-muted-foreground">Tags</dt><dd className="flex flex-wrap gap-1">{company.tags.map((tag) => <span key={tag} className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 text-xs text-emerald-300">{tag}</span>)}</dd></div></dl>
-      <div className="space-y-3"><section className="orion-glass-control rounded-xl p-3"><h3 className="text-xs font-medium text-foreground">Company Score</h3><div className="mx-auto mt-2 grid h-20 w-20 place-items-center rounded-full p-1 bg-primary/10"><div className="grid h-full w-full place-items-center rounded-full bg-[#071416]"><div className="text-center"><span className="block text-xl font-semibold text-foreground">{company.score}</span><span className="text-xs text-primary">Excellent</span></div></div></div><p className="mt-2 text-xs text-success">↑ 12 pts <span className="text-muted-foreground">vs last month</span></p></section>
-      <section className="orion-glass-control rounded-xl p-3"><div className="flex items-center justify-between"><h3 className="text-xs font-medium text-foreground">Contacts at {company.name.split(" ")[0]} ({Math.max(contacts.length, 24)})</h3><button type="button" onClick={() => setTab("contacts")} className="text-xs text-primary">View all</button></div><div className="mt-2 space-y-2">{contacts.slice(0, 3).map((contact) => <button key={contact.id} type="button" onClick={() => onContact(contact.id)} className="flex w-full items-center gap-2 text-left"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(contact.name)}</AvatarFallback></Avatar><span><span className="block text-xs text-foreground">{contact.name}</span><span className="block text-xs text-muted-foreground">{contact.title}</span></span></button>)}</div>{contacts.length > 3 ? <button type="button" onClick={() => setTab("contacts")} className="mt-2 w-full rounded-full border border-border py-1 text-xs text-muted-foreground">+ {contacts.length - 3} more contacts</button> : null}</section></div></div>
-      <div className="grid grid-cols-2 gap-3"><section className="orion-glass-control rounded-xl p-3"><div className="flex items-center justify-between"><h3 className="text-xs font-medium text-foreground">Notes</h3><button type="button" onClick={() => setNoteOpen((open) => !open)} className="text-xs text-primary">{noteOpen ? "Cancel" : "Add Note"}</button></div>{noteOpen ? <form onSubmit={submitNote} className="mt-2"><textarea autoFocus value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add company context…" className="min-h-14 w-full resize-none rounded-lg border border-border bg-black/10 p-2 text-xs text-foreground outline-none" /><button type="submit" className="mt-1 rounded-md bg-primary/15 px-2 py-1 text-xs text-primary">Save note</button></form> : <div className="mt-2 space-y-2">{company.notes.slice(0, 2).map((item) => <p key={item} className="text-xs leading-4 text-foreground">{item}</p>)}<p className="pt-1 text-xs text-muted-foreground">{company.owner} · May 20, 2024</p></div>}</section><section className="orion-glass-control rounded-xl p-3"><div className="flex items-center justify-between"><h3 className="text-xs font-medium text-foreground">Activity</h3><button type="button" onClick={() => setTab("activity")} className="text-xs text-primary">View all</button></div><div className="mt-2 space-y-2">{activity.map(([item, date], index) => <div key={item} className="flex items-center gap-2"><span className={cn("grid h-5 w-5 place-items-center rounded text-white", index === 0 ? "bg-emerald-500/40" : index === 1 ? "bg-sky-500/40" : "bg-blue-500/40")}><FileText className="h-2.5 w-2.5" /></span><span className="min-w-0 flex-1 truncate text-xs text-foreground">{item}</span><span className="text-xs text-muted-foreground">{date}</span></div>)}</div></section></div></div> : null}
-    {tab === "contacts" ? <div className="space-y-2">{contacts.map((contact) => <button key={contact.id} type="button" onClick={() => onContact(contact.id)} className="orion-glass-control flex w-full items-center gap-3 rounded-xl p-3 text-left"><Avatar className="h-8 w-8"><AvatarFallback className="text-xs">{getInitials(contact.name)}</AvatarFallback></Avatar><span className="flex-1"><span className="block text-xs text-foreground">{contact.name}</span><span className="text-xs text-muted-foreground">{contact.title} · {contact.email}</span></span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /></button>)}</div> : null}
-    {tab === "deals" ? <div className="space-y-2">{Array.from({ length: company.deals }, (_, index) => <article key={index} className="orion-glass-control flex items-center justify-between rounded-xl p-3"><div><p className="text-xs text-foreground">{index ? `${company.name} Expansion ${index + 1}` : `${company.name} Enterprise Plan`}</p><p className="mt-1 text-xs text-muted-foreground">Proposal · closes Sep {12 + index}, 2026</p></div><span className="text-xs font-medium text-primary">{money(Math.max(2500, Math.round(company.dealValue / company.deals)))}</span></article>)}</div> : null}
-    {tab === "activity" ? <div className="space-y-4">{activity.concat([["Company record created", formatDate(company.createdAt)]]).map(([item, date]) => <div key={item} className="flex gap-3"><span className="grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-primary"><Activity className="h-3.5 w-3.5" /></span><div><p className="text-xs text-foreground">{item}</p><p className="mt-1 text-xs text-muted-foreground">{date} · {company.owner}</p></div></div>)}</div> : null}
-    {tab === "files" ? <div className="space-y-2">{["contract.pdf", "security_review.pdf", "implementation_plan.docx"].map((file, index) => <article key={file} className="orion-glass-control flex items-center gap-3 rounded-xl p-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/15 text-emerald-400"><FileText className="h-4 w-4" /></span><span className="flex-1"><span className="block text-xs text-foreground">{file}</span><span className="text-xs text-muted-foreground">{index ? "DOC · 860 KB" : "PDF · 2.4 MB"}</span></span><button type="button" aria-label={`Download ${file}`} onClick={() => toast.success(`${file} download started`)} className="text-muted-foreground hover:text-primary"><Download className="h-3.5 w-3.5" /></button></article>)}</div> : null}</div>
-  </aside></div>;
+function companyBodyOf(value: CompanyDraft) {
+  return {
+    name: value.name.trim(),
+    industry: value.industry || null,
+    domain: value.website.trim() || null,
+    size: value.size || null,
+    phone: value.phone.trim() || null,
+    headquarters: value.headquarters.trim() || null,
+    status: value.status,
+    owner: value.owner && value.owner !== "Unassigned" ? value.owner.trim() : "",
+  };
 }
 
-function DetailsPanel({ selection, contacts, companies, followed, onFollow, onClose, onEdit, onDelete, onSelect, onAddNote, onStatusChange }: { selection: NonNullable<Selection>; contacts: ContactRecord[]; companies: CompanyRecord[]; followed: Set<string>; onFollow: () => void; onClose: () => void; onEdit: () => void; onDelete: () => void; onSelect: (selection: Selection) => void; onAddNote: (note: string) => void; onStatusChange: (status: ContactStatus) => void }) {
-  const [tab, setTab] = useState<"overview" | "activity" | "notes">("overview");
-  const [note, setNote] = useState("");
-  const isContact = selection.kind === "contacts";
-  const contact = isContact ? contacts.find((item) => item.id === selection.id) : undefined;
-  const company = isContact ? companies.find((item) => item.id === contact?.companyId) : companies.find((item) => item.id === selection.id);
-  if (!company && !contact) return null;
-  const title = contact?.name ?? company!.name;
-  const subtitle = contact?.title ?? company!.industry;
-  const notes = contact?.notes ?? company!.notes;
-  const companyContacts = company ? contacts.filter((item) => item.companyId === company.id) : [];
-  const recordId = contact?.id ?? company!.id;
-
-  const contactProfile = contact ? <ContactProfilePanel contact={contact} company={company} onClose={onClose} onEdit={onEdit} onDelete={onDelete} onCompany={() => company && onSelect({ kind: "companies", id: company.id })} onAddNote={onAddNote} onStatusChange={onStatusChange} /> : null;
-  if (contactProfile) return contactProfile;
-  const companyProfile = company ? <CompanyProfilePanel company={company} contacts={companyContacts} followed={followed.has(recordId)} onFollow={onFollow} onClose={onClose} onEdit={onEdit} onDelete={onDelete} onContact={(id) => onSelect({ kind: "contacts", id })} onAddNote={onAddNote} /> : null;
-  if (companyProfile) return companyProfile;
-
-  return <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><aside aria-label={`${title} details`} className="neon-panel absolute bottom-3 right-3 top-3 flex w-[460px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl shadow-floating"><header className="p-5 pb-3"><div className="flex items-start gap-3"><Avatar className="h-11 w-11 border border-primary/20"><AvatarFallback className="bg-primary/10 text-primary">{getInitials(title)}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><h2 className="truncate text-base font-semibold text-foreground">{title}</h2><p className="text-xs text-muted-foreground">{subtitle}</p><div className="mt-2 flex items-center gap-2"><StatusBadge status={contact?.status ?? company!.status} /><span className="text-xs text-muted-foreground">Since {formatDate(contact?.createdAt ?? company!.createdAt)}</span></div></div><button type="button" onClick={onFollow} aria-pressed={followed.has(recordId)} className={cn("flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs", followed.has(recordId) ? "border-primary/30 bg-primary/10 text-primary" : "border-border text-muted-foreground")}><Star className={cn("h-3 w-3", followed.has(recordId) && "fill-current")} />{followed.has(recordId) ? "Following" : "Follow"}</button><button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button></div>
-    <div className="mt-4 grid grid-cols-5 gap-2">{[[Mail, "Email"], [Phone, "Call"], [MessageSquareText, "Note"], [FileText, "Task"], [EllipsisVertical, "More"]].map(([Icon, label]) => <button key={label as string} type="button" onClick={() => label === "Note" ? setTab("notes") : toast.success(`${label as string} action started for ${title}`)} className="orion-glass-control grid place-items-center gap-1 rounded-lg py-2 text-xs text-muted-foreground hover:text-primary"><Icon className="h-3.5 w-3.5" />{label as string}</button>)}</div></header>
-    <nav className="flex border-b border-border px-5">{(["overview", "activity", "notes"] as const).map((item) => <button key={item} type="button" onClick={() => setTab(item)} className={cn("border-b-2 px-3 py-3 text-xs capitalize", tab === item ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>{item}</button>)}</nav>
-    <div className="min-h-0 flex-1 overflow-y-auto p-5">{tab === "overview" ? <div className="space-y-4"><section><h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Overview</h3><dl className="mt-3 grid grid-cols-2 gap-3 text-xs">{(contact ? [["Email", contact.email], ["Phone", contact.phone], ["Company", company?.name ?? "—"], ["Owner", contact.owner]] : [["Industry", company!.industry], ["Company size", company!.size], ["Revenue", company!.revenue], ["Headquarters", company!.headquarters], ["Website", company!.website], ["Owner", company!.owner]]).map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words font-medium text-foreground">{value}</dd></div>)}</dl></section>{contact && company ? <button type="button" onClick={() => onSelect({ kind: "companies", id: company.id })} className="orion-glass-control flex w-full items-center gap-3 rounded-xl p-3 text-left"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1"><span className="block text-xs font-medium text-foreground">{company.name}</span><span className="text-xs text-muted-foreground">Open company relationship</span></span><ChevronRight className="h-4 w-4 text-muted-foreground" /></button> : null}{!contact && company ? <section><div className="flex items-center justify-between"><h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Contacts at {company.name}</h3><span className="text-xs text-primary">{companyContacts.length} people</span></div><div className="mt-2 space-y-2">{companyContacts.map((item) => <button key={item.id} type="button" onClick={() => onSelect({ kind: "contacts", id: item.id })} className="orion-glass-control flex w-full items-center gap-3 rounded-xl p-2.5 text-left"><Avatar className="h-8 w-8"><AvatarFallback className="text-xs">{getInitials(item.name)}</AvatarFallback></Avatar><span className="flex-1"><span className="block text-xs text-foreground">{item.name}</span><span className="text-xs text-muted-foreground">{item.title}</span></span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /></button>)}</div></section> : null}</div> : null}
-    {tab === "activity" ? <div className="space-y-3">{["Relationship record reviewed", "Follow-up email sent", "Meeting notes updated", "Owner assignment confirmed"].map((item, index) => <div key={item} className="flex gap-3"><span className="mt-1 grid h-7 w-7 place-items-center rounded-full bg-primary/10 text-primary"><Activity className="h-3.5 w-3.5" /></span><div><p className="text-xs text-foreground">{item}</p><p className="mt-1 text-xs text-muted-foreground">{index + 1} day{index ? "s" : ""} ago · {contact?.owner ?? company!.owner}</p></div></div>)}</div> : null}
-    {tab === "notes" ? <div><form onSubmit={(event) => { event.preventDefault(); if (!note.trim()) return; onAddNote(note.trim()); setNote(""); }} className="orion-glass-control rounded-xl p-3"><label className="text-xs text-muted-foreground">Add a private team note<textarea value={note} onChange={(e) => setNote(e.target.value)} className="mt-2 min-h-20 w-full resize-none bg-transparent text-xs text-foreground outline-none" placeholder="Capture context, next steps, or risks…" /></label><div className="text-right"><button type="submit" className="rounded-lg bg-primary/15 px-3 py-1.5 text-xs font-medium text-primary">Add note</button></div></form><div className="mt-3 space-y-2">{notes.map((item, index) => <article key={`${item}-${index}`} className="orion-glass-control rounded-xl p-3"><p className="text-xs text-foreground">{item}</p><p className="mt-2 text-xs text-muted-foreground">Alex Morgan · {index + 1}d ago</p></article>)}</div></div> : null}</div>
-    <footer className="grid grid-cols-2 gap-2 border-t border-border p-4"><button type="button" onClick={onEdit} className="rounded-lg border border-border py-2 text-xs text-foreground">Edit record</button><button type="button" onClick={onDelete} className="rounded-lg border border-destructive/25 bg-destructive/10 py-2 text-xs text-destructive">Delete record</button></footer></aside></div>;
+function DetailsPanel({ selection, contacts, companies, onClose, onEdit, onDelete, onSelect, onStatusChange }: { selection: NonNullable<Selection>; contacts: ContactRecord[]; companies: CompanyRecord[]; onClose: () => void; onEdit: () => void; onDelete: () => void; onSelect: (next: NonNullable<Selection>) => void; onStatusChange: (status: ContactStatus) => void }) {
+  const contact = selection.kind === "contacts" ? contacts.find((item) => item.id === selection.id) : undefined;
+  const company = contact ? companies.find((item) => item.id === contact.companyId) : companies.find((item) => item.id === selection.id);
+  if (contact) return <ContactPanel contact={contact} company={company} onClose={onClose} onEdit={onEdit} onDelete={onDelete} onCompany={() => company && onSelect({ kind: "companies", id: company.id })} onStatusChange={onStatusChange} />;
+  if (!company) return null;
+  return <CompanyPanel company={company} contacts={contacts.filter((item) => item.companyId === company.id)} onClose={onClose} onEdit={onEdit} onDelete={onDelete} onContact={(id) => onSelect({ kind: "contacts", id })} />;
 }
 
 export function RelationshipsWorkspace({ initialView = "contacts" }: { initialView?: RelationshipView }) {
@@ -250,7 +156,6 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   const [selection, setSelection] = useState<Selection>(() => searchParams.get("contact") ? { kind: "contacts", id: searchParams.get("contact")! } : searchParams.get("company") ? { kind: "companies", id: searchParams.get("company")! } : null);
   const [dialog, setDialog] = useState<{ kind: RelationshipView; id?: string } | null>(null);
   const { hidden, remove } = useUndoDelete();
-  const [followed, setFollowed] = useState<Set<string>>(() => new Set());
   const importRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!contactsQuery.data) return;
@@ -263,9 +168,9 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         email: row.email ?? "",
         phone: row.phone ?? "",
         companyId: row.company_id ?? "",
-        owner: "Unassigned",
-        status: "customer" as ContactStatus,
-        tags: [],
+        owner: row.owner || "Unassigned",
+        status: row.status,
+        tags: row.tags ?? [],
         lastContacted: "—",
         createdAt: row.created_at.slice(0, 10),
         notes: notes.get(row.id) ?? [],
@@ -280,15 +185,15 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         id: row.id,
         name: row.name,
         industry: row.industry ?? "—",
-        size: "—",
-        revenue: "Not set",
+        size: row.size ?? "—",
+        revenue: "",
         website: row.domain ?? "",
-        phone: "",
-        headquarters: "",
-        owner: "Unassigned",
-        status: "customer" as ContactStatus,
-        tags: [],
-        score: 50,
+        phone: row.phone ?? "",
+        headquarters: row.headquarters ?? "",
+        owner: row.owner || "Unassigned",
+        status: row.status,
+        tags: row.tags ?? [],
+        score: 0,
         deals: 0,
         dealValue: 0,
         createdAt: row.created_at.slice(0, 10),
@@ -308,6 +213,16 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       await Promise.all([contactsQuery.refetch(), companiesQuery.refetch()]);
     }
   }
+  const dealsQuery = useDeals();
+  const openDeals = useMemo(() => {
+    const out = new Map<string, { n: number; value: number }>();
+    for (const d of dealsQuery.data ?? []) {
+      if (d.status !== "OPEN" || !d.company_id) continue;
+      const cur = out.get(d.company_id) ?? { n: 0, value: 0 };
+      out.set(d.company_id, { n: cur.n + 1, value: cur.value + (Number(d.amount) || 0) });
+    }
+    return out;
+  }, [dealsQuery.data]);
   const companyMap = useMemo(() => new Map(companies.map((item) => [item.id, item])), [companies]);
   const contactRows = useMemo(() => contacts.filter((item) => !hidden.has(item.id)), [contacts, hidden]);
   const companyRows = useMemo(() => companies.filter((item) => !hidden.has(item.id)), [companies, hidden]);
@@ -345,8 +260,8 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     { id: "name", header: "Company", headerClassName: "min-w-52", sortValue: (item) => item.name.toLowerCase(), searchValue: (item) => `${item.name} ${item.headquarters}`, cell: (item) => <span className="font-medium text-foreground"><CompanyBrand company={item.name} /></span> },
     { id: "industry", header: "Industry", sortValue: (item) => item.industry, searchValue: (item) => item.industry, cell: (item) => <span className="text-muted-foreground">{item.industry}</span> },
     { id: "contacts", header: "Contacts", sortValue: (item) => contactCounts.get(item.id) ?? 0, cell: (item) => <span className="tabular-nums">{contactCounts.get(item.id) ?? 0}</span> },
-    { id: "deals", header: "Open deals", sortValue: (item) => item.deals, cell: (item) => <span className="tabular-nums">{item.deals}</span> },
-    { id: "pipeline", header: "Pipeline", sortValue: (item) => item.dealValue, cell: (item) => <span className="font-medium text-foreground">{money(item.dealValue)}</span> },
+    { id: "deals", header: "Open deals", sortValue: (item) => openDeals.get(item.id)?.n ?? 0, cell: (item) => <span className="tabular-nums">{openDeals.get(item.id)?.n ?? 0}</span> },
+    { id: "pipeline", header: "Pipeline", sortValue: (item) => openDeals.get(item.id)?.value ?? 0, cell: (item) => <span className="font-medium text-foreground">{money(openDeals.get(item.id)?.value ?? 0)}</span> },
     { id: "owner", header: "Owner", sortValue: (item) => item.owner, filter: { label: "Owners", ...ownerFilter }, cell: ownerCell },
     { id: "status", header: "Relationship", sortValue: (item) => item.status, filter: statusFilter, cell: (item) => <StatusBadge status={item.status} /> },
   ];
@@ -357,10 +272,10 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   function saveRecord(draft: ContactDraft | CompanyDraft) {
     if (dialog?.kind === "contacts") {
       const value = draft as ContactDraft;
-      const body = { ...splitName(value.name), title: value.title || null, email: value.email || null, phone: value.phone || null, company_id: value.companyId || null };
+      const body = contactBody(value);
       const contactId = dialog.id;
       void persist(() => contactId ? crmApi(`/api/v1/contacts/${contactId}`, { method: "PATCH", body }) : crmApi("/api/v1/contacts", { method: "POST", body }));
-      setContacts((current) => dialog.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value } : item) : [{ ...value, id: `ct-${Date.now()}`, tags: ["New"], lastContacted: "Just now", createdAt: new Date().toISOString().slice(0, 10), notes: [] }, ...current]);
+      setContacts((current) => dialog.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value } : item) : [{ ...value, id: `ct-${Date.now()}`, tags: [], lastContacted: "Just now", createdAt: new Date().toISOString().slice(0, 10), notes: [] }, ...current]);
       toast.success(dialog.id ? "Contact updated" : "Contact added");
     } else {
       const value = draft as CompanyDraft;
@@ -376,15 +291,15 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         phone: value.phone.trim(),
         headquarters: value.headquarters.trim(),
         id: `co-${Date.now()}`,
-        revenue: "Not set",
-        score: 50,
+        revenue: "",
+        score: 0,
         deals: 0,
         dealValue: 0,
-        tags: ["New"],
+        tags: [],
         createdAt: new Date().toISOString().slice(0, 10),
         notes: [],
       };
-      const companyBody = { name, industry: value.industry || null, domain: value.website.trim() || null };
+      const companyBody = companyBodyOf(value);
       const companyId = dialog?.id;
       void persist(() => companyId ? crmApi(`/api/v1/companies/${companyId}`, { method: "PATCH", body: companyBody }) : crmApi("/api/v1/companies", { method: "POST", body: companyBody }));
       setCompanies((current) => dialog?.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item) : [newCompany, ...current]);
@@ -413,22 +328,23 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     if (kind === "contacts") {
       const value = draft as ContactDraft;
       setContacts((current) => current.map((item) => (item.id === id ? { ...item, ...value } : item)));
-      const body = { ...splitName(value.name), title: value.title || null, email: value.email.trim() || null, phone: value.phone.trim() || null, company_id: value.companyId || null };
+      const body = contactBody(value);
       if (!(await persist(() => crmApi(`/api/v1/contacts/${id}`, { method: "PATCH", body })))) throw new Error("not saved");
     } else {
       const value = draft as CompanyDraft;
       const name = value.name.trim();
       setCompanies((current) => current.map((item) => (item.id === id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item)));
-      if (!(await persist(() => crmApi(`/api/v1/companies/${id}`, { method: "PATCH", body: { name, industry: value.industry || null, domain: value.website.trim() || null } })))) throw new Error("not saved");
+      if (!(await persist(() => crmApi(`/api/v1/companies/${id}`, { method: "PATCH", body: companyBodyOf(value) })))) throw new Error("not saved");
     }
   }
   function deleteSelection() {
     if (selection) deleteRecords(selection.kind, [selection.id]);
   }
   function updateMany(kind: RelationshipView, ids: string[], patch: Partial<Pick<ContactRecord, "owner" | "status">>, done: string) {
-    // relationship and owner have no API field yet: kept for this session, like the profile panel
     if (kind === "contacts") setContacts((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
     else setCompanies((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
+    const body = { ...patch, ...(patch.owner !== undefined ? { owner: patch.owner === "Unassigned" ? "" : patch.owner } : {}) };
+    void persist(() => Promise.all(ids.map((id) => crmApi(`/api/v1/${kind}/${id}`, { method: "PATCH", body }))));
     toast.success(`${ids.length} ${kind === "contacts" ? (ids.length === 1 ? "contact" : "contacts") : (ids.length === 1 ? "company" : "companies")} ${done}`);
   }
   function emptyAction(kind: RelationshipView) {
@@ -443,12 +359,6 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         <BulkButton tone="danger" onClick={() => { clear(); deleteRecords(kind, ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
       </>;
     };
-  }
-  function addNote(note: string) {
-    if (!selection) return;
-    if (selection.kind === "contacts") setContacts((current) => current.map((item) => item.id === selection.id ? { ...item, notes: [note, ...item.notes] } : item));
-    else setCompanies((current) => current.map((item) => item.id === selection.id ? { ...item, notes: [note, ...item.notes] } : item));
-    toast.success("Note added");
   }
 
   return <div className="space-y-3"><header><h1 className="text-xl font-semibold tracking-tight text-foreground">Contacts &amp; Companies</h1><p className="mt-0.5 text-xs text-muted-foreground">Manage your relationships and build stronger connections.</p></header>
@@ -489,6 +399,6 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     empty={{ title: "No companies yet", body: "Add the companies you sell to, or import them from a CSV file.", action: emptyAction("companies") }}
     bulkActions={bulkBar("companies")}
   />}</section>
-  {selection ? <DetailsPanel selection={selection} contacts={contacts} companies={companies} followed={followed} onFollow={() => setFollowed((current) => { const next = new Set(current); if (next.has(selection.id)) next.delete(selection.id); else next.add(selection.id); return next; })} onClose={() => setSelection(null)} onEdit={() => setDialog(selection)} onDelete={deleteSelection} onSelect={setSelection} onAddNote={addNote} onStatusChange={(nextStatus) => { if (selection.kind !== "contacts") return; setContacts((current) => current.map((item) => item.id === selection.id ? { ...item, status: nextStatus } : item)); toast.success("Contact status updated"); }} /> : null}
+  {selection ? <DetailsPanel selection={selection} contacts={contacts} companies={companies} onClose={() => setSelection(null)} onEdit={() => setDialog(selection)} onDelete={deleteSelection} onSelect={setSelection} onStatusChange={(nextStatus) => { if (selection.kind === "contacts") updateMany("contacts", [selection.id], { status: nextStatus }, `marked ${nextStatus}`); }} /> : null}
   {dialog ? <RecordDialog kind={dialog.kind} companies={companies} owners={owners} defaultOwner={myName || "Unassigned"} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} onAutosave={dialog.id ? (draft) => autosaveRecord(dialog.kind, dialog.id!, draft) : undefined} /> : null}</div>;
 }

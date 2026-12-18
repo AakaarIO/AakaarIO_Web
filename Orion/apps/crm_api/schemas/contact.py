@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
+
+Tag = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class ContactCreate(BaseModel):
@@ -15,6 +18,9 @@ class ContactCreate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     title: str | None = Field(default=None, max_length=150)
     company_id: uuid.UUID | None = None
+    status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
+    owner: str | None = Field(default=None, max_length=120)
+    tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
 class ContactUpdate(BaseModel):
@@ -24,6 +30,9 @@ class ContactUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     title: str | None = Field(default=None, max_length=150)
     company_id: uuid.UUID | None = None
+    status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
+    owner: str | None = Field(default=None, max_length=120)
+    tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
 class ContactRead(BaseModel):
@@ -36,6 +45,9 @@ class ContactRead(BaseModel):
     phone: str | None
     title: str | None
     company_id: uuid.UUID | None
+    status: str
+    owner: str | None
+    tags: list[str]
     created_at: datetime
     updated_at: datetime
 

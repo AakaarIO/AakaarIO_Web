@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -32,7 +32,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team
-from apps.crm_api.services import meetings
+from apps.crm_api.routers import meeting_attendance
+from apps.crm_api.services import meetings, notices
+from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import (
     Access,
     room_access,
@@ -455,7 +457,9 @@ async def list_meetings(
 @router.post(
     "/rooms/{room_id}/meetings", response_model=MeetingOut, status_code=status.HTTP_201_CREATED
 )
-async def schedule(room_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write) -> MeetingOut:
+async def schedule(
+    room_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write, background: BackgroundTasks
+) -> MeetingOut:
     room, access = await _room(db, p, room_id)
     invitees = await _invitees(db, p, room, payload.attendee_ids)
     await _ensure_free(db, room, payload.start_at, payload.end_at)
@@ -474,14 +478,29 @@ async def schedule(room_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write) -> 
     db.add(e)
     await db.flush()
     warning = await _video_and_calendar(db, p, e, payload, new=True)
+    await notices.meeting_changed(
+        db,
+        p.workspace_id,
+        actor=p.user_id,
+        event_id=e.id,
+        before=None,
+        after=notices.snapshot(e),
+        link="/sync-up",
+    )
     await db.commit()
+    background.add_task(nt.deliver_soon)
     await db.refresh(e)
     return _meeting_out(e, p, access, warning)
 
 
 @router.patch("/rooms/{room_id}/meetings/{meeting_id}", response_model=MeetingOut)
 async def reschedule(
-    room_id: uuid.UUID, meeting_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write
+    room_id: uuid.UUID,
+    meeting_id: uuid.UUID,
+    payload: MeetingIn,
+    db: Db,
+    p: Write,
+    background: BackgroundTasks,
 ) -> MeetingOut:
     room, access = await _room(db, p, room_id)
     e = await _meeting(db, room, meeting_id)
@@ -490,6 +509,7 @@ async def reschedule(
             status.HTTP_403_FORBIDDEN,
             "Only the organiser or a capsule manager can change this meeting",
         )
+    before = notices.snapshot(e)
     invitees = await _invitees(db, p, room, payload.attendee_ids)
     await _ensure_free(db, room, payload.start_at, payload.end_at, skip=e.id)
     e.title, e.notes, e.start_at, e.end_at = (
@@ -500,13 +520,25 @@ async def reschedule(
     )
     e.invitees = invitees
     warning = await _video_and_calendar(db, p, e, payload, new=False)
+    await notices.meeting_changed(
+        db,
+        p.workspace_id,
+        actor=p.user_id,
+        event_id=e.id,
+        before=before,
+        after=notices.snapshot(e),
+        link="/sync-up",
+    )
     await db.commit()
+    background.add_task(nt.deliver_soon)
     await db.refresh(e)
     return _meeting_out(e, p, access, warning)
 
 
 @router.delete("/rooms/{room_id}/meetings/{meeting_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def cancel_meeting(room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: Write) -> None:
+async def cancel_meeting(
+    room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: Write, background: BackgroundTasks
+) -> None:
     room, access = await _room(db, p, room_id)
     e = await _meeting(db, room, meeting_id)
     if not (access.manage or e.created_by == p.user_id):
@@ -518,8 +550,18 @@ async def cancel_meeting(room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: W
         await meetings.cancel(db, p.workspace_id, e)
     except meetings.ProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't cancel it: {exc}") from exc
+    await notices.meeting_changed(
+        db,
+        p.workspace_id,
+        actor=p.user_id,
+        event_id=e.id,
+        before=notices.snapshot(e),
+        after=None,
+        link="/sync-up",
+    )
     await db.delete(e)
     await db.commit()
+    background.add_task(nt.deliver_soon)
 
 
 class StartOut(BaseModel):
@@ -542,6 +584,7 @@ async def start_meeting(room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: Re
             status.HTTP_409_CONFLICT, "This meeting has no video link yet — edit it to add one"
         )
     host = access.manage or e.created_by == p.user_id
+    await meeting_attendance.count_join(db, p, e)  # ORION's Join button counts
     warning = None
     try:
         url = await meetings.start_link(db, p.workspace_id, e, host=host)

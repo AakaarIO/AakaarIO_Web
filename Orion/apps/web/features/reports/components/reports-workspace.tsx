@@ -1,35 +1,325 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, CheckCircle2, ChevronDown, CircleDollarSign, Download, FileSpreadsheet, FileText, Filter, Goal, Trophy, UsersRound } from "lucide-react";
-import { toast } from "sonner";
+import { CheckCircle2, CircleDollarSign, Download, FileBarChart2, Goal, RefreshCw, Trophy, UsersRound } from "lucide-react";
+import { useAnalyticsData, LOST_STAGE } from "@/features/analytics/live-data";
+import { useTasks } from "@/features/crm/api";
+import { EmptyState } from "@/shared/components/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
 
-const tabs = ["Overview", "Leads", "Deals", "Activities", "Sales", "Performance", "Custom Reports"] as const;
-const ranges = ["May 26 – June 1, 2024", "May 19 – May 25, 2024", "May 1 – May 31, 2024"];
-const sourceData = [["Website", 35, "#7566e8"], ["Referrals", 25, "#2687dc"], ["Social Media", 20, "#b96223"], ["Email Campaign", 12, "#e8a522"], ["Others", 8, "#db6575"]] as const;
-const stages = [["New", 460, "100%", "$231,000", "#7566e8"], ["Qualified", 310, "67%", "$186,500", "#2e82dc"], ["Proposal", 178, "38%", "$94,200", "#a45115"], ["Negotiation", 92, "20%", "$62,780", "#e5a225"], ["Closed Won", 98, "21%", "$125,430", "#de6376"], ["Closed Lost", 44, "10%", "$18,320", "#60708d"]] as const;
+/**
+ * Reports, from this company's own leads, deals and tasks. Nothing here is
+ * sample data: a new workspace sees empty panels until it has records.
+ */
 
-function Panel({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) { return <section className="orion-panel min-w-0 overflow-hidden"><header className="flex items-center justify-between border-b border-border/70 px-4 py-3"><h2 className="text-xs font-semibold text-foreground">{title}</h2>{action}</header>{children}</section>; }
-function Metric({ label, value, icon: Icon, color, onClick }: { label: string; value: string; icon: typeof Goal; color: string; onClick: () => void }) { return <button type="button" onClick={onClick} className="orion-panel p-4 text-left transition hover:border-primary/30"><div className="flex justify-between"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold text-foreground">{value}</p></div><span className="grid h-9 w-9 place-items-center rounded-full" style={{ color, backgroundColor: `${color}18` }}><Icon className="h-4 w-4" /></span></div><p className="mt-2 text-xs text-success">↑ 12.4% <span className="text-muted-foreground">vs last period</span></p></button>; }
-function downloadCsv(name: string, tab: string, period: string) { const content = `Report,${tab}\nPeriod,${period}\nGenerated,${new Date().toISOString()}\n\nMetric,Value\nTotal Leads,1250\nOpen Deals,320\nWon Deals,98\nRevenue,125430\n`; const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" })); const link = document.createElement("a"); link.href = url; link.download = `${name.toLowerCase()}-${tab.toLowerCase().replaceAll(" ", "-")}.csv`; link.click(); URL.revokeObjectURL(url); }
+const DAY = 86_400_000;
+const PERIODS = [
+  { id: "7", label: "Last 7 days", days: 7 },
+  { id: "30", label: "Last 30 days", days: 30 },
+  { id: "90", label: "Last 90 days", days: 90 },
+  { id: "365", label: "Last 12 months", days: 365 },
+] as const;
+const TABS = ["Overview", "Leads", "Deals", "Tasks"] as const;
+const STAGES = [
+  { id: "lead", label: "New", color: "#7566e8" },
+  { id: "qualification", label: "Qualified", color: "#2e82dc" },
+  { id: "proposal", label: "Proposal", color: "#a45115" },
+  { id: "negotiation", label: "Negotiation", color: "#e5a225" },
+  { id: "closed-won", label: "Won", color: "#22c55e" },
+  { id: LOST_STAGE, label: "Lost", color: "#60708d" },
+] as const;
+const SOURCE_COLORS = ["#7566e8", "#2687dc", "#b96223", "#e8a522", "#db6575", "#22c55e", "#60708d"];
+
+const money = (n: number) =>
+  new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const within = (iso: string | null | undefined, from: number) => Boolean(iso) && new Date(iso!).getTime() >= from;
+
+function Panel({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <section className={cn("orion-panel min-w-0 overflow-hidden", className)}>
+      <header className="border-b border-border/70 px-4 py-3">
+        <h2 className="text-xs font-semibold text-foreground">{title}</h2>
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Metric({ label, value, hint, icon: Icon, color }: { label: string; value: string; hint: string; icon: typeof Goal; color: string }) {
+  return (
+    <div className="orion-panel p-4">
+      <div className="flex justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{label}</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{value}</p>
+          <p className="mt-1 truncate text-[11px] text-muted-foreground">{hint}</p>
+        </div>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `${color}22`, color }}>
+          <Icon className="h-5 w-5" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <p className="px-4 py-8 text-center text-xs text-muted-foreground">{text}</p>;
+}
 
 export function ReportsWorkspace() {
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
-  const [period, setPeriod] = useState(ranges[0]);
-  const [rangeOpen, setRangeOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [owner, setOwner] = useState("All owners");
-  const [pipeline, setPipeline] = useState("All pipelines");
-  const [detail, setDetail] = useState<string | null>(null);
-  const filteredTotal = useMemo(() => owner === "All owners" && pipeline === "All pipelines" ? "1,250" : owner === "Alex Morgan" ? "740" : "510", [owner, pipeline]);
-  const selectTab = (next: (typeof tabs)[number]) => { setTab(next); setDetail(next === "Overview" ? null : next); };
-  const showDetail = (name: string) => { setDetail(name); toast.info(`${name} report selected`); };
-  return <div className="space-y-4"><header className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="text-2xl font-semibold tracking-tight text-foreground">Reports</h1><p className="mt-1 text-sm text-muted-foreground">Track performance, analyze trends, and make data-driven decisions.</p></div><div className="flex gap-2"><div className="relative"><button type="button" onClick={() => setRangeOpen(!rangeOpen)} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-4 text-sm text-foreground"><CalendarDays className="h-4 w-4" />{period}<ChevronDown className="h-4 w-4" /></button>{rangeOpen ? <div className="absolute right-0 top-12 z-30 w-56 rounded-xl border border-border bg-popover p-2 shadow-floating">{ranges.map((item) => <button key={item} type="button" onClick={() => { setPeriod(item); setRangeOpen(false); toast.success(`Reporting period set to ${item}`); }} className={cn("block w-full rounded-lg px-3 py-2.5 text-left text-xs", item === period ? "bg-primary/10 text-primary" : "text-foreground hover:bg-foreground/[0.06]")}>{item}</button>)}</div> : null}</div><div className="relative"><button type="button" onClick={() => setFilterOpen(!filterOpen)} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-4 text-sm text-foreground"><Filter className="h-4 w-4" />Filters<ChevronDown className="h-4 w-4" /></button>{filterOpen ? <div className="absolute right-0 top-12 z-30 w-60 rounded-xl border border-border bg-popover p-3 shadow-floating"><label className="block text-xs text-muted-foreground">Owner<select value={owner} onChange={(e) => setOwner(e.target.value)} className="orion-glass-control mt-1.5 h-9 w-full rounded-lg px-2 text-xs text-foreground"><option>All owners</option><option>Alex Morgan</option><option>Priya Shah</option></select></label><label className="mt-3 block text-xs text-muted-foreground">Pipeline<select value={pipeline} onChange={(e) => setPipeline(e.target.value)} className="orion-glass-control mt-1.5 h-9 w-full rounded-lg px-2 text-xs text-foreground"><option>All pipelines</option><option>Enterprise</option><option>Commercial</option></select></label><div className="mt-3 flex justify-between"><button type="button" onClick={() => { setOwner("All owners"); setPipeline("All pipelines"); }} className="text-xs text-muted-foreground">Reset</button><button type="button" onClick={() => { setFilterOpen(false); toast.success("Filters applied"); }} className="text-xs text-primary">Apply filters</button></div></div> : null}</div></div></header>
-    <nav className="flex overflow-x-auto border-b border-border" aria-label="Report categories">{tabs.map((item) => <button key={item} type="button" onClick={() => selectTab(item)} className={cn("shrink-0 border-b-2 px-5 py-3.5 text-sm font-medium", tab === item ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{item}</button>)}</nav>
-    {detail ? <div className="orion-panel flex items-center justify-between p-4"><div><p className="text-sm font-semibold text-foreground">{detail} report</p><p className="mt-1 text-xs text-muted-foreground">Focused report view for {period} · {owner} · {pipeline}</p></div><button type="button" onClick={() => setDetail(null)} className="rounded-lg border border-border px-3 py-2 text-xs text-foreground">Back to overview</button></div> : null}
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_270px]"><main className="min-w-0 space-y-4"><section className="grid grid-cols-2 gap-4 lg:grid-cols-4"><Metric label="Total Leads" value={filteredTotal} icon={UsersRound} color="#7566e8" onClick={() => showDetail("Leads")} /><Metric label="Open Deals" value={pipeline === "Enterprise" ? "182" : "320"} icon={Goal} color="#2e82dc" onClick={() => showDetail("Deals")} /><Metric label="Won Deals" value="98" icon={CheckCircle2} color="#b96223" onClick={() => showDetail("Sales")} /><Metric label="Revenue" value="$125,430" icon={CircleDollarSign} color="#e5a225" onClick={() => showDetail("Revenue")} /></section>
-      <section className="grid gap-4 lg:grid-cols-2"><Panel title="Leads Over Time" action={<button onClick={() => showDetail("Leads over time")} className="text-xs text-primary">View report</button>}><div className="h-[220px] p-5"><svg viewBox="0 0 400 160" className="h-full w-full"><g stroke="currentColor" className="text-border/50">{[20,55,90,125,150].map(y => <line key={y} x1="0" x2="400" y1={y} y2={y} />)}</g><polyline points="12,120 102,91 192,75 282,68 372,36" fill="none" stroke="#ff6b00" strokeWidth="3" />{[12,102,192,282,372].map((x, i) => <circle key={x} cx={x} cy={[120,91,75,68,36][i]} r="4" fill="#0b141c" stroke="#ff6b00" strokeWidth="2" />)}</svg><div className="flex justify-between text-xs text-muted-foreground"><span>Apr 28</span><span>May 5</span><span>May 12</span><span>May 19</span><span>Jun 1</span></div></div></Panel><Panel title="Leads by Source" action={<button onClick={() => showDetail("Lead sources")} className="text-xs text-primary">View full report</button>}><div className="flex items-center gap-6 p-5"><div className="relative grid h-32 w-32 shrink-0 place-items-center rounded-full" style={{ background: "conic-gradient(#7566e8 0 35%,#2687dc 35% 60%,#b96223 60% 80%,#e8a522 80% 92%,#db6575 92%)" }}><div className="grid h-20 w-20 place-items-center rounded-full bg-[#0b141c] text-center text-xs text-muted-foreground"><b className="block text-xl text-foreground">{filteredTotal}</b>Total</div></div><div className="flex-1 space-y-3">{sourceData.map(([name, value, color]) => <button key={name} onClick={() => showDetail(name)} className="flex w-full gap-2 text-left text-xs"><span className="mt-1.5 h-2 w-2 rounded-full" style={{ backgroundColor: color }} /><span className="flex-1 text-muted-foreground">{name}</span><span className="text-foreground">{value}%</span></button>)}</div></div></Panel></section>
-      <section className="grid gap-4 lg:grid-cols-[1.05fr_1fr]"><Panel title="Deals by Stage"><div className="space-y-3 p-4">{stages.map(([name,deals,conversion,value,color]) => <button key={name} onClick={() => showDetail(name)} className="grid w-full grid-cols-[1fr_42px_52px_70px] items-center gap-3 text-left text-xs"><span className="flex items-center gap-2 text-foreground"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />{name}</span><span className="text-muted-foreground">{deals}</span><span className="text-muted-foreground">{conversion}</span><span className="text-right font-medium text-foreground">{value}</span></button>)}</div></Panel><Panel title="Revenue Over Time"><div className="flex h-[220px] items-end gap-4 px-6 pb-7 pt-8">{[78,86,95,106,115,125].map((value,i) => <button key={value} onClick={() => showDetail(`${["Jan","Feb","Mar","Apr","May","Jun"][i]} revenue`)} className="flex h-full flex-1 flex-col justify-end"><span className="mb-2 text-center text-xs text-foreground">${value}K</span><span className="rounded-t-sm bg-primary/80 transition hover:bg-primary" style={{ height: `${value/1.35}%` }} /><span className="mt-2 text-center text-xs text-muted-foreground">{["Jan","Feb","Mar","Apr","May","Jun"][i]}</span></button>)}</div></Panel></section></main>
-      <aside className="space-y-4"><Panel title="Recent Activity" action={<button onClick={() => showDetail("Activity")} className="text-xs text-primary">View all</button>}><div className="space-y-4 p-4">{[["New lead created","John Doe from Acme Corp","2m ago",UsersRound],["Deal won","Enterprise Plan · $12,000","15m ago",Trophy],["Task completed","Follow up call with Sarah","1h ago",CheckCircle2],["Contact updated","Michael Brown","2h ago",UsersRound],["Payment received","Invoice #INV-001","3h ago",CircleDollarSign]].map(([title,detail,time,Icon]) => { const ActivityIcon = Icon as typeof UsersRound; return <button key={title as string} onClick={() => showDetail(title as string)} className="flex w-full gap-2 text-left"><span className="grid h-7 w-7 place-items-center rounded-lg bg-primary/10 text-primary"><ActivityIcon className="h-4 w-4" /></span><span className="min-w-0 flex-1"><b className="block text-xs font-medium text-foreground">{title as string}</b><span className="block truncate text-xs text-muted-foreground">{detail as string}</span></span><small className="text-xs text-muted-foreground">{time as string}</small></button>; })}</div></Panel><Panel title="Top Deals by Value" action={<button onClick={() => showDetail("Top deals")} className="text-xs text-primary">View all</button>}><ol className="space-y-3 p-4">{[["Enterprise Plan","Acme Corporation","$25,000"],["Custom Integration","Globex Inc.","$18,750"],["Premium Support","Initech","$15,600"],["Annual Subscription","Soylent Corp.","$12,300"],["Data Migration","Umbrella Corp.","$9,850"]].map(([title,company,value], index) => <li key={title} className="flex items-center gap-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary/10 text-xs font-semibold text-primary">{index + 1}</span><button type="button" onClick={() => showDetail(title)} className="min-w-0 flex-1 text-left"><b className="block truncate text-xs font-medium text-foreground">{title}</b><span className="block truncate text-xs text-muted-foreground">{company}</span></button><span className="text-xs font-semibold text-success">{value}</span></li>)}</ol></Panel><Panel title="Download Reports"><div className="grid grid-cols-3 gap-2 p-4">{[[FileText,"PDF","#ef5964"],[FileSpreadsheet,"Excel","#af6129"],[Download,"CSV","#e5a225"]].map(([Icon,label,color]) => { const ExportIcon = Icon as typeof Download; return <button key={label as string} onClick={() => { downloadCsv(label as string, tab, period); toast.success(`${label as string} export downloaded`); }} className="flex flex-col items-center gap-1.5 rounded-lg border border-border py-3 text-xs text-muted-foreground hover:border-primary/30"><ExportIcon className="h-5 w-5" style={{ color: color as string }} />{label as string}</button>; })}</div></Panel></aside></div></div>;
+  const data = useAnalyticsData();
+  const tasksQuery = useTasks();
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const [periodId, setPeriodId] = useState<(typeof PERIODS)[number]["id"]>("30");
+  const [owner, setOwner] = useState("all");
+  const period = PERIODS.find((p) => p.id === periodId)!;
+  // The window is fixed when the data arrives, so the page doesn't recompute every render.
+  const from = (data.updatedAt || 0) - period.days * DAY;
+
+  const r = useMemo(() => {
+    const leadsAll = owner === "all" ? data.leads : data.leads.filter((l) => (l.ownerId ?? "none") === owner);
+    const leads = leadsAll.filter((l) => within(l.createdAt, from));
+    const deals = data.deals;
+    const open = deals.filter((d) => d.stage !== "closed-won" && d.stage !== LOST_STAGE);
+    const won = deals.filter((d) => d.stage === "closed-won" && within(d.closeDate, from));
+    const lost = deals.filter((d) => d.stage === LOST_STAGE && within(d.closeDate, from));
+    const tasks = (tasksQuery.data ?? []).filter((t) => owner === "all" || (t.assigned_to ?? "none") === owner);
+    const doneInPeriod = tasks.filter((t) => t.status === "COMPLETED" && within(t.completed_at, from));
+    const openTasks = tasks.filter((t) => t.status === "OPEN");
+
+    // leads per bucket: days for short periods, weeks for 90 days, months for a year
+    const size = period.days <= 30 ? DAY : period.days <= 90 ? 7 * DAY : 30 * DAY;
+    const count = Math.ceil((period.days * DAY) / size);
+    const buckets = Array.from({ length: count }, (_, i) => ({ start: from + i * size, n: 0 }));
+    for (const l of leads) {
+      const i = Math.min(count - 1, Math.floor((new Date(l.createdAt).getTime() - from) / size));
+      if (i >= 0) buckets[i].n += 1;
+    }
+
+    const sources = new Map<string, number>();
+    for (const l of leads) sources.set(l.source || "Other", (sources.get(l.source || "Other") ?? 0) + 1);
+    const bySource = [...sources.entries()].sort((a, b) => b[1] - a[1]);
+
+    const byStage = STAGES.map((s) => {
+      const list = deals.filter((d) => d.stage === s.id);
+      return { ...s, n: list.length, value: list.reduce((sum, d) => sum + d.value, 0) };
+    });
+
+    const activity = [
+      ...leads.map((l) => ({ at: l.createdAt, icon: UsersRound, what: "New lead", who: `${l.name}${l.company ? ` · ${l.company}` : ""}` })),
+      ...won.map((d) => ({ at: d.closeDate, icon: Trophy, what: "Deal won", who: `${d.name} · ${money(d.value)}` })),
+      ...doneInPeriod.map((t) => ({ at: t.completed_at!, icon: CheckCircle2, what: "Task completed", who: `${t.title}${t.assignee_name ? ` · ${t.assignee_name}` : ""}` })),
+    ]
+      .sort((a, b) => +new Date(b.at) - +new Date(a.at))
+      .slice(0, 8);
+
+    return {
+      leads,
+      open,
+      won,
+      lost,
+      revenue: won.reduce((s, d) => s + d.value, 0),
+      winRate: won.length + lost.length ? Math.round((100 * won.length) / (won.length + lost.length)) : null,
+      buckets,
+      bySource,
+      byStage,
+      topDeals: [...open].sort((a, b) => b.value - a.value).slice(0, 5),
+      activity,
+      doneInPeriod,
+      openTasks,
+      overdue: openTasks.filter((t) => t.due_date && new Date(`${t.due_date}T23:59:59`).getTime() < (data.updatedAt || 0)),
+    };
+  }, [data.leads, data.deals, data.updatedAt, tasksQuery.data, owner, from, period.days]);
+
+  const owners = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const l of data.leads) seen.set(l.ownerId ?? "none", l.owner);
+    return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [data.leads]);
+
+  function exportCsv() {
+    const rows: (string | number)[][] = [
+      ["Report", tab],
+      ["Period", period.label],
+      ["Owner", owner === "all" ? "All owners" : owners.find(([id]) => id === owner)?.[1] ?? ""],
+      ["Generated", new Date().toISOString()],
+      [],
+      ["Metric", "Value"],
+      ["New leads", r.leads.length],
+      ["Open deals", r.open.length],
+      ["Deals won", r.won.length],
+      ["Revenue won", r.revenue],
+      ["Win rate %", r.winRate ?? ""],
+      ["Tasks completed", r.doneInPeriod.length],
+      ["Open tasks", r.openTasks.length],
+      [],
+      ["Stage", "Deals", "Value"],
+      ...r.byStage.map((s) => [s.label, s.n, s.value]),
+      [],
+      ["Lead source", "Leads"],
+      ...r.bySource,
+    ];
+    const csv = rows.map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orion-report-${tab.toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const max = Math.max(1, ...r.buckets.map((b) => b.n));
+  const sourceTotal = r.bySource.reduce((s, [, n]) => s + n, 0);
+  const nothing = !data.loading && !data.leads.length && !data.deals.length && !(tasksQuery.data ?? []).length;
+  const show = (t: (typeof TABS)[number]) => tab === "Overview" || tab === t;
+
+  return (
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Reports</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your company’s leads, deals and tasks{data.updatedAt ? ` · updated ${new Date(data.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <select value={periodId} onChange={(e) => setPeriodId(e.target.value as typeof periodId)} aria-label="Period" className="h-9 rounded-lg border border-border bg-transparent px-3 text-sm">
+            {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+          <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner" className="h-9 rounded-lg border border-border bg-transparent px-3 text-sm">
+            <option value="all">All owners</option>
+            {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <button type="button" onClick={() => void data.refetch()} className="flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm hover:bg-glass-hover">
+            <RefreshCw className={cn("h-4 w-4", data.loading && "animate-spin")} /> Refresh
+          </button>
+          <button type="button" onClick={exportCsv} disabled={nothing} className="flex h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">
+            <Download className="h-4 w-4" /> Export CSV
+          </button>
+        </div>
+      </header>
+
+      <nav className="flex overflow-x-auto border-b border-border" aria-label="Report categories">
+        {TABS.map((item) => (
+          <button key={item} type="button" onClick={() => setTab(item)} className={cn("shrink-0 border-b-2 px-5 py-3 text-sm font-medium", tab === item ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            {item}
+          </button>
+        ))}
+      </nav>
+
+      {data.error ? <p className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive">Some data couldn’t be loaded. Try Refresh.</p> : null}
+
+      {nothing ? (
+        <EmptyState icon={FileBarChart2} title="Nothing to report yet" description="Reports fill in as your team adds leads, moves deals and completes tasks." action={{ label: "Add a lead", href: "/leads" }} />
+      ) : (
+        <>
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Metric label="New leads" value={r.leads.length.toLocaleString()} hint={period.label} icon={UsersRound} color="#7566e8" />
+            <Metric label="Open deals" value={r.open.length.toLocaleString()} hint={`${money(r.open.reduce((s, d) => s + d.value, 0))} in the pipeline`} icon={Goal} color="#2e82dc" />
+            <Metric label="Revenue won" value={money(r.revenue)} hint={`${r.won.length} won${r.winRate === null ? "" : ` · ${r.winRate}% win rate`}`} icon={CircleDollarSign} color="#22c55e" />
+            <Metric label="Tasks completed" value={r.doneInPeriod.length.toLocaleString()} hint={`${r.openTasks.length} open · ${r.overdue.length} overdue`} icon={CheckCircle2} color="#e5a225" />
+          </section>
+
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="min-w-0 space-y-4">
+              {show("Leads") ? (
+                <section className="grid gap-4 lg:grid-cols-2">
+                  <Panel title={`New leads · ${period.label.toLowerCase()}`}>
+                    {r.leads.length ? (
+                      <div className="flex h-[200px] items-end gap-1 p-4" role="img" aria-label={`${r.leads.length} new leads`}>
+                        {r.buckets.map((b) => (
+                          <div key={b.start} className="group relative flex h-full flex-1 items-end" title={`${day(new Date(b.start).toISOString())}: ${b.n}`}>
+                            <div className="w-full rounded-t bg-primary/80 transition group-hover:bg-primary" style={{ height: `${Math.max(2, (100 * b.n) / max)}%`, opacity: b.n ? 1 : 0.25 }} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : <Empty text="No new leads in this period." />}
+                  </Panel>
+                  <Panel title="Lead sources">
+                    {r.bySource.length ? (
+                      <div className="space-y-2.5 p-4">
+                        {r.bySource.slice(0, 7).map(([name, n], i) => (
+                          <div key={name} className="grid grid-cols-[1fr_auto] items-center gap-3 text-xs">
+                            <div>
+                              <div className="flex justify-between"><span>{name}</span><span className="tabular-nums text-muted-foreground">{n} · {Math.round((100 * n) / sourceTotal)}%</span></div>
+                              <div className="mt-1 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${(100 * n) / sourceTotal}%`, background: SOURCE_COLORS[i % SOURCE_COLORS.length] }} /></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <Empty text="No leads in this period." />}
+                  </Panel>
+                </section>
+              ) : null}
+
+              {show("Deals") ? (
+                <section className="grid gap-4 lg:grid-cols-2">
+                  <Panel title="Deals by stage (all time)">
+                    {data.deals.length ? (
+                      <div className="space-y-3 p-4">
+                        {r.byStage.map((s) => (
+                          <div key={s.id} className="grid grid-cols-[1fr_40px_90px] items-center gap-3 text-xs">
+                            <span className="flex items-center gap-2"><i className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.label}</span>
+                            <span className="text-right tabular-nums">{s.n}</span>
+                            <span className="text-right tabular-nums text-muted-foreground">{money(s.value)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <Empty text="No deals yet." />}
+                  </Panel>
+                  <Panel title="Biggest open deals">
+                    {r.topDeals.length ? (
+                      <ul className="divide-y divide-border/60">
+                        {r.topDeals.map((d) => (
+                          <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                            <span className="min-w-0"><span className="block truncate font-medium">{d.name}</span><span className="text-muted-foreground">{d.company || "No company"} · {STAGES.find((s) => s.id === d.stage)?.label}</span></span>
+                            <span className="shrink-0 tabular-nums">{money(d.value)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <Empty text="No open deals." />}
+                  </Panel>
+                </section>
+              ) : null}
+
+              {show("Tasks") ? (
+                <Panel title="Tasks">
+                  <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
+                    {[
+                      ["Completed", r.doneInPeriod.length, period.label],
+                      ["Open", r.openTasks.length, "right now"],
+                      ["Overdue", r.overdue.length, "right now"],
+                    ].map(([label, n, sub]) => (
+                      <div key={label as string} className="p-4">
+                        <p className={cn("text-2xl font-semibold tabular-nums", label === "Overdue" && Number(n) > 0 && "text-destructive")}>{n}</p>
+                        <p className="text-xs">{label}</p>
+                        <p className="text-[11px] text-muted-foreground">{sub}</p>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+              ) : null}
+            </div>
+
+            <aside>
+              <Panel title="Recent activity">
+                {r.activity.length ? (
+                  <ul className="space-y-3.5 p-4">
+                    {r.activity.map((a, i) => (
+                      <li key={i} className="flex gap-3 text-xs">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><a.icon className="h-3.5 w-3.5" /></span>
+                        <span className="min-w-0 flex-1"><span className="block font-medium">{a.what}</span><span className="block truncate text-muted-foreground">{a.who}</span></span>
+                        <span className="shrink-0 text-muted-foreground">{day(a.at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <Empty text="Nothing happened in this period." />}
+              </Panel>
+            </aside>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }

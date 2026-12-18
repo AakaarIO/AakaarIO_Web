@@ -4,6 +4,7 @@ import { Sidebar } from "@/shared/components/layout/sidebar";
 import { Header } from "@/shared/components/layout/header";
 import { CommandPalette } from "@/shared/components/layout/command-palette";
 import { NotificationPanel } from "@/shared/components/layout/notification-panel";
+import { MeetingPresence } from "@/features/meetings/components/meeting-presence";
 import { AssistantOrb } from "@/shared/components/layout/assistant-orb";
 import { KeyboardShortcuts } from "@/shared/components/layout/keyboard-shortcuts";
 import { ConfirmProvider } from "@/shared/components/ui/confirm-dialog";
@@ -57,6 +58,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           <CommandPalette />
           <NotificationPanel />
+          <MeetingPresence />
           {/* Global assistant. Lives in the shell so Nova is reachable from every
           page, not only /ai. */}
           <AssistantOrb />

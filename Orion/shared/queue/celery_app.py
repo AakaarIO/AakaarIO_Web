@@ -53,6 +53,7 @@ def create_celery_app() -> Celery:
             "workers.vault_worker.tasks",
             "workers.automation_worker.tasks",
             "workers.github_worker.tasks",
+            "workers.notify_worker.tasks",
         ],
     )
     app.conf.update(
@@ -92,6 +93,9 @@ def create_celery_app() -> Celery:
             "github-send": {"task": "github.send", "schedule": 60},
             "github-check": {"task": "github.check", "schedule": 60 * 60},
             "vault-purge": {"task": "vault.purge", "schedule": 24 * 60 * 60},
+            "notify-deliver": {"task": "notify.deliver", "schedule": 20},
+            "notify-reminders": {"task": "notify.reminders", "schedule": 60},
+            "notify-overdue": {"task": "notify.overdue", "schedule": 60 * 60},
             "lakehouse-compaction-sweep": {
                 "task": "optimize.compact_all",
                 "schedule": 24 * 60 * 60,

@@ -19,7 +19,7 @@ from apps.crm_api.models.lead import Lead
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.repositories.task import TaskRepository
-from apps.crm_api.services import github_sync
+from apps.crm_api.services import github_sync, notices
 from apps.crm_api.services.work import Reach
 from shared.audit.service import AuditService
 from shared.db.models.user import User
@@ -129,6 +129,7 @@ class TaskService:
             actor_id=self._reach.me,
             after={"title": task.title},
         )
+        await notices.task_changed(self._session, task, actor=self._reach.me, created=True)
         if github_repo_id is not None:
             link = await github_sync.link_task(self._session, task, github_repo_id, self._reach.me)
             if link is None:
@@ -145,6 +146,7 @@ class TaskService:
             raise NotAllowedError("You can move this task along, but not change its details")
         changed = {k: v for k, v in fields.items() if getattr(task, k) != v}
         await self._check(changed)
+        old_assignee = task.assigned_to
         for key, value in changed.items():
             if key in ("due_date", "assigned_to", "session_id", "size"):
                 self._event(task, key, getattr(task, key), value)
@@ -161,6 +163,14 @@ class TaskService:
             )
         if stage is not None:
             await self._move(task, stage)
+        await notices.task_changed(
+            self._session,
+            task,
+            actor=self._reach.me,
+            changed=set(changed),
+            old_assignee=old_assignee,
+            stage_from=was,
+        )
         text = bool({"title", "description", "priority"} & set(changed))
         if task.stage != was or text:
             self.to_github = await github_sync.task_changed(self._session, task, text=text)

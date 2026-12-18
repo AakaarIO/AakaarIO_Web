@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from sqlalchemy import String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.db.base import WorkspaceEntity
@@ -14,6 +17,12 @@ class Company(WorkspaceEntity):
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
     industry: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    size: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    headquarters: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="prospect")
+    owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tags: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default="[]")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Company {self.name}>"

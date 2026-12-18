@@ -1,0 +1,241 @@
+"""Meeting attendance: ORION's Join button, live counts, statuses and history."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from httpx import AsyncClient
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.models.meeting_attendance import MeetingAttendance, MeetingAttendanceLog
+from apps.crm_api.services import notify as nt
+from shared.db.models.user import User
+from tests.integration.test_access_levels import Company, co  # noqa: F401
+
+pytestmark = pytest.mark.integration
+
+M = "/api/v1/meetings"
+
+
+@pytest.fixture(autouse=True)
+def _no_background_send(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def later() -> None:
+        return None
+
+    monkeypatch.setattr(nt, "deliver_soon", later)
+
+
+async def _email(session: AsyncSession, c: Company, who: str) -> str:
+    u = await session.get(User, uuid.UUID(c.ids[who]))
+    assert u is not None
+    return u.email
+
+
+async def _meeting(
+    crm: AsyncClient, session: AsyncSession, c: Company, *, starts_in: timedelta, minutes: int = 60
+) -> str:
+    """A meeting the Owner organises, with Emp and Emp2 invited."""
+    start = datetime.now(UTC).replace(microsecond=0) + starts_in
+    body = {
+        "title": "Weekly sync",
+        "start_at": start.isoformat(),
+        "end_at": (start + timedelta(minutes=minutes)).isoformat(),
+        "invitees": [await _email(session, c, "emp"), await _email(session, c, "emp2")],
+        "google_meet": False,
+        "location": "https://meet.example.com/abc",
+    }
+    r = await crm.post("/api/v1/calendar/events", headers=c.h("owner"), json=body)
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+async def _row(session: AsyncSession, c: Company, who: str, eid: str) -> MeetingAttendance:
+    row = (
+        await session.execute(
+            select(MeetingAttendance).where(
+                MeetingAttendance.event_id == uuid.UUID(eid),
+                MeetingAttendance.user_id == uuid.UUID(c.ids[who]),
+            )
+        )
+    ).scalar_one()
+    await session.refresh(row)
+    return row
+
+
+async def _detail(crm: AsyncClient, c: Company, eid: str, who: str = "owner") -> dict:
+    r = await crm.get(f"{M}/{eid}/attendance", headers=c.h(who))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _status(detail: dict) -> dict[str, str]:
+    return {x["name"]: x["status"] for x in detail["participants"]}
+
+
+async def test_join_leave_and_live_counts(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-5))
+
+    before = await _detail(crm_client, co, eid)
+    assert before["state"] == "live"
+    assert before["counts"] == {
+        "invited": 3,  # Emp, Emp2 and the organiser
+        "joined": 0,
+        "active": 0,
+        "left": 0,
+        "not_joined": 0,
+        "waiting": 3,
+    }
+
+    r = await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp"))
+    assert r.status_code == 200, r.text
+    assert r.json()["in_meeting"] is True
+    # someone who wasn't invited can't be counted in
+    no = await crm_client.post(f"{M}/{eid}/join", headers=co.h("manager2"))
+    assert no.status_code == 403
+
+    live = await _detail(crm_client, co, eid)
+    assert (live["counts"]["joined"], live["counts"]["active"]) == (1, 1)
+    assert _status(live) == {"Emp": "joined", "Emp2": "invited", "Owner": "invited"}
+    me = (await crm_client.get(f"{M}/me/active", headers=co.h("emp"))).json()["active"]
+    assert me["event_id"] == eid and me["in_meeting"] is True
+
+    # half a minute in the call is counted
+    await session.execute(
+        update(MeetingAttendance)
+        .where(MeetingAttendance.event_id == uuid.UUID(eid))
+        .values(last_seen_at=datetime.now(UTC) - timedelta(seconds=30))
+    )
+    assert (await crm_client.post(f"{M}/{eid}/heartbeat", headers=co.h("emp"))).status_code == 200
+    assert 28 <= (await _row(session, co, "emp", eid)).seconds <= 35
+
+    r = await crm_client.post(f"{M}/{eid}/leave", headers=co.h("emp"))
+    assert r.json()["in_meeting"] is False
+    after = await _detail(crm_client, co, eid)
+    assert (after["counts"]["joined"], after["counts"]["active"], after["counts"]["left"]) == (
+        1,
+        0,
+        1,
+    )
+    assert _status(after)["Emp"] == "left"
+    assert (await crm_client.get(f"{M}/me/active", headers=co.h("emp"))).json()["active"] is None
+
+    # back again: still one person, two joins
+    await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp"))
+    row = await _row(session, co, "emp", eid)
+    assert (row.join_count, row.left_at) == (2, None)
+    kinds = [x["kind"] for x in (await _detail(crm_client, co, eid))["history"]]
+    assert kinds == ["join", "leave", "join"]
+
+
+async def test_silence_means_left_and_missed_meetings_count(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-10))
+    await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp"))
+    await crm_client.post(f"{M}/{eid}/join", headers=co.h("owner"))
+    # Emp closed the laptop: no heartbeat for three minutes
+    quiet = datetime.now(UTC) - timedelta(minutes=3)
+    await session.execute(
+        update(MeetingAttendance)
+        .where(MeetingAttendance.user_id == uuid.UUID(co.ids["emp"]))
+        .values(last_seen_at=quiet, first_joined_at=quiet)
+    )
+    await session.execute(
+        update(MeetingAttendanceLog)
+        .where(MeetingAttendanceLog.user_id == uuid.UUID(co.ids["emp"]))
+        .values(at=quiet)
+    )
+    detail = await _detail(crm_client, co, eid)
+    assert _status(detail)["Emp"] == "left" and _status(detail)["Owner"] == "joined"
+    assert detail["counts"]["active"] == 1
+    assert [x["kind"] for x in detail["history"] if x["name"] == "Emp"] == ["join", "timeout"]
+
+    # the meeting ends; Emp2 never joined
+    past = datetime.now(UTC) - timedelta(minutes=1)
+    await session.execute(
+        update(CalendarEvent).where(CalendarEvent.id == uuid.UUID(eid)).values(end_at=past)
+    )
+    await session.execute(
+        update(MeetingAttendance)
+        .where(MeetingAttendance.event_id == uuid.UUID(eid))
+        .values(end_at=past)
+    )
+    session.expire_all()
+    ended = await _detail(crm_client, co, eid)
+    assert ended["state"] == "ended"
+    assert _status(ended) == {"Emp": "left", "Owner": "left", "Emp2": "not_joined"}
+    assert ended["counts"]["not_joined"] == 1 and ended["counts"]["active"] == 0
+    late = await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp2"))
+    assert late.status_code == 409  # can't join after it ended
+
+    people = (await crm_client.get(f"{M}/attendance/people", headers=co.h("owner"))).json()
+    by = {x["name"]: x for x in people["people"]}
+    assert (by["Emp"]["invited"], by["Emp"]["joined"], by["Emp"]["rate"]) == (1, 1, 100)
+    assert (by["Emp2"]["invited"], by["Emp2"]["missed"], by["Emp2"]["rate"]) == (1, 1, 0)
+    assert by["Manager"]["rate"] is None  # invited to nothing
+
+    listed = (await crm_client.get(f"{M}/attendance", headers=co.h("owner"))).json()["meetings"]
+    mine = next(m for m in listed if m["id"] == eid)
+    assert mine["counts"]["joined"] == 2 and mine["state"] == "ended"
+
+
+async def test_too_early_and_history_survives_deletion(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    later = await _meeting(crm_client, session, co, starts_in=timedelta(hours=3))
+    r = await crm_client.post(f"{M}/{later}/join", headers=co.h("emp"))
+    assert r.status_code == 409
+
+    soon = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=10))
+    assert (await crm_client.post(f"{M}/{soon}/join", headers=co.h("emp"))).status_code == 200
+    r = await crm_client.delete(f"/api/v1/calendar/events/{soon}", headers=co.h("owner"))
+    assert r.status_code == 204
+    kept = (
+        await session.execute(
+            select(MeetingAttendance).where(
+                MeetingAttendance.user_id == uuid.UUID(co.ids["emp"]),
+                MeetingAttendance.title == "Weekly sync",
+            )
+        )
+    ).scalar_one()
+    assert kept.event_id is None and kept.first_joined_at is not None
+    logs = (
+        await session.execute(
+            select(MeetingAttendanceLog).where(MeetingAttendanceLog.attendance_id == kept.id)
+        )
+    ).scalars()
+    assert [x.kind for x in logs] == ["join"]
+
+
+async def test_only_managers_and_up_see_attendance(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-5))
+    await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp"))
+    await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp2"))
+    for who in ("emp", "lead"):
+        assert (await crm_client.get(f"{M}/attendance", headers=co.h(who))).status_code == 403
+        assert (await crm_client.get(f"{M}/{eid}/attendance", headers=co.h(who))).status_code == 403
+
+    # Manager2 manages Emp2 only: sees this meeting, but just Emp2's attendance
+    d = await _detail(crm_client, co, eid, "manager2")
+    assert _status(d) == {"Emp2": "joined"}
+    assert d["counts"]["invited"] == 1 and {x["name"] for x in d["history"]} == {"Emp2"}
+    people = (await crm_client.get(f"{M}/attendance/people", headers=co.h("manager2"))).json()
+    assert {x["name"] for x in people["people"]} == {"Emp2", "Manager2"}
+    # Admins see everyone
+    assert len(_status(await _detail(crm_client, co, eid, "admin"))) == 3

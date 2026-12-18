@@ -1,3 +1,4 @@
+import { useAuthStore } from "@/store/auth-store";
 import { useIntelligenceStore } from "../store/intelligence-store";
 import type {
   DocChunk,
@@ -140,26 +141,6 @@ export function analyzeText(documentId: string, text: string): {
   return { entities, piiFlags };
 }
 
-function simulatedChunks(documentId: string, name: string): DocChunk[] {
-  const parentId = `${documentId}-p1`;
-  const body =
-    `Binary preview unavailable in the demo pipeline — "${name}" was parsed server-side in production. ` +
-    "Layout-aware extraction produced the section map below; child chunks were embedded with the parent-child strategy.";
-  return [
-    {
-      id: parentId, documentId, parentId: null, level: "parent", index: 0, page: 1,
-      sectionPath: "1 > Document body", text: body,
-      tokenCount: Math.round(body.length / 4), embedded: false,
-    },
-    {
-      id: `${parentId}-c1`, documentId, parentId, level: "child", index: 1, page: 1,
-      sectionPath: "1 > Document body > part 1",
-      text: "Representative child chunk. In production this contains the verbatim extracted passage for this section, retrieved during hybrid search and cited in AI answers.",
-      tokenCount: 38, embedded: true,
-    },
-  ];
-}
-
 export function ingestFile(file: File): string {
   const store = useIntelligenceStore.getState();
   const id = `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -170,10 +151,10 @@ export function ingestFile(file: File): string {
     name: file.name,
     docType,
     mimeType: file.type || "application/octet-stream",
-    sizeBytes: file.size || 512_000,
+    sizeBytes: file.size,
     pages: 1,
     kbId: "kb-ops",
-    uploadedBy: "Alex Kim",
+    uploadedBy: useAuthStore.getState().user?.fullName || "You",
     uploadedAt: new Date().toISOString().slice(0, 10),
     status: "uploaded",
     source: "upload",
@@ -188,10 +169,9 @@ export function ingestFile(file: File): string {
 
   const extraction = extractText(file);
 
-  setTimeout(() => update({ status: "scanning" }), 900);
-  setTimeout(() => update({ status: "processing" }), 2300);
+  update({ status: "processing" });
 
-  setTimeout(async () => {
+  void (async () => {
     const text = await extraction;
     if (text && text.trim().length > 40) {
       const chunks = chunkText(id, text);
@@ -212,21 +192,16 @@ export function ingestFile(file: File): string {
         piiFlags: piiFlags.length ? piiFlags : undefined,
       });
     } else {
-      useIntelligenceStore.getState().setChunks(id, simulatedChunks(id, file.name));
+      // No readable text (a scan, image or binary file): say so rather than invent content.
+      useIntelligenceStore.getState().setChunks(id, []);
       update({
         status: "indexed",
-        pages: Math.max(1, Math.round((file.size || 512_000) / 60_000)),
-        riskScore: 15 + Math.round(Math.random() * 30),
-        summary:
-          "Document processed and indexed. Chunks embedded with the parent-child strategy; entities, tags, and deadlines extracted by the enrichment pipeline.",
-        tags: [docType, "auto-tagged"],
-        entities: [
-          { id: `${id}-e1`, type: "org", value: "Detected organization", confidence: 0.9 },
-          { id: `${id}-e2`, type: "date", value: "Detected key date", confidence: 0.86 },
-        ],
+        summary: "No text could be read from this file here, so it isn't searchable. Upload it as text, Markdown, CSV or JSON.",
+        tags: [docType],
+        entities: [],
       });
     }
-  }, 4600);
+  })();
 
   return id;
 }

@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 import { ACCENT_EVENT, DEFAULT_ACCENT, savedAccent, setAccent } from "@/shared/lib/accent";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/components/ui/card";
+import { EmailPreferences } from "@/features/notifications/components/email-preferences";
 import {
   User,
   Bell,
@@ -23,7 +24,6 @@ import { SecurityCard } from "@/features/settings/components/security-card";
 import { WorkspaceProfileCard } from "@/features/settings/components/workspace-profile-card";
 import { SHORTCUTS } from "@/shared/components/layout/keyboard-shortcuts";
 import { EmptyState } from "@/shared/components/ui/empty-state";
-import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 
 const tabs = [
   { id: "profile", label: "Profile", icon: User },
@@ -68,14 +68,6 @@ function useAccent(): [string, (color: string) => void] {
   return [color, setAccent];
 }
 
-const notificationSettings = [
-  { label: "Email notifications", description: "Receive email updates", enabled: true },
-  { label: "Push notifications", description: "Browser push alerts", enabled: true },
-  { label: "Task reminders", description: "Get notified before deadlines", enabled: true },
-  { label: "Weekly digest", description: "Summary of your week", enabled: false },
-  { label: "Marketing emails", description: "Product updates and tips", enabled: false },
-];
-
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("profile");
   // Links can open a tab directly: /settings?tab=security
@@ -88,10 +80,6 @@ export default function SettingsPage() {
   const mounted = useSyncExternalStore(() => () => {}, () => true, () => false);
   const selectedTheme = mounted ? chosenTheme ?? "dark" : "dark";
   const [selectedAccent, setSelectedAccent] = useAccent();
-  const [notify, setNotify] = usePersistedState<Record<string, boolean>>(
-    "orion:settings:notifications",
-    Object.fromEntries(notificationSettings.map((n) => [n.label, n.enabled])),
-  );
 
   return (
     <div className="space-y-6">
@@ -220,39 +208,13 @@ export default function SettingsPage() {
                 {activeTab === "notifications" && (
                   <Card>
                     <CardHeader>
-                      <CardTitle>Notifications</CardTitle>
-                      <CardDescription>Choose what you want to be notified about. Changes save as you go.</CardDescription>
+                      <CardTitle>Email notifications</CardTitle>
+                      <CardDescription>
+                        Choose which updates also reach your inbox. Everything always appears under Notifications in ORION.
+                      </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                      {notificationSettings.map((setting) => (
-                        <div
-                          key={setting.label}
-                          className="flex items-center justify-between rounded-lg border border-border p-4"
-                        >
-                          <div>
-                            <p className="text-sm font-medium">{setting.label}</p>
-                            <p className="text-xs text-muted-foreground">{setting.description}</p>
-                          </div>
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={notify[setting.label] ?? setting.enabled}
-                            aria-label={setting.label}
-                            onClick={() => setNotify((current) => ({ ...current, [setting.label]: !(current[setting.label] ?? setting.enabled) }))}
-                            className={cn(
-                              "flex h-6 w-11 cursor-pointer items-center rounded-full px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                              (notify[setting.label] ?? setting.enabled) ? "bg-primary" : "bg-muted"
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "h-5 w-5 rounded-full bg-white transition-transform",
-                                (notify[setting.label] ?? setting.enabled) && "translate-x-5"
-                              )}
-                            />
-                          </button>
-                        </div>
-                      ))}
+                    <CardContent>
+                      <EmailPreferences />
                     </CardContent>
                   </Card>
                 )}

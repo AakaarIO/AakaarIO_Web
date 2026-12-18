@@ -25,7 +25,7 @@ async def create_company(
     principal: Annotated[Principal, Depends(require_permission("companies", "write"))],
 ) -> CompanyRead:
     company = await CompanyService(session, principal.workspace_id).create(
-        actor_id=principal.user_id, **payload.model_dump()
+        actor_id=principal.user_id, **payload.model_dump(exclude_none=True)
     )
     return CompanyRead.model_validate(company)
 

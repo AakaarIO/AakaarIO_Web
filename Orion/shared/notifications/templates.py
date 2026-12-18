@@ -129,11 +129,25 @@ def _code_box(code: str) -> str:
     return f'<div class="o-code" style="{style}">{escape(code)}</div>'
 
 
+# Facts whose value is a web address show as a short link instead of the address.
+LINK_LABEL = {"Map": "View on map", "Join": "Join the meeting"}
+
+
+def _fact_value(k: str, v: str) -> str:
+    if v.startswith("https://") and " " not in v:
+        label = LINK_LABEL.get(k, "Open link")
+        return (
+            f'<a href="{escape(v, quote=True)}" style="color:{ORANGE};text-decoration:none">'
+            f"{escape(label)} &rarr;</a>"
+        )
+    return escape(v)
+
+
 def _facts(rows: list[tuple[str, str]]) -> str:
     key = f"padding:11px 0;color:{MUTED};width:40%;vertical-align:top;border-top:1px solid {LINE}"
     value = f"padding:11px 0;color:{HEAD};font-weight:600;border-top:1px solid {LINE}"
     cells = "".join(
-        f'<tr><td style="{key}">{escape(k)}</td><td style="{value}">{escape(v)}</td></tr>'
+        f'<tr><td style="{key}">{escape(k)}</td><td style="{value}">{_fact_value(k, v)}</td></tr>'
         for k, v in rows
     )
     table = f"margin:22px 0 4px;border-bottom:1px solid {LINE};font:14px/1.4 {FONT}"
@@ -587,10 +601,57 @@ ORION by AakaarIO
     return Email(subject, text, html)
 
 
+def activity(
+    *,
+    name: str,
+    eyebrow: str,
+    title: str,
+    body: str,
+    facts: list[tuple[str, str]],
+    url: str,
+    workspace: str,
+    reason: str,
+    settings_url: str,
+) -> Email:
+    """One template for every notification: tasks, leave, meetings, attendance."""
+    first = (name.split() or [name])[0]
+    html = _layout(
+        preheader=body or title,
+        eyebrow=eyebrow,
+        title=title,
+        body=(
+            _p(f"Hi {escape(first)},")
+            + (_p(escape(body)) if body else "")
+            + (_facts(facts) if facts else "")
+            + _button("Open in ORION", url)
+        ),
+        footer=(
+            f"Sent to you in {escape(workspace)} for {escape(reason)}. "
+            f'<a href="{escape(settings_url, quote=True)}" style="color:{MUTED}">'
+            "Choose which emails you get</a>."
+        ),
+    )
+    lines = "\n".join(f"{k}: {v}" for k, v in facts)
+    text = f"""Hi {first},
+
+{title}
+{body}
+
+{lines}
+
+Open in ORION: {url}
+
+Sent to you in {workspace} for {reason}.
+Choose which emails you get: {settings_url}
+"""
+    return Email(f"{title} · ORION", "\n".join(x.rstrip() for x in text.splitlines()) + "\n", html)
+
+
 __all__ = [
     "GREETINGS",
     "Email",
     "Glance",
+    "activity",
     "code",
     "email_changed",
     "invitation",

@@ -3,6 +3,7 @@
 import { useAppStore } from "@/store/app-store";
 import { useAuthStore } from "@/store/auth-store";
 import { switchWorkspace, useMe, useWorkspaces } from "@/features/access/api";
+import { useInbox } from "@/features/people/api";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,7 @@ export function Header() {
   const initials = displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
   const workspaces = useWorkspaces().data ?? [];
   const router = useRouter();
+  const unread = useInbox({ limit: 1 }).data?.unread ?? 0;
   const { setCommandPaletteOpen, setNotificationPanelOpen, toggleSidebar } =
     useAppStore();
 
@@ -62,13 +64,15 @@ export function Header() {
         <button
           type="button"
           onClick={() => setNotificationPanelOpen(true)}
-          aria-label="Notifications, 3 unread"
+          aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
           className="relative grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground"
         >
           <Bell className="h-[18px] w-[18px]" />
-          <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
-            3
-          </span>
+          {unread ? (
+            <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          ) : null}
         </button>
 
         <button
