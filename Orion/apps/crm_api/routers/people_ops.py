@@ -31,7 +31,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import false, func, select, update
+from sqlalchemy import false, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -743,6 +743,7 @@ def _note_out(n: Notification) -> dict[str, Any]:
         "read": n.read_at is not None,
         "at": n.created_at.isoformat(),
         "email": n.email_status,
+        "sent_at": n.sent_at.isoformat() if n.sent_at else None,
     }
 
 
@@ -751,18 +752,25 @@ async def inbox(
     db: Db,
     p: Me,
     unread: bool = False,
+    emailed: bool = False,
+    q: Annotated[str | None, Query(max_length=100)] = None,
     category: Annotated[str | None, Query(pattern=f"^({'|'.join(CATEGORIES)})$")] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
     mine = [Notification.workspace_id == p.workspace_id, Notification.user_id == p.user_id]
-    q = select(Notification).where(*mine)
+    stmt = select(Notification).where(*mine)
     if unread:
-        q = q.where(Notification.read_at.is_(None))
+        stmt = stmt.where(Notification.read_at.is_(None))
+    if emailed:  # what reached (or is on its way to) their inbox
+        stmt = stmt.where(Notification.email_status != "skipped")
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(Notification.title.ilike(like), Notification.body.ilike(like)))
     if category:
-        q = q.where(Notification.category == category)
-    q = q.order_by(Notification.created_at.desc()).limit(limit).offset(offset)
-    rows = (await db.execute(q)).scalars().all()
+        stmt = stmt.where(Notification.category == category)
+    stmt = stmt.order_by(Notification.created_at.desc()).limit(limit).offset(offset)
+    rows = (await db.execute(stmt)).scalars().all()
     count = (
         await db.execute(select(func.count()).where(*mine, Notification.read_at.is_(None)))
     ).scalar_one()

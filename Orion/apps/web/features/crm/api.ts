@@ -40,6 +40,9 @@ export interface ApiContact {
   phone: string | null;
   title: string | null;
   company_id: string | null;
+  status: "customer" | "prospect" | "partner";
+  owner: string | null;
+  tags: string[];
   created_at: string;
 }
 
@@ -321,6 +324,12 @@ export interface ApiCompany {
   name: string;
   domain: string | null;
   industry: string | null;
+  size: string | null;
+  phone: string | null;
+  headquarters: string | null;
+  status: "customer" | "prospect" | "partner";
+  owner: string | null;
+  tags: string[];
   created_at: string;
 }
 

@@ -4,20 +4,35 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
+
+Tag = Annotated[str, Field(min_length=1, max_length=40)]
 
 
 class CompanyCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     domain: str | None = Field(default=None, max_length=255)
     industry: str | None = Field(default=None, max_length=100)
+    size: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, max_length=50)
+    headquarters: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
+    owner: str | None = Field(default=None, max_length=120)
+    tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
 class CompanyUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     domain: str | None = Field(default=None, max_length=255)
     industry: str | None = Field(default=None, max_length=100)
+    size: str | None = Field(default=None, max_length=30)
+    phone: str | None = Field(default=None, max_length=50)
+    headquarters: str | None = Field(default=None, max_length=200)
+    status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
+    owner: str | None = Field(default=None, max_length=120)
+    tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
 class CompanyRead(BaseModel):
@@ -27,6 +42,12 @@ class CompanyRead(BaseModel):
     name: str
     domain: str | None
     industry: str | None
+    size: str | None
+    phone: str | None
+    headquarters: str | None
+    status: str
+    owner: str | None
+    tags: list[str]
     created_at: datetime
     updated_at: datetime
 

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy import ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +41,12 @@ class Contact(WorkspaceEntity):
         nullable=True,
         index=True,
     )
+
+    # The relationship: "customer", "prospect" or "partner".
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="prospect")
+    # Who looks after them, as typed (usually a teammate's name).
+    owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    tags: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default="[]")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Contact {self.first_name} {self.last_name}>"

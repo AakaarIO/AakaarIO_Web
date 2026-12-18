@@ -25,7 +25,7 @@ async def create_contact(
     principal: Annotated[Principal, Depends(require_permission("contacts", "write"))],
 ) -> ContactRead:
     contact = await ContactService(session, principal.workspace_id).create(
-        actor_id=principal.user_id, **payload.model_dump()
+        actor_id=principal.user_id, **payload.model_dump(exclude_none=True)
     )
     return ContactRead.model_validate(contact)
 

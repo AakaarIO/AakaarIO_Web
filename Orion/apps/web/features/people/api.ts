@@ -25,6 +25,7 @@ export interface Note {
   read: boolean;
   at: string;
   email: "pending" | "sent" | "failed" | "skipped";
+  sent_at: string | null;
 }
 
 export interface Inbox {
@@ -32,14 +33,16 @@ export interface Inbox {
   unread: number;
 }
 
-export function useInbox(opts: { unread?: boolean; category?: Category | "all"; limit?: number } = {}) {
+export function useInbox(opts: { unread?: boolean; category?: Category | "all"; limit?: number; emailed?: boolean; q?: string } = {}) {
   const enabled = useSignedIn();
   const params = new URLSearchParams();
   if (opts.unread) params.set("unread", "true");
   if (opts.category && opts.category !== "all") params.set("category", opts.category);
+  if (opts.emailed) params.set("emailed", "true");
+  if (opts.q?.trim()) params.set("q", opts.q.trim());
   params.set("limit", String(opts.limit ?? 30));
   return useQuery({
-    queryKey: [...key, "inbox", opts.unread ?? false, opts.category ?? "all", opts.limit ?? 30],
+    queryKey: [...key, "inbox", opts.unread ?? false, opts.category ?? "all", opts.limit ?? 30, opts.emailed ?? false, opts.q ?? ""],
     queryFn: () => crmApi<Inbox>(`/api/v1/notifications?${params}`),
     enabled,
     refetchInterval: 30_000,

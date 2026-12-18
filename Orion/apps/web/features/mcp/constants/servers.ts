@@ -1,12 +1,13 @@
 import type { McpServer } from "../types";
 
+/** MCP servers Nova will be able to use. None is connected yet: connecting is coming soon. */
 export const mcpServers: McpServer[] = [
   {
     id: "github",
     name: "GitHub",
     description: "Repos, pull requests, issues, and Actions over the official GitHub MCP server.",
     transport: "http",
-    status: "connected",
+    status: "available",
     auth: "oauth",
     endpoint: "https://api.githubcopilot.com/mcp/",
     tools: 35,
@@ -18,7 +19,7 @@ export const mcpServers: McpServer[] = [
     name: "Linear",
     description: "Issues, cycles, projects, and roadmaps from your Linear workspace.",
     transport: "http",
-    status: "connected",
+    status: "available",
     auth: "oauth",
     endpoint: "https://mcp.linear.app/mcp",
     tools: 16,
@@ -30,7 +31,7 @@ export const mcpServers: McpServer[] = [
     name: "Filesystem",
     description: "Read, write, and search files in a sandboxed local directory.",
     transport: "stdio",
-    status: "connected",
+    status: "available",
     auth: "none",
     endpoint: "npx -y @modelcontextprotocol/server-filesystem /workspace",
     tools: 11,
@@ -42,7 +43,7 @@ export const mcpServers: McpServer[] = [
     name: "PostgreSQL",
     description: "Run read-only SQL and expose table schemas as resources.",
     transport: "stdio",
-    status: "connected",
+    status: "available",
     auth: "none",
     endpoint: "npx -y @modelcontextprotocol/server-postgres",
     tools: 1,

@@ -273,39 +273,6 @@ export interface NodeConfig {
   description: string;
 }
 
-export const nodeConfigs: Record<string, NodeConfig> = {
-  transform: {
-    nodeId: "transform",
-    name: "Transform",
-    type: "dbt",
-    project: "customer_360",
-    models: ["stg_customers", "stg_orders", "fct_customer_360"],
-    runCommand: "dbt run --models customer_360",
-    environment: "Production",
-    description: "Transform data using dbt models",
-  },
-  ingestion: {
-    nodeId: "ingestion",
-    name: "Ingestion",
-    type: "Batch + CDC",
-    project: "customer_360",
-    models: ["crm_prod", "billing_events", "user_events", "raw_files", "orders_db"],
-    runCommand: "orion ingest --pipeline customer_360",
-    environment: "Production",
-    description: "Load five registered sources into the landing zone",
-  },
-  quality: {
-    nodeId: "quality",
-    name: "Data Quality",
-    type: "Great Expectations",
-    project: "customer_360",
-    models: ["not_null", "unique_key", "accepted_values"],
-    runCommand: "orion test --suite customer_360",
-    environment: "Production",
-    description: "Run 13 expectations before anything is published",
-  },
-};
-
 export const typeOptions = [
   "dbt",
   "SQL",
@@ -314,19 +281,6 @@ export const typeOptions = [
   "Great Expectations",
 ];
 export const environmentOptions = ["Production", "Staging", "Development"];
-export const availableModels = [
-  "stg_customers",
-  "stg_orders",
-  "stg_payments",
-  "fct_customer_360",
-  "dim_customer",
-  "dim_product",
-  "fct_orders",
-  "mart_revenue",
-];
-
-/* ── run history ─────────────────────────────────────────────────────────── */
-
 export type PipelineRunStatus = "success" | "failed" | "running";
 
 export interface PipelineRunRow {

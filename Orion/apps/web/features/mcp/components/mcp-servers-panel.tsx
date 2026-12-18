@@ -6,15 +6,9 @@ import { mcpServers } from "../constants/servers";
 import type { McpServer, McpTransport } from "../types";
 import {
   Search,
-  Plus,
   Terminal,
   Globe,
   Radio,
-  Wrench,
-  Database,
-  MessageSquareText,
-  Unplug,
-  Settings2,
   ShieldCheck,
   KeyRound,
   type LucideIcon,
@@ -22,7 +16,6 @@ import {
 import { cn } from "@/shared/lib/utils";
 import { brandLogoMap } from "./brand-logos";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
-import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 
 const pill = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1";
@@ -108,11 +101,9 @@ function McpLogo({
   );
 }
 
-let customCounter = 0;
 
 export function McpServersPanel() {
-  const confirm = useConfirm();
-  const [servers, setServers] = useState<McpServer[]>(mcpServers);
+  const servers: McpServer[] = mcpServers;
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
   const [transport, setTransport] = useState<string>("all");
@@ -132,59 +123,12 @@ export function McpServersPanel() {
     [servers, debouncedSearch, transport]
   );
 
-  const connected = servers.filter((s) => s.status === "connected");
-  const totalTools = connected.reduce((sum, s) => sum + s.tools, 0);
-  const totalResources = connected.reduce((sum, s) => sum + s.resources, 0);
-  const totalPrompts = connected.reduce((sum, s) => sum + s.prompts, 0);
-
-  function toggle(id: string) {
-    setServers((current) =>
-      current.map((s) =>
-        s.id === id
-          ? { ...s, status: s.status === "connected" ? "available" : "connected" }
-          : s
-      )
-    );
-  }
-
-  function addServer() {
-    customCounter += 1;
-    const server: McpServer = {
-      id: `custom-${Date.now()}`,
-      name: `Custom server ${customCounter}`,
-      description: "A custom MCP server added locally. Configure its endpoint and auth.",
-      transport: "http",
-      status: "available",
-      auth: "bearer",
-      endpoint: "https://your-mcp-server.example/mcp",
-      tools: 0,
-      resources: 0,
-      prompts: 0,
-    };
-    setServers((current) => [server, ...current]);
-  }
-
-  const stats = [
-    { label: "Servers connected", value: connected.length, icon: Globe },
-    { label: "Tools", value: totalTools, icon: Wrench },
-    { label: "Resources", value: totalResources, icon: Database },
-    { label: "Prompts", value: totalPrompts, icon: MessageSquareText },
-  ];
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Capability totals */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="neon-panel flex items-center justify-between rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <s.icon className="h-4 w-4 text-primary" />
-              <span className="text-sm text-muted-foreground">{s.label}</span>
-            </div>
-            <span className="text-2xl font-bold">{s.value}</span>
-          </div>
-        ))}
-      </div>
+      <p className="rounded-2xl border border-border/60 bg-foreground/[0.03] px-4 py-3 text-sm text-muted-foreground">
+        These are MCP servers Nova will be able to use. None is connected yet: connecting MCP servers is coming soon.
+      </p>
 
       {/* Toolbar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -217,14 +161,6 @@ export function McpServersPanel() {
             );
           })}
         </div>
-        <button
-          type="button"
-          onClick={addServer}
-          className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-5 text-sm font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
-        >
-          <Plus className="h-4 w-4" />
-          Add MCP server
-        </button>
       </div>
 
       {/* Grid */}
@@ -265,23 +201,6 @@ export function McpServersPanel() {
                   {s.description}
                 </p>
 
-                {/* Capability counts */}
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { label: "Tools", value: s.tools, icon: Wrench },
-                    { label: "Resources", value: s.resources, icon: Database },
-                    { label: "Prompts", value: s.prompts, icon: MessageSquareText },
-                  ].map((cap) => (
-                    <div
-                      key={cap.label}
-                      className="flex flex-col items-center rounded-xl bg-foreground/[0.05] py-2 ring-1 ring-foreground/10"
-                    >
-                      <cap.icon className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span className="mt-1 text-sm font-bold">{cap.value}</span>
-                      <span className="text-xs text-muted-foreground">{cap.label}</span>
-                    </div>
-                  ))}
-                </div>
 
                 {/* Endpoint */}
                 <p className="truncate rounded-lg bg-black/20 px-2.5 py-1.5 font-mono text-xs text-muted-foreground ring-1 ring-foreground/10">
@@ -304,36 +223,7 @@ export function McpServersPanel() {
                     {isConnected ? "Connected" : "Not connected"}
                   </span>
 
-                  {isConnected ? (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        className="flex h-8 items-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/[0.05] px-3 text-xs font-medium transition-colors hover:bg-foreground/10"
-                      >
-                        <Settings2 className="h-3.5 w-3.5" />
-                        Configure
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (await confirm({ title: `Disconnect ${s.name}?`, description: "Nova loses access to its tools until you connect it again.", confirmLabel: "Disconnect" })) toggle(s.id);
-                        }}
-                        aria-label={`Disconnect ${s.name}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-foreground/10 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
-                      >
-                        <Unplug className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => toggle(s.id)}
-                      className="flex h-8 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-glow transition-opacity hover:opacity-90"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Connect
-                    </button>
-                  )}
+                  <span className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground">Coming soon</span>
                 </div>
               </div>
             );
