@@ -9,11 +9,6 @@ DELETE /api/v1/github                        disconnect                   Admin+
 GET    /api/v1/github/targets                where I can report a bug     tasks:write
 POST   /api/v1/github/tasks/{id}             make an issue for a task     may edit it
 POST   /api/v1/github/tasks/{id}/refresh     ask GitHub / try again       may see it
-GET    /api/v1/github/repos                  chosen repos, with counts    tasks:read
-GET    /api/v1/github/repos/{id}/commits     ?branch=                     tasks:read
-GET    /api/v1/github/repos/{id}/branches    ?deleted=                    tasks:read
-GET    /api/v1/github/repos/{id}/pulls       ?state=open|closed|merged    tasks:read
-GET    /api/v1/github/repos/{id}/issues      ?state=open|closed           tasks:read
 POST   /api/v1/github/webhook                from GitHub, signed
 """
 
@@ -23,7 +18,7 @@ import hashlib
 import hmac
 import json
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from fastapi import (
     APIRouter,
@@ -36,20 +31,13 @@ from fastapi import (
     status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.crm_api.models.github import (
-    GithubBranch,
-    GithubCommit,
-    GithubConnection,
-    GithubIssueRow,
-    GithubLink,
-    GithubPull,
-)
+from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.routers.tasks import to_read
 from apps.crm_api.schemas.task import TaskRead
-from apps.crm_api.services import github_sync, github_track
+from apps.crm_api.services import github_sync
 from apps.crm_api.services.task import TaskService
 from apps.crm_api.services.work import reach_of
 from shared.audit.service import AuditService
@@ -227,16 +215,12 @@ async def connect(payload: ConnectIn, db: Db, p: AdminUp) -> dict[str, Any]:
 
 
 @router.put("/repositories")
-async def choose(
-    payload: RepositoriesIn, db: Db, p: AdminUp, background: BackgroundTasks
-) -> dict[str, Any]:
+async def choose(payload: RepositoriesIn, db: Db, p: AdminUp) -> dict[str, Any]:
     conn = await github_sync.connection_of(db, p.workspace_id)
     if conn is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Connect GitHub first")
     known = {r["id"] for r in conn.available}
-    if any(
-        i not in known for i in [*(r.id for r in payload.repositories), *(payload.readable or [])]
-    ):
+    if any(i not in known for i in [*(r.id for r in payload.repositories), *(payload.readable or [])]):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "That repository isn't available to ORION"
         )
@@ -268,8 +252,6 @@ async def choose(
             "nova_may_read": [names[i] for i in conn.readable or [] if i in names],
         },
     )
-    # Fill in commits, branches, pull requests and issues once this is saved.
-    background.add_task(github_track.catch_up_soon, p.workspace_id)
     return await _settings(db, p)
 
 
@@ -384,15 +366,6 @@ async def webhook(
             .values(status="removed")
         )
         return
-    # The signature proves GitHub sent it; the installation, which workspace it's for.
-    conns = await db.execute(
-        select(GithubConnection).where(
-            GithubConnection.installation_id == installation,
-            GithubConnection.status == "connected",
-        )
-    )
-    for conn in list(conns.scalars()):
-        await github_track.heard(db, conn, x_github_event, data)
     if x_github_event != "issues" or action not in ("closed", "reopened"):
         return
     links = await db.execute(
@@ -413,220 +386,6 @@ async def webhook(
     who = str((data.get("sender") or {}).get("login") or "")[:100] or None
     for link_id in list(links.scalars()):
         await github_sync.heard(db, link_id, state=got["state"], at=got["at"], by=who)
-
-
-# ── commits, branches, pull requests, issues ──────────────────────────────
-PerPage = Annotated[int, Query(ge=1, le=100)]
-PageNo = Annotated[int, Query(ge=1, le=1000)]
-
-
-async def _tracked(
-    db: AsyncSession, p: Principal
-) -> tuple[GithubConnection | None, dict[int, str]]:
-    conn = await github_sync.connection_of(db, p.workspace_id)
-    return conn, github_track.tracked(conn)
-
-
-async def _repo(db: AsyncSession, p: Principal, repo_id: int) -> str:
-    _, names = await _tracked(db, p)
-    if repo_id not in names:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found")
-    return names[repo_id]
-
-
-async def _counts(db: AsyncSession, p: Principal, model: Any, *where: Any) -> dict[int, int]:
-    rows = await db.execute(
-        select(model.repo_id, func.count())
-        .where(model.workspace_id == p.workspace_id, *where)
-        .group_by(model.repo_id)
-    )
-    return {int(r): int(n) for r, n in rows.all()}
-
-
-@router.get("/repos")
-async def repos(db: Db, p: TaskRead_) -> list[dict[str, Any]]:
-    """The repositories ORION follows, with how much is in each."""
-    conn, names = await _tracked(db, p)
-    if conn is None:
-        return []
-    private = {int(r["id"]): bool(r.get("private")) for r in conn.available}
-    commits = await _counts(db, p, GithubCommit)
-    branches = await _counts(db, p, GithubBranch, GithubBranch.deleted.is_(False))
-    pulls = await _counts(db, p, GithubPull, GithubPull.state == "open")
-    issues = await _counts(db, p, GithubIssueRow, GithubIssueRow.state == "open")
-    return [
-        {
-            "id": i,
-            "name": n,
-            "private": private.get(i, True),
-            "commits": commits.get(i, 0),
-            "branches": branches.get(i, 0),
-            "open_pulls": pulls.get(i, 0),
-            "open_issues": issues.get(i, 0),
-        }
-        for i, n in names.items()
-    ]
-
-
-async def _list(db: AsyncSession, query: Any, page: int, per_page: int, row: Any) -> dict[str, Any]:
-    total = (await db.execute(select(func.count()).select_from(query.subquery()))).scalar_one()
-    got = await db.execute(query.offset((page - 1) * per_page).limit(per_page))
-    return {
-        "items": [row(r) for r in got.all()],
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-    }
-
-
-def _id(value: uuid.UUID | None) -> str | None:
-    return str(value) if value else None
-
-
-@router.get("/repos/{repo_id}/commits")
-async def commits(
-    repo_id: int,
-    db: Db,
-    p: TaskRead_,
-    branch: Annotated[str | None, Query(max_length=255)] = None,
-    page: PageNo = 1,
-    per_page: PerPage = 30,
-) -> dict[str, Any]:
-    await _repo(db, p, repo_id)
-    q = select(GithubCommit).where(
-        GithubCommit.workspace_id == p.workspace_id, GithubCommit.repo_id == repo_id
-    )
-    if branch:
-        q = q.where(GithubCommit.branch == branch)
-    q = q.order_by(GithubCommit.committed_at.desc().nulls_last(), GithubCommit.sha)
-
-    def row(r: Any) -> dict[str, Any]:
-        c: GithubCommit = r[0]
-        return {
-            "sha": c.sha,
-            "title": c.title,
-            "message": c.message,
-            "author_login": c.author_login,
-            "author_name": c.author_name,
-            "committed_at": c.committed_at,
-            "url": c.url,
-            "branch": c.branch,
-            "task_id": _id(c.task_id),
-        }
-
-    return await _list(db, q, page, per_page, row)
-
-
-@router.get("/repos/{repo_id}/branches")
-async def branches(
-    repo_id: int,
-    db: Db,
-    p: TaskRead_,
-    deleted: bool = False,
-    page: PageNo = 1,
-    per_page: PerPage = 30,
-) -> dict[str, Any]:
-    await _repo(db, p, repo_id)
-    q = select(GithubBranch).where(
-        GithubBranch.workspace_id == p.workspace_id, GithubBranch.repo_id == repo_id
-    )
-    if not deleted:
-        q = q.where(GithubBranch.deleted.is_(False))
-    q = q.order_by(GithubBranch.pushed_at.desc().nulls_last(), GithubBranch.name)
-
-    def row(r: Any) -> dict[str, Any]:
-        b: GithubBranch = r[0]
-        return {
-            "name": b.name,
-            "head_sha": b.head_sha,
-            "protected": b.protected,
-            "pushed_at": b.pushed_at,
-            "deleted": b.deleted,
-            "task_id": _id(b.task_id),
-        }
-
-    return await _list(db, q, page, per_page, row)
-
-
-@router.get("/repos/{repo_id}/pulls")
-async def pulls(
-    repo_id: int,
-    db: Db,
-    p: TaskRead_,
-    state: Literal["open", "closed", "merged", "all"] = "all",
-    page: PageNo = 1,
-    per_page: PerPage = 30,
-) -> dict[str, Any]:
-    await _repo(db, p, repo_id)
-    q = select(GithubPull).where(
-        GithubPull.workspace_id == p.workspace_id, GithubPull.repo_id == repo_id
-    )
-    if state != "all":
-        q = q.where(GithubPull.state == state)
-    q = q.order_by(GithubPull.changed_at.desc(), GithubPull.number.desc())
-
-    def row(r: Any) -> dict[str, Any]:
-        x: GithubPull = r[0]
-        return {
-            "number": x.number,
-            "title": x.title,
-            "state": x.state,
-            "draft": x.draft,
-            "author": x.author,
-            "head": x.head,
-            "base": x.base,
-            "url": x.url,
-            "opened_at": x.opened_at,
-            "updated_at": x.changed_at,
-            "merged_at": x.merged_at,
-            "closed_at": x.closed_at,
-            "task_id": _id(x.task_id),
-        }
-
-    return await _list(db, q, page, per_page, row)
-
-
-@router.get("/repos/{repo_id}/issues")
-async def repo_issues(
-    repo_id: int,
-    db: Db,
-    p: TaskRead_,
-    state: Literal["open", "closed", "all"] = "all",
-    page: PageNo = 1,
-    per_page: PerPage = 30,
-) -> dict[str, Any]:
-    await _repo(db, p, repo_id)
-    q = (
-        select(GithubIssueRow, GithubLink.task_id)
-        .outerjoin(
-            GithubLink,
-            (GithubLink.workspace_id == GithubIssueRow.workspace_id)
-            & (GithubLink.repo_id == GithubIssueRow.repo_id)
-            & (GithubLink.issue_number == GithubIssueRow.number),
-        )
-        .where(GithubIssueRow.workspace_id == p.workspace_id, GithubIssueRow.repo_id == repo_id)
-    )
-    if state != "all":
-        q = q.where(GithubIssueRow.state == state)
-    q = q.order_by(GithubIssueRow.changed_at.desc(), GithubIssueRow.number.desc())
-
-    def row(r: Any) -> dict[str, Any]:
-        i: GithubIssueRow = r[0]
-        return {
-            "number": i.number,
-            "title": i.title,
-            "state": i.state,
-            "author": i.author,
-            "assignees": i.assignees,
-            "labels": i.labels,
-            "url": i.url,
-            "opened_at": i.opened_at,
-            "updated_at": i.changed_at,
-            "closed_at": i.closed_at,
-            "task_id": _id(r[1]),
-        }
-
-    return await _list(db, q, page, per_page, row)
 
 
 __all__ = ["router"]

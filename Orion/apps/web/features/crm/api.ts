@@ -101,8 +101,6 @@ export interface ApiTask {
     board: "none" | "wanted" | "added" | "refused";
     error: string | null;
   } | null;
-  /** Commits and pull requests that name this task. */
-  github_activity?: { kind: "commit" | "pull"; repo: string; ref: string; title: string; url: string; state: string | null; at: string | null }[];
   /** What the signed-in person may do with it. */
   can_edit: boolean;
   can_move: boolean;

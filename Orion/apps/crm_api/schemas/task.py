@@ -63,18 +63,6 @@ class GithubIssue(BaseModel):
     error: str | None
 
 
-class GithubActivity(BaseModel):
-    """A commit or pull request that names this task."""
-
-    kind: Literal["commit", "pull"]
-    repo: str
-    ref: str  # short sha, or "#12"
-    title: str
-    url: str
-    state: str | None
-    at: datetime | None
-
-
 class TaskRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -105,7 +93,6 @@ class TaskRead(BaseModel):
     can_move: bool = False
     can_approve: bool = False
     github: GithubIssue | None = None
-    github_activity: list[GithubActivity] = []
 
 
 class TaskEventRead(BaseModel):
@@ -122,12 +109,4 @@ class PersonRef(BaseModel):
     name: str
 
 
-__all__ = [
-    "GithubActivity",
-    "GithubIssue",
-    "PersonRef",
-    "TaskCreate",
-    "TaskEventRead",
-    "TaskRead",
-    "TaskUpdate",
-]
+__all__ = ["GithubIssue", "PersonRef", "TaskCreate", "TaskEventRead", "TaskRead", "TaskUpdate"]
