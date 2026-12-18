@@ -309,7 +309,9 @@ async def update_issue(
 # ── reading, for Nova ─────────────────────────────────────────────────────
 # Read-only, and everything is cut to a size a model can use.
 MAX_FILE = 20_000
-_SECRET = re.compile(r"(^|/)(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks))$", re.I)
+_SECRET = re.compile(
+    r"(^|/)(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks))$", re.I
+)
 
 
 def web_url() -> str:
@@ -345,7 +347,9 @@ async def activity(installation_id: int, repo: str, since: datetime) -> dict[str
     return {
         "commits": [
             {
-                "message": c["commit"]["message"].splitlines()[0][:200] if c["commit"]["message"] else "",
+                "message": c["commit"]["message"].splitlines()[0][:200]
+                if c["commit"]["message"]
+                else "",
                 "by": _who(c.get("author")) or (c["commit"].get("author") or {}).get("name"),
                 "at": (c["commit"].get("author") or {}).get("date"),
                 "url": c["html_url"],
@@ -435,9 +439,7 @@ async def board_items(
 ) -> list[dict[str, Any]]:
     base = f"{_boards_path(account, account_type)}/{board}"
     what = "read the project board"
-    fields = await _act(
-        installation_id, "GET", f"{base}/fields", what, params={"per_page": 100}
-    )
+    fields = await _act(installation_id, "GET", f"{base}/fields", what, params={"per_page": 100})
     wanted = [f for f in fields if f.get("name") in ("Title", "Status")]
     rows = await _act(
         installation_id, "GET", f"{base}/items", what,
@@ -459,33 +461,184 @@ async def board_items(
                 "state": content.get("state"),
                 "url": url or None,
                 # None only for a draft, which belongs to no repository
-                "repository": found[1] if found else (None if r.get("content_type") == "DraftIssue" else "?"),
+                "repository": found[1]
+                if found
+                else (None if r.get("content_type") == "DraftIssue" else "?"),
             }
         )
     return out
 
 
+# ── tracking: commits, branches, pull requests, issues ────────────────────
+# Rows in the shape ORION stores (see apps/crm_api/services/github_track.py).
+# Lists are paged and capped, so a huge repository costs a bounded number of calls.
+MAX_ROWS = 300
+
+
+def _at(value: Any) -> datetime | None:
+    if not value:
+        return None
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00")).astimezone(UTC)
+
+
+def _first_line(message: str | None) -> str:
+    return (message or "").strip().splitlines()[0][:300] if (message or "").strip() else ""
+
+
+async def _act_pages(
+    installation_id: int, path: str, what: str, params: dict[str, Any], cap: int
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    per = min(100, cap)
+    for page in range(1, cap // per + 2):
+        rows = await _act(
+            installation_id, "GET", path, what, params={**params, "per_page": per, "page": page}
+        )
+        if not isinstance(rows, list):
+            break
+        out += rows
+        if len(rows) < per or len(out) >= cap:
+            break
+    return out[:cap]
+
+
+def commit_row(c: dict[str, Any], branch: str | None = None) -> dict[str, Any]:
+    """From the REST API (`/commits`) or a push event's `commits[]`."""
+    inner = c.get("commit") or {}
+    message = str((inner or c).get("message") or "")
+    author = (inner.get("author") if inner else c.get("author")) or {}
+    login = _who(c.get("author")) if inner else (c.get("author") or {}).get("username")
+    return {
+        "sha": str(c.get("sha") or c.get("id")),
+        "author_login": (login or None) and str(login)[:100],
+        "author_name": (str(author.get("name") or "")[:200]) or None,
+        "title": _first_line(message),
+        "message": message[:10_000],
+        "committed_at": _at(author.get("date") or c.get("timestamp")),
+        "url": str(c.get("html_url") or c.get("url") or "")[:400],
+        "branch": branch,
+    }
+
+
+def pull_row(p: dict[str, Any]) -> dict[str, Any]:
+    state = "merged" if p.get("merged_at") or p.get("merged") else str(p["state"])
+    return {
+        "number": int(p["number"]),
+        "title": str(p.get("title") or "")[:300],
+        "state": state,
+        "draft": bool(p.get("draft")),
+        "author": _who(p.get("user")),
+        "head": str((p.get("head") or {}).get("ref") or "")[:255] or None,
+        "base": str((p.get("base") or {}).get("ref") or "")[:255] or None,
+        "url": str(p.get("html_url") or "")[:400],
+        "opened_at": _at(p.get("created_at")),
+        "changed_at": _at(p.get("updated_at")) or datetime.now(UTC),
+        "merged_at": _at(p.get("merged_at")),
+        "closed_at": _at(p.get("closed_at")),
+        "body": str(p.get("body") or "")[:4000],  # read for task links, not stored
+    }
+
+
+def issue_row(i: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "number": int(i["number"]),
+        "title": str(i.get("title") or "")[:300],
+        "state": str(i.get("state") or "open"),
+        "author": _who(i.get("user")),
+        "assignees": [a["login"] for a in i.get("assignees") or [] if a and a.get("login")],
+        "labels": [
+            x["name"] for x in i.get("labels") or [] if isinstance(x, dict) and x.get("name")
+        ],
+        "url": str(i.get("html_url") or "")[:400],
+        "opened_at": _at(i.get("created_at")),
+        "changed_at": _at(i.get("updated_at")) or datetime.now(UTC),
+        "closed_at": _at(i.get("closed_at")),
+    }
+
+
+async def default_branch(installation_id: int, repo: str) -> str:
+    got = await _act(installation_id, "GET", f"/repos/{repo}", "read the repository")
+    return str(got.get("default_branch") or "main")
+
+
+async def recent_commits(
+    installation_id: int, repo: str, branch: str, since: datetime, cap: int = MAX_ROWS
+) -> list[dict[str, Any]]:
+    iso = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = await _act_pages(
+        installation_id, f"/repos/{repo}/commits", "read the commits",
+        {"sha": branch, "since": iso}, cap,
+    )  # fmt: skip
+    return [commit_row(c, branch) for c in rows]
+
+
+async def all_branches(
+    installation_id: int, repo: str, cap: int = MAX_ROWS
+) -> tuple[list[dict[str, Any]], bool]:
+    """The branches, and whether that's all of them (not cut at `cap`)."""
+    rows = await _act_pages(
+        installation_id, f"/repos/{repo}/branches", "read the branches", {}, cap
+    )
+    return [
+        {
+            "name": str(b["name"])[:255],
+            "head_sha": str((b.get("commit") or {}).get("sha") or "")[:40] or None,
+            "protected": bool(b.get("protected")),
+        }
+        for b in rows
+    ], len(rows) < cap
+
+
+async def recent_pulls(installation_id: int, repo: str, cap: int = 200) -> list[dict[str, Any]]:
+    rows = await _act_pages(
+        installation_id, f"/repos/{repo}/pulls", "read the pull requests",
+        {"state": "all", "sort": "updated", "direction": "desc"}, cap,
+    )  # fmt: skip
+    return [pull_row(p) for p in rows]
+
+
+async def recent_issues(
+    installation_id: int, repo: str, since: datetime | None = None, cap: int = MAX_ROWS
+) -> list[dict[str, Any]]:
+    params: dict[str, Any] = {"state": "all", "sort": "updated", "direction": "desc"}
+    if since is not None:
+        params["since"] = since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rows = await _act_pages(
+        installation_id, f"/repos/{repo}/issues", "read the issues", params, cap
+    )
+    return [issue_row(i) for i in rows if "pull_request" not in i]
+
+
 __all__ = [
+    "MAX_ROWS",
     "GithubError",
     "NotConfiguredError",
     "activity",
     "add_to_board",
+    "all_branches",
     "authorize_url",
     "board_items",
     "board_page",
     "boards",
     "client",
+    "commit_row",
     "configured",
     "create_issue",
+    "default_branch",
     "exchange_code",
     "find_issue",
     "get_issue",
     "install_url",
     "issue",
+    "issue_row",
     "issues",
     "my_installations",
     "my_repositories",
+    "pull_row",
     "read_path",
+    "recent_commits",
+    "recent_issues",
+    "recent_pulls",
     "search_code",
     "update_issue",
     "web_url",

@@ -22,18 +22,30 @@ settings instead.
 | Webhook URL | `https://orion.aakaario.com/orion/crm/api/v1/github/webhook` |
 | Webhook secret | A long random string. Keep it for step 3 |
 
-**Repository permissions:** Issues → *Read and write*. Contents → *Read-only*
-and Pull requests → *Read-only*, so Nova can answer questions about code and
-releases. (Metadata → *Read-only* is added by GitHub.)
+ORION runs at the root of `orion.aakaario.com`: the web app answers there
+(hence the callback URL), and the CRM API is under `/orion/crm/`, which the
+server's Caddy strips before passing it on (`deploy/ec2/Caddyfile`), hence the
+webhook URL.
 
-If the app already exists, add those two and save. GitHub then asks each account
+**Repository permissions:**
+
+| Permission | Access | Why |
+|---|---|---|
+| Issues | Read and write | bug reports become issues; the Issues tab |
+| Pull requests | Read-only | the Pull requests tab; Nova |
+| Contents | Read-only | commits and branches; Nova reads code |
+| Metadata | Read-only | added by GitHub |
+
+If the app already exists, add what's missing and save. GitHub then asks each account
 that installed it to accept the new permissions; until they do, Nova says it
 isn't allowed to read that repository.
 
 **Organization permissions:** Projects → *Read and write*. Needed only to put
 issues on a project board.
 
-**Subscribe to events:** Issues.
+**Subscribe to events:** Issues, Pull request, Push, Create, Delete.
+(Installation events are always sent.) Without them the GitHub page still fills
+in, from the catch-up every 15 minutes, just not straight away.
 
 **Where can this app be installed?** *Any account* if your customers will use
 it, *Only on this account* for yourself.
@@ -81,6 +93,23 @@ Restart ORION. **Connectors → GitHub** then offers *Connect GitHub*.
 whatever their GitHub access, and sends what Nova reads to Google's AI. It is off
 until an Admin ticks it. Nova never writes to GitHub, and refuses files that
 usually hold secrets (`.env`, `.pem`, `.key` and similar).
+
+## The GitHub page
+
+**GitHub** in the sidebar lists, for each repository ticked for **Report bugs**
+or **Nova can read**, its commits, branches, pull requests and issues, for
+everyone who can see tasks. ORION fills it in when the repositories are saved,
+from webhooks as things happen, and every 15 minutes (the `github.track` job in
+the Celery beat) to catch anything a webhook missed: the default branch's
+commits of the last 30 days, all branches, and the most recently updated pull
+requests and issues (a few hundred of each at most).
+
+A commit, branch or pull request is linked to a task when its message, name,
+title or description contains the task's id, or the number of the issue ORION
+made for that task (`#12`, or a branch named like `12-fix-total`). Linked ones
+show on the task.
+
+GitHub users aren't matched to ORION people yet; the page shows GitHub logins.
 
 ## Good to know
 

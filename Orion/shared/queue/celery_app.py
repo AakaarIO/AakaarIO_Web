@@ -92,6 +92,7 @@ def create_celery_app() -> Celery:
             "automations": {"task": "automations.work", "schedule": 30},
             "github-send": {"task": "github.send", "schedule": 60},
             "github-check": {"task": "github.check", "schedule": 60 * 60},
+            "github-track": {"task": "github.track", "schedule": 15 * 60},
             "vault-purge": {"task": "vault.purge", "schedule": 24 * 60 * 60},
             "notify-deliver": {"task": "notify.deliver", "schedule": 20},
             "notify-reminders": {"task": "notify.reminders", "schedule": 60},

@@ -6,7 +6,14 @@ from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
-from apps.crm_api.models.github import GithubConnection, GithubLink
+from apps.crm_api.models.github import (
+    GithubBranch,
+    GithubCommit,
+    GithubConnection,
+    GithubIssueRow,
+    GithubLink,
+    GithubPull,
+)
 from apps.crm_api.models.habit import Habit, HabitCheck
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.meeting_attendance import MeetingAttendance, MeetingAttendanceLog
@@ -34,8 +41,12 @@ __all__ = [
     "Contact",
     "Deal",
     "DealStatus",
+    "GithubBranch",
+    "GithubCommit",
     "GithubConnection",
+    "GithubIssueRow",
     "GithubLink",
+    "GithubPull",
     "Habit",
     "HabitCheck",
     "Lead",

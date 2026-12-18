@@ -9,11 +9,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.crm_api.models.github import GithubLink
+from apps.crm_api.models.github import GithubCommit, GithubLink, GithubPull
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.schemas.common import PageResponse
 from apps.crm_api.schemas.task import (
+    GithubActivity,
     GithubIssue,
     PersonRef,
     Stage,
@@ -65,6 +66,7 @@ async def to_read(db: AsyncSession, reach: Reach, tasks: list[Task]) -> list[Tas
         )
         for k in found.scalars()
     }
+    activity = await _github_activity(db, [t.id for t in tasks])
     return [
         TaskRead.model_validate(t).model_copy(
             update={
@@ -74,10 +76,54 @@ async def to_read(db: AsyncSession, reach: Reach, tasks: list[Task]) -> list[Tas
                 "can_move": reach.may_move(t),
                 "can_approve": reach.may_approve(t),
                 "github": issues.get(t.id),
+                "github_activity": activity.get(t.id, []),
             }
         )
         for t in tasks
     ]
+
+
+async def _github_activity(
+    db: AsyncSession, ids: list[uuid.UUID], each: int = 10
+) -> dict[uuid.UUID, list[GithubActivity]]:
+    """Commits and pull requests that name these tasks, newest first."""
+    out: dict[uuid.UUID, list[GithubActivity]] = {}
+    if not ids:
+        return out
+    pulls = await db.execute(
+        select(GithubPull).where(GithubPull.task_id.in_(ids)).order_by(GithubPull.changed_at.desc())
+    )
+    for x in pulls.scalars():
+        out.setdefault(x.task_id, []).append(  # type: ignore[arg-type]
+            GithubActivity(
+                kind="pull",
+                repo=x.repo,
+                ref=f"#{x.number}",
+                title=x.title,
+                url=x.url,
+                state=x.state,
+                at=x.changed_at,
+            )
+        )
+    commits = await db.execute(
+        select(GithubCommit)
+        .where(GithubCommit.task_id.in_(ids))
+        .order_by(GithubCommit.committed_at.desc().nulls_last())
+        .limit(each * len(ids))
+    )
+    for c in commits.scalars():
+        out.setdefault(c.task_id, []).append(  # type: ignore[arg-type]
+            GithubActivity(
+                kind="commit",
+                repo=c.repo,
+                ref=c.sha[:7],
+                title=c.title,
+                url=c.url,
+                state=None,
+                at=c.committed_at,
+            )
+        )
+    return {k: v[:each] for k, v in out.items()}
 
 
 def _send(service: TaskService, background: BackgroundTasks) -> None:

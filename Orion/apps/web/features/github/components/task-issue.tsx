@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Github, RefreshCw } from "lucide-react";
+import { ExternalLink, GitCommitHorizontal, Github, GitPullRequest, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import type { ApiTask } from "@/features/crm/api";
@@ -11,8 +11,32 @@ import { useGithubMutations, useTargets } from "../api";
 
 const failed = (error: unknown) => toast.error(friendlyError(error));
 
-/** A task's GitHub issue: where it is, whether it's up to date, or a way to make one. */
+/** A task's GitHub issue, and the commits and pull requests that name it. */
 export function TaskIssue({ task }: { task: ApiTask }) {
+  const activity = task.github_activity ?? [];
+  return (
+    <>
+      <IssuePart task={task} />
+      {activity.length ? (
+        <section>
+          <h3 className="text-xs font-semibold text-foreground">Commits and pull requests</h3>
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {activity.map((a) => (
+              <li key={`${a.kind}-${a.repo}-${a.ref}`} className="flex min-w-0 items-center gap-2">
+                {a.kind === "pull" ? <GitPullRequest className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Pull request" /> : <GitCommitHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Commit" />}
+                <a href={a.url} target="_blank" rel="noreferrer" className="min-w-0 truncate text-foreground hover:text-primary">{a.title || a.ref}</a>
+                <span className="shrink-0 text-muted-foreground">{a.repo} {a.ref}{a.state ? ` · ${a.state}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+/** Where the task's issue is, whether it's up to date, or a way to make one. */
+function IssuePart({ task }: { task: ApiTask }) {
   const targets = useTargets().data ?? [];
   const { send, refresh } = useGithubMutations();
   const [repo, setRepo] = useState<number | null>(null);
