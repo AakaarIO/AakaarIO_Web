@@ -410,6 +410,43 @@ Not you? Contact your workspace admin right away so they can lock the account.
     return Email(subject, text, html)
 
 
+def password_changed(
+    *, name: str, email: str, at: datetime, ip: str, device: str, url: str
+) -> Email:
+    """Sent after a password is changed or set, so a stranger can't do it quietly."""
+    subject = "Your ORION password was changed"
+    html = _layout(
+        preheader="Your ORION password was just changed.",
+        eyebrow="Account change",
+        title="Your password was changed",
+        body=(
+            _p(
+                f"Hi {escape(name)}, the password on your ORION account was just changed. "
+                "Every other device was signed out."
+            )
+            + _facts([("When", _when(at)), ("Device", device), ("Network", ip)])
+            + _p(
+                f"<strong style='color:{TEXT}'>Not you?</strong> Contact your workspace admin "
+                "right away so they can lock the account.",
+                small=True,
+            )
+            + _button("Open ORION", url)
+        ),
+        footer=f"Sent to {escape(email)}.",
+    )
+    text = f"""Hi {name},
+
+The password on your ORION account was just changed. Every other device was signed out.
+
+When: {_when(at)}
+Device: {device}
+Network: {ip}
+
+Not you? Contact your workspace admin right away so they can lock the account.
+"""
+    return Email(subject, text, html)
+
+
 def welcome(*, name: str, workspace: str, role: str, url: str, email: str, password: str) -> Email:
     subject = f"Welcome to {workspace} on ORION"
     html = _layout(
