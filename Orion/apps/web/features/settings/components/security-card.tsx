@@ -11,6 +11,8 @@ import { crmApi, ApiError } from "@/shared/lib/api-client";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { useMe } from "@/features/access/api";
 import { useAuthStore } from "@/store/auth-store";
+import { PasswordMeter } from "@/features/auth/components/password-meter";
+import { passwordProblem } from "@/features/auth/lib/password-rules";
 
 function messageOf(caught: unknown): string {
   if (caught instanceof ApiError && caught.status !== 0) {
@@ -37,22 +39,28 @@ export function SecurityCard() {
   async function savePassword(event: FormEvent) {
     event.preventDefault();
     setError(null);
-    if (next.length < 10) return setError("Use at least 10 characters.");
+    const problem = passwordProblem(next, { email: me?.email, name: me?.full_name });
+    if (problem) return setError(problem);
     if (next !== again) return setError("The two new passwords don't match.");
     setBusy(true);
     try {
-      if (hasPassword) {
-        const tokens = await crmApi<{ access_token: string; refresh_token: string }>("/api/v1/auth/change-password", {
+      const appBase = window.location.origin + (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
+      // Both end every other session; this one carries on with fresh tokens.
+      const tokens = await crmApi<{ access_token: string; refresh_token: string }>(
+        hasPassword ? "/api/v1/auth/change-password" : "/api/v1/auth/password/set",
+        {
           method: "POST",
-          body: { current_password: current, new_password: next },
-        });
-        // Every other session ends; this one carries on with fresh tokens.
-        useAuthStore.setState({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
-        toast.success("Password changed. You've been signed out everywhere else.");
-      } else {
-        await crmApi<void>("/api/v1/auth/password/set", { method: "POST", body: { new_password: next } });
-        toast.success("Password set. You can now sign in to ORION with your email and password.");
-      }
+          body: hasPassword
+            ? { current_password: current, new_password: next, app_base: appBase }
+            : { new_password: next, app_base: appBase },
+        },
+      );
+      useAuthStore.setState({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
+      toast.success(
+        hasPassword
+          ? "Password changed. You've been signed out everywhere else."
+          : "Password set. You can now sign in to ORION with your email and password.",
+      );
       setCurrent("");
       setNext("");
       setAgain("");
@@ -99,6 +107,7 @@ export function SecurityCard() {
               <label className="space-y-2">
                 <span className="text-xs font-medium text-muted-foreground">New password (10+ characters)</span>
                 <Input id="security-new" type="password" autoComplete="new-password" minLength={10} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} required />
+                <PasswordMeter password={next} email={me?.email} name={me?.full_name} />
               </label>
               <label className="space-y-2">
                 <span className="text-xs font-medium text-muted-foreground">Repeat new password</span>

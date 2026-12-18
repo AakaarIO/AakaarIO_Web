@@ -152,6 +152,17 @@ async def send_email_changed(*, old: str, new: str, name: str, base: str) -> Non
     )
 
 
+async def send_password_changed(
+    *, to: str, name: str, ip: str, user_agent: str | None, base: str
+) -> None:
+    await _deliver(
+        to,
+        templates.password_changed(
+            name=name, email=to, at=datetime.now(UTC), ip=ip, device=device_of(user_agent), url=base
+        ),
+    )
+
+
 async def send_joined(*, to: str, name: str, workspace: str, role: str, base: str) -> None:
     await _deliver(to, templates.joined(name=name, workspace=workspace, role=role, url=base))
 

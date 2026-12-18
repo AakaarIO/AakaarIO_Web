@@ -144,7 +144,10 @@ async def test_set_a_first_password_once(
     ok = await crm_client.post(
         f"{AUTH}/password/set", json={"new_password": "a-brand-new-pass"}, headers=h
     )
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    # Setting a password ends every other session; this one gets new tokens.
+    assert (await crm_client.get(f"{AUTH}/me", headers=h)).status_code == 401
+    h = {**h, "Authorization": f"Bearer {ok.json()['access_token']}"}
     assert (await crm_client.get(f"{AUTH}/me", headers=h)).json()["has_password"] is True
     again = await crm_client.post(
         f"{AUTH}/password/set", json={"new_password": "another-new-pass"}, headers=h

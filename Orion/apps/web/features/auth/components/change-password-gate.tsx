@@ -4,9 +4,12 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 
-import { crmApi } from "@/shared/lib/api-client";
+import { ApiError, crmApi } from "@/shared/lib/api-client";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { useAuthStore } from "@/store/auth-store";
+import { useMe } from "@/features/access/api";
+import { PasswordMeter } from "@/features/auth/components/password-meter";
+import { passwordProblem } from "@/features/auth/lib/password-rules";
 
 /**
  * Shown instead of the workspace while someone still uses the starting
@@ -20,6 +23,7 @@ const field =
 export function ChangePasswordGate() {
   const client = useQueryClient();
   const signOut = useAuthStore((s) => s.signOut);
+  const me = useMe().data;
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -29,18 +33,24 @@ export function ChangePasswordGate() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (next.length < 10) return setError("Use at least 10 characters.");
+    const problem = passwordProblem(next, { email: me?.email, name: me?.full_name });
+    if (problem) return setError(problem);
     if (next !== again) return setError("The two new passwords don't match.");
     setBusy(true);
     try {
       const tokens = await crmApi<{ access_token: string; refresh_token: string }>("/api/v1/auth/change-password", {
         method: "POST",
-        body: { current_password: current, new_password: next },
+        body: {
+          current_password: current,
+          new_password: next,
+          app_base: window.location.origin + (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, ""),
+        },
       });
       useAuthStore.setState({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
       await client.invalidateQueries();
     } catch (err) {
-      setError(friendlyError(err));
+      const body = err instanceof ApiError ? (err.detail as { detail?: unknown } | undefined) : undefined;
+      setError(typeof body?.detail === "string" ? body.detail : friendlyError(err));
     } finally {
       setBusy(false);
     }
@@ -62,8 +72,9 @@ export function ChangePasswordGate() {
         </label>
         <label className="block text-xs text-muted-foreground">
           New password (10+ characters)
-          <input type="password" autoComplete="new-password" required minLength={10} value={next} onChange={(e) => setNext(e.target.value)} className={field} />
+          <input type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={next} onChange={(e) => setNext(e.target.value)} className={field} />
         </label>
+        <PasswordMeter password={next} email={me?.email} name={me?.full_name} />
         <label className="block text-xs text-muted-foreground">
           New password again
           <input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} className={field} />

@@ -24,7 +24,8 @@ from apps.crm_api.services.work import today
 from shared.audit.service import AuditService
 from shared.auth_rbac import aakaario_sso, invites, levels, login_codes
 from shared.auth_rbac.dependencies import CurrentPrincipal
-from shared.auth_rbac.password import hash_password, verify_password
+from shared.auth_rbac.password import BCRYPT_MAX_BYTES, hash_password, verify_password
+from shared.auth_rbac.password_policy import PasswordPolicyError, check_new_password
 from shared.auth_rbac.plans import PlanLimitError, is_expired
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.schemas import (
@@ -124,9 +125,7 @@ async def login(
     settings = get_settings()
     if settings.email_code_required:
         # Password alone is not enough: /login/start + /login/verify instead.
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Sign in with the code ORION emails you"
-        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Sign in with the code ORION emails you")
     limiter = shared_limiter()
     # Per-IP throttle plus a per-account failure lockout, both in Redis so
     # they hold across every replica (a per-process limit multiplies by N).
@@ -203,9 +202,11 @@ async def login_start(
         wait = exc.retry_after
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            f"A code was just sent. You can ask for another in {wait} seconds."
-            if wait <= 120
-            else "Too many codes asked for. Try again in a few minutes.",
+            (
+                f"A code was just sent. You can ask for another in {wait} seconds."
+                if wait <= 120
+                else "Too many codes asked for. Try again in a few minutes."
+            ),
             headers={"Retry-After": str(wait)},
         ) from exc
     except login_codes.EmailUnavailableError as exc:
@@ -244,9 +245,13 @@ async def _glance(session: AsyncSession, user: User) -> templates.Glance | None:
         overdue = await session.scalar(
             select(func.count()).select_from(Task).where(*mine, Task.due_date < day)
         )
-        leads = select(func.count()).select_from(Lead).where(
-            Lead.workspace_id == user.workspace_id,
-            Lead.created_at >= datetime.now(UTC) - timedelta(days=7),
+        leads = (
+            select(func.count())
+            .select_from(Lead)
+            .where(
+                Lead.workspace_id == user.workspace_id,
+                Lead.created_at >= datetime.now(UTC) - timedelta(days=7),
+            )
         )
         if user.level < levels.ADMIN:
             leads = leads.where(Lead.owner_id == user.id)
@@ -411,7 +416,35 @@ async def logout_all(
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=200)
-    new_password: str = Field(min_length=10, max_length=200)
+    # Characters, a cheap bound; the policy checks the real 72-byte limit.
+    new_password: str = Field(min_length=1, max_length=BCRYPT_MAX_BYTES)
+    app_base: str | None = Field(default=None, max_length=300)
+
+
+_WRONG_MAX, _WRONG_WINDOW = 5, 900
+
+
+def _policy(password: str, user: User) -> None:
+    try:
+        check_new_password(password, email=user.email or "", name=user.full_name or "")
+    except PasswordPolicyError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+
+def _changed(
+    user: User, request: Request, background: BackgroundTasks, app_base: str | None
+) -> None:
+    """End every other session and tell the owner by email."""
+    user.must_change_password = False
+    user.token_version = (user.token_version or 0) + 1
+    background.add_task(
+        account_mail.send_password_changed,
+        to=user.email,
+        name=user.full_name or user.email,
+        ip=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        base=account_mail.app_base(app_base),
+    )
 
 
 @router.post(
@@ -423,20 +456,32 @@ async def change_password(
     payload: ChangePasswordRequest,
     principal: CurrentPrincipal,
     request: Request,
+    background: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> TokenPairResponse:
     if not await shared_limiter().hit(f"pw-change:{principal.user_id}", limit=10):
         raise _TOO_MANY
+    user = await session.get(User, principal.user_id)
+    if user is None or user.workspace_id != principal.workspace_id:
+        raise _INVALID_CREDENTIALS
+    if user.hashed_password == aakaario_sso.SSO_ONLY_PASSWORD:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "You don't have a password yet. Set one instead."
+        )
+    # Wrong guesses lock the form for 15 minutes after 5, like sign-in does.
+    wrong_key = f"pw-change-wrong:{principal.user_id}"
+    if await shared_limiter().count(wrong_key, window_seconds=_WRONG_WINDOW) >= _WRONG_MAX:
+        raise _TOO_MANY
+    if not verify_password(payload.current_password, user.hashed_password):
+        await shared_limiter().hit(wrong_key, limit=10**9, window_seconds=_WRONG_WINDOW)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password isn't right")
     if payload.new_password == payload.current_password:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a password different from the current one"
         )
-    user = await session.get(User, principal.user_id)
-    if user is None or not verify_password(payload.current_password, user.hashed_password):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password isn't right")
+    _policy(payload.new_password, user)
     user.hashed_password = hash_password(payload.new_password)
-    user.must_change_password = False
-    user.token_version = (user.token_version or 0) + 1  # other sessions end now
+    _changed(user, request, background, payload.app_base)  # other sessions end now
     await session.flush()
     await AuditService(session, principal.workspace_id).record(
         action="user.password_changed",
@@ -515,7 +560,8 @@ async def me(
         user_id=principal.user_id,
         workspace_id=principal.workspace_id,
         email=principal.email,
-        full_name=(user.full_name if user and user.workspace_id == principal.workspace_id else "") or "",
+        full_name=(user.full_name if user and user.workspace_id == principal.workspace_id else "")
+        or "",
         permissions=sorted(principal.permissions),
         level=principal.level,
         level_name=levels.LEVEL_NAMES[principal.level],
@@ -615,9 +661,11 @@ async def email_change_start(
     except login_codes.TooSoonError as exc:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
-            f"A code was just sent. You can ask for another in {exc.retry_after} seconds."
-            if exc.retry_after <= 120
-            else "Too many codes asked for. Try again in a few minutes.",
+            (
+                f"A code was just sent. You can ask for another in {exc.retry_after} seconds."
+                if exc.retry_after <= 120
+                else "Too many codes asked for. Try again in a few minutes."
+            ),
             headers={"Retry-After": str(exc.retry_after)},
         ) from exc
     except login_codes.EmailUnavailableError as exc:
@@ -693,20 +741,22 @@ async def email_change_verify(
 
 
 class SetPasswordRequest(BaseModel):
-    new_password: str = Field(min_length=10, max_length=72)
+    new_password: str = Field(min_length=1, max_length=BCRYPT_MAX_BYTES)
+    app_base: str | None = Field(default=None, max_length=300)
 
 
 @router.post(
     "/password/set",
-    status_code=status.HTTP_204_NO_CONTENT,
-    response_model=None,
-    summary="Give an AakaarIO-only account a password for signing in to ORION directly",
+    response_model=TokenPairResponse,
+    summary="Give an AakaarIO-only account a password; signs out every other session",
 )
 async def set_password(
     payload: SetPasswordRequest,
     principal: CurrentPrincipal,
+    request: Request,
+    background: BackgroundTasks,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
-) -> None:
+) -> TokenPairResponse:
     if not await shared_limiter().hit(f"pw-change:{principal.user_id}", limit=10):
         raise _TOO_MANY
     user = await session.get(User, principal.user_id)
@@ -716,14 +766,21 @@ async def set_password(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "You already have a password. Change it instead."
         )
+    _policy(payload.new_password, user)
     user.hashed_password = hash_password(payload.new_password)
-    user.must_change_password = False
+    _changed(user, request, background, payload.app_base)
     await session.flush()
     await AuditService(session, principal.workspace_id).record(
         action="user.password_set",
         entity_type="user",
         entity_id=user.id,
         actor_id=user.id,
+    )
+    tokens = AuthService.issue_tokens(user)
+    return TokenPairResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        expires_in=get_settings().access_token_ttl_seconds,
     )
 
 
