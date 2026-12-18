@@ -63,3 +63,15 @@ def test_meet_link_is_read_from_entry_points() -> None:
     assert gc._meet(ev) == "https://meet.google.com/abc"
     assert gc._meet({"hangoutLink": "https://meet.google.com/xyz"}) == "https://meet.google.com/xyz"
     assert gc._meet({}) is None
+
+
+def test_event_body_names_its_time_zone() -> None:
+    start = datetime(2026, 7, 1, 14, 0, tzinfo=UTC)
+    body = gc._body(title="Sync", start=start, end=start + timedelta(hours=1), notes=None,
+                    location=None, invitees=[], with_meet=False, timezone="America/New_York")
+    ny = {"dateTime": "2026-07-01T10:00:00-04:00", "timeZone": "America/New_York"}
+    assert body["start"] == ny
+    assert body["end"]["timeZone"] == "America/New_York"
+    default = gc._body(title="Sync", start=start, end=start, notes=None, location=None,
+                       invitees=[], with_meet=False)
+    assert default["start"] == {"dateTime": "2026-07-01T19:30:00+05:30", "timeZone": "Asia/Kolkata"}

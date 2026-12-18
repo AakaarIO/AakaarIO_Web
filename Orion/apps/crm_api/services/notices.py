@@ -22,6 +22,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,8 +30,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.services import notify as nt
-from apps.crm_api.services.work import IST, today
+from apps.crm_api.services.work import today
 from shared.db.models.user import User
+from shared.db.models.workspace import Workspace
+from shared.timezones import abbreviation, zone
 
 PRIORITY = {"low": "Low", "medium": "Medium", "high": "High", "urgent": "Urgent"}
 REMIND_BEFORE = timedelta(minutes=15)
@@ -245,10 +248,12 @@ def snapshot(e: CalendarEvent) -> MeetingSnapshot:
     )
 
 
-def _span(start: datetime, end: datetime) -> str:
-    s, f = start.astimezone(IST), end.astimezone(IST)
+def _span(start: datetime, end: datetime, tz: ZoneInfo | None = None) -> str:
+    """The meeting's time in the reader's zone, e.g. "... to 11:00 AM EST"."""
+    tz = tz or zone()
+    s, f = start.astimezone(tz), end.astimezone(tz)
     tail = f"{f:%I:%M %p}" if s.date() == f.date() else f"{f:%d %b, %I:%M %p}"
-    return f"{s:%a, %d %b %Y, %I:%M %p} to {tail} IST"
+    return f"{s:%a, %d %b %Y, %I:%M %p} to {tail} {abbreviation(start, tz)}"
 
 
 async def _people(db: AsyncSession, ws: uuid.UUID, emails: set[str]) -> set[uuid.UUID]:
@@ -264,8 +269,57 @@ async def _people(db: AsyncSession, ws: uuid.UUID, emails: set[str]) -> set[uuid
     return set(rows.scalars())
 
 
-def _meeting_facts(s: MeetingSnapshot, organiser: str) -> list[tuple[str, str]]:
-    facts = [("Meeting", s.title), ("When", _span(s.start_at, s.end_at)), ("Organiser", organiser)]
+async def _by_zone(
+    db: AsyncSession, ws: uuid.UUID, users: set[uuid.UUID]
+) -> dict[ZoneInfo, set[uuid.UUID]]:
+    """Recipients grouped by the zone their times should be shown in."""
+    if not users:
+        return {}
+    fallback = await db.scalar(select(Workspace.timezone).where(Workspace.id == ws))
+    rows = await db.execute(
+        select(User.id, User.timezone).where(User.workspace_id == ws, User.id.in_(users))
+    )
+    groups: dict[ZoneInfo, set[uuid.UUID]] = {}
+    found: set[uuid.UUID] = set()
+    for uid, tz in rows.all():
+        groups.setdefault(zone(tz, fallback), set()).add(uid)
+        found.add(uid)
+    if users - found:
+        groups.setdefault(zone(fallback), set()).update(users - found)
+    return groups
+
+
+async def _notify_zoned(
+    db: AsyncSession,
+    ws: uuid.UUID,
+    users: set[uuid.UUID],
+    *,
+    facts: Any,
+    body: Any,
+    **kw: Any,
+) -> int:
+    """One notice per time zone, so everyone reads times in their own zone.
+    `facts` and `body` are callables taking the zone (or plain values)."""
+    sent = 0
+    for tz, group in (await _by_zone(db, ws, users)).items():
+        sent += await nt.notify(
+            db,
+            users=group,
+            facts=facts(tz) if callable(facts) else facts,
+            body=body(tz) if callable(body) else body,
+            **kw,
+        )
+    return sent
+
+
+def _meeting_facts(
+    s: MeetingSnapshot, organiser: str, tz: ZoneInfo | None = None
+) -> list[tuple[str, str]]:
+    facts = [
+        ("Meeting", s.title),
+        ("When", _span(s.start_at, s.end_at, tz)),
+        ("Organiser", organiser),
+    ]
     if s.location:
         facts.append(("Where", s.location))
     if s.meet_url:
@@ -295,24 +349,29 @@ async def meeting_changed(
     if after is None:
         if before is None or before.start_at < datetime.now(UTC):
             return
-        await nt.notify(
+        await _notify_zoned(
             db,
-            users=await _people(db, ws, set(before.invitees)),
+            ws,
+            await _people(db, ws, set(before.invitees)),
             event="meeting.cancelled",
             title=f"Cancelled: {before.title}",
             body=f"{by} cancelled this meeting.",
-            facts=_meeting_facts(before, by),
+            facts=lambda tz: _meeting_facts(before, by, tz),
             **common,
         )
         return
     if after.end_at < datetime.now(UTC):
         return
-    facts = _meeting_facts(after, by)
+
+    def facts(tz: ZoneInfo) -> list[tuple[str, str]]:
+        return _meeting_facts(after, by, tz)
+
     old = set(before.invitees) if before else set()
     added = await _people(db, ws, set(after.invitees) - old)
-    await nt.notify(
+    await _notify_zoned(
         db,
-        users=added,
+        ws,
+        added,
         event="meeting.invited",
         title=f"Invitation: {after.title}",
         body=f"{by} invited you to a meeting.",
@@ -322,13 +381,14 @@ async def meeting_changed(
     if before is None:
         return
     removed = await _people(db, ws, old - set(after.invitees))
-    await nt.notify(
+    await _notify_zoned(
         db,
-        users=removed,
+        ws,
+        removed,
         event="meeting.cancelled",
         title=f"Removed from: {before.title}",
         body=f"{by} took you off this meeting.",
-        facts=_meeting_facts(before, by),
+        facts=lambda tz: _meeting_facts(before, by, tz),
         **common,
     )
     moved = (before.start_at, before.end_at) != (after.start_at, after.end_at)
@@ -339,14 +399,16 @@ async def meeting_changed(
     )
     if moved or edited:
         stay = await _people(db, ws, set(after.invitees) & old)
-        body = (
-            f"{by} moved it. It was {_span(before.start_at, before.end_at)}."
-            if moved
-            else f"{by} changed the details."
-        )
-        await nt.notify(
+
+        def body(tz: ZoneInfo) -> str:
+            if moved:
+                return f"{by} moved it. It was {_span(before.start_at, before.end_at, tz)}."
+            return f"{by} changed the details."
+
+        await _notify_zoned(
             db,
-            users=stay,
+            ws,
+            stay,
             event="meeting.rescheduled" if moved else "meeting.updated",
             title=f"{'Rescheduled' if moved else 'Updated'}: {after.title}",
             body=body,
@@ -379,16 +441,18 @@ async def meeting_reminders(db: AsyncSession) -> int:
         if e.created_by:
             people.add(e.created_by)
         minutes = max(1, round((e.start_at - now).total_seconds() / 60))
-        sent += await nt.notify(
+        organiser = await _name(db, e.created_by)
+        sent += await _notify_zoned(
             db,
+            e.workspace_id,
+            people,
             workspace_id=e.workspace_id,
-            users=people,
             category="meeting",
             event="meeting.reminder",
             title=f"In {minutes} min: {e.title}",
             body="Your meeting is about to start."
             + (" Join with the link below." if e.meet_url else ""),
-            facts=_meeting_facts(s, await _name(db, e.created_by)),
+            facts=lambda tz, s=s, organiser=organiser: _meeting_facts(s, organiser, tz),
             link="/calendar",
             entity_id=e.id,
             dedupe_key=f"meeting:{e.id}:remind:{e.start_at.isoformat()}",

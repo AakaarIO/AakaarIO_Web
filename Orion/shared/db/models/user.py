@@ -55,6 +55,9 @@ class User(WorkspaceEntity):
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
+    # IANA zone ("America/New_York") for days, times and emails; NULL = the workspace's.
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<User {self.email}>"
 

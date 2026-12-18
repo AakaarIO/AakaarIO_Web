@@ -45,7 +45,7 @@ from apps.crm_api.models.people_ops import (
 )
 from apps.crm_api.models.team import TeamMember
 from apps.crm_api.services import notify as nt
-from apps.crm_api.services.work import IST, Reach, reach_of, today
+from apps.crm_api.services.work import Reach, current_zone, reach_of, today
 from shared.audit.service import AuditService
 from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import get_current_principal
@@ -82,11 +82,11 @@ def _day(d: date) -> str:
 
 
 def _clock(at: datetime) -> str:
-    return f"{at.astimezone(IST):%d %b %Y, %I:%M %p} IST"
+    return f"{at.astimezone(current_zone()):%d %b %Y, %I:%M %p %Z}"
 
 
 def _time(at: datetime) -> str:
-    return f"{at.astimezone(IST):%I:%M %p}"
+    return f"{at.astimezone(current_zone()):%I:%M %p}"
 
 
 # ── leave ─────────────────────────────────────────────────────────────────

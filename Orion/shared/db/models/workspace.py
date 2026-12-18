@@ -33,6 +33,9 @@ class Workspace(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     entitlements: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
+    # Default IANA zone for members who haven't picked one; NULL = Asia/Kolkata.
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         return f"<Workspace {self.slug}>"
 

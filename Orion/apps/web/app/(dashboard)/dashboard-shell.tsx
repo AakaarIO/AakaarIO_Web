@@ -14,6 +14,7 @@ import { useEffect } from "react";
 import { selectIsSignedIn, useAuthStore } from "@/store/auth-store";
 import { useVisualViewport } from "@/shared/hooks/use-visual-viewport";
 import { useMe } from "@/features/access/api";
+import { useRememberTimeZone } from "@/features/access/timezone";
 import { ChangePasswordGate } from "@/features/auth/components/change-password-gate";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -22,6 +23,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const signedIn = useAuthStore(selectIsSignedIn);
   const me = useMe().data;
   useVisualViewport();
+  useRememberTimeZone();
 
   // The CRM belongs to a signed-in (Premium) AakaarIO account. Data endpoints
   // enforce this server-side; this just keeps signed-out visitors from seeing

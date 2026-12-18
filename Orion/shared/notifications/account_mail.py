@@ -120,6 +120,7 @@ async def send_signin_alert(
     base: str,
     glance: templates.Glance | None = None,
     every_time: bool = True,
+    timezone: str | None = None,
 ) -> None:
     """The welcome-back email after a sign-in, with a fresh greeting, the day
     at a glance and the sign-in details. Deliberate sign-ins (password + code)
@@ -141,14 +142,19 @@ async def send_signin_alert(
             method=method,
             url=base,
             glance=glance,
+            timezone=timezone,
         ),
     )
 
 
-async def send_email_changed(*, old: str, new: str, name: str, base: str) -> None:
+async def send_email_changed(
+    *, old: str, new: str, name: str, base: str, timezone: str | None = None
+) -> None:
     await _deliver(
         old,
-        templates.email_changed(name=name, old=old, new=new, at=datetime.now(UTC), url=base),
+        templates.email_changed(
+            name=name, old=old, new=new, at=datetime.now(UTC), url=base, timezone=timezone
+        ),
     )
 
 
@@ -175,6 +181,7 @@ async def send_invitation(
     role: str,
     url: str,
     expires_at: datetime,
+    timezone: str | None = None,
 ) -> bool:
     return await _deliver(
         to,
@@ -185,6 +192,7 @@ async def send_invitation(
             email=to,
             url=url,
             expires_at=expires_at,
+            timezone=timezone,
         ),
     )
 

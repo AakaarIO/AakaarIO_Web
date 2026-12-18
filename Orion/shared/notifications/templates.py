@@ -12,10 +12,11 @@ from __future__ import annotations
 
 import secrets
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime
 from html import escape
 
 from shared.config.settings import get_settings
+from shared.timezones import abbreviation, zone
 
 # The ORION palette (apps/web globals.css).
 ORANGE = "#FF6B00"
@@ -30,7 +31,6 @@ MUTED = "#A1A1AA"
 FAINT = "#71717A"
 ON_ORANGE = "#160800"
 
-IST = timezone(timedelta(hours=5, minutes=30), "IST")
 FONT = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 
@@ -83,10 +83,12 @@ def _asset(name: str) -> str:
     return f"{get_settings().aakaario_app_url.rstrip('/')}/email/{name}"
 
 
-def _when(at: datetime) -> str:
+def _when(at: datetime, timezone: str | None = None) -> str:
+    """In the reader's zone with its abbreviation, plus UTC: "... 09:30 EST (14:30 UTC)"."""
     at = at.astimezone(UTC)
-    ist = at.astimezone(IST)
-    return f"{ist:%d %b %Y, %H:%M} IST ({at:%H:%M} UTC)"
+    tz = zone(timezone)
+    local = at.astimezone(tz)
+    return f"{local:%d %b %Y, %H:%M} {abbreviation(at, tz)} ({at:%H:%M} UTC)"
 
 
 # ── building blocks ───────────────────────────────────────────────────────
@@ -256,6 +258,7 @@ def invitation(
     email: str,
     url: str,
     expires_at: datetime,
+    timezone: str | None = None,
 ) -> Email:
     subject = f"{inviter} invited you to {workspace} on ORION"
     html = _layout(
@@ -268,7 +271,13 @@ def invitation(
                 f"<strong style='color:{HEAD}'>{escape(workspace)}</strong> on ORION, the CRM "
                 "where your deals, tasks and team move together."
             )
-            + _facts([("Your email", email), ("Your level", role), ("Expires", _when(expires_at))])
+            + _facts(
+                [
+                    ("Your email", email),
+                    ("Your level", role),
+                    ("Expires", _when(expires_at, timezone)),
+                ]
+            )
             + _button("Accept invitation", url)
             + _p(
                 "You'll choose your password, then confirm it with a code we email you. "
@@ -284,7 +293,7 @@ def invitation(
 
 Your email: {email}
 Your level: {role}
-Expires: {_when(expires_at)}
+Expires: {_when(expires_at, timezone)}
 
 Accept the invitation:
 {url}
@@ -378,7 +387,9 @@ Didn't ask for this? Ignore this email: nothing changes without the code.
     return Email(subject, text, html)
 
 
-def email_changed(*, name: str, old: str, new: str, at: datetime, url: str) -> Email:
+def email_changed(
+    *, name: str, old: str, new: str, at: datetime, url: str, timezone: str | None = None
+) -> Email:
     """Sent to the OLD address, so a stranger can't quietly take the account."""
     subject = "Your ORION sign-in email was changed"
     html = _layout(
@@ -387,7 +398,7 @@ def email_changed(*, name: str, old: str, new: str, at: datetime, url: str) -> E
         title="Your sign-in email was changed",
         body=(
             _p(f"Hi {escape(name)}, the email on your ORION account was just changed.")
-            + _facts([("Old email", old), ("New email", new), ("When", _when(at))])
+            + _facts([("Old email", old), ("New email", new), ("When", _when(at, timezone))])
             + _p(
                 f"<strong style='color:{TEXT}'>Not you?</strong> Contact your workspace admin "
                 "right away so they can lock the account.",
@@ -403,7 +414,7 @@ The email on your ORION account was just changed.
 
 Old email: {old}
 New email: {new}
-When: {_when(at)}
+When: {_when(at, timezone)}
 
 Not you? Contact your workspace admin right away so they can lock the account.
 """
@@ -560,6 +571,7 @@ def signin_alert(
     url: str,
     glance: Glance | None = None,
     greeting: int | None = None,
+    timezone: str | None = None,
 ) -> Email:
     """Welcome-back email after a sign-in: a fresh greeting, the day at a
     glance, and the sign-in details so the person can spot a stranger."""
@@ -588,7 +600,7 @@ def signin_alert(
         + _facts(
             [
                 ("Workspace", workspace),
-                ("When", _when(at)),
+                ("When", _when(at, timezone)),
                 ("Device", device),
                 ("IP address", ip),
                 ("Signed in with", method),
@@ -601,7 +613,7 @@ def signin_alert(
         )
     )
     html = _layout(
-        preheader=f"{line} Signed in to {workspace} at {_when(at)}.",
+        preheader=f"{line} Signed in to {workspace} at {_when(at, timezone)}.",
         eyebrow=eyebrow,
         title=headline,
         body=body,
@@ -625,7 +637,7 @@ def signin_alert(
 
 Sign-in details
   Workspace: {workspace}
-  When: {_when(at)}
+  When: {_when(at, timezone)}
   Device: {device}
   IP address: {ip}
   Signed in with: {method}

@@ -79,6 +79,11 @@ class PrincipalRead(BaseModel):
     plan: str | None = None
     plan_expires_at: datetime | None = None
     entitlements: dict[str, Any] = {}
+    # IANA zones: the person's own (None until set) and the workspace default.
+    # `effective_timezone` is what ORION uses: theirs, else the workspace's, else Asia/Kolkata.
+    timezone: str | None = None
+    workspace_timezone: str | None = None
+    effective_timezone: str = "Asia/Kolkata"
 
 
 __all__ = [

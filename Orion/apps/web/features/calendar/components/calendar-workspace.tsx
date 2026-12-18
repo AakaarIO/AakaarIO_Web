@@ -5,7 +5,7 @@ import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   CalendarOff,
   Check,
@@ -35,12 +35,29 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+import { useTimeZone } from "@/features/access/timezone";
+import {
+  addDays,
+  dayKey,
+  daysBetween,
+  instantOf,
+  mondayOf,
+  offsetLabel,
+  startOfDay,
+  wallOf,
+} from "@/shared/lib/timezone";
 
 /** Saved on the server (not a just-added, still-saving copy). */
 const isSaved = (id: string) => !id.startsWith("temp-");
 
-const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
+/** The whole day; the grid opens scrolled to the working morning. */
+const HOURS = Array.from({ length: 24 }, (_, index) => index);
+const SCROLL_TO_HOUR = 8;
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
+const DURATIONS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+/** The choices plus the current value, so an event at 9:10 keeps 9:10. */
+const withValue = (choices: number[], value: number) =>
+  choices.includes(value) ? choices : [...choices, value].sort((a, b) => a - b);
 const PX_PER_HOUR = 72;
 /** Opaque base under every event card — see the boxShadow note in TimeGrid. */
 const CARD_BASE = "#0a1120";
@@ -49,7 +66,8 @@ const ACCENT = "var(--c-main, #ff6b00)"; // AakaarIO brand accent (shared theme)
 const kinds = Object.keys(eventKindMeta) as CalendarEventKind[];
 /** Named groups of emails that can be invited in one click (the workspace team). */
 type TeamGroups = Record<string, string[]>;
-type WeekDay = { label: string; date: number; month: string };
+/** `key` is the day as "2026-12-31" in the calendar's time zone. */
+type WeekDay = { label: string; date: number; month: string; key: string };
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function matchingTeam(value: string, teams: TeamGroups) {
@@ -57,79 +75,96 @@ function matchingTeam(value: string, teams: TeamGroups) {
   return Object.keys(teams).find((team) => team.toLocaleLowerCase() === normalized);
 }
 
-/** Monday 00:00 (local) of the week containing `date`. */
-function mondayOf(date: Date) {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
+/** Hours since midnight of a wall Date, to the second. */
+function hoursOf(wall: Date) {
+  return wall.getUTCHours() + wall.getUTCMinutes() / 60 + wall.getUTCSeconds() / 3600;
 }
 
-function addDays(date: Date, days: number) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-}
-
-/** Local calendar date as a UTC-midnight Date — the display code formats in UTC. */
-function asUtcDay(date: Date) {
-  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-}
-
-/** API event -> the grid's week-relative shape. */
-function toGridEvent(e: ApiCalendarEvent, weekStartLocal: Date): OrionCalendarEvent {
-  const start = new Date(e.start_at);
-  const end = new Date(e.end_at);
-  const day = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const dayIndex = Math.round((day.getTime() - weekStartLocal.getTime()) / 86_400_000);
-  return {
+/**
+ * API event -> the grid's week-relative shape, in the calendar's time zone and
+ * to the exact minute. An event that runs past midnight comes back as one
+ * piece per day; every piece carries the whole event in `whole`/`startAt`.
+ */
+function toGridEvents(e: ApiCalendarEvent, weekStart: Date, tz: string): OrionCalendarEvent[] {
+  const startInstant = new Date(e.start_at);
+  const endInstant = new Date(e.end_at);
+  const start = wallOf(startInstant, tz);
+  const end = wallOf(endInstant, tz);
+  const base = {
     id: e.id,
     title: e.title,
     account: e.account ?? "Internal",
-    dayIndex,
-    startHour: start.getHours() + Math.round(start.getMinutes() / 30) / 2,
-    duration: Math.max(0.5, Math.round(((end.getTime() - start.getTime()) / 3_600_000) * 2) / 2),
     kind: e.kind,
     attendees: e.invitees.length,
     invitees: e.invitees,
     location: e.location ?? (e.meet_url ? "Google Meet" : ""),
     notes: e.notes ?? "",
     startAt: e.start_at,
+    endAt: e.end_at,
     meetUrl: e.meet_url,
     googleLink: e.google_html_link,
     roomId: e.room_id ?? null,
+    whole: {
+      dayIndex: daysBetween(weekStart, start),
+      startHour: hoursOf(start),
+      duration: Math.max(0, (endInstant.getTime() - startInstant.getTime()) / 3_600_000),
+    },
   };
+  const pieces: OrionCalendarEvent[] = [];
+  let cursor = start;
+  do {
+    const midnight = addDays(startOfDay(cursor), 1);
+    const pieceEnd = end < midnight ? end : midnight;
+    pieces.push({
+      ...base,
+      dayIndex: daysBetween(weekStart, cursor),
+      startHour: hoursOf(cursor),
+      duration: Math.max(0, (pieceEnd.getTime() - cursor.getTime()) / 3_600_000),
+      continued: pieces.length > 0,
+    });
+    cursor = midnight;
+  } while (cursor < end && pieces.length < 62);
+  return pieces;
 }
 
+/** One entry per event (its first visible piece), for lists. */
+function firstPieces(events: OrionCalendarEvent[]) {
+  const seen = new Set<string>();
+  return events.filter((event) => !seen.has(event.id) && Boolean(seen.add(event.id)));
+}
+
+/** Hour (fractional) -> [hour 0-23, minute], rounded to the minute for display. */
+function clock(hour: number): [number, number] {
+  const total = Math.round(hour * 60);
+  return [Math.floor(total / 60) % 24, total % 60];
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
 function timeLabel(hour: number) {
-  const whole = Math.floor(hour);
-  const minutes = hour % 1 ? "30" : "00";
-  const display = whole % 12 || 12;
-  return `${display}:${minutes} ${whole >= 12 ? "PM" : "AM"}`;
+  const [h, m] = clock(hour);
+  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
 }
 
 /** Ruler form: "8 AM", "12 PM". The ":00" is noise on a column of whole hours. */
 function hourLabel(hour: number) {
-  const display = hour > 12 ? hour - 12 : hour;
-  return `${display} ${hour >= 12 ? "PM" : "AM"}`;
+  return `${hour % 12 || 12} ${hour >= 12 ? "PM" : "AM"}`;
 }
 
 const noopSubscribe = () => () => {};
 
 /**
- * Today's date in the workspace timezone: -1 on the server and during
- * hydration, the real date immediately after. Reading the clock during render
- * would make the server and client markup disagree, and setting it from an
- * effect triggers a cascading render; an explicit server snapshot is the one
+ * Today as "2026-12-31" in the calendar's time zone: "" on the server and
+ * during hydration, the real day immediately after. Reading the clock during
+ * render would make the server and client markup disagree, and setting it from
+ * an effect triggers a cascading render; an explicit server snapshot is the one
  * form that does neither.
  */
-function useTodayDate() {
+function useTodayKey(tz: string) {
   return useSyncExternalStore(
     noopSubscribe,
-    () =>
-      new Date(
-        new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }),
-      ).getDate(),
-    () => -1,
+    () => dayKey(wallOf(new Date(), tz)),
+    () => "",
   );
 }
 
@@ -140,11 +175,10 @@ function useTodayDate() {
 function timeRange(startHour: number, duration: number) {
   const end = startHour + duration;
   const part = (hour: number) => {
-    const whole = Math.floor(hour);
-    const display = whole > 12 ? whole - 12 : whole;
-    return `${display}:${hour % 1 ? "30" : "00"}`;
+    const [h, m] = clock(hour);
+    return `${h % 12 || 12}:${pad(m)}`;
   };
-  const meridiem = (hour: number) => (Math.floor(hour) >= 12 ? "PM" : "AM");
+  const meridiem = (hour: number) => (clock(hour)[0] >= 12 ? "PM" : "AM");
   return meridiem(startHour) === meridiem(end)
     ? `${part(startHour)} – ${part(end)} ${meridiem(end)}`
     : `${part(startHour)} ${meridiem(startHour)} – ${part(end)} ${meridiem(end)}`;
@@ -152,16 +186,16 @@ function timeRange(startHour: number, duration: number) {
 
 /** Compact form for month cells, where a full "9:00 AM" will not fit. */
 function compactTime(hour: number) {
-  const whole = Math.floor(hour);
-  const display = whole > 12 ? whole - 12 : whole;
-  const suffix = whole >= 12 ? "pm" : "am";
-  return hour % 1 ? `${display}:30${suffix}` : `${display}${suffix}`;
+  const [h, m] = clock(hour);
+  const suffix = h >= 12 ? "pm" : "am";
+  return m ? `${h % 12 || 12}:${pad(m)}${suffix}` : `${h % 12 || 12}${suffix}`;
 }
 
-/** 0.5 -> "30m", 1 -> "1h", 1.5 -> "1.5h". */
+/** 0.5 -> "30m", 1 -> "1h", 1.25 -> "1h 15m". */
 function durationLabel(duration: number) {
-  if (duration < 1) return `${Math.round(duration * 60)}m`;
-  return `${duration}h`;
+  const total = Math.round(duration * 60);
+  if (total < 60) return `${total}m`;
+  return total % 60 ? `${Math.floor(total / 60)}h ${total % 60}m` : `${total / 60}h`;
 }
 
 /** "Tomorrow, May 30" style heading used to group the upcoming list by day. */
@@ -210,12 +244,14 @@ function EventDialog({
   onSave: (draft: CalendarEventDraft) => Promise<void>;
   onDelete?: () => void;
 }) {
+  // The event as saved (not the piece of it that was clicked), to the minute.
+  const whole = event?.whole ?? event;
   const [draft, setDraft] = useState<CalendarEventDraft>({
     title: event?.title ?? "",
     account: event?.account ?? "",
-    dayIndex: event?.dayIndex ?? initial?.dayIndex ?? 3,
-    startHour: event?.startHour ?? initial?.startHour ?? 10,
-    duration: event?.duration ?? 1,
+    dayIndex: whole?.dayIndex ?? initial?.dayIndex ?? 3,
+    startHour: whole?.startHour ?? initial?.startHour ?? 10,
+    duration: whole?.duration ?? 1,
     kind: event?.kind ?? initial?.kind ?? "meeting",
     attendees: event?.attendees ?? 2,
     invitees: event?.invitees ?? [],
@@ -366,7 +402,7 @@ function EventDialog({
               }
               className={field}
             >
-              {EVENT_START_TIMES.map((hour) => (
+              {withValue(EVENT_START_TIMES, draft.startHour).map((hour) => (
                   <option key={hour} value={hour}>
                     {timeLabel(hour)}
                   </option>
@@ -382,10 +418,11 @@ function EventDialog({
               }
               className={field}
             >
-              <option value={0.5}>30 minutes</option>
-              <option value={1}>1 hour</option>
-              <option value={1.5}>1.5 hours</option>
-              <option value={2}>2 hours</option>
+              {withValue(DURATIONS, draft.duration).map((hours) => (
+                <option key={hours} value={hours}>
+                  {durationLabel(hours)}
+                </option>
+              ))}
             </select>
           </label>
           <div className="relative text-xs text-muted-foreground">
@@ -544,12 +581,14 @@ function EventDialog({
 function TimeGrid({
   days,
   events,
+  timeZone,
   selectedDay,
   onSelectDay,
   onEvent,
   onCreate,
 }: {
-  days: { label: string; date: number; month: string }[];
+  days: WeekDay[];
+  timeZone: string;
   events: OrionCalendarEvent[];
   selectedDay: number;
   onSelectDay: (day: number) => void;
@@ -566,43 +605,41 @@ function TimeGrid({
     const interval = window.setInterval(tick, 30_000);
     return () => window.clearInterval(interval);
   }, []);
-  const indiaNow = now
-    ? new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    : null;
-  const todayDate = indiaNow ? indiaNow.getDate() : -1;
-  const actualHour = indiaNow
-    ? indiaNow.getHours() + indiaNow.getMinutes() / 60
-    : 10;
-  // The seeded workspace is a working-hours preview. Outside that window, keep
-  // the live indicator in the timeline at its representative business hour.
-  const currentHour =
-    actualHour >= HOURS[0] && actualHour < HOURS.at(-1)! + 1 ? actualHour : 10;
+  // Open on the working morning; the rest of the day is a scroll away.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = SCROLL_TO_HOUR * PX_PER_HOUR - 8;
+  }, []);
+  const wallNow = now ? wallOf(now, timeZone) : null;
+  const todayKey = wallNow ? dayKey(wallNow) : "";
+  const currentHour = wallNow ? hoursOf(wallNow) : 0;
   const currentTimeTop = Math.min(
     HOURS.length * PX_PER_HOUR - 2,
     Math.max(2, (currentHour - HOURS[0]) * PX_PER_HOUR),
   );
   const showCurrentTime =
-    indiaNow !== null && days.some((day) => day.date === todayDate);
-  const currentTimeLabel = indiaNow
-    ? indiaNow.toLocaleTimeString("en-US", {
+    wallNow !== null && days.some((day) => day.key === todayKey);
+  const currentTimeLabel = now
+    ? now.toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
+        timeZone,
       })
     : "";
   const gridHeight = HOURS.length * PX_PER_HOUR;
 
   return (
-    <div className="h-full overflow-auto">
+    <div ref={scroller} className="h-full overflow-auto">
       <div className="min-w-[880px]">
         <div
           className="sticky top-0 z-30 grid grid-cols-[68px_repeat(var(--days),1fr)] border-b bg-popover/95 orion-grid-line backdrop-blur-sm"
           style={{ "--days": days.length } as CSSProperties}
         >
           <div className="grid place-items-center px-2 py-3 text-xs font-medium text-muted-foreground">
-            GMT+5:30
+            {offsetLabel(timeZone, now ?? undefined)}
           </div>
           {days.map((day, index) => {
-            const isToday = day.date === todayDate;
+            const isToday = day.key === todayKey;
             return (
               <button
                 key={day.label}
@@ -678,9 +715,9 @@ function TimeGrid({
                 onDoubleClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const hour = Math.min(
-                    19,
+                    HOURS.at(-1)! + 0.5,
                     Math.max(
-                      8,
+                      HOURS[0],
                       Math.round(
                         (HOURS[0] + (e.clientY - rect.top) / PX_PER_HOUR) * 2,
                       ) / 2,
@@ -701,17 +738,21 @@ function TimeGrid({
                   // Every card carries the full set — title, range, account,
                   // attendees — so the floor is the height that fits all of it
                   // rather than a height that drops rows as events get shorter.
-                  const height = Math.max(66, event.duration * PX_PER_HOUR - 4);
+                  const top = (event.startHour - HOURS[0]) * PX_PER_HOUR + 2;
+                  const height = Math.min(
+                    gridHeight - top - 2,
+                    Math.max(66, event.duration * PX_PER_HOUR - 4),
+                  );
                   const faces = Math.min(2, event.attendees);
                   const overflow = event.attendees - faces;
                   return (
                     <button
-                      key={event.id}
+                      key={`${event.id}-${event.dayIndex}`}
                       type="button"
                       onClick={() => onEvent(event)}
                       className="absolute left-1 right-1 z-10 overflow-hidden rounded-lg border border-white/[0.07] pl-2.5 pr-2 py-1.5 text-left text-foreground transition hover:z-20 hover:border-white/20"
                       style={{
-                        top: (event.startHour - HOURS[0]) * PX_PER_HOUR + 2,
+                        top,
                         height,
                         // Opaque base. Without it the now-line shows through the
                         // card and reads as a strike-through on the title.
@@ -788,29 +829,31 @@ function TimeGrid({
 function MiniMonth({
   anchor,
   selected,
+  todayKey,
   onPick,
   onMonth,
 }: {
+  todayKey: string;
   /** Any day in the month to show (the week being viewed). */
   anchor: Date;
   selected: Date;
   onPick: (day: Date) => void;
   onMonth: (firstOfMonth: Date) => void;
 }) {
-  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
-  const length = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0).getDate();
-  const blanks = Array.from({ length: first.getDay() });
-  const today = new Date().toDateString();
-  const label = first.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  // Wall dates (see shared/lib/timezone): read with the UTC getters.
+  const first = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1));
+  const length = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0)).getUTCDate();
+  const blanks = Array.from({ length: first.getUTCDay() });
+  const label = first.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
   return (
     <section className="orion-panel p-3">
       <header className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">{label}</h3>
         <div className="flex gap-1.5">
-          <button type="button" aria-label="Previous month" onClick={() => onMonth(new Date(first.getFullYear(), first.getMonth() - 1, 1))}>
+          <button type="button" aria-label="Previous month" onClick={() => onMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1)))}>
             <ChevronLeft className="h-4 w-4 text-muted-foreground hover:text-foreground" />
           </button>
-          <button type="button" aria-label="Next month" onClick={() => onMonth(new Date(first.getFullYear(), first.getMonth() + 1, 1))}>
+          <button type="button" aria-label="Next month" onClick={() => onMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1)))}>
             <ChevronRight className="h-4 w-4 text-muted-foreground hover:text-foreground" />
           </button>
         </div>
@@ -824,21 +867,21 @@ function MiniMonth({
         {blanks.map((_, index) => (
           <span key={`b-${index}`} />
         ))}
-        {Array.from({ length }, (_, index) => new Date(first.getFullYear(), first.getMonth(), index + 1)).map((day) => (
+        {Array.from({ length }, (_, index) => addDays(first, index)).map((day) => (
           <button
-            key={day.getDate()}
+            key={day.getUTCDate()}
             type="button"
             onClick={() => onPick(day)}
             className={cn(
               "mx-auto grid h-7 w-7 place-items-center rounded-full text-xs transition hover:bg-foreground/[0.06]",
-              day.toDateString() === today
+              dayKey(day) === todayKey
                 ? "bg-primary font-semibold text-primary-foreground"
-                : day.toDateString() === selected.toDateString()
+                : dayKey(day) === dayKey(selected)
                   ? "bg-foreground/[0.10] text-foreground"
                   : "text-foreground",
             )}
           >
-            {day.getDate()}
+            {day.getUTCDate()}
           </button>
         ))}
       </div>
@@ -880,14 +923,18 @@ export function CalendarWorkspace() {
   const [visibleKinds, setVisibleKinds] = useState<Set<CalendarEventKind>>(
     () => new Set(kinds),
   );
-  /** Monday of the shown week, local time. */
-  const weekStartLocal = useMemo(() => addDays(mondayOf(new Date()), weekOffset * 7), [weekOffset]);
-  const weekStart = useMemo(() => asUtcDay(weekStartLocal), [weekStartLocal]);
+  // One zone for the grid, labels, today and the now-line: the person's own
+  // (from /auth/me), else this browser's. Days below are wall dates in it.
+  const timeZone = useTimeZone();
+  /** Monday of the shown week. */
+  const weekStart = useMemo(
+    () => addDays(mondayOf(wallOf(new Date(), timeZone)), weekOffset * 7),
+    [weekOffset, timeZone],
+  );
   const weekDays = useMemo<WeekDay[]>(
     () =>
       WEEKDAY_LABELS.map((label, index) => {
-        const date = new Date(weekStart);
-        date.setUTCDate(weekStart.getUTCDate() + index);
+        const date = addDays(weekStart, index);
         return {
           label,
           date: date.getUTCDate(),
@@ -895,24 +942,28 @@ export function CalendarWorkspace() {
             month: "short",
             timeZone: "UTC",
           }),
+          key: dayKey(date),
         };
       }),
     [weekStart],
   );
-  const weekEnd = useMemo(() => asUtcDay(addDays(weekStartLocal, 6)), [weekStartLocal]);
+  const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
   // The month the view is anchored to: the month the shown week starts in.
-  const monthStartLocal = useMemo(
-    () => new Date(weekStartLocal.getFullYear(), weekStartLocal.getMonth(), 1),
-    [weekStartLocal],
+  const monthStart = useMemo(
+    () => new Date(Date.UTC(weekStart.getUTCFullYear(), weekStart.getUTCMonth(), 1)),
+    [weekStart],
   );
   // Load everything the week and month views can show in one request.
   useEffect(() => {
     let cancelled = false;
-    const from = addDays(mondayOf(monthStartLocal), -7);
+    const from = addDays(mondayOf(monthStart), -7);
     const to = addDays(from, 7 * 8);
-    const key = `${weekStartLocal.toISOString()}|${reloadKey}`;
+    const key = `${weekStart.toISOString()}|${timeZone}|${reloadKey}`;
     calendarApi
-      .listEvents(from < weekStartLocal ? from : weekStartLocal, to > addDays(weekStartLocal, 7) ? to : addDays(weekStartLocal, 7))
+      .listEvents(
+        instantOf(from < weekStart ? from : weekStart, timeZone),
+        instantOf(to > addDays(weekStart, 7) ? to : addDays(weekStart, 7), timeZone),
+      )
       .then((rows) => {
         if (!cancelled) setApiEvents(rows);
       })
@@ -925,12 +976,12 @@ export function CalendarWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [weekStartLocal, monthStartLocal, reloadKey]);
+  }, [weekStart, monthStart, timeZone, reloadKey]);
   useEffect(() => {
     calendarApi.listTeam().then((rows) => setTeam(rows.map((r) => r.email))).catch(() => setTeam([]));
     calendarApi.googleStatus().then(setGoogle).catch(() => setGoogle(null));
   }, []);
-  const loading = loadedKey !== `${weekStartLocal.toISOString()}|${reloadKey}`;
+  const loading = loadedKey !== `${weekStart.toISOString()}|${timeZone}|${reloadKey}`;
   const teams = useMemo<TeamGroups>(() => {
     const groups: TeamGroups = {};
     if (team.length) groups["Whole team"] = team;
@@ -939,9 +990,9 @@ export function CalendarWorkspace() {
   const events = useMemo(
     () =>
       apiEvents
-        .map((e) => toGridEvent(e, weekStartLocal))
+        .flatMap((e) => toGridEvents(e, weekStart, timeZone))
         .filter((e) => e.dayIndex >= 0 && e.dayIndex <= 6),
-    [apiEvents, weekStartLocal],
+    [apiEvents, weekStart, timeZone],
   );
   const filteredEvents = useMemo(
     () => events.filter((event) => visibleKinds.has(event.kind)),
@@ -953,17 +1004,16 @@ export function CalendarWorkspace() {
   });
   // Which column is actually today, or -1 when the user has paged to another
   // week. The grid and the upcoming list both key off this, so they agree.
-  const todayDate = useTodayDate();
+  const todayKey = useTodayKey(timeZone);
   const todayIndex = useMemo(
-    () => (weekOffset === 0 ? weekDays.findIndex((day) => day.date === todayDate) : -1),
-    [weekDays, todayDate, weekOffset],
+    () => weekDays.findIndex((day) => day.key === todayKey),
+    [weekDays, todayKey],
   );
   const rangeLabel = useMemo(() => {
     if (view === "month")
-      return monthStartLocal.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      return monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
     if (view === "day") {
-      const day = new Date(weekStart);
-      day.setUTCDate(weekStart.getUTCDate() + selectedDay);
+      const day = addDays(weekStart, selectedDay);
       return day.toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
@@ -973,37 +1023,41 @@ export function CalendarWorkspace() {
       });
     }
     return `${weekStart.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })} – ${weekEnd.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}`;
-  }, [view, weekStart, weekEnd, selectedDay, monthStartLocal]);
+  }, [view, weekStart, weekEnd, selectedDay, monthStart]);
   // Six weeks starting on the Monday on or before the 1st, like a real month view.
   const monthCells = useMemo(() => {
-    const first = mondayOf(monthStartLocal);
+    const first = mondayOf(monthStart);
     return Array.from({ length: 42 }, (_, index) => {
       const day = addDays(first, index);
-      return { date: day.getDate(), inMonth: day.getMonth() === monthStartLocal.getMonth(), day };
+      return { date: day.getUTCDate(), inMonth: day.getUTCMonth() === monthStart.getUTCMonth(), day };
     });
-  }, [monthStartLocal]);
+  }, [monthStart]);
   /** Every loaded event keyed by its local day, for the month grid. */
   const eventsByDay = useMemo(() => {
     const map = new Map<string, OrionCalendarEvent[]>();
     for (const e of apiEvents) {
       if (!visibleKinds.has(e.kind)) continue;
-      const start = new Date(e.start_at);
-      const key = start.toDateString();
-      const grid = toGridEvent(e, mondayOf(start));
-      const bucket = map.get(key);
-      if (bucket) bucket.push(grid);
-      else map.set(key, [grid]);
+      // Every day the event touches, in the calendar's zone.
+      const monday = mondayOf(wallOf(new Date(e.start_at), timeZone));
+      for (const piece of toGridEvents(e, monday, timeZone)) {
+        const key = dayKey(addDays(monday, piece.dayIndex));
+        const bucket = map.get(key);
+        if (bucket) bucket.push(piece);
+        else map.set(key, [piece]);
+      }
     }
     return map;
-  }, [apiEvents, visibleKinds]);
+  }, [apiEvents, visibleKinds, timeZone]);
+  /** Weeks from this week to the one holding `day` (a wall date). */
+  const weeksTo = (day: Date) =>
+    Math.round(daysBetween(mondayOf(wallOf(new Date(), timeZone)), mondayOf(day)) / 7);
   function openDate(day: Date) {
-    const offset = Math.round((mondayOf(day).getTime() - mondayOf(new Date()).getTime()) / (7 * 86_400_000));
-    setWeekOffset(offset);
-    setSelectedDay((day.getDay() + 6) % 7);
+    setWeekOffset(weeksTo(day));
+    setSelectedDay((day.getUTCDay() + 6) % 7);
     setView("day");
   }
   const upcomingGroups = useMemo(() => {
-    const sorted = [...filteredEvents].sort(
+    const sorted = firstPieces(filteredEvents).sort(
       (a, b) => a.dayIndex - b.dayIndex || a.startHour - b.startHour,
     );
     const from = todayIndex < 0 ? 0 : todayIndex;
@@ -1025,9 +1079,17 @@ export function CalendarWorkspace() {
         }
       : null;
   async function saveEvent(draft: CalendarEventDraft) {
-    const day = addDays(weekStartLocal, draft.dayIndex);
-    const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(draft.startHour), (draft.startHour % 1) * 60);
-    const end = new Date(start.getTime() + draft.duration * 3_600_000);
+    // Untouched time: send back exactly what was saved, never a re-derived one.
+    const was = dialogEvent?.whole;
+    const keep =
+      dialogEvent?.startAt && dialogEvent.endAt && was &&
+      was.dayIndex === draft.dayIndex && was.startHour === draft.startHour && was.duration === draft.duration;
+    const wall = addDays(weekStart, draft.dayIndex);
+    wall.setUTCMinutes(Math.round(draft.startHour * 60));
+    const start = keep ? new Date(dialogEvent.startAt!) : instantOf(wall, timeZone);
+    const end = keep
+      ? new Date(dialogEvent.endAt!)
+      : new Date(start.getTime() + Math.round(draft.duration * 60) * 60_000);
     const body = {
       title: draft.title,
       kind: draft.kind,
@@ -1262,6 +1324,7 @@ export function CalendarWorkspace() {
               <TimeGrid
                 days={weekDays}
                 events={filteredEvents}
+                timeZone={timeZone}
                 selectedDay={selectedDay}
                 onSelectDay={setSelectedDay}
                 onEvent={(event) => setDialogEvent(event)}
@@ -1272,6 +1335,7 @@ export function CalendarWorkspace() {
               <TimeGrid
                 days={[weekDays[selectedDay]]}
                 events={filteredEvents}
+                timeZone={timeZone}
                 selectedDay={selectedDay}
                 onSelectDay={() => {}}
                 onEvent={(event) => setDialogEvent(event)}
@@ -1291,10 +1355,10 @@ export function CalendarWorkspace() {
                   ),
                 )}
                 {monthCells.map(({ date, inMonth, day }, index) => {
-                  const dayEvents = [...(eventsByDay.get(day.toDateString()) ?? [])].sort(
+                  const dayEvents = [...(eventsByDay.get(dayKey(day)) ?? [])].sort(
                     (a, b) => a.startHour - b.startHour,
                   );
-                  const isToday = day.toDateString() === new Date().toDateString();
+                  const isToday = dayKey(day) === todayKey;
                   // Three chips is what fits at 112px; the rest roll up into a
                   // "+N more" that opens the day.
                   const shown = dayEvents.slice(0, 3);
@@ -1357,7 +1421,7 @@ export function CalendarWorkspace() {
             ) : null}
             {view === "agenda" ? (
               <div className="h-full divide-y divide-border overflow-y-auto">
-                {filteredEvents
+                {firstPieces(filteredEvents)
                   .toSorted(
                     (a, b) =>
                       a.dayIndex - b.dayIndex || a.startHour - b.startHour,
@@ -1440,12 +1504,11 @@ export function CalendarWorkspace() {
         </main>
         <aside className="min-h-0 space-y-3 overflow-y-auto">
           <MiniMonth
-            anchor={addDays(weekStartLocal, Math.max(0, selectedDay))}
-            selected={addDays(weekStartLocal, Math.max(0, selectedDay))}
+            anchor={addDays(weekStart, Math.max(0, selectedDay))}
+            selected={addDays(weekStart, Math.max(0, selectedDay))}
+            todayKey={todayKey}
             onPick={openDate}
-            onMonth={(day) =>
-              setWeekOffset(Math.round((mondayOf(day).getTime() - mondayOf(new Date()).getTime()) / (7 * 86_400_000)))
-            }
+            onMonth={(day) => setWeekOffset(weeksTo(day))}
           />
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
