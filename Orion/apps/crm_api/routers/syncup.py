@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team
+from apps.crm_api.routers import meeting_attendance
 from apps.crm_api.services import meetings, notices
 from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import (
@@ -583,6 +584,7 @@ async def start_meeting(room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: Re
             status.HTTP_409_CONFLICT, "This meeting has no video link yet — edit it to add one"
         )
     host = access.manage or e.created_by == p.user_id
+    await meeting_attendance.count_join(db, p, e)  # ORION's Join button counts
     warning = None
     try:
         url = await meetings.start_link(db, p.workspace_id, e, host=host)

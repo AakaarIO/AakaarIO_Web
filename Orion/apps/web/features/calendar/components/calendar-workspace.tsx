@@ -2,6 +2,7 @@
 
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
+import { joinAndOpen } from "@/features/meetings/join";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -34,6 +35,9 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+
+/** Saved on the server (not a just-added, still-saving copy). */
+const isSaved = (id: string) => !id.startsWith("temp-");
 
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 8);
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
@@ -460,7 +464,17 @@ function EventDialog({
               Add Google Meet video link
             </label>
             {event?.meetUrl ? (
-              <a href={event.meetUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary">
+              <a
+                href={event.meetUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  if (!isSaved(event.id)) return;
+                  e.preventDefault();
+                  void joinAndOpen(event.id, event.meetUrl!);
+                }}
+                className="text-xs font-semibold text-primary"
+              >
                 Join Google Meet ↗
               </a>
             ) : (
@@ -1386,7 +1400,12 @@ export function CalendarWorkspace() {
                           href={event.meetUrl}
                           target="_blank"
                           rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!isSaved(event.id) || !event.meetUrl) return;
+                            e.preventDefault();
+                            void joinAndOpen(event.id, event.meetUrl);
+                          }}
                           className="rounded-md bg-primary/12 px-2 py-1 text-xs font-semibold text-primary"
                         >
                           Join Meet

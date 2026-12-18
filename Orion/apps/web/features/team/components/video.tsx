@@ -7,6 +7,7 @@ import { cn } from "@/shared/lib/utils";
 import { googleAuthorize } from "@/features/calendar/api";
 import { startMeeting, zoomAuthorize, zoomDisconnect, type AppStatus, type Meeting, type Video } from "../api";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { announceJoin } from "@/features/meetings/join";
 
 export type VideoChoice = Video | "none";
 
@@ -145,6 +146,7 @@ export async function openMeeting(roomId: string, meeting: Meeting) {
       window.location.assign(link.url);
     }
     toast.success(link.host ? "Starting as host in a new tab" : "Joining in a new tab");
+    announceJoin();
   } catch (error) {
     tab?.close();
     toast.error(errorText(error, "Couldn't start the meeting"));

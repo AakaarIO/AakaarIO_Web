@@ -8,6 +8,7 @@ from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.meeting_attendance import MeetingAttendance, MeetingAttendanceLog
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage, NovaUsage
 from apps.crm_api.models.people_ops import (
     AttendanceRecord,
@@ -37,6 +38,8 @@ __all__ = [
     "GithubConnection",
     "GithubLink",
     "Lead",
+    "MeetingAttendance",
+    "MeetingAttendanceLog",
     "LeadStatus",
     "NovaChat",
     "NovaMessage",
