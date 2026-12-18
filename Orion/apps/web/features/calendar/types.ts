@@ -13,8 +13,16 @@ export interface OrionCalendarEvent {
   invitees?: string[];
   location: string;
   notes: string;
-  /** Set for events saved through the API. */
+  /** Set for events saved through the API: the exact saved start and end. */
   startAt?: string;
+  endAt?: string;
+  /**
+   * The whole event when this is one day's piece of it (dayIndex, startHour
+   * and duration above describe just the piece). Edits start from this.
+   */
+  whole?: { dayIndex: number; startHour: number; duration: number };
+  /** A later day's piece of an event that started the day before. */
+  continued?: boolean;
   meetUrl?: string | null;
   googleLink?: string | null;
   /** Set for a Sync-up meeting: it is changed in its room, not here. */

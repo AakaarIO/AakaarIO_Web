@@ -28,7 +28,7 @@ from apps.crm_api.models.deal import Deal
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
-from apps.crm_api.services.work import IST, today
+from apps.crm_api.services.work import today, zone_of
 from shared.db.models.user import User
 from shared.integrations import gemini
 from shared.net.egress import EgressError, guarded_request
@@ -270,9 +270,10 @@ async def change_stage(c: Ctx, cfg: dict[str, Any]) -> Done:
 async def calendar_event(c: Ctx, cfg: dict[str, Any]) -> Done:
     title = c.text(cfg.get("subject"))[:200] or "Follow-up"
     days, hour = int(cfg.get("dueInDays") or 1), int(cfg.get("hour") or 10)
-    day = datetime.now(IST).date() + timedelta(days=max(0, min(days, 365)))
-    start = datetime(day.year, day.month, day.day, max(0, min(hour, 23)), tzinfo=IST).astimezone(UTC)
-    when = f"{start.astimezone(IST):%d %b at %H:%M}"
+    tz = await zone_of(c.db, c.workspace_id)  # the workspace's zone (IST unless set)
+    day = datetime.now(tz).date() + timedelta(days=max(0, min(days, 365)))
+    start = datetime(day.year, day.month, day.day, max(0, min(hour, 23)), tzinfo=tz).astimezone(UTC)
+    when = f"{start.astimezone(tz):%d %b at %H:%M %Z}"
     if not c.live:
         return Done(f"Would add “{title}” to the calendar on {when}")
     c.db.add(

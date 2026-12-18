@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayIn } from "@/shared/lib/timezone";
 
 import type { ApiTask } from "@/features/crm/api";
 import { crmApi } from "@/shared/lib/api-client";
@@ -41,7 +42,8 @@ export const stageMeta = (stage: Stage) => STAGES.find((s) => s.id === stage) ??
 export const SIZES = { S: "Small", M: "Medium", L: "Large" } as const;
 
 /** Today in the company's time zone, as YYYY-MM-DD. */
-export const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+/** Today in the person's time zone (the server judges "late" the same way). */
+export const todayIso = () => todayIn();
 export const isLate = (task: ApiTask) => !task.submitted_at && task.stage !== "done" && Boolean(task.due_date) && task.due_date! < todayIso();
 
 export const shortDay = (iso: string) =>

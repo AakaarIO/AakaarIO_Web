@@ -14,8 +14,9 @@ rules live in one place:
 from __future__ import annotations
 
 import uuid
+from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 
 from sqlalchemy import ColumnElement, and_, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,27 +27,58 @@ from apps.crm_api.models.work_session import WorkSession
 from shared.auth_rbac import levels
 from shared.auth_rbac.service import Principal
 from shared.db.models.user import User
+from shared.db.models.workspace import Workspace
+from shared.timezones import DEFAULT_ZONE, zone
 
-# Days are calendar days in the company's time zone.
-IST = timezone(timedelta(hours=5, minutes=30))
+# Days are calendar days in the reader's zone (shared/timezones.py picks it:
+# user, then workspace, then Asia/Kolkata). IST is that last fallback, and what
+# background jobs with no reader use.
+IST = DEFAULT_ZONE
 SIZE_POINTS = {"S": 1, "M": 2, "L": 3}
 
-
-def today() -> date:
-    return datetime.now(IST).date()
-
-
-def day_of(moment: datetime) -> date:
-    return moment.astimezone(IST).date()
+# The zone of whoever this request is for; `reach_of` sets it, so "today",
+# "overdue" and day boundaries follow the person asking.
+_zone: ContextVar[tzinfo] = ContextVar("orion_reader_zone", default=DEFAULT_ZONE)
 
 
-def end_of(day: date) -> datetime:
+def current_zone() -> tzinfo:
+    return _zone.get()
+
+
+def use_zone(tz: tzinfo) -> None:
+    _zone.set(tz)
+
+
+def today(tz: tzinfo | None = None) -> date:
+    return datetime.now(tz or _zone.get()).date()
+
+
+def day_of(moment: datetime, tz: tzinfo | None = None) -> date:
+    return moment.astimezone(tz or _zone.get()).date()
+
+
+def end_of(day: date, tz: tzinfo | None = None) -> datetime:
     """The first instant after `day`."""
-    return datetime.combine(day + timedelta(days=1), time.min, IST).astimezone(UTC)
+    return datetime.combine(day + timedelta(days=1), time.min, tz or _zone.get()).astimezone(UTC)
 
 
-def start_of(day: date) -> datetime:
-    return datetime.combine(day, time.min, IST).astimezone(UTC)
+def start_of(day: date, tz: tzinfo | None = None) -> datetime:
+    return datetime.combine(day, time.min, tz or _zone.get()).astimezone(UTC)
+
+
+async def zone_of(
+    db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID | None = None
+) -> tzinfo:
+    """The zone this person reads times in: theirs, else the workspace's, else IST."""
+    row = (
+        await db.execute(
+            select(User.timezone, Workspace.timezone)
+            .select_from(Workspace)
+            .outerjoin(User, and_(User.id == user_id, User.workspace_id == Workspace.id))
+            .where(Workspace.id == workspace_id)
+        )
+    ).first()
+    return zone(*row) if row else zone()
 
 
 def days_late(task: Task) -> int | None:
@@ -147,6 +179,7 @@ class Reach:
 
 
 async def reach_of(db: AsyncSession, p: Principal) -> Reach:
+    use_zone(await zone_of(db, p.workspace_id, p.user_id))
     rows = (
         await db.execute(
             select(TeamMember.team_id, TeamMember.role).where(
@@ -184,6 +217,7 @@ __all__ = [
     "IST",
     "SIZE_POINTS",
     "Reach",
+    "current_zone",
     "day_of",
     "days_late",
     "end_of",
@@ -191,4 +225,6 @@ __all__ = [
     "start_of",
     "timeliness",
     "today",
+    "use_zone",
+    "zone_of",
 ]

@@ -28,6 +28,12 @@ export interface Me {
   /** Linked to an AakaarIO account (can also arrive through "Continue with AakaarIO"). */
   aakaario_linked?: boolean;
   plan?: string | null;
+  /** IANA zone the person picked (null until set). */
+  timezone?: string | null;
+  /** The workspace's default zone for members who haven't picked one. */
+  workspace_timezone?: string | null;
+  /** What ORION uses: theirs, else the workspace's, else Asia/Kolkata. */
+  effective_timezone?: string;
 }
 
 export interface LevelOption {

@@ -19,7 +19,7 @@ these return.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.models.team import Team, TeamMember
 from apps.crm_api.routers.company import redact_document_audit
+from apps.crm_api.services.work import zone_of
 from shared.audit.service import AuditService
 from shared.auth_rbac import invite_signup, invites, levels, login_codes
 from shared.auth_rbac.dependencies import get_current_principal
@@ -50,8 +51,6 @@ Anyone = Annotated[Principal, Depends(get_current_principal)]
 ManagerUp = Annotated[Principal, Depends(levels.require_level(levels.MANAGER))]
 AdminUp = Annotated[Principal, Depends(levels.require_level(levels.ADMIN))]
 
-# Due dates are calendar days, read in the company's time zone.
-IST = timezone(timedelta(hours=5, minutes=30))
 
 
 class PersonPatch(BaseModel):
@@ -89,11 +88,15 @@ class JoinVerifyIn(BaseModel):
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
-def _week() -> tuple[date, datetime, date]:
-    """(today, Monday 00:00 as an instant, Sunday)"""
-    today = datetime.now(IST).date()
+async def _zone(db: AsyncSession, p: Principal) -> tzinfo:
+    return await zone_of(db, p.workspace_id, p.user_id)
+
+
+def _week(tz: tzinfo) -> tuple[date, datetime, date]:
+    """(today, Monday 00:00 as an instant, Sunday), in the reader's zone."""
+    today = datetime.now(tz).date()
     monday = today - timedelta(days=today.weekday())
-    return today, datetime.combine(monday, datetime.min.time(), IST), monday + timedelta(days=6)
+    return today, datetime.combine(monday, datetime.min.time(), tz), monday + timedelta(days=6)
 
 
 async def _lock(db: AsyncSession, p: Principal) -> Workspace:
@@ -182,7 +185,7 @@ async def _boss(
 async def _task_counts(
     db: AsyncSession, p: Principal, people: set[uuid.UUID] | None
 ) -> dict[str, int]:
-    today, monday, sunday = _week()
+    today, monday, sunday = _week(await _zone(db, p))
     is_open = Task.status == TaskStatus.OPEN
     where = [Task.workspace_id == p.workspace_id]
     if people is not None:
@@ -239,7 +242,7 @@ async def _audit_rows(db: AsyncSession, p: Principal, stmt: Any) -> list[dict[st
 
 # ── the panel's home ──────────────────────────────────────────────────────
 async def _team_rows(db: AsyncSession, p: Principal) -> list[dict[str, Any]]:
-    today = _week()[0]
+    today = _week(await _zone(db, p))[0]
     is_open = Task.status == TaskStatus.OPEN
     late = and_(is_open, Task.submitted_at.is_(None), Task.due_date < today)
     rows = await db.execute(
@@ -361,7 +364,7 @@ async def _people(
         u.id: u.full_name or u.email
         for u in (await db.execute(select(User).where(User.id.in_(bosses)))).scalars()
     }
-    today = _week()[0]
+    today = _week(await _zone(db, p))[0]
     late = func.coalesce(
         func.sum(case((and_(Task.submitted_at.is_(None), Task.due_date < today), 1), else_=0)), 0
     )
@@ -546,6 +549,7 @@ async def _email_invite(
         role=levels.LEVEL_NAMES[i.level],
         url=f"{account_mail.app_base(link_base)}/join#invite={secret}",
         expires_at=i.expires_at,
+        timezone=workspace.timezone if workspace else None,
     )
 
 

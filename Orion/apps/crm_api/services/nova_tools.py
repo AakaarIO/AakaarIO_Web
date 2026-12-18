@@ -13,7 +13,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
@@ -28,7 +28,7 @@ from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
 from apps.crm_api.services.syncup import visible_rooms
-from apps.crm_api.services.work import IST, Reach, reach_of, start_of, today
+from apps.crm_api.services.work import IST, Reach, reach_of, start_of, today, zone_of
 from shared.auth_rbac import levels
 from shared.auth_rbac.service import Principal
 from shared.db.models.user import User
@@ -47,6 +47,7 @@ class Ctx:
     p: Principal
     reach: Reach
     github: GithubConnection | None
+    tz: tzinfo = IST
     sources: dict[str, dict[str, str]] = field(default_factory=dict)
     drafts: list[dict[str, Any]] = field(default_factory=list)
 
@@ -88,8 +89,8 @@ def _s(description: str, enum: list[str] | None = None) -> dict[str, Any]:
     return {"type": "string", "description": description, **({"enum": enum} if enum else {})}
 
 
-def _day(moment: datetime | None) -> str | None:
-    return moment.astimezone(IST).date().isoformat() if moment else None
+def _day(moment: datetime | None, tz: tzinfo = IST) -> str | None:
+    return moment.astimezone(tz).date().isoformat() if moment else None
 
 
 async def _people(db: AsyncSession, p: Principal) -> dict[uuid.UUID, User]:
@@ -128,7 +129,7 @@ async def find_tasks(
     text: str = "",
 ) -> dict[str, Any]:
     people = await _people(c.db, c.p)
-    now = today()
+    now = today(c.tz)
     q = select(Task).where(Task.workspace_id == c.p.workspace_id, c.reach.visible())
     if who.strip().lower() == "unassigned":
         q = q.where(Task.assigned_to.is_(None))
@@ -175,7 +176,7 @@ async def find_tasks(
 
 async def team_workload(c: Ctx) -> dict[str, Any]:
     people = await _people(c.db, c.p)
-    late = Task.due_date < today()
+    late = Task.due_date < today(c.tz)
     rows = await c.db.execute(
         select(
             Task.assigned_to,
@@ -255,7 +256,7 @@ async def performance(c: Ctx, who: str = "", days: int = 30) -> dict[str, Any]:
 
 async def calendar(c: Ctx, start: str = "", days: int = 7) -> dict[str, Any]:
     try:
-        first = date.fromisoformat(start) if start else today()
+        first = date.fromisoformat(start) if start else today(c.tz)
     except ValueError as exc:
         raise LookupError_("start must be a date like 2026-12-31") from exc
     end = first + timedelta(days=max(1, min(int(days), 62)))
@@ -264,8 +265,8 @@ async def calendar(c: Ctx, start: str = "", days: int = 7) -> dict[str, Any]:
             select(CalendarEvent)
             .where(
                 CalendarEvent.workspace_id == c.p.workspace_id,
-                CalendarEvent.start_at < start_of(end),
-                CalendarEvent.end_at > start_of(first),
+                CalendarEvent.start_at < start_of(end, c.tz),
+                CalendarEvent.end_at > start_of(first, c.tz),
                 or_(
                     CalendarEvent.room_id.is_(None), CalendarEvent.room_id.in_(visible_rooms(c.p))
                 ),
@@ -282,8 +283,8 @@ async def calendar(c: Ctx, start: str = "", days: int = 7) -> dict[str, Any]:
             {
                 "title": e.title,
                 "kind": e.kind,
-                "starts": e.start_at.astimezone(IST).strftime("%a %d %b %Y %H:%M"),
-                "ends": e.end_at.astimezone(IST).strftime("%H:%M"),
+                "starts": e.start_at.astimezone(c.tz).strftime("%a %d %b %Y %H:%M"),
+                "ends": e.end_at.astimezone(c.tz).strftime("%H:%M"),
                 "with": e.account,
                 "location": e.location,
             }
@@ -379,7 +380,7 @@ async def find_deals(
                 "status": d.status.value,
                 "company": company,
                 "contact": f"{first} {last}".strip() if first else None,
-                "created": _day(d.created_at),
+                "created": _day(d.created_at, c.tz),
                 "days_since_last_change": (now - d.updated_at).days,
                 "lost_reason": d.lost_reason,
             }
@@ -423,7 +424,7 @@ async def find_leads(
                 "source": x.source,
                 "owner": _name(people.get(x.owner_id)) if x.owner_id else "unassigned",
                 "email": x.email,
-                "added": _day(x.created_at),
+                "added": _day(x.created_at, c.tz),
             }
             for x in rows
         ],
@@ -693,7 +694,13 @@ def offered(p: Principal, conn: GithubConnection | None) -> list[Tool]:
 
 
 async def context(db: AsyncSession, p: Principal, conn: GithubConnection | None) -> Ctx:
-    return Ctx(db=db, p=p, reach=await reach_of(db, p), github=conn)
+    return Ctx(
+        db=db,
+        p=p,
+        reach=await reach_of(db, p),
+        github=conn,
+        tz=await zone_of(db, p.workspace_id, p.user_id),
+    )
 
 
 __all__ = ["BY_NAME", "TOOLS", "Ctx", "LookupError_", "Tool", "context", "offered", "readable"]

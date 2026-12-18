@@ -49,6 +49,8 @@ from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_session
 from shared.notifications import account_mail, templates
+from shared.timezones import is_valid as valid_timezone
+from shared.timezones import zone_for
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
@@ -282,6 +284,7 @@ async def _alert(
         base=account_mail.app_base(app_base),
         glance=await _glance(session, user),
         every_time=every_time,
+        timezone=str(zone_for(user, await session.get(Workspace, user.workspace_id))),
     )
 
 
@@ -527,37 +530,85 @@ async def me(
         plan=workspace.plan if workspace else None,
         plan_expires_at=workspace.plan_expires_at if workspace else None,
         entitlements=(workspace.entitlements or {}) if workspace else {},
+        timezone=user.timezone if user else None,
+        workspace_timezone=workspace.timezone if workspace else None,
+        effective_timezone=str(zone_for(user, workspace)),
     )
 
 
 # ── your own account, edited in ORION ─────────────────────────────────────
 class ProfileUpdate(BaseModel):
-    full_name: str = Field(min_length=1, max_length=200)
+    """Send only what changes. A time zone is an IANA name ("Europe/London");
+    an empty string clears it. `workspace_timezone` needs Admin or above."""
+
+    full_name: str | None = Field(default=None, min_length=1, max_length=200)
+    timezone: str | None = Field(default=None, max_length=64)
+    workspace_timezone: str | None = Field(default=None, max_length=64)
 
 
-@router.patch("/me", response_model=PrincipalRead, summary="Change your name")
+def _zone_or_none(name: str) -> str | None:
+    name = name.strip()
+    if not name:
+        return None
+    if not valid_timezone(name):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a time zone from the list")
+    return name
+
+
+@router.patch("/me", response_model=PrincipalRead, summary="Change your name or time zone")
 async def update_me(
     payload: ProfileUpdate,
     principal: CurrentPrincipal,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
 ) -> PrincipalRead:
-    name = " ".join(payload.full_name.split())
-    if not name or any(ord(ch) < 32 for ch in payload.full_name):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter your name")
     user = await session.get(User, principal.user_id)
     if user is None or user.workspace_id != principal.workspace_id:
         raise _INVALID_CREDENTIALS
-    before = user.full_name
-    user.full_name = name
-    await session.flush()
-    await AuditService(session, principal.workspace_id).record(
-        action="user.name_changed",
-        entity_type="user",
-        entity_id=user.id,
-        actor_id=user.id,
-        before={"full_name": before},
-        after={"full_name": name},
-    )
+    audit = AuditService(session, principal.workspace_id)
+    if payload.full_name is not None:
+        name = " ".join(payload.full_name.split())
+        if not name or any(ord(ch) < 32 for ch in payload.full_name):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter your name")
+        before = user.full_name
+        user.full_name = name
+        await session.flush()
+        await audit.record(
+            action="user.name_changed",
+            entity_type="user",
+            entity_id=user.id,
+            actor_id=user.id,
+            before={"full_name": before},
+            after={"full_name": name},
+        )
+    if payload.timezone is not None:
+        tz = _zone_or_none(payload.timezone)
+        if tz != user.timezone:
+            before_tz, user.timezone = user.timezone, tz
+            await session.flush()
+            await audit.record(
+                action="user.timezone_changed",
+                entity_type="user",
+                entity_id=user.id,
+                actor_id=user.id,
+                before={"timezone": before_tz},
+                after={"timezone": tz},
+            )
+    if payload.workspace_timezone is not None:
+        if principal.level < levels.ADMIN:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an Admin or Owner can change this")
+        tz = _zone_or_none(payload.workspace_timezone)
+        workspace = await session.get(Workspace, principal.workspace_id)
+        if workspace is not None and tz != workspace.timezone:
+            before_tz, workspace.timezone = workspace.timezone, tz
+            await session.flush()
+            await audit.record(
+                action="workspace.timezone_changed",
+                entity_type="workspace",
+                entity_id=workspace.id,
+                actor_id=user.id,
+                before={"timezone": before_tz},
+                after={"timezone": tz},
+            )
     return await me(principal, session)
 
 
@@ -681,6 +732,7 @@ async def email_change_verify(
         new=row.email,
         name=user.full_name or old,
         base=account_mail.app_base(payload.app_base),
+        timezone=str(zone_for(user, await session.get(Workspace, user.workspace_id))),
     )
     principal = Principal(
         user_id=principal.user_id,

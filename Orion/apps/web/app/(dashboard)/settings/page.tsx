@@ -22,6 +22,7 @@ import { cn } from "@/shared/lib/utils";
 import { ProfileCard } from "@/features/settings/components/profile-card";
 import { SecurityCard } from "@/features/settings/components/security-card";
 import { WorkspaceProfileCard } from "@/features/settings/components/workspace-profile-card";
+import { TimeZoneCard } from "@/features/settings/components/time-zone-card";
 import { SHORTCUTS } from "@/shared/components/layout/keyboard-shortcuts";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 
@@ -136,6 +137,7 @@ export default function SettingsPage() {
                 {activeTab === "profile" && (
                   <>
                     <ProfileCard />
+                    <TimeZoneCard />
                     <WorkspaceProfileCard />
                   </>
                 )}

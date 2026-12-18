@@ -28,13 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.github import GithubConnection
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaUsage
 from apps.crm_api.services import nova_build, nova_edit, nova_models, nova_tools
-from apps.crm_api.services.work import IST, today
+from apps.crm_api.services.work import today
 from shared.auth_rbac import levels
 from shared.auth_rbac.service import Principal
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
 from shared.db.session import get_sessionmaker
 from shared.integrations import gemini, github
+from shared.timezones import zone_for
 
 log = logging.getLogger("orion.nova")
 MAX_STEPS = 6  # rounds of lookups before it has to answer
@@ -101,7 +102,7 @@ async def _settle(
 
 # ── the question ──────────────────────────────────────────────────────────
 def _system(p: Principal, me: User, w: Workspace | None, page: str, repos: list[str]) -> str:
-    now = datetime.now(IST)
+    now = datetime.now(zone_for(me, w))
     return f"""You are Nova, the assistant inside ORION, a CRM and work tracker.
 
 How to answer:
@@ -119,7 +120,7 @@ How to answer:
 
 {"GitHub repositories you can read: " + ", ".join(repos) if repos else "No GitHub repository is connected for you to read."}
 You are talking with {me.full_name or me.email}, {levels.LEVEL_NAMES.get(p.level, "Employee")} at {w.name if w else "their company"}. They are on the page: {page or "Nova"}.
-It is {now:%A %d %B %Y, %H:%M} (India time)."""
+It is {now:%A %d %B %Y, %H:%M} ({now:%Z}, {now.tzinfo})."""
 
 
 async def _run(tool: nova_tools.Tool, args: dict[str, Any], p: Principal, conn: GithubConnection | None) -> tuple[dict[str, Any], nova_tools.Ctx | None]:

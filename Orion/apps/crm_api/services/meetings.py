@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.services.work import zone_of
 from shared.db.models.integration_connection import IntegrationConnection
 from shared.integrations import google_calendar as gc
 from shared.integrations import zoom as zm
@@ -72,8 +73,9 @@ async def zoom(db: AsyncSession, ws: uuid.UUID) -> tuple[IntegrationConnection, 
     return conn, await _access_token(db, conn, zm.fresh, zm.ZoomError)
 
 
-def _event_kw(e: CalendarEvent, with_meet: bool) -> dict[str, Any]:
+def _event_kw(e: CalendarEvent, with_meet: bool, timezone: str) -> dict[str, Any]:
     return {
+        "timezone": timezone,
         "title": e.title,
         "start": e.start_at,
         "end": e.end_at,
@@ -101,14 +103,16 @@ async def publish(
         g = await google(db, ws)
         if g:
             conn, token = g
+            tz = str(await zone_of(db, ws, e.created_by))  # the organiser's zone
             if new or not e.google_event_id:
-                res = await run_in_threadpool(gc.create_event, token, **_event_kw(e, google_meet))
+                kw = _event_kw(e, google_meet, tz)
+                res = await run_in_threadpool(gc.create_event, token, **kw)
             else:
                 res = await run_in_threadpool(
                     gc.update_event,
                     token,
                     e.google_event_id,
-                    **_event_kw(e, google_meet and not e.meet_url),
+                    **_event_kw(e, google_meet and not e.meet_url, tz),
                 )
             e.google_event_id, e.google_html_link = res["id"], res["html_link"]
             if google_meet and res["meet_url"]:

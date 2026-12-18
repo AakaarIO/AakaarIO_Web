@@ -15,6 +15,7 @@ import { LEVELS, LevelBadge } from "./level-badge";
 import { PeopleSection } from "./people-section";
 import { PerformanceProfile, PerformanceSection } from "@/features/sessions/components/performance-section";
 import { useSessions } from "@/features/sessions/api";
+import { todayIn } from "@/shared/lib/timezone";
 
 /**
  * One panel for every level. The server says who is asking and returns only
@@ -93,7 +94,7 @@ function OverviewSection({ data, open }: { data: Overview; open: (section: Secti
   const { level, tasks } = data;
   const running = (useSessions().data ?? []).filter((s) => s.state === "active");
   const scope = level >= ADMIN ? "Across the company" : level === MANAGER ? "You and your reporting line" : level === TEAM_LEAD ? "You and the teams you lead" : "Assigned to you";
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const today = todayIn();
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

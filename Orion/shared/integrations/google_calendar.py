@@ -22,6 +22,7 @@ import httpx
 from shared.config.settings import get_settings
 from shared.integrations import connected_account as ca
 from shared.integrations.connected_account import STATE_TTL, Credentials, seal, unseal
+from shared.timezones import DEFAULT_TIMEZONE, zone
 
 PROVIDER = "google_calendar"
 SCOPES = "openid email https://www.googleapis.com/auth/calendar.events"
@@ -118,12 +119,15 @@ def revoke(creds: Credentials) -> None:
 
 # ── events ────────────────────────────────────────────────────────────────
 def _body(*, title: str, start: datetime, end: datetime, notes: str | None, location: str | None,
-          invitees: list[str], with_meet: bool) -> dict[str, Any]:
+          invitees: list[str], with_meet: bool, timezone: str = DEFAULT_TIMEZONE) -> dict[str, Any]:
+    # Google needs the zone to place the event (and its recurrences) right; the
+    # times are sent in that same zone so the two always agree.
+    tz = zone(timezone)
     body: dict[str, Any] = {
         "summary": title,
         "description": notes or "",
-        "start": {"dateTime": start.isoformat()},
-        "end": {"dateTime": end.isoformat()},
+        "start": {"dateTime": start.astimezone(tz).isoformat(), "timeZone": tz.key},
+        "end": {"dateTime": end.astimezone(tz).isoformat(), "timeZone": tz.key},
         "attendees": [{"email": e} for e in invitees],
     }
     if location and location.strip().lower() not in ("google meet", "meet"):

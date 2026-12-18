@@ -39,7 +39,7 @@ from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.models.team import Team, TeamMember
 from apps.crm_api.models.vault import VaultFile, VaultFolder
 from apps.crm_api.models.work_session import SessionReport, WorkSession
-from apps.crm_api.services.work import IST, today
+from apps.crm_api.services.work import current_zone, today
 from shared.audit.service import AuditService
 from shared.auth_rbac import levels, step_up
 from shared.auth_rbac.service import Principal
@@ -172,7 +172,7 @@ async def _count(db: AsyncSession, stmt: Any) -> int:
 
 def _start(d: date) -> datetime:
     """Midnight in India: "today" and "this month" follow the company's clock."""
-    return datetime.combine(d, datetime.min.time(), tzinfo=IST)
+    return datetime.combine(d, datetime.min.time(), tzinfo=current_zone())
 
 
 def _when(at: datetime | date | None) -> str | None:
