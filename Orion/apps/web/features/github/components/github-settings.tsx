@@ -45,6 +45,7 @@ function Repositories({ data }: { data: GithubSettings }) {
       <dl className="mt-1 grid max-w-prose gap-1 text-xs text-muted-foreground">
         <div><dt className="inline font-medium text-foreground">Report bugs: </dt><dd className="inline">everyone who can create tasks can send a bug there, even without a GitHub account.</dd></div>
         <div><dt className="inline font-medium text-foreground">Nova can read: </dt><dd className="inline">anyone in your company can ask Nova about its code, issues, pull requests and board, and what Nova reads is sent to Google’s AI to answer. Leave it off for code not everyone should see.</dd></div>
+        <div><dt className="inline font-medium text-foreground">Either one: </dt><dd className="inline">its commits, branches, pull requests and issues show on the <Link href="/github" className="text-primary hover:underline">GitHub page</Link> for everyone who can see tasks.</dd></div>
       </dl>
       {data.boards_error ? <p role="status" className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">{data.boards_error}.</p> : null}
       {repositories.length ? (

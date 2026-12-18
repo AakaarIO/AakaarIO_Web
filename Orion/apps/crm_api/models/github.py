@@ -16,6 +16,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -94,4 +95,108 @@ class GithubLink(WorkspaceEntity):
     lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-__all__ = ["GithubConnection", "GithubLink"]
+# ── what happens in the repositories, kept so lists don't wait on GitHub ──
+# Filled by webhooks and a scheduled catch-up (services/github_track.py). Only
+# for repositories the workspace chose. `repo` is the name when last seen.
+def _task() -> Mapped[uuid.UUID | None]:
+    return mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
+
+class GithubCommit(WorkspaceEntity):
+    __tablename__ = "github_commits"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "repo_id", "sha", name="uq_github_commits_sha"),
+        Index("ix_github_commits_repo_at", "workspace_id", "repo_id", "committed_at"),
+    )
+
+    repo_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repo: Mapped[str] = mapped_column(String(200), nullable=False)
+    sha: Mapped[str] = mapped_column(String(40), nullable=False)
+    author_login: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    author_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, server_default="")
+    message: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    url: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    # The branch it was first seen on.
+    branch: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    task_id: Mapped[uuid.UUID | None] = _task()
+
+
+class GithubBranch(WorkspaceEntity):
+    __tablename__ = "github_branches"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "repo_id", "name", name="uq_github_branches_name"),
+    )
+
+    repo_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repo: Mapped[str] = mapped_column(String(200), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    protected: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    # When something was last pushed to it, if ORION heard.
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    task_id: Mapped[uuid.UUID | None] = _task()
+
+
+class GithubPull(WorkspaceEntity):
+    __tablename__ = "github_pulls"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "repo_id", "number", name="uq_github_pulls_number"),
+        CheckConstraint("state IN ('open', 'closed', 'merged')", name="state"),
+        Index("ix_github_pulls_repo_at", "workspace_id", "repo_id", "changed_at"),
+    )
+
+    repo_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repo: Mapped[str] = mapped_column(String(200), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, server_default="")
+    state: Mapped[str] = mapped_column(String(8), nullable=False)
+    draft: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    author: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    head: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    base: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    url: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # GitHub's updated_at: an older message never overwrites a newer one.
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    merged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    task_id: Mapped[uuid.UUID | None] = _task()
+
+
+class GithubIssueRow(WorkspaceEntity):
+    """Every issue in a tracked repository. The task behind one ORION made is
+    found through GithubLink (repo_id, issue_number), not stored again here."""
+
+    __tablename__ = "github_issues"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "repo_id", "number", name="uq_github_issues_number"),
+        Index("ix_github_issues_repo_at", "workspace_id", "repo_id", "changed_at"),
+    )
+
+    repo_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repo: Mapped[str] = mapped_column(String(200), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, server_default="")
+    state: Mapped[str] = mapped_column(String(8), nullable=False)
+    author: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    assignees: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    labels: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    url: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+__all__ = [
+    "GithubBranch",
+    "GithubCommit",
+    "GithubConnection",
+    "GithubIssueRow",
+    "GithubLink",
+    "GithubPull",
+]

@@ -21,4 +21,12 @@ def check_task() -> int:
     return run_task_coroutine(check_open()) if github.configured() else 0
 
 
-__all__ = ["check_task", "send_task"]
+@celery_app.task(name="github.track")
+def track_task() -> int:
+    """Catch up on commits, branches, pull requests and issues webhooks missed."""
+    from apps.crm_api.services.github_track import catch_up_all
+
+    return run_task_coroutine(catch_up_all()) if github.configured() else 0
+
+
+__all__ = ["check_task", "send_task", "track_task"]
