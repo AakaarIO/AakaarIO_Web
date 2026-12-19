@@ -3,6 +3,9 @@
     POST /api/v1/meetings/{id}/join               join: recorded, returns the link to open
     POST /api/v1/meetings/{id}/heartbeat          "still here" (every 30 s while in it)
     POST /api/v1/meetings/{id}/leave              left
+    POST /api/v1/meetings/{id}/link/join?t=       the same three from a meeting email's
+    POST /api/v1/meetings/{id}/link/heartbeat?t=  personal Join link (no sign-in: the
+    POST /api/v1/meetings/{id}/link/leave?t=      link is signed for that person)
     GET  /api/v1/meetings/me/active               the meeting you're in now, if any
     GET  /api/v1/meetings/attendance              meetings with live counts      Manager+
     GET  /api/v1/meetings/attendance/people       per person: invited, joined, missed
@@ -28,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.meeting_attendance import MeetingAttendance, MeetingAttendanceLog
+from apps.crm_api.services import meeting_links
 from apps.crm_api.services.work import reach_of
 from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import get_current_principal
@@ -41,6 +45,9 @@ Me = Annotated[Principal, Depends(get_current_principal)]
 ManagerUp = Annotated[Principal, Depends(levels.require_level(levels.MANAGER))]
 
 EARLY = timedelta(minutes=15)  # the Join button works from 15 minutes before
+# A meeting that runs over is still being attended: joins and time keep counting
+# up to this long after its planned end, so the real leaving time is recorded.
+OVERRUN = timedelta(hours=4)
 SILENCE = timedelta(seconds=90)  # no heartbeat for this long: they've left
 STEP = 60  # at most this many seconds counted per heartbeat
 
@@ -94,13 +101,19 @@ def _close(db: AsyncSession, row: MeetingAttendance, at: datetime, kind: str) ->
     db.add(_log(row, kind, at))
 
 
+def _cutoff(row: MeetingAttendance) -> datetime:
+    """Past this, nobody is still in it: the planned end plus the overrun allowance."""
+    return row.end_at + OVERRUN
+
+
 def _settle(db: AsyncSession, rows: list[MeetingAttendance], now: datetime) -> None:
-    """Anyone silent for 90 seconds, or still in after the meeting ended, has left."""
+    """Anyone silent for 90 seconds has left (when last seen); a meeting running
+    over keeps counting until its cutoff."""
     for row in rows:
         if row.left_at is None and now - row.last_seen_at > SILENCE:
-            _close(db, row, min(row.last_seen_at, row.end_at), "timeout")
-        elif row.left_at is None and now >= row.end_at:
-            _close(db, row, row.end_at, "leave")
+            _close(db, row, min(row.last_seen_at, _cutoff(row)), "timeout")
+        elif row.left_at is None and now >= _cutoff(row):
+            _close(db, row, _cutoff(row), "leave")
 
 
 async def record_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> MeetingAttendance:
@@ -108,7 +121,7 @@ async def record_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> Meeti
     now = _now()
     if now < e.start_at - EARLY:
         raise HTTPException(status.HTTP_409_CONFLICT, "This meeting hasn't started yet")
-    if now >= e.end_at:
+    if now >= e.end_at + OVERRUN:
         raise HTTPException(status.HTTP_409_CONFLICT, "This meeting has already ended")
     if p.user_id not in await _invited_ids(db, p.workspace_id, e):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You aren't invited to this meeting")
@@ -154,7 +167,7 @@ async def count_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> bool:
     For Join buttons that also do other things (Sync-up's Start opens the link
     even early, for the organiser to set up)."""
     now = _now()
-    if not (e.start_at - EARLY <= now < e.end_at):
+    if not (e.start_at - EARLY <= now < e.end_at + OVERRUN):
         return False
     if p.user_id not in await _invited_ids(db, p.workspace_id, e):
         return False
@@ -200,10 +213,14 @@ async def join(event_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
 
 @router.post("/{event_id}/heartbeat")
 async def heartbeat(event_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
+    return await _beat(db, p, event_id)
+
+
+async def _beat(db: AsyncSession, p: Principal, event_id: uuid.UUID) -> dict[str, Any]:
     row = await _mine(db, p, event_id)
     now = _now()
-    if now >= row.end_at:
-        _close(db, row, row.end_at, "leave")
+    if now >= _cutoff(row):
+        _close(db, row, _cutoff(row), "leave")
     elif row.left_at is None and now - row.last_seen_at > SILENCE:
         # The tab slept or lost its connection: they left then, and are back now.
         _close(db, row, row.last_seen_at, "timeout")
@@ -219,12 +236,66 @@ async def heartbeat(event_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
 
 @router.post("/{event_id}/leave")
 async def leave(event_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
+    return await _leave(db, p, event_id)
+
+
+async def _leave(db: AsyncSession, p: Principal, event_id: uuid.UUID) -> dict[str, Any]:
     row = await _mine(db, p, event_id)
     now = _now()
     _settle(db, [row], now)
-    _close(db, row, min(now, row.end_at), "leave")
+    _close(db, row, min(now, _cutoff(row)), "leave")
     await db.flush()
     return _presence(row)
+
+
+# ── the personal Join link in meeting emails ──────────────────────────────
+async def _link_principal(db: AsyncSession, event_id: uuid.UUID, token: str) -> Principal:
+    try:
+        user_id, workspace_id = meeting_links.read_token(token, event_id)
+    except meeting_links.BadMeetingLink as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
+    person = await db.get(User, user_id)
+    if person is None or person.workspace_id != workspace_id or not person.is_active:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This join link is no longer valid")
+    return Principal(
+        user_id=person.id,
+        workspace_id=person.workspace_id,
+        email=person.email,
+        permissions=frozenset(),
+        level=person.level,
+    )
+
+
+Token = Annotated[str, Query(alias="t", min_length=20, max_length=2000)]
+
+
+@router.post("/{event_id}/link/join")
+async def link_join(event_id: uuid.UUID, db: Db, token: Token) -> dict[str, Any]:
+    """Joining from the email: counted when it's meeting time; the call opens either way."""
+    p = await _link_principal(db, event_id, token)
+    e = await _event(db, p, event_id)
+    base = {
+        "url": e.meet_url,
+        "title": e.title,
+        "start_at": _iso(e.start_at),
+        "end_at": _iso(e.end_at),
+    }
+    try:
+        row = await record_join(db, p, e)
+    except HTTPException as exc:
+        # too early, long over, or no longer invited: say why, still give the link
+        return {**base, "counted": False, "reason": exc.detail, "in_meeting": False}
+    return {**_presence(row), **base, "counted": True}
+
+
+@router.post("/{event_id}/link/heartbeat")
+async def link_heartbeat(event_id: uuid.UUID, db: Db, token: Token) -> dict[str, Any]:
+    return await _beat(db, await _link_principal(db, event_id, token), event_id)
+
+
+@router.post("/{event_id}/link/leave")
+async def link_leave(event_id: uuid.UUID, db: Db, token: Token) -> dict[str, Any]:
+    return await _leave(db, await _link_principal(db, event_id, token), event_id)
 
 
 @router.get("/me/active")
@@ -377,7 +448,9 @@ async def meetings_attendance(
         if not _visible(p, scope, e, invited):
             continue
         ended = now >= e.end_at
-        live = e.start_at <= now < e.end_at
+        here = rows.get(e.id, {})
+        # running over: still live while anyone is in it
+        live = e.start_at <= now < e.end_at or any(r.left_at is None for r in here.values())
         out.append(
             {
                 "id": str(e.id),
@@ -387,7 +460,7 @@ async def meetings_attendance(
                 "state": "live" if live else ("ended" if ended else "upcoming"),
                 "organiser": names.get(e.created_by, "") if e.created_by else "",
                 "sync_up": e.room_id is not None,
-                "counts": _counts(invited, rows.get(e.id, {}), ended),
+                "counts": _counts(invited, here, ended),
             }
         )
     out.sort(key=lambda m: (m["state"] != "live", m["state"] != "upcoming"))
@@ -502,7 +575,13 @@ async def meeting_attendance(event_id: uuid.UUID, db: Db, p: ManagerUp) -> dict[
         "title": e.title,
         "start_at": e.start_at.isoformat(),
         "end_at": e.end_at.isoformat(),
-        "state": "ended" if ended else ("live" if e.start_at <= now else "upcoming"),
+        "state": (
+            "live"
+            if any(r.left_at is None for r in attended.values()) and e.start_at <= now
+            else "ended"
+            if ended
+            else ("live" if e.start_at <= now else "upcoming")
+        ),
         "counts": _counts(
             invited if shown is None else invited & shown,
             {u: r for u, r in attended.items() if shown is None or u in shown},

@@ -160,23 +160,33 @@ async def test_silence_means_left_and_missed_meetings_count(
     assert detail["counts"]["active"] == 1
     assert [x["kind"] for x in detail["history"] if x["name"] == "Emp"] == ["join", "timeout"]
 
-    # the meeting ends; Emp2 never joined
-    past = datetime.now(UTC) - timedelta(minutes=1)
-    await session.execute(
-        update(CalendarEvent).where(CalendarEvent.id == uuid.UUID(eid)).values(end_at=past)
-    )
-    await session.execute(
-        update(MeetingAttendance)
-        .where(MeetingAttendance.event_id == uuid.UUID(eid))
-        .values(end_at=past)
-    )
-    session.expire_all()
+    async def planned_end(at: datetime) -> None:
+        await session.execute(
+            update(CalendarEvent).where(CalendarEvent.id == uuid.UUID(eid)).values(end_at=at)
+        )
+        await session.execute(
+            update(MeetingAttendance)
+            .where(MeetingAttendance.event_id == uuid.UUID(eid))
+            .values(end_at=at)
+        )
+        session.expire_all()
+
+    # the planned end passes while Owner is still in: it is running over, so Owner
+    # is still counted and the meeting is still live; Emp2 never joined
+    await planned_end(datetime.now(UTC) - timedelta(minutes=1))
+    running = await _detail(crm_client, co, eid)
+    assert running["state"] == "live"
+    assert _status(running) == {"Emp": "left", "Owner": "joined", "Emp2": "not_joined"}
+    assert running["counts"]["active"] == 1
+
+    # long after the planned end (past the 4-hour allowance) everyone has left
+    await planned_end(datetime.now(UTC) - timedelta(hours=5))
     ended = await _detail(crm_client, co, eid)
     assert ended["state"] == "ended"
     assert _status(ended) == {"Emp": "left", "Owner": "left", "Emp2": "not_joined"}
     assert ended["counts"]["not_joined"] == 1 and ended["counts"]["active"] == 0
     late = await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp2"))
-    assert late.status_code == 409  # can't join after it ended
+    assert late.status_code == 409  # can't join once it's long over
 
     people = (await crm_client.get(f"{M}/attendance/people", headers=co.h("owner"))).json()
     by = {x["name"]: x for x in people["people"]}
@@ -239,3 +249,122 @@ async def test_only_managers_and_up_see_attendance(
     assert {x["name"] for x in people["people"]} == {"Emp2", "Manager2"}
     # Admins see everyone
     assert len(_status(await _detail(crm_client, co, eid, "admin"))) == 3
+
+
+async def test_time_keeps_counting_when_a_meeting_runs_over(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """Planned to end at 10:00, still going at 10:20: the leave time is 10:20, not 10:00."""
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-50))
+    assert (await crm_client.post(f"{M}/{eid}/join", headers=co.h("emp"))).status_code == 200
+    planned = datetime.now(UTC) - timedelta(minutes=20)
+    await session.execute(
+        update(CalendarEvent).where(CalendarEvent.id == uuid.UUID(eid)).values(end_at=planned)
+    )
+    await session.execute(
+        update(MeetingAttendance)
+        .where(MeetingAttendance.event_id == uuid.UUID(eid))
+        .values(end_at=planned)
+    )
+    session.expire_all()
+    beat = await crm_client.post(f"{M}/{eid}/heartbeat", headers=co.h("emp"))
+    assert beat.status_code == 200 and beat.json()["in_meeting"] is True  # still in, 20 min over
+    left = await crm_client.post(f"{M}/{eid}/leave", headers=co.h("emp"))
+    assert left.status_code == 200
+    row = (
+        await session.execute(
+            select(MeetingAttendance).where(MeetingAttendance.event_id == uuid.UUID(eid))
+        )
+    ).scalar_one()
+    await session.refresh(row)
+    assert row.left_at is not None and row.left_at > planned + timedelta(minutes=19)
+
+
+async def test_the_email_join_link_counts_the_join(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """Joining from the email's Join link counts, with no sign-in, for that person only."""
+    from apps.crm_api.services import meeting_links
+
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-5))
+    e = await session.get(CalendarEvent, uuid.UUID(eid))
+    assert e is not None
+    e.meet_url = "https://meet.example.com/abc"
+    await session.flush()
+    emp = uuid.UUID(co.ids["emp"])
+    token = meeting_links.join_token(
+        event_id=e.id, user_id=emp, workspace_id=e.workspace_id, end_at=e.end_at
+    )
+
+    joined = await crm_client.post(f"{M}/{eid}/link/join", params={"t": token})
+    assert joined.status_code == 200, joined.text
+    assert joined.json()["counted"] is True and joined.json()["url"] == e.meet_url
+    detail = await _detail(crm_client, co, eid)
+    assert _status(detail)["Emp"] == "joined"
+
+    assert (
+        await crm_client.post(f"{M}/{eid}/link/heartbeat", params={"t": token})
+    ).status_code == 200
+    gone = await crm_client.post(f"{M}/{eid}/link/leave", params={"t": token})
+    assert gone.status_code == 200 and gone.json()["in_meeting"] is False
+
+    # a link made for another meeting, or tampered with, counts nothing
+    other = await _meeting(crm_client, session, co, starts_in=timedelta(minutes=-5))
+    assert (await crm_client.post(f"{M}/{other}/link/join", params={"t": token})).status_code == 401
+    assert (
+        await crm_client.post(f"{M}/{eid}/link/join", params={"t": token[:-4] + "abcd"})
+    ).status_code == 401
+
+
+async def test_the_email_join_link_replaces_the_raw_link(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """The Join link in the email and in its calendar invite is the person's tracked link."""
+    from apps.crm_api.models.people_ops import Notification
+    from apps.crm_api.services import notify as nt
+    from shared.notifications.ics import meeting_ics
+
+    eid = await _meeting(crm_client, session, co, starts_in=timedelta(hours=2))
+    e = await session.get(CalendarEvent, uuid.UUID(eid))
+    assert e is not None
+    e.meet_url = "https://meet.example.com/abc"
+    n = (
+        (
+            await session.execute(
+                select(Notification).where(
+                    Notification.entity_id == e.id, Notification.user_id == uuid.UUID(co.ids["emp"])
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    assert n is not None
+    # the invitation as it is queued for a meeting with a video link
+    n.facts = [*n.facts, ["Join", e.meet_url]]
+    n.calendar_method = "REQUEST"
+    n.calendar_ics = meeting_ics(
+        event_id=e.id,
+        method="REQUEST",
+        title=e.title,
+        start_at=e.start_at,
+        end_at=e.end_at,
+        organiser_name="Owner",
+        organiser_email="owner@example.com",
+        attendees=[],
+        join_url=e.meet_url,
+    )
+    await session.flush()
+    link = await nt._join_url_for(session, n)
+    assert link and f"/meet/{eid}#t=" in link
+    email = nt.render(n, name="Emp", workspace="Acme", join_url=link)
+    assert link in email.text and e.meet_url not in email.text
+    assert email.calendar is not None
+    flat = email.calendar[1].replace("\r\n ", "")
+    assert link in flat and e.meet_url not in flat

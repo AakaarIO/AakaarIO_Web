@@ -25,8 +25,10 @@ from sqlalchemy import or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.people_ops import Notification, NotificationPreference
 from apps.crm_api.models.team import TeamMember
+from apps.crm_api.services import meeting_links
 from shared.config.settings import get_settings
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
@@ -34,6 +36,7 @@ from shared.db.session import get_sessionmaker
 from shared.notifications import templates
 from shared.notifications.account_mail import app_base
 from shared.notifications.email import MailRefused, email_ready, send
+from shared.notifications.ics import retarget
 
 log = logging.getLogger(__name__)
 
@@ -160,22 +163,45 @@ async def notify(
 
 
 # ── delivery ──────────────────────────────────────────────────────────────
-def render(n: Notification, *, name: str, workspace: str) -> templates.Email:
+def render(
+    n: Notification, *, name: str, workspace: str, join_url: str | None = None
+) -> templates.Email:
+    """`join_url`: this person's own tracked Join link, for a meeting email."""
     url = f"{web_base()}{n.link or '/notifications'}"
+    facts = [(str(k), str(v)) for k, v in (n.facts or [])]
+    meet = next((v for k, v in facts if k == "Join"), None)
+    if join_url and meet:
+        # every place the call's own link shows (Join, and Where when it is the link)
+        facts = [(k, join_url if k == "Join" or v == meet else v) for k, v in facts]
     email = templates.activity(
         name=name,
         eyebrow=LABEL.get(n.category, "ORION"),
         title=n.title,
         body=n.body,
-        facts=[(str(k), str(v)) for k, v in (n.facts or [])],
+        facts=facts,
         url=url,
         workspace=workspace,
         reason=f"{LABEL.get(n.category, 'ORION').lower()} updates",
         settings_url=f"{web_base()}/settings?tab=notifications",
     )
     if n.calendar_method and n.calendar_ics:
-        return dataclasses.replace(email, calendar=(n.calendar_method, n.calendar_ics))
+        ics = n.calendar_ics
+        if join_url and meet and n.calendar_method == "REQUEST":
+            ics = retarget(ics, meet, join_url)  # the calendar's link counts the join too
+        return dataclasses.replace(email, calendar=(n.calendar_method, ics))
     return email
+
+
+async def _join_url_for(db: AsyncSession, n: Notification) -> str | None:
+    """The recipient's tracked Join link for a meeting they're still invited to."""
+    if n.category != "meeting" or n.entity_id is None or n.event == "meeting.cancelled":
+        return None
+    e = await db.get(CalendarEvent, n.entity_id)
+    if e is None or not e.meet_url or e.workspace_id != n.workspace_id:
+        return None
+    return meeting_links.join_url(
+        web_base(), event_id=e.id, user_id=n.user_id, workspace_id=n.workspace_id, end_at=e.end_at
+    )
 
 
 async def _claim(db: AsyncSession, workspace_id: uuid.UUID | None = None) -> Notification | None:
@@ -210,7 +236,12 @@ async def _send_one(db: AsyncSession, n: Notification) -> bool:
     elif not email_ready():
         values = _retry(n, "Email isn't set up on this server")
     else:
-        message = render(n, name=person.full_name or person.email, workspace=ws.name if ws else "")
+        message = render(
+            n,
+            name=person.full_name or person.email,
+            workspace=ws.name if ws else "",
+            join_url=await _join_url_for(db, n),
+        )
         try:
             await asyncio.to_thread(send, person.email, message)
             values = {"email_status": "sent", "sent_at": datetime.now(UTC), "last_error": None}

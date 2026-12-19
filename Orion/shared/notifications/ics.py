@@ -111,4 +111,12 @@ def meeting_ics(
     return "\r\n".join(_fold(line) for line in lines) + "\r\n"
 
 
-__all__ = ["UID_DOMAIN", "meeting_ics"]
+def retarget(ics: str, old: str, new: str) -> str:
+    """The same invite with `old` (the meeting's own link) swapped for `new`
+    (the reader's tracked link), keeping the lines folded as the format needs."""
+    lines = ics.replace("\r\n ", "").split("\r\n")
+    swapped = [line.replace(old, new) for line in lines]
+    return "\r\n".join(_fold(line) if line else line for line in swapped)
+
+
+__all__ = ["UID_DOMAIN", "meeting_ics", "retarget"]
