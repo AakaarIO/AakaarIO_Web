@@ -115,6 +115,10 @@ class Notification(WorkspaceEntity):
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # A meeting notice's calendar invite (REQUEST or CANCEL plus the iCalendar
+    # text), built when it is queued: a cancelled meeting is gone by send time.
+    calendar_method: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    calendar_ics: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class NotificationPreference(WorkspaceEntity):

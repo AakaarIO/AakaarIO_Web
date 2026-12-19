@@ -1,5 +1,6 @@
 "use client";
 
+import { InviteStatus } from "./invite-status";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
@@ -517,8 +518,8 @@ function EventDialog({
             ) : (
               <span className="text-xs text-muted-foreground">
                 {googleConnected
-                  ? "Google emails the invite to everyone invited."
-                  : "Connect Google Calendar (right panel) to create Meet links."}
+                  ? "Everyone invited gets an email with a calendar invite."
+                  : "Everyone invited gets an email with a calendar invite. Connect Google Calendar (right panel) to add Meet links."}
               </span>
             )}
           </div>
@@ -543,6 +544,7 @@ function EventDialog({
             />
           </label>
         </div>
+        {event && event.kind === "meeting" && event.invitees?.length ? <InviteStatus eventId={event.id} className="mt-3" /> : null}
         <footer className="mt-4 flex items-center justify-between">
           <div>
             {event && onDelete ? (
@@ -1132,7 +1134,7 @@ export function CalendarWorkspace() {
     setDialogEvent(null);
   }
   async function deleteEvent(id: string) {
-    if (!(await confirm({ title: "Delete this event?", description: "Invitees on Google Calendar are told it's cancelled.", confirmLabel: "Delete event" }))) return;
+    if (!(await confirm({ title: "Delete this event?", description: "Everyone invited gets an email that it's cancelled.", confirmLabel: "Delete event" }))) return;
     const previous = apiEvents;
     setApiEvents((rows) => rows.filter((row) => row.id !== id));
     setDialogEvent(undefined);
@@ -1344,7 +1346,7 @@ export function CalendarWorkspace() {
             ) : null}
             {view === "month" ? (
               <div className="grid h-full grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))] border-l border-t orion-grid-line">
-                {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                {WEEKDAY_LABELS.map(
                   (day) => (
                     <div
                       key={day}

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Trash2, Users, Video, X } from "lucide-react";
 import { toast } from "sonner";
+import { InviteStatus } from "@/features/calendar/components/invite-status";
 
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { cn, getInitials } from "@/shared/lib/utils";
@@ -286,7 +287,7 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
   }
 
   return (
-    <Dialog title={meeting ? "Edit meeting" : "Schedule a meeting"} intro={`In ${room.name}. Invites go to the people you pick from this capsule.`}
+    <Dialog title={meeting ? "Edit meeting" : "Schedule a meeting"} intro={`In ${room.name}. Everyone you pick from this capsule gets an email with a calendar invite and an alert in ORION.`}
       onClose={onClose} onSubmit={submit} saving={schedule.isPending || reschedule.isPending} submitLabel={meeting ? "Save changes" : "Schedule"}>
       <label className="block text-xs text-muted-foreground">Title
         <input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={field} />
@@ -317,12 +318,13 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
 }
 
 function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meeting; past: boolean; onOpen: () => void; onEdit: () => void; onCancel: () => void }) {
+  const [showInvites, setShowInvites] = useState(false);
   return (
     <li className="orion-glass-control flex flex-wrap items-center gap-3 rounded-xl p-3">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-medium text-foreground">{meeting.title}</span>
-        <span className="block text-xs text-muted-foreground">{when(meeting.start_at)} · {meeting.invitees.length} invited{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
+        <span className="block text-xs text-muted-foreground">{when(meeting.start_at)} · {meeting.can_edit && meeting.invitees.length ? <button type="button" onClick={() => setShowInvites((v) => !v)} aria-expanded={showInvites} className="underline-offset-2 hover:text-foreground hover:underline">{meeting.invitees.length} invited</button> : `${meeting.invitees.length} invited`}{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
       </span>
       <span className="flex items-center gap-1">
         {!past ? (
@@ -338,6 +340,7 @@ function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meet
           </>
         ) : null}
       </span>
+      {showInvites ? <InviteStatus eventId={meeting.id} className="w-full" /> : null}
     </li>
   );
 }
@@ -360,7 +363,7 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
   };
 
   async function cancelMeeting(meeting: Meeting) {
-    if (!(await confirm({ title: `Cancel “${meeting.title}”?`, description: "Invitees are told on Google Calendar.", confirmLabel: "Cancel meeting", cancelLabel: "Keep it" }))) return;
+    if (!(await confirm({ title: `Cancel “${meeting.title}”?`, description: "Everyone invited gets an email that it's cancelled.", confirmLabel: "Cancel meeting", cancelLabel: "Keep it" }))) return;
     cancel.mutate(meeting.id, { onSuccess: () => toast.success("Meeting cancelled") });
   }
   async function deleteRoom() {

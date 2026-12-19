@@ -85,3 +85,52 @@ def test_smtp_only_when_the_relay_is_not_set(monkeypatch: pytest.MonkeyPatch) ->
     assert mail.email_ready()
     mail.send_email("nia@example.com", "Hi", "body")
     assert used == [("nia@example.com", "Hi", "body", None)]
+
+
+ICS = (
+    "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+)
+
+
+def test_a_meeting_invite_goes_to_aakaario_with_the_email(relay: list[dict[str, Any]]) -> None:
+    from shared.notifications.templates import Email
+
+    mail.send("nia@example.com", Email("Invitation", "text", "<p>html</p>", ("REQUEST", ICS)))
+    assert relay[0]["json"]["calendar"] == {"method": "REQUEST", "ics": ICS}
+
+
+def test_without_an_invite_nothing_extra_is_sent(relay: list[dict[str, Any]]) -> None:
+    from shared.notifications.templates import Email
+
+    mail.send("nia@example.com", Email("Code", "text", "<p>html</p>"))
+    assert "calendar" not in relay[0]["json"]
+
+
+def test_smtp_puts_the_invite_inline_and_attached(monkeypatch: pytest.MonkeyPatch) -> None:
+    import smtplib
+    from email.message import EmailMessage
+
+    s = get_settings()
+    monkeypatch.setattr(s, "aakaario_mail_url", None)
+    monkeypatch.setattr(s, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(s, "smtp_from", "orion@example.com")
+    monkeypatch.setattr(s, "smtp_user", None)
+    sent: list[EmailMessage] = []
+
+    class FakeSMTP:
+        def __init__(self, *a: Any, **k: Any) -> None: ...
+        def __enter__(self) -> FakeSMTP:
+            return self
+
+        def __exit__(self, *a: Any) -> None: ...
+        def starttls(self) -> None: ...
+        def send_message(self, msg: EmailMessage) -> None:
+            sent.append(msg)
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    mail.send_email("nia@example.com", "Invitation", "text", "<p>html</p>", ("REQUEST", ICS))
+    parts = [
+        (p.get_content_type(), p.get_param("method"), p.get_filename()) for p in sent[0].walk()
+    ]
+    assert ("text/calendar", "REQUEST", None) in parts
+    assert ("text/calendar", "REQUEST", "invite.ics") in parts

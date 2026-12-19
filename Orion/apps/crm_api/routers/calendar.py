@@ -19,14 +19,17 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, EmailStr, Field, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.models.people_ops import Notification
+from apps.crm_api.models.team import SyncRoom
 from apps.crm_api.services import meetings, notices
 from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import visible_rooms
+from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.service import Principal
@@ -136,6 +139,75 @@ async def _get(db: AsyncSession, ws: uuid.UUID, event_id: uuid.UUID) -> Calendar
     if e.room_id is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This is a Sync-up meeting — change it in its Sync-up capsule")
     return e
+
+
+class InviteOut(BaseModel):
+    email: str
+    name: str | None
+    #: sent, pending (queued or retrying), failed, skipped (email off), or
+    #: none (not an ORION user, so no ORION email or alert goes to them)
+    status: str
+    sent_at: datetime | None
+    reason: str | None
+
+
+#: Notices that put a meeting into someone's calendar (the newest one counts).
+_INVITE_EVENTS = ("meeting.invited", "meeting.rescheduled", "meeting.updated", "meeting.scheduled")
+
+
+@router.get("/events/{event_id}/invites", response_model=list[InviteOut])
+async def event_invites(event_id: uuid.UUID, db: Db, p: Read) -> list[InviteOut]:
+    """Who the invite reached: one row per invitee. For the organiser and Managers up."""
+    e = await db.get(CalendarEvent, event_id)
+    if e is None or e.workspace_id != p.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
+    if e.room_id is not None:
+        seen = await db.scalar(select(visible_rooms(p).where(SyncRoom.id == e.room_id).exists()))
+        if not seen:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
+    if e.created_by != p.user_id and p.level < levels.MANAGER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the organiser and managers see who got the invite")
+    emails = sorted({str(i).lower() for i in (e.invitees or [])})
+    users = {
+        u.email.lower(): u
+        for u in (
+            await db.execute(select(User).where(User.workspace_id == p.workspace_id, func.lower(User.email).in_(emails)))
+        ).scalars()
+    }
+    latest: dict[uuid.UUID, Notification] = {}
+    if users:
+        rows = (await db.execute(
+            select(Notification)
+            .where(
+                Notification.workspace_id == p.workspace_id,
+                Notification.entity_id == e.id,
+                Notification.event.in_(_INVITE_EVENTS),
+                Notification.user_id.in_([u.id for u in users.values()]),
+            )
+            .order_by(Notification.created_at)
+        )).scalars()
+        for n in rows:
+            latest[n.user_id] = n  # ordered oldest first: the newest wins
+    out: list[InviteOut] = []
+    for email in emails:
+        user = users.get(email)
+        n = latest.get(user.id) if user else None
+        if user is None:
+            out.append(InviteOut(email=email, name=None, status="none", sent_at=None,
+                                 reason="Not in this workspace, so ORION doesn't email them"))
+        elif n is None:
+            out.append(InviteOut(email=email, name=user.full_name, status="none", sent_at=None,
+                                 reason="No invite was queued"))
+        else:
+            reason = None
+            if n.email_status == "failed":
+                reason = "The mail server didn't accept it"
+            elif n.email_status == "skipped":
+                reason = "They turned off meeting emails"
+            elif n.email_status == "pending" and n.attempts:
+                reason = "Trying again shortly"
+            out.append(InviteOut(email=email, name=user.full_name, status=n.email_status, sent_at=n.sent_at, reason=reason))
+    return out
 
 
 @router.patch("/events/{event_id}", response_model=EventOut)

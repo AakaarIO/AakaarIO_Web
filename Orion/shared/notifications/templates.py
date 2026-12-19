@@ -40,6 +40,8 @@ class Email:
     subject: str
     text: str
     html: str
+    #: (method, iCalendar text) for a meeting invite or cancellation.
+    calendar: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)

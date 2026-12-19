@@ -22,6 +22,7 @@
 # The CRM itself is a separate app (ORION_WEB_URL); app/core/sso.py signs the token.
 
 import hmac
+from typing import Literal
 import logging
 import time
 
@@ -30,7 +31,7 @@ import httpx
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlmodel import Session, func, select
 
 from app.billing import checkout, pricebook as pb, service as billing
@@ -214,11 +215,28 @@ def verify(request: Request, body: VerifyIn, current: CurrentUser, session: Sess
     return {"redirect": f"{ORION_WEB_URL}/vault#verified={token}"}
 
 
+class CalendarIn(BaseModel):
+    """A meeting invite or cancellation. Only iCalendar text is accepted, so the
+    relay can't be used to send any other kind of file."""
+
+    method: Literal["REQUEST", "CANCEL"]
+    ics: str = Field(min_length=30, max_length=50_000)
+
+    @field_validator("ics")
+    @classmethod
+    def _is_icalendar(cls, value: str) -> str:
+        text = value.strip()
+        if not (text.startswith("BEGIN:VCALENDAR") and text.endswith("END:VCALENDAR")):
+            raise ValueError("not an iCalendar file")
+        return value
+
+
 class MailIn(BaseModel):
     to: EmailStr
     subject: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=20_000)
     html: str | None = Field(default=None, max_length=200_000)
+    calendar: CalendarIn | None = None
 
 
 @orionAPI.post("/mail", status_code=202)
@@ -235,8 +253,10 @@ async def mail(request: Request, body: MailIn):
         return _error(401, "UNAUTHORIZED", "Not allowed.")
     subject = " ".join(body.subject.split())  # no line breaks in a header
     try:
+        invite = {"calendar": (body.calendar.method, body.calendar.ics)} if body.calendar else {}
         await run_in_threadpool(
-            mailer.send_email, str(body.to), subject, body.text, body.html, "ORION by AakaarIO"
+            mailer.send_email, str(body.to), subject, body.text, body.html, "ORION by AakaarIO",
+            **invite,
         )
     except Exception as exc:  # the SMTP server said no, or couldn't be reached
         log.warning("ORION mail to a recipient failed: %s", type(exc).__name__)

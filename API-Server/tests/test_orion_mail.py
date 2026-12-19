@@ -99,3 +99,50 @@ def test_plain_send_email_still_works_for_old_callers(monkeypatch):
     email.send_email("nia@example.com", "Hi", "plain body", "<p>html body</p>", "ORION by AakaarIO")
     assert "multipart/alternative" in captured["raw"] and "text/html" in captured["raw"]
     assert "ORION by AakaarIO" in captured["raw"]
+
+
+ICS = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+
+
+def test_a_meeting_invite_travels_with_the_email(c, monkeypatch):
+    out: list[tuple] = []
+    monkeypatch.setattr(orion_api.mailer, "send_email", lambda *a, **k: out.append((a, k)))
+    monkeypatch.setattr(orion_api, "ORION_MAIL_SECRET", SECRET)
+    r = c.post(URL, json={**MAIL, "calendar": {"method": "REQUEST", "ics": ICS}}, headers=auth())
+    assert r.status_code == 202
+    args, kwargs = out[0]
+    assert args[0] == MAIL["to"] and kwargs == {"calendar": ("REQUEST", ICS)}
+
+
+@pytest.mark.parametrize("calendar", [
+    {"method": "PUBLISH", "ics": ICS},                       # only invites and cancellations
+    {"method": "REQUEST", "ics": "<script>not a calendar" * 3},  # only iCalendar text
+])
+def test_the_relay_carries_nothing_but_calendar_invites(c, sent, calendar):
+    assert c.post(URL, json={**MAIL, "calendar": calendar}, headers=auth()).status_code == 422
+    assert sent == []
+
+
+def test_an_invite_is_inline_and_attached(monkeypatch):
+    import smtplib
+    from email import message_from_string
+    from app.core import email as mailer
+
+    sent: list[str] = []
+
+    class FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def starttls(self): pass
+        def login(self, *a): pass
+        def sendmail(self, _from, _to, raw): sent.append(raw)
+        def quit(self): pass
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(mailer, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(mailer, "SMTP_USER", "orion@example.com")
+    mailer.send_email("nia@example.com", "Invitation", "text", "<p>html</p>", "ORION", calendar=("REQUEST", ICS))
+    msg = message_from_string(sent[0])
+    parts = [(p.get_content_type(), p.get_param("method"), p.get_filename()) for p in msg.walk()]
+    assert ("text/calendar", "REQUEST", None) in parts
+    assert ("text/calendar", "REQUEST", "invite.ics") in parts
+    assert ("text/plain", None, None) in parts and ("text/html", None, None) in parts

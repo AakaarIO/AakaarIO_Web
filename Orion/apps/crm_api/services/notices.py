@@ -33,6 +33,7 @@ from apps.crm_api.services import notify as nt
 from apps.crm_api.services.work import today
 from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
+from shared.notifications.ics import meeting_ics
 from shared.timezones import abbreviation, zone
 
 PRIORITY = {"low": "Low", "medium": "Medium", "high": "High", "urgent": "Urgent"}
@@ -337,8 +338,29 @@ async def meeting_changed(
     after: MeetingSnapshot | None,
     link: str = "/calendar",
 ) -> None:
-    """Call with before=None for a new meeting, after=None for a cancelled one."""
+    """Call with before=None for a new meeting, after=None for a cancelled one.
+
+    Every email carries a calendar invite (or cancellation) with one stable
+    UID per meeting, so it lands in, moves or leaves the reader's own calendar.
+    """
     by = await _name(db, actor)
+    organiser = await db.get(User, actor)
+    organiser_email = organiser.email if organiser else None
+
+    def invite(s: MeetingSnapshot, method: str) -> tuple[str, str]:
+        return method, meeting_ics(
+            event_id=event_id,
+            method=method,
+            title=s.title,
+            start_at=s.start_at,
+            end_at=s.end_at,
+            organiser_name=by,
+            organiser_email=organiser_email,
+            attendees=s.invitees,
+            location=s.location,
+            join_url=s.meet_url,
+        )
+
     common: dict[str, Any] = {
         "workspace_id": ws,
         "link": link,
@@ -357,6 +379,7 @@ async def meeting_changed(
             title=f"Cancelled: {before.title}",
             body=f"{by} cancelled this meeting.",
             facts=lambda tz: _meeting_facts(before, by, tz),
+            calendar=invite(before, "CANCEL"),
             **common,
         )
         return
@@ -376,9 +399,28 @@ async def meeting_changed(
         title=f"Invitation: {after.title}",
         body=f"{by} invited you to a meeting.",
         facts=facts,
+        calendar=invite(after, "REQUEST"),
         **common,
     )
     if before is None:
+        # The organiser's own copy: confirmation, and the meeting in their calendar.
+        invited = len(added - {actor})
+        who = "person was" if invited == 1 else "people were"
+        await _notify_zoned(
+            db,
+            ws,
+            {actor},
+            event="meeting.scheduled",
+            title=f"Scheduled: {after.title}",
+            body=(
+                f"Your meeting is booked. {invited} {who} invited by email and in ORION."
+                if invited
+                else "Your meeting is booked."
+            ),
+            facts=facts,
+            calendar=invite(after, "REQUEST"),
+            **{**common, "actor": None},
+        )
         return
     removed = await _people(db, ws, old - set(after.invitees))
     await _notify_zoned(
@@ -389,6 +431,7 @@ async def meeting_changed(
         title=f"Removed from: {before.title}",
         body=f"{by} took you off this meeting.",
         facts=lambda tz: _meeting_facts(before, by, tz),
+        calendar=invite(before, "CANCEL"),
         **common,
     )
     moved = (before.start_at, before.end_at) != (after.start_at, after.end_at)
@@ -413,6 +456,7 @@ async def meeting_changed(
             title=f"{'Rescheduled' if moved else 'Updated'}: {after.title}",
             body=body,
             facts=facts,
+            calendar=invite(after, "REQUEST"),
             **common,
         )
 

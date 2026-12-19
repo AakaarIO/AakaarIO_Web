@@ -14,6 +14,7 @@ attempt is kept on the row, which is the delivery log Admins see.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import uuid
 from collections.abc import Iterable
@@ -97,6 +98,7 @@ async def notify(
     entity_id: uuid.UUID | None = None,
     dedupe_key: str | None = None,
     actor: uuid.UUID | None = None,
+    calendar: tuple[str, str] | None = None,
 ) -> int:
     """Queue one notification per person. The person who acted isn't told
     about their own action. Returns how many were queued (duplicates skipped)."""
@@ -143,6 +145,8 @@ async def notify(
             "dedupe_key": dedupe_key,
             "email_status": "skipped" if uid in off else "pending",
             "last_error": "Email turned off for this kind" if uid in off else None,
+            "calendar_method": calendar[0] if calendar else None,
+            "calendar_ics": calendar[1] if calendar else None,
         }
         for uid in sorted(people)
     ]
@@ -158,7 +162,7 @@ async def notify(
 # ── delivery ──────────────────────────────────────────────────────────────
 def render(n: Notification, *, name: str, workspace: str) -> templates.Email:
     url = f"{web_base()}{n.link or '/notifications'}"
-    return templates.activity(
+    email = templates.activity(
         name=name,
         eyebrow=LABEL.get(n.category, "ORION"),
         title=n.title,
@@ -169,6 +173,9 @@ def render(n: Notification, *, name: str, workspace: str) -> templates.Email:
         reason=f"{LABEL.get(n.category, 'ORION').lower()} updates",
         settings_url=f"{web_base()}/settings?tab=notifications",
     )
+    if n.calendar_method and n.calendar_ics:
+        return dataclasses.replace(email, calendar=(n.calendar_method, n.calendar_ics))
+    return email
 
 
 async def _claim(db: AsyncSession, workspace_id: uuid.UUID | None = None) -> Notification | None:

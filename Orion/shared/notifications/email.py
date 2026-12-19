@@ -38,12 +38,21 @@ def email_ready() -> bool:
 
 
 def _via_aakaario(
-    url: str, secret: str, to: str, subject: str, body: str, html: str | None
+    url: str,
+    secret: str,
+    to: str,
+    subject: str,
+    body: str,
+    html: str | None,
+    calendar: tuple[str, str] | None = None,
 ) -> None:
+    payload: dict[str, object] = {"to": to, "subject": subject, "text": body, "html": html}
+    if calendar:
+        payload["calendar"] = {"method": calendar[0], "ics": calendar[1]}
     try:
         r = httpx.post(
             url,
-            json={"to": to, "subject": subject, "text": body, "html": html},
+            json=payload,
             headers={"Authorization": f"Bearer {secret}"},
             timeout=30,
         )
@@ -55,7 +64,9 @@ def _via_aakaario(
         raise MailUnavailable(f"AakaarIO's mail relay answered {r.status_code}")
 
 
-def _via_smtp(to: str, subject: str, body: str, html: str | None) -> None:
+def _via_smtp(
+    to: str, subject: str, body: str, html: str | None, calendar: tuple[str, str] | None = None
+) -> None:
     s = get_settings()
     sender = str(s.smtp_from)
     msg = EmailMessage()
@@ -66,6 +77,17 @@ def _via_smtp(to: str, subject: str, body: str, html: str | None) -> None:
     msg.set_content(body)
     if html:
         msg.add_alternative(html, subtype="html")
+    if calendar:
+        # inline (Gmail/Outlook show "Add to calendar") and as invite.ics for the rest
+        method, ics = calendar
+        msg.add_alternative(ics, subtype="calendar", params={"method": method})
+        msg.add_attachment(
+            ics.encode("utf-8"),
+            maintype="text",
+            subtype="calendar",
+            filename="invite.ics",
+            params={"method": method},
+        )
     try:
         with smtplib.SMTP(str(s.smtp_host), s.smtp_port, timeout=20) as server:
             if s.smtp_port != 25:
@@ -83,22 +105,34 @@ def _via_smtp(to: str, subject: str, body: str, html: str | None) -> None:
         raise MailUnavailable("The mail server couldn't be reached") from exc
 
 
-def send_email(to: str, subject: str, body: str, html: str | None = None) -> None:
+def send_email(
+    to: str,
+    subject: str,
+    body: str,
+    html: str | None = None,
+    calendar: tuple[str, str] | None = None,
+) -> None:
     """Send one email (blocking: call it from a thread). Raises MailRefused or
     MailUnavailable, or RuntimeError when no way to send is set up."""
     subject = " ".join(subject.split())[:200]
     relay = _relay()
     if relay:
-        _via_aakaario(*relay, to, subject, body, html)
+        _via_aakaario(*relay, to, subject, body, html, calendar)
         return
     s = get_settings()
     if not (s.smtp_host and s.smtp_from):
         raise RuntimeError("Email isn't set up (ORION_AAKAARIO_MAIL_URL or ORION_SMTP_HOST)")
-    _via_smtp(to, subject, body, html)
+    if calendar:
+        _via_smtp(to, subject, body, html, calendar)
+    else:
+        _via_smtp(to, subject, body, html)
 
 
 def send(to: str, email: Email) -> None:
-    send_email(to, email.subject, email.text, email.html)
+    if email.calendar:
+        send_email(to, email.subject, email.text, email.html, email.calendar)
+    else:
+        send_email(to, email.subject, email.text, email.html)
 
 
 __all__ = ["MailRefused", "MailUnavailable", "email_ready", "send", "send_email"]
