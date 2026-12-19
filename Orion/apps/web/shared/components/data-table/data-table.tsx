@@ -1,14 +1,14 @@
 "use client";
 
 import {
+  type KeyboardEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
-  type ReactNode,
 } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Search, X } from "lucide-react";
 import { Skeleton } from "@/shared/components/ui/skeleton";
@@ -64,6 +64,25 @@ export interface DataTableProps<T> {
   minWidth?: number;
   /** Changing this value clears search, filters and selection (e.g. a new tab). */
   resetKey?: string;
+  /** Keep search, filters, sort and page in the page link under this prefix,
+   *  so a refresh or a shared link shows the same view (e.g. "leads"). */
+  urlState?: string;
+}
+
+/** The table's view as link parameters: <prefix>.q, <prefix>.sort, <prefix>.page, <prefix>.f.<column>. */
+function readUrlState(prefix: string | undefined) {
+  if (!prefix || typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  const filters: Record<string, string> = {};
+  for (const [key, value] of params) if (key.startsWith(`${prefix}.f.`)) filters[key.slice(prefix.length + 3)] = value;
+  const [sortId, sortDir] = (params.get(`${prefix}.sort`) ?? "").split(".");
+  const page = Number(params.get(`${prefix}.page`));
+  return {
+    query: params.get(`${prefix}.q`) ?? "",
+    filters,
+    sort: sortId ? ({ id: sortId, direction: sortDir === "desc" ? "desc" : "asc" } as SortState) : null,
+    page: Number.isInteger(page) && page > 1 ? page : 1,
+  };
 }
 
 const control =
@@ -103,12 +122,31 @@ function DataTableInner<T>({
   enableColumnToggle = false,
   empty,
   minWidth = 900,
+  urlState,
 }: DataTableProps<T>) {
   const id = useId();
-  const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>(initialFilters);
-  const [sort, setSort] = useState<SortState>(initialSort);
-  const [page, setPage] = useState(1);
+  const [fromUrl] = useState(() => readUrlState(urlState));
+  const [query, setQuery] = useState(fromUrl?.query ?? "");
+  const [filters, setFilters] = useState<Record<string, string>>(() => ({ ...initialFilters, ...(fromUrl?.filters ?? {}) }));
+  const [sort, setSort] = useState<SortState>(fromUrl?.sort ?? initialSort);
+  const [page, setPage] = useState(fromUrl?.page ?? 1);
+  // Write the view back into the link (replaced, not pushed: Back still leaves the page).
+  useEffect(() => {
+    if (!urlState) return;
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      for (const key of [...params.keys()]) if (key.startsWith(`${urlState}.`)) params.delete(key);
+      if (query.trim()) params.set(`${urlState}.q`, query.trim());
+      for (const [column, value] of Object.entries(filters)) if (value && value !== "all") params.set(`${urlState}.f.${column}`, value);
+      if (sort) params.set(`${urlState}.sort`, `${sort.id}.${sort.direction}`);
+      if (page > 1) params.set(`${urlState}.page`, String(page));
+      const next = params.toString();
+      if (next !== window.location.search.replace(/^\?/, "")) {
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${next ? `?${next}` : ""}${window.location.hash}`);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [urlState, query, filters, sort, page]);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [hidden, setHidden] = useState<Set<string>>(

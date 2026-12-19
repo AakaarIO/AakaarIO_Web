@@ -40,7 +40,13 @@ function Health() {
                 <Icon className={cn("h-3.5 w-3.5", c.status === "ok" ? "text-emerald-400" : c.status === "down" ? "text-red-400" : c.status === "degraded" ? "text-amber-400" : "text-slate-400")} aria-hidden />
                 {c.name} <span className="ml-auto"><Pill status={c.status} /></span>
               </span>
-              <span className="text-xs text-muted-foreground">{c.detail}</span>
+              {/* setup detail (server settings) folded away: plain words first */}
+              {c.status === "ok" ? <span className="text-xs text-muted-foreground">{c.detail}</span> : (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">{c.status === "down" ? "Not reachable" : "Not set up yet"}</summary>
+                  <span className="mt-1 block font-mono">{c.detail}</span>
+                </details>
+              )}
               <span className="text-xs text-muted-foreground">{formatMs(c.latency_ms)} · checked {ago(c.checked_at)}</span>
             </li>
           );
@@ -123,7 +129,7 @@ function Issues({ hours }: { hours: number }) {
               <Pill status={i.severity} /> <span className="font-medium text-foreground">{i.title}</span>
               <span className="text-muted-foreground">{i.source}</span>
               <span className="ml-auto text-muted-foreground">last seen {ago(i.last_seen)}</span>
-              {i.detail ? <p className="w-full truncate font-mono text-xs text-muted-foreground" title={i.detail}>{i.detail}</p> : null}
+              {i.detail ? <details className="w-full text-xs text-muted-foreground"><summary className="cursor-pointer">Technical details</summary><p className="mt-1 break-words font-mono">{i.detail}</p></details> : null}
             </li>
           ))}
         </ul>

@@ -12,7 +12,8 @@ import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { maxLength, required, rules } from "@/shared/lib/validators";
-import { SIZES, useAssignable, useWorkMutations, type TaskInput } from "../api";
+import { SIZES, shortDay, todayIso, useAssignable, useWorkMutations, type TaskInput } from "../api";
+import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary aria-[invalid]:border-destructive/60";
 const RULES = { title: rules(required("a title"), maxLength(200, "The title")) };
@@ -44,6 +45,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
     size: task?.size ?? "M",
   });
   const set = <K extends keyof TaskInput>(key: K, value: TaskInput[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const requestClose = useDiscardGuard(draft, onClose);
   const v = useFormValidation(draft, RULES, "task");
   const saving = create.isPending || update.isPending;
   const error = create.error ?? update.error;
@@ -71,12 +73,12 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="task-dialog-title"
-      onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
+      onKeyDown={(event) => { if (event.key === "Escape") void requestClose(); }}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={() => void requestClose()} className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
       <form onSubmit={submit} noValidate className="neon-panel relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-3">
           <h2 id="task-dialog-title" className="text-base font-semibold text-foreground">{heading}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>
+          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="grid h-8 w-8 place-items-center text-muted-foreground"><X className="h-4 w-4" /></button>
         </header>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground sm:col-span-2">
@@ -95,6 +97,9 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
           <label className="text-xs text-muted-foreground">
             Due date
             <input type="date" value={draft.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} className={field} />
+            {draft.due_date && draft.due_date !== task?.due_date && draft.due_date < todayIso() ? (
+              <span className="mt-1 block text-warning">That date has already passed ({shortDay(draft.due_date)}). The task will show as late.</span>
+            ) : null}
             {task?.original_due_date && draft.due_date !== task.original_due_date ? (
               <span className="mt-1 block">On time is still judged by the first due date, {new Date(`${task.original_due_date}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.</span>
             ) : null}
@@ -143,7 +148,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
         </div>
         {error ? <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{friendlyError(error)}</p> : null}
         <footer className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
+          <button type="button" onClick={() => void requestClose()} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
           <button type="submit" disabled={saving} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">
             {saving ? "Saving…" : task ? "Save changes" : bug ? "Report bug" : "Create task"}
           </button>

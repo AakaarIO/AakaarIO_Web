@@ -10,7 +10,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryProvider>
         {children}
         <Toaster
-          position="bottom-right"
+          // top-centre: clear of the side panels' buttons (bottom right) and their close button (top right)
+          position="top-center"
           toastOptions={{
             className: "glass",
             style: {

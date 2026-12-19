@@ -55,8 +55,8 @@ function Workspace({ canAdmin }: { canAdmin: boolean }) {
       </form>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         <Stat title="Plan" value={w.plan ? w.plan.replace("orion_", "ORION ").replace(/\b\w/g, (c) => c.toUpperCase()) : "—"} note={w.plan_expires_at ? `renews/ends ${when(w.plan_expires_at)}` : "from AakaarIO"} />
-        <Stat title="Members" value={w.members} note={ent.max_users ? `of ${String(ent.max_users)} seats` : "no seat limit set"} />
-        <Stat title="Workflows" value={ent.automation ? "Included" : "Not included"} note="ORION Pro or the Automation add-on" />
+        <Stat title="Members" value={w.members} note={ent.max_users ? `active, of ${String(ent.max_users)} seats` : "active people · no seat limit set"} />
+        <Stat title="Automations" value={w.automation_included ? "Included" : "Not included"} note={w.automation_included ? (w.automation_runs ? `${Number(w.automation_runs).toLocaleString("en-IN")} runs a month` : "no monthly run limit") : "ORION Pro or the Automation add-on"} />
         <Stat title="Account" value={w.linked_to_aakaario ? "AakaarIO SSO" : "Local"} note={w.linked_to_aakaario ? "sign-in and billing live in AakaarIO" : ""} />
       </div>
     </div>

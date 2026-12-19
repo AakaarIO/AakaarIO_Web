@@ -53,7 +53,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           <div className="orion-dashboard-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 orion-topstrip z-20 h-[4.25rem]" />
             <Header />
-            <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[4.5rem] sm:px-4">
+            <main className="orion-dashboard-main min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-[4.5rem] sm:px-4">
               {children}
             </main>
           </div>

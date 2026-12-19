@@ -145,6 +145,7 @@ export function TasksWorkspace() {
 
         {view === "list" ? (
           <DataTable
+          urlState="tasks"
             label="Tasks" rows={shown} columns={columns} getRowId={(t) => t.id} getRowLabel={(t) => t.title} search={false}
             loading={tasksQuery.isLoading} error={tasksQuery.error} onRetry={() => void tasksQuery.refetch()} onOpen={(t) => setSelectedId(t.id)}
             initialSort={{ id: "due", direction: "asc" }} pageSize={10} pageSizeOptions={[10, 25, 50]}

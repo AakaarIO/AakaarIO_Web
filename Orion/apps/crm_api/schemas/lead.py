@@ -9,13 +9,14 @@ from decimal import Decimal
 from pydantic import BaseModel, ConfigDict, Field
 
 from apps.crm_api.models.lead import LeadStatus
+from apps.crm_api.schemas.common import Phone
 
 
 class LeadCreate(BaseModel):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
     email: str | None = Field(default=None, max_length=320)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: Phone = Field(default=None, max_length=50)
     company_name: str | None = Field(default=None, max_length=200)
     source: str | None = Field(default=None, max_length=100)
     score: int = Field(default=0, ge=0, le=100)
@@ -26,7 +27,7 @@ class LeadUpdate(BaseModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
     email: str | None = Field(default=None, max_length=320)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: Phone = Field(default=None, max_length=50)
     company_name: str | None = Field(default=None, max_length=200)
     source: str | None = Field(default=None, max_length=100)
     status: LeadStatus | None = None

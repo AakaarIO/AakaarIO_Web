@@ -129,14 +129,14 @@ async def test_a_duplicate_phone_is_caught_whatever_the_format(
         headers=_auth(crm_token),
     )
     assert again.status_code == 409 and again.json()["field"] == "phone"
-    # short numbers are too common to call duplicates
-    for _ in range(2):
-        ok = await crm_client.post(
+    # a number too short or too long to be a phone is refused outright (ORN-38)
+    for bad in ("101", "1" * 35):
+        r = await crm_client.post(
             "/api/v1/contacts",
-            json={"first_name": "Ext", "last_name": "X", "phone": "101"},
+            json={"first_name": "Ext", "last_name": "X", "phone": bad},
             headers=_auth(crm_token),
         )
-        assert ok.status_code == 201
+        assert r.status_code == 422, bad
 
 
 # ── ORN-10: Convert makes or links the contact, company and deal ─────────
@@ -217,3 +217,23 @@ async def test_convert_links_an_existing_contact_and_company(
         await crm_client.get(f"/api/v1/contacts/{contact['id']}", headers=_auth(crm_token))
     ).json()
     assert linked["company_id"] == company["id"]  # the contact joins the matched company
+
+
+# ── ORN-39: an email sent from your own mail app is logged on the lead ────
+async def test_an_email_can_be_logged_on_a_lead(crm_client: AsyncClient, crm_token: str) -> None:
+    lead = await _lead(crm_client, crm_token, email="logged@example.com")
+    r = await crm_client.post(
+        "/api/v1/notes",
+        json={
+            "entity_type": "lead",
+            "entity_id": lead["id"],
+            "body": "Email sent: Pricing\n\nAttached the quote.",
+        },
+        headers=_auth(crm_token),
+    )
+    assert r.status_code in (200, 201), r.text
+    listed = await crm_client.get(
+        f"/api/v1/notes?entity_type=lead&entity_id={lead['id']}", headers=_auth(crm_token)
+    )
+    assert listed.status_code == 200
+    assert listed.json()[0]["body"].startswith("Email sent: Pricing")

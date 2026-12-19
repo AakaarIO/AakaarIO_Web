@@ -8,6 +8,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from apps.crm_api.schemas.common import Phone
+
 Tag = Annotated[str, Field(min_length=1, max_length=40)]
 
 
@@ -16,7 +18,7 @@ class CompanyCreate(BaseModel):
     domain: str | None = Field(default=None, max_length=255)
     industry: str | None = Field(default=None, max_length=100)
     size: str | None = Field(default=None, max_length=30)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: Phone = Field(default=None, max_length=50)
     headquarters: str | None = Field(default=None, max_length=200)
     status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
     owner: str | None = Field(default=None, max_length=120)
@@ -30,7 +32,7 @@ class CompanyUpdate(BaseModel):
     domain: str | None = Field(default=None, max_length=255)
     industry: str | None = Field(default=None, max_length=100)
     size: str | None = Field(default=None, max_length=30)
-    phone: str | None = Field(default=None, max_length=50)
+    phone: Phone = Field(default=None, max_length=50)
     headquarters: str | None = Field(default=None, max_length=200)
     status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
     owner: str | None = Field(default=None, max_length=120)

@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.audit.service import AuditService
 from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import get_current_principal, require_permission
+from shared.auth_rbac.plans import allows
 from shared.auth_rbac.service import Principal
 from shared.db.models.audit import AuditLog
 from shared.db.models.rbac import Permission, Role, RolePermission, UserRole
@@ -54,11 +55,16 @@ class RolesIn(BaseModel):
 def _ws_out(w: Workspace, members: int) -> dict[str, Any]:
     return {"id": str(w.id), "name": w.name, "slug": w.slug, "plan": w.plan, "plan_expires_at": w.plan_expires_at.isoformat() if w.plan_expires_at else None,
             "entitlements": w.entitlements or {}, "linked_to_aakaario": bool(w.external_ref), "members": members,
+            # the same answers the Company page and the automation engine use (QA ORN-40)
+            "automation_included": allows(w, "automation"),
+            "automation_runs": (w.entitlements or {}).get("automation_runs") if w.plan else None,
             "created_at": w.created_at.isoformat() if w.created_at else None}
 
 
 async def _members_count(db: AsyncSession, ws: uuid.UUID) -> int:
-    return int((await db.execute(select(func.count()).select_from(User).where(User.workspace_id == ws))).scalar_one())
+    # active people only, like the Company page and the seat limit
+    query = select(func.count()).select_from(User).where(User.workspace_id == ws, User.is_active.is_(True))
+    return int((await db.execute(query)).scalar_one())
 
 
 @router.get("")

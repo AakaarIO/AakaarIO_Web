@@ -49,7 +49,7 @@ export function DbtWorkspace() {
             <div>
               <p className={cn("flex items-center gap-2 text-sm font-semibold", s.ready ? "text-emerald-300" : "text-amber-300")}>
                 {s.ready ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-                {s.ready ? "dbt is ready to run" : "dbt isn't installed where pipelines run"}
+                {s.ready ? "dbt is ready to run" : "dbt isn't available yet"}
               </p>
               <ul className="mt-3 flex flex-col gap-2.5">
                 <Check ok={s.installed} label="dbt-core" detail={s.installed ? `Installed${s.version ? ` · ${s.version}` : ""}` : "Not installed"} />
@@ -61,10 +61,13 @@ export function DbtWorkspace() {
                 <p>dbt steps run when their pipeline runs. Add a Transform step with the dbt engine on the Pipelines canvas, then set its project and selection below.</p>
               ) : (
                 <>
-                  <p className="font-medium text-foreground">To enable dbt</p>
-                  <p className="mt-1">Install it in the pipeline worker&apos;s environment:</p>
-                  <code className="mt-1.5 block rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground">{s.install_hint}</code>
-                  <p className="mt-1.5">Until then, dbt steps can be configured but a run will fail with a clear “dbt isn&apos;t installed” error on the run.</p>
+                  <p className="font-medium text-foreground">Not available yet</p>
+                  <p className="mt-1">dbt steps can be set up now; they run once your developer turns dbt on for this server.</p>
+                  <details className="mt-2">
+                    <summary className="cursor-pointer text-foreground">Setup details for your developer</summary>
+                    <p className="mt-1">Install it in the pipeline worker&apos;s environment:</p>
+                    <code className="mt-1.5 block rounded-md border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground">{s.install_hint}</code>
+                  </details>
                 </>
               )}
             </div>

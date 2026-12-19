@@ -36,8 +36,12 @@ const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm te
 const CAPSULE_RULES = { name: rules(required("a name for the capsule"), maxLength(80, "The name")) };
 const DURATIONS = [15, 30, 45, 60, 90, 120];
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+/** "Wed, 1 Jan, 10:00", with the year when it isn't this year (QA ORN-37). */
+const when = (iso: string) => {
+  const at = new Date(iso);
+  const otherYear = at.getFullYear() !== new Date().getFullYear();
+  return at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", ...(otherYear ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
+};
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 function Dialog({ title, intro, onClose, onSubmit, saving, submitLabel, children }: {
@@ -257,6 +261,8 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
     event.preventDefault();
     const begins = new Date(`${date}T${time}`);
     if (Number.isNaN(+begins)) return toast.error("Pick a date and time");
+    // an invitation is for later; moving a past meeting only to a time ahead
+    if (begins.getTime() < Date.now() - 5 * 60_000 && (!meeting || begins.getTime() !== new Date(meeting.start_at).getTime())) return toast.error("Pick a future time. That one has already passed.");
     if (!everyone && attendees.length === 0) return toast.error("Pick at least one attendee");
     if (video === "link" && !/^https:\/\/\S+$/i.test(videoUrl.trim())) return toast.error("Paste the meeting's https:// link");
     const body = {
@@ -293,7 +299,7 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
         <input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={field} />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-xs text-muted-foreground">Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} /></label>
+        <label className="block text-xs text-muted-foreground">Date<input type="date" value={date} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setDate(e.target.value)} className={field} /></label>
         <label className="block text-xs text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
         <label className="block text-xs text-muted-foreground">Length
           <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={field}>

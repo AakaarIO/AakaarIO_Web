@@ -15,6 +15,9 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
 import { useMonth, useSession, useSessionMutations, useSessions, type Progress, type Report, type SessionTask, type WorkSession } from "../api";
+import { FieldError } from "@/shared/components/ui/field-error";
+import { useFormValidation } from "@/shared/hooks/use-form-validation";
+import { maxLength, required, rules } from "@/shared/lib/validators";
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const HEALTH = {
@@ -92,20 +95,29 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [custom, setCustom] = useState(false);
   const end = addDays(start, Math.max(1, days) - 1);
   const weeks = Math.ceil(days / 7);
+  // ORION's own red messages, like every other form (not the browser's pop-ups)
+  const needsTeam = (me?.level ?? 0) < ADMIN;
+  const v = useFormValidation({ name, team }, {
+    name: rules(required("a name for the session"), maxLength(120, "The name")),
+    team: (value: string) => (needsTeam && !value ? "Choose the team this session is for." : null),
+  }, "session");
+  const startsInPast = start < todayIso();
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!v.validateAll()) return;
     create.mutate({ name: name.trim(), goal: goal.trim() || null, team_id: team || null, starts_on: start, ends_on: end }, { onSuccess: (s) => { toast.success("Session created"); onCreated(s); } });
   }
   return (
     <Dialog title="New session" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <label className="block text-xs text-muted-foreground">Name<input autoFocus required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Checkout improvements" className={field} /></label>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <label className="block text-xs text-muted-foreground">Name<input autoFocus maxLength={120} value={name} onChange={(e) => setName(e.target.value)} {...v.field("name")} placeholder="e.g. Checkout improvements" className={cn(field, "aria-[invalid]:border-destructive/60")} /><FieldError id={v.errorId("name")} message={v.error("name")} /></label>
         <label className="block text-xs text-muted-foreground">Goal <span className="opacity-70">(optional)</span><input maxLength={2000} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="What should be true at the end?" className={field} /></label>
         <label className="block text-xs text-muted-foreground">Team
-          <select required={(me?.level ?? 0) < ADMIN} value={team} onChange={(e) => setTeam(e.target.value)} className={field}>
+          <select value={team} onChange={(e) => setTeam(e.target.value)} {...v.field("team")} className={cn(field, "aria-[invalid]:border-destructive/60")}>
             <option value="">{(me?.level ?? 0) >= ADMIN ? `${me?.workspace_name || "Whole company"} (everyone)` : "Choose a team"}</option>
             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
+          <FieldError id={v.errorId("team")} message={v.error("team")} />
         </label>
         <fieldset>
           <legend className="text-xs text-muted-foreground">How long does it run?</legend>
@@ -115,7 +127,9 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             {custom ? <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="number" min={1} max={92} value={days} onChange={(e) => setDays(Math.min(92, Math.max(1, Number(e.target.value) || 1)))} aria-label="Number of days" className="orion-glass-control h-9 w-20 rounded-lg px-3 text-sm text-foreground" />days</label> : null}
           </div>
         </fieldset>
-        <label className="block text-xs text-muted-foreground">Starts<input type="date" required value={start} onChange={(e) => setStart(e.target.value || todayIso())} className={field} /></label>
+        <label className="block text-xs text-muted-foreground">Starts<input type="date" value={start} onChange={(e) => setStart(e.target.value || todayIso())} className={field} />
+          {startsInPast ? <span className="mt-1 block text-warning">This start date has already passed ({shortDay(start)}). Check-ins for the weeks gone by won&apos;t be sent.</span> : null}
+        </label>
         <p className="rounded-lg bg-foreground/5 px-3 py-2 text-xs text-muted-foreground">
           Runs {shortDay(start)} to {shortDay(end)}. You&apos;ll get {weeks === 1 ? (days > 3 ? "a mid-week check and a summary" : "a summary") : `a mid-week check and a summary for each of its ${weeks} weeks`}, then a final result.
         </p>

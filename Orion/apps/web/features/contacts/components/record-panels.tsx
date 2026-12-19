@@ -16,7 +16,7 @@ import { formatMoney } from "@/shared/lib/money";
 
 /** The side panels for one contact or company, from saved data only. */
 
-type EntityType = "contact" | "company";
+type EntityType = "contact" | "company" | "lead";
 
 export interface Note {
   id: string;
@@ -26,7 +26,8 @@ export interface Note {
   can_delete: boolean;
 }
 
-function useNotes(entityType: EntityType, id: string) {
+/** Notes on a contact, company or lead (a logged email is a note too). */
+export function useNotes(entityType: EntityType, id: string) {
   const enabled = useAuthStore((s) => Boolean(s.accessToken));
   const qc = useQueryClient();
   const key = ["crm", "notes", entityType, id];

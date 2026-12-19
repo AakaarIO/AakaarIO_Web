@@ -152,7 +152,10 @@ services:
     build:
       context: ./Orion
       dockerfile: infra/docker/Dockerfile.web
-      args: { NEXT_PUBLIC_AAKAARIO_APP_URL: "${PUBLIC_URL:-http://localhost:8080}" }
+      args:
+        NEXT_PUBLIC_AAKAARIO_APP_URL: "${PUBLIC_URL:-http://localhost:8080}"
+        # AakaarIO serves the shared theme; orion.aakaario.com has no /brand of its own
+        NEXT_PUBLIC_BRAND_URL: "${PUBLIC_URL:-http://localhost:8080}/brand"
     environment:
       ORION_CRM_API_INTERNAL_URL: http://crm-api:8000
     init: true

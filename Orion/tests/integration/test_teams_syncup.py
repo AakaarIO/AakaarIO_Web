@@ -7,12 +7,15 @@ room, and that nothing crosses workspaces.
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.calendar_event import CalendarEvent
 from shared.auth_rbac.permissions import sync_catalog
 from shared.auth_rbac.repository import PermissionRepository, RoleRepository
 from shared.auth_rbac.service import AuthService
@@ -471,18 +474,25 @@ async def test_a_pasted_link_is_the_meeting_and_starts_for_everyone(
     ).status_code == 409
 
 
-async def test_an_ended_meeting_cannot_be_started(crm_client: AsyncClient, people: dict) -> None:
+async def test_an_ended_meeting_cannot_be_started(
+    crm_client: AsyncClient, people: dict, session: AsyncSession
+) -> None:
     url = f"/api/v1/syncup/rooms/{await _capsule(crm_client, people)}/meetings"
-    m = await crm_client.post(
-        url,
-        headers=_h(people, "lead"),
-        json={
-            "title": "Done",
-            "video": "link",
-            "video_url": "https://meet.example.com/x",
-            **_slot(-2),
-        },
+    body = {"title": "Done", "video": "link", "video_url": "https://meet.example.com/x"}
+    # a meeting can't be booked in the past (QA ORN-37) ...
+    past = await crm_client.post(url, headers=_h(people, "lead"), json={**body, **_slot(-2)})
+    assert past.status_code == 422
+    assert "hasn't passed" in past.json()["detail"]
+    # ... so book one ahead and let its time go by
+    m = await crm_client.post(url, headers=_h(people, "lead"), json={**body, **_slot()})
+    assert m.status_code == 201, m.text
+    ended = datetime.now(UTC) - timedelta(hours=2)
+    await session.execute(
+        update(CalendarEvent)
+        .where(CalendarEvent.id == uuid.UUID(m.json()["id"]))
+        .values(start_at=ended, end_at=ended + timedelta(minutes=30))
     )
+    await session.flush()
     s = await crm_client.post(f"{url}/{m.json()['id']}/start", headers=_h(people, "lead"))
     assert s.status_code == 409
     assert "ended" in s.json()["detail"]

@@ -1,6 +1,6 @@
 """Notes on contacts and companies.
 
-    GET    /api/v1/notes?entity_type=contact|company&entity_id=   newest first
+    GET    /api/v1/notes?entity_type=contact|company|lead&entity_id=   newest first
     POST   /api/v1/notes                                          add one
     DELETE /api/v1/notes/{id}                                     its author, or an Admin
 
@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
+from apps.crm_api.models.lead import Lead
 from apps.crm_api.models.record_note import RecordNote
 from shared.audit.service import AuditService
 from shared.auth_rbac import levels
@@ -33,8 +34,8 @@ router = APIRouter(prefix="/api/v1/notes", tags=["notes"])
 Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Me = Annotated[Principal, Depends(get_current_principal)]
 
-MODELS: dict[str, Any] = {"contact": Contact, "company": Company}
-PERMISSION = {"contact": "contacts", "company": "companies"}
+MODELS: dict[str, Any] = {"contact": Contact, "company": Company, "lead": Lead}
+PERMISSION = {"contact": "contacts", "company": "companies", "lead": "leads"}
 
 
 def _require(p: Principal, entity_type: str, action: str) -> None:
@@ -71,7 +72,7 @@ async def _names(db: AsyncSession, p: Principal, ids: set[Any]) -> dict[Any, str
     return {r.id: r.full_name or r.email for r in rows}
 
 
-EntityType = Annotated[str, Query(pattern="^(contact|company)$")]
+EntityType = Annotated[str, Query(pattern="^(contact|company|lead)$")]
 
 
 @router.get("")
@@ -101,7 +102,7 @@ async def list_notes(
 
 
 class NoteIn(BaseModel):
-    entity_type: str = Field(pattern="^(contact|company)$")
+    entity_type: str = Field(pattern="^(contact|company|lead)$")
     entity_id: uuid.UUID
     body: str = Field(min_length=1, max_length=5000)
 

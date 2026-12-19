@@ -14,7 +14,7 @@ from shared.db.base import WorkspaceEntity
 class RecordNote(WorkspaceEntity):
     __tablename__ = "record_notes"
     __table_args__ = (
-        CheckConstraint("entity_type IN ('contact', 'company')", name="entity_type"),
+        CheckConstraint("entity_type IN ('contact', 'company', 'lead')", name="entity_type"),
         Index("ix_record_notes_entity", "entity_type", "entity_id"),
     )
 

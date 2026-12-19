@@ -33,13 +33,20 @@ def csv_path(workspace_id: uuid.UUID, name: str) -> str:
     root = csv_root(workspace_id)
     candidate = (root / str(name)).resolve()
     if candidate.parent != root or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,199}", str(name)):
-        raise ConnectorError("a CSV source reads a file uploaded to this workspace — give the upload's file name, not a path")
+        raise ConnectorError(
+            "a CSV source reads a file uploaded to this workspace — give the upload's file name, not a path"
+        )
     return str(candidate)
 
 
 def _cache_dir(workspace_id: uuid.UUID, kind: str) -> str:
     # Per workspace, and never from client config (security review F3).
-    return str(Path(get_settings().lakehouse_base_uri).parent / "connector-cache" / str(workspace_id) / kind)
+    return str(
+        Path(get_settings().lakehouse_base_uri).parent
+        / "connector-cache"
+        / str(workspace_id)
+        / kind
+    )
 
 
 def build_connector(data_source: DataSource, *, plaintext_credential: str | None) -> Connector:
@@ -51,7 +58,9 @@ def build_connector(data_source: DataSource, *, plaintext_credential: str | None
 
     if data_source.connector_type is ConnectorType.CSV:
         return CsvConnector(
-            file_path=csv_path(data_source.workspace_id, _require(config, "file_path", data_source)),
+            file_path=csv_path(
+                data_source.workspace_id, _require(config, "file_path", data_source)
+            ),
             encoding=config.get("encoding", "utf-8"),
             delimiter=config.get("delimiter", ","),
         )
@@ -160,12 +169,26 @@ def build_connector(data_source: DataSource, *, plaintext_credential: str | None
     raise ConnectorError(f"unsupported connector type: {data_source.connector_type}")
 
 
+#: What each required setting is called on the screen.
+SETTING_NAMES = {
+    "file_path": "a CSV file",
+    "host": "the database host",
+    "database": "the database name",
+    "user": "the database user",
+    "table": "the table to read",
+    "bucket": "the S3 bucket",
+    "key": "the file's key in the bucket",
+    "access_key": "the access key",
+    "url": "the web address",
+    "dataset": "the Kaggle dataset",
+}
+
+
 def _require(config: dict[str, object], key: str, data_source: DataSource) -> str:
     value = config.get(key)
     if not value:
-        raise ConnectorError(
-            f"data source '{data_source.name}' is missing required config key '{key}'"
-        )
+        what = SETTING_NAMES.get(key, f"the {key.replace('_', ' ')} setting")
+        raise ConnectorError(f"“{data_source.name}” needs {what}. Open it and add that.")
     return str(value)
 
 

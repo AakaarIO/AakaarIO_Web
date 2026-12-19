@@ -461,6 +461,7 @@ async def schedule(
     room_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write, background: BackgroundTasks
 ) -> MeetingOut:
     room, access = await _room(db, p, room_id)
+    _not_in_the_past(payload.start_at)
     invitees = await _invitees(db, p, room, payload.attendee_ids)
     await _ensure_free(db, room, payload.start_at, payload.end_at)
     e = CalendarEvent(
@@ -493,6 +494,15 @@ async def schedule(
     return _meeting_out(e, p, access, warning)
 
 
+def _not_in_the_past(start_at: datetime) -> None:
+    """A meeting is an invitation, so it starts later than now (QA ORN-37).
+    A few minutes' grace covers a form filled in just before the hour."""
+    if start_at < datetime.now(UTC) - timedelta(minutes=5):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a time that hasn't passed yet"
+        )
+
+
 @router.patch("/rooms/{room_id}/meetings/{meeting_id}", response_model=MeetingOut)
 async def reschedule(
     room_id: uuid.UUID,
@@ -509,6 +519,8 @@ async def reschedule(
             status.HTTP_403_FORBIDDEN,
             "Only the organiser or a capsule manager can change this meeting",
         )
+    if payload.start_at != e.start_at:
+        _not_in_the_past(payload.start_at)  # moving it: only to a time still ahead
     before = notices.snapshot(e)
     invitees = await _invitees(db, p, room, payload.attendee_ids)
     await _ensure_free(db, room, payload.start_at, payload.end_at, skip=e.id)

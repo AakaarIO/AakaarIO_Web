@@ -25,7 +25,7 @@ export const metadata: Metadata = {
 // themes both apps, and brand-sync applies the accent a person picked in
 // AakaarIO's Settings. Without AakaarIO (standalone dev) these 404 harmlessly
 // and globals.css falls back to the built-in values.
-const BRAND_URL = (process.env.NEXT_PUBLIC_BRAND_URL ?? "/brand").replace(/\/$/, "");
+const BRAND_URL = (process.env.NEXT_PUBLIC_BRAND_URL || "/brand").replace(/\/$/, "");
 
 export default function RootLayout({
   children,

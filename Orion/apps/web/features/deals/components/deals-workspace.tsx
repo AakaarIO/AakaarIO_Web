@@ -34,6 +34,7 @@ import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
 import { formatMoney } from "@/shared/lib/money";
+import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
 
 interface Owner { id: string; name: string }
 
@@ -91,14 +92,15 @@ function DealDialog({ deal, owners, myId, onClose, onSave, onAutosave }: {
   const pickedCompany = findCompany(companies, draft.company);
   const contactOptions = pickedCompany ? contacts.filter((contact) => contact.company_id === pickedCompany.id || contact.id === draft.contactId) : contacts;
   const isNewCompany = Boolean(draft.company.trim()) && !pickedCompany;
+  const requestClose = useDiscardGuard(draft, onClose, { saves: Boolean(onAutosave) });
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") void requestClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [requestClose]);
 
   const v = useFormValidation(draft, DEAL_RULES, "deal");
   const autosave = useAutosave({
@@ -115,9 +117,9 @@ function DealDialog({ deal, owners, myId, onClose, onSave, onAutosave }: {
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="deal-dialog-title">
-    <button type="button" aria-label="Close deal dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+    <button type="button" aria-label="Close deal dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => void requestClose()} />
     <form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating">
-      <header className="flex items-start justify-between gap-4"><div><h2 id="deal-dialog-title" className="text-base font-semibold text-foreground">{deal ? "Edit deal" : "Create new deal"}</h2><p className="mt-1 text-xs text-muted-foreground">Capture the commercial details your team needs to forecast accurately.</p></div><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><X className="h-4 w-4" /></button></header>
+      <header className="flex items-start justify-between gap-4"><div><h2 id="deal-dialog-title" className="text-base font-semibold text-foreground">{deal ? "Edit deal" : "Create new deal"}</h2><p className="mt-1 text-xs text-muted-foreground">Capture the commercial details your team needs to forecast accurately.</p></div><button type="button" onClick={() => void requestClose()} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><X className="h-4 w-4" /></button></header>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="text-xs font-medium text-muted-foreground">Deal name<input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} {...v.field("name")} placeholder="Enterprise expansion" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("name")} message={v.error("name")} /></label>
         <label className="text-xs font-medium text-muted-foreground">Company<input list={companyListId} value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} {...v.field("company")} placeholder="Search or add a company" autoComplete="off" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><datalist id={companyListId}>{companies.map((company) => <option key={company.id} value={company.name} />)}</datalist>{isNewCompany ? <span className="mt-1 block text-xs text-primary">“{draft.company.trim()}” will be added as a new company.</span> : null}<FieldError id={v.errorId("company")} message={v.error("company")} /></label>
@@ -128,7 +130,7 @@ function DealDialog({ deal, owners, myId, onClose, onSave, onAutosave }: {
         <label className="text-xs font-medium text-muted-foreground">Expected close date<input type="date" value={draft.closeDate} onChange={(event) => setDraft((current) => ({ ...current, closeDate: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
         <label className="text-xs font-medium text-muted-foreground">Owner<select value={draft.ownerId ?? ""} onChange={(event) => setDraft((current) => ({ ...current, ownerId: event.target.value || null }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none"><option value="">Unassigned</option>{owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}</select></label>
       </div>
-      {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Create deal</button></footer>}
+      {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => void requestClose()} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Create deal</button></footer>}
     </form>
   </div>;
 }
@@ -209,6 +211,14 @@ export function DealsWorkspace() {
   const [rowMenuId, setRowMenuId] = useState<string | null>(null);
   const [editingDeal, setEditingDeal] = useState<Deal | null | undefined>(undefined);
   const [detailDeal, setDetailDeal] = useState<Deal | null>(null);
+  // a link (or a search result) can open one deal: /deals?deal=<id>
+  const requestedDeal = searchParams.get("deal");
+  const [linkOpened, setLinkOpened] = useState<string | null>(null);
+  if (requestedDeal && linkOpened !== requestedDeal) {
+    // React's "adjust state when a prop changes" pattern: once the deal has loaded
+    const found = deals.find((deal) => deal.id === requestedDeal);
+    if (found) { setLinkOpened(requestedDeal); setDetailDeal(found); }
+  }
 
   const pipelineValue = useMemo(() => deals.reduce((sum, deal) => sum + deal.value, 0), [deals]);
   const weightedValue = useMemo(() => deals.reduce((sum, deal) => sum + deal.value * dealStageMeta[deal.stage].probability, 0), [deals, dealStageMeta]);
@@ -266,7 +276,12 @@ export function DealsWorkspace() {
     { id: "activity", header: "Last activity", headerClassName: "min-w-44", cell: (deal) => <span className="text-muted-foreground">{deal.lastActivity}</span> },
   ], [dealStageMeta, dealStageOrder, owners]);
 
-  function setStage(stage: DealStage | "all") { setStageFilter(stage); }
+  function setStage(stage: DealStage | "all") {
+    setStageFilter(stage);
+    const params = new URLSearchParams(window.location.search);
+    if (stage === "all") params.delete("stage"); else params.set("stage", stage);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`);
+  }
 
   /** The company id for a typed name: an existing company, a new one (only when `create`), null for none,
    *  or undefined to leave the deal's company as it is. */
@@ -351,6 +366,7 @@ export function DealsWorkspace() {
       {view === "pipeline" ? <div className="grid grid-cols-2 border-b border-border md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">{stageSummaries.map((summary) => { const meta = dealStageMeta[summary.stage]; return <button key={summary.stage} type="button" onClick={() => setStage(stageFilter === summary.stage ? "all" : summary.stage)} aria-pressed={stageFilter === summary.stage} className={cn("relative border-r border-border px-4 py-3 text-left last:border-r-0 hover:bg-foreground/[0.025]", stageFilter === summary.stage && "bg-foreground/[0.035]")}><span className="flex items-center gap-2 text-xs font-medium text-foreground"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />{meta.label}</span><div className="mt-2 flex items-center justify-between text-xs text-muted-foreground"><span>{summary.count} deals</span><span>{formatCurrency(summary.value, true)}</span></div><span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full opacity-70" style={{ backgroundColor: meta.color }} /></button>; })}</div> : null}
 
       <DataTable
+          urlState="deals"
         label="Deals"
         rows={tableRows}
         columns={columns}

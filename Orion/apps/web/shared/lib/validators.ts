@@ -28,11 +28,15 @@ export const url: Validator<unknown> = (value) => {
   }
 };
 
+/** 7 to 15 digits: the international maximum (E.164), country code included. */
 export const phone: Validator<unknown> = (value) => {
   const v = text(value);
-  return !v || (/^[+()\d\s.-]+$/.test(v) && v.replace(/\D/g, "").length >= 7)
-    ? null
-    : "Enter a phone number with at least 7 digits.";
+  if (!v) return null;
+  const digits = v.replace(/\D/g, "").length;
+  if (!/^[+()\d\s.-]+$/.test(v)) return "Use digits, spaces, + ( ) - only.";
+  if (digits < 7) return "Enter a phone number with at least 7 digits.";
+  if (digits > 15) return "That's too long for a phone number: 15 digits at most, country code included.";
+  return null;
 };
 
 export const maxLength =
@@ -60,3 +64,16 @@ export const rules =
     }
     return null;
   };
+
+/**
+ * A soft note (never blocks saving) when a person's or company's name has
+ * characters names rarely have, like <b>, @@@ or {} (QA ORN-48).
+ */
+export function unusualName(value: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (/[<>{}[\]\\|^~`$=*#@]/.test(v) || /(.)\1{2,}/.test(v.replace(/\s/g, "").replace(/[a-z]/gi, ""))) {
+    return "This name has unusual symbols. Check it's typed the way it should appear.";
+  }
+  return null;
+}

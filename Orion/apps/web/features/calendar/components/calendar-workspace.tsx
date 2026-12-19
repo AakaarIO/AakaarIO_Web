@@ -47,13 +47,13 @@ import {
   startOfDay,
   wallOf,
 } from "@/shared/lib/timezone";
+import { TaskDialog } from "@/features/tasks/components/task-dialog";
 
 /** Saved on the server (not a just-added, still-saving copy). */
 const isSaved = (id: string) => !id.startsWith("temp-");
 
-/** The whole day; the grid opens scrolled to the working morning. */
+/** The whole day; the grid opens scrolled to just before the current hour. */
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
-const SCROLL_TO_HOUR = 8;
 const EVENT_START_TIMES = Array.from({ length: 48 }, (_, index) => index * 0.5);
 const DURATIONS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 /** The choices plus the current value, so an event at 9:10 keeps 9:10. */
@@ -230,6 +230,7 @@ function EventDialog({
   event,
   initial,
   days,
+  weekStart,
   teams,
   googleConnected,
   onClose,
@@ -239,6 +240,8 @@ function EventDialog({
   event?: OrionCalendarEvent;
   initial?: Partial<CalendarEventDraft>;
   days: WeekDay[];
+  /** Monday of the shown week: `dayIndex` counts from it (any number, so any date). */
+  weekStart: Date;
   teams: TeamGroups;
   googleConnected: boolean;
   onClose: () => void;
@@ -261,6 +264,12 @@ function EventDialog({
     googleMeet: event ? Boolean(event.meetUrl) || event.kind === "meeting" || event.kind === "call" : true,
   });
   const [saving, setSaving] = useState(false);
+  const zone = useTimeZone();
+  const startWall = addDays(weekStart, draft.dayIndex);
+  startWall.setUTCMinutes(Math.round(draft.startHour * 60));
+  // "now" as of opening the form: enough to say a chosen time is already over
+  const [openedAt] = useState(() => Date.now());
+  const startsInPast = instantOf(startWall, zone).getTime() < openedAt - 60_000;
   const [inviteeInput, setInviteeInput] = useState("");
   const [kindOpen, setKindOpen] = useState(false);
   const field =
@@ -379,20 +388,18 @@ function EventDialog({
             />
           </label>
           <label className="text-xs text-muted-foreground">
-            Day
-            <select
-              value={draft.dayIndex}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, dayIndex: Number(e.target.value) }))
-              }
+            Date
+            <input
+              type="date"
+              value={dayKey(addDays(weekStart, draft.dayIndex))}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const picked = new Date(`${e.target.value}T00:00:00Z`);
+                setDraft((d) => ({ ...d, dayIndex: daysBetween(weekStart, picked) }));
+              }}
               className={field}
-            >
-              {days.map((day, index) => (
-                <option key={day.label} value={index}>
-                  {day.label} {day.month} {day.date}
-                </option>
-              ))}
-            </select>
+            />
+            {startsInPast ? <span className="mt-1 block text-xs text-warning">This time has already passed. Pick a later time, or save it to record a past event.</span> : null}
           </label>
           <label className="text-xs text-muted-foreground">
             Start time
@@ -607,11 +614,14 @@ function TimeGrid({
     const interval = window.setInterval(tick, 30_000);
     return () => window.clearInterval(interval);
   }, []);
-  // Open on the working morning; the rest of the day is a scroll away.
+  // Open an hour before now (in the calendar's zone), so the current time and
+  // what comes next are on screen; an 8:30 PM meeting is visible at 8 PM.
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = SCROLL_TO_HOUR * PX_PER_HOUR - 8;
-  }, []);
+    if (!scroller.current) return;
+    const hour = wallOf(new Date(), timeZone).getUTCHours();
+    scroller.current.scrollTop = Math.max(0, Math.min(23, hour - 1)) * PX_PER_HOUR;
+  }, [timeZone]);
   const wallNow = now ? wallOf(now, timeZone) : null;
   const todayKey = wallNow ? dayKey(wallNow) : "";
   const currentHour = wallNow ? hoursOf(wallNow) : 0;
@@ -1129,7 +1139,15 @@ export function CalendarWorkspace() {
       setReloadKey((k) => k + 1);
     }
   }
-  function createAt(day = selectedDay, hour = 10, kind?: CalendarEventKind) {
+  /** The next half hour from now on today's column (or 9:00 on another day). */
+  function nextSlot(day: number) {
+    if (day !== todayIndex) return 9;
+    const wall = wallOf(new Date(), timeZone);
+    const now = wall.getUTCHours() + wall.getUTCMinutes() / 60;
+    return Math.min(23.5, Math.ceil(now * 2) / 2);
+  }
+  const [taskOpen, setTaskOpen] = useState(false);
+  function createAt(day = selectedDay, hour = nextSlot(day), kind?: CalendarEventKind) {
     setDraftSlot({ day, hour, kind });
     setDialogEvent(null);
   }
@@ -1238,16 +1256,22 @@ export function CalendarWorkspace() {
           </div>
           <button
             type="button"
-            onClick={() =>
-              createAt(todayIndex >= 0 ? todayIndex : selectedDay, 10, "task")
-            }
+            onClick={() => setTaskOpen(true)}
+            className="orion-glass-control flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium text-foreground"
+          >
+            <Plus className="h-4 w-4" />
+            New task
+          </button>
+          <button
+            type="button"
+            onClick={() => createAt(todayIndex >= 0 ? todayIndex : selectedDay)}
             className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
             style={{
               backgroundColor: ACCENT,
             }}
           >
             <Plus className="h-4 w-4" />
-            New Task
+            New event
           </button>
         </div>
       </header>
@@ -1692,11 +1716,13 @@ export function CalendarWorkspace() {
           </section>
         </aside>
       </div>
+      {taskOpen ? <TaskDialog onClose={() => setTaskOpen(false)} /> : null}
       {dialogEvent !== undefined ? (
         <EventDialog
           event={dialogEvent ?? undefined}
           initial={editingDraft ?? undefined}
           days={weekDays}
+          weekStart={weekStart}
           teams={teams}
           googleConnected={Boolean(google?.connected)}
           onClose={() => {

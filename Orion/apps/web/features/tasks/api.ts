@@ -46,8 +46,12 @@ export const SIZES = { S: "Small", M: "Medium", L: "Large" } as const;
 export const todayIso = () => todayIn();
 export const isLate = (task: ApiTask) => !task.submitted_at && task.stage !== "done" && Boolean(task.due_date) && task.due_date! < todayIso();
 
-export const shortDay = (iso: string) =>
-  new Date(`${iso}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+/** "1 Jan", with the year when it isn't this year ("1 Jan 2020"). */
+export const shortDay = (iso: string) => {
+  const day = new Date(`${iso}T00:00`);
+  const sameYear = day.getFullYear() === new Date().getFullYear();
+  return day.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+};
 
 /** Who the signed-in person may give work to, themselves first. */
 export function useAssignable() {

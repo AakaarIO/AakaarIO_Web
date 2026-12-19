@@ -19,7 +19,7 @@ from apps.databelt_api.schemas.data_source import (
     SchemaColumn,
     SchemaDiscoveryResponse,
 )
-from apps.databelt_api.services.data_source import DataSourceService
+from apps.databelt_api.services.data_source import DataSourceService, InvalidSourceSettingsError
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.session import get_session
@@ -33,13 +33,16 @@ async def create_source(
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> DataSourceRead:
-    source = await DataSourceService(session, principal.workspace_id).create(
-        name=payload.name,
-        connector_type=payload.connector_type,
-        config=payload.config,
-        credential=payload.credential,
-        actor_id=principal.user_id,
-    )
+    try:
+        source = await DataSourceService(session, principal.workspace_id).create(
+            name=payload.name,
+            connector_type=payload.connector_type,
+            config=payload.config,
+            credential=payload.credential,
+            actor_id=principal.user_id,
+        )
+    except InvalidSourceSettingsError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     return DataSourceRead.model_validate(source)
 
 
@@ -56,7 +59,14 @@ async def upload_csv(
     (security review F3: a CSV source can't name a server path)."""
     from apps.databelt_api.connectors.factory import csv_root
 
-    original = re.sub(r"[^A-Za-z0-9_.-]", "_", (file.filename or "upload.csv").rsplit("/", 1)[-1].rsplit("\\", 1)[-1])[:80].lstrip("._") or "upload.csv"
+    original = (
+        re.sub(
+            r"[^A-Za-z0-9_.-]",
+            "_",
+            (file.filename or "upload.csv").rsplit("/", 1)[-1].rsplit("\\", 1)[-1],
+        )[:80].lstrip("._")
+        or "upload.csv"
+    )
     if not original.lower().endswith(".csv"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Upload a .csv file")
     root = csv_root(principal.workspace_id)
@@ -68,7 +78,9 @@ async def upload_csv(
             while chunk := await file.read(1 << 20):
                 size += len(chunk)
                 if size > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "CSV uploads are limited to 50 MB")
+                    raise HTTPException(
+                        status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "CSV uploads are limited to 50 MB"
+                    )
                 out.write(chunk)
     except BaseException:
         target.unlink(missing_ok=True)
@@ -113,13 +125,16 @@ async def update_source(
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("sources", "write"))],
 ) -> DataSourceRead:
-    source = await DataSourceService(session, principal.workspace_id).update(
-        source_id,
-        actor_id=principal.user_id,
-        name=payload.name,
-        config=payload.config,
-        credential=payload.credential,
-    )
+    try:
+        source = await DataSourceService(session, principal.workspace_id).update(
+            source_id,
+            actor_id=principal.user_id,
+            name=payload.name,
+            config=payload.config,
+            credential=payload.credential,
+        )
+    except InvalidSourceSettingsError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     if source is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Data source not found")
     return DataSourceRead.model_validate(source)

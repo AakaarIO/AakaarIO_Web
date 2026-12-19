@@ -89,10 +89,10 @@ function useRecords(): RecordItem[] {
     () => [
       ...(leads ?? []).map((l) => ({
         key: `lead:${l.id}`, kind: "Lead" as const, label: fullName(l.first_name, l.last_name),
-        hint: l.company_name ?? l.email ?? "", href: "/leads", createdAt: l.created_at,
+        hint: l.company_name ?? l.email ?? "", href: `/leads?lead=${l.id}`, createdAt: l.created_at,
       })),
       ...(deals ?? []).map((d) => ({
-        key: `deal:${d.id}`, kind: "Deal" as const, label: d.name, hint: d.status.toLowerCase(), href: "/deals", createdAt: d.created_at,
+        key: `deal:${d.id}`, kind: "Deal" as const, label: d.name, hint: d.status.toLowerCase(), href: `/deals?deal=${d.id}`, createdAt: d.created_at,
       })),
       ...(contacts ?? []).map((c) => ({
         key: `contact:${c.id}`, kind: "Contact" as const, label: fullName(c.first_name, c.last_name),

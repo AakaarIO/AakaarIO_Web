@@ -436,6 +436,8 @@ export const fetchLogs = (params: { level?: string; since?: string; limit?: numb
 export interface WorkspaceInfo {
   id: string; name: string; slug: string; plan: string | null; plan_expires_at: string | null; entitlements: Record<string, unknown>;
   linked_to_aakaario: boolean; members: number; created_at: string | null;
+  /** Whether this workspace may run automations, and its monthly run limit (null: none). */
+  automation_included?: boolean; automation_runs?: number | null;
 }
 export interface RoleInfo { id: string; name: string; description: string | null; permissions: string[]; is_admin: boolean }
 export interface MemberInfo {

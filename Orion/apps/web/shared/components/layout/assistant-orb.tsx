@@ -22,6 +22,28 @@ const pageContext: Record<string, { label: string; prompts: string[] }> = {
 };
 const fallback = { label: "your workspace", prompts: ["What needs my attention today?", "What is late, and who has it?"] };
 
+/** True while a record panel or dialog (other than Nova's own) is open, so the
+ *  floating button never sits on top of its buttons (QA ORN-32). */
+function useOverlayOpen(own: React.RefObject<HTMLElement | null>) {
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const open = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"], aside[aria-label$=" details"]')]
+          .some((el) => !own.current?.contains(el) && el.getClientRects().length > 0);
+        setCovered(open);
+      });
+    };
+    check();
+    const watcher = new MutationObserver(check);
+    watcher.observe(document.body, { childList: true, subtree: true });
+    return () => { watcher.disconnect(); cancelAnimationFrame(frame); };
+  }, [own]);
+  return covered;
+}
+
 export function AssistantOrb() {
   const router = useRouter();
   const pathname = usePathname();
@@ -33,6 +55,7 @@ export function AssistantOrb() {
   const connected = sources.filter((s) => s.state === "connected").length;
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const covered = useOverlayOpen(panelRef);
 
   const context = useMemo(() => {
     const key = Object.keys(pageContext).find((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -78,6 +101,8 @@ export function AssistantOrb() {
   if (pathname === "/ai" || /^\/automations\/(?!templates$)[^/]+$/.test(pathname)) return null;
   // Not set up on this server: no button that leads to an assistant that can't answer.
   if (nova && !nova.ready) return null;
+  // a panel or dialog is open: stay out of the way of its buttons
+  if (covered && !open) return null;
 
   return (
     <>

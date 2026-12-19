@@ -144,7 +144,11 @@ async def test_csv_test_connection_and_schema_discovery(
 
     created = await belt_client.post(
         "/api/v1/sources",
-        json={"name": "Sample", "connector_type": "CSV", "config": {"file_path": csv_upload(sources_user.workspace_id, csv_path)}},
+        json={
+            "name": "Sample",
+            "connector_type": "CSV",
+            "config": {"file_path": csv_upload(sources_user.workspace_id, csv_path)},
+        },
         headers=_auth(sources_token),
     )
     source_id = created.json()["id"]
@@ -210,3 +214,31 @@ async def test_a_source_url_must_be_http_or_https_with_a_host(
         headers=_auth(sources_token),
     )
     assert response.status_code == status, response.text
+
+
+async def test_a_source_without_what_it_needs_is_refused_in_plain_words(
+    belt_client: AsyncClient, sources_token: str
+) -> None:
+    """QA ORN-33: "titanic_details" was saved with no file, then showed
+    "missing required config key 'file_path'" to everyone."""
+    r = await belt_client.post(
+        "/api/v1/sources",
+        json={"name": "titanic_details", "connector_type": "CSV", "config": {}},
+        headers=_auth(sources_token),
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"] == "“titanic_details” needs a CSV file. Open it and add that."
+    assert "config key" not in r.text
+
+    ok = await belt_client.post(
+        "/api/v1/sources",
+        json={"name": "Orders", "connector_type": "CSV", "config": {"file_path": "orders.csv"}},
+        headers=_auth(sources_token),
+    )
+    assert ok.status_code == 201
+    # an edit can't remove what it needs either
+    emptied = await belt_client.patch(
+        f"/api/v1/sources/{ok.json()['id']}", json={"config": {}}, headers=_auth(sources_token)
+    )
+    assert emptied.status_code == 422
+    assert "needs a CSV file" in emptied.json()["detail"]

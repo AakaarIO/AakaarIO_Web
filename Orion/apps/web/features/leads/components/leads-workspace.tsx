@@ -42,9 +42,11 @@ import { AutosaveIndicator } from "@/shared/components/ui/autosave-indicator";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
-import { email, maxLength, required, rules } from "@/shared/lib/validators";
+import { email, maxLength, required, rules, unusualName } from "@/shared/lib/validators";
 import { duplicateOf, showDuplicate } from "@/shared/lib/duplicates";
 import { friendlyError } from "@/shared/lib/friendly-error";
+import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
+import { useNotes } from "@/features/contacts/components/record-panels";
 
 const PAGE_SIZE = 8;
 
@@ -126,14 +128,15 @@ function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
     source: lead?.source ?? "Website",
     ownerId: lead?.ownerId ?? null,
   }));
+  const requestClose = useDiscardGuard(draft, onClose, { saves: Boolean(onAutosave) });
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") void requestClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [requestClose]);
 
   const v = useFormValidation(draft, LEAD_RULES, "lead");
   const autosave = useAutosave({
@@ -152,14 +155,14 @@ function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="lead-dialog-title">
-      <button type="button" aria-label="Close lead dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <button type="button" aria-label="Close lead dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => void requestClose()} />
       <form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-xl rounded-2xl p-5 shadow-floating">
         <header className="flex items-start justify-between gap-4">
           <div>
             <h2 id="lead-dialog-title" className="text-base font-semibold text-foreground">{lead ? "Edit lead" : "Add new lead"}</h2>
             <p className="mt-1 text-xs text-muted-foreground">Keep contact and qualification details accurate for your sales team.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground">
+          <button type="button" onClick={() => void requestClose()} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground">
             <X className="h-4 w-4" />
           </button>
         </header>
@@ -167,7 +170,7 @@ function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-medium text-muted-foreground">Full name
             <input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} {...v.field("name")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" placeholder="Jane Smith" />
-            <FieldError id={v.errorId("name")} message={v.error("name")} />
+            <FieldError id={v.errorId("name")} message={v.error("name")} />{unusualName(draft.name) ? <span className="mt-1 block text-xs text-warning">{unusualName(draft.name)}</span> : null}
           </label>
           <label className="text-xs font-medium text-muted-foreground">Work email
             <input type="email" value={draft.email} onChange={(event) => setDraft((current) => ({ ...current, email: event.target.value }))} {...v.field("email")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" placeholder="jane@company.com" />
@@ -205,7 +208,7 @@ function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
           </footer>
         ) : (
           <footer className="mt-6 flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground transition hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button>
+            <button type="button" onClick={() => void requestClose()} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground transition hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button>
             <button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground transition hover:brightness-110">Create lead</button>
           </footer>
         )}
@@ -253,6 +256,51 @@ function ConvertDialog({ lead, busy, onClose, onConvert }: {
   );
 }
 
+/** Emails sent outside ORION, logged on the lead so the team can see them (QA ORN-39). */
+function LeadEmails({ lead }: { lead: Lead }) {
+  const { list, add } = useNotes("lead", lead.id);
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const notes = list.data ?? [];
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (!subject.trim()) return;
+    add.mutate(`Email sent: ${subject.trim()}${body.trim() ? `\n\n${body.trim()}` : ""}`, {
+      onSuccess: () => { toast.success("Email logged on the lead"); setOpen(false); setSubject(""); setBody(""); },
+      onError: (error) => toast.error(friendlyError(error, "Couldn't log the email. Please try again.")),
+    });
+  }
+  return (
+    <section className="mt-5" aria-label="Emails and notes">
+      <header className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Emails & notes</h3>
+        {!open ? <button type="button" onClick={() => setOpen(true)} className="text-xs font-medium text-primary">Log this email</button> : null}
+      </header>
+      {open ? (
+        <form onSubmit={save} noValidate className="mt-2 space-y-2">
+          <input autoFocus value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} placeholder="Subject" aria-label="Email subject" className="orion-glass-control h-9 w-full rounded-lg px-3 text-sm text-foreground outline-none" />
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={4500} placeholder="What you wrote (optional)" aria-label="What you wrote" className="orion-glass-control min-h-16 w-full resize-none rounded-lg p-2.5 text-sm text-foreground outline-none" />
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground">Cancel</button>
+            <button type="submit" disabled={!subject.trim() || add.isPending} className="orion-add-widget rounded-lg px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">{add.isPending ? "Saving…" : "Log email"}</button>
+          </div>
+        </form>
+      ) : null}
+      {notes.length ? (
+        <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto">
+          {notes.slice(0, 6).map((note) => (
+            <li key={note.id} className="orion-glass-control rounded-lg p-2 text-xs">
+              <p className="whitespace-pre-line text-foreground">{note.body}</p>
+              <p className="mt-1 text-muted-foreground">{note.by} · {formatDate(note.at.slice(0, 10))}</p>
+            </li>
+          ))}
+        </ul>
+      ) : !open ? <p className="mt-2 text-xs text-muted-foreground">Nothing logged yet. Sent an email from your own mail app? Log it here.</p> : null}
+    </section>
+  );
+}
+
 function LeadDetails({ lead, onClose, onEdit, onConvert }: { lead: Lead; onClose: () => void; onEdit: () => void; onConvert: () => void }) {
   const score = scoreMeta(lead.score);
   return (
@@ -273,6 +321,7 @@ function LeadDetails({ lead, onClose, onEdit, onConvert }: { lead: Lead; onClose
             ["Source", lead.source], ["Owner", lead.owner], ["Created", formatDate(lead.createdAt)],
           ].map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium text-foreground">{value}</dd></div>)}
         </dl>
+        <LeadEmails lead={lead} />
         {lead.status !== "converted" ? (
           <button type="button" onClick={onConvert} className="orion-add-widget mt-auto rounded-lg px-3 py-2 text-xs font-semibold text-primary-foreground">Convert to contact & deal</button>
         ) : (
@@ -382,10 +431,21 @@ export function LeadsWorkspace() {
   ], [leads, sources]);
 
   function changeStatus(status: LeadStatus | "all") {
+    const params = new URLSearchParams(window.location.search);
+    if (status === "all") params.delete("status"); else params.set("status", status);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`);
     setActiveStatus(status);
   }
 
   const [converting, setConverting] = useState<Lead | null>(null);
+  // a link (or a search result) can open one lead: /leads?lead=<id>
+  const requestedLead = searchParams.get("lead");
+  const [linkOpened, setLinkOpened] = useState<string | null>(null);
+  if (requestedLead && linkOpened !== requestedLead) {
+    // React's "adjust state when a prop changes" pattern: once the lead has loaded
+    const found = leads.find((lead) => lead.id === requestedLead);
+    if (found) { setLinkOpened(requestedLead); setDetailLead(found); }
+  }
   function openLead(id: string) {
     const found = leads.find((lead) => lead.id === id);
     if (found) setDetailLead(found);
@@ -491,6 +551,7 @@ export function LeadsWorkspace() {
         </div>
 
         <DataTable
+          urlState="leads"
           label="Leads"
           rows={tableRows}
           columns={columns}

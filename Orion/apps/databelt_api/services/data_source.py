@@ -27,6 +27,10 @@ from shared.audit.service import AuditService
 from shared.security.vault import CredentialVault, EncryptedSecret
 
 
+class InvalidSourceSettingsError(ValueError):
+    """A source saved without what it needs to run (QA ORN-33). Mapped to 422."""
+
+
 class DataSourceService:
     def __init__(
         self,
@@ -42,6 +46,28 @@ class DataSourceService:
         self._vault = vault or CredentialVault()
 
     # ── reads ─────────────────────────────────────────────────────────────
+
+    def _check_settings(
+        self,
+        name: str,
+        connector_type: ConnectorType,
+        config: dict[str, Any],
+        credential: str | None,
+        *,
+        keep_secret: bool = False,
+    ) -> None:
+        """Build the connector the way a run would, without connecting, so a source
+        missing what it needs is refused when saved instead of failing later."""
+        probe = DataSource(
+            workspace_id=self._workspace_id, name=name, connector_type=connector_type, config=config
+        )
+        try:
+            # the stored secret isn't decrypted for this: a placeholder stands in
+            build_connector(
+                probe, plaintext_credential=credential or ("kept" if keep_secret else None)
+            )
+        except (ConnectorError, ValueError) as exc:
+            raise InvalidSourceSettingsError(str(exc)) from exc
 
     async def get(self, source_id: uuid.UUID) -> DataSource | None:
         return await self._repo.get(source_id)
@@ -61,6 +87,7 @@ class DataSourceService:
         credential: str | None,
         actor_id: uuid.UUID | None,
     ) -> DataSource:
+        self._check_settings(name, connector_type, config, credential)
         encrypted = self._vault.encrypt(credential).to_bytes() if credential else None
         source = await self._repo.create(
             name=name,
@@ -92,6 +119,16 @@ class DataSourceService:
         existing = await self._repo.get(source_id)
         if existing is None:
             return None
+
+        if config is not None:
+            # the edited settings must still let the source run
+            self._check_settings(
+                name or existing.name,
+                existing.connector_type,
+                config,
+                credential,
+                keep_secret=existing.encrypted_credential is not None,
+            )
 
         updates: dict[str, Any] = {}
         if name is not None:
@@ -188,4 +225,4 @@ class DataSourceService:
         return build_connector(source, plaintext_credential=self._decrypt_credential(source))
 
 
-__all__ = ["DataSourceService"]
+__all__ = ["DataSourceService", "InvalidSourceSettingsError"]
