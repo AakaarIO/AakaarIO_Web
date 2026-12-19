@@ -68,6 +68,11 @@ async def bootstrap(
         session.add(workspace)
         await session.flush()
 
+    # ── a sales pipeline, so deals have stages from day one ───────────────
+    from apps.crm_api.services.pipeline_stage import PipelineStageService
+
+    await PipelineStageService(session, workspace.id).ensure_default_pipeline()
+
     # ── admin role with the full catalog ──────────────────────────────────
     codes = await sync_catalog(session)
     permissions = PermissionRepository(session)

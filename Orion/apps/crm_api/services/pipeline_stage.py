@@ -11,16 +11,38 @@ from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.repositories.pipeline_stage import PipelineStageRepository
 from shared.audit.service import AuditService
 
+#: A new workspace's sales pipeline: (name, order, is_won, is_lost).
+DEFAULT_PIPELINE = (
+    ("Lead", 10, False, False),
+    ("Qualified", 20, False, False),
+    ("Proposal", 30, False, False),
+    ("Negotiation", 40, False, False),
+    ("Won", 90, True, False),
+    ("Lost", 99, False, True),
+)
+
 
 class PipelineStageService:
     def __init__(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
         self._repo = PipelineStageRepository(session, workspace_id)
         self._audit = AuditService(session, workspace_id)
 
+    async def ensure_default_pipeline(self) -> bool:
+        """Give a workspace with no stages at all the default pipeline, so a deal
+        always has a stage to start in and somewhere to close. True if it did."""
+        if await self._repo.count():
+            return False
+        for name, order, is_won, is_lost in DEFAULT_PIPELINE:
+            await self._repo.create(name=name, order=order, is_won=is_won, is_lost=is_lost)
+        return True
+
     async def get(self, stage_id: uuid.UUID) -> PipelineStage | None:
         return await self._repo.get(stage_id)
 
     async def list(self, *, limit: int, offset: int) -> tuple[list[PipelineStage], int]:
+        # A workspace made without a pipeline gets one the first time it is read.
+        if offset == 0:
+            await self.ensure_default_pipeline()
         items = list(await self._repo.list_ordered(limit=limit, offset=offset))
         return items, await self._repo.count()
 

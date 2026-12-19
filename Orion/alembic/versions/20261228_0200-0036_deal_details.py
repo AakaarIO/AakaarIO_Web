@@ -1,9 +1,10 @@
-"""Deals: owner, expected close date and description; every pipeline gets Won and Lost.
+"""Deals: owner, expected close date and description; every workspace gets a full pipeline.
 
 Before this, a new deal's close date, owner and description were never saved
 (the Deals page showed made-up values), and workspaces whose stages came from
 the AakaarIO customer lifecycle had no Won or Lost stage, so "Mark won" sent
-an empty stage id and failed.
+an empty stage id and failed. A workspace with no stages at all (made outside
+AakaarIO sign-in) couldn't create a deal; it gets the default pipeline.
 
 Revision ID: 0036_deal_details
 Revises: 0035_merge_0034_heads
@@ -32,6 +33,24 @@ def upgrade() -> None:
         "fk_deals_owner_id_users", "deals", "users", ["owner_id"], ["id"], ondelete="SET NULL"
     )
     op.create_index("ix_deals_owner_id", "deals", ["owner_id"])
+
+    # A workspace with no stages at all gets the default pipeline.
+    op.execute(
+        sa.text(
+            """
+            INSERT INTO pipeline_stages
+                (id, workspace_id, name, "order", is_won, is_lost, created_at, updated_at)
+            SELECT gen_random_uuid(), w.id, d.name, d.ord, d.won, d.lost, now(), now()
+            FROM workspaces w
+            CROSS JOIN (VALUES
+                ('Lead', 10, false, false), ('Qualified', 20, false, false),
+                ('Proposal', 30, false, false), ('Negotiation', 40, false, false),
+                ('Won', 90, true, false), ('Lost', 99, false, true)
+            ) AS d(name, ord, won, lost)
+            WHERE NOT EXISTS (SELECT 1 FROM pipeline_stages s WHERE s.workspace_id = w.id)
+            """
+        )
+    )
 
     # A Won and a Lost stage for every workspace that has a pipeline without one.
     # The name gets a suffix if a non-terminal stage already uses it.

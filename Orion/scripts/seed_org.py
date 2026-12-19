@@ -95,6 +95,10 @@ async def seed(args: argparse.Namespace) -> int:
             print(f"workspace  {ws.id}  ({ws.slug})  [created]")
         else:
             print(f"workspace  {ws.id}  ({ws.slug})")
+        from apps.crm_api.services.pipeline_stage import PipelineStageService
+
+        if await PipelineStageService(db, ws.id).ensure_default_pipeline():
+            print("pipeline   Lead > Qualified > Proposal > Negotiation > Won / Lost  [created]")
 
         users = UserRepository(db, ws.id)
         people: list[User] = []

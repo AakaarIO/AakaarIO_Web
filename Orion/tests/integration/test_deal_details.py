@@ -169,3 +169,51 @@ async def test_lifecycle_seeding_keeps_an_existing_won_stage(
         .all()
     )
     assert [stage.name for stage in won] == ["Closed won"]
+
+
+async def test_a_workspace_without_stages_gets_the_default_pipeline(
+    crm_client: AsyncClient, crm_token: str, session: AsyncSession, workspace: Workspace
+) -> None:
+    """Made outside AakaarIO sign-in, a workspace once had no stages, so New Deal
+    had none to use. Reading the stages sets the default pipeline up."""
+    have = (
+        (
+            await session.execute(
+                select(PipelineStage).where(PipelineStage.workspace_id == workspace.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert have == []
+
+    listed = await crm_client.get("/api/v1/pipeline-stages", headers=_auth(crm_token))
+    assert listed.status_code == 200
+    names = [item["name"] for item in listed.json()["items"]]
+    assert names == ["Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]
+    assert [item["is_won"] for item in listed.json()["items"]].count(True) == 1
+
+    again = await crm_client.get("/api/v1/pipeline-stages", headers=_auth(crm_token))
+    assert again.json()["total"] == 6  # set up once, not on every read
+
+
+async def test_bootstrap_gives_a_new_workspace_a_pipeline(session: AsyncSession) -> None:
+    from shared.bootstrap import bootstrap
+
+    result = await bootstrap(
+        session,
+        workspace_name="Pipeline Check Co",
+        email="founder@pipeline-check.example.com",
+        full_name="Founder",
+        password="a-long-test-password-123",
+    )
+    stages = (
+        (
+            await session.execute(
+                select(PipelineStage).where(PipelineStage.workspace_id == result.workspace_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert {stage.name for stage in stages} >= {"Lead", "Won", "Lost"}
