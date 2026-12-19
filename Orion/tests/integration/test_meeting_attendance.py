@@ -269,6 +269,9 @@ async def test_time_keeps_counting_when_a_meeting_runs_over(
         .values(end_at=planned)
     )
     session.expire_all()
+    # Any ORION page asks "am I in a meeting?": that must not end it at the planned time.
+    me = await crm_client.get(f"{M}/me/active", headers=co.h("emp"))
+    assert me.status_code == 200 and me.json()["active"] is not None
     beat = await crm_client.post(f"{M}/{eid}/heartbeat", headers=co.h("emp"))
     assert beat.status_code == 200 and beat.json()["in_meeting"] is True  # still in, 20 min over
     left = await crm_client.post(f"{M}/{eid}/leave", headers=co.h("emp"))

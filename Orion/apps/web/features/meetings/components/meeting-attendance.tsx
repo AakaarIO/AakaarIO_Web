@@ -16,7 +16,7 @@ import {
 } from "../api";
 
 const STATUS: Record<Status, { label: string; tone: "success" | "default" | "secondary" | "destructive" }> = {
-  joined: { label: "Joined", tone: "success" },
+  joined: { label: "Active", tone: "success" },
   left: { label: "Left", tone: "default" },
   invited: { label: "Invited", tone: "secondary" },
   not_joined: { label: "Not joined", tone: "destructive" },
@@ -28,6 +28,24 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "–";
+
+/** "45 min", "1 h 05 min". */
+const duration = (min: number) =>
+  min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
+
+/** How late someone first joined, against the scheduled start. */
+function joinDelay(joinedAt: string, startAt: string) {
+  const late = Math.round((new Date(joinedAt).getTime() - new Date(startAt).getTime()) / 60000);
+  if (late <= 1) return { text: "On time", cls: "text-success" };
+  return { text: `${duration(late)} late`, cls: late > 10 ? "text-destructive" : "text-warning" };
+}
+
+/** Minutes spent past the scheduled end (still counted in the total). */
+function overtime(leftAt: string | null, active: boolean, endAt: string, asOf: string) {
+  const until = active ? new Date(asOf) : leftAt ? new Date(leftAt) : null;
+  if (!until) return 0;
+  return Math.max(0, Math.round((until.getTime() - new Date(endAt).getTime()) / 60000));
+}
 
 /** Managers, Admins and Owners: who joins meetings, live and over time. */
 export function MeetingAttendance() {
@@ -172,29 +190,57 @@ function MeetingDetailPanel({ id }: { id: string }) {
   return (
     <div className="space-y-3 border-t border-border/60 p-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[460px] text-sm">
+        <table className="w-full min-w-[560px] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
               <th className="py-1.5 pr-2 font-medium">Person</th>
               <th className="py-1.5 pr-2 font-medium">Status</th>
               <th className="py-1.5 pr-2 font-medium">Joined</th>
               <th className="py-1.5 pr-2 font-medium">Left</th>
-              <th className="py-1.5 text-right font-medium">Time</th>
+              <th className="py-1.5 text-right font-medium">Time in meeting</th>
             </tr>
           </thead>
           <tbody>
-            {d.participants.map((p) => (
-              <tr key={p.user_id} className="border-t border-border/40">
-                <td className="py-1.5 pr-2">
-                  {p.name}
-                  {p.organiser ? <span className="ml-1 text-[11px] text-muted-foreground">(organiser)</span> : null}
-                </td>
-                <td className="py-1.5 pr-2"><Badge variant={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge></td>
-                <td className="py-1.5 pr-2 tabular-nums">{clock(p.first_joined_at)}{p.joins > 1 ? <span className="text-[11px] text-muted-foreground"> · {p.joins}×</span> : null}</td>
-                <td className="py-1.5 pr-2 tabular-nums">{p.status === "joined" ? <span className="text-success">in now</span> : clock(p.left_at)}</td>
-                <td className="py-1.5 text-right tabular-nums text-muted-foreground">{p.minutes ? `${p.minutes} min` : "–"}</td>
-              </tr>
-            ))}
+            {d.participants.map((p) => {
+              const active = p.status === "joined";
+              const missed = p.status === "not_joined";
+              const delay = p.first_joined_at ? joinDelay(p.first_joined_at, d.start_at) : null;
+              const over = p.first_joined_at ? overtime(p.left_at, active, d.end_at, d.as_of) : 0;
+              return (
+                <tr key={p.user_id} className="border-t border-border/40 align-top">
+                  <td className="py-2 pr-2">
+                    {p.name}
+                    {p.organiser ? <span className="ml-1 text-[11px] text-muted-foreground">(organiser)</span> : null}
+                  </td>
+                  <td className="py-2 pr-2">
+                    <Badge variant={STATUS[p.status].tone} className="gap-1.5">
+                      {active ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-success" aria-hidden /> : null}
+                      {STATUS[p.status].label}
+                    </Badge>
+                  </td>
+                  <td className="py-2 pr-2 tabular-nums">
+                    {missed ? <span className="text-destructive">Didn’t join</span> : p.first_joined_at ? (
+                      <>
+                        {clock(p.first_joined_at)}
+                        {p.joins > 1 ? <span className="text-[11px] text-muted-foreground"> · {p.joins}×</span> : null}
+                        {delay ? <span className={cn("block text-[11px]", delay.cls)}>{delay.text}</span> : null}
+                      </>
+                    ) : <span className="text-muted-foreground">Not yet</span>}
+                  </td>
+                  <td className="py-2 pr-2 tabular-nums">
+                    {active ? <span className="text-success">Still in</span> : missed ? <span className="text-muted-foreground">–</span> : clock(p.left_at)}
+                  </td>
+                  <td className="py-2 text-right tabular-nums">
+                    {p.first_joined_at ? (
+                      <>
+                        <span className="font-medium">{duration(p.minutes)}</span>
+                        {over > 0 ? <span className="block text-[11px] text-muted-foreground">incl. {duration(over)} overtime</span> : null}
+                      </>
+                    ) : <span className="text-muted-foreground">–</span>}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

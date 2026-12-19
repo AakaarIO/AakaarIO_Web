@@ -312,10 +312,8 @@ async def my_active(db: Db, p: Me) -> dict[str, Any]:
             )
         ).scalars()
     )
+    # Past the planned end still counts: _settle closes only the silent, or at the cutoff.
     _settle(db, rows, now)
-    for row in rows:
-        if row.left_at is None and now >= row.end_at:
-            _close(db, row, row.end_at, "leave")
     await db.flush()
     live = [r for r in rows if r.left_at is None]
     return {"active": _presence(live[0]) if live else None}
