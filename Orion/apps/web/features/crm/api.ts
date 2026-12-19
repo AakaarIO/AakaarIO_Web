@@ -42,6 +42,7 @@ export interface ApiContact {
   company_id: string | null;
   status: "customer" | "prospect" | "partner";
   owner: string | null;
+  owner_id: string | null;
   tags: string[];
   created_at: string;
 }
@@ -208,11 +209,22 @@ const byId = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>
   list.map((row) => (row.id === id ? { ...row, ...patch } : row));
 const without = <T extends { id: string }>(list: T[], id: string) => list.filter((row) => row.id !== id);
 
+export interface LeadConversion {
+  lead: ApiLead;
+  contact_id: string;
+  company_id: string | null;
+  deal_id: string | null;
+  already_converted: boolean;
+  reused_contact: boolean;
+  reused_company: boolean;
+}
+
 export function useLeadMutations() {
   const client = useQueryClient();
   const create = useMutation({
-    mutationFn: (body: Partial<ApiLead>) => crmApi<ApiLead>("/api/v1/leads", { method: "POST", body }),
-    ...optimisticList<ApiLead, Partial<ApiLead>>(client, keys.leads, (list, body) => [
+    mutationFn: ({ allowDuplicate, ...body }: Partial<ApiLead> & { allowDuplicate?: boolean }) =>
+      crmApi<ApiLead>(`/api/v1/leads${allowDuplicate ? "?allow_duplicate=true" : ""}`, { method: "POST", body }),
+    ...optimisticList<ApiLead, Partial<ApiLead> & { allowDuplicate?: boolean }>(client, keys.leads, (list, { allowDuplicate: _skip, ...body }) => [
       {
         id: tempId(), first_name: "", last_name: "", email: null, phone: null, company_name: null, source: null,
         status: "NEW", score: 0, owner_id: null, converted_contact_id: null, created_at: nowIso(), updated_at: nowIso(),
@@ -232,7 +244,14 @@ export function useLeadMutations() {
     mutationFn: (id: string) => crmApi<void>(`/api/v1/leads/${id}`, { method: "DELETE" }),
     ...optimisticList<ApiLead, string>(client, keys.leads, without, "Couldn't delete the lead", [keys.contacts]),
   });
-  return { create, update, remove };
+  /** Lead to contact (and company), plus a deal when `deal` is given. */
+  const convert = useMutation({
+    mutationFn: ({ id, deal }: { id: string; deal?: { name: string; amount: number; expected_close_date?: string | null } }) =>
+      crmApi<LeadConversion>(`/api/v1/leads/${id}/convert`, { method: "POST", body: deal ? { deal } : {} }),
+    onSettled: () =>
+      Promise.all([keys.leads, keys.contacts, keys.deals, ["crm", "companies"]].map((key) => client.invalidateQueries({ queryKey: key }))),
+  });
+  return { create, update, remove, convert };
 }
 
 /** Fields a deal form sends. Leaving one out keeps it; null clears it. */
@@ -347,6 +366,7 @@ export interface ApiCompany {
   headquarters: string | null;
   status: "customer" | "prospect" | "partner";
   owner: string | null;
+  owner_id: string | null;
   tags: string[];
   created_at: string;
 }

@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { CheckCircle2, CircleDollarSign, Download, FileBarChart2, Goal, RefreshCw, Trophy, UsersRound } from "lucide-react";
-import { useAnalyticsData, LOST_STAGE } from "@/features/analytics/live-data";
+import { useAnalyticsData } from "@/features/analytics/live-data";
+import { useDealStages } from "@/features/crm/api";
 import { useTasks } from "@/features/crm/api";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
+import { formatMoney } from "@/shared/lib/money";
 
 /**
  * Reports, from this company's own leads, deals and tasks. Nothing here is
@@ -18,22 +20,19 @@ const PERIODS = [
   { id: "30", label: "Last 30 days", days: 30 },
   { id: "90", label: "Last 90 days", days: 90 },
   { id: "365", label: "Last 12 months", days: 365 },
+  { id: "custom", label: "Custom range", days: 0 },
 ] as const;
 const TABS = ["Overview", "Leads", "Deals", "Tasks"] as const;
-const STAGES = [
-  { id: "lead", label: "New", color: "#7566e8" },
-  { id: "qualification", label: "Qualified", color: "#2e82dc" },
-  { id: "proposal", label: "Proposal", color: "#a45115" },
-  { id: "negotiation", label: "Negotiation", color: "#e5a225" },
-  { id: "closed-won", label: "Won", color: "#22c55e" },
-  { id: LOST_STAGE, label: "Lost", color: "#60708d" },
-] as const;
 const SOURCE_COLORS = ["#7566e8", "#2687dc", "#b96223", "#e8a522", "#db6575", "#22c55e", "#60708d"];
 
-const money = (n: number) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+const money = (n: number) => formatMoney(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-const within = (iso: string | null | undefined, from: number) => Boolean(iso) && new Date(iso!).getTime() >= from;
+const within = (iso: string | null | undefined, from: number, to = Infinity) => {
+  if (!iso) return false;
+  const at = new Date(iso).getTime();
+  return at >= from && at <= to;
+};
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 function Panel({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return (
@@ -68,29 +67,40 @@ function Empty({ text }: { text: string }) {
 }
 
 export function ReportsWorkspace() {
+  const { dealStageOrder, dealStageMeta } = useDealStages();
   const data = useAnalyticsData();
   const tasksQuery = useTasks();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [periodId, setPeriodId] = useState<(typeof PERIODS)[number]["id"]>("30");
   const [owner, setOwner] = useState("all");
   const period = PERIODS.find((p) => p.id === periodId)!;
+  // A custom range: whole days, start to end, in the browser's own calendar.
+  const [customFrom, setCustomFrom] = useState(() => isoDay(Date.now() - 30 * DAY));
+  const [customTo, setCustomTo] = useState(() => isoDay(Date.now()));
+  const custom = periodId === "custom";
+  const customStart = new Date(`${customFrom}T00:00:00`).getTime();
+  const customEnd = new Date(`${customTo}T23:59:59.999`).getTime();
+  const customOk = custom && Number.isFinite(customStart) && Number.isFinite(customEnd) && customStart <= customEnd;
   // The window is fixed when the data arrives, so the page doesn't recompute every render.
-  const from = (data.updatedAt || 0) - period.days * DAY;
+  const from = customOk ? customStart : (data.updatedAt || 0) - (period.days || 30) * DAY;
+  const to = customOk ? customEnd : Infinity;
+  const days = customOk ? Math.max(1, Math.ceil((customEnd - customStart) / DAY)) : period.days || 30;
+  const periodLabel = customOk ? `${new Date(customStart).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} – ${new Date(customEnd).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : period.label;
 
   const r = useMemo(() => {
     const leadsAll = owner === "all" ? data.leads : data.leads.filter((l) => (l.ownerId ?? "none") === owner);
-    const leads = leadsAll.filter((l) => within(l.createdAt, from));
+    const leads = leadsAll.filter((l) => within(l.createdAt, from, to));
     const deals = data.deals;
-    const open = deals.filter((d) => d.stage !== "closed-won" && d.stage !== LOST_STAGE);
-    const won = deals.filter((d) => d.stage === "closed-won" && within(d.closeDate, from));
-    const lost = deals.filter((d) => d.stage === LOST_STAGE && within(d.closeDate, from));
+    const open = deals.filter((d) => d.outcome === "open");
+    const won = deals.filter((d) => d.outcome === "won" && within(d.closeDate, from, to));
+    const lost = deals.filter((d) => d.outcome === "lost" && within(d.closeDate, from, to));
     const tasks = (tasksQuery.data ?? []).filter((t) => owner === "all" || (t.assigned_to ?? "none") === owner);
-    const doneInPeriod = tasks.filter((t) => t.status === "COMPLETED" && within(t.completed_at, from));
+    const doneInPeriod = tasks.filter((t) => t.status === "COMPLETED" && within(t.completed_at, from, to));
     const openTasks = tasks.filter((t) => t.status === "OPEN");
 
     // leads per bucket: days for short periods, weeks for 90 days, months for a year
-    const size = period.days <= 30 ? DAY : period.days <= 90 ? 7 * DAY : 30 * DAY;
-    const count = Math.ceil((period.days * DAY) / size);
+    const size = days <= 31 ? DAY : days <= 120 ? 7 * DAY : 30 * DAY;
+    const count = Math.max(1, Math.ceil((days * DAY) / size));
     const buckets = Array.from({ length: count }, (_, i) => ({ start: from + i * size, n: 0 }));
     for (const l of leads) {
       const i = Math.min(count - 1, Math.floor((new Date(l.createdAt).getTime() - from) / size));
@@ -101,9 +111,11 @@ export function ReportsWorkspace() {
     for (const l of leads) sources.set(l.source || "Other", (sources.get(l.source || "Other") ?? 0) + 1);
     const bySource = [...sources.entries()].sort((a, b) => b[1] - a[1]);
 
-    const byStage = STAGES.map((s) => {
-      const list = deals.filter((d) => d.stage === s.id);
-      return { ...s, n: list.length, value: list.reduce((sum, d) => sum + d.value, 0) };
+    // the workspace's real pipeline, in its own order and colours
+    const byStage = dealStageOrder.map((id) => {
+      const list = deals.filter((d) => d.stage === id);
+      const meta = dealStageMeta[id];
+      return { id, label: meta?.label ?? "—", color: meta?.color ?? "#60708d", n: list.length, value: list.reduce((sum, d) => sum + d.value, 0) };
     });
 
     const activity = [
@@ -130,7 +142,7 @@ export function ReportsWorkspace() {
       openTasks,
       overdue: openTasks.filter((t) => t.due_date && new Date(`${t.due_date}T23:59:59`).getTime() < (data.updatedAt || 0)),
     };
-  }, [data.leads, data.deals, data.updatedAt, tasksQuery.data, owner, from, period.days]);
+  }, [data.leads, data.deals, data.updatedAt, tasksQuery.data, owner, from, to, days, dealStageOrder, dealStageMeta]);
 
   const owners = useMemo(() => {
     const seen = new Map<string, string>();
@@ -141,7 +153,7 @@ export function ReportsWorkspace() {
   function exportCsv() {
     const rows: (string | number)[][] = [
       ["Report", tab],
-      ["Period", period.label],
+      ["Period", periodLabel],
       ["Owner", owner === "all" ? "All owners" : owners.find(([id]) => id === owner)?.[1] ?? ""],
       ["Generated", new Date().toISOString()],
       [],
@@ -187,6 +199,13 @@ export function ReportsWorkspace() {
           <select value={periodId} onChange={(e) => setPeriodId(e.target.value as typeof periodId)} aria-label="Period" className="h-9 rounded-lg border border-border bg-transparent px-3 text-sm">
             {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
+          {custom ? (
+            <span className="flex items-center gap-1.5 text-sm">
+              <input type="date" value={customFrom} max={customTo} onChange={(e) => setCustomFrom(e.target.value)} aria-label="From" className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm" />
+              <span className="text-muted-foreground">to</span>
+              <input type="date" value={customTo} min={customFrom} onChange={(e) => setCustomTo(e.target.value)} aria-label="To" className="h-9 rounded-lg border border-border bg-transparent px-2 text-sm" />
+            </span>
+          ) : null}
           <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner" className="h-9 rounded-lg border border-border bg-transparent px-3 text-sm">
             <option value="all">All owners</option>
             {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -214,18 +233,42 @@ export function ReportsWorkspace() {
         <EmptyState icon={FileBarChart2} title="Nothing to report yet" description="Reports fill in as your team adds leads, moves deals and completes tasks." action={{ label: "Add a lead", href: "/leads" }} />
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Metric label="New leads" value={r.leads.length.toLocaleString()} hint={period.label} icon={UsersRound} color="#7566e8" />
-            <Metric label="Open deals" value={r.open.length.toLocaleString()} hint={`${money(r.open.reduce((s, d) => s + d.value, 0))} in the pipeline`} icon={Goal} color="#2e82dc" />
-            <Metric label="Revenue won" value={money(r.revenue)} hint={`${r.won.length} won${r.winRate === null ? "" : ` · ${r.winRate}% win rate`}`} icon={CircleDollarSign} color="#22c55e" />
-            <Metric label="Tasks completed" value={r.doneInPeriod.length.toLocaleString()} hint={`${r.openTasks.length} open · ${r.overdue.length} overdue`} icon={CheckCircle2} color="#e5a225" />
+          <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label={`${tab} numbers`}>
+            {tab === "Leads" ? (() => {
+              const converted = r.leads.filter((l) => l.status === "converted").length;
+              const top = r.bySource[0];
+              return <>
+                <Metric label="New leads" value={r.leads.length.toLocaleString()} hint={periodLabel} icon={UsersRound} color="#7566e8" />
+                <Metric label="Converted" value={converted.toLocaleString()} hint="of the new leads" icon={CheckCircle2} color="#22c55e" />
+                <Metric label="Conversion rate" value={r.leads.length ? `${Math.round((100 * converted) / r.leads.length)}%` : "—"} hint={r.leads.length ? "converted ÷ new" : "No new leads"} icon={Goal} color="#2e82dc" />
+                <Metric label="Top source" value={top ? top[0] : "—"} hint={top ? `${top[1]} lead${top[1] === 1 ? "" : "s"}` : "No new leads"} icon={UsersRound} color="#e5a225" />
+              </>;
+            })() : tab === "Deals" ? <>
+              <Metric label="Open deals" value={r.open.length.toLocaleString()} hint="right now" icon={Goal} color="#2e82dc" />
+              <Metric label="Pipeline value" value={money(r.open.reduce((s, d) => s + d.value, 0))} hint="sum of open deals" icon={CircleDollarSign} color="#7566e8" />
+              <Metric label="Won" value={money(r.revenue)} hint={`${r.won.length} deal${r.won.length === 1 ? "" : "s"} · ${periodLabel}`} icon={CircleDollarSign} color="#22c55e" />
+              <Metric label="Win rate" value={r.winRate === null ? "—" : `${r.winRate}%`} hint={r.winRate === null ? "No deals closed yet" : "won ÷ (won + lost)"} icon={CheckCircle2} color="#e5a225" />
+            </> : tab === "Tasks" ? (() => {
+              const total = r.doneInPeriod.length + r.openTasks.length;
+              return <>
+                <Metric label="Completed" value={r.doneInPeriod.length.toLocaleString()} hint={periodLabel} icon={CheckCircle2} color="#22c55e" />
+                <Metric label="Open" value={r.openTasks.length.toLocaleString()} hint="right now" icon={Goal} color="#2e82dc" />
+                <Metric label="Overdue" value={r.overdue.length.toLocaleString()} hint="open and past due" icon={CheckCircle2} color="#ef4d55" />
+                <Metric label="Completion rate" value={total ? `${Math.round((100 * r.doneInPeriod.length) / total)}%` : "—"} hint={total ? "done ÷ (done + open)" : "No tasks yet"} icon={CheckCircle2} color="#e5a225" />
+              </>;
+            })() : <>
+              <Metric label="New leads" value={r.leads.length.toLocaleString()} hint={periodLabel} icon={UsersRound} color="#7566e8" />
+              <Metric label="Open deals" value={r.open.length.toLocaleString()} hint={`${money(r.open.reduce((s, d) => s + d.value, 0))} in the pipeline`} icon={Goal} color="#2e82dc" />
+              <Metric label="Revenue won" value={money(r.revenue)} hint={`${r.won.length} won${r.winRate === null ? "" : ` · ${r.winRate}% win rate`}`} icon={CircleDollarSign} color="#22c55e" />
+              <Metric label="Tasks completed" value={r.doneInPeriod.length.toLocaleString()} hint={`${r.openTasks.length} open · ${r.overdue.length} overdue`} icon={CheckCircle2} color="#e5a225" />
+            </>}
           </section>
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-4">
               {show("Leads") ? (
                 <section className="grid gap-4 lg:grid-cols-2">
-                  <Panel title={`New leads · ${period.label.toLowerCase()}`}>
+                  <Panel title={`New leads · ${periodLabel.toLowerCase()}`}>
                     {r.leads.length ? (
                       <div className="flex h-[200px] items-end gap-1 p-4" role="img" aria-label={`${r.leads.length} new leads`}>
                         {r.buckets.map((b) => (
@@ -273,7 +316,7 @@ export function ReportsWorkspace() {
                       <ul className="divide-y divide-border/60">
                         {r.topDeals.map((d) => (
                           <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
-                            <span className="min-w-0"><span className="block truncate font-medium">{d.name}</span><span className="text-muted-foreground">{d.company || "No company"} · {STAGES.find((s) => s.id === d.stage)?.label}</span></span>
+                            <span className="min-w-0"><span className="block truncate font-medium">{d.name}</span><span className="text-muted-foreground">{d.company || "No company"} · {dealStageMeta[d.stage]?.label ?? "—"}</span></span>
                             <span className="shrink-0 tabular-nums">{money(d.value)}</span>
                           </li>
                         ))}
@@ -287,7 +330,7 @@ export function ReportsWorkspace() {
                 <Panel title="Tasks">
                   <div className="grid grid-cols-3 divide-x divide-border/60 text-center">
                     {[
-                      ["Completed", r.doneInPeriod.length, period.label],
+                      ["Completed", r.doneInPeriod.length, periodLabel],
                       ["Open", r.openTasks.length, "right now"],
                       ["Overdue", r.overdue.length, "right now"],
                     ].map(([label, n, sub]) => (

@@ -17,7 +17,7 @@ import {
   type ApiLead,
   type ApiStage,
 } from "@/features/crm/api";
-import type { Deal, DealStage } from "@/features/deals/types";
+import type { Deal } from "@/features/deals/types";
 import type { Lead } from "@/features/leads/types";
 import { usePeople } from "@/features/team/api";
 import { useAuthStore } from "@/store/auth-store";
@@ -28,18 +28,13 @@ import { useAuthStore } from "@/store/auth-store";
  * empty charts until it has data.
  */
 
-export const LOST_STAGE = "closed-lost";
 const UNASSIGNED = "Unassigned";
 
-/** Each workspace names its own stages; the charts group them into five. */
-function stageKey(stage: ApiStage | undefined, status: ApiDeal["status"]): DealStage {
-  if (status === "WON" || stage?.is_won) return "closed-won";
-  if (status === "LOST" || stage?.is_lost) return LOST_STAGE;
-  const name = (stage?.name ?? "").toLowerCase();
-  if (name.includes("negotiat")) return "negotiation";
-  if (name.includes("proposal") || name.includes("quote")) return "proposal";
-  if (name.includes("qualif")) return "qualification";
-  return "lead";
+/** Won, lost or open: the deal's own status, or the flags of the stage it sits in. */
+function outcomeOf(stage: ApiStage | undefined, status: ApiDeal["status"]): NonNullable<Deal["outcome"]> {
+  if (status === "WON" || stage?.is_won) return "won";
+  if (status === "LOST" || stage?.is_lost) return "lost";
+  return "open";
 }
 
 export function toLead(l: ApiLead, owners: Map<string, string>): Lead {
@@ -66,7 +61,9 @@ export function toDeal(d: ApiDeal, stages: Map<string, ApiStage>, companies: Map
     companyId: d.company_id,
     company: (d.company_id && companies.get(d.company_id)) || "",
     contactId: d.contact_id,
-    stage: stageKey(stages.get(d.stage_id), d.status),
+    // the workspace's own stage (charts use its real name), plus how it ended
+    stage: d.stage_id,
+    outcome: outcomeOf(stages.get(d.stage_id), d.status),
     value,
     // Analytics dates won revenue by when it closed (or last moved, while open).
     closeDate: d.closed_at ?? d.updated_at,
@@ -89,7 +86,8 @@ export function toCompany(c: ApiCompany, deals: Deal[]): CompanyRecord {
     website: c.domain ?? "",
     phone: "",
     headquarters: "",
-    owner: UNASSIGNED,
+    owner: c.owner || UNASSIGNED,
+    ownerId: c.owner_id ?? "",
     status: "prospect",
     tags: [],
     score: 0,

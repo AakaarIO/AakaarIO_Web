@@ -20,6 +20,8 @@ class ContactCreate(BaseModel):
     company_id: uuid.UUID | None = None
     status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
     owner: str | None = Field(default=None, max_length=120)
+    #: The owning teammate; when sent, `owner` is set to their name.
+    owner_id: uuid.UUID | None = None
     tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
@@ -32,6 +34,8 @@ class ContactUpdate(BaseModel):
     company_id: uuid.UUID | None = None
     status: str | None = Field(default=None, pattern="^(customer|prospect|partner)$")
     owner: str | None = Field(default=None, max_length=120)
+    #: The owning teammate; when sent, `owner` is set to their name.
+    owner_id: uuid.UUID | None = None
     tags: list[Tag] | None = Field(default=None, max_length=20)
 
 
@@ -47,6 +51,7 @@ class ContactRead(BaseModel):
     company_id: uuid.UUID | None
     status: str
     owner: str | None
+    owner_id: uuid.UUID | None = None
     tags: list[str]
     created_at: datetime
     updated_at: datetime

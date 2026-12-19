@@ -33,17 +33,11 @@ import { FieldError } from "@/shared/components/ui/field-error";
 import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+import { formatMoney } from "@/shared/lib/money";
 
 interface Owner { id: string; name: string }
 
-function formatCurrency(value: number, compact = false) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-    notation: compact ? "compact" : "standard",
-  }).format(value);
-}
+const formatCurrency = (value: number, compact = false) => formatMoney(value, compact);
 
 const DEAL_RULES = {
   name: rules(required("a name for the deal"), maxLength(160, "The deal name")),

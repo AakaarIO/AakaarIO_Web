@@ -60,5 +60,9 @@ export interface Recipe {
   description: string;
   nodes: AutomationNode[];
   edges: AutomationEdge[];
+  /** What it needs here (email, Nova, a Slack webhook) and whether that is set up. */
+  needs?: Array<{ what: string; ready: boolean; note: string | null }>;
+  /** False when something it needs isn't set up on this server. */
+  ready?: boolean;
 }
 export const fetchRecipes = () => crmApi<Recipe[]>("/api/v1/automations/recipes");

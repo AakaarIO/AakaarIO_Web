@@ -7,13 +7,28 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.repositories.contact import ContactRepository
-from apps.crm_api.models.company import Company
 from shared.audit.service import AuditService
+from shared.db.models.user import User
 from shared.db.references import check_references
 
-_REFS = {"company_id": Company}
+_REFS: dict[str, type] = {"company_id": Company, "owner_id": User}
+#: Fields an edit may clear by sending null.
+_CLEARABLE = {"company_id", "owner_id"}
+
+
+async def _with_owner_name(session: AsyncSession, fields: dict[str, Any]) -> dict[str, Any]:
+    """An owner picked by id also gets their name in `owner` (shown everywhere)."""
+    if "owner_id" in fields:
+        if fields["owner_id"] is None:
+            fields["owner"] = None
+        else:
+            person = await session.get(User, fields["owner_id"])
+            if person is not None:
+                fields["owner"] = person.full_name
+    return fields
 
 
 class ContactService:
@@ -37,6 +52,7 @@ class ContactService:
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Contact:
         await check_references(self._session, self._workspace_id, fields, _REFS)
+        fields = await _with_owner_name(self._session, fields)
         contact = await self._repo.create(created_by=actor_id, **fields)
         await self._audit.record(
             action="contact.created",
@@ -53,8 +69,11 @@ class ContactService:
         before = await self._repo.get(contact_id)
         if before is None:
             return None
-        updates = {key: value for key, value in fields.items() if value is not None}
+        updates = {
+            key: value for key, value in fields.items() if value is not None or key in _CLEARABLE
+        }
         await check_references(self._session, self._workspace_id, updates, _REFS)
+        updates = await _with_owner_name(self._session, updates)
         updated = await self._repo.update(contact_id, **updates)
         if updated is None:
             return None

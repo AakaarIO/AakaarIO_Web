@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { friendlyError } from "@/shared/lib/friendly-error";
+import { duplicateOf } from "@/shared/lib/duplicates";
 
 /**
  * Callbacks for an "optimistic" mutation: the cached list changes the moment
@@ -30,7 +31,7 @@ export function optimisticList<T, V>(
     },
     onError: (error: unknown, _vars: V, context: { previous: [QueryKey, T[] | undefined][] } | undefined) => {
       for (const [key, list] of context?.previous ?? []) client.setQueryData(key, list);
-      toast.error(friendlyError(error, failMessage));
+      if (!duplicateOf(error)) toast.error(friendlyError(error, failMessage));
     },
     onSettled: () =>
       Promise.all([queryKey, ...also].map((key) => client.invalidateQueries({ queryKey: key }))),

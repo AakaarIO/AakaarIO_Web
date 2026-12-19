@@ -33,8 +33,8 @@ function PlanConnectorNotice() {
       </span>
       <span className="text-muted-foreground">
         {isPro
-          ? "Slack, Jira, Notion, MCP and WhatsApp are add-ons."
-          : "Google Workspace and Microsoft 365 are in ORION Pro; Slack, Jira, Notion, MCP and WhatsApp are add-ons."}
+          ? "Jira, Notion, MCP and WhatsApp are add-ons. Automations can already post to Slack with an incoming-webhook URL."
+          : "Google Workspace and Microsoft 365 are in ORION Pro; Jira, Notion, MCP and WhatsApp are add-ons. Automations can already post to Slack with an incoming-webhook URL."}
       </span>
       {!isPro && (
         <Link href="/plan" className="ml-auto font-medium text-primary">Upgrade to Pro →</Link>

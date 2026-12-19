@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Bot, SendHorizontal } from "lucide-react";
 import { aiSuggestions } from "../constants/catalog";
+import { useNovaReady } from "@/features/nova/api";
 
 export function AiAskPanel() {
   const router = useRouter();
   const [value, setValue] = useState("");
+  const ready = useNovaReady();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,6 +23,7 @@ export function AiAskPanel() {
     setValue("");
   }
 
+  if (ready === false) return null;
   return (
     <section className="orion-panel flex flex-col p-3">
       <header className="flex items-center gap-2">

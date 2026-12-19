@@ -8,6 +8,8 @@ export interface ContactRecord {
   phone: string;
   companyId: string;
   owner: string;
+  /** The owning teammate's id; "" for none. The name above is what shows. */
+  ownerId: string;
   status: ContactStatus;
   tags: string[];
   lastContacted: string;
@@ -25,6 +27,8 @@ export interface CompanyRecord {
   phone: string;
   headquarters: string;
   owner: string;
+  /** The owning teammate's id; "" for none. The name above is what shows. */
+  ownerId: string;
   status: ContactStatus;
   tags: string[];
   score: number;
@@ -39,8 +43,13 @@ export interface ContactDraft {
   title: string;
   email: string;
   phone: string;
+  /** The linked company, or "" for none (or a new name not saved yet). */
   companyId: string;
+  /** What is typed in the Company box; a new name is added as a company on save. */
+  companyName: string;
   owner: string;
+  /** Picked teammate, "" for none, or null to keep an owner typed in before owners were teammates. */
+  ownerId: string | null;
   status: ContactStatus;
 }
 
@@ -52,6 +61,8 @@ export interface CompanyDraft {
   phone: string;
   headquarters: string;
   owner: string;
+  /** Picked teammate, "" for none, or null to keep an owner typed in before owners were teammates. */
+  ownerId: string | null;
   status: ContactStatus;
 }
 

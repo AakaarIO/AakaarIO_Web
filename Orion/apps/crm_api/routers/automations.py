@@ -99,13 +99,35 @@ async def catalog(db: Db, c: Read) -> dict[str, Any]:
     }
 
 
+def _recipe_needs(kinds: set[str]) -> list[dict[str, Any]]:
+    """What a template needs to work here, and whether it is there (QA ORN-30)."""
+    needs: list[dict[str, Any]] = []
+    if "Send Email" in kinds:
+        ok = steps.email_ready()
+        needs.append({"what": "Email", "ready": ok,
+                      "note": None if ok else "Email isn't set up on this server yet"})
+    if "AI / Nova Action" in kinds:
+        ok = gemini.configured()
+        needs.append({"what": "Nova", "ready": ok,
+                      "note": None if ok else "Nova isn't set up on this server yet"})
+    if "Send Slack Notification" in kinds:
+        # works with any Slack incoming-webhook URL, pasted into the step
+        needs.append({"what": "Slack", "ready": True,
+                      "note": "Paste a Slack incoming-webhook URL into the Slack step"})
+    return needs
+
+
 @router.get("/recipes")
 async def recipes(_c: Read) -> list[dict[str, Any]]:
-    """Ready-made automations. Each is made only of steps that work here."""
+    """Ready-made automations, each with what it needs and whether that is here."""
     out = []
-    for ident, name, description, _, _ in nova_build.RECIPES:
+    for ident, name, description, _, rows in nova_build.RECIPES:
         d = nova_build.recipe(ident)
-        out.append({"id": ident, "name": name, "description": description, "nodes": d.nodes, "edges": d.edges})
+        needs = _recipe_needs({kind for kind, _, _ in rows})
+        out.append({
+            "id": ident, "name": name, "description": description, "nodes": d.nodes, "edges": d.edges,
+            "needs": needs, "ready": all(n["ready"] for n in needs),
+        })
     return out
 
 

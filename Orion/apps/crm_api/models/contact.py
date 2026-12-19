@@ -46,6 +46,11 @@ class Contact(WorkspaceEntity):
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="prospect")
     # Who looks after them, as typed (usually a teammate's name).
     owner: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # The teammate who owns it. `owner` keeps their name for display (and the
+    # free-text owners saved before owner_id existed).
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     tags: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default="[]")
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid

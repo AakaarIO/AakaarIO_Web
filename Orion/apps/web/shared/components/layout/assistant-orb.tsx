@@ -76,6 +76,8 @@ export function AssistantOrb() {
   // Nova is already there: its own page, and the automation builder (whose
   // corner this button would cover).
   if (pathname === "/ai" || /^\/automations\/(?!templates$)[^/]+$/.test(pathname)) return null;
+  // Not set up on this server: no button that leads to an assistant that can't answer.
+  if (nova && !nova.ready) return null;
 
   return (
     <>

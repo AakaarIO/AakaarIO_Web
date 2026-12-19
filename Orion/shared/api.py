@@ -14,8 +14,8 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from shared.config.settings import get_settings
@@ -64,7 +64,13 @@ def create_app(
         redoc_url=None if settings.is_production else "/redoc",
     )
 
+    from apps.crm_api.services.duplicates import DuplicateRecordError
     from shared.db.references import ForeignReferenceError
+
+    @app.exception_handler(DuplicateRecordError)
+    async def _duplicate(_request: Request, exc: DuplicateRecordError) -> JSONResponse:
+        # The existing record comes back so the page can offer to open it.
+        return JSONResponse(status_code=409, content=exc.body())
 
     @app.exception_handler(ForeignReferenceError)
     async def _foreign_reference(_request: Request, exc: ForeignReferenceError) -> JSONResponse:

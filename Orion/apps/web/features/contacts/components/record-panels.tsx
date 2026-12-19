@@ -12,6 +12,7 @@ import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useDeals, useStages, type ApiDeal } from "@/features/crm/api";
 import type { CompanyRecord, ContactRecord, ContactStatus } from "../types";
+import { formatMoney } from "@/shared/lib/money";
 
 /** The side panels for one contact or company, from saved data only. */
 
@@ -46,7 +47,7 @@ function useNotes(entityType: EntityType, id: string) {
 }
 
 const statuses: ContactStatus[] = ["customer", "prospect", "partner"];
-const money = (v: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(v);
+const money = (v: number) => formatMoney(v);
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 function dealValue(d: ApiDeal) {

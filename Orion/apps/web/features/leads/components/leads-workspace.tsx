@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   CheckCircle2,
   CircleUserRound,
@@ -43,6 +43,8 @@ import { FieldError } from "@/shared/components/ui/field-error";
 import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { email, maxLength, required, rules } from "@/shared/lib/validators";
+import { duplicateOf, showDuplicate } from "@/shared/lib/duplicates";
+import { friendlyError } from "@/shared/lib/friendly-error";
 
 const PAGE_SIZE = 8;
 
@@ -212,7 +214,46 @@ function LeadDialog({ lead, sources, owners, onClose, onSave, onAutosave }: {
   );
 }
 
-function LeadDetails({ lead, onClose, onEdit }: { lead: Lead; onClose: () => void; onEdit: () => void }) {
+function ConvertDialog({ lead, busy, onClose, onConvert }: {
+  lead: Lead; busy: boolean; onClose: () => void;
+  onConvert: (deal: { name: string; amount: number; expected_close_date: string | null } | null) => void;
+}) {
+  const [withDeal, setWithDeal] = useState(true);
+  const [name, setName] = useState(`${lead.company || lead.name} deal`);
+  const [amount, setAmount] = useState("");
+  const [close, setClose] = useState("");
+  const amountOk = Number(amount) > 0;
+  return (
+    <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="convert-title">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <form
+        noValidate
+        onSubmit={(event) => { event.preventDefault(); if (withDeal && (!name.trim() || !amountOk)) return; onConvert(withDeal ? { name: name.trim(), amount: Number(amount), expected_close_date: close || null } : null); }}
+        className="neon-panel relative z-10 w-full max-w-md rounded-2xl p-5 shadow-floating"
+      >
+        <h2 id="convert-title" className="text-base font-semibold text-foreground">Convert {lead.name}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Adds them as a contact{lead.company ? `, with ${lead.company} as their company` : ""}. A contact with the same email, or a company with the same name, is linked instead of added twice.
+        </p>
+        <label className="mt-4 flex items-center gap-2 text-xs text-foreground"><input type="checkbox" checked={withDeal} onChange={(e) => setWithDeal(e.target.checked)} className="accent-primary" />Open a deal for them too</label>
+        {withDeal ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-medium text-muted-foreground sm:col-span-2">Deal name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
+            <label className="text-xs font-medium text-muted-foreground">Deal value<input type="number" inputMode="decimal" min="1" step="any" value={amount} placeholder="e.g. 50000" onChange={(e) => setAmount(e.target.value)} aria-invalid={amount !== "" && !amountOk ? true : undefined} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60" /></label>
+            <label className="text-xs font-medium text-muted-foreground">Expected close<input type="date" value={close} onChange={(e) => setClose(e.target.value)} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
+            {withDeal && !amountOk ? <p className="text-xs text-muted-foreground sm:col-span-2">Enter the deal value to open the deal.</p> : null}
+          </div>
+        ) : null}
+        <footer className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button>
+          <button type="submit" disabled={busy || (withDeal && (!name.trim() || !amountOk))} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{busy ? "Converting…" : "Convert"}</button>
+        </footer>
+      </form>
+    </div>
+  );
+}
+
+function LeadDetails({ lead, onClose, onEdit, onConvert }: { lead: Lead; onClose: () => void; onEdit: () => void; onConvert: () => void }) {
   const score = scoreMeta(lead.score);
   return (
     <div className="fixed inset-0 z-50">
@@ -232,7 +273,12 @@ function LeadDetails({ lead, onClose, onEdit }: { lead: Lead; onClose: () => voi
             ["Source", lead.source], ["Owner", lead.owner], ["Created", formatDate(lead.createdAt)],
           ].map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium text-foreground">{value}</dd></div>)}
         </dl>
-        <div className="mt-auto grid grid-cols-2 gap-2 pt-6">
+        {lead.status !== "converted" ? (
+          <button type="button" onClick={onConvert} className="orion-add-widget mt-auto rounded-lg px-3 py-2 text-xs font-semibold text-primary-foreground">Convert to contact & deal</button>
+        ) : (
+          <p className="mt-auto rounded-lg border border-success/25 bg-success/10 px-3 py-2 text-center text-xs text-success">Converted. Find them in Contacts{lead.company ? " and Companies" : ""}.</p>
+        )}
+        <div className="grid grid-cols-2 gap-2 pt-2">
           {lead.email ? (
             <a href={`mailto:${encodeURIComponent(lead.email)}`} className="rounded-lg border border-border px-3 py-2 text-center text-xs text-foreground transition hover:bg-foreground/[0.06]">Send email</a>
           ) : (
@@ -247,6 +293,7 @@ function LeadDetails({ lead, onClose, onEdit }: { lead: Lead; onClose: () => voi
 
 export function LeadsWorkspace() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const requestedStatus = searchParams.get("status");
   const requestedSource = searchParams.get("source");
   const myId = useAuthStore((state) => state.user?.id ?? null);
@@ -338,6 +385,26 @@ export function LeadsWorkspace() {
     setActiveStatus(status);
   }
 
+  const [converting, setConverting] = useState<Lead | null>(null);
+  function openLead(id: string) {
+    const found = leads.find((lead) => lead.id === id);
+    if (found) setDetailLead(found);
+  }
+  /** Convert, then say what happened: what was made, what was linked. */
+  async function convertLead(lead: Pick<Lead, "id">, deal: { name: string; amount: number; expected_close_date: string | null } | null) {
+    try {
+      const out = await mutations.convert.mutateAsync({ id: lead.id, deal: deal ?? undefined });
+      const parts = [out.reused_contact ? "linked to the existing contact" : "contact added"];
+      if (out.company_id) parts.push(out.reused_company ? "linked to the existing company" : "company added");
+      if (out.deal_id) parts.push("deal opened");
+      toast.success(out.already_converted ? "Already converted" : `Converted: ${parts.join(", ")}`, out.deal_id ? { action: { label: "Open deals", onClick: () => router.push("/deals") } } : undefined);
+      setConverting(null);
+      setDetailLead(null);
+    } catch (error) {
+      toast.error(friendlyError(error, "Couldn't convert the lead. Please try again."));
+    }
+  }
+
   async function saveLead(draft: LeadDraft) {
     const body = {
       ...splitName(draft.name),
@@ -349,17 +416,25 @@ export function LeadsWorkspace() {
     };
     // the list updates at once; a failed save rolls back with its own toast
     if (editingLead) {
+      // "Converted" really converts: the contact (and company) are made, not just the label
+      const converting = draft.status === "converted" && editingLead.status !== "converted";
       mutations.update.mutate(
-        { id: editingLead.id, ...body, status: leadStatusToApi(draft.status) },
-        { onSuccess: () => toast.success("Lead updated") },
+        { id: editingLead.id, ...body, ...(converting ? {} : { status: leadStatusToApi(draft.status) }) },
+        { onSuccess: () => { if (converting) void convertLead(editingLead, null); else toast.success("Lead updated"); } },
       );
     } else {
-      mutations.create.mutate(body, {
+      const create = (allowDuplicate: boolean) => mutations.create.mutate({ ...body, allowDuplicate }, {
         onSuccess: (created) => {
-          if (draft.status !== "new") mutations.update.mutate({ id: created.id, status: leadStatusToApi(draft.status) });
+          if (draft.status === "converted") void convertLead({ id: created.id }, null);
+          else if (draft.status !== "new") mutations.update.mutate({ id: created.id, status: leadStatusToApi(draft.status) });
           toast.success("Lead created");
         },
+        onError: (error) => {
+          const dup = duplicateOf(error);
+          if (dup) showDuplicate(dup, { onOpen: () => openLead(dup.existing_id), onAddAnyway: () => create(true) });
+        },
       });
+      create(false);
     }
     setEditingLead(undefined);
   }
@@ -450,7 +525,12 @@ export function LeadsWorkspace() {
             const ids = selected.map((lead) => lead.id);
             return <>
               <BulkSelect label="Change status" options={(Object.keys(statusMeta) as LeadStatus[]).map((id) => ({ value: id, label: statusMeta[id].label }))}
-                onChange={(value) => { clear(); void updateMany(ids, { status: leadStatusToApi(value as LeadStatus) }, `marked ${statusMeta[value as LeadStatus].label.toLowerCase()}`); }} />
+                onChange={(value) => {
+                  clear();
+                  // "Converted" really converts each lead (contact and company), not only the label
+                  if (value === "converted") { for (const id of ids) void convertLead({ id }, null); return; }
+                  void updateMany(ids, { status: leadStatusToApi(value as LeadStatus) }, `marked ${statusMeta[value as LeadStatus].label.toLowerCase()}`);
+                }} />
               <BulkSelect label="Assign owner" options={[...owners.map((owner) => ({ value: owner.id, label: owner.name })), { value: "none", label: "Unassign" }]}
                 onChange={(value) => { clear(); void updateMany(ids, { owner_id: value === "none" ? null : value }, value === "none" ? "unassigned" : `assigned to ${ownerName.get(value) ?? "them"}`); }} />
               <BulkButton tone="danger" onClick={() => { clear(); deleteLeads(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
@@ -468,7 +548,8 @@ export function LeadsWorkspace() {
       </section>
 
       {editingLead !== undefined ? <LeadDialog lead={editingLead} sources={sources} owners={owners} onClose={() => setEditingLead(undefined)} onSave={saveLead} onAutosave={editingLead ? (draft) => autosaveLead(editingLead.id, draft) : undefined} /> : null}
-      {detailLead ? <LeadDetails lead={detailLead} onClose={() => setDetailLead(null)} onEdit={() => { setEditingLead(detailLead); setDetailLead(null); }} /> : null}
+      {detailLead ? <LeadDetails lead={detailLead} onClose={() => setDetailLead(null)} onEdit={() => { setEditingLead(detailLead); setDetailLead(null); }} onConvert={() => setConverting(detailLead)} /> : null}
+      {converting ? <ConvertDialog lead={converting} busy={mutations.convert.isPending} onClose={() => setConverting(null)} onConvert={(deal) => void convertLead(converting, deal)} /> : null}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Card, CardHeader, CardTitle, CardContent } from "@/shared/components/ui/card";
 import { quickActions } from "../constants/quick-actions";
 import { Plus } from "lucide-react";
+import { useNovaReady } from "@/features/nova/api";
 
 const routes: Record<string, string> = {
   "New Task": "/tasks",
@@ -14,6 +15,8 @@ const routes: Record<string, string> = {
 
 export function WidgetQuickActions() {
   const router = useRouter();
+  const novaReady = useNovaReady();
+  const actions = quickActions.filter((action) => action.label !== "Ask Nova" || novaReady !== false);
 
   return (
     <Card className="group hover:shadow-card-hover transition-all duration-200">
@@ -22,7 +25,7 @@ export function WidgetQuickActions() {
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-2 gap-2">
-          {quickActions.map((action) => (
+          {actions.map((action) => (
             <button
               key={action.label}
               type="button"

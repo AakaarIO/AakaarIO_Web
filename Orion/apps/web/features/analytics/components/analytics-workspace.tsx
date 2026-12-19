@@ -9,13 +9,15 @@ import {
   Settings2, Sparkles, Target, TrendingDown, TrendingUp, Trophy, UsersRound, X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { dealStageMeta, dealStageOrder } from "@/features/deals/constants/stages";
-import { LOST_STAGE, useAnalyticsData } from "@/features/analytics/live-data";
+import { useDealStages } from "@/features/crm/api";
+import { useAnalyticsData } from "@/features/analytics/live-data";
 import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import type { CompanyRecord } from "@/features/contacts/types";
 import type { Deal, DealStage } from "@/features/deals/types";
 import type { Lead } from "@/features/leads/types";
 import { cn } from "@/shared/lib/utils";
+import { formatMoney } from "@/shared/lib/money";
+import { useNovaReady } from "@/features/nova/api";
 
 const tabs = ["Overview", "Leads", "Deals", "Revenue", "Activities", "Conversion", "Pipeline", "Team", "Campaigns", "Custom Analytics"] as const;
 type AnalyticsTab = (typeof tabs)[number];
@@ -37,9 +39,7 @@ const comparisons: Comparison[] = ["Previous period", "Previous month", "Previou
 const defaultFilters: FilterState = { owner: "All owners", source: "All sources", stage: "All stages", industry: "All industries" };
 const palette = ["#ff6b00", "#2f86e8", "#8c6ee8", "#f0a51b", "#ed6577", "#64748b"];
 
-function money(value: number, compact = false) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0, notation: compact ? "compact" : "standard" }).format(value);
-}
+const money = (value: number, compact = false) => formatMoney(value, compact);
 
 function rangeBounds(range: DateRange) {
   const now = new Date();
@@ -74,8 +74,10 @@ function inBounds(value: string, bounds: { start: Date; end: Date }) {
   return Number.isFinite(timestamp) && timestamp >= bounds.start.getTime() && timestamp <= bounds.end.getTime();
 }
 
-function percentChange(current: number, previous: number) {
-  if (!previous) return current ? 100 : 0;
+/** Change against the comparison period, or null when there is nothing to compare
+ *  with (no earlier value), so a card never claims a trend it can't know. */
+function percentChange(current: number, previous: number): number | null {
+  if (!previous) return null;
   return ((current - previous) / previous) * 100;
 }
 
@@ -94,7 +96,8 @@ function Empty({ message }: { message: string }) {
 }
 
 function Sparkline({ values, color = "#ff6b00" }: { values: number[]; color?: string }) {
-  const max = Math.max(...values, 1); const min = Math.min(...values, 0);
+  const max = Math.max(...values); const min = Math.min(...values, 0);
+  if (max === min) return <svg viewBox="0 0 70 30" className="h-8 w-[70px]" aria-hidden="true"><line x1="0" x2="70" y1="27" y2="27" stroke={color} strokeOpacity="0.45" strokeWidth="1.5" strokeLinecap="round" /></svg>;
   const points = values.map((value, index) => `${(index / Math.max(values.length - 1, 1)) * 70},${28 - ((value - min) / Math.max(max - min, 1)) * 24}`).join(" ");
   return <svg viewBox="0 0 70 30" className="h-8 w-[70px]" aria-hidden="true"><polyline points={points} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" /></svg>;
 }
@@ -168,6 +171,11 @@ function Modal({ title, description, onClose, children }: { title: string; descr
 
 export function AnalyticsWorkspace() {
   const router = useRouter();
+  // The workspace's own pipeline: real stage names, in their real order.
+  const { dealStageOrder, dealStageMeta } = useDealStages();
+  const wonStageId = dealStageOrder.find((id) => dealStageMeta[id]?.isWon) ?? null;
+  const wonDealsHref = wonStageId ? `/deals?stage=${wonStageId}` : "/deals";
+  const novaReady = useNovaReady();
   const [tab, setTab] = useState<AnalyticsTab>("Overview");
   const [range, setRange] = useState<DateRange>("Last 30 days");
   const [comparison, setComparison] = useState<Comparison>("Previous period");
@@ -197,21 +205,21 @@ export function AnalyticsWorkspace() {
     const filterLeads = (items: Lead[], time: { start: Date; end: Date }) => items.filter((lead) => inBounds(lead.createdAt, time) && matchesCommon(lead.owner, lead.company) && (filters.source === "All sources" || lead.source === filters.source));
     const leads = filterLeads(leadsData, bounds);
     const priorLeads = previous ? filterLeads(leadsData, previous) : [];
-    const deals = dealsData.filter((deal) => matchesCommon(deal.owner, deal.company) && (filters.stage === "All stages" || deal.stage === filters.stage));
-    const closedDeals = deals.filter((deal) => deal.stage === "closed-won" && inBounds(deal.closeDate, bounds));
-    const priorClosedDeals = previous ? deals.filter((deal) => deal.stage === "closed-won" && inBounds(deal.closeDate, previous)) : [];
-    const openDeals = deals.filter((deal) => deal.stage !== "closed-won" && deal.stage !== LOST_STAGE);
+    const deals = dealsData.filter((deal) => matchesCommon(deal.owner, deal.company) && (filters.stage === "All stages" || dealStageMeta[deal.stage]?.label === filters.stage));
+    const closedDeals = deals.filter((deal) => deal.outcome === "won" && inBounds(deal.closeDate, bounds));
+    const priorClosedDeals = previous ? deals.filter((deal) => deal.outcome === "won" && inBounds(deal.closeDate, previous)) : [];
+    const openDeals = deals.filter((deal) => deal.outcome === "open");
     const converted = leads.filter((lead) => lead.status === "converted");
     const revenue = closedDeals.reduce((sum, deal) => sum + deal.value, 0);
     const priorRevenue = priorClosedDeals.reduce((sum, deal) => sum + deal.value, 0);
     const winRate = deals.length ? closedDeals.length / deals.length * 100 : 0;
     const sourceData = group(leads, (lead) => lead.source);
     const leadStatus = group(leads, (lead) => lead.status[0].toUpperCase() + lead.status.slice(1));
-    const dealStages = dealStageOrder.map((stage) => ({ label: dealStageMeta[stage].label, value: deals.filter((deal) => deal.stage === stage).length, id: stage }));
+    const dealStages = dealStageOrder.map((stage) => ({ label: dealStageMeta[stage]?.label ?? "—", value: deals.filter((deal) => deal.stage === stage).length, id: stage }));
     const leadTrend = group(leads, (lead) => new Date(lead.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })).sort((a, b) => Date.parse(`${a.label}, ${new Date().getFullYear()}`) - Date.parse(`${b.label}, ${new Date().getFullYear()}`));
     const revenueTrend = group(closedDeals, (deal) => new Date(deal.closeDate).toLocaleDateString("en-US", { month: "short", day: "numeric" }), (deal) => deal.value).sort((a, b) => a.label.localeCompare(b.label));
     const owners = [...new Set([...leads.map((lead) => lead.owner), ...deals.map((deal) => deal.owner)])];
-    const team = owners.map((owner) => { const ownerLeads = leads.filter((lead) => lead.owner === owner); const ownerDeals = deals.filter((deal) => deal.owner === owner); const won = ownerDeals.filter((deal) => deal.stage === "closed-won"); const ownerRevenue = won.reduce((sum, deal) => sum + deal.value, 0); return { owner, leads: ownerLeads.length, converted: ownerLeads.filter((lead) => lead.status === "converted").length, deals: ownerDeals.length, won: won.length, revenue: ownerRevenue, winRate: ownerDeals.length ? won.length / ownerDeals.length * 100 : 0 }; }).sort((a, b) => b[teamSort] - a[teamSort]);
+    const team = owners.map((owner) => { const ownerLeads = leads.filter((lead) => lead.owner === owner); const ownerDeals = deals.filter((deal) => deal.owner === owner); const won = ownerDeals.filter((deal) => deal.outcome === "won"); const ownerRevenue = won.reduce((sum, deal) => sum + deal.value, 0); return { owner, leads: ownerLeads.length, converted: ownerLeads.filter((lead) => lead.status === "converted").length, deals: ownerDeals.length, won: won.length, revenue: ownerRevenue, winRate: ownerDeals.length ? won.length / ownerDeals.length * 100 : 0 }; }).sort((a, b) => b[teamSort] - a[teamSort]);
     const activities = [
       { label: "Calls", value: live.calls },
       { label: "Meetings", value: live.meetings },
@@ -220,7 +228,7 @@ export function AnalyticsWorkspace() {
     ];
     const campaigns = sourceData.map((source) => { const sourceLeads = leads.filter((lead) => lead.source === source.label); const sourceCompanies = new Set(sourceLeads.map((lead) => lead.company)); const sourceDeals = closedDeals.filter((deal) => sourceCompanies.has(deal.company)); return { name: source.label, leads: sourceLeads.length, converted: sourceLeads.filter((lead) => lead.status === "converted").length, revenue: sourceDeals.reduce((sum, deal) => sum + deal.value, 0), rate: sourceLeads.length ? sourceLeads.filter((lead) => lead.status === "converted").length / sourceLeads.length * 100 : 0 }; });
     return { bounds, previous, leads, priorLeads, deals, closedDeals, priorClosedDeals, openDeals, converted, revenue, priorRevenue, winRate, sourceData, leadStatus, dealStages, leadTrend, revenueTrend, team, activities, campaigns, pipeline: openDeals.reduce((sum, deal) => sum + deal.value, 0), weightedPipeline: openDeals.reduce((sum, deal) => sum + deal.value * (dealStageMeta[deal.stage]?.probability ?? 0), 0), avgDeal: closedDeals.length ? revenue / closedDeals.length : 0 };
-  }, [companies, comparison, dealsData, filters, leadsData, live.calls, live.meetings, live.tasksCompleted, range, teamSort]);
+  }, [companies, comparison, dealsData, dealStageMeta, dealStageOrder, filters, leadsData, live.calls, live.meetings, live.tasksCompleted, range, teamSort]);
 
   const kpis = useMemo(() => {
     const previousLeadCount = analytics.priorLeads.length;
@@ -229,26 +237,37 @@ export function AnalyticsWorkspace() {
       { label: "Total Leads", value: String(analytics.leads.length), previous: previousLeadCount, current: analytics.leads.length, icon: UsersRound, color: "#8c72ef", href: "/leads" },
       { label: "Converted Leads", value: String(analytics.converted.length), previous: analytics.priorLeads.filter((lead) => lead.status === "converted").length, current: analytics.converted.length, icon: CheckCircle2, color: "#bf6220", href: "/leads?status=converted" },
       { label: "Open Deals", value: String(analytics.openDeals.length), previous: analytics.openDeals.length, current: analytics.openDeals.length, icon: Target, color: "#2f86e8", href: "/deals" },
-      { label: "Won Deals", value: String(analytics.closedDeals.length), previous: priorWon, current: analytics.closedDeals.length, icon: Trophy, color: "#bf6220", href: "/deals?stage=closed-won" },
-      { label: "Revenue", value: money(analytics.revenue, true), previous: analytics.priorRevenue, current: analytics.revenue, icon: CircleDollarSign, color: "#f0a51b", href: "/deals?stage=closed-won" },
-      { label: "Avg. Deal Value", value: money(analytics.avgDeal, true), previous: 0, current: analytics.avgDeal, icon: BarChart3, color: "#ed6577", href: "/deals?stage=closed-won" },
+      { label: "Won Deals", value: String(analytics.closedDeals.length), previous: priorWon, current: analytics.closedDeals.length, icon: Trophy, color: "#bf6220", href: wonDealsHref },
+      { label: "Revenue", value: money(analytics.revenue, true), previous: analytics.priorRevenue, current: analytics.revenue, icon: CircleDollarSign, color: "#f0a51b", href: wonDealsHref },
+      { label: "Avg. Deal Value", value: money(analytics.avgDeal, true), previous: 0, current: analytics.avgDeal, icon: BarChart3, color: "#ed6577", href: wonDealsHref },
       { label: "Win Rate", value: `${analytics.winRate.toFixed(1)}%`, previous: 0, current: analytics.winRate, icon: TrendingUp, color: "#2f86e8", href: "/deals" },
       { label: "Sales Cycle", value: "—", previous: 0, current: 0, icon: Clock3, color: "#8c72ef", href: "/deals" },
     ];
-    return entries.map((entry) => ({ ...entry, change: comparison === "No comparison" ? null : percentChange(entry.current, entry.previous) }));
-  }, [analytics, comparison]);
+    // only cards with a real earlier value get a trend; "previous: 0" placeholders don't
+    const compared = new Set(["Total Leads", "Converted Leads", "Won Deals", "Revenue"]);
+    return entries.map((entry) => {
+      const on = comparison !== "No comparison" && compared.has(entry.label);
+      return { ...entry, compared: on, change: on ? percentChange(entry.current, entry.previous) : null };
+    });
+  }, [analytics, comparison, wonDealsHref]);
 
   const insights = useMemo(() => {
     const items: string[] = [];
-    const leadDelta = percentChange(analytics.leads.length, analytics.priorLeads.length);
-    const revenueDelta = percentChange(analytics.revenue, analytics.priorRevenue);
-    if (comparison !== "No comparison") items.push(`Lead volume is ${Math.abs(leadDelta).toFixed(1)}% ${leadDelta >= 0 ? "higher" : "lower"} than the comparison period.`);
-    if (analytics.revenue || analytics.priorRevenue) items.push(`Revenue is ${Math.abs(revenueDelta).toFixed(1)}% ${revenueDelta >= 0 ? "higher" : "lower"} than the comparison period.`);
-    const bestSource = analytics.campaigns.toSorted((a, b) => b.rate - a.rate)[0];
-    if (bestSource) items.push(`${bestSource.name} currently has the highest lead conversion rate at ${bestSource.rate.toFixed(1)}%.`);
-    const leader = analytics.team[0];
+    const trend = (delta: number | null, what: string) => {
+      if (delta === null || Math.abs(delta) < 0.05) return;
+      items.push(`${what} is ${Math.abs(delta).toFixed(1)}% ${delta > 0 ? "higher" : "lower"} than the comparison period.`);
+    };
+    if (comparison !== "No comparison") {
+      trend(percentChange(analytics.leads.length, analytics.priorLeads.length), "Lead volume");
+      trend(percentChange(analytics.revenue, analytics.priorRevenue), "Revenue");
+    }
+    // a "best" source needs at least two sources with conversions to compare
+    const converting = analytics.campaigns.filter((c) => c.converted > 0);
+    const bestSource = converting.toSorted((a, b) => b.rate - a.rate)[0];
+    if (bestSource && converting.length > 1) items.push(`${bestSource.name} currently has the highest lead conversion rate at ${bestSource.rate.toFixed(1)}%.`);
+    const leader = analytics.team.filter((t) => t.revenue > 0).toSorted((a, b) => b.revenue - a.revenue)[0];
     if (leader) items.push(`${leader.owner} leads revenue contribution with ${money(leader.revenue)} in won business.`);
-    if (!items.length) items.push("There is not enough comparison data to generate a trend insight for these filters.");
+    if (!items.length) items.push("Not enough data yet for insights. They appear as leads and won deals come in.");
     return items;
   }, [analytics, comparison]);
 
@@ -264,13 +283,13 @@ export function AnalyticsWorkspace() {
   const renderPrimary = () => {
     if (tab === "Leads") return <><Panel title="Leads over time" subtitle={`${analytics.leads.length} records match the current filters`} className="xl:col-span-2"><LinePlot data={analytics.leadTrend} onPoint={() => router.push("/leads")} /></Panel><Panel title="Leads by source"><Donut data={analytics.sourceData} onPoint={drillLead} /></Panel><Panel title="Lead lifecycle distribution" subtitle="Status volume and progression across the filtered lead pipeline" className="xl:col-span-3"><LeadLifecycle data={analytics.leadStatus} onPoint={(point) => router.push(`/leads?status=${point.label.toLowerCase()}`)} /></Panel></>;
     if (tab === "Deals" || tab === "Pipeline") return <><Panel title={tab === "Pipeline" ? "Pipeline by stage" : "Deals by stage"} subtitle={`${money(analytics.pipeline)} open pipeline`} className="xl:col-span-2"><Bars data={analytics.dealStages} onPoint={drillDeal} /></Panel><Panel title="Pipeline health"><div className="grid grid-cols-2 gap-3 p-5">{[["Pipeline value", money(analytics.pipeline)], ["Weighted", money(analytics.weightedPipeline)], ["Average deal", money(analytics.deals.length ? analytics.deals.reduce((sum, deal) => sum + deal.value, 0) / analytics.deals.length : 0)], ["Past close date", String(analytics.openDeals.filter((deal) => Date.parse(deal.closeDate) < Date.now()).length)]].map(([label, value]) => <button key={label} onClick={() => router.push("/deals")} className="rounded-xl border border-border p-4 text-left hover:border-primary/30"><b className="block text-lg">{value}</b><span className="text-xs text-muted-foreground">{label}</span></button>)}</div></Panel><Funnel deals={analytics.deals} leadCount={analytics.leads.length} onDrill={drillDeal} /></>;
-    if (tab === "Revenue") return <><Panel title="Revenue over time" subtitle="Won deal value in the selected period" className="xl:col-span-2"><Bars data={analytics.revenueTrend} format={(value) => money(value, true)} onPoint={() => router.push("/deals?stage=closed-won")} /></Panel><Panel title="Revenue by owner"><Bars data={analytics.team.map((item) => ({ label: item.owner.split(" ")[0], value: item.revenue }))} format={(value) => money(value, true)} /></Panel><Panel title="Forecast" subtitle="Directional estimate based on weighted open pipeline"><div className="p-5"><div className="rounded-xl border border-primary/20 bg-primary/5 p-4"><span className="text-xs uppercase tracking-wider text-primary">Forecast · not confirmed</span><b className="mt-2 block text-3xl">{money(analytics.revenue + analytics.weightedPipeline * .25)}</b><p className="mt-2 text-xs text-muted-foreground">Current revenue plus 25% of weighted pipeline. Confidence improves as deal data is completed.</p></div></div></Panel></>;
+    if (tab === "Revenue") return <><Panel title="Revenue over time" subtitle="Won deal value in the selected period" className="xl:col-span-2"><Bars data={analytics.revenueTrend} format={(value) => money(value, true)} onPoint={() => router.push(wonDealsHref)} /></Panel><Panel title="Revenue by owner"><Bars data={analytics.team.map((item) => ({ label: item.owner.split(" ")[0], value: item.revenue }))} format={(value) => money(value, true)} /></Panel><Panel title="Forecast" subtitle="Directional estimate based on weighted open pipeline"><div className="p-5"><div className="rounded-xl border border-primary/20 bg-primary/5 p-4"><span className="text-xs uppercase tracking-wider text-primary">Forecast · not confirmed</span><b className="mt-2 block text-3xl">{money(analytics.revenue + analytics.weightedPipeline * .25)}</b><p className="mt-2 text-xs text-muted-foreground">Current revenue plus 25% of weighted pipeline. Confidence improves as deal data is completed.</p></div></div></Panel></>;
     if (tab === "Activities") return <><Panel title="Activity overview" className="xl:col-span-2"><Bars data={analytics.activities} onPoint={(point) => point.label.includes("Tasks") ? router.push("/tasks") : router.push("/calendar")} /></Panel><Panel title="Activity and revenue"><div className="space-y-3 p-5">{analytics.activities.map((item) => <div key={item.label} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Activity className="h-4 w-4" /></span><span className="flex-1 text-xs">{item.label}</span><b>{item.value}</b></div>)}<p className="border-t border-border pt-3 text-xs text-muted-foreground">Revenue correlation requires historical activity attribution; current CRM records do not contain it.</p></div></Panel></>;
-    if (tab === "Conversion") return <ConversionPanel leadCount={analytics.leads.length} qualified={analytics.leads.filter((lead) => ["qualified", "converted"].includes(lead.status)).length} proposal={analytics.deals.filter((deal) => ["proposal", "negotiation", "closed-won"].includes(deal.stage)).length} negotiation={analytics.deals.filter((deal) => ["negotiation", "closed-won"].includes(deal.stage)).length} won={analytics.closedDeals.length} />;
+    if (tab === "Conversion") return <ConversionPanel deals={analytics.deals} leadCount={analytics.leads.length} />;
     if (tab === "Team") return <TeamTable rows={analytics.team} sort={teamSort} onSort={setTeamSort} onOwner={(owner) => { setFilters((current) => ({ ...current, owner })); setTab("Overview"); }} />;
     if (tab === "Campaigns") return <CampaignTable rows={analytics.campaigns} onOpen={(source) => router.push(`/leads?source=${encodeURIComponent(source)}`)} />;
     if (tab === "Custom Analytics") return <CustomBuilder onCreate={(dataset, metric, visualization) => { const view: SavedView = { id: crypto.randomUUID(), name: `${dataset} · ${metric} · ${visualization}`, tab: "Custom Analytics", range, comparison, filters }; saveViews([view, ...savedViews]); toast.success("Custom analytics view saved"); }} />;
-    return <>{widgets.trends ? <Panel title="Leads over time" subtitle="Click a point to open the underlying records" className="xl:col-span-2"><LinePlot data={analytics.leadTrend} onPoint={() => router.push("/leads")} /></Panel> : null}{widgets.sources ? <Panel title="Leads by source" action={<button onClick={() => setTab("Leads")} className="text-xs text-primary">View report</button>}><Donut data={analytics.sourceData} onPoint={drillLead} /></Panel> : null}{widgets.funnel ? <Funnel deals={analytics.deals} leadCount={analytics.leads.length} onDrill={drillDeal} /> : null}<Panel title="Revenue over time" className="xl:col-span-2"><Bars data={analytics.revenueTrend} format={(value) => money(value, true)} onPoint={() => router.push("/deals?stage=closed-won")} /></Panel><Panel title="Deals by stage"><Bars data={analytics.dealStages} onPoint={drillDeal} /></Panel></>;
+    return <>{widgets.trends ? <Panel title="Leads over time" subtitle="Click a point to open the underlying records" className="xl:col-span-2"><LinePlot data={analytics.leadTrend} onPoint={() => router.push("/leads")} /></Panel> : null}{widgets.sources ? <Panel title="Leads by source" action={<button onClick={() => setTab("Leads")} className="text-xs text-primary">View report</button>}><Donut data={analytics.sourceData} onPoint={drillLead} /></Panel> : null}{widgets.funnel ? <Funnel deals={analytics.deals} leadCount={analytics.leads.length} onDrill={drillDeal} /> : null}<Panel title="Revenue over time" className="xl:col-span-2"><Bars data={analytics.revenueTrend} format={(value) => money(value, true)} onPoint={() => router.push(wonDealsHref)} /></Panel><Panel title="Deals by stage"><Bars data={analytics.dealStages} onPoint={drillDeal} /></Panel></>;
   };
 
   return <div className="space-y-3 pb-5">
@@ -280,11 +299,11 @@ export function AnalyticsWorkspace() {
 
     <nav className="flex overflow-x-auto border-b border-border" aria-label="Analytics sections">{visibleTabs.map((item) => <button key={item.value} onClick={() => setTab(item.value)} className={cn("shrink-0 border-b-2 px-3 py-2.5 text-xs transition", tab === item.value ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{item.label}</button>)}</nav>
 
-    <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">{kpis.filter((item) => ["Total Leads", "Converted Leads", "Won Deals", "Revenue", "Avg. Deal Value", "Win Rate"].includes(item.label)).map((item, index) => { const Icon = item.icon; return <button key={item.label} onClick={() => router.push(item.href)} className="orion-panel orion-panel-hover min-w-0 p-3 text-left"><div className="flex items-center justify-between"><span className="grid h-7 w-7 place-items-center rounded-lg" style={{ backgroundColor: `${item.color}18`, color: item.color }}><Icon className="h-3.5 w-3.5" /></span>{item.change !== null ? <span className={cn("flex items-center text-xs", item.change >= 0 ? "text-success" : "text-destructive")}>{item.change >= 0 ? <ArrowUp className="h-2.5 w-2.5" /> : <ArrowDown className="h-2.5 w-2.5" />}{Math.abs(item.change).toFixed(1)}%</span> : null}</div><div className="mt-2 flex items-end justify-between gap-2"><span className="min-w-0"><span className="block truncate text-xs text-muted-foreground">{item.label}</span><b className="mt-1 block truncate text-lg">{item.value}</b><small className="mt-1 block truncate text-xs text-muted-foreground">vs {comparison.toLowerCase()}</small></span><Sparkline values={[0, index + 1, Math.max(item.current / 2, 1), item.current]} color={item.color} /></div></button>; })}</section>
+    <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">{kpis.filter((item) => ["Total Leads", "Converted Leads", "Won Deals", "Revenue", "Avg. Deal Value", "Win Rate"].includes(item.label)).map((item, index) => { const Icon = item.icon; return <button key={item.label} onClick={() => router.push(item.href)} className="orion-panel orion-panel-hover min-w-0 p-3 text-left"><div className="flex items-center justify-between"><span className="grid h-7 w-7 place-items-center rounded-lg" style={{ backgroundColor: `${item.color}18`, color: item.color }}><Icon className="h-3.5 w-3.5" /></span>{item.change !== null && Math.abs(item.change) >= 0.05 ? <span className={cn("flex items-center text-xs", item.change > 0 ? "text-success" : "text-destructive")}>{item.change > 0 ? <ArrowUp className="h-2.5 w-2.5" /> : <ArrowDown className="h-2.5 w-2.5" />}{Math.abs(item.change).toFixed(1)}%</span> : item.change !== null ? <span className="text-xs text-muted-foreground">0%</span> : item.compared && item.current ? <span className="text-xs text-muted-foreground">New</span> : null}</div><div className="mt-2 flex items-end justify-between gap-2"><span className="min-w-0"><span className="block truncate text-xs text-muted-foreground">{item.label}</span><b className="mt-1 block truncate text-lg">{item.value}</b><small className="mt-1 block truncate text-xs text-muted-foreground">vs {comparison.toLowerCase()}</small></span>{item.compared ? <Sparkline values={[item.previous, item.current]} color={item.color} /> : null}</div></button>; })}</section>
 
-    {tab === "Overview" ? <AnalyticsOverview analytics={analytics} insights={insights} onLead={drillLead} onDeal={drillDeal} onAllLeads={() => router.push("/leads")} onWonDeals={() => router.push("/deals?stage=closed-won")} onOwner={(owner) => { setFilters((current) => ({ ...current, owner })); setTab("Team"); }} onActivities={() => setTab("Activities")} onCampaign={(source) => router.push(`/leads?source=${encodeURIComponent(source)}`)} /> : <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_270px]"><main className="grid min-w-0 auto-rows-max gap-3 md:grid-cols-2 xl:grid-cols-3">{renderPrimary()}</main><aside className="space-y-3">{widgets.insights ? <Panel title="Real-time insights" action={<Sparkles className="h-4 w-4 text-primary" />}><div className="space-y-2 p-3">{insights.map((insight, index) => <div key={insight} className="flex gap-2 rounded-lg border border-border/60 p-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs text-primary">{index + 1}</span><p className="text-xs leading-relaxed text-muted-foreground">{insight}</p></div>)}</div></Panel> : null}<Panel title="Top team performance" action={<button onClick={() => setTab("Team")} className="text-xs text-primary">View all</button>}><div className="space-y-1 p-3">{analytics.team.slice(0, 5).map((item, index) => <button key={item.owner} onClick={() => { setFilters((current) => ({ ...current, owner: item.owner })); setTab("Team"); }} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-foreground/[.035]"><span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs text-primary">{index + 1}</span><span className="min-w-0 flex-1"><b className="block truncate text-xs">{item.owner}</b><span className="text-xs text-muted-foreground">{item.won} won · {item.winRate.toFixed(1)}%</span></span><b className="text-xs text-success">{money(item.revenue, true)}</b></button>)}</div></Panel>{widgets.goals ? <Panel title="Goals & targets" action={<button onClick={() => setDialog("goal")} aria-label="Create goal" className="text-primary"><Plus className="h-4 w-4" /></button>}><div className="space-y-3 p-3">{goals.map((goal) => { const current = goal.metric === "Revenue" ? analytics.revenue : goal.metric === "Leads" ? analytics.leads.length : goal.metric === "Won deals" ? analytics.closedDeals.length : analytics.activities.reduce((sum, item) => sum + item.value, 0); const progress = Math.min(current / goal.target * 100, 100); return <div key={goal.id} className="rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span><b className="block text-xs">{goal.name}</b><span className="text-xs text-muted-foreground">{goal.metric}: {goal.metric === "Revenue" ? money(current) : current} / {goal.metric === "Revenue" ? money(goal.target) : goal.target}</span></span><button onClick={() => saveGoals(goals.filter((item) => item.id !== goal.id))} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div><div className="mt-2 h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div></div>; })}</div></Panel> : null}<Panel title="Analytics controls"><div className="grid grid-cols-2 gap-2 p-3"><button onClick={() => setDialog("nova")} className="orion-glass-control flex h-9 items-center justify-center gap-2 rounded-lg text-xs"><BrainCircuit className="h-3.5 w-3.5 text-primary" />Ask Nova</button></div><div className="border-t border-border px-3 py-2 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-success" />Data updated {updatedAt ? updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "loading…"}</span></div></Panel>{savedViews.length ? <Panel title="Saved views"><div className="space-y-1 p-2">{savedViews.slice(0, 4).map((view) => <div key={view.id} className="flex items-center gap-1"><button onClick={() => applyView(view)} className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xs hover:bg-foreground/5"><Eye className="mr-2 inline h-3 w-3 text-primary" />{view.name}</button><button onClick={() => saveViews(savedViews.filter((item) => item.id !== view.id))} className="p-2 text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div>)}</div></Panel> : null}</aside></div>}
+    {tab === "Overview" ? <AnalyticsOverview analytics={analytics} insights={insights} onLead={drillLead} onDeal={drillDeal} onAllLeads={() => router.push("/leads")} onWonDeals={() => router.push(wonDealsHref)} onOwner={(owner) => { setFilters((current) => ({ ...current, owner })); setTab("Team"); }} onActivities={() => setTab("Activities")} onCampaign={(source) => router.push(`/leads?source=${encodeURIComponent(source)}`)} /> : <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_270px]"><main className="grid min-w-0 auto-rows-max gap-3 md:grid-cols-2 xl:grid-cols-3">{renderPrimary()}</main><aside className="space-y-3">{widgets.insights ? <Panel title="Real-time insights" action={<Sparkles className="h-4 w-4 text-primary" />}><div className="space-y-2 p-3">{insights.map((insight, index) => <div key={insight} className="flex gap-2 rounded-lg border border-border/60 p-2.5"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs text-primary">{index + 1}</span><p className="text-xs leading-relaxed text-muted-foreground">{insight}</p></div>)}</div></Panel> : null}<Panel title="Top team performance" action={<button onClick={() => setTab("Team")} className="text-xs text-primary">View all</button>}><div className="space-y-1 p-3">{analytics.team.slice(0, 5).map((item, index) => <button key={item.owner} onClick={() => { setFilters((current) => ({ ...current, owner: item.owner })); setTab("Team"); }} className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-foreground/[.035]"><span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs text-primary">{index + 1}</span><span className="min-w-0 flex-1"><b className="block truncate text-xs">{item.owner}</b><span className="text-xs text-muted-foreground">{item.won} won · {item.winRate.toFixed(1)}%</span></span><b className="text-xs text-success">{money(item.revenue, true)}</b></button>)}</div></Panel>{widgets.goals ? <Panel title="Goals & targets" action={<button onClick={() => setDialog("goal")} aria-label="Create goal" className="text-primary"><Plus className="h-4 w-4" /></button>}><div className="space-y-3 p-3">{goals.map((goal) => { const current = goal.metric === "Revenue" ? analytics.revenue : goal.metric === "Leads" ? analytics.leads.length : goal.metric === "Won deals" ? analytics.closedDeals.length : analytics.activities.reduce((sum, item) => sum + item.value, 0); const progress = Math.min(current / goal.target * 100, 100); return <div key={goal.id} className="rounded-lg border border-border p-3"><div className="flex items-center justify-between"><span><b className="block text-xs">{goal.name}</b><span className="text-xs text-muted-foreground">{goal.metric}: {goal.metric === "Revenue" ? money(current) : current} / {goal.metric === "Revenue" ? money(goal.target) : goal.target}</span></span><button onClick={() => saveGoals(goals.filter((item) => item.id !== goal.id))} className="text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div><div className="mt-2 h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${progress}%` }} /></div></div>; })}</div></Panel> : null}<Panel title="Analytics controls"><div className="grid grid-cols-2 gap-2 p-3">{novaReady !== false ? <button onClick={() => setDialog("nova")} className="orion-glass-control flex h-9 items-center justify-center gap-2 rounded-lg text-xs"><BrainCircuit className="h-3.5 w-3.5 text-primary" />Ask Nova</button> : null}</div><div className="border-t border-border px-3 py-2 text-xs text-muted-foreground"><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-success" />Data updated {updatedAt ? updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "loading…"}</span></div></Panel>{savedViews.length ? <Panel title="Saved views"><div className="space-y-1 p-2">{savedViews.slice(0, 4).map((view) => <div key={view.id} className="flex items-center gap-1"><button onClick={() => applyView(view)} className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left text-xs hover:bg-foreground/5"><Eye className="mr-2 inline h-3 w-3 text-primary" />{view.name}</button><button onClick={() => saveViews(savedViews.filter((item) => item.id !== view.id))} className="p-2 text-muted-foreground hover:text-destructive"><X className="h-3 w-3" /></button></div>)}</div></Panel> : null}</aside></div>}
 
-    <footer className="orion-panel flex flex-wrap items-center justify-between gap-3 p-3"><span className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="h-3.5 w-3.5 text-primary" />Metrics recalculate from {leadsData.length} leads, {dealsData.length} deals, {companies.length} companies, {live.tasksTotal} tasks, and {live.activityTotal} calendar activities.</span><div className="flex gap-2"><button onClick={() => setDialog("nova")} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><BrainCircuit className="h-3.5 w-3.5" />Ask Nova</button><button onClick={() => setDialog("customize")} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />Customize</button></div></footer>
+    <footer className="orion-panel flex flex-wrap items-center justify-between gap-3 p-3"><span className="flex items-center gap-2 text-xs text-muted-foreground"><RefreshCw className="h-3.5 w-3.5 text-primary" />Metrics recalculate from {leadsData.length} leads, {dealsData.length} deals, {companies.length} companies, {live.tasksTotal} tasks, and {live.activityTotal} calendar activities.</span><div className="flex gap-2">{novaReady !== false ? <button onClick={() => setDialog("nova")} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><BrainCircuit className="h-3.5 w-3.5" />Ask Nova</button> : null}<button onClick={() => setDialog("customize")} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />Customize</button></div></footer>
 
     {dialog === "save" ? <SaveViewModal onClose={() => setDialog(null)} onSave={(name) => { saveViews([{ id: crypto.randomUUID(), name, tab, range, comparison, filters }, ...savedViews]); setDialog(null); toast.success("Analytics view saved"); }} /> : null}
     {dialog === "goal" ? <GoalModal onClose={() => setDialog(null)} onSave={(goal) => { saveGoals([goal, ...goals]); setDialog(null); toast.success("Goal created"); }} /> : null}
@@ -317,7 +336,7 @@ function AnalyticsOverview({ analytics, insights, onLead, onDeal, onAllLeads, on
   onCampaign: (source: string) => void;
 }) {
   const totalDealValue = analytics.deals.reduce((sum, deal) => sum + deal.value, 0);
-  const wonCount = analytics.deals.filter((deal) => deal.stage === "closed-won").length;
+  const wonCount = analytics.deals.filter((deal) => deal.outcome === "won").length;
   return <div className="grid min-w-0 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(300px,.9fr)]">
     <LeadTrendPanel data={analytics.leadTrend} onOpen={onAllLeads} />
     <Panel title="Leads by Source" action={<button onClick={onAllLeads} className="text-xs text-primary">View full report</button>}><Donut data={analytics.sourceData} onPoint={onLead} /></Panel>
@@ -334,8 +353,23 @@ function AnalyticsOverview({ analytics, insights, onLead, onDeal, onAllLeads, on
   </div>;
 }
 
+/** Leads, then each open stage of the real pipeline (deals that reached it or
+ *  went further), then Won. Lost deals drop out of the funnel. */
+function useFunnelRows(deals: Deal[], leadCount: number) {
+  const { dealStageOrder, dealStageMeta } = useDealStages();
+  const open = dealStageOrder.filter((id) => !dealStageMeta[id]?.isWon && !dealStageMeta[id]?.isLost);
+  const wonId = dealStageOrder.find((id) => dealStageMeta[id]?.isWon);
+  const won = deals.filter((deal) => deal.outcome === "won").length;
+  const reached = (index: number) => deals.filter((deal) => deal.outcome === "open" && open.indexOf(deal.stage) >= index).length + won;
+  return [
+    { label: "Leads", value: leadCount, id: "all" },
+    ...open.map((id, index) => ({ label: dealStageMeta[id]?.label ?? "—", value: reached(index), id })),
+    { label: "Won", value: won, id: wonId ?? "all" },
+  ];
+}
+
 function Funnel({ deals, leadCount, onDrill }: { deals: Deal[]; leadCount: number; onDrill: (point: Point) => void }) {
-  const rows = [{ label: "Leads", value: leadCount, id: "all" }, { label: "Qualified", value: deals.filter((deal) => ["qualification", "proposal", "negotiation", "closed-won"].includes(deal.stage)).length, id: "qualification" }, { label: "Proposal", value: deals.filter((deal) => ["proposal", "negotiation", "closed-won"].includes(deal.stage)).length, id: "proposal" }, { label: "Negotiation", value: deals.filter((deal) => ["negotiation", "closed-won"].includes(deal.stage)).length, id: "negotiation" }, { label: "Won", value: deals.filter((deal) => deal.stage === "closed-won").length, id: "closed-won" }];
+  const rows = useFunnelRows(deals, leadCount);
   const funnelColors = ["#6546dc", "#2583df", "#aa5416", "#f0a51b", "#ef4d55"];
   const maximum = Math.max(rows[0].value, ...rows.map((row) => row.value), 1);
   const visualWidth = (value: number) => 30 + (value / maximum) * 70;
@@ -346,12 +380,13 @@ function Funnel({ deals, leadCount, onDrill }: { deals: Deal[]; leadCount: numbe
     const totalRate = leadCount ? row.value / leadCount * 100 : 0;
     const previousValue = index ? rows[index - 1].value : row.value;
     const stageRate = previousValue ? row.value / previousValue * 100 : 0;
-    return <button key={row.label} onClick={() => onDrill(row)} title={`${row.label}: ${row.value} · ${Math.round(totalRate)}% of total leads`} aria-label={`Open ${row.label} records`} className="group grid w-full grid-cols-[minmax(150px,1.25fr)_minmax(125px,.9fr)] items-center gap-4 text-left"><span className="relative block h-9"><span className="absolute inset-0 rounded-sm transition-opacity group-hover:opacity-80" style={{ backgroundColor: funnelColors[index], clipPath: `polygon(${(100 - currentWidth) / 2}% 0, ${100 - (100 - currentWidth) / 2}% 0, ${100 - (100 - nextWidth) / 2}% 100%, ${(100 - nextWidth) / 2}% 100%)` }} /></span><span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className="truncate text-muted-foreground">{index === 0 ? "Total Leads" : row.label}</span><span className="whitespace-nowrap"><b className="tabular-nums">{row.value}</b><small className="ml-1 tabular-nums text-muted-foreground">({Math.round(totalRate)}%)</small></span></span><span className="sr-only">{index ? `${Math.round(stageRate)}% advanced from the previous stage` : "All filtered leads"}</span></button>;
+    return <button key={row.label} onClick={() => onDrill(row)} title={`${row.label}: ${row.value} · ${Math.round(totalRate)}% of total leads`} aria-label={`Open ${row.label} records`} className="group grid w-full grid-cols-[minmax(150px,1.25fr)_minmax(125px,.9fr)] items-center gap-4 text-left"><span className="relative block h-9"><span className="absolute inset-0 rounded-sm transition-opacity group-hover:opacity-80" style={{ backgroundColor: funnelColors[index % funnelColors.length], clipPath: `polygon(${(100 - currentWidth) / 2}% 0, ${100 - (100 - currentWidth) / 2}% 0, ${100 - (100 - nextWidth) / 2}% 100%, ${(100 - nextWidth) / 2}% 100%)` }} /></span><span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs"><span className="truncate text-muted-foreground">{index === 0 ? "Total Leads" : row.label}</span><span className="whitespace-nowrap"><b className="tabular-nums">{row.value}</b><small className="ml-1 tabular-nums text-muted-foreground">({Math.round(totalRate)}%)</small></span></span><span className="sr-only">{index ? `${Math.round(stageRate)}% advanced from the previous stage` : "All filtered leads"}</span></button>;
   })}<div className="grid grid-cols-[minmax(150px,1.25fr)_minmax(125px,.9fr)] gap-4 pt-1"><span className="text-center text-xs text-muted-foreground">Segment width reflects record volume</span><span className="text-right text-xs text-muted-foreground">% of total leads</span></div></div></Panel>;
 }
 
-function ConversionPanel({ leadCount, qualified, proposal, negotiation, won }: { leadCount: number; qualified: number; proposal: number; negotiation: number; won: number }) {
-  const steps = [{ label: "Lead → Qualified", from: leadCount, to: qualified }, { label: "Qualified → Proposal", from: qualified, to: proposal }, { label: "Proposal → Negotiation", from: proposal, to: negotiation }, { label: "Negotiation → Won", from: negotiation, to: won }];
+function ConversionPanel({ deals, leadCount }: { deals: Deal[]; leadCount: number }) {
+  const rows = useFunnelRows(deals, leadCount);
+  const steps = rows.slice(1).map((row, index) => ({ label: `${rows[index].label} → ${row.label}`, from: rows[index].value, to: row.value }));
   return <Panel title="Conversion journey" subtitle="Stage progression calculated from current records" className="md:col-span-2 xl:col-span-3"><div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">{steps.map((step) => { const conversion = step.from ? step.to / step.from * 100 : 0; return <div key={step.label} className="rounded-xl border border-border p-4"><span className="text-xs text-muted-foreground">{step.label}</span><b className="mt-3 block text-2xl">{conversion.toFixed(1)}%</b><div className="mt-3 h-1.5 rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(conversion, 100)}%` }} /></div><span className="mt-2 block text-xs text-muted-foreground">{step.to} converted · {(100 - Math.min(conversion, 100)).toFixed(1)}% drop-off</span></div>; })}</div></Panel>;
 }
 
@@ -370,8 +405,10 @@ function CustomBuilder({ onCreate }: { onCreate: (dataset: string, metric: strin
 }
 
 function FilterMenu({ filters, companies, leads, deals, comparison, onComparison, onChange, onClose }: { filters: FilterState; companies: CompanyRecord[]; leads: Lead[]; deals: Deal[]; comparison: Comparison; onComparison: (comparison: Comparison) => void; onChange: (filters: FilterState) => void; onClose: () => void }) {
+  const { dealStageOrder, dealStageMeta } = useDealStages();
+  const stageNames = dealStageOrder.map((id) => dealStageMeta[id]?.label ?? "—");
   const owners = [...new Set([...leads.map((lead) => lead.owner), ...deals.map((deal) => deal.owner)])]; const industries = [...new Set(companies.map((company) => company.industry))];
-  return <div className="absolute right-0 top-11 z-50 w-72 rounded-xl border border-border bg-popover p-3 shadow-2xl"><div className="grid grid-cols-2 gap-3">{[["Owner", "owner", ["All owners", ...owners]], ["Lead source", "source", ["All sources", ...new Set(leads.map((lead) => lead.source))]], ["Deal stage", "stage", ["All stages", ...dealStageOrder]], ["Industry", "industry", ["All industries", ...industries]]].map(([label, key, options]) => <label key={key as string} className="text-xs text-muted-foreground">{label as string}<select value={filters[key as keyof FilterState]} onChange={(event) => onChange({ ...filters, [key as string]: event.target.value })} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs">{(options as string[]).map((option) => <option key={option} value={option}>{option === "closed-won" ? "Closed Won" : option}</option>)}</select></label>)}</div><label className="mt-3 block text-xs text-muted-foreground">Comparison<select value={comparison} onChange={(event) => onComparison(event.target.value as Comparison)} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs">{comparisons.map((item) => <option key={item}>{item}</option>)}</select></label><div className="mt-3 flex justify-between border-t border-border pt-3"><button onClick={() => { onChange(defaultFilters); onComparison("Previous period"); }} className="text-xs text-muted-foreground">Reset</button><button onClick={onClose} className="text-xs font-medium text-primary">Apply filters</button></div></div>;
+  return <div className="absolute right-0 top-11 z-50 w-72 rounded-xl border border-border bg-popover p-3 shadow-2xl"><div className="grid grid-cols-2 gap-3">{[["Owner", "owner", ["All owners", ...owners]], ["Lead source", "source", ["All sources", ...new Set(leads.map((lead) => lead.source))]], ["Deal stage", "stage", ["All stages", ...stageNames]], ["Industry", "industry", ["All industries", ...industries]]].map(([label, key, options]) => <label key={key as string} className="text-xs text-muted-foreground">{label as string}<select value={filters[key as keyof FilterState]} onChange={(event) => onChange({ ...filters, [key as string]: event.target.value })} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs">{(options as string[]).map((option) => <option key={option} value={option}>{option}</option>)}</select></label>)}</div><label className="mt-3 block text-xs text-muted-foreground">Comparison<select value={comparison} onChange={(event) => onComparison(event.target.value as Comparison)} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs">{comparisons.map((item) => <option key={item}>{item}</option>)}</select></label><div className="mt-3 flex justify-between border-t border-border pt-3"><button onClick={() => { onChange(defaultFilters); onComparison("Previous period"); }} className="text-xs text-muted-foreground">Reset</button><button onClick={onClose} className="text-xs font-medium text-primary">Apply filters</button></div></div>;
 }
 
 function SaveViewModal({ onClose, onSave }: { onClose: () => void; onSave: (name: string) => void }) { const [name, setName] = useState("Sales manager overview"); return <Modal title="Save analytics view" description="Preserve the current filters, period, comparison, and active tab." onClose={onClose}><form onSubmit={(event) => { event.preventDefault(); if (name.trim()) onSave(name.trim()); }} className="mt-5"><label className="text-xs text-muted-foreground">View name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs outline-none" /></label><button className="orion-add-widget mt-4 h-9 w-full rounded-lg text-xs font-semibold">Save view</button></form></Modal>; }

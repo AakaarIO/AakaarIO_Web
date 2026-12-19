@@ -8,9 +8,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.contact import Contact
 from apps.crm_api.schemas.common import PageResponse
 from apps.crm_api.schemas.contact import ContactCreate, ContactRead, ContactUpdate
 from apps.crm_api.services.contact import ContactService
+from apps.crm_api.services.duplicates import check_duplicate
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.session import get_session
@@ -23,7 +25,18 @@ async def create_contact(
     payload: ContactCreate,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("contacts", "write"))],
+    allow_duplicate: Annotated[bool, Query()] = False,
 ) -> ContactRead:
+    # Same email or phone as another contact: 409 with that contact, unless "add anyway".
+    if not allow_duplicate:
+        await check_duplicate(
+            session,
+            principal.workspace_id,
+            Contact,
+            kind="contact",
+            email=payload.email,
+            phone=payload.phone,
+        )
     contact = await ContactService(session, principal.workspace_id).create(
         actor_id=principal.user_id, **payload.model_dump(exclude_none=True)
     )

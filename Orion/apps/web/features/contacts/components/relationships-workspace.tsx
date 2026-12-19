@@ -40,6 +40,8 @@ import { FieldError } from "@/shared/components/ui/field-error";
 import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { email, maxLength, phone, required, rules, url } from "@/shared/lib/validators";
+import { formatMoney } from "@/shared/lib/money";
+import { duplicateOf, showDuplicate } from "@/shared/lib/duplicates";
 
 const statuses: ContactStatus[] = ["customer", "prospect", "partner"];
 const statusStyle: Record<ContactStatus, string> = {
@@ -48,9 +50,7 @@ const statusStyle: Record<ContactStatus, string> = {
   partner: "border-violet-500/25 bg-violet-500/10 text-violet-300",
 };
 type Selection = { kind: RelationshipView; id: string } | null;
-function money(value: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0, notation: "compact" }).format(value);
-}
+const money = (value: number) => formatMoney(value, true);
 
 function MetricCard({ label, value, note, icon, gold = false }: { label: string; value: number; note: string; icon: typeof UserRound; gold?: boolean }) {
   return <KpiCard label={label} value={value.toLocaleString()} note={note} icon={icon}
@@ -72,16 +72,18 @@ const COMPANY_RULES = {
   phone,
 };
 
-function RecordDialog({ kind, companies, contact, company, owners, defaultOwner, onClose, onSave, onAutosave }: {
+function RecordDialog({ kind, companies, contact, company, owners, team, defaultOwner, defaultOwnerId, onClose, onSave, onAutosave }: {
   kind: RelationshipView; companies: CompanyRecord[]; contact?: ContactRecord; company?: CompanyRecord;
   /** Suggestions while typing the owner: teammates and owners already in use. */
   owners: string[]; defaultOwner: string;
+  /** Teammates who can own a record. */
+  team: Array<{ id: string; name: string }>; defaultOwnerId: string;
   onClose: () => void; onSave: (draft: ContactDraft | CompanyDraft) => void;
   /** Editing an existing record: changes save by themselves. */
   onAutosave?: (draft: ContactDraft | CompanyDraft) => Promise<unknown>;
 }) {
-  const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: contact?.name ?? "", title: contact?.title ?? "", email: contact?.email ?? "", phone: contact?.phone ?? "", companyId: contact?.companyId ?? companies[0]?.id ?? "", owner: contact?.owner ?? defaultOwner, status: contact?.status ?? "prospect" });
-  const [companyDraft, setCompanyDraft] = useState<CompanyDraft>({ name: company?.name ?? "", industry: company?.industry ?? "", size: company?.size ?? "51–200", website: company?.website ?? "", phone: company?.phone ?? "", headquarters: company?.headquarters ?? "", owner: company?.owner ?? defaultOwner, status: company?.status ?? "prospect" });
+  const [contactDraft, setContactDraft] = useState<ContactDraft>({ name: contact?.name ?? "", title: contact?.title ?? "", email: contact?.email ?? "", phone: contact?.phone ?? "", companyId: contact?.companyId ?? "", companyName: companies.find((item) => item.id === contact?.companyId)?.name ?? "", owner: contact?.owner ?? defaultOwner, ownerId: draftOwnerId(contact, defaultOwnerId), status: contact?.status ?? "prospect" });
+  const [companyDraft, setCompanyDraft] = useState<CompanyDraft>({ name: company?.name ?? "", industry: company?.industry ?? "", size: company?.size ?? "51–200", website: company?.website ?? "", phone: company?.phone ?? "", headquarters: company?.headquarters ?? "", owner: company?.owner ?? defaultOwner, ownerId: draftOwnerId(company, defaultOwnerId), status: company?.status ?? "prospect" });
 
   const cv = useFormValidation(contactDraft, CONTACT_RULES, "contact");
   const kv = useFormValidation(companyDraft, COMPANY_RULES, "company");
@@ -96,18 +98,38 @@ function RecordDialog({ kind, companies, contact, company, owners, defaultOwner,
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!v.validateAll()) return;
-    if (onAutosave) onClose();
+    // editing a contact: the final save also adds a company that was typed new
+    if (onAutosave && !(kind === "contacts" && contactDraft.companyName.trim() && !contactDraft.companyId)) onClose();
     else onSave(kind === "contacts" ? contactDraft : companyDraft);
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="record-dialog-title"><button type="button" aria-label="Close record dialog" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} /><form onSubmit={submit} noValidate className="neon-panel relative z-10 w-full max-w-2xl rounded-2xl p-5 shadow-floating"><header className="flex items-start justify-between"><div><h2 id="record-dialog-title" className="text-base font-semibold text-foreground">{contact || company ? "Edit" : "Add"} {kind === "contacts" ? "contact" : "company"}</h2><p className="mt-1 text-xs text-muted-foreground">Keep relationship data accurate and actionable for the whole team.</p></div><button type="button" aria-label="Close" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.06]"><X className="h-4 w-4" /></button></header>
-    <datalist id="owner-suggestions">{owners.map((owner) => <option key={owner} value={owner} />)}</datalist>
-    {kind === "contacts" ? <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Full name"><input autoFocus value={contactDraft.name} onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))} {...cv.field("name")} className="field" /><FieldError id={cv.errorId("name")} message={cv.error("name")} /></Field><Field label="Job title"><input value={contactDraft.title} onChange={(e) => setContactDraft((d) => ({ ...d, title: e.target.value }))} className="field" /></Field><Field label="Email"><input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))} {...cv.field("email")} className="field" /><FieldError id={cv.errorId("email")} message={cv.error("email")} /></Field><Field label="Phone"><input type="tel" value={contactDraft.phone} onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))} {...cv.field("phone")} className="field" /><FieldError id={cv.errorId("phone")} message={cv.error("phone")} /></Field><Field label="Company"><select value={contactDraft.companyId} onChange={(e) => setContactDraft((d) => ({ ...d, companyId: e.target.value }))} className="field">{companies.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field><Field label="Owner"><input value={contactDraft.owner} onChange={(e) => setContactDraft((d) => ({ ...d, owner: e.target.value }))} list="owner-suggestions" maxLength={120} autoComplete="off" placeholder="Type a name" className="field" /></Field><Field label="Relationship"><select value={contactDraft.status} onChange={(e) => setContactDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div> : <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Company name"><input autoFocus value={companyDraft.name} onChange={(e) => setCompanyDraft((d) => ({ ...d, name: e.target.value }))} {...kv.field("name")} className="field" /><FieldError id={kv.errorId("name")} message={kv.error("name")} /></Field><Field label="Industry"><input value={companyDraft.industry} onChange={(e) => setCompanyDraft((d) => ({ ...d, industry: e.target.value }))} className="field" /></Field><Field label="Company size"><select value={companyDraft.size} onChange={(e) => setCompanyDraft((d) => ({ ...d, size: e.target.value }))} className="field">{["1–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,000+"].map((size) => <option key={size}>{size}</option>)}</select></Field><Field label="Website"><input value={companyDraft.website} onChange={(e) => setCompanyDraft((d) => ({ ...d, website: e.target.value }))} {...kv.field("website")} placeholder="example.com" className="field" /><FieldError id={kv.errorId("website")} message={kv.error("website")} /></Field><Field label="Phone"><input type="tel" value={companyDraft.phone} onChange={(e) => setCompanyDraft((d) => ({ ...d, phone: e.target.value }))} {...kv.field("phone")} className="field" /><FieldError id={kv.errorId("phone")} message={kv.error("phone")} /></Field><Field label="Headquarters"><input value={companyDraft.headquarters} onChange={(e) => setCompanyDraft((d) => ({ ...d, headquarters: e.target.value }))} className="field" /></Field><Field label="Owner"><input value={companyDraft.owner} onChange={(e) => setCompanyDraft((d) => ({ ...d, owner: e.target.value }))} list="owner-suggestions" maxLength={120} autoComplete="off" placeholder="Type a name" className="field" /></Field><Field label="Relationship"><select value={companyDraft.status} onChange={(e) => setCompanyDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div>}
+    {kind === "contacts" ? <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Full name"><input autoFocus value={contactDraft.name} onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))} {...cv.field("name")} className="field" /><FieldError id={cv.errorId("name")} message={cv.error("name")} /></Field><Field label="Job title"><input value={contactDraft.title} onChange={(e) => setContactDraft((d) => ({ ...d, title: e.target.value }))} className="field" /></Field><Field label="Email"><input type="email" value={contactDraft.email} onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))} {...cv.field("email")} className="field" /><FieldError id={cv.errorId("email")} message={cv.error("email")} /></Field><Field label="Phone"><input type="tel" value={contactDraft.phone} onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))} {...cv.field("phone")} className="field" /><FieldError id={cv.errorId("phone")} message={cv.error("phone")} /></Field><Field label="Company"><input list="contact-company-options" value={contactDraft.companyName} placeholder="Search or add a company (optional)" autoComplete="off" onChange={(e) => { const typed = e.target.value; const match = findCompanyByName(companies, typed); setContactDraft((d) => ({ ...d, companyName: typed, companyId: match?.id ?? "" })); }} className="field" /><datalist id="contact-company-options">{companies.map((item) => <option key={item.id} value={item.name} />)}</datalist>{contactDraft.companyName.trim() && !contactDraft.companyId ? <span className="mt-1 block text-xs text-primary">“{contactDraft.companyName.trim()}” will be added as a new company.</span> : null}</Field><Field label="Owner"><select value={contactDraft.ownerId ?? LEGACY_OWNER} onChange={(e) => { const id = e.target.value; setContactDraft((d) => ({ ...d, ownerId: id, owner: team.find((p) => p.id === id)?.name ?? "Unassigned" })); }} className="field"><option value="">Unassigned</option>{contactDraft.ownerId === null ? <option value={LEGACY_OWNER} disabled>{contactDraft.owner} (not a teammate)</option> : null}{team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Relationship"><select value={contactDraft.status} onChange={(e) => setContactDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div> : <div className="mt-5 grid gap-4 sm:grid-cols-2"><Field label="Company name"><input autoFocus value={companyDraft.name} onChange={(e) => setCompanyDraft((d) => ({ ...d, name: e.target.value }))} {...kv.field("name")} className="field" /><FieldError id={kv.errorId("name")} message={kv.error("name")} /></Field><Field label="Industry"><input value={companyDraft.industry} onChange={(e) => setCompanyDraft((d) => ({ ...d, industry: e.target.value }))} className="field" /></Field><Field label="Company size"><select value={companyDraft.size} onChange={(e) => setCompanyDraft((d) => ({ ...d, size: e.target.value }))} className="field">{["1–50", "51–200", "201–500", "501–1,000", "1,001–5,000", "5,000+"].map((size) => <option key={size}>{size}</option>)}</select></Field><Field label="Website"><input value={companyDraft.website} onChange={(e) => setCompanyDraft((d) => ({ ...d, website: e.target.value }))} {...kv.field("website")} placeholder="example.com" className="field" /><FieldError id={kv.errorId("website")} message={kv.error("website")} /></Field><Field label="Phone"><input type="tel" value={companyDraft.phone} onChange={(e) => setCompanyDraft((d) => ({ ...d, phone: e.target.value }))} {...kv.field("phone")} className="field" /><FieldError id={kv.errorId("phone")} message={kv.error("phone")} /></Field><Field label="Headquarters"><input value={companyDraft.headquarters} onChange={(e) => setCompanyDraft((d) => ({ ...d, headquarters: e.target.value }))} className="field" /></Field><Field label="Owner"><select value={companyDraft.ownerId ?? LEGACY_OWNER} onChange={(e) => { const id = e.target.value; setCompanyDraft((d) => ({ ...d, ownerId: id, owner: team.find((p) => p.id === id)?.name ?? "Unassigned" })); }} className="field"><option value="">Unassigned</option>{companyDraft.ownerId === null ? <option value={LEGACY_OWNER} disabled>{companyDraft.owner} (not a teammate)</option> : null}{team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field><Field label="Relationship"><select value={companyDraft.status} onChange={(e) => setCompanyDraft((d) => ({ ...d, status: e.target.value as ContactStatus }))} className="field">{statuses.map((status) => <option key={status} value={status}>{status}</option>)}</select></Field></div>}
     {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold">{`Add ${kind === "contacts" ? "contact" : "company"}`}</button></footer>}</form></div>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="text-xs font-medium text-muted-foreground">{label}<span className="mt-1.5 block [&_.field]:h-10 [&_.field]:w-full [&_.field]:rounded-lg [&_.field]:border [&_.field]:border-border [&_.field]:bg-black/10 [&_.field]:px-3 [&_.field]:text-sm [&_.field]:text-foreground [&_.field]:outline-none [&_.field[aria-invalid]]:border-destructive/60">{children}</span></label>;
+}
+
+const LEGACY_OWNER = "__typed-owner__";
+
+/** The owner a record's form starts with: its teammate, an older typed-in name (null), or `fallback` for a new one. */
+function draftOwnerId(record: { owner: string; ownerId: string } | undefined, fallback: string): string | null {
+  if (!record) return fallback;
+  if (record.ownerId) return record.ownerId;
+  return record.owner && record.owner !== "Unassigned" ? null : "";
+}
+
+/** owner_id to send: a teammate, null for none, or nothing to keep an older typed-in owner. */
+function ownerField(ownerId: string | null) {
+  return ownerId === null ? {} : { owner_id: ownerId || null };
+}
+
+/** The company with this name (any case), if there is one. */
+function findCompanyByName(companies: CompanyRecord[], name: string) {
+  const want = name.trim().toLowerCase();
+  return want ? companies.find((item) => item.name.trim().toLowerCase() === want) ?? null : null;
 }
 
 /** What the server keeps for a contact or company: everything on the form. */
@@ -119,7 +141,7 @@ function contactBody(value: ContactDraft) {
     phone: value.phone.trim() || null,
     company_id: value.companyId || null,
     status: value.status,
-    owner: value.owner && value.owner !== "Unassigned" ? value.owner.trim() : "",
+    ...ownerField(value.ownerId),
   };
 }
 
@@ -132,7 +154,7 @@ function companyBodyOf(value: CompanyDraft) {
     phone: value.phone.trim() || null,
     headquarters: value.headquarters.trim() || null,
     status: value.status,
-    owner: value.owner && value.owner !== "Unassigned" ? value.owner.trim() : "",
+    ...ownerField(value.ownerId),
   };
 }
 
@@ -169,6 +191,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         phone: row.phone ?? "",
         companyId: row.company_id ?? "",
         owner: row.owner || "Unassigned",
+        ownerId: row.owner_id ?? "",
         status: row.status,
         tags: row.tags ?? [],
         lastContacted: "—",
@@ -191,6 +214,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
         phone: row.phone ?? "",
         headquarters: row.headquarters ?? "",
         owner: row.owner || "Unassigned",
+        ownerId: row.owner_id ?? "",
         status: row.status,
         tags: row.tags ?? [],
         score: 0,
@@ -201,13 +225,13 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       }));
     }));
   }, [companiesQuery.data]);
-  async function persist(write: () => Promise<unknown>) {
+  async function persist(write: () => Promise<unknown>, handled?: (error: unknown) => boolean) {
     try {
       await write();
       return true;
     } catch (error) {
       // the refetch below puts the list back the way the server has it
-      toast.error(friendlyError(error, "Couldn't save that change. Please try again."));
+      if (!handled?.(error)) toast.error(friendlyError(error, "Couldn't save that change. Please try again."));
       return false;
     } finally {
       await Promise.all([contactsQuery.refetch(), companiesQuery.refetch()]);
@@ -241,6 +265,12 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     return [...names].sort((a, b) => a.localeCompare(b));
   }, [peopleQuery.data, contacts, companies]);
   const ownerFilter = { value: (item: { owner: string }) => item.owner, options: ["Unassigned", ...owners].map((item) => ({ value: item, label: item })) };
+  const myId = useAuthStore((state) => state.user?.id ?? "");
+  const team = useMemo(() => {
+    const list = (peopleQuery.data ?? []).map((person) => ({ id: person.id, name: person.name }));
+    if (myId && !list.some((p) => p.id === myId)) list.unshift({ id: myId, name: myName || "Me" });
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [peopleQuery.data, myId, myName]);
   const statusFilter = { label: "Relationships", value: (item: { status: ContactStatus }) => item.status, options: statuses.map((item) => ({ value: item, label: item[0].toUpperCase() + item.slice(1) })) };
   const ownerCell = (item: { owner: string }) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(item.owner)}</AvatarFallback></Avatar>{item.owner}</span>;
   const contactColumns: Array<DataTableColumn<ContactRecord>> = [
@@ -272,11 +302,27 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   function saveRecord(draft: ContactDraft | CompanyDraft) {
     if (dialog?.kind === "contacts") {
       const value = draft as ContactDraft;
-      const body = contactBody(value);
       const contactId = dialog.id;
-      void persist(() => contactId ? crmApi(`/api/v1/contacts/${contactId}`, { method: "PATCH", body }) : crmApi("/api/v1/contacts", { method: "POST", body }));
-      setContacts((current) => dialog.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value } : item) : [{ ...value, id: `ct-${Date.now()}`, tags: [], lastContacted: "Just now", createdAt: new Date().toISOString().slice(0, 10), notes: [] }, ...current]);
-      toast.success(dialog.id ? "Contact updated" : "Contact added");
+      const newCompany = value.companyName.trim() && !value.companyId ? value.companyName.trim() : null;
+      const save = (allowDuplicate: boolean) => persist(async () => {
+        const body = contactBody(value);
+        if (newCompany) {
+          const made = await crmApi<{ id: string }>("/api/v1/companies", { method: "POST", body: { name: newCompany, status: "prospect" } });
+          body.company_id = made.id;
+        }
+        return contactId
+          ? crmApi(`/api/v1/contacts/${contactId}`, { method: "PATCH", body })
+          : crmApi(`/api/v1/contacts${allowDuplicate ? "?allow_duplicate=true" : ""}`, { method: "POST", body });
+      }, (error) => {
+        // same email or phone as an existing contact: open it, or add this one anyway
+        const dup = duplicateOf(error);
+        if (dup) showDuplicate(dup, { onOpen: () => setSelection({ kind: "contacts", id: dup.existing_id }), onAddAnyway: () => void save(true) });
+        return Boolean(dup);
+      });
+      // a new contact is confirmed once the server has it (a duplicate is refused)
+      void save(false).then((ok) => { if (ok && !contactId) toast.success("Contact added"); });
+      setContacts((current) => dialog.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value, ownerId: value.ownerId ?? item.ownerId } : item) : [{ ...value, ownerId: value.ownerId ?? "", id: `ct-${Date.now()}`, tags: [], lastContacted: "Just now", createdAt: new Date().toISOString().slice(0, 10), notes: [] }, ...current]);
+      if (dialog.id) toast.success("Contact updated");
     } else {
       const value = draft as CompanyDraft;
       const name = value.name.trim();
@@ -286,6 +332,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       }
       const newCompany: CompanyRecord = {
         ...value,
+        ownerId: value.ownerId ?? "",
         name,
         website: value.website.trim(),
         phone: value.phone.trim(),
@@ -302,7 +349,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       const companyBody = companyBodyOf(value);
       const companyId = dialog?.id;
       void persist(() => companyId ? crmApi(`/api/v1/companies/${companyId}`, { method: "PATCH", body: companyBody }) : crmApi("/api/v1/companies", { method: "POST", body: companyBody }));
-      setCompanies((current) => dialog?.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item) : [newCompany, ...current]);
+      setCompanies((current) => dialog?.id ? current.map((item) => item.id === dialog.id ? { ...item, ...value, ownerId: value.ownerId ?? item.ownerId, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item) : [newCompany, ...current]);
       setView("companies");
       toast.success(dialog?.id ? "Company updated" : "Company added");
     }
@@ -327,23 +374,25 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
   async function autosaveRecord(kind: RelationshipView, id: string, draft: ContactDraft | CompanyDraft) {
     if (kind === "contacts") {
       const value = draft as ContactDraft;
-      setContacts((current) => current.map((item) => (item.id === id ? { ...item, ...value } : item)));
-      const body = contactBody(value);
+      setContacts((current) => current.map((item) => (item.id === id ? { ...item, ...value, ownerId: value.ownerId ?? item.ownerId } : item)));
+      const { company_id: companyId, ...rest } = contactBody(value);
+      const body = value.companyName.trim() && !value.companyId ? rest : { ...rest, company_id: companyId };
       if (!(await persist(() => crmApi(`/api/v1/contacts/${id}`, { method: "PATCH", body })))) throw new Error("not saved");
     } else {
       const value = draft as CompanyDraft;
       const name = value.name.trim();
-      setCompanies((current) => current.map((item) => (item.id === id ? { ...item, ...value, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item)));
+      setCompanies((current) => current.map((item) => (item.id === id ? { ...item, ...value, ownerId: value.ownerId ?? item.ownerId, name, website: value.website.trim(), phone: value.phone.trim(), headquarters: value.headquarters.trim() } : item)));
       if (!(await persist(() => crmApi(`/api/v1/companies/${id}`, { method: "PATCH", body: companyBodyOf(value) })))) throw new Error("not saved");
     }
   }
   function deleteSelection() {
     if (selection) deleteRecords(selection.kind, [selection.id]);
   }
-  function updateMany(kind: RelationshipView, ids: string[], patch: Partial<Pick<ContactRecord, "owner" | "status">>, done: string) {
+  function updateMany(kind: RelationshipView, ids: string[], patch: Partial<Pick<ContactRecord, "owner" | "ownerId" | "status">>, done: string) {
     if (kind === "contacts") setContacts((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
     else setCompanies((current) => current.map((item) => ids.includes(item.id) ? { ...item, ...patch } : item));
-    const body = { ...patch, ...(patch.owner !== undefined ? { owner: patch.owner === "Unassigned" ? "" : patch.owner } : {}) };
+    const { owner: _name, ownerId, ...rest } = patch;
+    const body = { ...rest, ...(ownerId !== undefined ? { owner_id: ownerId || null } : {}) };
     void persist(() => Promise.all(ids.map((id) => crmApi(`/api/v1/${kind}/${id}`, { method: "PATCH", body }))));
     toast.success(`${ids.length} ${kind === "contacts" ? (ids.length === 1 ? "contact" : "contacts") : (ids.length === 1 ? "company" : "companies")} ${done}`);
   }
@@ -355,7 +404,7 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
       const ids = selected.map((item) => item.id);
       return <>
         <BulkSelect label="Change relationship" options={statusFilter.options} onChange={(value) => { clear(); updateMany(kind, ids, { status: value as ContactStatus }, `marked ${value}`); }} />
-        <BulkSelect label="Assign owner" options={ownerFilter.options} onChange={(value) => { clear(); updateMany(kind, ids, { owner: value }, `assigned to ${value}`); }} />
+        <BulkSelect label="Assign owner" options={[{ value: "", label: "Unassigned" }, ...team.map((p) => ({ value: p.id, label: p.name }))]} onChange={(value) => { clear(); const name = team.find((p) => p.id === value)?.name ?? "Unassigned"; updateMany(kind, ids, { ownerId: value, owner: name }, `assigned to ${name}`); }} />
         <BulkButton tone="danger" onClick={() => { clear(); deleteRecords(kind, ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
       </>;
     };
@@ -400,5 +449,5 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     bulkActions={bulkBar("companies")}
   />}</section>
   {selection ? <DetailsPanel selection={selection} contacts={contacts} companies={companies} onClose={() => setSelection(null)} onEdit={() => setDialog(selection)} onDelete={deleteSelection} onSelect={setSelection} onStatusChange={(nextStatus) => { if (selection.kind === "contacts") updateMany("contacts", [selection.id], { status: nextStatus }, `marked ${nextStatus}`); }} /> : null}
-  {dialog ? <RecordDialog kind={dialog.kind} companies={companies} owners={owners} defaultOwner={myName || "Unassigned"} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} onAutosave={dialog.id ? (draft) => autosaveRecord(dialog.kind, dialog.id!, draft) : undefined} /> : null}</div>;
+  {dialog ? <RecordDialog kind={dialog.kind} companies={companies} owners={owners} team={team} defaultOwner={myName || "Unassigned"} defaultOwnerId={myId} contact={selectedContact} company={selectedCompany} onClose={() => setDialog(null)} onSave={saveRecord} onAutosave={dialog.id ? (draft) => autosaveRecord(dialog.kind, dialog.id!, draft) : undefined} /> : null}</div>;
 }

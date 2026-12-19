@@ -81,6 +81,14 @@ export function useNova() {
   return useQuery({ queryKey: OVERVIEW, queryFn: () => crmApi<NovaOverview>("/api/v1/nova"), enabled });
 }
 
+/** False once the server says Nova isn't set up (no AI key), so Nova buttons can
+ *  hide; true when it is; null while that isn't known yet. */
+export function useNovaReady(): boolean | null {
+  const { data, isError } = useNova();
+  if (isError) return false;
+  return data ? data.ready : null;
+}
+
 /** Admins and Owners; the server refuses others. */
 export function useNovaUsage() {
   const enabled = useSignedIn();

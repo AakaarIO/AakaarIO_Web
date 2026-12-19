@@ -42,7 +42,10 @@ export function TemplatesWorkspace() {
             <h2 className="text-sm font-semibold text-foreground">{recipe.name}</h2>
             <p className="mt-1 flex-1 text-sm text-muted-foreground">{recipe.description}</p>
             <p className="mt-3 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">{recipe.nodes.map((node, i) => <span key={node.id} className="inline-flex items-center gap-1">{i ? <ArrowRight className="h-3 w-3" aria-hidden="true" /> : null}{node.type}</span>)}</p>
-            <button type="button" disabled={using !== null} onClick={() => void use(recipe)} className="orion-glass-control mt-4 h-9 rounded-lg px-4 text-xs font-medium text-foreground disabled:opacity-60">{using === recipe.id ? "Opening…" : "Use this"}</button>
+            {recipe.needs?.filter((need) => need.note).map((need) => (
+              <p key={need.what} className={need.ready ? "mt-2 text-xs text-muted-foreground" : "mt-2 text-xs text-warning"}>{need.ready ? `${need.what}: ` : "Not available: "}{need.note}</p>
+            ))}
+            <button type="button" disabled={using !== null || recipe.ready === false} title={recipe.ready === false ? "Something this template needs isn't set up on this server yet" : undefined} onClick={() => void use(recipe)} className="orion-glass-control mt-4 h-9 rounded-lg px-4 text-xs font-medium text-foreground disabled:opacity-60">{using === recipe.id ? "Opening…" : recipe.ready === false ? "Not available yet" : "Use this"}</button>
           </li>
         ))}
         {!data && !error ? [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="orion-panel h-40 animate-pulse" aria-hidden="true" />) : null}

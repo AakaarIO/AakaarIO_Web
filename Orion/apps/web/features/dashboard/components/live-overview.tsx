@@ -5,12 +5,10 @@ import Link from "next/link";
 import { AlertTriangle, BriefcaseBusiness, CircleDollarSign, ListChecks, Users } from "lucide-react";
 import { fullName, leadStatusToUi, useDealStages, useDeals, useLeads, useTasks } from "@/features/crm/api";
 import { cn, formatDate } from "@/shared/lib/utils";
+import { formatMoney } from "@/shared/lib/money";
 
 const MAINTENANCE = /app down|escalat|deploy failed|credits running low/i;
 
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(value);
-}
 
 function Kpi({ label, value, hint, icon: Icon, tone, href }: {
   label: string; value: string | null; hint: string; icon: typeof Users; tone: string; href: string;
@@ -103,10 +101,10 @@ export function LiveOverview() {
 
         <div className="orion-panel">
           <header className="flex items-center justify-between border-b border-border px-4 py-3">
-            <h2 className="text-sm font-semibold text-foreground">Newest customers</h2>
+            <h2 className="text-sm font-semibold text-foreground">Newest leads</h2>
             <Link href="/leads" className="text-xs text-primary">All leads →</Link>
           </header>
-          {newest.length === 0 ? <Empty>No customers yet. New AakaarIO signups appear here automatically.</Empty> : (
+          {newest.length === 0 ? <Empty>No leads yet. New AakaarIO signups appear here automatically.</Empty> : (
             <ul className="divide-y divide-border">
               {newest.map((lead) => (
                 <li key={lead.id} className="flex items-center gap-3 px-4 py-2.5 text-xs">
@@ -119,7 +117,7 @@ export function LiveOverview() {
                   </span>
                   <span className="text-right">
                     <span className="block capitalize text-foreground">{leadStatusToUi(lead.status)}</span>
-                    <span className="block text-xs text-muted-foreground">health {lead.score}</span>
+                    <span className="block text-xs text-muted-foreground">Score {lead.score}</span>
                   </span>
                 </li>
               ))}

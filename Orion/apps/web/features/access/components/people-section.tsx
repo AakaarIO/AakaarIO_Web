@@ -132,6 +132,13 @@ function LinkReady({ invite, onClose }: { invite: InviteWithLink; onClose: () =>
   );
 }
 
+/** "There are already 3 active Owners": Owner is the top level, so say how many there are. */
+function ownerNote(people: PersonAccess[]) {
+  const owners = people.filter((p) => p.is_active && p.level === OWNER).length;
+  const count = owners === 1 ? "There is already 1 active Owner" : `There are already ${owners} active Owners`;
+  return `${count}. Most companies need only one or two; Admin can do nearly everything else.`;
+}
+
 function InviteDialog({ options, people, asManager, onClose, onReady }: {
   options: LevelOption[];
   people: PersonAccess[];
@@ -140,11 +147,16 @@ function InviteDialog({ options, people, asManager, onClose, onReady }: {
   onReady: (invite: InviteWithLink) => void;
 }) {
   const { invite } = useAccessMutations();
+  const confirm = useConfirm();
   const [email, setEmail] = useState("");
   const [level, setLevel] = useState(1);
   const [managerId, setManagerId] = useState("");
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
+    if (level === OWNER) {
+      const ok = await confirm({ title: `Invite ${email.trim() || "them"} as an Owner?`, description: `They will be able to do everything you can, including changing your access. ${ownerNote(people)}`, confirmLabel: "Invite as Owner" });
+      if (!ok) return;
+    }
     const valid = people.some((p) => p.id === managerId && p.level > level);
     invite.mutate({ email: email.trim(), level, manager_id: valid ? managerId : null }, { onSuccess: onReady });
   }
@@ -174,7 +186,7 @@ function EditDialog({ person, options, people, onClose }: { person: PersonAccess
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (level === OWNER && person.level !== OWNER) {
-      const ok = await confirm({ title: `Make ${person.name} an Owner?`, description: "They will be able to do everything you can, including changing your access.", confirmLabel: "Make Owner" });
+      const ok = await confirm({ title: `Make ${person.name} an Owner?`, description: `They will be able to do everything you can, including changing your access. ${ownerNote(people)}`, confirmLabel: "Make Owner" });
       if (!ok) return;
     }
     const valid = people.some((p) => p.id === managerId && p.level > level);

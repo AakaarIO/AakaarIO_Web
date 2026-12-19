@@ -20,6 +20,8 @@ export interface Deal {
   owner: string;
   lastActivity: string;
   createdAt?: string;
+  /** Won, lost or still open, from the deal's status and its stage's flags. */
+  outcome?: "open" | "won" | "lost";
 }
 
 export interface DealDraft {

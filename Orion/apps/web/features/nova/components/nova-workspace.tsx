@@ -222,7 +222,7 @@ export function NovaWorkspace() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-foreground"><Plug className="h-3 w-3" aria-hidden="true" />{connected.length} connected</span>
+          {nova.ready ? <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-foreground"><Plug className="h-3 w-3" aria-hidden="true" />{connected.length} connected</span> : <span className="rounded-full border border-border px-2.5 py-1 text-muted-foreground">Coming soon</span>}
           {left !== null ? <span className={cn("rounded-full border px-2.5 py-1", left === 0 ? "border-warning/25 bg-warning/10 text-warning" : "border-border text-foreground")} title="Shared by your company. Starts again on the 1st">{left.toLocaleString("en-IN")} of {nova.limit!.toLocaleString("en-IN")} questions left this month</span> : null}
         </div>
       </header>

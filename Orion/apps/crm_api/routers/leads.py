@@ -8,9 +8,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.crm_api.models.lead import LeadStatus
+from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.schemas.common import PageResponse
-from apps.crm_api.schemas.lead import LeadConversionResult, LeadCreate, LeadRead, LeadUpdate
+from apps.crm_api.schemas.lead import (
+    LeadConversionResult,
+    LeadConvertRequest,
+    LeadCreate,
+    LeadRead,
+    LeadUpdate,
+)
+from apps.crm_api.services.duplicates import check_duplicate
 from apps.crm_api.services.lead import LeadService
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
@@ -24,7 +31,18 @@ async def create_lead(
     payload: LeadCreate,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
+    allow_duplicate: Annotated[bool, Query()] = False,
 ) -> LeadRead:
+    # Same email or phone as another lead: 409 with that lead, unless "add anyway".
+    if not allow_duplicate:
+        await check_duplicate(
+            session,
+            principal.workspace_id,
+            Lead,
+            kind="lead",
+            email=payload.email,
+            phone=payload.phone,
+        )
     lead = await LeadService(session, principal.workspace_id).create(
         actor_id=principal.user_id, **payload.model_dump()
     )
@@ -97,17 +115,29 @@ async def convert_lead(
     lead_id: uuid.UUID,
     session: Annotated[AsyncSession, Depends(get_session, scope="function")],
     principal: Annotated[Principal, Depends(require_permission("leads", "write"))],
+    payload: LeadConvertRequest | None = None,
 ) -> LeadConversionResult:
-    result = await LeadService(session, principal.workspace_id).convert(
-        lead_id, actor_id=principal.user_id
-    )
+    deal = payload.deal.model_dump() if payload and payload.deal else None
+    if deal is not None and not principal.has_permission("deals", "write"):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Opening a deal needs permission to add deals"
+        )
+    try:
+        result = await LeadService(session, principal.workspace_id).convert(
+            lead_id, actor_id=principal.user_id, deal=deal
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found")
     return LeadConversionResult(
         lead=LeadRead.model_validate(result.lead),
         contact_id=result.contact.id,
         company_id=result.company.id if result.company is not None else None,
+        deal_id=result.deal.id if result.deal is not None else result.lead.converted_deal_id,
         already_converted=result.already_converted,
+        reused_contact=result.reused_contact,
+        reused_company=result.reused_company,
     )
 
 

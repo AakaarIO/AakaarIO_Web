@@ -21,6 +21,7 @@ import { useCan } from "@/features/access/api";
 import { fullName, useCompanies, useContacts, useDeals, useLeads, useTasks } from "@/features/crm/api";
 import { usePersistedState } from "@/shared/hooks/use-persisted-state";
 import { startNewItem } from "@/shared/components/layout/keyboard-shortcuts";
+import { useNovaReady } from "@/features/nova/api";
 
 /** Ctrl/Cmd+K: jump to any page, record or action. */
 
@@ -113,6 +114,7 @@ function useRecords(): RecordItem[] {
 function PaletteBody() {
   const can = useCan();
   const router = useRouter();
+  const novaReady = useNovaReady();
   const pathname = usePathname();
   const setOpen = useAppStore((state) => state.setCommandPaletteOpen);
   const [search, setSearch] = useState("");
@@ -159,7 +161,7 @@ function PaletteBody() {
     { label: "New lead", icon: Plus, run: () => create("/leads"), keywords: ["create", "add", "lead"] },
     { label: "New deal", icon: Plus, run: () => create("/deals"), keywords: ["create", "add", "deal", "opportunity"] },
     { label: "New task", icon: Plus, run: () => create("/tasks"), keywords: ["create", "add", "task", "todo"] },
-    { label: "Ask Nova", icon: Sparkles, run: () => go("/ai"), keywords: ["ai", "assistant", "chat"] },
+    ...(novaReady === false ? [] : [{ label: "Ask Nova", icon: Sparkles, run: () => go("/ai"), keywords: ["ai", "assistant", "chat"] }]),
     { label: "Keyboard shortcuts", icon: Keyboard, run: showShortcuts, keywords: ["help", "keys", "hotkeys"] },
   ];
 
