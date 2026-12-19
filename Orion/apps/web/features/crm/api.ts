@@ -61,6 +61,9 @@ export interface ApiDeal {
   stage_id: string;
   contact_id: string | null;
   company_id: string | null;
+  owner_id: string | null;
+  expected_close_date: string | null;
+  description: string | null;
   status: "OPEN" | "WON" | "LOST";
   realized_revenue: string | null;
   closed_at: string | null;
@@ -232,27 +235,40 @@ export function useLeadMutations() {
   return { create, update, remove };
 }
 
+/** Fields a deal form sends. Leaving one out keeps it; null clears it. */
+export interface DealFields {
+  name?: string;
+  amount?: number;
+  company_id?: string | null;
+  contact_id?: string | null;
+  owner_id?: string | null;
+  expected_close_date?: string | null;
+  description?: string | null;
+}
+
 export function useDealMutations() {
   const client = useQueryClient();
+  const local = (body: DealFields): Partial<ApiDeal> => {
+    const { amount, ...rest } = body;
+    return { ...(rest as Partial<ApiDeal>), ...(amount !== undefined && { amount: String(amount) }) };
+  };
   const create = useMutation({
-    mutationFn: (body: { name: string; amount: number; stage_id: string }) =>
+    mutationFn: (body: DealFields & { name: string; amount: number; stage_id: string }) =>
       crmApi<ApiDeal>("/api/v1/deals", { method: "POST", body }),
-    ...optimisticList<ApiDeal, { name: string; amount: number; stage_id: string }>(client, keys.deals, (list, body) => [
+    ...optimisticList<ApiDeal, DealFields & { name: string; amount: number; stage_id: string }>(client, keys.deals, (list, body) => [
       {
-        id: tempId(), name: body.name, amount: String(body.amount), stage_id: body.stage_id, contact_id: null,
-        company_id: null, status: "OPEN", realized_revenue: null, closed_at: null, created_at: nowIso(), updated_at: nowIso(),
+        id: tempId(), contact_id: null, company_id: null, owner_id: null, expected_close_date: null, description: null,
+        status: "OPEN", realized_revenue: null, closed_at: null, created_at: nowIso(), updated_at: nowIso(),
+        ...local(body), name: body.name, amount: String(body.amount), stage_id: body.stage_id,
       },
       ...list,
     ], "Couldn't create the deal"),
   });
   const update = useMutation({
-    mutationFn: ({ id, ...body }: { id: string; name?: string; amount?: number }) =>
+    mutationFn: ({ id, ...body }: DealFields & { id: string }) =>
       crmApi<ApiDeal>(`/api/v1/deals/${id}`, { method: "PATCH", body }),
-    ...optimisticList<ApiDeal, { id: string; name?: string; amount?: number }>(
-      client, keys.deals,
-      (list, { id, name, amount }) =>
-        byId(list, id, { ...(name !== undefined && { name }), ...(amount !== undefined && { amount: String(amount) }) }),
-      "Couldn't save the deal",
+    ...optimisticList<ApiDeal, DealFields & { id: string }>(
+      client, keys.deals, (list, { id, ...body }) => byId(list, id, local(body)), "Couldn't save the deal",
     ),
   });
   const transition = useMutation({

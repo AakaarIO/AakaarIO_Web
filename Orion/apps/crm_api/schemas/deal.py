@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,6 +17,9 @@ class DealCreate(BaseModel):
     stage_id: uuid.UUID
     contact_id: uuid.UUID | None = None
     company_id: uuid.UUID | None = None
+    owner_id: uuid.UUID | None = None
+    expected_close_date: date | None = None
+    description: str | None = Field(default=None, max_length=5000)
 
 
 class DealUpdate(BaseModel):
@@ -25,8 +28,12 @@ class DealUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
     amount: Decimal | None = Field(default=None, gt=0)
+    # Sending null clears these; leaving a field out keeps it as it is.
     contact_id: uuid.UUID | None = None
     company_id: uuid.UUID | None = None
+    owner_id: uuid.UUID | None = None
+    expected_close_date: date | None = None
+    description: str | None = Field(default=None, max_length=5000)
 
 
 class DealTransitionRequest(BaseModel):
@@ -45,6 +52,9 @@ class DealRead(BaseModel):
     stage_id: uuid.UUID
     contact_id: uuid.UUID | None
     company_id: uuid.UUID | None
+    owner_id: uuid.UUID | None
+    expected_close_date: date | None
+    description: str | None
     status: DealStatus
     realized_revenue: Decimal | None
     lost_reason: str | None

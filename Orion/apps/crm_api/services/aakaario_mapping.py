@@ -48,6 +48,9 @@ LIFECYCLE = (
     ("At risk", 170),
 )
 MILESTONE_ORDER = dict(LIFECYCLE)
+#: Every pipeline needs somewhere to close a deal ("Mark won" / lost).
+#: (name, order, is_won, is_lost); seeded with the lifecycle when missing.
+TERMINAL_STAGES = (("Won", 900, True, False), ("Lost", 990, False, True))
 
 #: Events that also concern the customer's own CRM (their ORION workspace).
 CUSTOMER_FACING = frozenset(
@@ -128,6 +131,25 @@ class AakaarioMapper:
             for stage_name, order in LIFECYCLE:
                 if stage_name not in have:
                     self._s.add(PipelineStage(workspace_id=self._ws, name=stage_name, order=order))
+            flags = (
+                await self._s.execute(
+                    select(PipelineStage.is_won, PipelineStage.is_lost).where(
+                        PipelineStage.workspace_id == self._ws
+                    )
+                )
+            ).all()
+            for stage_name, order, is_won, is_lost in TERMINAL_STAGES:
+                taken = any(w for w, _ in flags) if is_won else any(lo for _, lo in flags)
+                if not taken and stage_name not in have:
+                    self._s.add(
+                        PipelineStage(
+                            workspace_id=self._ws,
+                            name=stage_name,
+                            order=order,
+                            is_won=is_won,
+                            is_lost=is_lost,
+                        )
+                    )
             await self._s.flush()
             found = (
                 (

@@ -62,12 +62,17 @@ export function toDeal(d: ApiDeal, stages: Map<string, ApiStage>, companies: Map
   return {
     id: d.id,
     name: d.name,
-    description: "",
+    description: d.description ?? "",
+    companyId: d.company_id,
     company: (d.company_id && companies.get(d.company_id)) || "",
+    contactId: d.contact_id,
     stage: stageKey(stages.get(d.stage_id), d.status),
     value,
+    // Analytics dates won revenue by when it closed (or last moved, while open).
     closeDate: d.closed_at ?? d.updated_at,
-    owner: UNASSIGNED, // deals carry no owner in the CRM yet
+    closedAt: d.closed_at,
+    ownerId: d.owner_id,
+    owner: UNASSIGNED,
     lastActivity: d.updated_at,
     createdAt: d.created_at,
   };

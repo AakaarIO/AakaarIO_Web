@@ -15,16 +15,24 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.company import Company
+from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.repositories.deal import DealRepository
 from apps.crm_api.repositories.pipeline_stage import PipelineStageRepository
-from apps.crm_api.models.company import Company
-from apps.crm_api.models.contact import Contact
 from shared.audit.service import AuditService
+from shared.db.models.user import User
 from shared.db.references import check_references
 
-_REFS = {"stage_id": PipelineStage, "contact_id": Contact, "company_id": Company}
+_REFS = {
+    "stage_id": PipelineStage,
+    "contact_id": Contact,
+    "company_id": Company,
+    "owner_id": User,
+}
+#: Fields an edit may clear by sending null (name and amount can't be empty).
+_CLEARABLE = {"contact_id", "company_id", "owner_id", "expected_close_date", "description"}
 
 
 class UnknownPipelineStageError(LookupError):
@@ -67,6 +75,8 @@ class DealService:
     # ── writes ────────────────────────────────────────────────────────────
 
     async def create(self, *, actor_id: uuid.UUID | None, **fields: Any) -> Deal:
+        if fields.get("description") is not None:
+            fields["description"] = fields["description"].strip() or None
         await check_references(self._session, self._workspace_id, fields, _REFS)
         deal = await self._deals.create(created_by=actor_id, **fields)
         await self._audit.record(
@@ -74,7 +84,15 @@ class DealService:
             entity_type="deal",
             entity_id=deal.id,
             actor_id=actor_id,
-            after={"name": deal.name, "amount": str(deal.amount), "stage_id": str(deal.stage_id)},
+            after={
+                "name": deal.name,
+                "amount": str(deal.amount),
+                "stage_id": str(deal.stage_id),
+                "owner_id": str(deal.owner_id) if deal.owner_id else None,
+                "expected_close_date": (
+                    deal.expected_close_date.isoformat() if deal.expected_close_date else None
+                ),
+            },
         )
         return deal
 
@@ -84,7 +102,11 @@ class DealService:
         before = await self._deals.get(deal_id)
         if before is None:
             return None
-        updates = {key: value for key, value in fields.items() if value is not None}
+        updates = {
+            key: value for key, value in fields.items() if value is not None or key in _CLEARABLE
+        }
+        if "description" in updates and updates["description"] is not None:
+            updates["description"] = updates["description"].strip() or None
         await check_references(self._session, self._workspace_id, updates, _REFS)
         updated = await self._deals.update(deal_id, **updates)
         if updated is None:

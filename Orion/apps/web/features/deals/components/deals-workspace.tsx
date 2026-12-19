@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
   CircleDollarSign,
@@ -20,7 +21,10 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CompanyBrand } from "@/shared/components/company-brand";
 import { KpiCard, thisMonthNote, weeklyCounts } from "@/shared/components/ui/kpi-card";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
-import { UNKNOWN_STAGE, useDealMutations, useDealStages, useDeals } from "@/features/crm/api";
+import { UNKNOWN_STAGE, useCompanies, useContacts, useDealMutations, useDealStages, useDeals, type ApiCompany, type DealFields } from "@/features/crm/api";
+import { usePeople } from "@/features/team/api";
+import { crmApi } from "@/shared/lib/api-client";
+import { useAuthStore } from "@/store/auth-store";
 import type { Deal, DealDraft, DealStage } from "../types";
 import { BulkButton, BulkSelect, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { useUndoDelete } from "@/shared/components/data-table/use-undo-delete";
@@ -30,7 +34,7 @@ import { useAutosave } from "@/shared/hooks/use-autosave";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
 
-const owners = ["Me", "Unassigned"] as const;
+interface Owner { id: string; name: string }
 
 function formatCurrency(value: number, compact = false) {
   return new Intl.NumberFormat("en-IN", {
@@ -43,27 +47,56 @@ function formatCurrency(value: number, compact = false) {
 
 const DEAL_RULES = {
   name: rules(required("a name for the deal"), maxLength(160, "The deal name")),
-  company: rules(required("the company name"), maxLength(120, "The company name")),
+  company: rules(maxLength(120, "The company name")),
   value: (value: number) => (!value || value <= 0 ? "Enter a deal value above zero." : value > 1e12 ? "That value looks too large. Check the number of zeros." : null),
 };
 
-const trimDeal = (draft: DealDraft): DealDraft => ({ ...draft, name: draft.name.trim(), company: draft.company.trim(), description: draft.description.trim() || "New opportunity" });
+const trimDeal = (draft: DealDraft): DealDraft => ({ ...draft, name: draft.name.trim(), company: draft.company.trim(), description: draft.description.trim() });
 
-function DealDialog({ deal, onClose, onSave, onAutosave }: {
-  deal: Deal | null; onClose: () => void; onSave: (draft: DealDraft) => void;
+/** The existing company with this name (any case), if there is one. */
+function findCompany(companies: ApiCompany[], name: string) {
+  const want = name.trim().toLowerCase();
+  return want ? companies.find((company) => company.name.trim().toLowerCase() === want) ?? null : null;
+}
+
+/** What a deal form sends, given the company it resolved to (undefined: leave the company as it is). */
+function dealFields(draft: DealDraft, companyId: string | null | undefined): DealFields {
+  return {
+    name: draft.name,
+    amount: draft.value,
+    ...(companyId !== undefined && { company_id: companyId }),
+    contact_id: draft.contactId,
+    owner_id: draft.ownerId,
+    expected_close_date: draft.closeDate || null,
+    description: draft.description || null,
+  };
+}
+
+function DealDialog({ deal, owners, myId, onClose, onSave, onAutosave }: {
+  deal: Deal | null; owners: Owner[]; myId: string | null;
+  onClose: () => void;
+  /** New deal: create it. Editing: the final save when the dialog closes (adds a new company if one was typed). */
+  onSave: (draft: DealDraft) => void;
   /** Editing an existing deal: changes save by themselves. */
   onAutosave?: (draft: DealDraft) => Promise<unknown>;
 }) {
   const { dealStageOrder, dealStageMeta } = useDealStages();
+  const companies = useCompanies().data ?? [];
+  const contacts = useContacts().data ?? [];
+  const companyListId = useId();
   const [draft, setDraft] = useState<DealDraft>(() => ({
     name: deal?.name ?? "",
     description: deal?.description ?? "",
     company: deal?.company ?? "",
+    contactId: deal?.contactId ?? null,
     stage: deal?.stage ?? dealStageOrder[0] ?? "",
-    value: deal?.value ?? 5000,
-    closeDate: deal?.closeDate ?? new Date().toISOString().slice(0, 10),
-    owner: deal?.owner ?? "Me",
+    value: deal?.value ?? 0,
+    closeDate: deal?.closeDate ?? "",
+    ownerId: deal ? deal.ownerId : myId,
   }));
+  const pickedCompany = findCompany(companies, draft.company);
+  const contactOptions = pickedCompany ? contacts.filter((contact) => contact.company_id === pickedCompany.id || contact.id === draft.contactId) : contacts;
+  const isNewCompany = Boolean(draft.company.trim()) && !pickedCompany;
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -84,8 +117,7 @@ function DealDialog({ deal, onClose, onSave, onAutosave }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!v.validateAll()) return;
-    if (onAutosave) onClose();
-    else onSave(trimDeal(draft));
+    onSave(trimDeal(draft));
   }
 
   return <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-labelledby="deal-dialog-title">
@@ -94,26 +126,36 @@ function DealDialog({ deal, onClose, onSave, onAutosave }: {
       <header className="flex items-start justify-between gap-4"><div><h2 id="deal-dialog-title" className="text-base font-semibold text-foreground">{deal ? "Edit deal" : "Create new deal"}</h2><p className="mt-1 text-xs text-muted-foreground">Capture the commercial details your team needs to forecast accurately.</p></div><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><X className="h-4 w-4" /></button></header>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="text-xs font-medium text-muted-foreground">Deal name<input autoFocus value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} {...v.field("name")} placeholder="Enterprise expansion" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("name")} message={v.error("name")} /></label>
-        <label className="text-xs font-medium text-muted-foreground">Company<input value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} {...v.field("company")} placeholder="Apple" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("company")} message={v.error("company")} /></label>
-        <label className="text-xs font-medium text-muted-foreground sm:col-span-2">Description<input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What is included in this opportunity?" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" /></label>
+        <label className="text-xs font-medium text-muted-foreground">Company<input list={companyListId} value={draft.company} onChange={(event) => setDraft((current) => ({ ...current, company: event.target.value }))} {...v.field("company")} placeholder="Search or add a company" autoComplete="off" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50 aria-[invalid]:border-destructive/60" /><datalist id={companyListId}>{companies.map((company) => <option key={company.id} value={company.name} />)}</datalist>{isNewCompany ? <span className="mt-1 block text-xs text-primary">“{draft.company.trim()}” will be added as a new company.</span> : null}<FieldError id={v.errorId("company")} message={v.error("company")} /></label>
+        <label className="text-xs font-medium text-muted-foreground">Contact<select value={draft.contactId ?? ""} onChange={(event) => setDraft((current) => ({ ...current, contactId: event.target.value || null }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none"><option value="">No contact</option>{contactOptions.map((contact) => <option key={contact.id} value={contact.id}>{`${contact.first_name} ${contact.last_name}`.trim() || contact.email || "Unnamed contact"}</option>)}</select></label>
+        <label className="text-xs font-medium text-muted-foreground">Description<input value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} placeholder="What is included in this opportunity?" className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50" /></label>
         <label className="text-xs font-medium text-muted-foreground">Stage<select value={draft.stage} onChange={(event) => setDraft((current) => ({ ...current, stage: event.target.value as DealStage }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none">{dealStageOrder.map((stage) => <option key={stage} value={stage}>{dealStageMeta[stage].label}</option>)}</select></label>
-        <label className="text-xs font-medium text-muted-foreground">Deal value<input type="number" min="100" step="100" value={draft.value} onChange={(event) => setDraft((current) => ({ ...current, value: Number(event.target.value) }))} {...v.field("value")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("value")} message={v.error("value")} /></label>
+        <label className="text-xs font-medium text-muted-foreground">Deal value<input type="number" inputMode="decimal" min="1" step="any" value={draft.value || ""} placeholder="e.g. 50000" onChange={(event) => setDraft((current) => ({ ...current, value: Number(event.target.value) }))} {...v.field("value")} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60" /><FieldError id={v.errorId("value")} message={v.error("value")} /></label>
         <label className="text-xs font-medium text-muted-foreground">Expected close date<input type="date" value={draft.closeDate} onChange={(event) => setDraft((current) => ({ ...current, closeDate: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none" /></label>
-        <label className="text-xs font-medium text-muted-foreground">Owner<select value={draft.owner} onChange={(event) => setDraft((current) => ({ ...current, owner: event.target.value }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none">{owners.map((owner) => <option key={owner}>{owner}</option>)}</select></label>
+        <label className="text-xs font-medium text-muted-foreground">Owner<select value={draft.ownerId ?? ""} onChange={(event) => setDraft((current) => ({ ...current, ownerId: event.target.value || null }))} className="orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none"><option value="">Unassigned</option>{owners.map((owner) => <option key={owner.id} value={owner.id}>{owner.name}</option>)}</select></label>
       </div>
       {onAutosave ? <footer className="mt-6 flex items-center justify-between gap-2"><AutosaveIndicator status={v.isValid ? autosave.status : "idle"} /><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Done</button></footer> : <footer className="mt-6 flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground">Cancel</button><button type="submit" className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold text-primary-foreground">Create deal</button></footer>}
     </form>
   </div>;
 }
 
-function DealDetails({ deal, onClose, onEdit, onWon }: { deal: Deal; onClose: () => void; onEdit: () => void; onWon: () => void }) {
+function DealDetails({ deal, canWin, onClose, onEdit, onWon }: { deal: Deal; canWin: boolean; onClose: () => void; onEdit: () => void; onWon: () => void }) {
   const { dealStageMeta } = useDealStages();
   const stage = dealStageMeta[deal.stage] ?? UNKNOWN_STAGE;
+  const facts: Array<[string, string]> = [
+    ["Company", deal.company || "—"],
+    ["Expected close", deal.closeDate ? formatDate(deal.closeDate) : "Not set"],
+    ...(deal.closedAt ? [[stage.isLost ? "Lost on" : "Won on", formatDate(deal.closedAt.slice(0, 10))] as [string, string]] : []),
+    ["Owner", deal.owner],
+    ["Probability", `${Math.round(stage.probability * 100)}%`],
+    ["Weighted value", formatCurrency(deal.value * stage.probability)],
+    ["Last activity", deal.lastActivity],
+  ];
   return <div className="fixed inset-0 z-50"><button type="button" aria-label="Close deal details" className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} /><aside className="neon-panel absolute bottom-3 right-3 top-3 flex w-[420px] max-w-[calc(100vw-24px)] flex-col rounded-2xl p-5 shadow-floating" aria-label={`${deal.name} details`}>
     <header className="flex items-center justify-between"><span className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Deal overview</span><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><X className="h-4 w-4" /></button></header>
-    <div className="mt-6"><span className={cn("rounded border px-2 py-1 text-xs", stage.className)}>{stage.label}</span><h2 className="mt-3 text-xl font-semibold text-foreground">{deal.name}</h2><p className="mt-1 text-xs text-muted-foreground">{deal.description}</p><p className="mt-4 text-3xl font-semibold tracking-tight text-foreground">{formatCurrency(deal.value)}</p></div>
-    <dl className="mt-6 grid grid-cols-2 gap-3">{[["Company", deal.company], ["Close date", formatDate(deal.closeDate)], ["Owner", deal.owner], ["Probability", `${Math.round(stage.probability * 100)}%`], ["Weighted value", formatCurrency(deal.value * stage.probability)], ["Last activity", deal.lastActivity]].map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 text-xs font-medium text-foreground">{value}</dd></div>)}</dl>
-    <div className="mt-auto grid grid-cols-2 gap-2 pt-6"><button type="button" onClick={onEdit} className="rounded-lg border border-border px-3 py-2 text-xs text-foreground hover:bg-foreground/[0.06]">Edit deal</button><button type="button" disabled={stage.isWon} onClick={onWon} className="orion-add-widget rounded-lg px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Mark won</button></div>
+    <div className="mt-6"><span className={cn("rounded border px-2 py-1 text-xs", stage.className)}>{stage.label}</span><h2 className="mt-3 text-xl font-semibold text-foreground">{deal.name}</h2>{deal.description ? <p className="mt-1 whitespace-pre-line text-xs text-muted-foreground">{deal.description}</p> : null}<p className="mt-4 text-3xl font-semibold tracking-tight text-foreground">{formatCurrency(deal.value)}</p></div>
+    <dl className="mt-6 grid grid-cols-2 gap-3">{facts.map(([label, value]) => <div key={label} className="orion-glass-control rounded-xl p-3"><dt className="text-xs uppercase tracking-wider text-muted-foreground">{label}</dt><dd className="mt-1 text-xs font-medium text-foreground">{value}</dd></div>)}</dl>
+    <div className="mt-auto grid grid-cols-2 gap-2 pt-6"><button type="button" onClick={onEdit} className="rounded-lg border border-border px-3 py-2 text-xs text-foreground hover:bg-foreground/[0.06]">Edit deal</button><button type="button" disabled={stage.isWon || !canWin} title={canWin ? undefined : "This pipeline has no Won stage yet"} onClick={onWon} className="orion-add-widget rounded-lg px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{stage.isWon ? "Won" : "Mark won"}</button></div>
   </aside></div>;
 }
 
@@ -125,31 +167,49 @@ export function DealsWorkspace() {
     () => new Proxy(stageMetaById, { get: (target, key: string) => target[key] ?? UNKNOWN_STAGE }),
     [stageMetaById],
   );
-  const wonStageId = dealStageOrder.find((id) => stageMetaById[id]?.isWon) ?? "";
+  const wonStageId = dealStageOrder.find((id) => stageMetaById[id]?.isWon) ?? null;
   const initialStage = requestedStage && dealStageOrder.includes(requestedStage) ? requestedStage : "all";
   const requestedOwner = searchParams.get("owner");
   // Real deals from the CRM API (AakaarIO customers: one lifecycle deal each).
   const dealsQuery = useDeals();
   const mutations = useDealMutations();
+  const queryClient = useQueryClient();
+  const companiesQuery = useCompanies();
+  const companies = useMemo(() => companiesQuery.data ?? [], [companiesQuery.data]);
+  const companyName = useMemo(() => new Map(companies.map((company) => [company.id, company.name])), [companies]);
+  // Teammates for the Owner picker, the same list the Lead form uses.
+  const peopleQuery = usePeople();
+  const myId = useAuthStore((state) => state.user?.id ?? null);
+  const myName = useAuthStore((state) => state.user?.fullName ?? "Me");
+  const owners = useMemo<Owner[]>(() => {
+    const list = (peopleQuery.data ?? []).map((person) => ({ id: person.id, name: person.id === myId ? `${person.name} (me)` : person.name }));
+    if (myId && !list.some((owner) => owner.id === myId)) list.unshift({ id: myId, name: `${myName} (me)` });
+    return list;
+  }, [peopleQuery.data, myId, myName]);
+  const ownerName = useMemo(() => new Map(owners.map((owner) => [owner.id, owner.name])), [owners]);
   const deals = useMemo<Deal[]>(
     () =>
       (dealsQuery.data ?? []).map((row) => ({
         id: row.id,
         name: row.name,
-        description: row.status === "OPEN" ? "Open opportunity" : row.status === "WON" ? "Closed won" : "Closed lost",
-        company: row.name.split(" · ")[0],
+        description: row.description ?? "",
+        companyId: row.company_id,
+        company: row.company_id ? companyName.get(row.company_id) ?? "" : "",
+        contactId: row.contact_id,
         stage: row.stage_id,
         value: Number(row.amount),
-        closeDate: (row.closed_at ?? row.updated_at).slice(0, 10),
-        owner: "Unassigned",
-        lastActivity: `Updated ${row.updated_at.slice(0, 10)}`,
+        closeDate: row.expected_close_date ?? "",
+        closedAt: row.closed_at,
+        ownerId: row.owner_id,
+        owner: row.owner_id ? ownerName.get(row.owner_id) ?? "Teammate" : "Unassigned",
+        lastActivity: `Updated ${formatDate(row.updated_at.slice(0, 10))}`,
         createdAt: row.created_at,
       })),
-    [dealsQuery.data],
+    [dealsQuery.data, companyName, ownerName],
   );
   const [view, setView] = useState<"pipeline" | "list">("pipeline");
   const [stageFilter, setStageFilter] = useState<DealStage | "all">(initialStage);
-  const initialOwner = requestedOwner && owners.includes(requestedOwner as (typeof owners)[number]) ? requestedOwner : null;
+  const initialOwner = requestedOwner === "Me" ? ownerName.get(myId ?? "") ?? null : requestedOwner || null;
   const [minimumValue, setMinimumValue] = useState(0);
   const { hidden, remove } = useUndoDelete();
   const [rowMenuId, setRowMenuId] = useState<string | null>(null);
@@ -160,9 +220,9 @@ export function DealsWorkspace() {
   const weightedValue = useMemo(() => deals.reduce((sum, deal) => sum + deal.value * dealStageMeta[deal.stage].probability, 0), [deals, dealStageMeta]);
   const wonCount = deals.filter((deal) => dealStageMeta[deal.stage].isWon).length;
   const created = deals.map((deal) => deal.createdAt);
-  const closedWon = deals.filter((deal) => dealStageMeta[deal.stage].isWon && deal.createdAt);
+  const closedWon = deals.filter((deal) => dealStageMeta[deal.stage].isWon && deal.createdAt && deal.closedAt);
   const cycleDays = closedWon.length
-    ? Math.round(closedWon.reduce((sum, deal) => sum + Math.max(0, (new Date(deal.closeDate).getTime() - new Date(deal.createdAt ?? deal.closeDate).getTime()) / 86_400_000), 0) / closedWon.length)
+    ? Math.round(closedWon.reduce((sum, deal) => sum + Math.max(0, (new Date(deal.closedAt as string).getTime() - new Date(deal.createdAt as string).getTime()) / 86_400_000), 0) / closedWon.length)
     : null;
   const metrics = [
     { id: "pipeline", label: "Total Pipeline", value: formatCurrency(pipelineValue), note: thisMonthNote(created, "No deals yet"), icon: CircleDollarSign, tone: "text-[#2ee6c5] border-[#2ee6c5]/25 bg-[#2ee6c5]/10", spark: weeklyCounts(created) },
@@ -196,56 +256,73 @@ export function DealsWorkspace() {
     {
       id: "company", header: "Company", headerClassName: "min-w-40",
       sortValue: (deal) => deal.company.toLowerCase(), searchValue: (deal) => deal.company,
-      cell: (deal) => <CompanyBrand company={deal.company} className="text-foreground" />,
+      cell: (deal) => deal.company ? <CompanyBrand company={deal.company} className="text-foreground" /> : <span className="text-muted-foreground">—</span>,
     },
     {
       id: "stage", header: "Stage", sortValue: (deal) => dealStageOrder.indexOf(deal.stage),
       cell: (deal) => <span className={cn("rounded border px-2 py-1 text-xs", dealStageMeta[deal.stage].className)}>{dealStageMeta[deal.stage].label}</span>,
     },
     { id: "value", header: "Value", sortValue: (deal) => deal.value, cell: (deal) => <span className="font-medium tabular-nums text-foreground">{formatCurrency(deal.value)}</span> },
-    { id: "closeDate", header: "Close date", sortValue: (deal) => deal.closeDate, cell: (deal) => <span className="text-muted-foreground">{formatDate(deal.closeDate)}</span> },
+    { id: "closeDate", header: "Close date", sortValue: (deal) => deal.closeDate, cell: (deal) => <span className="text-muted-foreground">{deal.closeDate ? formatDate(deal.closeDate) : "—"}</span> },
     {
       id: "owner", header: "Owner", sortValue: (deal) => deal.owner, searchValue: (deal) => deal.owner,
-      filter: { value: (deal) => deal.owner, options: owners.map((owner) => ({ value: owner, label: owner })) },
+      filter: { value: (deal) => deal.owner, options: ["Unassigned", ...owners.map((owner) => owner.name)].map((owner) => ({ value: owner, label: owner })) },
       cell: (deal) => <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6 ring-1 ring-border"><AvatarFallback className="text-xs">{getInitials(deal.owner)}</AvatarFallback></Avatar>{deal.owner}</span>,
     },
     { id: "activity", header: "Last activity", headerClassName: "min-w-44", cell: (deal) => <span className="text-muted-foreground">{deal.lastActivity}</span> },
-  ], [dealStageMeta, dealStageOrder]);
+  ], [dealStageMeta, dealStageOrder, owners]);
 
   function setStage(stage: DealStage | "all") { setStageFilter(stage); }
 
-  // saves show at once; a failed save rolls back with its own toast
-  // the stage each open deal was last saved with, so autosave only moves it once
-  const savedStage = useRef<Record<string, string>>({});
-  /** Quiet save from the edit dialog; failures roll back with the mutation's own toast. */
-  async function autosaveDeal(deal: Deal, draft: DealDraft) {
-    await mutations.update.mutateAsync({ id: deal.id, name: draft.name, amount: draft.value });
-    const from = savedStage.current[deal.id] ?? deal.stage;
-    if (draft.stage && draft.stage !== from) {
-      await mutations.transition.mutateAsync({ id: deal.id, stage_id: draft.stage, lost_reason: dealStageMeta[draft.stage].isLost ? "Marked lost" : undefined });
-      savedStage.current[deal.id] = draft.stage;
+  /** The company id for a typed name: an existing company, a new one (only when `create`), null for none,
+   *  or undefined to leave the deal's company as it is. */
+  async function companyFor(name: string, create: boolean): Promise<string | null | undefined> {
+    if (!name.trim()) return null;
+    const found = findCompany(companies, name);
+    if (found) return found.id;
+    if (!create) return undefined; // still typing a new name: don't add a company on every keystroke
+    try {
+      const made = await crmApi<ApiCompany>("/api/v1/companies", { method: "POST", body: { name: name.trim(), status: "prospect" } });
+      void queryClient.invalidateQueries({ queryKey: ["crm", "companies"] });
+      return made.id;
+    } catch {
+      toast.error(`Couldn't add the company “${name.trim()}”. The deal was saved without it.`);
+      return undefined;
     }
   }
 
-  function saveDeal(draft: DealDraft) {
-    if (editingDeal) {
-      const moved = Boolean(draft.stage && draft.stage !== editingDeal.stage);
-      mutations.update.mutate({ id: editingDeal.id, name: draft.name, amount: draft.value }, {
-        onSuccess: () => { if (!moved) toast.success("Deal updated"); },
-      });
-      if (moved) {
-        mutations.transition.mutate(
-          { id: editingDeal.id, stage_id: draft.stage, lost_reason: dealStageMeta[draft.stage].isLost ? "Marked lost" : undefined },
-          { onSuccess: () => toast.success("Deal updated") },
-        );
-      }
-    } else {
-      mutations.create.mutate(
-        { name: draft.company ? `${draft.company} · ${draft.name}` : draft.name, amount: draft.value, stage_id: draft.stage || dealStageOrder[0] },
-        { onSuccess: () => toast.success("Deal created") },
-      );
+  // the stage each open deal was last saved with, so autosave only moves it once
+  const savedStage = useRef<Record<string, string>>({});
+  async function moveStage(deal: Deal, stage: string) {
+    const from = savedStage.current[deal.id] ?? deal.stage;
+    if (stage && stage !== from) {
+      await mutations.transition.mutateAsync({ id: deal.id, stage_id: stage, lost_reason: dealStageMeta[stage].isLost ? "Marked lost" : undefined });
+      savedStage.current[deal.id] = stage;
     }
+  }
+  /** Quiet save from the edit dialog; failures roll back with the mutation's own toast. */
+  async function autosaveDeal(deal: Deal, draft: DealDraft) {
+    await mutations.update.mutateAsync({ id: deal.id, ...dealFields(draft, await companyFor(draft.company, false)) });
+    await moveStage(deal, draft.stage);
+  }
+
+  async function saveDeal(draft: DealDraft) {
+    const editing = editingDeal;
     setEditingDeal(undefined);
+    if (editing) {
+      // the final save: every field, plus a new company if one was typed
+      try {
+        await mutations.update.mutateAsync({ id: editing.id, ...dealFields(draft, await companyFor(draft.company, true)) });
+        await moveStage(editing, draft.stage);
+        toast.success("Deal saved");
+      } catch { /* the mutation's own toast says what failed */ }
+      return;
+    }
+    const companyId = await companyFor(draft.company, true);
+    mutations.create.mutate(
+      { ...dealFields(draft, companyId), name: draft.name, amount: draft.value, stage_id: draft.stage || dealStageOrder[0] },
+      { onSuccess: () => toast.success("Deal created") },
+    );
   }
 
   function deleteDeals(ids: string[]) {
@@ -259,7 +336,15 @@ export function DealsWorkspace() {
   }
   async function changeStage(ids: string[], stage: DealStage) {
     const results = await Promise.allSettled(ids.map((id) => mutations.transition.mutateAsync({ id, stage_id: stage, lost_reason: dealStageMeta[stage].isLost ? "Marked lost" : undefined })));
-    if (results.every((r) => r.status === "fulfilled")) toast.success(`${ids.length} deal${ids.length === 1 ? "" : "s"} moved to ${dealStageMeta[stage].label}`);
+    const ok = results.every((r) => r.status === "fulfilled");
+    if (ok) toast.success(`${ids.length} deal${ids.length === 1 ? "" : "s"} moved to ${dealStageMeta[stage].label}`);
+    return ok;
+  }
+  async function markWon(deal: Deal) {
+    if (!wonStageId) return;
+    setDetailDeal({ ...deal, stage: wonStageId, closedAt: new Date().toISOString() });
+    // the panel goes back to how it was if the server refuses
+    if (!(await changeStage([deal.id], wonStageId))) setDetailDeal((current) => (current?.id === deal.id ? deal : current));
   }
   function moveNext(deal: Deal) { const index = dealStageOrder.indexOf(deal.stage); const next = dealStageOrder[Math.min(index + 1, dealStageOrder.length - 1)]; void changeStage([deal.id], next); setRowMenuId(null); }
 
@@ -324,7 +409,7 @@ export function DealsWorkspace() {
       />
     </section>
 
-    {editingDeal !== undefined ? <DealDialog deal={editingDeal} onClose={() => setEditingDeal(undefined)} onSave={saveDeal} onAutosave={editingDeal ? (draft) => autosaveDeal(editingDeal, draft) : undefined} /> : null}
-    {detailDeal ? <DealDetails deal={detailDeal} onClose={() => setDetailDeal(null)} onEdit={() => { setEditingDeal(detailDeal); setDetailDeal(null); }} onWon={() => { void changeStage([detailDeal.id], wonStageId); setDetailDeal((current) => current ? { ...current, stage: wonStageId } : null); }} /> : null}
+    {editingDeal !== undefined ? <DealDialog deal={editingDeal} owners={owners} myId={myId} onClose={() => setEditingDeal(undefined)} onSave={(draft) => void saveDeal(draft)} onAutosave={editingDeal ? (draft) => autosaveDeal(editingDeal, draft) : undefined} /> : null}
+    {detailDeal ? <DealDetails deal={detailDeal} canWin={Boolean(wonStageId)} onClose={() => setDetailDeal(null)} onEdit={() => { setEditingDeal(detailDeal); setDetailDeal(null); }} onWon={() => void markWon(detailDeal)} /> : null}
   </div>;
 }
