@@ -54,7 +54,8 @@ async def save(c: AsyncClient, co: Company, *flows: dict[str, Any], who: str = "
 
 async def lead(c: AsyncClient, co: Company, **kw: Any) -> str:
     body = {"first_name": "Ravi", "last_name": "Kumar", "email": "ravi@example.com", "source": "Website", "score": 80, **kw}
-    r = await c.post("/api/v1/leads", headers=co.h("admin"), json=body)
+    # several sample leads share one address on purpose ("add anyway")
+    r = await c.post("/api/v1/leads?allow_duplicate=true", headers=co.h("admin"), json=body)
     assert r.status_code == 201, r.text
     return str(r.json()["id"])
 
