@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { crmApi } from "@/shared/lib/api-client";
+import { ApiError, CRM_API_URL, crmApi } from "@/shared/lib/api-client";
+import { friendlyApiMessage } from "@/shared/lib/friendly-error";
 import { useAuthStore } from "@/store/auth-store";
 
 /** Work sessions, their saved reports, and performance (CRM API). */
@@ -97,6 +98,135 @@ export function useSessionMutations() {
       onSuccess,
     }),
     remove: useMutation({ mutationFn: (id: string) => crmApi<void>(`/api/v1/sessions/${id}`, { method: "DELETE" }), onSuccess }),
+  };
+}
+
+// ── resources: documents, links and queries ──────────────────────────────────
+export interface SessionFile {
+  id: string;
+  kind: "file" | "link";
+  name: string;
+  size: number | null;
+  url: string | null;
+  note: string | null;
+  by: string;
+  at: string;
+  can_delete: boolean;
+}
+
+export interface QueryReply {
+  id: string;
+  body: string;
+  by: string;
+  mine: boolean;
+  at: string;
+  can_delete: boolean;
+}
+
+export interface SessionQuery {
+  id: string;
+  title: string;
+  body: string | null;
+  status: "open" | "resolved";
+  by: string;
+  mine: boolean;
+  at: string;
+  resolved_by: string;
+  resolved_at: string | null;
+  can_manage: boolean;
+  replies: QueryReply[];
+}
+
+export interface Resources {
+  files: SessionFile[];
+  queries: SessionQuery[];
+  can_add: boolean;
+  max_file: number;
+  used: number;
+  quota: number;
+}
+
+const resourcesKey = (id: string) => [...KEY, id, "resources"] as const;
+
+export function useResources(id: string) {
+  return useQuery({ queryKey: resourcesKey(id), queryFn: () => crmApi<Resources>(`/api/v1/sessions/${id}/resources`) });
+}
+
+/** Raw-bytes calls (upload, download) that crmApi's JSON client doesn't cover. */
+async function bytes(path: string, init: RequestInit): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(`${CRM_API_URL}/api/v1/sessions${path}`, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${useAuthStore.getState().accessToken}`,
+        "Content-Type": "application/octet-stream",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new ApiError(0, friendlyApiMessage(0, null));
+  }
+  if (response.ok) return response;
+  const payload: unknown = await response.json().catch(() => null);
+  throw new ApiError(response.status, friendlyApiMessage(response.status, payload), payload);
+}
+
+/** The document's bytes, decrypted by the API. */
+export async function fetchSessionFile(sessionId: string, file: SessionFile): Promise<Blob> {
+  const r = await bytes(`/${sessionId}/files/${file.id}/content`, { method: "GET" });
+  return r.blob();
+}
+
+/** Save to disk. Pass `blob` when it has already been fetched (the viewer has it). */
+export async function downloadSessionFile(sessionId: string, file: SessionFile, blob?: Blob): Promise<void> {
+  const url = URL.createObjectURL(blob ?? (await fetchSessionFile(sessionId, file)));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function useResourceMutations(sessionId: string) {
+  const client = useQueryClient();
+  const onSuccess = () => client.invalidateQueries({ queryKey: resourcesKey(sessionId) });
+  const base = `/api/v1/sessions/${sessionId}`;
+  return {
+    upload: useMutation({
+      mutationFn: async ({ file, note }: { file: File; note?: string }) => {
+        const q = new URLSearchParams({ name: file.name });
+        if (note) q.set("note", note);
+        const r = await bytes(`/${sessionId}/files?${q.toString()}`, { method: "POST", body: file });
+        return (await r.json()) as SessionFile;
+      },
+      onSuccess,
+    }),
+    addLink: useMutation({
+      mutationFn: (body: { name: string; url: string; note?: string | null }) => crmApi<SessionFile>(`${base}/links`, { method: "POST", body }),
+      onSuccess,
+    }),
+    removeFile: useMutation({ mutationFn: (id: string) => crmApi<void>(`${base}/files/${id}`, { method: "DELETE" }), onSuccess }),
+    ask: useMutation({
+      mutationFn: (body: { title: string; body?: string | null }) => crmApi<{ id: string }>(`${base}/queries`, { method: "POST", body }),
+      onSuccess,
+    }),
+    setStatus: useMutation({
+      mutationFn: ({ id, status }: { id: string; status: "open" | "resolved" }) => crmApi<{ id: string }>(`${base}/queries/${id}`, { method: "PATCH", body: { status } }),
+      onSuccess,
+    }),
+    removeQuery: useMutation({ mutationFn: (id: string) => crmApi<void>(`${base}/queries/${id}`, { method: "DELETE" }), onSuccess }),
+    reply: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) => crmApi<{ id: string }>(`${base}/queries/${id}/replies`, { method: "POST", body: { body } }),
+      onSuccess,
+    }),
+    removeReply: useMutation({
+      mutationFn: ({ queryId, id }: { queryId: string; id: string }) => crmApi<void>(`${base}/queries/${queryId}/replies/${id}`, { method: "DELETE" }),
+      onSuccess,
+    }),
   };
 }
 
