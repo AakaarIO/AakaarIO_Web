@@ -71,7 +71,7 @@ export default function DashboardPage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-semibold leading-tight tracking-tight text-foreground">
-            {greeting()}, {firstName} <span aria-hidden="true">👋</span>
+            {greeting()}, {firstName}
           </h1>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Here&apos;s what&apos;s happening with your business today.
