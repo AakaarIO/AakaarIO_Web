@@ -16,6 +16,7 @@ import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
 import { useMonth, useSession, useSessionMutations, useSessions, type Progress, type Report, type SessionTask, type WorkSession } from "../api";
 import { FieldError } from "@/shared/components/ui/field-error";
+import { SessionResources } from "./session-resources";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
 
@@ -245,6 +246,8 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
           </section>
         ) : null}
       </div>
+
+      <SessionResources sessionId={s.id} />
 
       <section className="space-y-2">
         <h2 className="text-sm font-semibold text-foreground">Reports</h2>
