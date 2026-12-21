@@ -80,6 +80,12 @@ async def _invited_ids(db: AsyncSession, ws: uuid.UUID, e: CalendarEvent) -> set
     return out
 
 
+async def _may_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> bool:
+    """Invitees and the organiser may join; so may any Owner or Admin, invited
+    or not — they can drop into any meeting in the workspace without asking."""
+    return p.level >= levels.ADMIN or p.user_id in await _invited_ids(db, p.workspace_id, e)
+
+
 def _log(row: MeetingAttendance, kind: str, at: datetime) -> MeetingAttendanceLog:
     return MeetingAttendanceLog(
         workspace_id=row.workspace_id,
@@ -117,13 +123,13 @@ def _settle(db: AsyncSession, rows: list[MeetingAttendance], now: datetime) -> N
 
 
 async def record_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> MeetingAttendance:
-    """Count `p` as joining `e` now. Raises if they aren't invited or it isn't time."""
+    """Count `p` as joining `e` now. Raises if they may not join or it isn't time."""
     now = _now()
     if now < e.start_at - EARLY:
         raise HTTPException(status.HTTP_409_CONFLICT, "This meeting hasn't started yet")
     if now >= e.end_at + OVERRUN:
         raise HTTPException(status.HTTP_409_CONFLICT, "This meeting has already ended")
-    if p.user_id not in await _invited_ids(db, p.workspace_id, e):
+    if not await _may_join(db, p, e):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You aren't invited to this meeting")
     row = (
         await db.execute(
@@ -162,14 +168,14 @@ async def record_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> Meeti
 
 
 async def count_join(db: AsyncSession, p: Principal, e: CalendarEvent) -> bool:
-    """Record a join if it's meeting time and they're invited; never refuse.
+    """Record a join if it's meeting time and they may join; never refuse.
 
     For Join buttons that also do other things (Sync-up's Start opens the link
     even early, for the organiser to set up)."""
     now = _now()
     if not (e.start_at - EARLY <= now < e.end_at + OVERRUN):
         return False
-    if p.user_id not in await _invited_ids(db, p.workspace_id, e):
+    if not await _may_join(db, p, e):
         return False
     await record_join(db, p, e)
     return True

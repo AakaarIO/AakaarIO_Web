@@ -371,3 +371,38 @@ async def test_the_email_join_link_replaces_the_raw_link(
     assert email.calendar is not None
     flat = email.calendar[1].replace("\r\n ", "")
     assert link in flat and e.meet_url not in flat
+
+
+async def test_owners_and_admins_join_any_meeting_without_an_invite(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    # A Manager's meeting with only Emp invited: the Owner and Admin aren't on it.
+    start = datetime.now(UTC).replace(microsecond=0) - timedelta(minutes=5)
+    r = await crm_client.post(
+        "/api/v1/calendar/events",
+        headers=co.h("manager"),
+        json={
+            "title": "Pipeline review",
+            "start_at": start.isoformat(),
+            "end_at": (start + timedelta(minutes=60)).isoformat(),
+            "invitees": [await _email(session, co, "emp")],
+            "google_meet": False,
+            "location": "https://meet.example.com/xyz",
+        },
+    )
+    assert r.status_code == 201, r.text
+    eid = str(r.json()["id"])
+
+    for who in ("owner", "admin"):
+        r = await crm_client.post(f"{M}/{eid}/join", headers=co.h(who))
+        assert r.status_code == 200, (who, r.text)
+        assert r.json()["in_meeting"] is True
+    # below Admin, an invite is still needed
+    assert (await crm_client.post(f"{M}/{eid}/join", headers=co.h("manager2"))).status_code == 403
+
+    live = await _detail(crm_client, co, eid, who="manager")
+    assert _status(live)["Owner"] == "joined"
+    assert _status(live)["Admin"] == "joined"
+    assert live["counts"]["active"] == 2
