@@ -26,6 +26,12 @@ from apps.crm_api.models.people_ops import (
 )
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.record_note import RecordNote
+from apps.crm_api.models.session_resource import (
+    SessionFile,
+    SessionFileBlob,
+    SessionQuery,
+    SessionQueryReply,
+)
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
 from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team, TeamMember
 from apps.crm_api.models.vault import VaultBlob, VaultFile, VaultFolder, VaultGrant
@@ -62,6 +68,10 @@ __all__ = [
     "NovaUsage",
     "PipelineStage",
     "RecordNote",
+    "SessionFile",
+    "SessionFileBlob",
+    "SessionQuery",
+    "SessionQueryReply",
     "SessionReport",
     "SyncRoom",
     "SyncRoomMember",
