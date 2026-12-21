@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Eye,
   File as FileIcon,
   FileArchive,
   FileImage,
@@ -17,6 +18,7 @@ import {
   MessageSquare,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Search,
   Trash2,
   Upload,
@@ -24,6 +26,7 @@ import {
 import { toast } from "sonner";
 
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
+import { ApiError } from "@/shared/lib/api-client";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -46,7 +49,8 @@ function size(bytes: number | null): string {
   if (bytes == null) return "";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const mb = bytes / 1024 / 1024;
+  return `${mb.toFixed(mb < 10 ? 1 : 0)} MB`;
 }
 
 function ago(iso: string | null): string {
@@ -170,7 +174,17 @@ function Documents({ sessionId, files, canAdd, maxFile, used, quota, search }: {
           <input ref={picker} type="file" multiple hidden onChange={(e) => { if (e.target.files) void send(e.target.files); e.target.value = ""; }} />
           <button type="button" onClick={() => picker.current?.click()} className={primary}><Upload className="h-3.5 w-3.5" />Upload files</button>
           <button type="button" onClick={() => setLinkOpen((v) => !v)} aria-expanded={linkOpen} className={ghost}><Link2 className="h-3.5 w-3.5" />Add link</button>
-          <span className="ml-auto text-[11px] text-muted-foreground">Up to {Math.round(maxFile / 1024 / 1024)} MB each · encrypted at rest</span>
+          <div className="ml-auto flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5" title="Files are encrypted at rest">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />Encrypted · up to {Math.round(maxFile / 1024 / 1024)} MB a file
+            </span>
+            {files.some((f) => f.kind === "file") ? (
+              <span className="inline-flex items-center gap-2 tabular-nums" title="Storage used across all sessions in this workspace">
+                <span className="h-1.5 w-16 overflow-hidden rounded-full bg-foreground/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(3, share)}%` }} /></span>
+                {size(used)} of {size(quota)}
+              </span>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -212,25 +226,31 @@ function Documents({ sessionId, files, canAdd, maxFile, used, quota, search }: {
       {files.length && !shown.length ? <p className="mt-4 text-center text-xs text-muted-foreground">Nothing matches “{search}”.</p> : null}
 
       {shown.length ? (
-        <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
+        <ul className="mt-4 grid gap-2.5 sm:grid-cols-2 2xl:grid-cols-3">
           {shown.map((f) => {
             const k = kindOf(f);
+            const isLink = f.kind === "link";
+            const action = "grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground focus-visible:opacity-100";
             return (
-              <li key={f.id} className="group flex items-center gap-3 px-3 py-2.5 transition hover:bg-foreground/[0.03]">
-                <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", k.tone)}><k.icon className="h-4 w-4" /></span>
-                <button type="button" onClick={() => open(f)} title={f.kind === "link" ? "Open link" : "Open in ORION"} className="min-w-0 flex-1 text-left">
-                  <span className="block truncate text-sm font-medium text-foreground group-hover:text-primary">{f.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {[k.label, size(f.size), f.by, ago(f.at)].filter(Boolean).join(" · ")}
-                    {f.note ? <span className="text-muted-foreground/80"> — {f.note}</span> : null}
+              <li key={f.id} className="group relative flex items-center gap-3 rounded-xl border border-border bg-foreground/[0.015] p-3 transition hover:-translate-y-px hover:border-primary/30 hover:bg-foreground/[0.035] hover:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.6)]">
+                <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-xl ring-1 ring-inset ring-white/[0.06]", k.tone)}><k.icon className="h-5 w-5" /></span>
+                <button type="button" onClick={() => open(f)} title={isLink ? "Open link" : "Open in ORION"} className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-xl after:content-['']">
+                  <span className="block truncate text-sm font-medium text-foreground transition group-hover:text-primary">{f.name}</span>
+                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="shrink-0 rounded bg-foreground/[0.06] px-1.5 py-px text-[10px] font-semibold tracking-wide text-foreground/70">{k.label}</span>
+                    <span className="truncate">{[size(f.size), f.by, ago(f.at)].filter(Boolean).join(" · ")}</span>
                   </span>
+                  {f.note ? <span className="mt-1 block truncate text-xs text-muted-foreground/80">{f.note}</span> : null}
                 </button>
-                <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" onClick={() => (f.kind === "link" ? open(f) : download(f))} aria-label={f.kind === "link" ? `Open ${f.name}` : `Download ${f.name}`} title={f.kind === "link" ? "Open link" : "Download"} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground">
-                    {f.kind === "link" ? <ExternalLink className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+                <div className="relative z-10 flex shrink-0 items-center gap-0.5">
+                  <button type="button" onClick={() => open(f)} aria-label={`Open ${f.name}`} title={isLink ? "Open link" : "Open"} className={action}>
+                    {isLink ? <ExternalLink className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                  {!isLink ? (
+                    <button type="button" onClick={() => download(f)} aria-label={`Download ${f.name}`} title="Download" className={action}><Download className="h-4 w-4" /></button>
+                  ) : null}
                   {f.can_delete ? (
-                    <button type="button" onClick={() => remove(f)} aria-label={`Remove ${f.name}`} title="Remove" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100">
+                    <button type="button" onClick={() => remove(f)} aria-label={`Remove ${f.name}`} title="Remove" className={cn(action, "opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100")}>
                       <Trash2 className="h-4 w-4" />
                     </button>
                   ) : null}
@@ -239,13 +259,6 @@ function Documents({ sessionId, files, canAdd, maxFile, used, quota, search }: {
             );
           })}
         </ul>
-      ) : null}
-
-      {files.some((f) => f.kind === "file") ? (
-        <div className="mt-3 flex items-center gap-3 text-[11px] text-muted-foreground">
-          <div className="h-1 w-28 overflow-hidden rounded-full bg-foreground/10"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(2, share)}%` }} /></div>
-          <span className="tabular-nums">{size(used)} of {size(quota)} used across all sessions</span>
-        </div>
       ) : null}
 
       {dragging ? (
@@ -427,15 +440,19 @@ export function SessionResources({ sessionId }: { sessionId: string }) {
   const [search, setSearch] = useState("");
   const needle = search.trim().toLowerCase();
   const openCount = useMemo(() => data?.queries.filter((q) => q.status === "open").length ?? 0, [data]);
+  const forbidden = error instanceof ApiError && error.status === 403;
 
   return (
-    <section className="orion-panel p-4" aria-labelledby="resources-title">
+    <section className="orion-panel p-5" aria-labelledby="resources-title">
       <header className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0">
-          <h2 id="resources-title" className="text-sm font-semibold text-foreground">Resources</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Documents, links and questions for this session, in one place.</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/20"><FolderOpen className="h-[18px] w-[18px]" /></span>
+          <div className="min-w-0">
+            <h2 id="resources-title" className="text-sm font-semibold text-foreground">Resources</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Documents, links and questions for this session, in one place.</p>
+          </div>
         </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className={cn("ml-auto flex flex-wrap items-center gap-2", forbidden && "hidden")}>
           <label className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tab === "documents" ? "Search documents" : "Search queries"} aria-label="Search resources" className="orion-glass-control h-8 w-44 rounded-lg pl-8 pr-3 text-xs text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-primary" />
@@ -458,6 +475,14 @@ export function SessionResources({ sessionId }: { sessionId: string }) {
       <div className="mt-4">
         {isLoading ? (
           <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-xl bg-foreground/[0.04]" />)}</div>
+        ) : forbidden ? (
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-foreground/[0.02] px-4 py-5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-foreground/[0.05] text-muted-foreground"><Lock className="h-[18px] w-[18px]" /></span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">Only this session&apos;s team can see its documents</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Documents, links and queries are shared with the team&apos;s members, Owners and Admins. Ask the session&apos;s team lead if you need something from it.</p>
+            </div>
+          </div>
         ) : isError || !data ? (
           <p role="alert" className="text-center text-sm text-muted-foreground">{friendlyError(error)} <button type="button" onClick={() => refetch()} className="text-primary">Try again</button></p>
         ) : tab === "documents" ? (
