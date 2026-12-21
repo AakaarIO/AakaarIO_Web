@@ -578,12 +578,12 @@ body {
    ties back to the mark without repainting the whole rail green. */
 .orion-nav-active {
   color: #f2f7ff;
-  background: rgba(var(--c-main-rgb, 255, 107, 0), 0.14);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 238, 225, 0.08),
-    inset 0 0 0 1px rgba(190, 104, 42, 0.14),
-    inset 2px 0 0 rgba(var(--c-main-rgb, 255, 107, 0), 0.82),
-    0 6px 18px rgba(46, 48, 48, 0.16);
+  /* A quiet fill and hairline only: no accent stripe, no outer glow. */
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.orion-nav-active svg {
+  color: var(--c-main, #ff6b00);
 }
 
 /* Dashboard cockpit — compact transparent glass over the navy field. The
@@ -723,8 +723,7 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
   color: #12336b;
   background: rgba(56, 118, 226, 0.1);
   box-shadow:
-    inset 0 0 0 1px rgba(56, 118, 226, 0.20),
-    inset 2px 0 0 color-mix(in srgb, color-mix(in srgb, var(--c-main, #ff6b00) 63%, #000) 75%, transparent);
+    inset 0 0 0 1px rgba(56, 118, 226, 0.20);
 }
 
 /* Calendar's current-time marker: a crisp 2px rule with a glow so it reads over

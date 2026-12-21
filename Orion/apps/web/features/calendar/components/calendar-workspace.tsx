@@ -185,6 +185,12 @@ function timeRange(startHour: number, duration: number) {
     : `${part(startHour)} ${meridiem(startHour)} – ${part(end)} ${meridiem(end)}`;
 }
 
+/** Start time alone, "9:30 AM", for cards too narrow for the range. */
+function startLabel(startHour: number) {
+  const [h, m] = clock(startHour);
+  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
+}
+
 /** Compact form for month cells, where a full "9:00 AM" will not fit. */
 function compactTime(hour: number) {
   const [h, m] = clock(hour);
@@ -647,8 +653,22 @@ function TimeGrid({
           className="sticky top-0 z-30 grid grid-cols-[68px_repeat(var(--days),1fr)] border-b bg-popover/95 orion-grid-line backdrop-blur-sm"
           style={{ "--days": days.length } as CSSProperties}
         >
-          <div className="grid place-items-center px-2 py-3 text-xs font-medium text-muted-foreground">
-            {offsetLabel(timeZone, now ?? undefined)}
+          {/* "GMT" over the offset: one line overflowed the 68px gutter. */}
+          <div className="flex flex-col items-end justify-end pb-3 pr-3 text-right font-medium leading-tight text-muted-foreground">
+            {(() => {
+              const zone = offsetLabel(timeZone, now ?? undefined);
+              const match = zone.match(/^([A-Z]+)(.*)$/);
+              return match && match[2] ? (
+                <>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+                    {match[1]}
+                  </span>
+                  <span className="text-[11px] tabular-nums">{match[2]}</span>
+                </>
+              ) : (
+                <span className="text-[11px]">{zone}</span>
+              );
+            })()}
           </div>
           {days.map((day, index) => {
             const isToday = day.key === todayKey;
@@ -701,10 +721,10 @@ function TimeGrid({
             className="relative border-r orion-grid-line"
             style={{ height: gridHeight }}
           >
-            {HOURS.map((hour) => (
+            {HOURS.slice(1).map((hour) => (
               <span
                 key={hour}
-                className="absolute right-3 text-xs font-medium text-muted-foreground"
+                className="absolute right-3 text-[11px] font-medium tabular-nums text-muted-foreground/80"
                 style={{ top: (hour - HOURS[0]) * PX_PER_HOUR - 7 }}
               >
                 {hourLabel(hour)}
@@ -712,17 +732,29 @@ function TimeGrid({
             ))}
           </div>
 
-          {days.map((_, visibleIndex) => {
+          {days.map((day, visibleIndex) => {
             const actualDay = days.length === 1 ? selectedDay : visibleIndex;
+            const isTodayColumn = day.key === todayKey;
+            const isWeekend = /^(Sat|Sun)/.test(day.label);
             const dayEvents = events.filter(
               (event) => event.dayIndex === actualDay,
             );
             return (
               <div
                 key={visibleIndex}
-                className="relative border-r orion-grid-line last:border-r-0"
+                className={cn(
+                  "relative border-r orion-grid-line last:border-r-0",
+                  isTodayColumn
+                    ? "bg-primary/[0.022]"
+                    : isWeekend
+                      ? "bg-white/[0.015]"
+                      : "",
+                )}
                 style={{
                   height: gridHeight,
+                  // Hour rules, and fainter half-hour ones, drawn as a
+                  // background so events and labels have a line to sit on.
+                  backgroundImage: `repeating-linear-gradient(to bottom, rgba(255,255,255,0.07) 0 1px, transparent 1px ${PX_PER_HOUR / 2}px, rgba(255,255,255,0.03) ${PX_PER_HOUR / 2}px ${PX_PER_HOUR / 2 + 1}px, transparent ${PX_PER_HOUR / 2 + 1}px ${PX_PER_HOUR}px)`,
                 }}
                 onDoubleClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -757,58 +789,83 @@ function TimeGrid({
                   );
                   const faces = Math.min(2, event.attendees);
                   const overflow = event.attendees - faces;
+                  // "Internal" is the placeholder for no account: a grey letter
+                  // tile for it is noise, so only real accounts get a logo.
+                  const hasAccount =
+                    !!event.account && event.account !== "Internal";
                   return (
                     <button
                       key={`${event.id}-${event.dayIndex}`}
                       type="button"
                       onClick={() => onEvent(event)}
-                      className="absolute left-1 right-1 z-10 overflow-hidden rounded-lg border border-white/[0.07] pl-2.5 pr-2 py-1.5 text-left text-foreground transition hover:z-20 hover:border-white/20"
+                      title={`${event.title}\n${timeRange(event.startHour, event.duration)}${hasAccount ? `\n${event.account}` : ""}`}
+                      // A container, so the card lays itself out by its own width:
+                      // a seven-day week leaves each card far narrower than a day view.
+                      className="@container group absolute left-1 right-1 z-10 flex flex-col overflow-hidden rounded-[10px] border px-2.5 py-1.5 text-left text-foreground backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-[0_12px_28px_-12px_var(--card-glow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--card-glow)]"
                       style={{
                         top,
                         height,
-                        // Opaque base. Without it the now-line shows through the
-                        // card and reads as a strike-through on the title.
+                        // Opaque base under the tint. Without it the now-line
+                        // and hour rules show through the card.
                         backgroundColor: CARD_BASE,
-                        boxShadow: `inset 0 0 0 999px ${meta.color}12`,
+                        backgroundImage: `linear-gradient(160deg, ${meta.color}30 0%, ${meta.color}14 45%, ${meta.color}08 100%)`,
+                        borderColor: `${meta.color}38`,
+                        // Top highlight and a soft drop: reads as a raised glass tile.
+                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.07), 0 4px 14px -6px rgba(0,0,0,0.6)`,
+                        ["--card-glow" as string]: `${meta.color}aa`,
                       }}
                     >
                       {/* Two lines rather than an ellipsis: a truncated title is
                           the one thing on this card you cannot guess. */}
-                      <span className="line-clamp-2 text-sm font-semibold leading-[15px]">
+                      <span className="line-clamp-2 break-words text-[13px] font-semibold leading-[16px] tracking-[-0.01em] text-white/95 @[160px]:text-sm">
                         {event.title}
                       </span>
                       <span
-                        className="block truncate text-xs font-medium leading-[15px]"
+                        className="mt-0.5 block truncate text-[11px] font-medium leading-[14px] tabular-nums tracking-wide"
                         style={{ color: meta.color }}
                       >
-                        {timeRange(event.startHour, event.duration)}
+                        {/* Narrow cards show only the start; the range is in the
+                            tooltip and the detail panel. */}
+                        <span className="@[150px]:hidden">
+                          {startLabel(event.startHour)}
+                        </span>
+                        <span className="hidden @[150px]:inline">
+                          {timeRange(event.startHour, event.duration)}
+                        </span>
                       </span>
-                      {/* Account and attendees share a row, which is what buys
-                          the title its second line inside the same height. */}
-                      <span className="mt-0.5 flex items-center gap-1">
-                        <CompanyBrand
-                          company={event.account}
-                          className="min-w-0 flex-1 gap-1.5 text-xs leading-[16px] text-muted-foreground"
-                          iconClassName="h-4 w-4 rounded-[3px]"
-                        />
+                      {/* Pinned to the bottom so every card ends on the same
+                          line, whatever the title's length. */}
+                      <span className="mt-auto flex items-center gap-1.5 pt-1">
+                        {hasAccount ? (
+                          <CompanyBrand
+                            company={event.account}
+                            className="min-w-0 flex-1 gap-1.5 text-[11px] leading-[16px] text-white/55 [&>span:last-child]:hidden @[150px]:[&>span:last-child]:inline"
+                            iconClassName="h-4 w-4 rounded-[4px] ring-1 ring-white/10"
+                          />
+                        ) : (
+                          <span className="flex-1" />
+                        )}
                         <span className="flex shrink-0 items-center">
                           {Array.from({ length: faces }, (_, face) => (
                             <span
                               key={face}
-                              className="grid h-[15px] w-[15px] place-items-center rounded-full ring-2"
+                              className="grid h-[18px] w-[18px] place-items-center rounded-full ring-2"
                               style={{
-                                background: `${meta.color}88`,
+                                background: `linear-gradient(135deg, ${meta.color}55, ${meta.color}22)`,
                                 marginLeft: face === 0 ? 0 : -6,
                                 // Ring in the card's own base so the circles
                                 // read as a stack rather than one blurred blob.
                                 ["--tw-ring-color" as string]: CARD_BASE,
                               }}
                             >
-                              <User className="h-2.5 w-2.5 text-black/70" />
+                              <User
+                                className="h-2.5 w-2.5"
+                                style={{ color: meta.color }}
+                              />
                             </span>
                           ))}
                           {overflow > 0 ? (
-                            <span className="ml-0.5 text-xs font-medium text-muted-foreground">
+                            <span className="ml-1 text-[11px] font-medium tabular-nums text-white/55">
                               +{overflow}
                             </span>
                           ) : null}
@@ -830,6 +887,10 @@ function TimeGrid({
               style={{ top: currentTimeTop }}
             >
               <span className="absolute -left-1 -top-[5px] h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,.8)]" />
+              {/* The current time, in the gutter over the hour labels. */}
+              <span className="absolute -left-[64px] -top-[10px] rounded-full bg-red-500 px-1.5 py-[2px] text-[10px] font-semibold leading-[14px] tabular-nums text-white shadow-[0_0_12px_rgba(239,68,68,.55)]">
+                {currentTimeLabel}
+              </span>
             </div>
           ) : null}
         </div>
@@ -1194,7 +1255,10 @@ export function CalendarWorkspace() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    // The shell leaves 5.5rem under every page for the floating assistant
+    // button. The calendar is a fixed-height app view, so it takes back all
+    // but 1rem of that; only the side panel needs to clear the button.
+    <div className="-mb-[4.5rem] flex h-[calc(100%+4.5rem)] flex-col gap-3">
       <header className="flex shrink-0 items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-foreground">Calendar</h1>
@@ -1528,7 +1592,9 @@ export function CalendarWorkspace() {
             ))}
           </div>
         </main>
-        <aside className="min-h-0 space-y-3 overflow-y-auto">
+        {/* Scrolls on short screens; the bottom padding lets the last card
+            scroll clear of the floating assistant button. */}
+        <aside className="min-h-0 space-y-3 overflow-y-auto pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <MiniMonth
             anchor={addDays(weekStart, Math.max(0, selectedDay))}
             selected={addDays(weekStart, Math.max(0, selectedDay))}
@@ -1590,11 +1656,13 @@ export function CalendarWorkspace() {
                           <span className="block truncate text-sm text-foreground">
                             {event.title}
                           </span>
-                          <CompanyBrand
-                            company={event.account}
-                            className="gap-1.5 text-xs text-muted-foreground"
-                            iconClassName="h-4 w-4 rounded-[3px]"
-                          />
+                          {event.account && event.account !== "Internal" ? (
+                            <CompanyBrand
+                              company={event.account}
+                              className="gap-1.5 text-xs text-muted-foreground"
+                              iconClassName="h-4 w-4 rounded-[3px]"
+                            />
+                          ) : null}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {durationLabel(event.duration)}
@@ -1613,48 +1681,75 @@ export function CalendarWorkspace() {
               </h3>
               <span className="text-xs text-muted-foreground">This week</span>
             </div>
-            <div className="mt-3 flex items-center gap-4">
-              <div
-                className="grid h-24 w-24 place-items-center rounded-full p-2 bg-primary/10"
-              >
-                <div className="grid h-full w-full place-items-center rounded-full bg-[#0a1120] text-center">
-                  <span>
-                    <strong className="block text-xl font-semibold text-foreground">
-                      {events.length}
-                    </strong>
-                    <span className="text-xs text-muted-foreground">
-                      Events
-                    </span>
-                  </span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                {events.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No events this week.</p>
-                ) : null}
-                {kinds
-                  .map((kind) => [kind, events.filter((e) => e.kind === kind).length] as const)
-                  .filter(([, n]) => n > 0)
-                  .map(([kind, n]) => [
-                    eventKindMeta[kind].label,
-                    `${n} · ${Math.round((100 * n) / events.length)}%`,
-                    eventKindMeta[kind].color,
-                  ])
-                  .map(([label, value, color]) => (
+            {(() => {
+              const counts = kinds
+                .map((kind) => ({
+                  kind,
+                  n: events.filter((e) => e.kind === kind).length,
+                }))
+                .filter((row) => row.n > 0);
+              // One ring, one arc per event kind, sized by its share.
+              const stops = counts
+                .map(({ kind, n }, index) => {
+                  const before = counts
+                    .slice(0, index)
+                    .reduce((sum, row) => sum + row.n, 0);
+                  const from = (360 * before) / events.length;
+                  const to = (360 * (before + n)) / events.length;
+                  return `${eventKindMeta[kind].color} ${from}deg ${to}deg`;
+                })
+                .join(", ");
+              return (
+                <div className="mt-3 flex items-center gap-4">
                   <div
-                    key={label}
-                    className="flex items-center gap-2 text-xs"
+                    className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full p-[5px]"
+                    style={{
+                      background: stops
+                        ? `conic-gradient(${stops})`
+                        : "rgba(255,255,255,0.06)",
+                    }}
                   >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: color }}
-                    />
-                    <span className="w-16 text-muted-foreground">{label}</span>
-                    <span className="text-foreground">{value}</span>
+                    <div className="grid h-full w-full place-items-center rounded-full bg-[#0a1120] text-center">
+                      <span>
+                        <strong className="block text-lg font-semibold leading-none tabular-nums text-foreground">
+                          {events.length}
+                        </strong>
+                        <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-muted-foreground">
+                          {events.length === 1 ? "Event" : "Events"}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    {counts.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No events this week.
+                      </p>
+                    ) : null}
+                    {counts.map(({ kind, n }) => (
+                      <div
+                        key={kind}
+                        className="flex items-center gap-2 text-xs"
+                      >
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: eventKindMeta[kind].color }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                          {eventKindMeta[kind].label}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
+                          {n}
+                          <span className="ml-1.5 text-muted-foreground">
+                            {Math.round((100 * n) / events.length)}%
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </section>
           <section className="orion-panel p-3">
             <div className="flex items-center justify-between">
