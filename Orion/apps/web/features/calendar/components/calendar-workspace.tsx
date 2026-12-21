@@ -16,7 +16,7 @@ import {
   Filter,
   Plus,
   Trash2,
-  User,
+  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -787,8 +787,10 @@ function TimeGrid({
                     gridHeight - top - 2,
                     Math.max(66, event.duration * PX_PER_HOUR - 4),
                   );
-                  const faces = Math.min(2, event.attendees);
-                  const overflow = event.attendees - faces;
+                  // Short cards (an hour is ~68px) get one title line with the
+                  // time and people on a single row; taller ones add a second
+                  // title line and the account. Rows never overlap.
+                  const roomy = height >= 92;
                   // "Internal" is the placeholder for no account: a grey letter
                   // tile for it is noise, so only real accounts get a logo.
                   const hasAccount =
@@ -815,62 +817,60 @@ function TimeGrid({
                         ["--card-glow" as string]: `${meta.color}aa`,
                       }}
                     >
-                      {/* Two lines rather than an ellipsis: a truncated title is
-                          the one thing on this card you cannot guess. */}
-                      <span className="line-clamp-2 break-words text-[13px] font-semibold leading-[16px] tracking-[-0.01em] text-white/95 @[160px]:text-sm">
+                      <span
+                        className={cn(
+                          "break-words text-[13px] font-semibold leading-[16px] tracking-[-0.01em] text-white/95 @[160px]:text-sm",
+                          roomy ? "line-clamp-2" : "line-clamp-1",
+                        )}
+                      >
                         {event.title}
                       </span>
-                      <span
-                        className="mt-0.5 block truncate text-[11px] font-medium leading-[14px] tabular-nums tracking-wide"
-                        style={{ color: meta.color }}
-                      >
-                        {/* Narrow cards show only the start; the range is in the
-                            tooltip and the detail panel. */}
-                        <span className="@[150px]:hidden">
-                          {startLabel(event.startHour)}
-                        </span>
-                        <span className="hidden @[150px]:inline">
-                          {timeRange(event.startHour, event.duration)}
-                        </span>
-                      </span>
-                      {/* Pinned to the bottom so every card ends on the same
-                          line, whatever the title's length. */}
-                      <span className="mt-auto flex items-center gap-1.5 pt-1">
-                        {hasAccount ? (
+                      <span className="mt-1 flex min-w-0 items-center gap-1.5">
+                        {hasAccount && !roomy ? (
                           <CompanyBrand
                             company={event.account}
-                            className="min-w-0 flex-1 gap-1.5 text-[11px] leading-[16px] text-white/55 [&>span:last-child]:hidden @[150px]:[&>span:last-child]:inline"
-                            iconClassName="h-4 w-4 rounded-[4px] ring-1 ring-white/10"
+                            showName={false}
+                            // The time outranks the logo: it only joins the row
+                            // once the card is wide enough for both.
+                            className="hidden shrink-0 @[150px]:inline-flex"
+                            iconClassName="h-3.5 w-3.5 rounded-[3px] ring-1 ring-white/10"
                           />
-                        ) : (
-                          <span className="flex-1" />
-                        )}
-                        <span className="flex shrink-0 items-center">
-                          {Array.from({ length: faces }, (_, face) => (
-                            <span
-                              key={face}
-                              className="grid h-[18px] w-[18px] place-items-center rounded-full ring-2"
-                              style={{
-                                background: `linear-gradient(135deg, ${meta.color}55, ${meta.color}22)`,
-                                marginLeft: face === 0 ? 0 : -6,
-                                // Ring in the card's own base so the circles
-                                // read as a stack rather than one blurred blob.
-                                ["--tw-ring-color" as string]: CARD_BASE,
-                              }}
-                            >
-                              <User
-                                className="h-2.5 w-2.5"
-                                style={{ color: meta.color }}
-                              />
-                            </span>
-                          ))}
-                          {overflow > 0 ? (
-                            <span className="ml-1 text-[11px] font-medium tabular-nums text-white/55">
-                              +{overflow}
-                            </span>
-                          ) : null}
+                        ) : null}
+                        {/* Narrow cards show only the start; the range is in the
+                            tooltip and the detail panel. */}
+                        <span
+                          className="shrink-0 whitespace-nowrap text-[11px] font-semibold leading-[16px] tabular-nums tracking-wide"
+                          style={{ color: meta.color }}
+                        >
+                          <span className="@[200px]:hidden">
+                            {startLabel(event.startHour)}
+                          </span>
+                          <span className="hidden @[200px]:inline">
+                            {timeRange(event.startHour, event.duration)}
+                          </span>
                         </span>
+                        <span className="min-w-0 flex-1" />
+                        {event.attendees > 0 ? (
+                          <span
+                            className="hidden h-[18px] shrink-0 @[104px]:inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums leading-none text-white/80"
+                            style={{ backgroundColor: `${meta.color}1f` }}
+                            aria-label={`${event.attendees} ${event.attendees === 1 ? "attendee" : "attendees"}`}
+                          >
+                            <Users
+                              className="h-3 w-3"
+                              style={{ color: meta.color }}
+                            />
+                            {event.attendees}
+                          </span>
+                        ) : null}
                       </span>
+                      {roomy && hasAccount ? (
+                        <CompanyBrand
+                          company={event.account}
+                          className="mt-auto min-w-0 gap-1.5 pt-1 text-[11px] leading-[16px] text-white/55"
+                          iconClassName="h-4 w-4 rounded-[4px] ring-1 ring-white/10"
+                        />
+                      ) : null}
                     </button>
                   );
                 })}
