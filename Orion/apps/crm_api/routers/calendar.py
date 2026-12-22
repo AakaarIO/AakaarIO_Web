@@ -29,6 +29,7 @@ from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.people_ops import Notification
 from apps.crm_api.models.team import SyncRoom
 from apps.crm_api.services import meetings, notices
+from apps.crm_api.services.series import MAX_DATES, Occurrence, check_repeats, check_span
 from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import visible_rooms
 from shared.auth_rbac import levels
@@ -47,30 +48,9 @@ Read = Annotated[Principal, Depends(require_permission("tasks", "read"))]
 Write = Annotated[Principal, Depends(require_permission("tasks", "write"))]
 Connect = Annotated[Principal, Depends(require_permission("integrations", "write"))]
 KINDS = {"meeting", "call", "task", "review", "other"}
-#: Most dates one repeating meeting can have (each is its own event).
-MAX_DATES = 60
-#: How far ahead of its first date a series can run.
-SERIES_SPAN = timedelta(days=366)
-
-
-def _check_span(start_at: datetime, end_at: datetime, all_day: bool) -> None:
-    if start_at.tzinfo is None or end_at.tzinfo is None:
-        raise ValueError("start_at and end_at need a timezone")
-    if end_at <= start_at:
-        raise ValueError("end_at must be after start_at")
-    # An all-day event spans midnight to midnight: 25 hours on a clock-change day.
-    if end_at - start_at > (timedelta(hours=25) if all_day else timedelta(days=1)):
-        raise ValueError("an event can last at most a day")
 
 
 # ── schemas ───────────────────────────────────────────────────────────────
-class Occurrence(BaseModel):
-    """One more date of a repeating meeting."""
-
-    start_at: datetime
-    end_at: datetime
-
-
 class EventIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     kind: str = "meeting"
@@ -89,18 +69,8 @@ class EventIn(BaseModel):
     def _check(self) -> EventIn:
         if self.kind not in KINDS:
             raise ValueError(f"kind must be one of {sorted(KINDS)}")
-        _check_span(self.start_at, self.end_at, self.all_day)
-        seen = {self.start_at}
-        for r in self.repeats:
-            _check_span(r.start_at, r.end_at, self.all_day)
-            if r.start_at <= self.start_at:
-                raise ValueError("repeats must come after the first date")
-            if r.start_at - self.start_at > SERIES_SPAN:
-                raise ValueError("a repeating meeting can run for at most a year")
-            if r.start_at in seen:
-                raise ValueError("each date can be used once")
-            seen.add(r.start_at)
-        self.repeats.sort(key=lambda r: r.start_at)
+        check_span(self.start_at, self.end_at, self.all_day)
+        check_repeats(self.start_at, self.repeats, self.all_day)
         return self
 
 

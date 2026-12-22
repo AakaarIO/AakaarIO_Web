@@ -3,6 +3,7 @@
 import { InviteStatus } from "./invite-status";
 import { RepeatPicker } from "./repeat-picker";
 import { defaultRule, repeatDates, repeatProblem } from "../repeat";
+import { scheduleInRoom, useRooms } from "@/features/team/api";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
@@ -281,11 +282,14 @@ function EventDialog({
     notes: event?.notes ?? "",
     googleMeet: event ? Boolean(event.meetUrl) || event.kind === "meeting" || event.kind === "call" : true,
     allDay: event?.allDay ?? false,
+    roomId: "",
     repeat: defaultRule(dayKey(addDays(weekStart, whole?.dayIndex ?? initial?.dayIndex ?? 3))),
   });
   const [saving, setSaving] = useState(false);
   const zone = useTimeZone();
   const today = useTodayKey(zone);
+  const rooms = useRooms();
+  const room = (rooms.data ?? []).find((r) => r.id === draft.roomId);
   const firstKey = dayKey(addDays(weekStart, draft.dayIndex));
   const repeatIssue = event ? null : repeatProblem(firstKey, draft.repeat, repeatDates(firstKey, draft.repeat));
   const startWall = addDays(weekStart, draft.dayIndex);
@@ -349,7 +353,7 @@ function EventDialog({
   }
   return (
     <div
-      className="fixed inset-0 z-50 grid items-start justify-items-center px-4 pb-4 pt-5"
+      className="fixed inset-0 z-50 grid h-dvh items-start justify-items-center px-4 py-4 sm:py-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-dialog-title"
@@ -362,7 +366,7 @@ function EventDialog({
       />
       <form
         onSubmit={submit}
-        className="orion-event-dialog neon-panel relative z-10 w-full max-w-xl rounded-2xl p-4 shadow-floating"
+        className="orion-event-dialog neon-panel relative z-10 flex max-h-[calc(100dvh/var(--orion-zoom,1)_-_2rem)] w-full max-w-xl flex-col rounded-2xl p-4 shadow-floating sm:max-h-[calc(100dvh/var(--orion-zoom,1)_-_2.5rem)]"
       >
         <header className="flex justify-between">
           <div>
@@ -385,7 +389,8 @@ function EventDialog({
             <X className="h-4 w-4" />
           </button>
         </header>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="-mx-4 mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground">
             Event title
             <input
@@ -481,8 +486,10 @@ function EventDialog({
               type="button"
               aria-haspopup="listbox"
               aria-expanded={kindOpen}
+              disabled={Boolean(room)}
+              title={room ? "A capsule booking is always a meeting" : undefined}
               onClick={() => setKindOpen((open) => !open)}
-              className="orion-glass-control mt-1.5 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none"
+              className="orion-glass-control mt-1.5 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none disabled:opacity-60"
             >
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[draft.kind].color }} />
@@ -509,6 +516,23 @@ function EventDialog({
               </div>
             ) : null}
           </div>
+          {!event && (rooms.data ?? []).length ? (
+            <label className="text-xs text-muted-foreground">
+              Capsule <span className="opacity-70">(optional)</span>
+              <select
+                value={draft.roomId}
+                onChange={(e) => setDraft((d) => ({ ...d, roomId: e.target.value, ...(e.target.value ? { kind: "meeting" as const } : {}) }))}
+                className={field}
+              >
+                <option value="">No capsule</option>
+                {(rooms.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.members.length} {r.members.length === 1 ? "person" : "people"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           {!event ? (
             <RepeatPicker
               first={firstKey}
@@ -522,6 +546,14 @@ function EventDialog({
               Part of a repeating meeting. Changes here apply to this date only.
             </p>
           ) : null}
+          {room ? (
+            <div className="sm:col-span-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2.5 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Booked in {room.name}</p>
+              <p className="mt-0.5">
+                Everyone in the capsule ({room.members.map((m) => m.name).join(", ")}) gets the invite. A capsule holds one meeting at a time, so every date must be free.
+              </p>
+            </div>
+          ) : (
           <div className="sm:col-span-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <label htmlFor="event-invitees">Invite members</label>
@@ -554,6 +586,7 @@ function EventDialog({
               ))}
             </div>
           </div>
+          )}
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
             <label className="flex items-center gap-2 text-xs text-foreground">
               <input
@@ -607,7 +640,8 @@ function EventDialog({
           </label>
         </div>
         {event && event.kind === "meeting" && event.invitees?.length ? <InviteStatus eventId={event.id} className="mt-3" /> : null}
-        <footer className="mt-4 flex items-center justify-between">
+        </div>
+        <footer className="-mx-4 mt-3 flex shrink-0 items-center justify-between border-t border-border px-4 pt-3">
           <div>
             {event && onDelete ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -1288,6 +1322,31 @@ export function CalendarWorkspace() {
       all_day: draft.allDay,
       ...(repeats.length ? { repeats } : {}),
     };
+    if (!dialogEvent && draft.roomId) {
+      setDialogEvent(undefined);
+      setDraftSlot(null);
+      try {
+        const saved = await scheduleInRoom(draft.roomId, {
+          title: draft.title,
+          agenda: draft.notes || null,
+          start_at: body.start_at,
+          end_at: body.end_at,
+          attendee_ids: null,
+          video: draft.googleMeet ? "google_meet" : "none",
+          video_url: null,
+          all_day: draft.allDay,
+          ...(repeats.length ? { repeats } : {}),
+        });
+        const many = (saved.count ?? 1) > 1 ? `${saved.count} meetings booked in the capsule` : "Meeting booked in the capsule";
+        if (saved.warning) toast.warning(`${many}. ${saved.warning}`);
+        else toast.success(many);
+      } catch (err) {
+        toast.error(friendlyError(err, "Couldn't book the capsule. Please try again."));
+      } finally {
+        setReloadKey((k) => k + 1);
+      }
+      return;
+    }
     // Show the change at once; put the old list back if the save fails.
     const editing = dialogEvent;
     const previous = apiEvents;

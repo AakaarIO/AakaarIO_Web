@@ -264,15 +264,6 @@ select[aria-label="Contact status"] option:checked {
   color: #ffffff;
 }
 
-/* Keep the complete event editor visible on shorter laptop displays without
-   introducing a second scrollbar inside the dialog. */
-@media (min-width: 640px) and (max-height: 900px) {
-  .orion-event-dialog {
-    transform: scale(0.88);
-    transform-origin: top center;
-  }
-}
-
 /* Calendar grid rules.
    ----------------------------------------------------------------------------
    This has to be a class, not Tailwinds border-grid-line utility. The `*` rule
@@ -862,9 +853,6 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
     max-width: none !important;
     border-radius: 0 !important;
     padding-bottom: calc(env(safe-area-inset-bottom) + var(--keyboard-inset));
-  }
-  .orion-event-dialog {
-    transform: none;
   }
 }
 

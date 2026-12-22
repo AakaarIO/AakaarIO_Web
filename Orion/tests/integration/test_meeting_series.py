@@ -93,7 +93,12 @@ async def test_a_repeating_meeting_makes_one_event_per_date_and_one_email(
     r = await crm_client.patch(
         f"{V}/calendar/events/{one['id']}",
         headers=co.h("owner"),
-        json={"title": "Stand-up (late)", **_span(moved, 0.25), "invitees": [emp], "google_meet": False},
+        json={
+            "title": "Stand-up (late)",
+            **_span(moved, 0.25),
+            "invitees": [emp],
+            "google_meet": False,
+        },
     )
     assert r.status_code == 200, r.text
     assert r.json()["series_id"] == made["series_id"]
@@ -152,3 +157,58 @@ async def test_all_day_and_the_limits_of_a_series(
         json={**base, "repeats": [_span(day + timedelta(days=1, hours=9))]},
     )
     assert r.status_code == 422
+
+
+async def test_a_capsule_books_a_series_only_when_every_date_is_free(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    room = await crm_client.post(
+        f"{V}/syncup/rooms",
+        headers=co.h("owner"),
+        json={"name": "Daily desk", "access": "members", "member_ids": [co.ids["emp"]]},
+    )
+    assert room.status_code == 201, room.text
+    rid = room.json()["id"]
+    first = datetime.now(UTC).replace(microsecond=0) + timedelta(days=2)
+    base = {"title": "Desk sync", "video": "none"}
+
+    # something already booked on the 3rd date: the whole series is refused
+    clash = await crm_client.post(
+        f"{V}/syncup/rooms/{rid}/meetings",
+        headers=co.h("owner"),
+        json={**base, "title": "Other", **_span(first + timedelta(days=2))},
+    )
+    assert clash.status_code == 201, clash.text
+    repeats = [_span(first + timedelta(days=d)) for d in (1, 2, 3)]
+    r = await crm_client.post(
+        f"{V}/syncup/rooms/{rid}/meetings",
+        headers=co.h("owner"),
+        json={**base, **_span(first), "repeats": repeats},
+    )
+    assert r.status_code == 409, r.text
+
+    # free again: four meetings, one series
+    assert (await crm_client.delete(
+        f"{V}/syncup/rooms/{rid}/meetings/{clash.json()['id']}", headers=co.h("owner")
+    )).status_code == 204
+    r = await crm_client.post(
+        f"{V}/syncup/rooms/{rid}/meetings",
+        headers=co.h("owner"),
+        json={**base, **_span(first), "repeats": repeats},
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["count"] == 4 and r.json()["series_id"]
+    listed = (await crm_client.get(f"{V}/syncup/rooms/{rid}/meetings", headers=co.h("emp"))).json()
+    assert len([m for m in listed if m["series_id"] == r.json()["series_id"]]) == 4
+
+    # cancelling the first with following=true clears the series
+    r = await crm_client.delete(
+        f"{V}/syncup/rooms/{rid}/meetings/{r.json()['id']}",
+        headers=co.h("owner"),
+        params={"following": "true"},
+    )
+    assert r.status_code == 204
+    listed = (await crm_client.get(f"{V}/syncup/rooms/{rid}/meetings", headers=co.h("emp"))).json()
+    assert listed == []

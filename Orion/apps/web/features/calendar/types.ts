@@ -49,6 +49,8 @@ export interface CalendarEventDraft {
   /** Create a Google Calendar event with a Meet link (when Google is connected). */
   googleMeet: boolean;
   allDay: boolean;
+  /** Book it in this Sync-up capsule ("" = none): everyone in it is invited. */
+  roomId: string;
   /** How a new meeting repeats (ignored when editing one date). */
   repeat: RepeatRule;
 }
