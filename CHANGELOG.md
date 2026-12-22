@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.12.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.11.0...v0.12.0) (2026-12-22)
+
+
+### Features
+
+* **orion:** Attendance and Leave as tabs on the Team page ([17bfcc9](https://github.com/AakaarIO/AakaarIO_Web/commit/17bfcc9cbd1d19419d4ae3993a37a7394c158c35))
+* **orion:** calendar redesign, quieter sidebar highlight, plain greeting ([7607ca0](https://github.com/AakaarIO/AakaarIO_Web/commit/7607ca0ed5dff89b8e0cb67de7f1a205a1cba5bf))
+* **orion:** calendar week view redesign that fits narrow columns ([b0ce0f4](https://github.com/AakaarIO/AakaarIO_Web/commit/b0ce0f4ceb94785c13d9a87dfd137e260093fd02))
+* **orion:** company documents with access control, and company logo ([9aaed3e](https://github.com/AakaarIO/AakaarIO_Web/commit/9aaed3edc71d4976927f1bb7313b80a2ac7b3a57))
+* **orion:** company documents with per-document access ([d8e2f32](https://github.com/AakaarIO/AakaarIO_Web/commit/d8e2f32165087c0b399655e53476a9865fe8321d))
+* **orion:** company logo on the Company page, without the live badge ([5bc6992](https://github.com/AakaarIO/AakaarIO_Web/commit/5bc6992c724edd37c65abb20784ff7c836e57903))
+* **orion:** notifications by email and in-app, leave requests and attendance ([24130ed](https://github.com/AakaarIO/AakaarIO_Web/commit/24130ed13c38d6480c3cdaf152705f5c7949bc52))
+* **orion:** notifications, leave & attendance, meeting attendance, and no dummy data ([2cba030](https://github.com/AakaarIO/AakaarIO_Web/commit/2cba0303498349c7c778e6129b3e3a9007543fe4))
+* **orion:** Owners and Admins can join any meeting without an invite ([745ef62](https://github.com/AakaarIO/AakaarIO_Web/commit/745ef62f4fa30e61538d8bfab9282634b8da3ac9))
+* **orion:** Owners and Admins can join any meeting without an invite ([09fc1f8](https://github.com/AakaarIO/AakaarIO_Web/commit/09fc1f8ac9d1a95a92d32748469457fed754eaf0))
+* **orion:** real-time meeting attendance through ORION's Join button ([a7342df](https://github.com/AakaarIO/AakaarIO_Web/commit/a7342dffdb7e67dc3942ebcb3484591c0e633548))
+* **orion:** remove dummy data; every page reads real, saved records ([ae3725a](https://github.com/AakaarIO/AakaarIO_Web/commit/ae3725aac49a9888eec6071a1b0b9e6bae364d8f))
+* **orion:** repeating and all-day meetings ([a1b0a08](https://github.com/AakaarIO/AakaarIO_Web/commit/a1b0a0885d38bbeaab3003ecf0f1121fd0577fc5))
+* **orion:** repeating and all-day meetings, capsule booking from Calendar ([32be3dc](https://github.com/AakaarIO/AakaarIO_Web/commit/32be3dc2b8c1cf07a1fea4825d2e42595ab26bda))
+* **orion:** repeats in Sync-up, capsule booking from Calendar, scrolling event dialog ([13abedd](https://github.com/AakaarIO/AakaarIO_Web/commit/13abedd74697d0f015cd0eb941101c778d93b769))
+* **orion:** Resources panel shows documents as cards, with a lock notice ([218f265](https://github.com/AakaarIO/AakaarIO_Web/commit/218f265c4ff3381b1164af12d6c0dca869429bda))
+* **orion:** session documents, links and queries API ([841914a](https://github.com/AakaarIO/AakaarIO_Web/commit/841914aa80c2b25647a21d7ec33c8022a691b920))
+* **orion:** session Resources panel with an in-app document viewer ([c114acb](https://github.com/AakaarIO/AakaarIO_Web/commit/c114acb1d4e5f6b28a732677c6c4b7441fd20a80))
+* **orion:** session Resources: documents, links, queries and an in-app document viewer ([65ff396](https://github.com/AakaarIO/AakaarIO_Web/commit/65ff396efd9e88b87f9a1998ad28f11fd6934e11))
+* **orion:** track commits, branches, pull requests and issues from GitHub ([#122](https://github.com/AakaarIO/AakaarIO_Web/issues/122)) ([#126](https://github.com/AakaarIO/AakaarIO_Web/issues/126)) ([6d2f454](https://github.com/AakaarIO/AakaarIO_Web/commit/6d2f454852cc3c2f82a5049140107ee8733360c2))
+
+
+### Bug Fixes
+
+* **orion:** a team session's documents and queries are team-only ([4d4f23e](https://github.com/AakaarIO/AakaarIO_Web/commit/4d4f23e77c6962cd825ad0c7af7972dd8b9e8010))
+* **orion:** calendar card time no longer hidden on short events ([e73261e](https://github.com/AakaarIO/AakaarIO_Web/commit/e73261e9d51e7ec3b711b35e47e46c8d18eaa892))
+* **orion:** calendar card time no longer hidden on short events ([bc2bc6d](https://github.com/AakaarIO/AakaarIO_Web/commit/bc2bc6d2c394b6c6ec8df0a4643905e6a335e346))
+* **orion:** deals save owner, close date, description and company; Mark won works ([1d27783](https://github.com/AakaarIO/AakaarIO_Web/commit/1d277837ac837940a72cabad9b3e457d23e8292e))
+* **orion:** every workspace has a sales pipeline, so New Deal always has a stage ([d9e081b](https://github.com/AakaarIO/AakaarIO_Web/commit/d9e081b91958ab310b3e61506193c262987371bf))
+* **orion:** join the two 0034 database updates so deploys run again ([cc35e5a](https://github.com/AakaarIO/AakaarIO_Web/commit/cc35e5a0b37fe5e03851a2988e54e712a3ea2288))
+* **orion:** joining from a meeting email counts; time keeps counting when a meeting runs over ([ed66148](https://github.com/AakaarIO/AakaarIO_Web/commit/ed6614850403559db3c21712c840418282ffb52c))
+* **orion:** keep private document details out of the shared activity log ([ae31119](https://github.com/AakaarIO/AakaarIO_Web/commit/ae311190cf5d88730e057d9925f69abff722f9a9))
+* **orion:** meeting attendance shows join delay, real leave time and overtime ([8fbeaa5](https://github.com/AakaarIO/AakaarIO_Web/commit/8fbeaa585738df13eb36635234e941bf6c55e3a6))
+* **orion:** meeting invites carry a calendar file; organiser copy; who got it; Month view weekdays ([c2ee437](https://github.com/AakaarIO/AakaarIO_Web/commit/c2ee43716a64f4a8d66454b9b380a40071b24750))
+* **orion:** one timezone for calendar, emails, tasks and Nova ([#119](https://github.com/AakaarIO/AakaarIO_Web/issues/119)) ([#125](https://github.com/AakaarIO/AakaarIO_Web/issues/125)) ([504cbd9](https://github.com/AakaarIO/AakaarIO_Web/commit/504cbd944affb0a6384dcfe3e0d4bdf20bcf5a08))
+* **orion:** QA round 2 — real owners, Convert, duplicate warnings, real pipeline in Analytics ([6a3878d](https://github.com/AakaarIO/AakaarIO_Web/commit/6a3878d49d895521f2cf8cf797ad7a9694348eb4))
+* **orion:** QA rounds 3 and 4 — forms, links, calendar, Sync-up, Data Belt, phones ([e2f1954](https://github.com/AakaarIO/AakaarIO_Web/commit/e2f1954620a82fc5ec182f67a5626b5e5c6887d5))
+* **orion:** secure password change with strength rules, lockout and email alert ([#124](https://github.com/AakaarIO/AakaarIO_Web/issues/124)) ([0d970ac](https://github.com/AakaarIO/AakaarIO_Web/commit/0d970aca70331758a590edef7b3efa6be400b1b0)), refs [#120](https://github.com/AakaarIO/AakaarIO_Web/issues/120)
+* **orion:** session documents are team-only, plus a Resources panel design update ([8461b5c](https://github.com/AakaarIO/AakaarIO_Web/commit/8461b5ce0814a87c57caac46fbd44a9f371dad1c))
+
 ## [0.11.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.10.0...v0.11.0) (2026-12-16)
 
 
