@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -209,6 +210,44 @@ function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh:
   const confirm = useConfirm();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  // The table clips anything that spills out of it, so the menu is drawn on
+  // the page itself, pinned to the button, and opens upward near the bottom.
+  const placeMenu = () => {
+    const button = buttonRef.current;
+    if (!button) return;
+    const zoom = Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    const rect = button.getBoundingClientRect();
+    const width = 176;
+    const height = menuRef.current?.offsetHeight ?? 290;
+    const viewH = window.innerHeight / zoom;
+    const bottom = rect.bottom / zoom;
+    const top = bottom + 4 + height > viewH - 8 ? Math.max(8, rect.top / zoom - 4 - height) : bottom + 4;
+    setPlace({ top, left: Math.max(8, rect.right / zoom - width) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    placeMenu();
+    const close = (event: Event) => {
+      const target = event.target as Node;
+      if (menuRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    const onMove = () => setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
+    };
+  }, [open]);
   const perform = async (action: "duplicate" | "toggle" | "test" | "delete") => {
     setOpen(false);
     try {
@@ -238,12 +277,12 @@ function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh:
     [FileClock, "View runs", () => router.push(`/automations/${automation.id}/runs`)],
   ] as const;
   return (
-    <div className="relative">
-      <button onClick={() => setOpen((value) => !value)} className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground" aria-label={`Open actions for ${automation.name}`}><MoreHorizontal className="h-4 w-4" /></button>
-      {open ? <div className="absolute right-0 top-9 z-40 w-44 rounded-xl border border-border bg-[#071315] p-1.5 shadow-2xl">
-        {actions.map(([Icon, label, action]) => <button key={label} onClick={action} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-foreground/5"><Icon className="h-3.5 w-3.5 text-muted-foreground" />{label}</button>)}
+    <div>
+      <button ref={buttonRef} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="menu" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground" aria-label={`Open actions for ${automation.name}`}><MoreHorizontal className="h-4 w-4" /></button>
+      {open ? createPortal(<div ref={menuRef} role="menu" style={{ top: place?.top ?? -9999, left: place?.left ?? -9999 }} className="fixed z-[60] w-44 rounded-xl border border-border bg-[#071315] p-1.5 shadow-2xl">
+        {actions.map(([Icon, label, action]) => <button key={label} role="menuitem" onClick={() => { setOpen(false); action(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-foreground/5"><Icon className="h-3.5 w-3.5 text-muted-foreground" />{label}</button>)}
         <div className="my-1 h-px bg-border" /><button onClick={() => void perform("delete")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" />Delete</button>
-      </div> : null}
+      </div>, document.body) : null}
     </div>
   );
 }
