@@ -233,3 +233,52 @@ async def test_resources_of_an_unknown_session_are_not_found(
 ) -> None:
     r = await crm_client.get(f"{S}/{uuid.uuid4()}/resources", headers=co.h("emp"))
     assert r.status_code == 404
+
+
+async def test_only_the_team_owners_and_admins_see_a_team_sessions_resources(
+    crm_client: AsyncClient,
+    co: Company,  # noqa: F811
+) -> None:
+    r = await crm_client.post(
+        "/api/v1/teams",
+        headers=co.h("admin"),
+        json={
+            "name": "Desktop",
+            "members": [{"user_id": co.ids["lead"], "role": "lead"}, {"user_id": co.ids["emp"]}],
+        },
+    )
+    assert r.status_code == 201, r.text
+    r = await crm_client.post(
+        S,
+        headers=co.h("admin"),
+        json={
+            "name": "Desktop sprint",
+            "goal": "Installer",
+            "team_id": r.json()["id"],
+            "starts_on": date.today().isoformat(),
+            "ends_on": (date.today() + timedelta(days=6)).isoformat(),
+        },
+    )
+    assert r.status_code == 201, r.text
+    sid = str(r.json()["id"])
+    await _upload(crm_client, co, sid, "emp", "spec.pdf", b"%PDF team only")
+
+    # the team, whoever made it (an Admin here), and every Owner and Admin
+    for who in ("emp", "lead", "admin", "admin2", "owner"):
+        files = (await _resources(crm_client, co, sid, who))["files"]
+        assert [f["name"] for f in files] == ["spec.pdf"], who
+
+    # `manager` sees the session (their reports are on the team) but not its documents
+    assert (await crm_client.get(f"{S}/{sid}", headers=co.h("manager"))).status_code == 200
+    for path in ("resources", f"files/{files[0]['id']}/content"):
+        r = await crm_client.get(f"{S}/{sid}/{path}", headers=co.h("manager"))
+        assert r.status_code == 403, (path, r.text)
+    r = await crm_client.post(
+        f"{S}/{sid}/queries", headers=co.h("manager"), json={"title": "Status?"}
+    )
+    assert r.status_code == 403
+
+    # people from other teams can't reach it at all
+    for who in ("emp2", "manager2"):
+        r = await crm_client.get(f"{S}/{sid}/resources", headers=co.h(who))
+        assert r.status_code in (403, 404), who

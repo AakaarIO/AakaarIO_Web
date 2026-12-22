@@ -44,12 +44,14 @@ from apps.crm_api.models.session_resource import (
     SessionQuery,
     SessionQueryReply,
 )
+from apps.crm_api.models.team import TeamMember
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.routers.sessions import _can_manage, _session
 from apps.crm_api.services import notify as nt
 from apps.crm_api.services import tracker
 from apps.crm_api.services.work import reach_of
 from shared.audit.service import AuditService
+from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import require_permission
 from shared.auth_rbac.service import Principal
 from shared.db.models.workspace import Workspace
@@ -66,9 +68,39 @@ QUOTA = 500 * 1024 * 1024
 
 
 # ── access ────────────────────────────────────────────────────────────────
+async def _in_the_room(db: AsyncSession, p: Principal, s: WorkSession) -> bool:
+    """Who may see a session's documents and queries.
+
+    Narrower than seeing the session itself: a Manager sees the sessions of
+    their reports' teams, but the documents stay with the team. Owners and
+    Admins, whoever made the session, and the team's own members get in; a
+    company-wide session (no team) is everyone's.
+    """
+    if p.level >= levels.ADMIN or s.team_id is None or s.created_by == p.user_id:
+        return True
+    member = await db.execute(
+        select(TeamMember.user_id).where(
+            TeamMember.workspace_id == p.workspace_id,
+            TeamMember.team_id == s.team_id,
+            TeamMember.user_id == p.user_id,
+        )
+    )
+    return member.first() is not None
+
+
 async def _open(db: AsyncSession, p: Principal, session_id: uuid.UUID) -> WorkSession:
-    """The session, if the caller can see it (404 otherwise)."""
-    return await _session(db, p, await reach_of(db, p), session_id)
+    """The session, if the caller may use its resources.
+
+    404 if they can't see the session at all, 403 if they can see it but
+    aren't on its team.
+    """
+    s = await _session(db, p, await reach_of(db, p), session_id)
+    if not await _in_the_room(db, p, s):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only the session's team, Owners and Admins can see its documents and queries",
+        )
+    return s
 
 
 def _writable(s: WorkSession) -> None:

@@ -149,7 +149,12 @@ export interface Resources {
 const resourcesKey = (id: string) => [...KEY, id, "resources"] as const;
 
 export function useResources(id: string) {
-  return useQuery({ queryKey: resourcesKey(id), queryFn: () => crmApi<Resources>(`/api/v1/sessions/${id}/resources`) });
+  return useQuery({
+    queryKey: resourcesKey(id),
+    queryFn: () => crmApi<Resources>(`/api/v1/sessions/${id}/resources`),
+    // "Not on this team" won't change by asking again.
+    retry: (count, error) => !(error instanceof ApiError && error.status === 403) && count < 2,
+  });
 }
 
 /** Raw-bytes calls (upload, download) that crmApi's JSON client doesn't cover. */
