@@ -7,9 +7,9 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
   # Security: starlette<1.3.1 has known CVEs (Host/path URL reconstruction,
   # form limits); FastAPI 0.162 runs on Starlette 1.x.
-  "fastapi>=0.166.0,<0.167",
+  "fastapi>=0.168.1,<0.169",
   "starlette>=1.10.0,<2",
-  "uvicorn[standard]>=0.56.0,<0.57",
+  "uvicorn[standard]>=0.58.0,<0.59",
   # [email] provides email-validator, required by the EmailStr fields in the
   # auth schemas.
   "pydantic[email]>=2.14.4,<3",
@@ -19,7 +19,7 @@ dependencies = [
   "alembic>=1.20.1,<1.21",
   "celery[redis]>=5.7.0,<5.8",
   "kombu>=5.7.0,<5.8",  # 5.7 needs redis-py 6, and the line below keeps us on 5
-  "redis>=8.2.0,<9",
+  "redis>=8.2.1,<9",
   "pyjwt>=2.15.1,<3",
   "passlib[bcrypt]>=1.9.6,<1.10",
   # passlib 1.7.4 reads bcrypt.__about__, removed in bcrypt 4.1. Pin below it
@@ -32,7 +32,7 @@ dependencies = [
   # of them and the envelope-encryption surface this project actually
   # uses (AES-256-GCM, HKDF) is stable across that range.
   "cryptography>=51.0.1,<52",
-  "boto3>=1.44.22,<2",
+  "boto3>=1.45.1,<2",
   # Sync driver for the PostgreSQL source connector: connectors run inside a
   # (synchronous) Celery worker, and mixing asyncpg's event loop into that
   # context is a common source of subtle bugs, so the connector layer stays
@@ -78,7 +78,7 @@ dependencies = [
   # it in production, not just in tests.
   "httpx>=0.29.0,<0.30",
   # Prometheus instrumentation for both APIs and every worker.
-  "prometheus-client>=0.26.0,<1",
+  "prometheus-client>=0.27.0,<1",
 ]
 
 [project.optional-dependencies]
@@ -90,7 +90,7 @@ dev = [
   # rather than bumped immediately.
   "pytest>=9.2.0,<10",
   "pytest-asyncio>=1.5.0,<1.6",
-  "ruff>=0.17.6,<0.18",
+  "ruff>=0.17.7,<0.18",
   # Phase 10 security pass: bumped off 24.x after pip-audit found CVEs
   # fixed only in 26.3+. Dev-only tool — no runtime surface. Verified
   # `black --check .` produces zero reformatting after the bump (no
