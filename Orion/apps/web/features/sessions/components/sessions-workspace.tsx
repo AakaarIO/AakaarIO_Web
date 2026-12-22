@@ -14,7 +14,7 @@ import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
-import { useMonth, useSession, useSessionMutations, useSessions, type Progress, type Report, type SessionTask, type WorkSession } from "../api";
+import { useMonth, useSession, useSessionMutations, useSessions, type Progress, type Report, type SessionMember, type SessionTask, type WorkSession } from "../api";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { SessionResources } from "./session-resources";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
@@ -195,6 +195,50 @@ export function ReportCard({ report, open }: { report: Report; open: boolean }) 
   );
 }
 
+const initials = (name: string) => name.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+const SHOWN = 12;
+
+/** The team running the session and the people in it, with what each one has. */
+function TeamPanel({ session, members }: { session: WorkSession; members: SessionMember[] }) {
+  const me = useMe().data;
+  const [all, setAll] = useState(false);
+  const busy = members.filter((m) => m.tasks > 0).length;
+  const shown = all ? members : members.slice(0, SHOWN);
+  return (
+    <section className="orion-panel p-4" aria-labelledby="session-team-title">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 id="session-team-title" className="text-sm font-semibold text-foreground">{session.team ? "Team" : "Who's in it"}</h2>
+          <Owner session={session} link />
+        </div>
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {members.length} {members.length === 1 ? "person" : "people"}{busy ? ` · ${busy} with tasks` : ""}
+        </p>
+      </header>
+      {!session.team ? <p className="mt-1 text-xs text-muted-foreground">A company-wide session: work can go to anyone.</p> : null}
+      {members.length ? (
+        <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((m) => (
+            <li key={m.id} className="flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-foreground/[0.02] px-3 py-2">
+              <span aria-hidden="true" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full border text-xs font-semibold", m.role === "lead" ? "border-primary/40 bg-primary/15 text-primary" : "border-border bg-foreground/[0.05] text-foreground")}>{initials(m.name)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm text-foreground">{m.name}{m.id === me?.user_id ? <span className="text-muted-foreground"> (you)</span> : null}</span>
+                  {m.role === "lead" ? <span className="shrink-0 rounded border border-primary/30 bg-primary/10 px-1.5 text-[10px] font-semibold uppercase tracking-wide text-primary">Lead</span> : null}
+                </span>
+                <span className="block text-xs text-muted-foreground tabular-nums">{m.tasks ? `${m.done} of ${m.tasks} ${m.tasks === 1 ? "task" : "tasks"} done` : "No tasks yet"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-3 text-xs text-muted-foreground">Nobody is in this team yet. Add people on the Team page.</p>}
+      {members.length > SHOWN ? (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-3 text-xs text-primary hover:underline">{all ? "Show fewer" : `Show all ${members.length}`}</button>
+      ) : null}
+    </section>
+  );
+}
+
 function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: () => void }) {
   const { data: s, isLoading, isError, error, refetch } = useSession(id);
   const me = useMe().data;
@@ -246,6 +290,8 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
           </section>
         ) : null}
       </div>
+
+      {s.members ? <TeamPanel session={s} members={s.members} /> : null}
 
       <SessionResources sessionId={s.id} />
 

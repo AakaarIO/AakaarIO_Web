@@ -197,6 +197,23 @@ async def _out(
                 }
                 for r in mine
             ]
+            people = await tracker.team_of(db, s)
+            load: dict[uuid.UUID, list[int]] = {}
+            for t in tasks[s.id]:
+                if t.assigned_to is not None:
+                    counts = load.setdefault(t.assigned_to, [0, 0])
+                    counts[0] += 1
+                    counts[1] += t.stage == "done"
+            row["members"] = [
+                {
+                    "id": str(u.id),
+                    "name": u.full_name or u.email,
+                    "role": role,
+                    "tasks": load.get(u.id, [0, 0])[0],
+                    "done": load.get(u.id, [0, 0])[1],
+                }
+                for u, role in people
+            ]
             row["next_report"] = next(
                 (
                     {"kind": c.kind, "week": c.week, "as_of": c.as_of.isoformat()}
