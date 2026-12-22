@@ -56,6 +56,11 @@ export interface Meeting {
   google_html_link: string | null;
   synced_to_google: boolean;
   can_edit: boolean;
+  all_day?: boolean;
+  /** Shared by the dates of one repeating meeting. */
+  series_id?: string | null;
+  /** Meetings the create made: more than 1 for a series. */
+  count?: number;
   warning?: string | null;
 }
 
@@ -89,7 +94,14 @@ export interface MeetingInput {
   video: Video | "none";
   /** For "link": the https meeting link. */
   video_url: string | null;
+  all_day?: boolean;
+  /** The later dates of a repeating meeting (create only). */
+  repeats?: { start_at: string; end_at: string }[];
 }
+
+/** Book a meeting (or a series) in a capsule, from anywhere (Calendar uses it too). */
+export const scheduleInRoom = (roomId: string, body: MeetingInput) =>
+  crmApi<Meeting>(`/api/v1/syncup/rooms/${roomId}/meetings`, { method: "POST", body });
 
 const keys = {
   teams: ["orion", "teams"] as const,
@@ -197,8 +209,7 @@ export function useMeetingMutations(roomId: string) {
   const client = useQueryClient();
   const meetingsKey = ["orion", "syncup", "meetings", roomId] as const;
   const schedule = useMutation({
-    mutationFn: (body: MeetingInput) =>
-      crmApi<Meeting>(`/api/v1/syncup/rooms/${roomId}/meetings`, { method: "POST", body }),
+    mutationFn: (body: MeetingInput) => scheduleInRoom(roomId, body),
     // the server decides which list (upcoming, a date range) a new meeting lands in
     onSuccess: () =>
       Promise.all([client.invalidateQueries({ queryKey: meetingsKey }), client.invalidateQueries({ queryKey: keys.rooms })]),
@@ -215,7 +226,14 @@ export function useMeetingMutations(roomId: string) {
     ...optimisticList<Meeting, string>(client, meetingsKey, (list, id) => list.filter((m) => m.id !== id),
       "Couldn't cancel the meeting", [keys.rooms]),
   });
-  return { schedule, reschedule, cancel };
+  /** Cancel a date of a series and every later date. */
+  const cancelFollowing = useMutation({
+    mutationFn: (id: string) =>
+      crmApi<void>(`/api/v1/syncup/rooms/${roomId}/meetings/${id}?following=true`, { method: "DELETE" }),
+    onSettled: () =>
+      Promise.all([client.invalidateQueries({ queryKey: meetingsKey }), client.invalidateQueries({ queryKey: keys.rooms })]),
+  });
+  return { schedule, reschedule, cancel, cancelFollowing };
 }
 
 /** The link to open now: Zoom's host link for the organiser and managers, else the join link. */

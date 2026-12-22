@@ -1,6 +1,9 @@
 "use client";
 
 import { InviteStatus } from "./invite-status";
+import { RepeatPicker } from "./repeat-picker";
+import { defaultRule, repeatDates, repeatProblem } from "../repeat";
+import { scheduleInRoom, useRooms } from "@/features/team/api";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
@@ -15,6 +18,7 @@ import {
   ChevronRight,
   Filter,
   Plus,
+  Repeat,
   Trash2,
   Users,
   X,
@@ -105,12 +109,20 @@ function toGridEvents(e: ApiCalendarEvent, weekStart: Date, tz: string): OrionCa
     meetUrl: e.meet_url,
     googleLink: e.google_html_link,
     roomId: e.room_id ?? null,
+    allDay: Boolean(e.all_day),
+    seriesId: e.series_id ?? null,
     whole: {
       dayIndex: daysBetween(weekStart, start),
       startHour: hoursOf(start),
       duration: Math.max(0, (endInstant.getTime() - startInstant.getTime()) / 3_600_000),
     },
   };
+  if (e.all_day) {
+    // Midnight to midnight where it was made: its middle names the day in any zone.
+    const day = startOfDay(wallOf(new Date((startInstant.getTime() + endInstant.getTime()) / 2), tz));
+    const dayIndex = daysBetween(weekStart, day);
+    return [{ ...base, dayIndex, startHour: 0, duration: 24, whole: { dayIndex, startHour: 0, duration: 24 } }];
+  }
   const pieces: OrionCalendarEvent[] = [];
   let cursor = start;
   do {
@@ -252,7 +264,8 @@ function EventDialog({
   googleConnected: boolean;
   onClose: () => void;
   onSave: (draft: CalendarEventDraft) => Promise<void>;
-  onDelete?: () => void;
+  /** `following`: also the later dates of its series. */
+  onDelete?: (following: boolean) => void;
 }) {
   // The event as saved (not the piece of it that was clicked), to the minute.
   const whole = event?.whole ?? event;
@@ -268,14 +281,24 @@ function EventDialog({
     location: event?.location ?? "",
     notes: event?.notes ?? "",
     googleMeet: event ? Boolean(event.meetUrl) || event.kind === "meeting" || event.kind === "call" : true,
+    allDay: event?.allDay ?? false,
+    roomId: "",
+    repeat: defaultRule(dayKey(addDays(weekStart, whole?.dayIndex ?? initial?.dayIndex ?? 3))),
   });
   const [saving, setSaving] = useState(false);
   const zone = useTimeZone();
+  const today = useTodayKey(zone);
+  const rooms = useRooms();
+  const room = (rooms.data ?? []).find((r) => r.id === draft.roomId);
+  const firstKey = dayKey(addDays(weekStart, draft.dayIndex));
+  const repeatIssue = event ? null : repeatProblem(firstKey, draft.repeat, repeatDates(firstKey, draft.repeat));
   const startWall = addDays(weekStart, draft.dayIndex);
   startWall.setUTCMinutes(Math.round(draft.startHour * 60));
   // "now" as of opening the form: enough to say a chosen time is already over
   const [openedAt] = useState(() => Date.now());
-  const startsInPast = instantOf(startWall, zone).getTime() < openedAt - 60_000;
+  const startsInPast = draft.allDay
+    ? Boolean(today) && firstKey < today
+    : instantOf(startWall, zone).getTime() < openedAt - 60_000;
   const [inviteeInput, setInviteeInput] = useState("");
   const [kindOpen, setKindOpen] = useState(false);
   const field =
@@ -311,6 +334,7 @@ function EventDialog({
     e.preventDefault();
     if (!v.validateAll()) return;
     if (saving) return;
+    if (repeatIssue) return toast.error(repeatIssue);
     const teamInvitees = accountTeam ? [...teams[accountTeam]] : [];
     const invitees = [...new Set([...draft.invitees, ...teamInvitees])];
     setSaving(true);
@@ -329,7 +353,7 @@ function EventDialog({
   }
   return (
     <div
-      className="fixed inset-0 z-50 grid items-start justify-items-center px-4 pb-4 pt-5"
+      className="fixed inset-0 z-50 grid h-dvh items-start justify-items-center px-4 py-4 sm:py-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-dialog-title"
@@ -342,7 +366,7 @@ function EventDialog({
       />
       <form
         onSubmit={submit}
-        className="orion-event-dialog neon-panel relative z-10 w-full max-w-xl rounded-2xl p-4 shadow-floating"
+        className="orion-event-dialog neon-panel relative z-10 flex max-h-[calc(100dvh/var(--orion-zoom,1)_-_2rem)] w-full max-w-xl flex-col rounded-2xl p-4 shadow-floating sm:max-h-[calc(100dvh/var(--orion-zoom,1)_-_2.5rem)]"
       >
         <header className="flex justify-between">
           <div>
@@ -365,7 +389,8 @@ function EventDialog({
             <X className="h-4 w-4" />
           </button>
         </header>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="-mx-4 mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs text-muted-foreground">
             Event title
             <input
@@ -393,9 +418,21 @@ function EventDialog({
               className={field}
             />
           </label>
-          <label className="text-xs text-muted-foreground">
-            Date
+          <div className="text-xs text-muted-foreground">
+            <div className="flex items-center justify-between">
+              <label htmlFor="event-date">Date</label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+                <input
+                  type="checkbox"
+                  checked={draft.allDay}
+                  onChange={(e) => setDraft((d) => ({ ...d, allDay: e.target.checked }))}
+                  className="accent-[var(--c-main,#ff6b00)]"
+                />
+                All day
+              </label>
+            </div>
             <input
+              id="event-date"
               type="date"
               value={dayKey(addDays(weekStart, draft.dayIndex))}
               onChange={(e) => {
@@ -406,7 +443,9 @@ function EventDialog({
               className={field}
             />
             {startsInPast ? <span className="mt-1 block text-xs text-warning">This time has already passed. Pick a later time, or save it to record a past event.</span> : null}
-          </label>
+          </div>
+          {draft.allDay ? null : (
+          <>
           <label className="text-xs text-muted-foreground">
             Start time
             <select
@@ -439,14 +478,18 @@ function EventDialog({
               ))}
             </select>
           </label>
+          </>
+          )}
           <div className="relative text-xs text-muted-foreground">
             <span>Event type</span>
             <button
               type="button"
               aria-haspopup="listbox"
               aria-expanded={kindOpen}
+              disabled={Boolean(room)}
+              title={room ? "A capsule booking is always a meeting" : undefined}
               onClick={() => setKindOpen((open) => !open)}
-              className="orion-glass-control mt-1.5 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none"
+              className="orion-glass-control mt-1.5 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none disabled:opacity-60"
             >
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[draft.kind].color }} />
@@ -473,6 +516,44 @@ function EventDialog({
               </div>
             ) : null}
           </div>
+          {!event && (rooms.data ?? []).length ? (
+            <label className="text-xs text-muted-foreground">
+              Capsule <span className="opacity-70">(optional)</span>
+              <select
+                value={draft.roomId}
+                onChange={(e) => setDraft((d) => ({ ...d, roomId: e.target.value, ...(e.target.value ? { kind: "meeting" as const } : {}) }))}
+                className={field}
+              >
+                <option value="">No capsule</option>
+                {(rooms.data ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.members.length} {r.members.length === 1 ? "person" : "people"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {!event ? (
+            <RepeatPicker
+              first={firstKey}
+              today={today}
+              rule={draft.repeat}
+              onChange={(repeat) => setDraft((d) => ({ ...d, repeat }))}
+            />
+          ) : event.seriesId ? (
+            <p className="sm:col-span-2 flex items-center gap-2 rounded-lg border border-border/70 bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+              <Repeat className="h-3.5 w-3.5 shrink-0 text-primary" />
+              Part of a repeating meeting. Changes here apply to this date only.
+            </p>
+          ) : null}
+          {room ? (
+            <div className="sm:col-span-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2.5 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">Booked in {room.name}</p>
+              <p className="mt-0.5">
+                Everyone in the capsule ({room.members.map((m) => m.name).join(", ")}) gets the invite. A capsule holds one meeting at a time, so every date must be free.
+              </p>
+            </div>
+          ) : (
           <div className="sm:col-span-2">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <label htmlFor="event-invitees">Invite members</label>
@@ -505,6 +586,7 @@ function EventDialog({
               ))}
             </div>
           </div>
+          )}
           <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
             <label className="flex items-center gap-2 text-xs text-foreground">
               <input
@@ -558,17 +640,29 @@ function EventDialog({
           </label>
         </div>
         {event && event.kind === "meeting" && event.invitees?.length ? <InviteStatus eventId={event.id} className="mt-3" /> : null}
-        <footer className="mt-4 flex items-center justify-between">
+        </div>
+        <footer className="-mx-4 mt-3 flex shrink-0 items-center justify-between border-t border-border px-4 pt-3">
           <div>
             {event && onDelete ? (
-              <button
-                type="button"
-                onClick={onDelete}
-                className="flex items-center gap-2 text-xs text-destructive"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete event
-              </button>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button
+                  type="button"
+                  onClick={() => onDelete(false)}
+                  className="flex items-center gap-2 text-xs text-destructive"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {event.seriesId ? "Delete this date" : "Delete event"}
+                </button>
+                {event.seriesId ? (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(true)}
+                    className="text-xs text-destructive/80 underline-offset-2 hover:text-destructive hover:underline"
+                  >
+                    This and later dates
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
           <div className="flex gap-2">
@@ -581,10 +675,16 @@ function EventDialog({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || Boolean(repeatIssue)}
               className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
             >
-              {saving ? "Saving…" : event ? "Save changes" : "Create event"}
+              {saving
+                ? "Saving…"
+                : event
+                  ? "Save changes"
+                  : draft.repeat.mode !== "none" && !repeatIssue
+                    ? `Create ${repeatDates(firstKey, draft.repeat).length} meetings`
+                    : "Create event"}
             </button>
           </div>
         </footer>
@@ -645,6 +745,9 @@ function TimeGrid({
       })
     : "";
   const gridHeight = HOURS.length * PX_PER_HOUR;
+  const columnDay = (visibleIndex: number) => (days.length === 1 ? selectedDay : visibleIndex);
+  const allDay = events.filter((event) => event.allDay);
+  const timed = events.filter((event) => !event.allDay);
 
   return (
     <div ref={scroller} className="h-full overflow-auto">
@@ -710,6 +813,36 @@ function TimeGrid({
               </button>
             );
           })}
+          {allDay.length ? (
+            <>
+              <div className="flex items-start justify-end whitespace-nowrap border-t orion-grid-line pr-3 pt-2 text-[11px] font-medium text-muted-foreground/80">
+                All day
+              </div>
+              {days.map((day, visibleIndex) => (
+                <div key={`all-${day.key}`} className="flex min-w-0 flex-col gap-1 border-l border-t orion-grid-line p-1">
+                  {allDay
+                    .filter((event) => event.dayIndex === columnDay(visibleIndex))
+                    .map((event) => {
+                      const meta = eventKindMeta[event.kind];
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          onClick={() => onEvent(event)}
+                          title={`${event.title}\nAll day`}
+                          className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs font-semibold text-white/95 transition hover:brightness-125"
+                          style={{ backgroundColor: `${meta.color}26`, borderColor: `${meta.color}40` }}
+                        >
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
+                          <span className="truncate">{event.title}</span>
+                          {event.seriesId ? <Repeat className="ml-auto h-3 w-3 shrink-0 text-white/55" aria-label="Repeats" /> : null}
+                        </button>
+                      );
+                    })}
+                </div>
+              ))}
+            </>
+          ) : null}
         </div>
         <div
           className="relative grid grid-cols-[68px_repeat(var(--days),1fr)]"
@@ -733,10 +866,10 @@ function TimeGrid({
           </div>
 
           {days.map((day, visibleIndex) => {
-            const actualDay = days.length === 1 ? selectedDay : visibleIndex;
+            const actualDay = columnDay(visibleIndex);
             const isTodayColumn = day.key === todayKey;
             const isWeekend = /^(Sat|Sun)/.test(day.label);
-            const dayEvents = events.filter(
+            const dayEvents = timed.filter(
               (event) => event.dayIndex === actualDay,
             );
             return (
@@ -850,6 +983,9 @@ function TimeGrid({
                           </span>
                         </span>
                         <span className="min-w-0 flex-1" />
+                        {event.seriesId ? (
+                          <Repeat className="hidden h-3 w-3 shrink-0 text-white/50 @[120px]:block" aria-label="Repeats" />
+                        ) : null}
                         {event.attendees > 0 ? (
                           <span
                             className="hidden h-[18px] shrink-0 @[104px]:inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums leading-none text-white/80"
@@ -1155,14 +1291,24 @@ export function CalendarWorkspace() {
     // Untouched time: send back exactly what was saved, never a re-derived one.
     const was = dialogEvent?.whole;
     const keep =
-      dialogEvent?.startAt && dialogEvent.endAt && was &&
+      dialogEvent?.startAt && dialogEvent.endAt && was && draft.allDay === Boolean(dialogEvent.allDay) &&
       was.dayIndex === draft.dayIndex && was.startHour === draft.startHour && was.duration === draft.duration;
-    const wall = addDays(weekStart, draft.dayIndex);
-    wall.setUTCMinutes(Math.round(draft.startHour * 60));
-    const start = keep ? new Date(dialogEvent.startAt!) : instantOf(wall, timeZone);
-    const end = keep
-      ? new Date(dialogEvent.endAt!)
-      : new Date(start.getTime() + Math.round(draft.duration * 60) * 60_000);
+    // One span per date: a new repeating meeting has several, an edit one.
+    const spanOn = (key: string): [Date, Date] => {
+      const day = new Date(`${key}T00:00:00Z`);
+      if (draft.allDay) return [instantOf(day, timeZone), instantOf(addDays(day, 1), timeZone)];
+      const wall = new Date(day);
+      wall.setUTCMinutes(Math.round(draft.startHour * 60));
+      const from = instantOf(wall, timeZone);
+      return [from, new Date(from.getTime() + Math.round(draft.duration * 60) * 60_000)];
+    };
+    const firstKey = dayKey(addDays(weekStart, draft.dayIndex));
+    const keys = dialogEvent ? [firstKey] : repeatDates(firstKey, draft.repeat);
+    const [start, end] = keep ? [new Date(dialogEvent.startAt!), new Date(dialogEvent.endAt!)] : spanOn(keys[0]);
+    const repeats = keys.slice(1).map((key) => {
+      const [from, to] = spanOn(key);
+      return { start_at: from.toISOString(), end_at: to.toISOString() };
+    });
     const body = {
       title: draft.title,
       kind: draft.kind,
@@ -1173,15 +1319,45 @@ export function CalendarWorkspace() {
       end_at: end.toISOString(),
       invitees: draft.invitees,
       google_meet: draft.googleMeet,
+      all_day: draft.allDay,
+      ...(repeats.length ? { repeats } : {}),
     };
+    if (!dialogEvent && draft.roomId) {
+      setDialogEvent(undefined);
+      setDraftSlot(null);
+      try {
+        const saved = await scheduleInRoom(draft.roomId, {
+          title: draft.title,
+          agenda: draft.notes || null,
+          start_at: body.start_at,
+          end_at: body.end_at,
+          attendee_ids: null,
+          video: draft.googleMeet ? "google_meet" : "none",
+          video_url: null,
+          all_day: draft.allDay,
+          ...(repeats.length ? { repeats } : {}),
+        });
+        const many = (saved.count ?? 1) > 1 ? `${saved.count} meetings booked in the capsule` : "Meeting booked in the capsule";
+        if (saved.warning) toast.warning(`${many}. ${saved.warning}`);
+        else toast.success(many);
+      } catch (err) {
+        toast.error(friendlyError(err, "Couldn't book the capsule. Please try again."));
+      } finally {
+        setReloadKey((k) => k + 1);
+      }
+      return;
+    }
     // Show the change at once; put the old list back if the save fails.
     const editing = dialogEvent;
     const previous = apiEvents;
-    const { google_meet: _meet, ...fields } = body;
+    const { google_meet: _meet, repeats: _dates, ...fields } = body;
+    const temp = (start_at: string, end_at: string) => ({
+      ...fields, start_at, end_at, id: tempId(), meet_url: null, google_html_link: null, synced_to_google: false,
+    });
     setApiEvents((rows) =>
       editing
         ? rows.map((row) => (row.id === editing.id ? { ...row, ...fields } : row))
-        : [...rows, { ...fields, id: tempId(), meet_url: null, google_html_link: null, synced_to_google: false }],
+        : [...rows, temp(fields.start_at, fields.end_at), ...repeats.map((r) => temp(r.start_at, r.end_at))],
     );
     setDialogEvent(undefined);
     setDraftSlot(null);
@@ -1189,10 +1365,11 @@ export function CalendarWorkspace() {
       const saved = editing
         ? await calendarApi.updateEvent(editing.id, body)
         : await calendarApi.createEvent(body);
-      if (saved.warning) toast.warning(saved.warning);
+      const many = (saved.count ?? 1) > 1 ? `${saved.count} meetings created` : null;
+      if (saved.warning) toast.warning(many ? `${many}. ${saved.warning}` : saved.warning);
       else if (saved.meet_url && !editing?.meetUrl)
-        toast.success("Event created with a Google Meet link — invites sent");
-      else toast.success(editing ? "Event updated" : "Event created");
+        toast.success(`${many ?? "Event created"} with a Google Meet link — invites sent`);
+      else toast.success(editing ? "Event updated" : (many ?? "Event created"));
     } catch (err) {
       setApiEvents(previous);
       toast.error(friendlyError(err, "Couldn't save the event. Please try again."));
@@ -1212,14 +1389,25 @@ export function CalendarWorkspace() {
     setDraftSlot({ day, hour, kind });
     setDialogEvent(null);
   }
-  async function deleteEvent(id: string) {
-    if (!(await confirm({ title: "Delete this event?", description: "Everyone invited gets an email that it's cancelled.", confirmLabel: "Delete event" }))) return;
+  async function deleteEvent(event: OrionCalendarEvent, following = false) {
+    const id = event.id;
+    const ok = await confirm(
+      following
+        ? { title: "Delete this and later dates?", description: "This date and every later date of the repeating meeting are removed. Everyone invited gets one email that they're cancelled.", confirmLabel: "Delete dates" }
+        : { title: event.seriesId ? "Delete this date?" : "Delete this event?", description: event.seriesId ? "Only this date is removed; the other dates stay. Everyone invited gets an email that it's cancelled." : "Everyone invited gets an email that it's cancelled.", confirmLabel: event.seriesId ? "Delete date" : "Delete event" },
+    );
+    if (!ok) return;
     const previous = apiEvents;
-    setApiEvents((rows) => rows.filter((row) => row.id !== id));
+    const from = event.startAt ?? "";
+    setApiEvents((rows) =>
+      rows.filter((row) =>
+        following && event.seriesId ? !(row.series_id === event.seriesId && row.start_at >= from) : row.id !== id,
+      ),
+    );
     setDialogEvent(undefined);
     try {
-      await calendarApi.deleteEvent(id);
-      toast.success("Event deleted");
+      await calendarApi.deleteEvent(id, following);
+      toast.success(following ? "Dates deleted" : event.seriesId ? "Date deleted" : "Event deleted");
     } catch (err) {
       setApiEvents(previous);
       toast.error(friendlyError(err, "Couldn't delete the event. Please try again."));
@@ -1488,7 +1676,7 @@ export function CalendarWorkspace() {
                             }}
                           />
                           <span className="shrink-0 text-xs text-muted-foreground">
-                            {compactTime(event.startHour)}
+                            {event.allDay ? "All day" : compactTime(event.startHour)}
                           </span>
                           <span className="truncate text-xs text-foreground">
                             {event.title}
@@ -1570,7 +1758,7 @@ export function CalendarWorkspace() {
                         </a>
                       ) : null}
                       <span className="text-xs text-muted-foreground">
-                        {timeLabel(event.startHour)} · {durationLabel(event.duration)}
+                        {event.allDay ? "All day" : `${timeLabel(event.startHour)} · ${durationLabel(event.duration)}`}
                       </span>
                     </div>
                   ))}
@@ -1650,7 +1838,7 @@ export function CalendarWorkspace() {
                           }}
                         />
                         <span className="w-[52px] shrink-0 text-xs text-muted-foreground">
-                          {timeLabel(event.startHour)}
+                          {event.allDay ? "All day" : timeLabel(event.startHour)}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm text-foreground">
@@ -1665,7 +1853,7 @@ export function CalendarWorkspace() {
                           ) : null}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
-                          {durationLabel(event.duration)}
+                          {event.allDay ? null : durationLabel(event.duration)}
                         </span>
                       </button>
                     ))}
@@ -1825,7 +2013,7 @@ export function CalendarWorkspace() {
             setDraftSlot(null);
           }}
           onSave={saveEvent}
-          onDelete={dialogEvent ? () => deleteEvent(dialogEvent.id) : undefined}
+          onDelete={dialogEvent ? (following) => deleteEvent(dialogEvent, following) : undefined}
           key={`${dialogEvent?.id ?? "new"}-${editingDraft?.dayIndex ?? ""}-${editingDraft?.startHour ?? ""}`}
         />
       ) : null}

@@ -2,8 +2,10 @@
 
     GET    /api/v1/calendar/events?start=&end=     events in a range                      tasks:read
     POST   /api/v1/calendar/events                 create (+ Google event & Meet link)    tasks:write
-    PATCH  /api/v1/calendar/events/{id}            update (Google follows)                tasks:write
+                                                   with `repeats`: one event per date
+    PATCH  /api/v1/calendar/events/{id}            update one date (Google follows)       tasks:write
     DELETE /api/v1/calendar/events/{id}            delete (Google cancels, emails guests) tasks:write
+                                                   ?following=true: and the series' later dates
     GET    /api/v1/calendar/team                   workspace members, for invites         tasks:read
     GET    /api/v1/calendar/google                 connection status                      tasks:read
     GET    /api/v1/calendar/google/authorize       start Google sign-in                   integrations:write
@@ -27,6 +29,7 @@ from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.people_ops import Notification
 from apps.crm_api.models.team import SyncRoom
 from apps.crm_api.services import meetings, notices
+from apps.crm_api.services.series import MAX_DATES, Occurrence, check_repeats, check_span
 from apps.crm_api.services import notify as nt
 from apps.crm_api.services.syncup import visible_rooms
 from shared.auth_rbac import levels
@@ -58,17 +61,16 @@ class EventIn(BaseModel):
     end_at: datetime
     invitees: list[EmailStr] = Field(default_factory=list, max_length=100)
     google_meet: bool = True
+    all_day: bool = False
+    #: The later dates of a repeating meeting (create only); start_at/end_at is the first.
+    repeats: list[Occurrence] = Field(default_factory=list, max_length=MAX_DATES - 1)
 
     @model_validator(mode="after")
     def _check(self) -> EventIn:
         if self.kind not in KINDS:
             raise ValueError(f"kind must be one of {sorted(KINDS)}")
-        if self.start_at.tzinfo is None or self.end_at.tzinfo is None:
-            raise ValueError("start_at and end_at need a timezone")
-        if self.end_at <= self.start_at:
-            raise ValueError("end_at must be after start_at")
-        if self.end_at - self.start_at > timedelta(days=1):
-            raise ValueError("an event can last at most a day")
+        check_span(self.start_at, self.end_at, self.all_day)
+        check_repeats(self.start_at, self.repeats, self.all_day)
         return self
 
 
@@ -86,6 +88,10 @@ class EventOut(BaseModel):
     google_html_link: str | None
     synced_to_google: bool
     room_id: uuid.UUID | None = None
+    all_day: bool = False
+    series_id: uuid.UUID | None = None
+    #: How many events the request made (more than 1 for a series).
+    count: int = 1
     warning: str | None = None
 
 
@@ -95,11 +101,11 @@ class CallbackIn(BaseModel):
     redirect_uri: str = Field(min_length=1, max_length=500)
 
 
-def _out(e: CalendarEvent, warning: str | None = None) -> EventOut:
+def _out(e: CalendarEvent, warning: str | None = None, count: int = 1) -> EventOut:
     return EventOut(id=e.id, title=e.title, kind=e.kind, account=e.account, location=e.location, notes=e.notes,
                     start_at=e.start_at, end_at=e.end_at, invitees=list(e.invitees or []), meet_url=e.meet_url,
                     google_html_link=e.google_html_link, synced_to_google=bool(e.google_event_id), room_id=e.room_id,
-                    warning=warning)
+                    all_day=bool(e.all_day), series_id=e.series_id, count=count, warning=warning)
 
 
 # ── events ────────────────────────────────────────────────────────────────
@@ -119,17 +125,31 @@ async def list_events(db: Db, p: Read, start: Annotated[datetime, Query()], end:
 
 @router.post("/events", response_model=EventOut, status_code=status.HTTP_201_CREATED)
 async def create_event(payload: EventIn, db: Db, p: Write, background: BackgroundTasks) -> EventOut:
-    e = CalendarEvent(workspace_id=p.workspace_id, created_by=p.user_id, title=payload.title.strip(), kind=payload.kind,
-                      account=payload.account, location=payload.location, notes=payload.notes, start_at=payload.start_at,
-                      end_at=payload.end_at, invitees=sorted({str(i).lower() for i in payload.invitees}))
-    db.add(e)
-    await db.flush()
-    warning = await meetings.publish(db, p.workspace_id, e, google_meet=payload.google_meet, new=True)
-    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=None, after=notices.snapshot(e))
+    """A meeting, or with `repeats` a series: one event per date, sharing a series_id.
+    Invitees get one email for the whole series, listing its dates."""
+    spans = [(payload.start_at, payload.end_at), *((r.start_at, r.end_at) for r in payload.repeats)]
+    series = uuid.uuid4() if len(spans) > 1 else None
+    invitees = sorted({str(i).lower() for i in payload.invitees})
+    made: list[CalendarEvent] = []
+    warning: str | None = None
+    for start_at, end_at in spans:
+        e = CalendarEvent(workspace_id=p.workspace_id, created_by=p.user_id, title=payload.title.strip(),
+                          kind=payload.kind, account=payload.account, location=payload.location, notes=payload.notes,
+                          start_at=start_at, end_at=end_at, invitees=invitees, all_day=payload.all_day,
+                          series_id=series)
+        db.add(e)
+        await db.flush()
+        # Google emails guests about the first date only; the rest still reach their calendars.
+        w = await meetings.publish(db, p.workspace_id, e, google_meet=payload.google_meet, new=True, notify=not made)
+        warning = warning or w
+        made.append(e)
+    first = made[0]
+    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=first.id, before=None,
+                                  after=notices.snapshot(first), repeats=[e.start_at for e in made[1:]])
     await db.commit()
     background.add_task(nt.deliver_soon)
-    await db.refresh(e)
-    return _out(e, warning)
+    await db.refresh(first)
+    return _out(first, warning, len(made))
 
 
 async def _get(db: AsyncSession, ws: uuid.UUID, event_id: uuid.UUID) -> CalendarEvent:
@@ -213,7 +233,10 @@ async def event_invites(event_id: uuid.UUID, db: Db, p: Read) -> list[InviteOut]
 @router.patch("/events/{event_id}", response_model=EventOut)
 async def update_event(event_id: uuid.UUID, payload: EventIn, db: Db, p: Write, background: BackgroundTasks) -> EventOut:
     e = await _get(db, p.workspace_id, event_id)
+    if payload.repeats:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A meeting's dates are set when it's created")
     before = notices.snapshot(e)
+    e.all_day = payload.all_day
     e.title, e.kind, e.account, e.location, e.notes = payload.title.strip(), payload.kind, payload.account, payload.location, payload.notes
     e.start_at, e.end_at = payload.start_at, payload.end_at
     e.invitees = sorted({str(i).lower() for i in payload.invitees})
@@ -226,15 +249,28 @@ async def update_event(event_id: uuid.UUID, payload: EventIn, db: Db, p: Write, 
 
 
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_event(event_id: uuid.UUID, db: Db, p: Write, background: BackgroundTasks) -> None:
+async def delete_event(
+    event_id: uuid.UUID, db: Db, p: Write, background: BackgroundTasks,
+    following: Annotated[bool, Query()] = False,
+) -> None:
+    """Delete one date; with following=true, also the later dates of its series."""
     e = await _get(db, p.workspace_id, event_id)
+    doomed = [e]
+    if following and e.series_id is not None:
+        doomed = list((await db.execute(select(CalendarEvent).where(
+            CalendarEvent.workspace_id == p.workspace_id, CalendarEvent.series_id == e.series_id,
+            CalendarEvent.room_id.is_(None), CalendarEvent.start_at >= e.start_at,
+        ).order_by(CalendarEvent.start_at))).scalars())
     before = notices.snapshot(e)
     try:
-        await meetings.cancel(db, p.workspace_id, e)
+        for d in doomed:
+            await meetings.cancel(db, p.workspace_id, d)
     except meetings.ProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't cancel it: {exc}") from exc
-    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=before, after=None)
-    await db.delete(e)
+    await notices.meeting_changed(db, p.workspace_id, actor=p.user_id, event_id=e.id, before=before, after=None,
+                                  repeats=[d.start_at for d in doomed if d.id != e.id])
+    for d in doomed:
+        await db.delete(d)
     await db.commit()
     background.add_task(nt.deliver_soon)
 

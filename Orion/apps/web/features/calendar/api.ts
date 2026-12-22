@@ -15,6 +15,10 @@ export interface ApiCalendarEvent {
   google_html_link: string | null;
   synced_to_google: boolean;
   room_id?: string | null;
+  all_day?: boolean;
+  series_id?: string | null;
+  /** Events the create made: more than 1 for a repeating meeting. */
+  count?: number;
   warning?: string | null;
 }
 
@@ -28,6 +32,9 @@ export interface CalendarEventInput {
   end_at: string;
   invitees: string[];
   google_meet: boolean;
+  all_day: boolean;
+  /** The later dates of a repeating meeting (create only). */
+  repeats?: { start_at: string; end_at: string }[];
 }
 
 export interface GoogleStatus {
@@ -48,7 +55,9 @@ export const createEvent = (body: CalendarEventInput) =>
   crmApi<ApiCalendarEvent>(`${BASE}/events`, { method: "POST", body });
 export const updateEvent = (id: string, body: CalendarEventInput) =>
   crmApi<ApiCalendarEvent>(`${BASE}/events/${id}`, { method: "PATCH", body });
-export const deleteEvent = (id: string) => crmApi<void>(`${BASE}/events/${id}`, { method: "DELETE" });
+/** `following`: also delete the later dates of its repeating series. */
+export const deleteEvent = (id: string, following = false) =>
+  crmApi<void>(`${BASE}/events/${id}${following ? "?following=true" : ""}`, { method: "DELETE" });
 export const listTeam = () => crmApi<{ email: string; name: string }[]>(`${BASE}/team`);
 
 export const googleStatus = () => crmApi<GoogleStatus>(`${BASE}/google`);

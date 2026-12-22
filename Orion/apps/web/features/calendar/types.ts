@@ -1,3 +1,5 @@
+import type { RepeatRule } from "./repeat";
+
 export type CalendarView = "day" | "week" | "month" | "agenda";
 export type CalendarEventKind = "meeting" | "call" | "task" | "review" | "other";
 
@@ -27,6 +29,10 @@ export interface OrionCalendarEvent {
   googleLink?: string | null;
   /** Set for a Sync-up meeting: it is changed in its room, not here. */
   roomId?: string | null;
+  /** Fills its whole day: shown in the all-day row, not on the hour grid. */
+  allDay?: boolean;
+  /** Shared by the dates of one repeating meeting. */
+  seriesId?: string | null;
 }
 
 export interface CalendarEventDraft {
@@ -42,4 +48,9 @@ export interface CalendarEventDraft {
   notes: string;
   /** Create a Google Calendar event with a Meet link (when Google is connected). */
   googleMeet: boolean;
+  allDay: boolean;
+  /** Book it in this Sync-up capsule ("" = none): everyone in it is invited. */
+  roomId: string;
+  /** How a new meeting repeats (ignored when editing one date). */
+  repeat: RepeatRule;
 }

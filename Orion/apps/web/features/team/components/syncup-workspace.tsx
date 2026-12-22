@@ -2,9 +2,11 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Trash2, Users, Video, X } from "lucide-react";
+import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Repeat, Trash2, Users, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { InviteStatus } from "@/features/calendar/components/invite-status";
+import { RepeatPicker } from "@/features/calendar/components/repeat-picker";
+import { defaultRule, repeatDates, repeatProblem } from "@/features/calendar/repeat";
 
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { cn, getInitials } from "@/shared/lib/utils";
@@ -222,8 +224,9 @@ function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: stri
                       <button type="button" onClick={() => onOpen(m)} disabled={!m.can_edit || +new Date(m.end_at) < now}
                         className="w-full rounded-lg border border-primary/25 bg-primary/10 px-2 py-1.5 text-left transition enabled:hover:border-primary/60 disabled:cursor-default">
                         <span className="flex items-center gap-1 text-xs font-semibold text-primary">
-                          {clock(m.start_at)}–{clock(m.end_at)}
+                          {m.all_day ? "All day" : `${clock(m.start_at)}–${clock(m.end_at)}`}
                           {m.meet_url ? <Video className="h-3 w-3" aria-label="Has a Meet link" /> : null}
+                          {m.series_id ? <Repeat className="h-3 w-3" aria-label="Repeats" /> : null}
                         </span>
                         <span className="block truncate text-xs text-foreground">{m.title}</span>
                         <span className="block text-xs text-muted-foreground">{m.invitees.length} invited</span>
@@ -242,7 +245,8 @@ function WeekSchedule({ room, onBook, onOpen }: { room: Room; onBook: (day: stri
 }
 
 function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: Meeting | null; day?: string; onClose: () => void }) {
-  const { schedule, reschedule } = useMeetingMutations(room.id);
+  const { schedule, reschedule, cancelFollowing } = useMeetingMutations(room.id);
+  const confirm = useConfirm();
   const start = localParts(meeting?.start_at, day);
   const [title, setTitle] = useState(meeting?.title ?? `${room.name} sync`);
   const [agenda, setAgenda] = useState(meeting?.agenda ?? "");
@@ -256,10 +260,33 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
   const apps = useVideoApps();
   const [video, setVideo] = useState<VideoChoice>(meeting ? meeting.video ?? "none" : defaultVideo(apps.zoom, apps.google));
   const [videoUrl, setVideoUrl] = useState(meeting?.video === "link" ? meeting.meet_url ?? "" : "");
+  const [allDay, setAllDay] = useState(Boolean(meeting?.all_day));
+  const [repeat, setRepeat] = useState(() => defaultRule(start.date));
+  const keys = meeting ? [date] : repeatDates(date, repeat);
+  const repeatIssue = meeting ? null : repeatProblem(date, repeat, keys);
+  /** Local start and end of the meeting on one date. */
+  const spanOn = (key: string): [Date, Date] => {
+    if (allDay) {
+      const from = new Date(`${key}T00:00`);
+      return [from, new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)];
+    }
+    const from = new Date(`${key}T${time}`);
+    return [from, new Date(+from + minutes * 60000)];
+  };
+  async function cancelLater() {
+    if (!meeting) return;
+    if (!(await confirm({ title: "Cancel this and later dates?", description: "This date and every later date of the repeating meeting are cancelled. Everyone invited gets one email.", confirmLabel: "Cancel dates", cancelLabel: "Keep them" }))) return;
+    cancelFollowing.mutate(meeting.id, {
+      onSuccess: () => toast.success("Dates cancelled"),
+      onError: (error) => toast.error(errorText(error, "Couldn't cancel the dates")),
+    });
+    onClose();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const begins = new Date(`${date}T${time}`);
+    if (repeatIssue) return toast.error(repeatIssue);
+    const [begins, ends] = spanOn(keys[0] ?? date);
     if (Number.isNaN(+begins)) return toast.error("Pick a date and time");
     // an invitation is for later; moving a past meeting only to a time ahead
     if (begins.getTime() < Date.now() - 5 * 60_000 && (!meeting || begins.getTime() !== new Date(meeting.start_at).getTime())) return toast.error("Pick a future time. That one has already passed.");
@@ -269,10 +296,14 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
       title: title.trim() || `${room.name} sync`,
       agenda: agenda.trim() || null,
       start_at: begins.toISOString(),
-      end_at: new Date(+begins + minutes * 60000).toISOString(),
+      end_at: ends.toISOString(),
       attendee_ids: everyone ? null : attendees,
       video,
       video_url: video === "link" ? videoUrl.trim() : null,
+      all_day: allDay,
+      ...(keys.length > 1
+        ? { repeats: keys.slice(1).map((key) => { const [from, to] = spanOn(key); return { start_at: from.toISOString(), end_at: to.toISOString() }; }) }
+        : {}),
     };
     if (meeting) {
       // shows at once; a failed save rolls back with its own toast
@@ -284,7 +315,9 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
     }
     try {
       const saved = await schedule.mutateAsync(body);
-      if (saved.warning) toast.warning(saved.warning);
+      const many = (saved.count ?? 1) > 1 ? `${saved.count} meetings scheduled` : null;
+      if (saved.warning) toast.warning(many ? `${many}. ${saved.warning}` : saved.warning);
+      else if (many) toast.success(many);
       else toast.success(saved.meet_url && saved.video ? (saved.video === "link" ? "Meeting scheduled with your link" : `Meeting scheduled with a ${VIDEO_LABEL[saved.video]} link`) : "Meeting scheduled");
       onClose();
     } catch (error) {
@@ -294,19 +327,40 @@ function MeetingDialog({ room, meeting, day, onClose }: { room: Room; meeting: M
 
   return (
     <Dialog title={meeting ? "Edit meeting" : "Schedule a meeting"} intro={`In ${room.name}. Everyone you pick from this capsule gets an email with a calendar invite and an alert in ORION.`}
-      onClose={onClose} onSubmit={submit} saving={schedule.isPending || reschedule.isPending} submitLabel={meeting ? "Save changes" : "Schedule"}>
+      onClose={onClose} onSubmit={submit} saving={schedule.isPending || reschedule.isPending} submitLabel={meeting ? "Save changes" : keys.length > 1 && !repeatIssue ? `Schedule ${keys.length} meetings` : "Schedule"}>
       <label className="block text-xs text-muted-foreground">Title
         <input autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} className={field} />
       </label>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <label className="block text-xs text-muted-foreground">Date<input type="date" value={date} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setDate(e.target.value)} className={field} /></label>
-        <label className="block text-xs text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
-        <label className="block text-xs text-muted-foreground">Length
-          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={field}>
-            {[...new Set([...DURATIONS, minutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
-          </select>
-        </label>
+      <div className={cn("grid gap-3", !allDay && "sm:grid-cols-3")}>
+        <div className="block text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="meeting-date">Date</label>
+            <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+              <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} className="accent-[hsl(var(--primary))]" />
+              All day
+            </label>
+          </div>
+          <input id="meeting-date" type="date" value={date} min={new Date().toLocaleDateString("en-CA")} onChange={(e) => setDate(e.target.value)} className={field} />
+        </div>
+        {allDay ? null : (
+          <>
+            <label className="block text-xs text-muted-foreground">Start<input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} /></label>
+            <label className="block text-xs text-muted-foreground">Length
+              <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={field}>
+                {[...new Set([...DURATIONS, minutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
+              </select>
+            </label>
+          </>
+        )}
       </div>
+      {!meeting ? (
+        <RepeatPicker first={date} today={new Date().toLocaleDateString("en-CA")} rule={repeat} onChange={setRepeat} />
+      ) : meeting.series_id ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-2"><Repeat className="h-3.5 w-3.5 shrink-0 text-primary" />Part of a repeating meeting. Changes apply to this date only.</span>
+          <button type="button" onClick={cancelLater} className="text-red-400 underline-offset-2 hover:underline">Cancel this and later dates</button>
+        </div>
+      ) : null}
       <label className="block text-xs text-muted-foreground">Agenda <span className="opacity-70">(optional)</span>
         <textarea value={agenda} maxLength={5000} onChange={(e) => setAgenda(e.target.value)} className="orion-glass-control mt-1.5 min-h-20 w-full resize-none rounded-lg p-3 text-sm text-foreground outline-none" />
       </label>
@@ -330,7 +384,7 @@ function MeetingRow({ meeting, past, onOpen, onEdit, onCancel }: { meeting: Meet
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><CalendarClock className="h-4 w-4" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-medium text-foreground">{meeting.title}</span>
-        <span className="block text-xs text-muted-foreground">{when(meeting.start_at)} · {meeting.can_edit && meeting.invitees.length ? <button type="button" onClick={() => setShowInvites((v) => !v)} aria-expanded={showInvites} className="underline-offset-2 hover:text-foreground hover:underline">{meeting.invitees.length} invited</button> : `${meeting.invitees.length} invited`}{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
+        <span className="block text-xs text-muted-foreground">{meeting.all_day ? `${new Date(meeting.start_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · All day` : when(meeting.start_at)}{meeting.series_id ? " · Repeats" : ""} · {meeting.can_edit && meeting.invitees.length ? <button type="button" onClick={() => setShowInvites((v) => !v)} aria-expanded={showInvites} className="underline-offset-2 hover:text-foreground hover:underline">{meeting.invitees.length} invited</button> : `${meeting.invitees.length} invited`}{meeting.video ? ` · ${VIDEO_LABEL[meeting.video]}` : ""}{meeting.synced_to_google ? " · on Google Calendar" : ""}</span>
       </span>
       <span className="flex items-center gap-1">
         {!past ? (

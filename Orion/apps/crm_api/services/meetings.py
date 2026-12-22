@@ -83,6 +83,7 @@ def _event_kw(e: CalendarEvent, with_meet: bool, timezone: str) -> dict[str, Any
         "location": e.location,
         "invitees": list(e.invitees or []),
         "with_meet": with_meet,
+        "all_day": bool(e.all_day),
     }
 
 
@@ -96,9 +97,11 @@ async def _record(
 
 
 async def publish(
-    db: AsyncSession, ws: uuid.UUID, e: CalendarEvent, *, google_meet: bool, new: bool
+    db: AsyncSession, ws: uuid.UUID, e: CalendarEvent, *, google_meet: bool, new: bool,
+    notify: bool = True,
 ) -> str | None:
-    """Create or update the event on Google. Returns a warning for the user, or None."""
+    """Create or update the event on Google. Returns a warning for the user, or None.
+    notify=False: Google adds it to the guests' calendars without emailing them."""
     try:
         g = await google(db, ws)
         if g:
@@ -106,7 +109,7 @@ async def publish(
             tz = str(await zone_of(db, ws, e.created_by))  # the organiser's zone
             if new or not e.google_event_id:
                 kw = _event_kw(e, google_meet, tz)
-                res = await run_in_threadpool(gc.create_event, token, **kw)
+                res = await run_in_threadpool(gc.create_event, token, notify=notify, **kw)
             else:
                 res = await run_in_threadpool(
                     gc.update_event,

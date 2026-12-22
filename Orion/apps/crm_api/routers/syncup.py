@@ -35,6 +35,7 @@ from apps.crm_api.models.team import SyncRoom, SyncRoomMember, Team
 from apps.crm_api.routers import meeting_attendance
 from apps.crm_api.services import meetings, notices
 from apps.crm_api.services import notify as nt
+from apps.crm_api.services.series import MAX_DATES, Occurrence, check_repeats, check_span
 from apps.crm_api.services.syncup import (
     Access,
     room_access,
@@ -91,6 +92,9 @@ class MeetingIn(BaseModel):
     )  # None: everyone in the room
     video: Literal["google_meet", "zoom", "link", "none"] = "google_meet"
     video_url: str | None = Field(default=None, max_length=300)  # for "link"
+    all_day: bool = False
+    #: The later dates of a repeating meeting (create only); start_at/end_at is the first.
+    repeats: list[Occurrence] = Field(default_factory=list, max_length=MAX_DATES - 1)
 
     @model_validator(mode="after")
     def _check(self) -> MeetingIn:
@@ -101,12 +105,8 @@ class MeetingIn(BaseModel):
             self.video_url = url.geturl()
         else:
             self.video_url = None
-        if self.start_at.tzinfo is None or self.end_at.tzinfo is None:
-            raise ValueError("start_at and end_at need a timezone")
-        if self.end_at <= self.start_at:
-            raise ValueError("end_at must be after start_at")
-        if self.end_at - self.start_at > timedelta(days=1):
-            raise ValueError("a meeting can last at most a day")
+        check_span(self.start_at, self.end_at, self.all_day)
+        check_repeats(self.start_at, self.repeats, self.all_day)
         self.title = " ".join(self.title.split()) or "Meeting"
         return self
 
@@ -130,6 +130,10 @@ class MeetingOut(BaseModel):
     google_html_link: str | None
     synced_to_google: bool
     can_edit: bool
+    all_day: bool = False
+    series_id: uuid.UUID | None = None
+    #: How many meetings the request made (more than 1 for a series).
+    count: int = 1
     warning: str | None = None
 
 
@@ -211,7 +215,7 @@ async def _set_members(
 
 
 def _meeting_out(
-    e: CalendarEvent, p: Principal, access: Access, warning: str | None = None
+    e: CalendarEvent, p: Principal, access: Access, warning: str | None = None, count: int = 1
 ) -> MeetingOut:
     return MeetingOut(
         id=e.id,
@@ -226,6 +230,9 @@ def _meeting_out(
         google_html_link=e.google_html_link,
         synced_to_google=bool(e.google_event_id),
         can_edit=access.manage or e.created_by == p.user_id,
+        all_day=bool(e.all_day),
+        series_id=e.series_id,
+        count=count,
         warning=warning,
     )
 
@@ -308,7 +315,8 @@ async def _ensure_free(
 
 
 async def _video_and_calendar(
-    db: AsyncSession, p: Principal, e: CalendarEvent, payload: MeetingIn, *, new: bool
+    db: AsyncSession, p: Principal, e: CalendarEvent, payload: MeetingIn, *, new: bool,
+    notify: bool = True,
 ) -> str | None:
     """Set how people meet (switching cleans up the old video), then put the
     meeting on Google Calendar. Returns warnings for the user, or None."""
@@ -331,7 +339,7 @@ async def _video_and_calendar(
         if payload.video == "zoom" and (w := await meetings.publish_zoom(db, p.workspace_id, e)):
             warnings.append(w)
     w = await meetings.publish(
-        db, p.workspace_id, e, google_meet=payload.video == "google_meet", new=new
+        db, p.workspace_id, e, google_meet=payload.video == "google_meet", new=new, notify=notify
     )
     if w:
         warnings.append(w)
@@ -460,38 +468,52 @@ async def list_meetings(
 async def schedule(
     room_id: uuid.UUID, payload: MeetingIn, db: Db, p: Write, background: BackgroundTasks
 ) -> MeetingOut:
+    """One meeting, or with `repeats` one per date (a series). The capsule
+    must be free at every date; invitees get one email listing them all."""
     room, access = await _room(db, p, room_id)
     _not_in_the_past(payload.start_at)
     invitees = await _invitees(db, p, room, payload.attendee_ids)
-    await _ensure_free(db, room, payload.start_at, payload.end_at)
-    e = CalendarEvent(
-        workspace_id=p.workspace_id,
-        created_by=p.user_id,
-        room_id=room.id,
-        kind="meeting",
-        title=payload.title,
-        account=room.name,
-        notes=payload.agenda,
-        start_at=payload.start_at,
-        end_at=payload.end_at,
-        invitees=invitees,
-    )
-    db.add(e)
-    await db.flush()
-    warning = await _video_and_calendar(db, p, e, payload, new=True)
+    spans = [(payload.start_at, payload.end_at), *((r.start_at, r.end_at) for r in payload.repeats)]
+    for start_at, end_at in spans:
+        await _ensure_free(db, room, start_at, end_at)
+    series = uuid.uuid4() if len(spans) > 1 else None
+    made: list[CalendarEvent] = []
+    warning: str | None = None
+    for start_at, end_at in spans:
+        e = CalendarEvent(
+            workspace_id=p.workspace_id,
+            created_by=p.user_id,
+            room_id=room.id,
+            kind="meeting",
+            title=payload.title,
+            account=room.name,
+            notes=payload.agenda,
+            start_at=start_at,
+            end_at=end_at,
+            invitees=invitees,
+            all_day=payload.all_day,
+            series_id=series,
+        )
+        db.add(e)
+        await db.flush()
+        w = await _video_and_calendar(db, p, e, payload, new=True, notify=not made)
+        warning = warning or w
+        made.append(e)
+    first = made[0]
     await notices.meeting_changed(
         db,
         p.workspace_id,
         actor=p.user_id,
-        event_id=e.id,
+        event_id=first.id,
         before=None,
-        after=notices.snapshot(e),
+        after=notices.snapshot(first),
         link="/sync-up",
+        repeats=[e.start_at for e in made[1:]],
     )
     await db.commit()
     background.add_task(nt.deliver_soon)
-    await db.refresh(e)
-    return _meeting_out(e, p, access, warning)
+    await db.refresh(first)
+    return _meeting_out(first, p, access, warning, len(made))
 
 
 def _not_in_the_past(start_at: datetime) -> None:
@@ -519,9 +541,14 @@ async def reschedule(
             status.HTTP_403_FORBIDDEN,
             "Only the organiser or a capsule manager can change this meeting",
         )
+    if payload.repeats:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "A meeting's dates are set when it's created"
+        )
     if payload.start_at != e.start_at:
         _not_in_the_past(payload.start_at)  # moving it: only to a time still ahead
     before = notices.snapshot(e)
+    e.all_day = payload.all_day
     invitees = await _invitees(db, p, room, payload.attendee_ids)
     await _ensure_free(db, room, payload.start_at, payload.end_at, skip=e.id)
     e.title, e.notes, e.start_at, e.end_at = (
@@ -549,8 +576,14 @@ async def reschedule(
 
 @router.delete("/rooms/{room_id}/meetings/{meeting_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def cancel_meeting(
-    room_id: uuid.UUID, meeting_id: uuid.UUID, db: Db, p: Write, background: BackgroundTasks
+    room_id: uuid.UUID,
+    meeting_id: uuid.UUID,
+    db: Db,
+    p: Write,
+    background: BackgroundTasks,
+    following: Annotated[bool, Query()] = False,
 ) -> None:
+    """Cancel one date; with following=true, also the later dates of its series."""
     room, access = await _room(db, p, room_id)
     e = await _meeting(db, room, meeting_id)
     if not (access.manage or e.created_by == p.user_id):
@@ -558,8 +591,24 @@ async def cancel_meeting(
             status.HTTP_403_FORBIDDEN,
             "Only the organiser or a capsule manager can cancel this meeting",
         )
+    doomed = [e]
+    if following and e.series_id is not None:
+        doomed = list(
+            (
+                await db.execute(
+                    select(CalendarEvent)
+                    .where(
+                        CalendarEvent.room_id == room.id,
+                        CalendarEvent.series_id == e.series_id,
+                        CalendarEvent.start_at >= e.start_at,
+                    )
+                    .order_by(CalendarEvent.start_at)
+                )
+            ).scalars()
+        )
     try:
-        await meetings.cancel(db, p.workspace_id, e)
+        for d in doomed:
+            await meetings.cancel(db, p.workspace_id, d)
     except meetings.ProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Couldn't cancel it: {exc}") from exc
     await notices.meeting_changed(
@@ -570,8 +619,10 @@ async def cancel_meeting(
         before=notices.snapshot(e),
         after=None,
         link="/sync-up",
+        repeats=[d.start_at for d in doomed if d.id != e.id],
     )
-    await db.delete(e)
+    for d in doomed:
+        await db.delete(d)
     await db.commit()
     background.add_task(nt.deliver_soon)
 

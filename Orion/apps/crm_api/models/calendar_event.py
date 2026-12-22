@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text, false
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -37,6 +37,12 @@ class CalendarEvent(WorkspaceEntity):
     start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
     end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     invitees: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default="[]")
+    # Fills its whole day (start and end are midnights in the organiser's zone).
+    all_day: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    # The dates of one repeating meeting share this; None for a one-off.
+    series_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), nullable=True, index=True
+    )
 
     meet_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     google_event_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
