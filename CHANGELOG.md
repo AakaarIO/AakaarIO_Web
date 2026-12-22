@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.13.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.12.0...v0.13.0) (2026-12-22)
+
+
+### Features
+
+* **orion:** sessions show their team, and session work goes only to it ([4643943](https://github.com/AakaarIO/AakaarIO_Web/commit/464394396eb8c3da6f514b25a1617b9e09f91039))
+* **orion:** sessions show their team, and session work goes only to it ([0e217b6](https://github.com/AakaarIO/AakaarIO_Web/commit/0e217b64b83174320bf132bdfe0f8e48842d33f1))
+
+
+### Bug Fixes
+
+* **orion:** automation row menu no longer cut off by the table ([1ffe263](https://github.com/AakaarIO/AakaarIO_Web/commit/1ffe263efb3128daa626ce3f5ea8bcb86e0ea462))
+* **orion:** automation row menu no longer cut off by the table ([105cb1a](https://github.com/AakaarIO/AakaarIO_Web/commit/105cb1af4a72dec9dd901041460a8b604263a8fc))
+
 ## [0.12.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.11.0...v0.12.0) (2026-12-22)
 
 
