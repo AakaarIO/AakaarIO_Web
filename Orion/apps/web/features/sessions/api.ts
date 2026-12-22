@@ -38,6 +38,16 @@ export interface Report extends Progress {
   as_of: string;
 }
 
+/** Someone in the session's team (everyone, for a company-wide session). */
+export interface SessionMember {
+  id: string;
+  name: string;
+  role: "lead" | "member" | null;
+  /** Tasks in this session assigned to them, and how many are done. */
+  tasks: number;
+  done: number;
+}
+
 export interface WorkSession {
   id: string;
   name: string;
@@ -51,6 +61,7 @@ export interface WorkSession {
   progress: Progress;
   reports?: Report[];
   next_report?: Pick<Report, "kind" | "week" | "as_of"> | null;
+  members?: SessionMember[];
 }
 
 export interface SessionInput {

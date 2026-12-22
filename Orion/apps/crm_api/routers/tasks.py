@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.github import GithubCommit, GithubLink, GithubPull
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
+from apps.crm_api.models.team import TeamMember
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.schemas.common import PageResponse
 from apps.crm_api.schemas.task import (
@@ -172,12 +173,23 @@ async def list_tasks(
 
 
 @router.get("/assignable", response_model=list[PersonRef])
-async def assignable_people(db: Db, principal: Read) -> list[PersonRef]:
-    """Who this caller may give work to, themselves first."""
+async def assignable_people(
+    db: Db, principal: Read, session_id: uuid.UUID | None = None
+) -> list[PersonRef]:
+    """Who this caller may give work to, themselves first. With a session,
+    only the people in that session's team."""
     reach = await reach_of(db, principal)
     stmt = select(User).where(User.workspace_id == principal.workspace_id, User.is_active.is_(True))
     if reach.manages is not None:
         stmt = stmt.where(User.id.in_(reach.manages | {reach.me}))
+    if session_id is not None:
+        session = await db.get(WorkSession, session_id)
+        if session is None or session.workspace_id != principal.workspace_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+        if session.team_id is not None:
+            stmt = stmt.where(
+                User.id.in_(select(TeamMember.user_id).where(TeamMember.team_id == session.team_id))
+            )
     people = (await db.execute(stmt.order_by(User.full_name, User.email))).scalars()
     return sorted(
         (PersonRef(id=u.id, name=u.full_name or u.email) for u in people),

@@ -11,6 +11,7 @@ import { useMe, TEAM_LEAD } from "@/features/access/api";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { friendlyError } from "@/shared/lib/friendly-error";
+import { cn } from "@/shared/lib/utils";
 import { maxLength, required, rules } from "@/shared/lib/validators";
 import { SIZES, shortDay, todayIso, useAssignable, useWorkMutations, type TaskInput } from "../api";
 import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
@@ -27,12 +28,12 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
   onClose: () => void;
   onSaved?: (task: ApiTask) => void;
 }) {
-  const people = useAssignable().data ?? [];
   const me = useMe().data;
   const targets = useTargets().data ?? [];
   // undefined until chosen: a bug goes to the usual repository unless they say otherwise
   const [picked, setPicked] = useState<number | null | undefined>(undefined);
-  const sessions = (useSessions().data ?? []).filter((s) => s.state !== "closed");
+  const allSessions = useSessions().data ?? [];
+  const sessions = allSessions.filter((s) => s.state !== "closed");
   const { create, update } = useWorkMutations();
   const [draft, setDraft] = useState<TaskInput>({
     title: task?.title ?? "",
@@ -53,13 +54,20 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
   const repoId = picked === undefined ? (bug ? targets[0]?.id ?? null : null) : picked;
   const repo = targets.find((t) => t.id === repoId);
   const heading = task ? (bug ? "Edit bug" : "Edit task") : bug ? "Report a bug" : "New task";
-  // Someone assigned by a person with a wider reach still has to show here.
+  // A team's session only takes work for people in that team.
+  const assignable = useAssignable(draft.session_id);
+  const people = assignable.data ?? [];
+  const team = allSessions.find((s) => s.id === draft.session_id)?.team ?? null;
   const listed = people.some((p) => p.id === draft.assigned_to);
+  const outsider = Boolean(draft.assigned_to) && assignable.isSuccess && !listed;
+  // A new task drops a choice the session's team doesn't include (by default
+  // that's you). An existing one keeps showing who has it, with a warning.
+  const assignedTo = !task && outsider ? null : draft.assigned_to;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!v.validateAll()) return;
-    const body = { ...draft, title: draft.title.trim(), description: draft.description?.trim() || null };
+    const body = { ...draft, assigned_to: assignedTo, title: draft.title.trim(), description: draft.description?.trim() || null };
     const onSuccess = (saved: ApiTask) => {
       toast.success(task ? "Changes saved" : bug ? "Bug reported" : "Task created");
       onSaved?.(saved);
@@ -88,11 +96,16 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
           </label>
           <label className="text-xs text-muted-foreground">
             Assigned to
-            <select value={draft.assigned_to ?? ""} onChange={(e) => set("assigned_to", e.target.value || null)} className={field}>
+            <select value={assignedTo ?? ""} onChange={(e) => set("assigned_to", e.target.value || null)} className={field}>
               <option value="">Nobody yet</option>
-              {draft.assigned_to && !listed ? <option value={draft.assigned_to}>{task?.assignee_name ?? "Current person"}</option> : null}
+              {assignedTo && !listed ? <option value={assignedTo}>{task?.assignee_name ?? "Current person"}</option> : null}
               {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === me?.user_id ? " (you)" : ""}</option>)}
             </select>
+            {team ? (
+              <span className={cn("mt-1 block", task && outsider ? "text-warning" : "")}>
+                {task && outsider ? `Not in the ${team.name} team. Pick someone from the team to keep this in the session.` : `Only people in the ${team.name} team.`}
+              </span>
+            ) : null}
           </label>
           <label className="text-xs text-muted-foreground">
             Due date

@@ -54,11 +54,14 @@ export const shortDay = (iso: string) => {
 };
 
 /** Who the signed-in person may give work to, themselves first. */
-export function useAssignable() {
+/** Who the caller may give work to; with a session, only that session's team. */
+export function useAssignable(sessionId?: string | null) {
   const enabled = useAuthStore((state) => Boolean(state.accessToken));
   return useQuery({
-    queryKey: ["crm", "tasks-assignable"],
-    queryFn: () => crmApi<{ id: string; name: string }[]>("/api/v1/tasks/assignable"),
+    queryKey: ["crm", "tasks-assignable", sessionId ?? null],
+    queryFn: () => crmApi<{ id: string; name: string }[]>(
+      sessionId ? `/api/v1/tasks/assignable?session_id=${encodeURIComponent(sessionId)}` : "/api/v1/tasks/assignable",
+    ),
     enabled,
     staleTime: 60_000,
   });

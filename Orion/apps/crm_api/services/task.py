@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.deal import Deal
 from apps.crm_api.models.lead import Lead
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
+from apps.crm_api.models.team import Team, TeamMember
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.repositories.task import TaskRepository
 from apps.crm_api.services import github_sync, notices
@@ -103,6 +104,25 @@ class TaskService:
             ):
                 raise NotAllowedError("You can only plan work into your own teams' sessions")
 
+    async def _check_team(self, session_id: uuid.UUID | None, person: uuid.UUID | None) -> None:
+        """Work in a team's session goes to someone in that team."""
+        if session_id is None or person is None:
+            return
+        session = await self._session.get(WorkSession, session_id)
+        if session is None or session.team_id is None:
+            return
+        member = await self._session.scalar(
+            select(TeamMember.id).where(
+                TeamMember.team_id == session.team_id, TeamMember.user_id == person
+            )
+        )
+        if member is None:
+            team = await self._session.get(Team, session.team_id)
+            name = team.name if team else "session's"
+            raise InvalidTaskError(
+                f"Only people in the {name} team can be given work in this session"
+            )
+
     def _event(self, task: Task, kind: str, before: Any = None, after: Any = None) -> None:
         self._session.add(
             TaskEvent(
@@ -118,6 +138,7 @@ class TaskService:
     # ── changes ───────────────────────────────────────────────────────────
     async def create(self, *, github_repo_id: int | None = None, **fields: Any) -> Task:
         await self._check(fields)
+        await self._check_team(fields.get("session_id"), fields.get("assigned_to"))
         if fields.get("session_id"):
             fields["session_added_at"] = datetime.now(UTC)
         task = await self._repo.create(created_by=self._reach.me, **fields)
@@ -146,6 +167,11 @@ class TaskService:
             raise NotAllowedError("You can move this task along, but not change its details")
         changed = {k: v for k, v in fields.items() if getattr(task, k) != v}
         await self._check(changed)
+        if {"assigned_to", "session_id"} & set(changed):
+            await self._check_team(
+                changed.get("session_id", task.session_id),
+                changed.get("assigned_to", task.assigned_to),
+            )
         old_assignee = task.assigned_to
         for key, value in changed.items():
             if key in ("due_date", "assigned_to", "session_id", "size"):

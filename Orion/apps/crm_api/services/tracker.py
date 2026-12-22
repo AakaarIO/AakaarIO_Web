@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.task import Task
+from apps.crm_api.models.team import TeamMember
 from apps.crm_api.models.work_session import SessionReport, WorkSession
 from apps.crm_api.services.work import end_of, start_of, today
 from shared.db.models.user import User
@@ -243,6 +244,26 @@ async def save_all_due(db: AsyncSession) -> int:
     return sum([await save_due_reports(db, s) for s in sessions])
 
 
+async def team_of(db: AsyncSession, session: WorkSession) -> list[tuple[User, str | None]]:
+    """Who works in a session: its team's active members, leads first. A
+    company-wide session (no team) has everyone active in the workspace, with
+    no role."""
+    if session.team_id is None:
+        rows = await db.execute(
+            select(User)
+            .where(User.workspace_id == session.workspace_id, User.is_active.is_(True))
+            .order_by(User.full_name, User.email)
+        )
+        return [(u, None) for u in rows.scalars()]
+    rows = await db.execute(
+        select(User, TeamMember.role)
+        .join(TeamMember, TeamMember.user_id == User.id)
+        .where(TeamMember.team_id == session.team_id, User.is_active.is_(True))
+        .order_by(TeamMember.role != "lead", User.full_name, User.email)
+    )
+    return [(u, role) for u, role in rows.tuples()]
+
+
 async def people_names(db: AsyncSession, ids: Iterable[str]) -> dict[str, str]:
     wanted = {uuid.UUID(i) for i in ids if i}
     rows = await db.execute(select(User).where(User.id.in_(wanted)))
@@ -257,5 +278,6 @@ __all__ = [
     "save_due_reports",
     "state_of",
     "tasks_of",
+    "team_of",
     "working_days",
 ]
