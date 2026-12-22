@@ -119,7 +119,8 @@ def revoke(creds: Credentials) -> None:
 
 # ── events ────────────────────────────────────────────────────────────────
 def _body(*, title: str, start: datetime, end: datetime, notes: str | None, location: str | None,
-          invitees: list[str], with_meet: bool, timezone: str = DEFAULT_TIMEZONE) -> dict[str, Any]:
+          invitees: list[str], with_meet: bool, timezone: str = DEFAULT_TIMEZONE,
+          all_day: bool = False) -> dict[str, Any]:
     # Google needs the zone to place the event (and its recurrences) right; the
     # times are sent in that same zone so the two always agree.
     tz = zone(timezone)
@@ -130,6 +131,10 @@ def _body(*, title: str, start: datetime, end: datetime, notes: str | None, loca
         "end": {"dateTime": end.astimezone(tz).isoformat(), "timeZone": tz.key},
         "attendees": [{"email": e} for e in invitees],
     }
+    if all_day:
+        # Whole days, as dates in that zone; Google's end date is exclusive.
+        body["start"] = {"date": start.astimezone(tz).date().isoformat()}
+        body["end"] = {"date": end.astimezone(tz).date().isoformat()}
     if location and location.strip().lower() not in ("google meet", "meet"):
         body["location"] = location
     if with_meet:
@@ -160,8 +165,8 @@ def _check(r: httpx.Response, action: str) -> dict[str, Any]:
     return r.json() if r.content else {}
 
 
-def create_event(access_token: str, **kw: Any) -> dict[str, Any]:
-    r = httpx.post(EVENTS_URL, params={"conferenceDataVersion": 1, "sendUpdates": "all"},
+def create_event(access_token: str, *, notify: bool = True, **kw: Any) -> dict[str, Any]:
+    r = httpx.post(EVENTS_URL, params={"conferenceDataVersion": 1, "sendUpdates": "all" if notify else "none"},
                    headers={"Authorization": f"Bearer {access_token}"}, json=_body(**kw), timeout=20.0)
     ev = _check(r, "create the event")
     if not _meet(ev) and kw.get("with_meet"):

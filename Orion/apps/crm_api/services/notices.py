@@ -19,6 +19,7 @@ The person who made the change is never told about it.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -313,6 +314,17 @@ async def _notify_zoned(
     return sent
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
+
+
+def _dates(days: Sequence[datetime], tz: ZoneInfo, shown: int = 12) -> str:
+    """The dates in the reader's zone: "Tue 06 Jan, Wed 07 Jan and 3 more"."""
+    names = [f"{d.astimezone(tz):%a %d %b}" for d in days[:shown]]
+    rest = len(days) - shown
+    return ", ".join(names) + (f" and {rest} more" if rest > 0 else "")
+
+
 def _meeting_facts(
     s: MeetingSnapshot, organiser: str, tz: ZoneInfo | None = None
 ) -> list[tuple[str, str]]:
@@ -337,8 +349,12 @@ async def meeting_changed(
     before: MeetingSnapshot | None,
     after: MeetingSnapshot | None,
     link: str = "/calendar",
+    repeats: Sequence[datetime] = (),
 ) -> None:
     """Call with before=None for a new meeting, after=None for a cancelled one.
+
+    `repeats` are the later dates of a repeating meeting made (or cancelled)
+    together with this one: one email lists them, instead of one per date.
 
     Every email carries a calendar invite (or cancellation) with one stable
     UID per meeting, so it lands in, moves or leaves the reader's own calendar.
@@ -368,26 +384,42 @@ async def meeting_changed(
         "actor": actor,
         "category": "meeting",
     }
+    now = datetime.now(UTC)
+    later = sorted(r for r in repeats if r > now)
     if after is None:
-        if before is None or before.start_at < datetime.now(UTC):
+        if before is None or (before.start_at < now and not later):
             return
+
+        def gone(tz: ZoneInfo) -> list[tuple[str, str]]:
+            facts = _meeting_facts(before, by, tz)
+            if later:
+                facts.append(("Also cancelled", _dates(later, tz)))
+            return facts
+
         await _notify_zoned(
             db,
             ws,
             await _people(db, ws, set(before.invitees)),
             event="meeting.cancelled",
             title=f"Cancelled: {before.title}",
-            body=f"{by} cancelled this meeting.",
-            facts=lambda tz: _meeting_facts(before, by, tz),
+            body=(
+                f"{by} cancelled this meeting and {_count(len(later), 'later date')}."
+                if later
+                else f"{by} cancelled this meeting."
+            ),
+            facts=gone,
             calendar=invite(before, "CANCEL"),
             **common,
         )
         return
-    if after.end_at < datetime.now(UTC):
+    if after.end_at < now and not later:
         return
 
     def facts(tz: ZoneInfo) -> list[tuple[str, str]]:
-        return _meeting_facts(after, by, tz)
+        out = _meeting_facts(after, by, tz)
+        if later:
+            out.insert(2, ("Repeats", _dates(later, tz)))
+        return out
 
     old = set(before.invitees) if before else set()
     added = await _people(db, ws, set(after.invitees) - old)
@@ -397,7 +429,11 @@ async def meeting_changed(
         added,
         event="meeting.invited",
         title=f"Invitation: {after.title}",
-        body=f"{by} invited you to a meeting.",
+        body=(
+            f"{by} invited you to a repeating meeting: {_count(len(later) + 1, 'date')}."
+            if later
+            else f"{by} invited you to a meeting."
+        ),
         facts=facts,
         calendar=invite(after, "REQUEST"),
         **common,
