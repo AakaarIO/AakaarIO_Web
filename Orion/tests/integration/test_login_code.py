@@ -225,3 +225,61 @@ async def test_no_email_server_in_production_refuses(
     r = await crm_client.post(START, json={"email": "nia@acme.example.com", "password": PASSWORD})
     assert r.status_code == 503
     assert mailbox == []
+
+
+async def test_reset_code_is_single_use_and_separate_from_login(
+    crm_client: AsyncClient, session: AsyncSession, workspace: Workspace, mailbox: list
+) -> None:
+    email = "reset@acme.example.com"
+    await _person(session, workspace, email)
+    base = "/api/v1/auth/password/reset"
+    started = await crm_client.post(base + "/start", json={"email": email})
+    proof = {"challenge": started.json()["challenge"], "code": _code(mailbox[-1])}
+    assert (await crm_client.post(VERIFY, json=proof)).status_code != 200
+    body = {**proof, "new_password": "Different-forest-482!"}
+    assert (await crm_client.post(base + "/finish", json=body)).status_code == 200
+    assert (await crm_client.post(base + "/finish", json=body)).status_code == 400
+    await _start(crm_client, email, body["new_password"])
+
+
+async def test_reset_unknown_email_looks_the_same_and_sends_nothing(
+    crm_client: AsyncClient, session: AsyncSession, workspace: Workspace, mailbox: list
+) -> None:
+    await _person(session, workspace, "known@acme.example.com")
+    base = "/api/v1/auth/password/reset/start"
+    known = await crm_client.post(base, json={"email": "known@acme.example.com"})
+    unknown = await crm_client.post(base, json={"email": "nobody@acme.example.com"})
+    assert known.status_code == unknown.status_code == 200
+    assert len(known.json()["challenge"]) >= 20
+    assert len(unknown.json()["challenge"]) >= 20
+    assert len(mailbox) == 1
+    assert mailbox[0][:2] == ("known@acme.example.com", "Reset your ORION password")
+    assert _code(mailbox[0]) not in str(known.json())
+
+
+async def test_reset_same_email_in_two_workspaces_asks_which_company(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    workspace: Workspace,
+    other_workspace: Workspace,
+    mailbox: list,
+) -> None:
+    email = "shared@acme.example.com"
+    await _person(session, workspace, email)
+    await _person(session, other_workspace, email)
+    base = "/api/v1/auth/password/reset"
+    started = await crm_client.post(base + "/start", json={"email": email})
+    proof = {
+        "challenge": started.json()["challenge"],
+        "code": _code(mailbox[-1]),
+        "new_password": "Different-forest-482!",
+    }
+    choice = await crm_client.post(base + "/finish", json=proof)
+    assert choice.status_code == 200
+    companies = choice.json()["choose"]
+    assert sorted(company["name"] for company in companies) == ["Acme Corp", "Globex"]
+    globex = next(company["id"] for company in companies if company["name"] == "Globex")
+    done = await crm_client.post(base + "/finish", json={**proof, "workspace_id": globex})
+    assert done.status_code == 200
+    assert done.json()["choose"] == []
+    await _start(crm_client, email, proof["new_password"])

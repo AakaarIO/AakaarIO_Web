@@ -7,6 +7,7 @@ decisions of its own.
 
 from __future__ import annotations
 
+import secrets
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -415,6 +416,99 @@ async def logout_all(
     await AuthService(session, principal.workspace_id).revoke_all_tokens(
         principal.user_id, reason="logout_all"
     )
+
+
+class ResetStart(BaseModel):
+    email: EmailStr
+
+
+class ResetFinish(BaseModel):
+    challenge: str = Field(min_length=20, max_length=200)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+    new_password: str = Field(min_length=1, max_length=BCRYPT_MAX_BYTES)
+    workspace_id: uuid.UUID | None = None
+
+
+@router.post("/password/reset/start")
+async def reset_start(
+    payload: ResetStart,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> dict[str, str]:
+    ip = _client_ip(request)
+    email = payload.email.lower()
+    if not await shared_limiter().hit(f"reset-ip:{ip}", limit=10):
+        raise _TOO_MANY
+    if not await shared_limiter().hit(f"reset-email:{email}", limit=3, window_seconds=600):
+        raise _TOO_MANY
+    users = await session.scalars(
+        select(User).where(
+            User.email == email,
+            User.is_active.is_(True),
+            User.hashed_password != aakaario_sso.SSO_ONLY_PASSWORD,
+        )
+    )
+    accounts = {str(u.id): int(u.token_version or 0) for u in users}
+    # Return the same response shape for absent, SSO-only and throttled accounts.
+    challenge = secrets.token_urlsafe(32)
+    if accounts:
+        try:
+            started = await login_codes.issue(
+                session, email=email, purpose="reset", accounts=accounts, payload=None, ip=ip
+            )
+            challenge = started.challenge
+        except login_codes.TooSoonError:
+            pass
+        except login_codes.EmailUnavailableError as exc:
+            raise HTTPException(503, "Unable to send email. Try again later.") from exc
+    return {"challenge": challenge}
+
+
+@router.post("/password/reset/finish")
+async def reset_finish(
+    payload: ResetFinish,
+    request: Request,
+    background: BackgroundTasks,
+    session: Annotated[AsyncSession, Depends(get_session, scope="function")],
+) -> dict[str, list[dict[str, str]]]:
+    if not await shared_limiter().hit(f"reset-check:{_client_ip(request)}", limit=30):
+        raise _TOO_MANY
+    try:
+        row = await login_codes.check(
+            session, challenge=payload.challenge, code=payload.code, purpose="reset"
+        )
+    except login_codes.CodeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    matches = await session.execute(
+        select(User, Workspace)
+        .join(Workspace, Workspace.id == User.workspace_id)
+        .where(
+            User.email == row.email,
+            User.is_active.is_(True),
+            User.hashed_password != aakaario_sso.SSO_ONLY_PASSWORD,
+        )
+        .order_by(User.id)
+        .with_for_update(of=User)
+    )
+    eligible = [
+        (u, w) for u, w in matches if row.accounts.get(str(u.id)) == int(u.token_version or 0)
+    ]
+    if payload.workspace_id is None and len(eligible) > 1:
+        return {"choose": [{"id": str(w.id), "name": w.name} for _, w in eligible]}
+    user = next((u for u, w in eligible if payload.workspace_id in (None, w.id)), None)
+    if user is None:
+        raise HTTPException(400, "Account changed. Request a new code.")
+    _policy(payload.new_password, user)
+    if verify_password(payload.new_password, user.hashed_password):
+        raise HTTPException(422, "Choose a different password.")
+    row.used_at = datetime.now(UTC)
+    user.hashed_password = hash_password(payload.new_password)
+    _changed(user, request, background, None)
+    await session.flush()
+    await AuditService(session, user.workspace_id).record(
+        action="user.password_reset", entity_type="user", entity_id=user.id, actor_id=user.id
+    )
+    return {"choose": []}
 
 
 class ChangePasswordRequest(BaseModel):

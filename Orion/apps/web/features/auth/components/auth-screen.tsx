@@ -7,7 +7,7 @@ import { ArrowRight, Building2, ChevronDown, KeyRound, LockKeyhole, Mail } from 
 import { withBase } from "@/shared/lib/base-path";
 import { AAKAARIO_APP_URL, aakaarioUrl } from "@/shared/lib/aakaario";
 import { ApiError } from "@/shared/lib/api-client";
-import { startLogin, verifyLogin, type WorkspaceOption } from "../api";
+import { startReset, finishReset, startLogin, verifyLogin, type WorkspaceOption } from "../api";
 import styles from "./auth-screen.module.css";
 import { BrandEffects } from "@/shared/components/brand/brand-effects";
 
@@ -21,6 +21,41 @@ type AuthMode = "login" | "register";
  */
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [recovering, setRecovering] = useState(false);
+  const [resetId, setResetId] = useState("");
+  const [resetDone, setResetDone] = useState(false);
+  const [workspaces, setWorkspaces] = useState<Pick<WorkspaceOption, "id" | "name">[]>([]);
+
+  function switchReset(open: boolean) {
+    setRecovering(open);
+    setResetId("");
+    setWorkspaces([]);
+    setResetDone(false);
+    setError(null);
+  }
+
+  function handleReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    void run(async () => {
+      if (!resetId) {
+        setResetId((await startReset(email)).challenge);
+        return;
+      }
+      const password = String(data.get("newPassword"));
+      if (password !== data.get("repeat")) throw new Error("Passwords don’t match.");
+      const result = await finishReset({
+        challenge: resetId,
+        code: String(data.get("code")),
+        new_password: password,
+        workspace_id: data.get("workspace")?.toString(),
+      });
+      if (result.choose.length) return setWorkspaces(result.choose);
+      switchReset(false);
+      setResetDone(true);
+    });
+  }
   const [adminOpen, setAdminOpen] = useState(false);
   const [pending, setPending] = useState(false);
   // Until React is running, a submit would be a plain browser GET with the
@@ -119,6 +154,54 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           </div>
         </div>
 
+        {recovering ? (
+          <form method="post" className={styles.form} onSubmit={handleReset}>
+            <header className={styles.header}>
+              <h1>Reset your ORION password</h1>
+              <p>{resetId
+                ? "If this email has an ORION password, we sent a six-digit code. Check your spam folder too."
+                : "Enter your work email to request a reset code. If you only use AakaarIO, continue with AakaarIO instead."}</p>
+            </header>
+            <label>
+              Email
+              <span className={styles.input}>
+                <Mail aria-hidden="true" />
+                <input type="email" required autoComplete="email" value={email} readOnly={!!resetId || pending} onChange={(e) => setEmail(e.target.value)} />
+              </span>
+            </label>
+            {resetId && <>
+              <label>Reset code
+                <span className={styles.input}>
+                  <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} />
+                </span>
+              </label>
+              <label>New password (10+ characters)
+                <span className={styles.input}>
+                  <input name="newPassword" type="password" required minLength={10} maxLength={72} autoComplete="new-password" />
+                </span>
+              </label>
+              <label>Repeat new password
+                <span className={styles.input}>
+                  <input name="repeat" type="password" required autoComplete="new-password" />
+                </span>
+              </label>
+              {workspaces.length > 0 && <label>Choose a workspace
+                <select name="workspace" required defaultValue="">
+                  <option value="" disabled>Select a company</option>
+                  {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                </select>
+              </label>}
+            </>}
+            {error && <p role="alert" className={styles.error}>{error}</p>}
+            <button className={styles.primary} disabled={pending || !ready}>
+              {pending ? "Please wait…" : resetId ? "Reset password" : "Send reset code"}
+            </button>
+            <div className={styles.codeActions}>
+              <button type="button" disabled={pending} onClick={() => switchReset(false)}>Back to sign in</button>
+              {resetId && <button type="button" disabled={pending} onClick={() => switchReset(true)}>Start over</button>}
+            </div>
+          </form>
+        ) : <>
         <header className={styles.header}>
           <h1>{mode === "register" ? "Your CRM comes with AakaarIO Premium" : "Sign in to ORION"}</h1>
           <p>
@@ -134,7 +217,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               <span>Email</span>
               <span className={styles.input}>
                 <Mail aria-hidden="true" />
-                <input type="email" name="email" autoComplete="email" required />
+                <input type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
               </span>
             </label>
             <label>
@@ -144,6 +227,10 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 <input type="password" name="password" autoComplete="current-password" required minLength={8} />
               </span>
             </label>
+            <div className={styles.codeActions}>
+              <button type="button" disabled={pending} onClick={() => switchReset(true)}>Forgot password?</button>
+            </div>
+            {resetDone && <p role="status" className={styles.codeNote}>Password reset. Sign in with your new password.</p>}
             {error ? <p role="alert" className={styles.error}>{error}</p> : null}
             <button type="submit" className={styles.primary} disabled={!ready || pending}>
               {pending ? "Checking…" : "Verify"}
@@ -240,6 +327,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             ) : null}
           </>
         ) : null}
+        </>}
       </section>
       <p className={styles.footer}>
         <a href={AAKAARIO_APP_URL || "/"}>← Back to AakaarIO</a>
