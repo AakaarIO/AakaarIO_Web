@@ -65,6 +65,8 @@ class SessionPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     goal: str | None = Field(default=None, max_length=2000)
     ends_on: date | None = None
+    #: Who the session is for. None: the whole company (Admins and Owners only).
+    team_id: uuid.UUID | None = None
 
 
 class CloseIn(BaseModel):
@@ -89,6 +91,32 @@ def _visible(p: Principal, reach: Reach) -> Any:
 
 def _can_manage(p: Principal, s: WorkSession) -> bool:
     return p.level >= levels.ADMIN or (p.level >= levels.MANAGER and s.created_by == p.user_id)
+
+
+async def _team_choice(
+    db: AsyncSession, p: Principal, reach: Reach, team_id: uuid.UUID | None
+) -> Team | None:
+    """The team a session may be for, by who is choosing it. None: the whole company."""
+    if team_id is None:
+        if p.level < levels.ADMIN:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Choose a team. Only an Admin can run a company-wide session",
+            )
+        return None
+    team = await db.get(Team, team_id)
+    if team is None or team.workspace_id != p.workspace_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Team not found")
+    members = set(
+        (
+            await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == team.id))
+        ).scalars()
+    )
+    if reach.manages is not None and not (members & reach.manages or p.user_id in members):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "You can only run sessions for teams your people are in"
+        )
+    return team
 
 
 async def _session(
@@ -246,25 +274,7 @@ async def create_session(payload: SessionIn, db: Db, p: Read) -> dict[str, Any]:
     if p.level < levels.MANAGER:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "A Manager or above creates sessions")
     reach = await reach_of(db, p)
-    if payload.team_id is None:
-        if p.level < levels.ADMIN:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_ENTITY,
-                "Choose a team. Only an Admin can run a company-wide session",
-            )
-    else:
-        team = await db.get(Team, payload.team_id)
-        if team is None or team.workspace_id != p.workspace_id:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Team not found")
-        members = set(
-            (
-                await db.execute(select(TeamMember.user_id).where(TeamMember.team_id == team.id))
-            ).scalars()
-        )
-        if reach.manages is not None and not (members & reach.manages or p.user_id in members):
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN, "You can only run sessions for teams your people are in"
-            )
+    await _team_choice(db, p, reach, payload.team_id)
     s = WorkSession(workspace_id=p.workspace_id, created_by=p.user_id, **payload.model_dump())
     db.add(s)
     await db.flush()
@@ -353,7 +363,33 @@ async def change(session_id: uuid.UUID, payload: SessionPatch, db: Db, p: Read) 
     s = await _session(db, p, reach, session_id, manage=True)
     if s.closed_at is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This session is closed")
-    before = {"name": s.name, "ends_on": str(s.ends_on)}
+    before = {"name": s.name, "ends_on": str(s.ends_on), "team_id": str(s.team_id or "")}
+    if "team_id" in payload.model_fields_set and payload.team_id != s.team_id:
+        team = await _team_choice(db, p, reach, payload.team_id)
+        if team is not None:
+            # Open work must already be with the team, or it would go to people
+            # who can no longer see the session.
+            outside = (
+                await db.execute(
+                    select(Task.id).where(
+                        Task.session_id == s.id,
+                        Task.stage != "done",
+                        Task.assigned_to.is_not(None),
+                        Task.assigned_to.not_in(
+                            select(TeamMember.user_id).where(TeamMember.team_id == team.id)
+                        ),
+                    )
+                )
+            ).all()
+            if outside:
+                n = len(outside)
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"{n} open {'task is' if n == 1 else 'tasks are'} given to people outside "
+                    f"the {team.name} team. Give {'it' if n == 1 else 'them'} to someone in "
+                    "the team first",
+                )
+        s.team_id = payload.team_id
     if payload.name is not None:
         s.name = payload.name
     if "goal" in payload.model_fields_set:
@@ -377,7 +413,7 @@ async def change(session_id: uuid.UUID, payload: SessionPatch, db: Db, p: Read) 
         entity_id=s.id,
         actor_id=p.user_id,
         before=before,
-        after={"name": s.name, "ends_on": str(s.ends_on)},
+        after={"name": s.name, "ends_on": str(s.ends_on), "team_id": str(s.team_id or "")},
     )
     return (await _out(db, p, reach, [s], detail=True))[0]
 

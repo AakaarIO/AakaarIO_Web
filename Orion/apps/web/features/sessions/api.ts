@@ -99,7 +99,7 @@ export function useSessionMutations() {
   return {
     create: useMutation({ mutationFn: (body: SessionInput) => crmApi<WorkSession>("/api/v1/sessions", { method: "POST", body }), onSuccess }),
     update: useMutation({
-      mutationFn: ({ id, ...body }: { id: string; name?: string; goal?: string | null; ends_on?: string }) =>
+      mutationFn: ({ id, ...body }: { id: string; name?: string; goal?: string | null; ends_on?: string; team_id?: string | null }) =>
         crmApi<WorkSession>(`/api/v1/sessions/${id}`, { method: "PATCH", body }),
       onSuccess,
     }),
