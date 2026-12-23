@@ -39,7 +39,9 @@ jobs:
     environment:
       name: production
       url: https://aakaario.com
-    timeout-minutes: 40
+    # A deploy that changes dependencies rebuilds the Python images from
+    # scratch on the server, which can take longer than a code-only deploy.
+    timeout-minutes: 60
     steps:
       - name: Connect
         env:
