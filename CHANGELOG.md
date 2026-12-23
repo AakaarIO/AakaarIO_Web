@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.13.0...v0.13.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deploy:** build ORION's Python images from a cached dependency layer ([c789d67](https://github.com/AakaarIO/AakaarIO_Web/commit/c789d67dfbc1ffcefc389b25f4f6dca882c71839))
+* **deploy:** build ORION's Python images from a cached dependency layer ([ce11858](https://github.com/AakaarIO/AakaarIO_Web/commit/ce11858b89a10f3565e01f3dda88d2b974146ef5))
+
 ## [0.13.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.12.0...v0.13.0) (2026-12-22)
 
 
