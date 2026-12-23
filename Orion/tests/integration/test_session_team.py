@@ -109,3 +109,48 @@ async def test_a_company_session_is_open_to_everyone(
     nowhere = {"session_id": str(co.workspace_id)}
     r = await crm_client.get(f"{T}/assignable", headers=h, params=nowhere)
     assert r.status_code == 404
+
+
+async def test_giving_a_session_to_a_team_closes_it_to_everyone_else(
+    crm_client: AsyncClient,
+    co: Company,  # noqa: F811
+) -> None:
+    sid = await _session(crm_client, co, None)
+    team = await _team(crm_client, co)
+    h = co.h("admin")
+    # company-wide: anyone opens it
+    assert (await crm_client.get(f"{S}/{sid}", headers=co.h("emp2"))).status_code == 200
+
+    # open work with someone outside the team blocks the change
+    r = await crm_client.post(
+        T, headers=h, json={"title": "Ship", "assigned_to": co.ids["emp2"], "session_id": sid}
+    )
+    assert r.status_code == 201, r.text
+    outsider_task = r.json()["id"]
+    r = await crm_client.patch(f"{S}/{sid}", headers=h, json={"team_id": team})
+    assert r.status_code == 409, r.text
+    assert "1 open task is given to people outside the Desktop team" in r.text
+
+    r = await crm_client.patch(
+        f"{T}/{outsider_task}", headers=h, json={"assigned_to": co.ids["emp"]}
+    )
+    assert r.status_code == 200, r.text
+    # only the person who made it, or an Admin, changes the team
+    r = await crm_client.patch(f"{S}/{sid}", headers=co.h("lead"), json={"team_id": team})
+    assert r.status_code == 403, r.text
+    r = await crm_client.patch(f"{S}/{sid}", headers=h, json={"team_id": team})
+    assert r.status_code == 200, r.text
+    assert r.json()["team"]["name"] == "Desktop"
+
+    # now only the team (and those above it) can open it
+    assert (await crm_client.get(f"{S}/{sid}", headers=co.h("emp2"))).status_code == 404
+    assert sid not in {s["id"] for s in (await crm_client.get(S, headers=co.h("emp2"))).json()}
+    assert (await crm_client.get(f"{S}/{sid}", headers=co.h("manager2"))).status_code == 404
+    for who in ("emp", "lead", "manager", "admin", "owner"):
+        assert (await crm_client.get(f"{S}/{sid}", headers=co.h(who))).status_code == 200, who
+
+    # and back to the whole company, which only an Admin may choose
+    r = await crm_client.patch(f"{S}/{sid}", headers=h, json={"team_id": None})
+    assert r.status_code == 200, r.text
+    assert r.json()["team"] is None
+    assert (await crm_client.get(f"{S}/{sid}", headers=co.h("emp2"))).status_code == 200

@@ -201,8 +201,24 @@ const SHOWN = 12;
 /** The team running the session and the people in it, with what each one has. */
 function TeamPanel({ session, members }: { session: WorkSession; members: SessionMember[] }) {
   const me = useMe().data;
+  const teams = useTeams().data ?? [];
+  const { update } = useSessionMutations();
+  const confirm = useConfirm();
   const [all, setAll] = useState(false);
   const busy = members.filter((m) => m.tasks > 0).length;
+  const canChoose = session.can_manage && session.state !== "closed";
+  const company = me?.workspace_name || "Whole company";
+  async function choose(teamId: string) {
+    const next = teams.find((t) => t.id === teamId);
+    const ok = await confirm(next
+      ? { title: `Give this session to the ${next.name} team?`, description: `Only people in the ${next.name} team, and Owners and Admins, will be able to open it, its tasks and its documents.`, confirmLabel: "Change team" }
+      : { title: "Open this session to the whole company?", description: "Everyone in the company will be able to open it, and work can go to anyone.", confirmLabel: "Open to everyone" });
+    if (!ok) return;
+    update.mutate({ id: session.id, team_id: teamId || null }, {
+      onSuccess: () => toast.success(next ? `Only the ${next.name} team can open it now` : "Open to the whole company"),
+      onError: (e) => toast.error(friendlyError(e)),
+    });
+  }
   const shown = all ? members : members.slice(0, SHOWN);
   return (
     <section className="orion-panel p-4" aria-labelledby="session-team-title">
@@ -211,11 +227,25 @@ function TeamPanel({ session, members }: { session: WorkSession; members: Sessio
           <h2 id="session-team-title" className="text-sm font-semibold text-foreground">{session.team ? "Team" : "Who's in it"}</h2>
           <Owner session={session} link />
         </div>
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {members.length} {members.length === 1 ? "person" : "people"}{busy ? ` · ${busy} with tasks` : ""}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {members.length} {members.length === 1 ? "person" : "people"}{busy ? ` · ${busy} with tasks` : ""}
+          </p>
+          {canChoose ? (
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">Who can open it
+              <select value={session.team?.id ?? ""} disabled={update.isPending} onChange={(e) => choose(e.target.value)} className="orion-glass-control h-8 rounded-lg px-2 text-xs text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60">
+                {(me?.level ?? 0) >= ADMIN || !session.team ? <option value="" disabled={(me?.level ?? 0) < ADMIN}>{company} (everyone)</option> : null}
+                {teams.map((t) => <option key={t.id} value={t.id}>{t.name} team only</option>)}
+              </select>
+            </label>
+          ) : null}
+        </div>
       </header>
-      {!session.team ? <p className="mt-1 text-xs text-muted-foreground">A company-wide session: work can go to anyone.</p> : null}
+      <p className="mt-1 text-xs text-muted-foreground">
+        {session.team
+          ? `Only people in the ${session.team.name} team, and Owners and Admins, can open this session, its tasks and its documents.`
+          : "A company-wide session: everyone can open it, and work can go to anyone."}
+      </p>
       {members.length ? (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((m) => (
