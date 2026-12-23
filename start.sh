@@ -66,7 +66,18 @@ fi
 
 if [ -n "$first_run" ] || [ -n "$build" ]; then
   echo "Building images (the first time takes a few minutes)…"
-  docker compose build
+  # On a small server (under 4 GB of memory, like production) build one
+  # image at a time: building them all at once runs two Next.js builds and
+  # the Python installs side by side, which exhausts memory and stalls the
+  # machine. Image-only services (postgres, redis) build nothing.
+  mem_kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || true)"
+  if [ -n "$mem_kb" ] && [ "$mem_kb" -lt 4000000 ]; then
+    for service in $(docker compose config --services); do
+      docker compose build "$service"
+    done
+  else
+    docker compose build
+  fi
 fi
 
 # ── wire ORION to AakaarIO (once) ────────────────────────────────────────────
