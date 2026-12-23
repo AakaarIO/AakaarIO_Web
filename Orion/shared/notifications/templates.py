@@ -311,6 +311,18 @@ ORION by AakaarIO
 def code(*, code: str, minutes: int, purpose: str, workspace: str | None = None) -> Email:
     if purpose == "email":
         return _email_change_code(code=code, minutes=minutes)
+    if purpose == "reset":
+        subject = "Reset your ORION password"
+        lead = f"Enter this code in ORION to reset your password. It expires in {minutes} minutes."
+        warning = "Never share this code. If you didn't request a reset, ignore this email."
+        html = _layout(
+            preheader=lead,
+            eyebrow="Account recovery",
+            title=subject,
+            body=_p(lead) + _code_box(code) + _p(warning, small=True),
+            footer="Your password stays the same until you finish the reset.",
+        )
+        return Email(subject, f"{lead}\n\n    {code}\n\n{warning}", html)
     joining = purpose == "invite"
     subject = f"{code} is your ORION {'confirmation' if joining else 'sign-in'} code"
     lead = (

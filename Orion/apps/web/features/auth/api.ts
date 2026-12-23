@@ -171,3 +171,20 @@ export async function exchangeAakaarioToken(token: string, invite: string | null
 export function signOut() {
   useAuthStore.getState().signOut();
 }
+
+export function startReset(email: string) {
+  return crmApi<{ challenge: string }>("/api/v1/auth/password/reset/start", {
+    method: "POST", anonymous: true, body: { email },
+  });
+}
+
+export function finishReset(input: {
+  challenge: string;
+  code: string;
+  new_password: string;
+  workspace_id?: string;
+}) {
+  return crmApi<{ choose: Pick<WorkspaceOption, "id" | "name">[] }>("/api/v1/auth/password/reset/finish", {
+    method: "POST", anonymous: true, body: input,
+  });
+}
