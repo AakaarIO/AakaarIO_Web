@@ -3,7 +3,13 @@
 """
 
 from shared.db.base import Base
-from shared.db.models.aegis import AccessPolicy, AgentIdentity, Department, DepartmentManager
+from shared.db.models.aegis import (
+    AccessPolicy,
+    AgentIdentity,
+    Department,
+    DepartmentManager,
+    TeamAccess,
+)
 from shared.db.models.api_key import ApiKey, ApiKeyScope
 from shared.db.models.audit import AuditLog
 from shared.db.models.company_document import CompanyDocument, CompanyDocumentBlob
@@ -24,6 +30,7 @@ __all__ = [
     "AgentIdentity",
     "Department",
     "DepartmentManager",
+    "TeamAccess",
     "ApiKey",
     "ApiKeyScope",
     "AuditLog",

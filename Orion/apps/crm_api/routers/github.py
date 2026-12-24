@@ -68,6 +68,9 @@ Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 AdminUp = Annotated[Principal, Depends(levels.require_level(levels.ADMIN))]
 TaskRead_ = Annotated[Principal, Depends(require_permission("tasks", "read"))]
 TaskWrite = Annotated[Principal, Depends(require_permission("tasks", "write"))]
+# The GitHub page, and reporting into it: given by level, or to a team (team access).
+GithubRead = Annotated[Principal, Depends(require_permission("github", "read"))]
+GithubReport = Annotated[Principal, Depends(require_permission("github", "report"))]
 MAX_WEBHOOK = 5 * 1024 * 1024
 
 
@@ -293,7 +296,7 @@ async def disconnect(db: Db, p: AdminUp) -> None:
 
 # ── tasks ─────────────────────────────────────────────────────────────────
 @router.get("/targets")
-async def targets(db: Db, p: TaskWrite) -> list[dict[str, Any]]:
+async def targets(db: Db, p: GithubReport) -> list[dict[str, Any]]:
     conn = await github_sync.connection_of(db, p.workspace_id)
     rows = [github_sync.chosen_repo(conn, c["id"]) for c in conn.chosen] if conn else []
     return [
@@ -305,7 +308,7 @@ async def targets(db: Db, p: TaskWrite) -> list[dict[str, Any]]:
 
 @router.post("/tasks/{task_id}", response_model=TaskRead)
 async def make_issue(
-    task_id: uuid.UUID, payload: LinkIn, db: Db, p: TaskWrite, background: BackgroundTasks
+    task_id: uuid.UUID, payload: LinkIn, db: Db, p: GithubReport, background: BackgroundTasks
 ) -> TaskRead:
     reach = await reach_of(db, p)
     task = await TaskService(db, reach).get(task_id, lock=True)
@@ -445,7 +448,7 @@ async def _counts(db: AsyncSession, p: Principal, model: Any, *where: Any) -> di
 
 
 @router.get("/repos")
-async def repos(db: Db, p: TaskRead_) -> list[dict[str, Any]]:
+async def repos(db: Db, p: GithubRead) -> list[dict[str, Any]]:
     """The repositories ORION follows, with how much is in each."""
     conn, names = await _tracked(db, p)
     if conn is None:
@@ -490,7 +493,7 @@ def _id(value: uuid.UUID | None) -> str | None:
 async def activity(
     repo_id: int,
     db: Db,
-    p: TaskRead_,
+    p: GithubRead,
     kind: Annotated[str | None, Query(pattern=r"^(push|pull_request|issues|branch|orion)$")] = None,
     page: PageNo = 1,
     per_page: PerPage = 30,
@@ -517,7 +520,7 @@ async def activity(
 async def commits(
     repo_id: int,
     db: Db,
-    p: TaskRead_,
+    p: GithubRead,
     branch: Annotated[str | None, Query(max_length=255)] = None,
     page: PageNo = 1,
     per_page: PerPage = 30,
@@ -551,7 +554,7 @@ async def commits(
 async def branches(
     repo_id: int,
     db: Db,
-    p: TaskRead_,
+    p: GithubRead,
     deleted: bool = False,
     page: PageNo = 1,
     per_page: PerPage = 30,
@@ -582,7 +585,7 @@ async def branches(
 async def pulls(
     repo_id: int,
     db: Db,
-    p: TaskRead_,
+    p: GithubRead,
     state: Literal["open", "closed", "merged", "all"] = "all",
     page: PageNo = 1,
     per_page: PerPage = 30,
@@ -620,7 +623,7 @@ async def pulls(
 async def repo_issues(
     repo_id: int,
     db: Db,
-    p: TaskRead_,
+    p: GithubRead,
     state: Literal["open", "closed", "all"] = "all",
     page: PageNo = 1,
     per_page: PerPage = 30,

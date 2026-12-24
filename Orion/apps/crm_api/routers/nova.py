@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage
 from apps.crm_api.services import github_sync, nova, nova_actions, nova_models, nova_tools
 from shared.auth_rbac import levels
-from shared.auth_rbac.dependencies import get_current_principal, require_permission
+from shared.auth_rbac.dependencies import get_current_principal
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.service import Principal
 from shared.db.models.workspace import Workspace
@@ -85,7 +85,15 @@ class BuildIn(BaseModel):
     )
 
 
-Builder = Annotated[Principal, Depends(require_permission("automations", "write"))]
+async def _builder(p: Me) -> Principal:
+    """Whoever may make automations: all of them (automations:write), or their own
+    (automations:own). Nova only drafts; saving checks the steps against their access."""
+    if not ({"automations:write", "automations:own"} & p.permissions):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Missing required permission: automations:write")
+    return p
+
+
+Builder = Annotated[Principal, Depends(_builder)]
 
 
 def _stream(events: AsyncIterator[str]) -> StreamingResponse:
@@ -134,7 +142,7 @@ async def overview(db: Db, p: Me) -> dict[str, Any]:
         "ready": gemini.configured(),
         "used": await nova.used(db, p.workspace_id),
         "limit": limit,
-        "repositories": nova_tools.readable(conn),
+        "repositories": nova_tools.readable(conn, p),
         "github_connected": conn is not None,
     }
 

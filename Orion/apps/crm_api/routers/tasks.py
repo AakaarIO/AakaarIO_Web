@@ -143,6 +143,8 @@ def _send(service: TaskService, background: BackgroundTasks) -> None:
 async def create_task(
     payload: TaskCreate, db: Db, principal: Write, background: BackgroundTasks
 ) -> TaskRead:
+    if payload.github_repo_id is not None and not principal.has_permission("github", "report"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can't report issues to GitHub")
     reach = await reach_of(db, principal)
     service = TaskService(db, reach)
     try:

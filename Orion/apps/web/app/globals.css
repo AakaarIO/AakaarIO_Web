@@ -264,6 +264,76 @@ select[aria-label="Contact status"] option:checked {
   color: #ffffff;
 }
 
+/* Where the browser lets a page style its own dropdowns (Chrome and Edge 135+),
+   every ORION select opens an ORION menu instead of the system one: the theme's
+   surface, rounded corners, an orange-tinted hover and choice, and an orange
+   tick. Elsewhere the dark native menu above stays. The calendar's time picker
+   keeps its own look (its rule is more specific). */
+@supports (appearance: base-select) {
+  .orion-space select,
+  .orion-space select::picker(select) {
+    appearance: base-select;
+  }
+  .orion-space select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .orion-space select::picker-icon {
+    content: "";
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    background-color: var(--color-muted-foreground);
+    /* the chevron ORION's icons use (lucide chevron-down) */
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 0.15s ease;
+  }
+  .orion-space select:open::picker-icon {
+    rotate: 180deg;
+  }
+  .orion-space select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    max-height: min(340px, 60dvh);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    background: var(--color-popover);
+    color: var(--color-popover-foreground);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  }
+  .orion-space select option {
+    gap: 0.5rem;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 0.8125rem;
+  }
+  .orion-space select option:hover,
+  .orion-space select option:focus-visible {
+    outline: none;
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  }
+  .orion-space select option:checked {
+    background: color-mix(in srgb, var(--color-primary) 22%, transparent);
+    color: var(--color-foreground);
+    font-weight: 600;
+  }
+  .orion-space select option::checkmark {
+    color: var(--color-primary);
+  }
+  .orion-space select option:disabled {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orion-space select::picker-icon {
+    transition: none;
+  }
+}
+
 /* Calendar grid rules.
    ----------------------------------------------------------------------------
    This has to be a class, not Tailwinds border-grid-line utility. The `*` rule

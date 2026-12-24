@@ -28,6 +28,9 @@ export const stepHint: Record<string, string> = {
   "Commits Pushed": "New commits reach a branch on GitHub",
   "Create GitHub Issue": "Open an issue, kept in step with a task",
 };
+/** Steps that change records or reach outside ORION (automation_steps.CHANGES). Someone
+ *  given only their own automations needs "Use steps that change things" for these. */
+export const CHANGE_STEPS = ["Create Task", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue"];
 /** Triggers that come from GitHub: they need it connected, with repositories chosen. */
 export const GITHUB_TRIGGERS = ["Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed"];
 

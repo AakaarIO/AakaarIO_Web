@@ -617,7 +617,8 @@ async def explain(
         if not levels.can_manage(p, await _member(db, p, uid)):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only check people below you")
     roles = await RoleRepository(db, p.workspace_id).permission_codes_for_user(uid)
-    decision = await pdp.explain(db, p.workspace_id, uid, roles, permission)
+    who = await db.get(User, uid)
+    decision = await pdp.explain(db, p.workspace_id, uid, roles, permission, who.level if who else None)
     return {
         "user_id": str(uid),
         "permission": decision.permission,

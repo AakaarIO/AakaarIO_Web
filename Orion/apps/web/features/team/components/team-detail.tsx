@@ -13,13 +13,14 @@ import { isLate, shortDay, todayIso } from "@/features/tasks/api";
 import { TaskDialog } from "@/features/tasks/components/task-dialog";
 import { Counts, TaskList, byUrgency, workCounts } from "@/features/tasks/components/team-groups";
 import { PriorityBadge, priorityMeta } from "@/features/tasks/priority";
-import { useCan, useMe } from "@/features/access/api";
+import { ADMIN, useCan, useMe } from "@/features/access/api";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
 import type { Team, TeamMember } from "../api";
+import { TeamAccessPanel } from "./team-access";
 
 const open = (t: ApiTask) => t.stage !== "done";
 
@@ -187,6 +188,7 @@ export function TeamDetail({ team }: { team: Team | undefined }) {
   const tasks = useTasks();
   const sessions = useSessions();
   const canAdd = useCan()("tasks:write");
+  const isAdmin = (useMe().data?.level ?? 0) >= ADMIN;
   const [person, setPerson] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const back = <Link href="/team" className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" />All teams</Link>;
@@ -243,6 +245,8 @@ export function TeamDetail({ team }: { team: Team | undefined }) {
           </div>
         ) : <p className="py-3 text-xs text-muted-foreground">No members yet.</p>}
       </section>
+
+      {isAdmin ? <TeamAccessPanel key={team.id} team={team} /> : null}
 
       {!team.can_see_work ? <p className="orion-panel p-4 text-sm text-muted-foreground">You can see who is in this team, but not its work. Its members, their managers and Admins can.</p> : (
         <>

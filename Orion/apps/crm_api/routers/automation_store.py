@@ -37,6 +37,11 @@ MAX_DOCUMENT_BYTES = 5_000_000
 class _Caller(BaseModel):
     workspace_id: uuid.UUID
     user_id: uuid.UUID | None
+    #: Holds automations:own but not the full permission: sees, saves and runs only
+    #: the automations they own (ownerId), never anyone else's.
+    own_only: bool = False
+    #: May use steps that change things (automations:write or automations:act).
+    may_change: bool = True
 
 
 def _caller(action: str):  # type: ignore[no-untyped-def]
@@ -69,12 +74,16 @@ def _caller(action: str):  # type: ignore[no-untyped-def]
 
         credentials = await HTTPBearer(auto_error=False)(request)
         principal = await get_current_principal(credentials, session)
-        if not principal.has_permission("automations", action):
+        full = principal.has_permission("automations", action)
+        if not full and not principal.has_permission("automations", "own"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Missing required permission: automations:{action}",
             )
-        return _Caller(workspace_id=principal.workspace_id, user_id=principal.user_id)
+        return _Caller(
+            workspace_id=principal.workspace_id, user_id=principal.user_id, own_only=not full,
+            may_change=bool({"automations:write", "automations:act"} & principal.permissions),
+        )  # fmt: skip
 
     return _dep
 
@@ -112,8 +121,80 @@ async def read_store(
     from shared.db.models.workspace import Workspace
 
     workspace = await session.get(Workspace, principal.workspace_id)
-    return StoreRead(document=row.document if row else {}, version=row.version if row else 0,
+    document = row.document if row else {}
+    if principal.own_only:
+        document = mine(document, principal.user_id)
+    return StoreRead(document=document, version=row.version if row else 0,
                      can_run=allows(workspace, "automation"))
+
+
+def owner_of(a: dict[str, Any]) -> str | None:
+    return str(a["ownerId"]) if isinstance(a, dict) and a.get("ownerId") else None
+
+
+def mine(document: dict[str, Any], user_id: uuid.UUID | None) -> dict[str, Any]:
+    """The part of the store that is this person's: their automations, and the runs
+    and history of those. Everything else is left out."""
+    me = str(user_id)
+    autos = [a for a in document.get("automations") or [] if owner_of(a) == me]
+    ids = {a.get("id") for a in autos}
+    out = {k: v for k, v in document.items() if k not in ("automations", "runs", "audit")}
+    out["automations"] = autos
+    for key in ("runs", "audit"):
+        out[key] = [x for x in document.get(key) or [] if isinstance(x, dict) and x.get("automationId") in ids]
+    return out
+
+
+def _merge_mine(
+    document: dict[str, Any], before: dict[str, Any], caller: _Caller
+) -> dict[str, Any]:
+    """Someone who sees only their own automations sends only those: put them back
+    with everyone else's, untouched. Refuses changing anyone else's, and steps they
+    may not use."""
+    me = str(caller.user_id)
+    theirs = {a.get("id"): a for a in before.get("automations") or [] if isinstance(a, dict) and owner_of(a) != me}
+    sent = [a for a in document.get("automations") or [] if isinstance(a, dict)]
+    for a in sent:
+        if a.get("id") in theirs:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only change automations you made")
+        kinds = {n.get("type") for n in a.get("nodes") or [] if isinstance(n, dict)}
+        if "MCP Server Trigger" in kinds:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only Admins make automations that outside AI tools can start")
+        if not caller.may_change and (blocked := sorted(kinds & automation_steps.CHANGES)):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                f"{a.get('name') or 'This automation'} uses {blocked[0]}, which changes things. "
+                "An Admin can allow such steps in your team's Access",
+            )
+    ids = {a.get("id") for a in sent}
+    out = {**before, **{k: v for k, v in document.items() if k not in ("automations", "runs", "audit")}}
+    out["automations"] = [*theirs.values(), *sent]
+    for key in ("runs", "audit"):
+        kept = [x for x in before.get(key) or [] if isinstance(x, dict) and x.get("automationId") not in ids
+                and x.get("automationId") in theirs]  # fmt: skip
+        out[key] = kept + [x for x in document.get(key) or [] if isinstance(x, dict) and x.get("automationId") in ids]
+    return out
+
+
+def _shown(document: dict[str, Any], caller: _Caller) -> dict[str, Any]:
+    return mine(document, caller.user_id) if caller.own_only else document
+
+
+def _stamp_owner(document: dict[str, Any], before: dict[str, Any], user_id: uuid.UUID | None) -> None:
+    """Who owns each automation: whoever saved it first. The browser can't change it."""
+    old = {a.get("id"): owner_of(a) for a in before.get("automations") or [] if isinstance(a, dict)}
+    for a in document.get("automations") or []:
+        if not isinstance(a, dict):
+            continue
+        if a.get("id") in old:
+            if old[a.get("id")]:
+                a["ownerId"] = old[a.get("id")]
+            else:
+                a.pop("ownerId", None)
+        elif user_id is not None:
+            a["ownerId"] = str(user_id)
+        else:
+            a.pop("ownerId", None)
 
 
 def _stamp_run_as(
@@ -161,7 +242,11 @@ async def write_store(
 
     workspace = await session.get(Workspace, ws)
     before = await automation.store_of(session, ws)
-    _stamp_run_as(payload.document, before.document if before else {}, principal.user_id)
+    earlier = before.document if before else {}
+    if principal.own_only:
+        payload.document = _merge_mine(payload.document, earlier, principal)
+    _stamp_owner(payload.document, earlier, principal.user_id)
+    _stamp_run_as(payload.document, earlier, principal.user_id)
     active = [
         a
         for a in payload.document.get("automations", [])
@@ -201,7 +286,7 @@ async def write_store(
             )
         ).scalar_one_or_none()
         if created is not None:
-            return StoreRead(document=payload.document, version=created)
+            return StoreRead(document=_shown(payload.document, principal), version=created)
     updated = (
         await session.execute(
             update(AutomationStore)
@@ -218,7 +303,7 @@ async def write_store(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="stale version; reload and retry"
         )
-    return StoreRead(document=payload.document, version=updated)
+    return StoreRead(document=_shown(payload.document, principal), version=updated)
 
 
 __all__ = ["router"]

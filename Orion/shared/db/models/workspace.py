@@ -32,6 +32,9 @@ class Workspace(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     plan: Mapped[str | None] = mapped_column(String(32), nullable=True)
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     entitlements: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
+    #: Choices an Admin makes about access, such as {"github_by_team": true}: the
+    #: GitHub page only for teams given it (shared/aegis/team_access.py).
+    access_settings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
     # Default IANA zone for members who haven't picked one; NULL = Asia/Kolkata.
     timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)

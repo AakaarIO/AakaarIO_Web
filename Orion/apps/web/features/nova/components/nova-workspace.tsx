@@ -165,7 +165,7 @@ export function NovaWorkspace() {
   const send = useCallback(async (question: string, chat: string | null) => {
     const text = question.trim();
     if (!text || control.current) return;
-    if (wantsAutomation(text) && can("automations:write")) {
+    if (wantsAutomation(text) && can("automations:write|automations:own")) {
       router.push(`/automations/new?nova=${encodeURIComponent(text)}`);
       return;
     }
@@ -264,7 +264,7 @@ export function NovaWorkspace() {
     level >= 2 ? { text: "Who is behind, and on what?", icon: User } : { text: "What should I work on first today?", icon: User },
     { text: "What is due this week?", icon: CalendarDays },
     level >= 3 ? { text: "How is each session going?", icon: ListTodo } : { text: "What meetings do I have this week?", icon: CalendarDays },
-    can("automations:write") ? { text: "Build an automation that follows up every new lead", icon: Workflow } : { text: "Which open deals have gone quiet?", icon: Zap },
+    can("automations:write|automations:own") ? { text: "Build an automation that follows up every new lead", icon: Workflow } : { text: "Which open deals have gone quiet?", icon: Zap },
   ];
   const pose = (text: string) => { document.getElementById("nova-chat")?.scrollIntoView({ behavior: "smooth", block: "nearest" }); void send(text, chatId); };
 

@@ -171,6 +171,20 @@ def graph_of(a: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+async def may_change(db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID | None) -> bool:
+    """Whether steps that change things may run as this person, as of now.
+
+    None (saved by an API key, or before automations ran as someone) keeps
+    working as it always did; a person needs automations:write or automations:act.
+    """
+    if user_id is None:
+        return True
+    from shared.auth_rbac.service import AuthService
+
+    p = await AuthService(db, workspace_id).load_principal(user_id)
+    return p is not None and bool({"automations:write", "automations:act"} & p.permissions)
+
+
 def run_as_of(run: AutomationRun) -> uuid.UUID | None:
     try:
         return uuid.UUID(str((run.graph or {}).get("run_as")))
@@ -428,6 +442,11 @@ async def _step(db: AsyncSession, run: AutomationRun, node: dict[str, Any], bega
         action = steps.ACTIONS.get(kind)
         if action is None:
             raise StepError(f"“{kind}” isn't available yet")
+        if live and kind in steps.CHANGES and not await may_change(db, run.workspace_id, run_as_of(run)):
+            raise StepError(
+                f"“{node.get('title') or kind}” changes things, and whoever saved this automation may no longer "
+                "use such steps. An Admin can give it back in the team's Access."
+            )
         if action.external and live:
             _log(run, node, began, "Running", "Working on it")
             run.lease_until = datetime.now(UTC) + LEASE
@@ -547,7 +566,8 @@ async def try_out(db: AsyncSession, workspace_id: uuid.UUID, a: dict[str, Any]) 
 
 
 __all__ = [
-    "LEASE", "OPEN", "active", "automation_ticker", "execute", "find", "graph_of", "listening", "new_run", "note", "refusal",
+    "LEASE", "OPEN", "active", "automation_ticker", "execute", "find", "graph_of", "listening", "may_change", "new_run",
+    "note", "refusal",
     "run_as_of", "slot_of",
     "start_scheduled", "store_of", "trigger_of", "try_out", "work", "work_soon",
 ]  # fmt: skip

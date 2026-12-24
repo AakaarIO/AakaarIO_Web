@@ -112,4 +112,35 @@ class AccessPolicy(WorkspaceEntity):
     extra: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default="{}")
 
 
-__all__ = ["AccessPolicy", "AgentIdentity", "Department", "DepartmentManager"]
+class TeamAccess(WorkspaceEntity):
+    """One thing a team was given from the team-access list (shared/aegis/team_access.py).
+
+    `applies_to` says who in the team gets it: every member, only its leads, or one
+    `person`. `exclude` takes it back from one person without changing the rest.
+
+    With no team, it is about one person across the company (the People list):
+    `grant` gives them the item directly, `exclude` blocks it whatever their teams say.
+    """
+
+    __tablename__ = "team_access"
+    __table_args__ = (
+        CheckConstraint("applies_to IN ('members', 'leads', 'person')", name="applies_to"),
+        CheckConstraint("effect IN ('grant', 'exclude')", name="effect"),
+        CheckConstraint("(applies_to = 'person') = (user_id IS NOT NULL)", name="person_named"),
+        CheckConstraint("effect = 'grant' OR applies_to = 'person'", name="exclude_one_person"),
+        CheckConstraint("team_id IS NOT NULL OR applies_to = 'person'", name="no_team_is_one_person"),
+    )
+
+    #: None: given to (or blocked for) one person directly, not through a team
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("teams.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    item: Mapped[str] = mapped_column(String(40), nullable=False)
+    applies_to: Mapped[str] = mapped_column(String(8), nullable=False, server_default="members")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    effect: Mapped[str] = mapped_column(String(8), nullable=False, server_default="grant")
+
+
+__all__ = ["AccessPolicy", "AgentIdentity", "Department", "DepartmentManager", "TeamAccess"]

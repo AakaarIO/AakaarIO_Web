@@ -130,7 +130,8 @@ export function useCan() {
     if (code === "vault") return Boolean(data?.vault);
     // The Company page shows spending and everyone's work: Owners and Admins.
     if (code === "company") return (data?.level ?? 0) >= ADMIN;
-    return held.includes(code);
+    // "a|b": either will do (full automations, or only one's own)
+    return code.split("|").some((c) => held.includes(c));
   };
 }
 
@@ -287,4 +288,42 @@ export async function switchWorkspace(id: string) {
   });
   // A full load, so nothing cached from the previous workspace stays on screen.
   window.location.assign(withBase("/panel"));
+}
+
+// ── one person's access items (CRM API: /api/v1/access/people/{id}/items) ────
+export interface PersonItem {
+  id: string;
+  group: string;
+  label: string;
+  description: string;
+  needs: string[];
+  /** False when you don't hold it yourself, so you can't give it. */
+  grantable: boolean;
+  /** Their level already gives it. */
+  from_level: boolean;
+  /** Teams that give it. */
+  teams: string[];
+  /** Given to them directly, without a team. */
+  given: boolean;
+  /** Comes with something given to them directly (it needs this). */
+  with_given: boolean;
+  /** Blocked for them, whatever their teams give. */
+  blocked: boolean;
+  /** Whether they hold it right now, denies included. */
+  has: boolean;
+}
+
+const itemsKey = (id: string) => ["orion", "access", "items", id] as const;
+
+/** Owners and Admins only; the server refuses the rest. */
+export function usePersonItems(userId: string) {
+  return useQuery({ queryKey: itemsKey(userId), queryFn: () => crmApi<{ user_id: string; items: PersonItem[] }>(`/api/v1/access/people/${userId}/items`) });
+}
+
+export function useSetPersonItems(userId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { give: string[]; block: string[] }) => crmApi<{ user_id: string; items: PersonItem[] }>(`/api/v1/access/people/${userId}/items`, { method: "PUT", body }),
+    onSuccess: (data) => { client.setQueryData(itemsKey(userId), data); void client.invalidateQueries({ queryKey: ["orion", "team-access"] }); },
+  });
 }
