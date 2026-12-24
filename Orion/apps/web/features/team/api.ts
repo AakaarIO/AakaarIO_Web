@@ -273,3 +273,49 @@ export const zoomCallback = (code: string, state: string) =>
     body: { code, state, redirect_uri: zoomRedirectUri() },
   });
 export const zoomDisconnect = () => crmApi<void>("/api/v1/calendar/zoom", { method: "DELETE" });
+
+// ── team access (CRM API: /api/v1/teams/{id}/access) ─────────────────────────
+/** One thing on the list an Owner or Admin can hand a team. */
+export interface AccessItem {
+  id: string;
+  group: string;
+  label: string;
+  description: string;
+  /** Items it can't work without; giving it gives them too. */
+  needs: string[];
+  /** False when the person setting it doesn't hold it themselves. */
+  grantable: boolean;
+}
+export interface AccessGrant { item: string; applies_to: "members" | "leads" }
+export interface AccessPerson { user_id: string; item: string; effect: "grant" | "exclude" }
+export interface TeamAccess {
+  team_id: string;
+  items: AccessItem[];
+  grants: AccessGrant[];
+  people: AccessPerson[];
+  /** The company keeps the GitHub page for teams given it. */
+  github_by_team: boolean;
+}
+
+const accessKey = (teamId: string) => ["orion", "team-access", teamId] as const;
+
+/** Owners and Admins only; the server refuses the rest. */
+export function useTeamAccess(teamId: string, enabled: boolean) {
+  return useQuery({ queryKey: accessKey(teamId), queryFn: () => crmApi<TeamAccess>(`/api/v1/teams/${teamId}/access`), enabled });
+}
+
+export function useTeamAccessMutations(teamId: string) {
+  const client = useQueryClient();
+  // what people may do changed: menus and pages read it again
+  const refresh = () => Promise.all([client.invalidateQueries({ queryKey: accessKey(teamId) }), client.invalidateQueries({ queryKey: ["orion", "access"] })]);
+  return {
+    save: useMutation({
+      mutationFn: (body: { grants: AccessGrant[]; people: AccessPerson[] }) => crmApi<TeamAccess>(`/api/v1/teams/${teamId}/access`, { method: "PUT", body }),
+      onSuccess: refresh,
+    }),
+    setGithubByTeam: useMutation({
+      mutationFn: (on: boolean) => crmApi<{ github_by_team: boolean }>("/api/v1/teams/access/settings", { method: "PUT", body: { github_by_team: on } }),
+      onSuccess: () => client.invalidateQueries({ queryKey: ["orion", "team-access"] }),
+    }),
+  };
+}

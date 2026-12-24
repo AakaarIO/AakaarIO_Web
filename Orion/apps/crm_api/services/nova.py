@@ -201,14 +201,14 @@ async def answer(
 
     tools = nova_tools.offered(p, conn) + nova_actions.offered(p)
     by_name = {t.name: t for t in tools}
-    system = _system(p, me, w, page, nova_tools.readable(conn))
+    system = _system(p, me, w, page, nova_tools.readable(conn, p))
     plan: list[dict[str, Any]] = []
     sources: dict[str, dict[str, str]] = {}
     seen: dict[str, dict[str, Any]] = {}
     written = ""
     used: list[nova_models.Used] = []
     finished = False
-    job = nova_models.job_for(rows[-1].text if rows else "", has_code=bool(nova_tools.readable(conn)))
+    job = nova_models.job_for(rows[-1].text if rows else "", has_code=bool(nova_tools.readable(conn, p)))
     try:
         for step in range(MAX_STEPS + 1):
             turn: gemini.Turn | None = None
@@ -419,7 +419,7 @@ async def report(p: Principal, question: str) -> str:
     assert me is not None
     tools = nova_tools.offered(p, conn)
     by_name = {t.name: t for t in tools}
-    system = _system(p, me, w, "Automations", nova_tools.readable(conn)) + REPORT
+    system = _system(p, me, w, "Automations", nova_tools.readable(conn, p)) + REPORT
     contents: list[dict[str, Any]] = [{"role": "user", "parts": [{"text": question}]}]
     used: list[nova_models.Used] = []
     seen: dict[str, dict[str, Any]] = {}

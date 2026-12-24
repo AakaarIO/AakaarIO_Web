@@ -104,6 +104,7 @@ class AuthService:
             self._workspace_id,
             user.id,
             await self._roles.permission_codes_for_user(user.id),
+            user.level,
         )
         return Principal(
             user_id=user.id,

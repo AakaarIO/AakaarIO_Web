@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.automation import AutomationCard, AutomationRun
 from apps.crm_api.models.pipeline_stage import PipelineStage
-from apps.crm_api.routers.automation_store import _Caller, _caller
+from apps.crm_api.routers.automation_store import _Caller, _caller, mine, owner_of
 from apps.crm_api.services import automation, github_sync, nova_build
 from apps.crm_api.services import automation_steps as steps
 from apps.crm_api.services.work import IST
@@ -66,9 +66,18 @@ def out(r: AutomationRun) -> dict[str, Any]:
 
 async def _find(db: AsyncSession, c: _Caller, automation_id: str) -> dict[str, Any]:
     a = await automation.find(db, c.workspace_id, automation_id)
-    if a is None:
+    # someone who sees only their own automations doesn't learn others exist
+    if a is None or (c.own_only and owner_of(a) != str(c.user_id)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Automation not found")
     return a
+
+
+async def _own_ids(db: AsyncSession, c: _Caller) -> set[str] | None:
+    """The automations this caller may see results of; None: all of them."""
+    if not c.own_only:
+        return None
+    store = await automation.store_of(db, c.workspace_id)
+    return {str(a.get("id")) for a in mine(store.document if store else {}, c.user_id)["automations"]}
 
 
 def _check(a: dict[str, Any], *, dry: bool) -> None:
@@ -230,9 +239,10 @@ async def stats(db: Db, c: Read) -> dict[str, dict[str, Any]]:
             ).label("tasks"),
             func.max(case((AutomationRun.status.in_(automation.OPEN), 1), else_=0)).label("open"),
         )
-        .where(AutomationRun.workspace_id == c.workspace_id, live, AutomationRun.status != "cancelled")
+        .where(AutomationRun.workspace_id == c.workspace_id, live, AutomationRun.status != "cancelled",
+               *([AutomationRun.automation_id.in_(ids)] if (ids := await _own_ids(db, c)) is not None else []))
         .group_by(AutomationRun.automation_id)
-    )
+    )  # fmt: skip
     return {
         r.automation_id: {
             "total": r.total,
@@ -250,6 +260,8 @@ async def stats(db: Db, c: Read) -> dict[str, dict[str, Any]]:
 async def runs(
     automation_id: str, db: Db, c: Read, limit: Annotated[int, Query(ge=1, le=200)] = 50
 ) -> list[dict[str, Any]]:
+    if c.own_only:
+        await _find(db, c, automation_id)
     rows = await db.execute(
         select(AutomationRun)
         .where(
@@ -293,6 +305,9 @@ async def run_now(automation_id: str, payload: RunIn, db: Db, c: Write) -> dict[
             status.HTTP_409_CONFLICT, "This automation runs by itself when a record changes"
         )
     _check(a, dry=False)
+    kinds = {n.get("type") for n in a.get("nodes") or [] if isinstance(n, dict)}
+    if not c.may_change and (blocked := sorted(kinds & steps.CHANGES)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{blocked[0]} changes things, and your access doesn't include such steps")
     if no := await automation.refusal(db, c.workspace_id):
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, no)
     run = automation.new_run(

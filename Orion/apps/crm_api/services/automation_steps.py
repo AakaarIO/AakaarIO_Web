@@ -628,6 +628,14 @@ ACTIONS: dict[str, Action] = {
     "Post to Dashboard": Action(post_card, ("cardTitle", "message")),
     "Create GitHub Issue": Action(github_issue, ("issueTitle",), external=True),
 }
+#: Steps that change records or reach outside ORION. Someone who builds only
+#: their own automations (automations:own) needs automations:act for these;
+#: the rest (Ask Your Data, Nova writing, dashboard cards, conditions, waits)
+#: only read or report.
+CHANGES: frozenset[str] = frozenset({
+    "Create Task", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event",
+    "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue",
+})  # fmt: skip
 
 
 # ── checking a workflow ───────────────────────────────────────────────────
@@ -712,6 +720,6 @@ def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[d
 
 
 __all__ = [
-    "ACTIONS", "AUDIENCES", "LOGIC", "PLACES", "RECORDS", "SCHEDULES", "TRIGGERS", "Ctx", "Done",
+    "ACTIONS", "AUDIENCES", "CHANGES", "LOGIC", "PLACES", "RECORDS", "SCHEDULES", "TRIGGERS", "Ctx", "Done",
     "StepError", "email_ready", "key_of", "load", "matches", "problems", "render", "schedule_slot",
 ]  # fmt: skip

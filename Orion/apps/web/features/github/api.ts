@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useCan } from "@/features/access/api";
 import type { ApiTask } from "@/features/crm/api";
 import { crmApi } from "@/shared/lib/api-client";
 import { withBase } from "@/shared/lib/base-path";
@@ -45,7 +46,10 @@ export const useGithub = (enabled = true) => useQuery({ queryKey: SETTINGS, quer
 
 /** Where this person can report to. Empty when GitHub isn't connected. */
 export function useTargets() {
-  const enabled = useAuthStore((state) => Boolean(state.accessToken));
+  // Only people who may report issues get the list (the server refuses the rest).
+  const signedIn = useAuthStore((state) => Boolean(state.accessToken));
+  const can = useCan();
+  const enabled = signedIn && can("github:report");
   return useQuery({ queryKey: TARGETS, queryFn: () => crmApi<Target[]>("/api/v1/github/targets"), enabled, staleTime: 60_000 });
 }
 

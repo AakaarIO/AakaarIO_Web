@@ -506,9 +506,10 @@ async def find_contacts(c: Ctx, text: str = "") -> dict[str, Any]:
 
 # ── drafts ────────────────────────────────────────────────────────────────
 # ── GitHub ────────────────────────────────────────────────────────────────
-def readable(conn: GithubConnection | None) -> list[str]:
-    """Full names of the repositories an Admin opened to Nova."""
-    if conn is None or conn.status != "connected":
+def readable(conn: GithubConnection | None, p: Principal | None = None) -> list[str]:
+    """Full names of the repositories an Admin opened to Nova; none for someone
+    without the GitHub page (`p`, when given)."""
+    if conn is None or conn.status != "connected" or (p is not None and "github:read" not in p.permissions):
         return []
     allowed = set(conn.readable or [])
     return [r["name"] for r in conn.available if r["id"] in allowed]
@@ -804,7 +805,7 @@ BY_NAME = {t.name: t for t in TOOLS}
 
 def offered(p: Principal, conn: GithubConnection | None) -> list[Tool]:
     """The lookups this person may use. The model never hears of the others."""
-    has_github = bool(readable(conn))
+    has_github = bool(readable(conn)) and "github:read" in p.permissions
     return [
         t
         for t in TOOLS

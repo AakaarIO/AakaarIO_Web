@@ -239,7 +239,7 @@ export function GithubWorkspace() {
   const [picked, setPicked] = useState<number | null>(null);
   const [tab, setTab] = useState<RepoTab>("activity");
   const [reporting, setReporting] = useState(false);
-  const canReport = useCan()("tasks:write");
+  const canReport = useCan()("github:report");
   const list = repos.data ?? [];
   const repo = list.find((r) => r.id === picked) ?? list[0];
 

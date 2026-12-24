@@ -88,6 +88,12 @@ CATALOG: tuple[PermissionSpec, ...] = (
     # ORION AEGIS — organisation structure, access policies, agent identities
     PermissionSpec("aegis", "read", "View departments, the permission matrix, policies and agents"),
     PermissionSpec("aegis", "write", "Manage departments, access policies and agent identities"),
+    # Team access (shared/aegis/team_access.py): what an Admin can hand a team
+    PermissionSpec("databelt", "read", "Open the Data Belt to look, without changing anything"),
+    PermissionSpec("github", "read", "See the GitHub page: activity, commits, branches, pull requests, issues"),
+    PermissionSpec("github", "report", "Report issues into the repositories an Admin opened for it"),
+    PermissionSpec("automations", "own", "Build, test, schedule and run their own automations"),
+    PermissionSpec("automations", "act", "Use steps that change things in their own automations"),
 )
 
 

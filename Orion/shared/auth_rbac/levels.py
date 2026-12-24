@@ -48,7 +48,7 @@ FULL_ACCESS_ROLE = "admin"
 _STAFF = frozenset(
     "leads:read leads:write contacts:read contacts:write companies:read companies:write "
     "deals:read deals:write tasks:read tasks:write pipeline_stages:read teams:read "
-    "syncup:read".split()
+    "syncup:read github:read github:report".split()
 )
 _LEAD = _STAFF | {"syncup:write", "analytics:read"}
 _MANAGER = _LEAD | {

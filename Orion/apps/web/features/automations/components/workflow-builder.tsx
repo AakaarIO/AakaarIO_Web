@@ -83,7 +83,8 @@ import {
   updateAutomation,
 } from "../api";
 import { defaultAutomationSettings } from "../constants";
-import { categoryOf, isReady, isSupported, library, starting, stepHint, summary } from "../steps";
+import { CHANGE_STEPS, categoryOf, isReady, isSupported, library, starting, stepHint, summary } from "../steps";
+import { useCan } from "@/features/access/api";
 import type {
   Automation,
   AutomationEdge,
@@ -1254,6 +1255,10 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
     };
   }, [tab, automation.id, automation.status]);
 
+  // Someone given only their own automations sees the steps their access allows.
+  const can = useCan();
+  const mayChange = can("automations:write|automations:act");
+  const full = can("automations:write");
   const filteredCatalog = useMemo(
     () =>
       Object.entries(library)
@@ -1262,12 +1267,14 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
             [
               group,
               items.filter((item) =>
-                item.toLowerCase().includes(debouncedSearch.toLowerCase()),
+                item.toLowerCase().includes(debouncedSearch.toLowerCase())
+                && (mayChange || !CHANGE_STEPS.includes(item))
+                && (full || item !== "MCP Server Trigger"),
               ),
             ] as const,
         )
         .filter(([, items]) => items.length),
-    [debouncedSearch],
+    [debouncedSearch, mayChange, full],
   );
   const shownRun = runs.find((run) => run.mode === "live") ?? null;
   const actions = useRef({ deleteNode, duplicateNode });

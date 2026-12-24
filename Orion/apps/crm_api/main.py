@@ -33,6 +33,7 @@ from apps.crm_api.routers import (
     sessions,
     syncup,
     tasks,
+    team_access,
     teams,
     vault,
 )
@@ -56,6 +57,8 @@ app: FastAPI = create_app(
         automation_store.router,
         automations.router,
         calendar.router,
+        team_access.router,
+        team_access.people_router,
         teams.router,
         syncup.router,
         access.router,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Copy, Pencil, RefreshCw, Search, Trash2, UserCheck, UserPlus, UserX, X } from "lucide-react";
+import { Check, Copy, KeyRound, Pencil, RefreshCw, Search, Trash2, UserCheck, UserPlus, UserX, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
@@ -9,6 +9,7 @@ import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
+import { PersonAccessDialog } from "./person-access";
 import {
   ADMIN,
   MANAGER,
@@ -262,6 +263,7 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
   const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<PersonAccess | null>(null);
+  const [items, setItems] = useState<PersonAccess | null>(null);
   const [inviting, setInviting] = useState(false);
   const [link, setLink] = useState<InviteWithLink | null>(null);
   const people = useMemo(() => peopleQuery.data ?? [], [peopleQuery.data]);
@@ -325,10 +327,13 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
                 {person.open_tasks} open{person.overdue_tasks ? <span className="text-destructive"> · {person.overdue_tasks} late</span> : null}
               </p>
               <div className="flex w-24 justify-start"><LevelBadge level={person.level} /></div>
-              <div className="flex w-16 justify-end">
+              <div className="flex w-24 justify-end">
                 {person.can_manage ? (
                   <>
-                    <button type="button" className={iconButton} aria-label={`Change access for ${person.name}`} title="Change access" onClick={() => setEditing(person)}><Pencil className="h-3.5 w-3.5" /></button>
+                    {level >= ADMIN && person.level < ADMIN ? (
+                      <button type="button" className={iconButton} aria-label={`What ${person.name} can use`} title="Access list: Data Belt, GitHub, automations…" onClick={() => setItems(person)}><KeyRound className="h-3.5 w-3.5" /></button>
+                    ) : null}
+                    <button type="button" className={iconButton} aria-label={`Change access for ${person.name}`} title="Change level and manager" onClick={() => setEditing(person)}><Pencil className="h-3.5 w-3.5" /></button>
                     {person.is_you || person.account_holder ? null : (
                       <button type="button" className={iconButton} disabled={setActive.isPending} onClick={() => toggle(person)}
                         aria-label={`${person.is_active ? "Deactivate" : "Reactivate"} ${person.name}`} title={person.is_active ? "Deactivate" : "Reactivate"}>
@@ -345,6 +350,7 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
 
       {inviting ? <InviteDialog options={grantable} people={people} asManager={level === MANAGER} onClose={() => setInviting(false)} onReady={(made) => { setInviting(false); setLink(made); }} /> : null}
       {editing ? <EditDialog person={editing} options={grantable} people={people} onClose={() => setEditing(null)} /> : null}
+      {items ? <PersonAccessDialog person={items} onClose={() => setItems(null)} /> : null}
       {link ? <LinkReady invite={link} onClose={() => setLink(null)} /> : null}
     </div>
   );
