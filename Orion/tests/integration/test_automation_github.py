@@ -7,21 +7,37 @@ GitHub is the stand-in from test_github_issues.py; webhooks are signed as GitHub
 from __future__ import annotations
 
 # ruff: noqa: F811 — fixtures imported from other test modules
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.github import GithubLink
 from apps.crm_api.models.task import Task
+from shared.db.models.workspace import Workspace
+from shared.db.session import get_sessionmaker
 from tests.integration.test_access_levels import Company, co  # noqa: F401
 from tests.integration.test_automations import A, flow, node, ready, runs, save, work  # noqa: F401
 from tests.integration.test_github_issues import FakeGithub, _connect, _send, gh  # noqa: F401
 from tests.integration.test_github_tracking import _hook, _pull, _push
 
 pytestmark = [pytest.mark.integration, pytest.mark.live_db]
+
+
+@pytest.fixture(autouse=True)
+async def _forget_the_company(co: Company, session: AsyncSession) -> AsyncIterator[None]:
+    """These tests commit for real (live_db). Their GitHub connection uses the
+    stand-in installation every GitHub test shares, and their sessions are real
+    ones, so the company goes when the test ends: later tests must not hear it."""
+    yield
+    await session.rollback()
+    await session.close()
+    async with get_sessionmaker()() as db:
+        await db.execute(delete(Workspace).where(Workspace.id == co.workspace_id))
+        await db.commit()
 
 
 def review() -> dict[str, Any]:

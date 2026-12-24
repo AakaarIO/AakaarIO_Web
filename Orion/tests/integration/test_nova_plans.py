@@ -10,19 +10,35 @@ from __future__ import annotations
 
 # ruff: noqa: F811 — fixtures imported from other test modules
 import uuid
+from collections.abc import AsyncIterator
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.task import Task
 from apps.crm_api.models.team import Team, TeamMember
+from shared.db.models.workspace import Workspace
+from shared.db.session import get_sessionmaker
 from tests.integration.test_access_levels import Company, co  # noqa: F401
 from tests.integration.test_nova import FakeModel, ask, call, co_, model, say  # noqa: F401
 
 pytestmark = [pytest.mark.integration, pytest.mark.live_db]
 N = "/api/v1/nova"
+
+
+@pytest.fixture(autouse=True)
+async def _forget_the_company(co: Company, session: AsyncSession) -> AsyncIterator[None]:
+    """These tests commit for real (live_db). Their GitHub connection uses the
+    stand-in installation every GitHub test shares, and their sessions are real
+    ones, so the company goes when the test ends: later tests must not hear it."""
+    yield
+    await session.rollback()
+    await session.close()
+    async with get_sessionmaker()() as db:
+        await db.execute(delete(Workspace).where(Workspace.id == co.workspace_id))
+        await db.commit()
 
 
 def plan_of(events: list[dict]) -> tuple[str, dict]:
