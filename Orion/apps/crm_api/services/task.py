@@ -31,6 +31,7 @@ _REFS: dict[str, type] = {
     "lead_id": Lead,
     "deal_id": Deal,
     "session_id": WorkSession,
+    "team_id": Team,
 }
 
 
@@ -104,24 +105,45 @@ class TaskService:
             ):
                 raise NotAllowedError("You can only plan work into your own teams' sessions")
 
-    async def _check_team(self, session_id: uuid.UUID | None, person: uuid.UUID | None) -> None:
-        """Work in a team's session goes to someone in that team."""
-        if session_id is None or person is None:
-            return
-        session = await self._session.get(WorkSession, session_id)
-        if session is None or session.team_id is None:
-            return
-        member = await self._session.scalar(
-            select(TeamMember.id).where(
-                TeamMember.team_id == session.team_id, TeamMember.user_id == person
+    async def _settle_team(self, fields: dict[str, Any], task: Task | None = None) -> dict[str, Any]:
+        """The team the work is for, and that its person is in that team.
+
+        A team's session decides the team. Otherwise the one chosen; on a new task
+        with none chosen, the assignee's team if they are in only one. Returns
+        `fields`, with team_id set when it was worked out here."""
+
+        def now(key: str) -> Any:
+            return fields[key] if key in fields else getattr(task, key, None)
+
+        session_id, person, team_id = now("session_id"), now("assigned_to"), now("team_id")
+        from_session = False
+        if session_id is not None:
+            session = await self._session.get(WorkSession, session_id)
+            if session is not None and session.team_id is not None:
+                if fields.get("team_id") not in (None, session.team_id):
+                    raise InvalidTaskError(f"This session is for the {await self._team_name(session.team_id)} team")
+                team_id, from_session = session.team_id, True
+        if team_id is None and task is None and person is not None:
+            theirs = list((await self._session.execute(select(TeamMember.team_id).where(TeamMember.user_id == person))).scalars())
+            if len(theirs) == 1:
+                team_id = theirs[0]
+        if team_id is not None and person is not None:
+            member = await self._session.scalar(
+                select(TeamMember.id).where(TeamMember.team_id == team_id, TeamMember.user_id == person)
             )
-        )
-        if member is None:
-            team = await self._session.get(Team, session.team_id)
-            name = team.name if team else "session's"
-            raise InvalidTaskError(
-                f"Only people in the {name} team can be given work in this session"
-            )
+            if member is None:
+                name = await self._team_name(team_id)
+                raise InvalidTaskError(
+                    f"Only people in the {name} team can be given work in this session"
+                    if from_session else f"Only people in the {name} team can be given its work"
+                )
+        if team_id != now("team_id"):
+            fields = {**fields, "team_id": team_id}
+        return fields
+
+    async def _team_name(self, team_id: uuid.UUID) -> str:
+        team = await self._session.get(Team, team_id)
+        return team.name if team else "chosen"
 
     def _event(self, task: Task, kind: str, before: Any = None, after: Any = None) -> None:
         self._session.add(
@@ -138,7 +160,7 @@ class TaskService:
     # ── changes ───────────────────────────────────────────────────────────
     async def create(self, *, github_repo_id: int | None = None, **fields: Any) -> Task:
         await self._check(fields)
-        await self._check_team(fields.get("session_id"), fields.get("assigned_to"))
+        fields = await self._settle_team(fields)
         if fields.get("session_id"):
             fields["session_added_at"] = datetime.now(UTC)
         task = await self._repo.create(created_by=self._reach.me, **fields)
@@ -167,14 +189,11 @@ class TaskService:
             raise NotAllowedError("You can move this task along, but not change its details")
         changed = {k: v for k, v in fields.items() if getattr(task, k) != v}
         await self._check(changed)
-        if {"assigned_to", "session_id"} & set(changed):
-            await self._check_team(
-                changed.get("session_id", task.session_id),
-                changed.get("assigned_to", task.assigned_to),
-            )
+        if {"assigned_to", "session_id", "team_id"} & set(changed):
+            changed = await self._settle_team(changed, task)
         old_assignee = task.assigned_to
         for key, value in changed.items():
-            if key in ("due_date", "assigned_to", "session_id", "size"):
+            if key in ("due_date", "assigned_to", "session_id", "size", "team_id"):
                 self._event(task, key, getattr(task, key), value)
             setattr(task, key, value)
         if "session_id" in changed:

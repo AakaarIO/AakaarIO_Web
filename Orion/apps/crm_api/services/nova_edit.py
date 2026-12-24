@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import re
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Any
 
 from apps.crm_api.services import automation_steps as steps
@@ -274,7 +275,7 @@ def _details(f: Flow, args: dict[str, Any]) -> Answer:
             f.link("trigger", first["id"], None)
     elif kind != node["type"]:
         node |= {"type": kind, "title": kind, "config": {}, "configured": True}
-    if kind == "Scheduled Trigger" and args.get("schedule") in steps.SCHEDULES:
+    if kind == "Scheduled Trigger" and steps.schedule_slot(str(args.get("schedule") or ""), datetime.now(UTC)):
         node["config"] = {**(node.get("config") or {}), "schedule": args["schedule"]}
     if before == (f.name, f.description, f.nodes):
         return None, "It was already like that"

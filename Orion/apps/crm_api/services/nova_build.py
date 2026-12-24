@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -33,6 +34,8 @@ CONFIG = {  # what the model calls a setting -> what the builder calls it
     "status": "status", "stage": "stage", "to": "to", "subject": "subject", "message": "message",
     "url": "url", "method": "method", "body": "body", "hour": "hour",
     "wait_value": "delayValue", "wait_unit": "delayUnit", "schedule": "schedule",
+    "question": "question", "card_title": "cardTitle", "audience": "audience",
+    "issue_title": "issueTitle", "repo": "repo", "issue_type": "issueType",
 }  # fmt: skip
 
 USES = {  # the settings each kind of step reads; anything else the model adds is dropped
@@ -43,6 +46,8 @@ USES = {  # the settings each kind of step reads; anything else the model adds i
     "Create Calendar Event": {"subject", "dueInDays", "hour", "message"},
     "Send Email": {"to", "subject", "message"}, "Send Slack Notification": {"url", "message"},
     "HTTP Request": {"url", "method", "body"}, "AI / Nova Action": {"message"},
+    "Ask Your Data": {"question"}, "Post to Dashboard": {"cardTitle", "message", "audience"},
+    "Create GitHub Issue": {"issueTitle", "repo", "message", "assignee", "issueType", "priority"},
 }  # fmt: skip
 
 
@@ -102,6 +107,11 @@ def _task(title: str, days: int, priority: str = "Medium", who: str = "Record ow
     return {"taskTitle": title, "dueInDays": days, "priority": priority, "assignee": who}
 
 
+BRIEFING = (
+    "Give today's briefing: overdue tasks and who has them, who is on leave or hasn't punched in "
+    "today, sessions at risk, deals that need attention, and meetings today. Lead with what matters most."
+)
+
 # (id, name, what it does, words that suggest it, [(step, settings, branch)])
 RECIPES: list[tuple[str, str, str, str, list[tuple[str, dict[str, Any], str]]]] = [
     ("new-lead", "Follow up every new lead", "When a lead is added, its owner gets a task to call within a day.",
@@ -145,6 +155,21 @@ RECIPES: list[tuple[str, str, str, str, list[tuple[str, dict[str, Any], str]]]] 
      "slack notify deal stage message channel alert tell", [
         ("Deal Stage Changed", {}, ""),
         ("Send Slack Notification", {"url": "", "message": "{{deal.name}} moved to {{deal.stage}} ({{deal.amount}})"}, "")]),
+    ("daily-briefing", "Daily briefing on the dashboard",
+     "Every weekday at 9, Nova reads the company's data and posts a short briefing to the dashboard for Admins.",
+     "daily briefing report dashboard summary admin morning data overview every day", [
+        ("Scheduled Trigger", {"schedule": "Every weekday at 9:00 AM"}, ""),
+        ("Ask Your Data", {"question": BRIEFING}, ""),
+        ("Post to Dashboard", {"cardTitle": "Today's briefing", "message": "{{data.answer}}",
+                               "audience": "Owners and Admins"}, "")]),
+    ("weekly-sales", "Weekly sales report by email",
+     "Every Friday at 5 PM, Nova sums up the week's sales, posts it for Managers and emails it to you.",
+     "weekly sales report friday email deals pipeline won lost summary", [
+        ("Scheduled Trigger", {"schedule": "Every Friday at 5:00 PM"}, ""),
+        ("Ask Your Data", {"question": "Sum up this week's sales: deals won and lost with amounts, the open pipeline by stage, new leads by source, and deals that have gone quiet."}, ""),
+        ("Post to Dashboard", {"cardTitle": "This week's sales", "message": "{{data.answer}}",
+                               "audience": "Managers and above"}, ""),
+        ("Send Email", {"to": "", "subject": "This week's sales", "message": "{{data.answer}}"}, "")]),
     ("weekly-plan", "Plan the week every Monday", "Every Monday at 9, a task to plan the week.",
      "weekly monday schedule every week plan day month report", [
         ("Scheduled Trigger", {"schedule": "Every Monday at 9:00 AM"}, ""),
@@ -159,7 +184,7 @@ def recipe(ident: str) -> Draft:
     after = ""
     for i, (kind, config, branch) in enumerate(rows):
         step = d.add(f"s{i + 1}", kind, dict(config), after=after, branch=branch)["node"]
-        if kind == "Send Slack Notification" and not config["url"]:
+        if (kind == "Send Slack Notification" and not config["url"]) or (kind == "Send Email" and not config["to"]):
             step["configured"] = False
         if branch != "yes":  # the "no" side hangs off the condition too
             after = step["id"]
@@ -184,7 +209,10 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
          "parameters": {"type": "object", "required": ["name", "trigger"], "properties": {
             "name": _string("Short name"), "description": _string("One sentence: what it does"),
             "trigger": _string("What starts it", [t for t in steps.TRIGGERS if t != "MCP Server Trigger"]),
-            "schedule": _string("Only for Scheduled Trigger", list(steps.SCHEDULES))}}},
+            "schedule": _string(
+                "Only for Scheduled Trigger, India time. One of these, or the same pattern with another "
+                "time or days, such as Every Tue, Thu at 6:30 PM, Every 2 hours, Every month on day 15 at "
+                f"9:00 AM: {', '.join(steps.SCHEDULES)}")}}},
         {"name": "add_step", "description": "Add the next step, or correct one by using its id again.",
          "parameters": {"type": "object", "required": ["id", "type", "title", "after"], "properties": {
             "id": _string("Your id for it: s1, s2, …"), "type": _string("Kind of step", kinds),
@@ -201,7 +229,7 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
             "task_title": _string("Create Task"),
             "assignee": _string('Create Task, Assign Lead: a name from the list, or "Record owner"'),
             "due_in_days": {"type": "integer", "description": "Create Task, Create Calendar Event"},
-            "priority": _string("Create Task", ["Low", "Medium", "High"]),
+            "priority": _string("Create Task, Create GitHub Issue: Urgent is P0, High P1, Medium P2, Low P3", ["Urgent", "High", "Medium", "Low"]),
             "status": _string("Update Lead", ["NEW", "CONTACTED", "QUALIFIED", "DISQUALIFIED"]),
             "stage": _string("Change Deal Stage", stages or None),
             "to": _string("Send Email. Usually {{lead.email}}"),
@@ -210,14 +238,21 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
             "hour": {"type": "integer", "description": "Create Calendar Event, 0 to 23"},
             "url": _string("HTTP Request, or the Slack webhook. Only if they gave it; never make one up"),
             "method": _string("HTTP Request", ["GET", "POST", "PUT", "PATCH", "DELETE"]),
-            "body": _string("HTTP Request: JSON")}}},
+            "body": _string("HTTP Request: JSON"),
+            "question": _string("Ask Your Data: what to find out from the company's data, in plain words"),
+            "card_title": _string("Post to Dashboard: the card's title"),
+            "audience": _string("Post to Dashboard: who sees it", list(steps.AUDIENCES)),
+            "issue_title": _string("Create GitHub Issue: the issue's title"),
+            "repo": _string("Create GitHub Issue: owner/name of the repository, only if they named one"),
+            "issue_type": _string("Create GitHub Issue", ["Task", "Bug"])}}},
     ]  # fmt: skip
 
 
 RULES = """- A Condition splits in two with branch yes and no; leave out a side that does nothing. A Filter stops unless it holds. Every other step leads to one next step.
 - "A task in 3 days" is one Create Task with due_in_days 3, made now. Use a Wait only when the step itself must happen later, as in "wait two days, then email".
 - "If they don't reply" can't be checked. Use a Wait, then a Filter on Lead Status equals NEW.
-- Steps can use values: {{lead.name}}, {{lead.first_name}}, {{lead.email}}, {{lead.company}}, {{lead.source}}, {{lead.score}}, {{deal.name}}, {{deal.amount}}, {{deal.stage}}, {{contact.name}}, {{task.title}}, {{owner.name}}. After an AI / Nova Action, {{nova.text}}.
+- Steps can use values: {{lead.name}}, {{lead.first_name}}, {{lead.email}}, {{lead.company}}, {{lead.source}}, {{lead.score}}, {{deal.name}}, {{deal.amount}}, {{deal.stage}}, {{contact.name}}, {{task.title}}, {{owner.name}}. After an AI / Nova Action, {{nova.text}}. After Ask Your Data, {{data.answer}}. From GitHub triggers: {{github.repo}}, {{pull.number}}, {{pull.title}}, {{pull.author}}, {{pull.branch}}, {{pull.url}}, {{issue.number}}, {{issue.title}}, {{issue.url}}, {{commit.title}}, {{commit.author}}, {{commit.branch}}, {{commit.url}}.
+- For a report, summary or briefing about the company (tasks, people, attendance, leave, sessions, sales, calendar), use Ask Your Data with the question, then Post to Dashboard with message {{data.answer}}, and Send Email or Slack if they want it sent.
 - WhatsApp, in-app notifications and other apps aren't available. Do the rest and say what you left out."""
 
 
@@ -260,7 +295,8 @@ def _apply(d: Draft, call: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
         if kind not in steps.TRIGGERS:
             return None, "There's no such trigger"
         d.name, d.description = str(args.get("name") or "Automation")[:80], str(args.get("description") or "")[:300]
-        config = {"schedule": args["schedule"]} if args.get("schedule") in steps.SCHEDULES else {}
+        when = str(args.get("schedule") or "")
+        config = {"schedule": when} if steps.schedule_slot(when, datetime.now(UTC)) else {}
         return {"name": d.name, "description": d.description, **d.add("trigger", kind, config)}, "ok"
     if call.get("name") != "add_step":
         return None, "There's no such tool"
@@ -338,6 +374,7 @@ async def converse(
         async for piece in gemini.stream(
             models=how.models, system=system, contents=contents, tools=tools,
             may_call=turn_no < turns - 1, temperature=how.temperature, thinking=how.thinking,
+            cache_key="nova:build",
         ):  # fmt: skip
             if isinstance(piece, gemini.Turn):
                 turn = piece

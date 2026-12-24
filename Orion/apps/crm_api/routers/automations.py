@@ -18,15 +18,19 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, literal_column, select
+from sqlalchemy import case, delete, func, literal_column, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.crm_api.models.automation import AutomationRun
+from apps.crm_api.models.automation import AutomationCard, AutomationRun
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.routers.automation_store import _Caller, _caller
-from apps.crm_api.services import automation, nova_build
+from apps.crm_api.services import automation, github_sync, nova_build
 from apps.crm_api.services import automation_steps as steps
+from apps.crm_api.services.work import IST
+from shared.auth_rbac import levels
+from shared.auth_rbac.dependencies import get_current_principal
 from shared.auth_rbac.rate_limit import shared_limiter
+from shared.auth_rbac.service import Principal
 from shared.db.models.user import User
 from shared.db.session import get_session
 from shared.integrations import gemini
@@ -35,6 +39,7 @@ router = APIRouter(prefix="/api/v1/automations", tags=["automations"])
 Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
 Read = Annotated[_Caller, Depends(_caller("read"))]
 Write = Annotated[_Caller, Depends(_caller("write"))]
+Me = Annotated[Principal, Depends(get_current_principal)]
 
 
 class RunIn(BaseModel):
@@ -86,11 +91,16 @@ async def catalog(db: Db, c: Read) -> dict[str, Any]:
         .where(PipelineStage.workspace_id == c.workspace_id, PipelineStage.is_lost.is_(False))
         .order_by(PipelineStage.order)
     )
+    conn = await github_sync.connection_of(db, c.workspace_id)
+    repos = [r["name"] for r in (github_sync.chosen_repo(conn, x["id"]) for x in conn.chosen) if r] if conn else []
     return {
+        # GitHub: connected, and the repositories open for issues (the issue step picks one)
+        "github": {"connected": conn is not None, "repos": repos},
         "triggers": list(steps.TRIGGERS),
         "logic": sorted(steps.LOGIC),
         "actions": list(steps.ACTIONS),
         "schedules": list(steps.SCHEDULES),
+        "audiences": list(steps.AUDIENCES),
         "people": [name or email for name, email in people],
         "stages": list(stages.scalars()),
         "email_ready": steps.email_ready(),
@@ -106,10 +116,13 @@ def _recipe_needs(kinds: set[str]) -> list[dict[str, Any]]:
         ok = steps.email_ready()
         needs.append({"what": "Email", "ready": ok,
                       "note": None if ok else "Email isn't set up on this server yet"})
-    if "AI / Nova Action" in kinds:
+    if kinds & {"AI / Nova Action", "Ask Your Data"}:
         ok = gemini.configured()
         needs.append({"what": "Nova", "ready": ok,
                       "note": None if ok else "Nova isn't set up on this server yet"})
+    if kinds & {"Create GitHub Issue", "Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed"}:
+        needs.append({"what": "GitHub", "ready": True,
+                      "note": "An Admin connects GitHub and chooses repositories on the GitHub page"})
     if "Send Slack Notification" in kinds:
         # works with any Slack incoming-webhook URL, pasted into the step
         needs.append({"what": "Slack", "ready": True,
@@ -129,6 +142,67 @@ async def recipes(_c: Read) -> list[dict[str, Any]]:
             "needs": needs, "ready": all(n["ready"] for n in needs),
         })
     return out
+
+
+# ── dashboard cards ───────────────────────────────────────────────────────
+def _card(c: AutomationCard) -> dict[str, Any]:
+    return {
+        "id": str(c.id),
+        "automationId": c.automation_id,
+        "automationName": c.automation_name,
+        "title": c.title,
+        "body": c.body,
+        "audience": next((k for k, v in steps.AUDIENCES.items() if v == c.audience), "Everyone"),
+        "postedAt": c.created_at.isoformat(),
+    }
+
+
+@router.get("/cards")
+async def cards(db: Db, p: Me) -> list[dict[str, Any]]:
+    """The newest dashboard card of each automation that this person may see."""
+    newest = (
+        select(AutomationCard.id)
+        .where(AutomationCard.workspace_id == p.workspace_id, AutomationCard.audience <= p.level)
+        .distinct(AutomationCard.automation_id)
+        .order_by(AutomationCard.automation_id, AutomationCard.created_at.desc())
+    )
+    rows = await db.execute(
+        select(AutomationCard)
+        .where(AutomationCard.id.in_(newest))
+        .order_by(AutomationCard.created_at.desc())
+        .limit(12)
+    )
+    return [_card(c) for c in rows.scalars()]
+
+
+@router.get("/cards/{automation_id}")
+async def card_history(automation_id: str, db: Db, p: Me) -> list[dict[str, Any]]:
+    """Earlier cards of one automation, newest first."""
+    rows = await db.execute(
+        select(AutomationCard)
+        .where(
+            AutomationCard.workspace_id == p.workspace_id,
+            AutomationCard.automation_id == automation_id,
+            AutomationCard.audience <= p.level,
+        )
+        .order_by(AutomationCard.created_at.desc())
+        .limit(steps.CARDS_KEPT)
+    )
+    return [_card(c) for c in rows.scalars()]
+
+
+@router.delete("/cards/{automation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_cards(automation_id: str, db: Db, p: Me) -> None:
+    """Take an automation's cards off the dashboard. Admins and Owners."""
+    if p.level < levels.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an Admin can clear dashboard cards")
+    await db.execute(
+        delete(AutomationCard).where(
+            AutomationCard.workspace_id == p.workspace_id,
+            AutomationCard.automation_id == automation_id,
+        )
+    )
+    await db.commit()
 
 
 @router.get("/stats")
@@ -203,7 +277,9 @@ async def test(automation_id: str, db: Db, c: Write) -> dict[str, Any]:
     _check(a, dry=True)
     if not await shared_limiter().hit(f"automation-test:{c.workspace_id}", limit=30):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tests. Wait a minute")
-    return out(await automation.try_out(db, c.workspace_id, a))
+    # A test answers "Ask Your Data" with the tester's own access.
+    tried = {**a, "runAs": str(c.user_id)} if c.user_id else a
+    return out(await automation.try_out(db, c.workspace_id, tried))
 
 
 @router.post("/{automation_id}/run")
@@ -226,7 +302,7 @@ async def run_now(automation_id: str, payload: RunIn, db: Db, c: Write) -> dict[
         record_name="Run by hand" if trigger["type"] == "Scheduled Trigger" else "MCP request",
         data={
             **{steps.key_of(k): v[:2000] for k, v in payload.data.items()},
-            "today": datetime.now(UTC).date().isoformat(),
+            "today": datetime.now(IST).date().isoformat(),  # the company's day, as schedules count it
         },
     )
     run.status = "running"

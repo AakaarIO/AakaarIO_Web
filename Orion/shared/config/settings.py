@@ -133,6 +133,12 @@ class Settings(BaseSettings):
     # The kinds are in apps/crm_api/services/nova_models.py.
     nova_models: dict[str, list[str]] = {}
     gemini_api_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    # An OpenAI key, for the GPT models (shared/integrations/openai_responses.py).
+    openai_api_key: SecretStr = SecretStr("")
+    openai_api_url: str = "https://api.openai.com/v1"
+    # Whose models Nova uses: "openai", "google", or "auto" (OpenAI when its key is
+    # set, otherwise Google).
+    nova_provider: str = "auto"
 
     # ── automations ──────────────────────────────────────────────────────
     # Run schedules and waits inside the CRM API instead of Celery. For one local
@@ -221,6 +227,8 @@ class Settings(BaseSettings):
         "gemini-3.6-flash": (0.30, 2.50),
         "gemini-4": (1.25, 10.00),
         "gemini": (0.30, 2.50),
+        # OpenAI: no published price is assumed. Set ORION_AI_PRICES, e.g.
+        # {"gpt-6-luna": [IN, OUT]}, for the estimate to count them.
     }
     usd_to_inr: float = 85.0
     # Ingest edge (§5.2): bounded batches only.

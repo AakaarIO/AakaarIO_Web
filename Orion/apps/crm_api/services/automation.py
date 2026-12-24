@@ -85,6 +85,14 @@ _NOTE = text(
 )
 
 
+async def note(db: AsyncSession, workspace_id: uuid.UUID, kind: str, record_id: uuid.UUID) -> None:
+    """Something happened that ORION's own change watcher can't see (a GitHub webhook,
+    saved with plain SQL). Queued with the change, so it runs once it is saved."""
+    done = await db.execute(_NOTE, {"w": workspace_id, "k": kind, "t": steps.TRIGGERS[kind], "r": record_id, "d": 0, "c": None})
+    if getattr(done, "rowcount", 0):
+        db.sync_session.info["automation_due"] = True
+
+
 def _after_flush(session: Session, _context: Any) -> None:
     caused_by, depth = session.info.get("automation", (None, 0))
     if depth > MAX_DEPTH:
@@ -157,7 +165,17 @@ def graph_of(a: dict[str, Any]) -> dict[str, Any]:
         "nodes": a.get("nodes") or [],
         "edges": a.get("edges") or [],
         "settings": {k: s.get(k) for k in ("retryPolicy", "maxRetries", "executionPolicy", "failureThreshold")},
+        # Set by the server when someone saves the workflow (routers/automation_store.py),
+        # never by the browser: whose access "Ask Your Data" uses.
+        "run_as": a.get("runAs"),
     }
+
+
+def run_as_of(run: AutomationRun) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str((run.graph or {}).get("run_as")))
+    except ValueError:
+        return None
 
 
 async def store_of(db: AsyncSession, workspace_id: uuid.UUID, *, lock: bool = False) -> AutomationStore | None:
@@ -239,21 +257,7 @@ async def _take_events(db: AsyncSession) -> int:
 
 def slot_of(schedule: str, now: datetime) -> datetime | None:
     """The latest time, up to now, that this schedule was due."""
-    t = now.astimezone(IST).replace(minute=0, second=0, microsecond=0)
-    if schedule == "Every hour":
-        return t
-    if schedule == "Every 4 hours":
-        return t.replace(hour=t.hour - t.hour % 4)
-    nine = t.replace(hour=9)
-    if nine > now:
-        nine -= timedelta(days=1)
-    if schedule == "Every day at 9:00 AM":
-        return nine
-    if schedule == "Every Monday at 9:00 AM":
-        return nine - timedelta(days=nine.weekday())
-    if schedule == "First day of every month at 9:00 AM":
-        return nine.replace(day=1)
-    return None
+    return steps.schedule_slot(schedule, now)
 
 
 async def start_scheduled(db: AsyncSession, now: datetime | None = None) -> int:
@@ -282,6 +286,7 @@ async def start_scheduled(db: AsyncSession, now: datetime | None = None) -> int:
                     workspace_id=store.workspace_id, automation_id=str(a["id"])[:64], mode="live",
                     status="cancelled" if no else "queued", error=no, graph=graph_of(a), next_node=trigger["id"],
                     record_name=str((trigger.get("config") or {}).get("schedule")), slot=slot.isoformat(),
+                    data={"today": slot.astimezone(IST).date().isoformat()},
                 )
                 .on_conflict_do_nothing(constraint="uq_automation_runs_slot")
             )  # fmt: skip
@@ -427,7 +432,11 @@ async def _step(db: AsyncSession, run: AutomationRun, node: dict[str, Any], bega
             _log(run, node, began, "Running", "Working on it")
             run.lease_until = datetime.now(UTC) + LEASE
             await db.commit()
-        ctx = Ctx(db, run.workspace_id, dict(run.data), run.record_type, run.record_id, live)
+        ctx = Ctx(
+            db, run.workspace_id, dict(run.data), run.record_type, run.record_id, live,
+            automation_id=run.automation_id, automation_name=str((run.graph or {}).get("name") or ""),
+            run_as=run_as_of(run), run_id=run.id,
+        )  # fmt: skip
         done: Done = await action.run(ctx, cfg)
         _log(run, node, began, "Success", done.said, href=done.href if live else None, output=done.output)
         if done.data:
@@ -506,6 +515,14 @@ SAMPLE: dict[str, dict[str, Any]] = {
     "contact": {"contact.first_name": "Asha", "contact.last_name": "Verma", "contact.name": "Asha Verma",
                 "contact.email": "asha@example.com", "contact.company": "Sample Company"},
     "task": {"task.title": "Sample task", "task.priority": "medium", "task.stage": "todo", "task.kind": "task"},
+    "pull": {"github.repo": "acme/app", "pull.number": 42, "pull.title": "Add saved cards", "pull.author": "octocat",
+             "pull.state": "open", "pull.branch": "42-saved-cards", "pull.base": "main", "pull.merged": "no",
+             "pull.url": "https://github.com/acme/app/pull/42"},
+    "issue": {"github.repo": "acme/app", "issue.number": 7, "issue.title": "Checkout button does nothing",
+              "issue.author": "octocat", "issue.state": "open", "issue.labels": "bug", "issue.url": "https://github.com/acme/app/issues/7"},
+    "commit": {"github.repo": "acme/app", "commit.title": "Fix rounding in totals", "commit.message": "Fix rounding in totals",
+               "commit.sha": "a1b2c3d", "commit.author": "Octo Cat", "commit.branch": "main",
+               "commit.url": "https://github.com/acme/app/commit/a1b2c3d"},
 }  # fmt: skip
 
 
@@ -530,6 +547,7 @@ async def try_out(db: AsyncSession, workspace_id: uuid.UUID, a: dict[str, Any]) 
 
 
 __all__ = [
-    "LEASE", "OPEN", "active", "automation_ticker", "execute", "find", "graph_of", "listening", "new_run", "refusal", "slot_of",
+    "LEASE", "OPEN", "active", "automation_ticker", "execute", "find", "graph_of", "listening", "new_run", "note", "refusal",
+    "run_as_of", "slot_of",
     "start_scheduled", "store_of", "trigger_of", "try_out", "work", "work_soon",
 ]  # fmt: skip

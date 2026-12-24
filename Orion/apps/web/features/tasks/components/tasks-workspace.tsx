@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlarmClock, Bug, CheckCircle2, ClipboardCheck, Clock3, Eye, LayoutGrid, List, Plus, Search } from "lucide-react";
+import { AlarmClock, Bug, CheckCircle2, ClipboardCheck, Clock3, Eye, LayoutGrid, List, Plus, Search, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { useMe } from "@/features/access/api";
 import { fullName, useLeads, useTasks, type ApiTask } from "@/features/crm/api";
 import { useSessions } from "@/features/sessions/api";
+import { useTeams } from "@/features/team/api";
 import { BulkButton, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
@@ -15,14 +16,11 @@ import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
 import { STAGES, isLate, shortDay, stageMeta, useWorkMutations } from "../api";
+import { PriorityBadge, priorityRank } from "../priority";
 import { TaskDialog } from "./task-dialog";
+import { TeamGroups } from "./team-groups";
 import { TaskDrawer } from "./task-drawer";
 
-const PRIORITY = {
-  low: "border-emerald-500/20 bg-emerald-500/10 text-emerald-400",
-  medium: "border-amber-500/20 bg-amber-500/10 text-amber-400",
-  high: "border-red-500/20 bg-red-500/10 text-red-400",
-};
 const select = "orion-glass-control h-8 max-w-44 rounded-lg px-2 text-xs";
 
 type Filter = "all" | "mine" | "late" | "bugs" | "approve";
@@ -35,8 +33,17 @@ export function TasksWorkspace() {
   const sessions = useSessions().data;
   const { update } = useWorkMutations();
   const [selectedId, setSelectedId] = useState<string | null>(() => params.get("task"));
+  // Opened by a link while already here (Nova opens the task it just made).
+  const linked = params.get("task");
+  const [lastLinked, setLastLinked] = useState(linked);
+  if (linked !== lastLinked) {
+    setLastLinked(linked);
+    if (linked) setSelectedId(linked);
+  }
   const [dialog, setDialog] = useState<{ task?: ApiTask; kind?: ApiTask["kind"] } | null>(() => (params.get("report") === "bug" ? { kind: "bug" } : null));
-  const [view, setView] = useState<"list" | "board">("list");
+  const [view, setView] = useState<"list" | "board" | "teams">(() => (params.get("view") === "teams" ? "teams" : "list"));
+  const [teamFilter, setTeamFilter] = useState(() => params.get("team") ?? "all");
+  const teams = useTeams().data;
   const [query, setQuery] = useState("");
   const text = useDebouncedValue(query).trim().toLowerCase();
   const [filter, setFilter] = useState<Filter>("all");
@@ -55,7 +62,8 @@ export function TasksWorkspace() {
     .filter(tests[filter])
     .filter((t) => person === "all" || (person === "none" ? !t.assigned_to : t.assigned_to === person))
     .filter((t) => session === "all" || (session === "none" ? !t.session_id : t.session_id === session))
-    .filter((t) => !text || `${t.title} ${t.description ?? ""} ${t.assignee_name ?? ""}`.toLowerCase().includes(text));
+    .filter((t) => teamFilter === "all" || (teamFilter === "none" ? !t.team_id : t.team_id === teamFilter))
+    .filter((t) => !text || `${t.title} ${t.description ?? ""} ${t.assignee_name ?? ""} ${t.team_name ?? ""}`.toLowerCase().includes(text));
   const selected = tasks.find((t) => t.id === selectedId);
   const count = (test: (t: ApiTask) => boolean) => tasks.filter(test).length;
   const pick = (next: Filter) => setFilter((current) => (current === next ? "all" : next));
@@ -89,7 +97,8 @@ export function TasksWorkspace() {
         ? <span className="flex items-center gap-2 text-muted-foreground"><Avatar className="h-6 w-6"><AvatarFallback className="text-xs">{getInitials(t.assignee_name)}</AvatarFallback></Avatar>{t.assignee_name}</span>
         : <span className="text-muted-foreground">Nobody yet</span>,
     },
-    { id: "priority", header: "Priority", sortValue: (t) => ["high", "medium", "low"].indexOf(t.priority), cell: (t) => <span className={cn("rounded border px-2 py-1 text-xs capitalize", PRIORITY[t.priority])}>{t.priority}</span> },
+    { id: "priority", header: "Priority", sortValue: (t) => priorityRank(t.priority), cell: (t) => <PriorityBadge priority={t.priority} full /> },
+    { id: "team", header: "Team", sortValue: (t) => t.team_name ?? "~", cell: (t) => <span className="whitespace-nowrap text-muted-foreground">{t.team_name ?? "—"}</span> },
     { id: "due", header: "Due", sortValue: (t) => t.due_date ?? "9999", cell: (t) => <span className={cn("whitespace-nowrap text-muted-foreground", isLate(t) && "font-medium text-destructive")}>{t.due_date ? `${shortDay(t.due_date)}${isLate(t) ? " · late" : ""}` : "—"}</span> },
     { id: "session", header: "Session", sortValue: (t) => (t.session_id && sessionNames.get(t.session_id)) ?? "~", cell: (t) => <span className="text-muted-foreground">{(t.session_id && sessionNames.get(t.session_id)) ?? "—"}</span> },
   ], [sessionNames]);
@@ -133,11 +142,15 @@ export function TasksWorkspace() {
             <option value="all">All sessions</option><option value="none">Not in a session</option>
             {(sessions ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          {filter !== "all" || person !== "all" || session !== "all" || query ? (
-            <button type="button" onClick={() => { setFilter("all"); setPerson("all"); setSession("all"); setQuery(""); }} className="text-xs text-primary">Clear filters</button>
+          <select aria-label="Team" value={teamFilter} onChange={(e) => setTeamFilter(e.target.value)} className={select}>
+            <option value="all">All teams</option><option value="none">No team</option>
+            {(teams ?? []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+          {filter !== "all" || person !== "all" || session !== "all" || teamFilter !== "all" || query ? (
+            <button type="button" onClick={() => { setFilter("all"); setPerson("all"); setSession("all"); setTeamFilter("all"); setQuery(""); }} className="text-xs text-primary">Clear filters</button>
           ) : null}
           <div className="ml-auto flex rounded-lg border border-border p-0.5" role="group" aria-label="View">
-            {([["list", "List", List], ["board", "Board", LayoutGrid]] as const).map(([id, label, Icon]) => (
+            {([["list", "List", List], ["board", "Board", LayoutGrid], ["teams", "Teams", UsersRound]] as const).map(([id, label, Icon]) => (
               <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs", view === id ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}><Icon className="h-3.5 w-3.5" />{label}</button>
             ))}
           </div>
@@ -155,6 +168,8 @@ export function TasksWorkspace() {
               return <BulkButton disabled={!movable.length} onClick={() => { clear(); void finish(movable); }}><CheckCircle2 className="h-4 w-4" />Mark finished</BulkButton>;
             }}
           />
+        ) : view === "teams" ? (
+          <TeamGroups tasks={shown} teams={(teams ?? []).filter((t) => teamFilter === "all" || t.id === teamFilter)} onOpen={(t) => setSelectedId(t.id)} />
         ) : (
           <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4">
             {STAGES.map((stage) => {
@@ -185,7 +200,7 @@ export function TasksWorkspace() {
         <TaskDrawer task={selected} sessionName={selected.session_id ? sessionNames.get(selected.session_id) : undefined} related={selected.lead_id ? leadNames.get(selected.lead_id) : undefined}
           onClose={() => setSelectedId(null)} onEdit={() => setDialog({ task: selected })} />
       ) : null}
-      {dialog ? <TaskDialog task={dialog.task} kind={dialog.kind} sessionId={session !== "all" && session !== "none" ? session : null} onClose={() => setDialog(null)} onSaved={(t) => setSelectedId(t.id)} /> : null}
+      {dialog ? <TaskDialog task={dialog.task} kind={dialog.kind} sessionId={session !== "all" && session !== "none" ? session : null} teamId={teamFilter !== "all" && teamFilter !== "none" ? teamFilter : null} onClose={() => setDialog(null)} onSaved={(t) => setSelectedId(t.id)} /> : null}
     </div>
   );
 }

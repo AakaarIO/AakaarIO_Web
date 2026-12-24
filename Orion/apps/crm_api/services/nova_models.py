@@ -8,6 +8,13 @@ overloaded, so it gets a time limit and has others behind it.
 
 A step is "<job>.<part>". Override any of them without a release:
 ORION_NOVA_MODELS='{"analysis.answer": ["gemini-4-hydrogen"]}'
+
+With an OpenAI key (ORION_OPENAI_API_KEY) Nova uses GPT-6 Luna instead, through
+the Responses API (OPENAI_STEPS). One model does every step; what changes is how
+hard it thinks. Measured 23 Dec 2026 on Nova's lookups: picking lookups takes
+1.5 to 5 seconds at any effort and asks for all of them at once, so gathering
+thinks little; answers that need judgement think more. GPT-5.6 Luna stands
+behind it when it is busy.
 """
 
 from __future__ import annotations
@@ -24,11 +31,12 @@ from sqlalchemy import text
 
 from shared.config.settings import get_settings
 from shared.db.session import get_sessionmaker
-from shared.integrations import gemini
+from shared.integrations import gemini, openai_responses
 
 log = logging.getLogger("orion.nova")
 LITE, LITE_OLD = "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
 FLASH, LARGE = "gemini-3.6-flash", "gemini-4-hydrogen"
+LUNA, LUNA_OLD = "gpt-6-luna", "gpt-5.6-luna"
 
 
 @dataclass(frozen=True)
@@ -46,21 +54,47 @@ STEPS: dict[str, Step] = {
     "analysis.answer": Step((FLASH, LARGE, LITE), thinking="LOW"),
     "code.gather": Step((LITE, LITE_OLD, FLASH)),
     "code.answer": Step((FLASH, LARGE, LITE), thinking="LOW", max_tokens=6144),
+    "act.gather": Step((FLASH, LITE, LARGE), temperature=0.1),
+    "act.answer": Step((FLASH, LARGE, LITE), temperature=0.1, thinking="LOW"),
     "build.first": Step((LITE, FLASH, LARGE), temperature=0.1),
     "build.fix": Step((FLASH, LARGE, LITE), temperature=0.1, thinking="LOW"),
     "write.text": Step((LITE, LITE_OLD, FLASH), temperature=0.7),
+}
+GPT = (LUNA, LUNA_OLD)
+OPENAI_STEPS: dict[str, Step] = {
+    "quick.gather": Step(GPT, thinking="LOW"),
+    "quick.answer": Step(GPT, thinking="LOW"),
+    "analysis.gather": Step(GPT, thinking="LOW"),
+    "analysis.answer": Step(GPT, thinking="MEDIUM"),
+    "code.gather": Step(GPT, thinking="LOW"),
+    "code.answer": Step(GPT, thinking="MEDIUM", max_tokens=6144),
+    # Planning changes: getting people and names right matters more than speed.
+    "act.gather": Step(GPT, thinking="LOW"),
+    "act.answer": Step(GPT, thinking="MEDIUM"),
+    "build.first": Step(GPT, thinking="LOW"),
+    "build.fix": Step(GPT, thinking="MEDIUM"),
+    "write.text": Step(GPT, thinking="LOW"),
 }
 JOBS = {
     "quick": ("Quick answers", "Finding tasks, deals, leads, people and dates"),
     "analysis": ("Analysis", "Briefs, comparisons, and what to do first"),
     "code": ("Code and GitHub", "Questions about your repositories"),
+    "act": ("Doing things", "Planning teams, tasks, sessions and meetings to run"),
     "build": ("Building automations", "Turning a description into steps"),
     "write": ("Writing in automations", "Text written by the Nova step"),
 }
 
 
+def provider() -> str:
+    """ "openai" or "google": whose models Nova uses (ORION_NOVA_PROVIDER)."""
+    chosen = get_settings().nova_provider.strip().lower()
+    if chosen in ("openai", "google"):
+        return chosen
+    return "openai" if openai_responses.configured() else "google"
+
+
 def step(name: str) -> Step:
-    s = STEPS[name]
+    s = (OPENAI_STEPS if provider() == "openai" else STEPS)[name]
     other = get_settings().nova_models.get(name)
     return s if not other else Step(tuple(other), s.temperature, s.thinking, s.max_tokens)
 
@@ -81,7 +115,15 @@ _JUDGE = re.compile(
 )  # fmt: skip
 
 
+_ACT = re.compile(
+    r"\b(create|make|add|assign|give|reassign|schedule|book|set up|start|move|rename|put|invite|"
+    r"new team|new task|new session)\b", re.I,
+)
+
+
 def job_for(question: str, *, has_code: bool) -> str:
+    if _ACT.search(question) and not question.rstrip().endswith("?"):
+        return "act"
     if has_code and _CODE.search(question):
         return "code"
     if _JUDGE.search(question) or len(question) > 220 or question.count("?") > 1:
@@ -131,4 +173,4 @@ async def record(workspace_id: uuid.UUID, month: date, used: Iterable[Used]) -> 
         log.exception("nova: usage wasn't recorded")
 
 
-__all__ = ["JOBS", "STEPS", "Step", "Used", "job_for", "record", "step"]
+__all__ = ["JOBS", "OPENAI_STEPS", "STEPS", "Step", "Used", "job_for", "provider", "record", "step"]

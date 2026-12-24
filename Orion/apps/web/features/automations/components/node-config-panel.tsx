@@ -6,11 +6,66 @@ import { Check, ClipboardCopy, Plus, Trash2, X } from "lucide-react";
 import { withBase } from "@/shared/lib/base-path";
 import { cn } from "@/shared/lib/utils";
 import type { Catalog } from "../api";
-import { conditionFields, isReady, recordOf } from "../steps";
+import { conditionFields, DAY_NAMES, GITHUB_TRIGGERS, isReady, recordOf, scheduleParts, scheduleText, type ScheduleParts } from "../steps";
 import type { AutomationNode, AutomationNodeConfig, ConditionRule } from "../types";
 
 const field = "orion-glass-control h-9 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/45";
 const area = "orion-glass-control w-full resize-y rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/45";
+
+const AUDIENCES = ["Owners and Admins", "Managers and above", "Team Leads and above", "Everyone"];
+/** P0 to P3; the engine reads the word. */
+const PRIORITY: [string, string][] = [["Urgent", "P0 · Urgent"], ["High", "P1 · High"], ["Medium", "P2 · Medium"], ["Low", "P3 · Low"]];
+const QUESTIONS: [string, string][] = [
+  ["Daily briefing", "Give today's briefing: overdue tasks and who has them, who is on leave or hasn't punched in today, sessions at risk, deals that need attention, and meetings today. Lead with what matters most."],
+  ["Sales this week", "Sum up this week's sales: deals won and lost with amounts, the open pipeline by stage, new leads by source, and deals that have gone quiet."],
+  ["Team workload", "Who has the most open and overdue work right now, who has room for more, and which sessions are behind?"],
+  ["Attendance", "Who punched in today and when, who hasn't, and who is on leave this week?"],
+];
+
+/** When a scheduled automation runs, picked in plain words. */
+function SchedulePicker({ value, presets, onChange }: { value?: string; presets: string[]; onChange: (text: string) => void }) {
+  const [parts, setParts] = useState<ScheduleParts>(() => scheduleParts(value));
+  const change = (patch: Partial<ScheduleParts>) => { const next = { ...parts, ...patch }; setParts(next); onChange(scheduleText(next)); };
+  const usesTime = ["day", "weekday", "days", "month"].includes(parts.every);
+  return (
+    <div className="space-y-2">
+      <select aria-label="How often" value={parts.every} onChange={(e) => change({ every: e.target.value as ScheduleParts["every"] })} className={field}>
+        <option value="15 minutes">Every 15 minutes</option>
+        <option value="30 minutes">Every 30 minutes</option>
+        <option value="hours">Every few hours</option>
+        <option value="day">Every day</option>
+        <option value="weekday">Every weekday (Mon to Fri)</option>
+        <option value="days">On chosen days</option>
+        <option value="month">Once a month</option>
+      </select>
+      {parts.every === "hours" ? (
+        <select aria-label="How many hours" value={parts.hours} onChange={(e) => change({ hours: Number(e.target.value) })} className={field}>
+          {[1, 2, 3, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? "Every hour" : `Every ${n} hours`}</option>)}
+        </select>
+      ) : null}
+      {parts.every === "days" ? (
+        <div role="group" aria-label="Days" className="flex gap-1">
+          {DAY_NAMES.map((d, i) => {
+            const on = parts.days.includes(i);
+            return <button key={d} type="button" aria-pressed={on} aria-label={d} onClick={() => change({ days: on ? (parts.days.length > 1 ? parts.days.filter((x) => x !== i) : parts.days) : [...parts.days, i] })} className={cn("h-8 flex-1 rounded-lg border text-xs font-medium", on ? "border-primary bg-primary/15 text-foreground" : "border-border text-muted-foreground hover:text-foreground")}>{d.slice(0, 2)}</button>;
+          })}
+        </div>
+      ) : null}
+      {parts.every === "month" ? (
+        <select aria-label="Day of the month" value={parts.date} onChange={(e) => change({ date: Number(e.target.value) })} className={field}>
+          {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n === 1 ? "On the 1st" : `On day ${n}`}</option>)}
+        </select>
+      ) : null}
+      {usesTime ? <input type="time" aria-label="Time" value={parts.time} onChange={(e) => e.target.value && change({ time: e.target.value })} className={field} /> : null}
+      <p className="rounded-lg bg-foreground/5 px-3 py-2 text-xs text-foreground">{scheduleText(parts)}<span className="text-muted-foreground"> · India time</span></p>
+      {presets.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {presets.map((p) => <button key={p} type="button" onClick={() => { setParts(scheduleParts(p)); onChange(p); }} className="rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground">{p}</button>)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <label className="block text-xs text-muted-foreground"><span className="mb-1.5 block">{label}</span>{children}{hint ? <span className="mt-1 block leading-relaxed">{hint}</span> : null}</label>;
@@ -31,7 +86,7 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
   const [copied, setCopied] = useState(false);
   const fieldsId = useId();
   const set = <K extends keyof AutomationNodeConfig>(key: K, value: AutomationNodeConfig[K]) => setConfig((c) => ({ ...c, [key]: value }));
-  const text = (key: "taskTitle" | "to" | "subject" | "url" | "stage", placeholder?: string) => <input value={config[key] ?? ""} onChange={(e) => set(key, e.target.value)} placeholder={placeholder} className={field} />;
+  const text = (key: "taskTitle" | "to" | "subject" | "url" | "stage" | "cardTitle" | "issueTitle", placeholder?: string) => <input value={config[key] ?? ""} onChange={(e) => set(key, e.target.value)} placeholder={placeholder} className={field} />;
   const pick = (key: keyof AutomationNodeConfig, options: readonly (string | [string, string])[], empty?: string) => (
     <select value={String(config[key] ?? "")} onChange={(e) => set(key, e.target.value as never)} className={field}>
       {empty !== undefined ? <option value="">{empty}</option> : null}
@@ -43,7 +98,8 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
   const record = recordOf(trigger);
   const fields = conditionFields(trigger);
   const values = fields.slice(0, 4).map((f) => `{{${f.toLowerCase().replace(" ", ".").replaceAll(" ", "_")}}}`).join("  ");
-  const hint = record ? `You can use: ${values}` : undefined;
+  const later = "{{data.answer}} after Ask Your Data, {{nova.text}} after Nova, {{today}}";
+  const hint = record ? `You can use: ${values}, and ${later}` : `You can use: ${later}`;
   const people: [string, string][] = [...(record && record !== "contact" ? [["Record owner", "Whoever owns the record"] as [string, string]] : []), ...(catalog?.people ?? []).map((p) => [p, p] as [string, string])];
   const rules = config.conditions ?? [];
   const setRule = (id: string, patch: Partial<ConditionRule>) => set("conditions", rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -59,7 +115,7 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <Row label="Name"><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={field} /></Row>
 
-        {kind === "Scheduled Trigger" ? <Row label="When it runs" hint="India time">{pick("schedule", catalog?.schedules ?? [], "Choose")}</Row> : null}
+        {kind === "Scheduled Trigger" ? <Row label="When it runs"><SchedulePicker value={config.schedule} presets={catalog?.schedules ?? []} onChange={(text) => set("schedule", text)} /></Row> : null}
         {kind === "MCP Server Trigger" ? (
           <>
             <Row label="Tool name"><input value={config.mcpTool ?? ""} onChange={(e) => set("mcpTool", e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "_"))} placeholder="create_lead_task" className={`${field} font-mono`} /></Row>
@@ -67,7 +123,14 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
             {automationId ? <button type="button" onClick={async () => { await navigator.clipboard.writeText(`${window.location.origin}${withBase(`/api/mcp/automations/${automationId}`)}`); setCopied(true); setTimeout(() => setCopied(false), 1600); }} className="orion-glass-control flex h-9 w-full items-center justify-center gap-2 rounded-lg text-xs text-foreground">{copied ? <Check className="h-3.5 w-3.5" /> : <ClipboardCopy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy its MCP address"}</button> : null}
           </>
         ) : null}
-        {node.category === "trigger" && record ? <p className="text-sm text-muted-foreground">Starts the moment this happens in ORION. Nothing else to set.</p> : null}
+        {node.category === "trigger" && record && !GITHUB_TRIGGERS.includes(kind) ? <p className="text-sm text-muted-foreground">Starts the moment this happens in ORION. Nothing else to set.</p> : null}
+        {GITHUB_TRIGGERS.includes(kind) ? (
+          <>
+            {catalog?.github && !catalog.github.connected ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">GitHub isn’t connected yet. An Admin connects it and chooses repositories on the GitHub page.</p> : null}
+            <p className="text-sm text-muted-foreground">Starts the moment GitHub tells ORION, in any repository chosen on the GitHub page. Use a Condition on {kind === "Commits Pushed" ? "Commit Branch" : "Github Repo"} to narrow it.</p>
+            <p className="text-xs text-muted-foreground">{hint}</p>
+          </>
+        ) : null}
 
         {kind === "Condition" || kind === "Filter" ? (
           <section>
@@ -95,7 +158,17 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
             <Row label="Task title" hint={hint}>{text("taskTitle", "Call {{lead.name}}")}</Row>
             <Row label="Details"><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={3} className={area} /></Row>
             <Row label="Give it to">{pick("assignee", people, "Nobody yet")}</Row>
-            <div className="grid grid-cols-2 gap-2"><Row label="Due in (days)">{number("dueInDays", 0, 365)}</Row><Row label="Priority">{pick("priority", ["Low", "Medium", "High"])}</Row></div>
+            <div className="grid grid-cols-2 gap-2"><Row label="Due in (days)">{number("dueInDays", 0, 365)}</Row><Row label="Priority">{pick("priority", PRIORITY)}</Row></div>
+          </>
+        ) : null}
+        {kind === "Create GitHub Issue" ? (
+          <>
+            {catalog?.github && !catalog.github.connected ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">GitHub isn’t connected yet. You can build and test this; an Admin connects GitHub on the GitHub page before it can run.</p> : null}
+            <Row label="Repository" hint="Only repositories an Admin opened for issues on the GitHub page.">{pick("repo", catalog?.github?.repos ?? [], (catalog?.github?.repos.length ?? 0) === 1 ? "The only one open" : "Choose")}</Row>
+            <Row label="Issue title" hint={hint}>{text("issueTitle", "Review #{{pull.number}}: {{pull.title}}")}</Row>
+            <Row label="Details"><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={4} className={area} /></Row>
+            <Row label="Give it to" hint="Also an ORION task, so it shows in Tasks and moves when the issue closes.">{pick("assignee", people, "Nobody yet")}</Row>
+            <div className="grid grid-cols-2 gap-2"><Row label="Type">{pick("issueType", ["Task", "Bug"])}</Row><Row label="Priority">{pick("priority", PRIORITY)}</Row></div>
           </>
         ) : null}
         {kind === "Assign Lead" ? <Row label="Give the lead to">{pick("assignee", (catalog?.people ?? []), "Choose")}</Row> : null}
@@ -125,6 +198,24 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
           <>
             {catalog && !catalog.nova_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Nova isn’t set up on this server yet. You can build and test this, but not activate it.</p> : null}
             <Row label="What should Nova write?" hint="Later steps can use the result as {{nova.text}}."><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder="A short, friendly first email to this lead" className={area} /></Row>
+          </>
+        ) : null}
+        {kind === "Ask Your Data" ? (
+          <>
+            {catalog && !catalog.nova_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Nova isn’t set up on this server yet. You can build this, but not run it.</p> : null}
+            <Row label="What do you want to know?" hint="Nova looks it up in tasks, people, attendance, leave, sessions, sales, leads, contacts, the calendar and connected GitHub, with the access of the Admin who saves this automation. Later steps use the answer as {{data.answer}}.">
+              <textarea value={config.question ?? ""} onChange={(e) => set("question", e.target.value)} rows={6} placeholder="What is overdue, who has it, and who is on leave today?" className={area} />
+            </Row>
+            <div className="flex flex-wrap gap-1.5">
+              {QUESTIONS.map(([label, q]) => <button key={label} type="button" onClick={() => set("question", q)} className="rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground">{label}</button>)}
+            </div>
+          </>
+        ) : null}
+        {kind === "Post to Dashboard" ? (
+          <>
+            <Row label="Card title" hint="{{today}} becomes the date.">{text("cardTitle", "Report for {{today}}")}</Row>
+            <Row label="Card text" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder="{{data.answer}}" className={area} /></Row>
+            <Row label="Who sees it" hint="It shows on their dashboard. Each run puts up a new card; earlier ones stay in its history.">{pick("audience", catalog?.audiences?.length ? catalog.audiences : AUDIENCES)}</Row>
           </>
         ) : null}
         {kind === "HTTP Request" ? (

@@ -1,4 +1,5 @@
-"""Google Gemini over REST, streaming, with function calling. Used by Nova.
+"""Nova's models: Google Gemini over REST, and OpenAI's GPT models through
+shared/integrations/openai_responses.py, both streaming, with function calling.
 
 `stream()` takes a list of models. It starts with the first and moves to the next
 when one is overloaded, out of quota or too slow to begin, as long as nothing has
@@ -7,6 +8,9 @@ arrive, and finally one `Turn`: the whole message, and which model wrote it.
 
 A message's parts must go back to Gemini exactly as they came (they can carry a
 `thoughtSignature`), so they are kept verbatim. Another model accepts them.
+
+A model whose name starts with "gpt-" goes to OpenAI; any other to Google. Each
+needs its own key; a model without one is passed over.
 """
 
 from __future__ import annotations
@@ -22,12 +26,14 @@ from typing import Any
 import httpx
 
 from shared.config.settings import get_settings
+from shared.integrations import openai_responses as oai
 
 log = logging.getLogger("orion.gemini")
 TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 RETRY_AFTER: tuple[float, ...] = (1.5,)  # after every model failed, wait and go round again
 PATIENCE = 12.0  # seconds to begin, while there is another model to try
 PATIENCE_SMALL = 7.0  # the same for a small model, which normally begins in one or two
+PATIENCE_REASONING = 25.0  # an OpenAI model thinks before its first word or call
 COOL_OFF = 60.0  # seconds a failing model is passed over
 _resting: dict[str, float] = {}
 
@@ -68,8 +74,17 @@ class Turn:
         return [p["functionCall"] for p in self.parts if "functionCall" in p]
 
 
-def configured() -> bool:
+def google_configured() -> bool:
     return bool(get_settings().gemini_api_key.get_secret_value().strip())
+
+
+def configured() -> bool:
+    """Is there a key for any of Nova's models?"""
+    return google_configured() or oai.configured()
+
+
+def _usable(model: str) -> bool:
+    return oai.configured() if oai.is_openai(model) else google_configured()
 
 
 def client() -> httpx.AsyncClient:  # replaced in tests
@@ -92,8 +107,12 @@ async def stream(
     temperature: float = 0.2,
     thinking: str | None = None,
     max_tokens: int = 4096,
+    cache_key: str | None = None,
 ) -> AsyncIterator[str | dict[str, Any] | Turn]:
-    if not configured():
+    """`cache_key`: requests that share it (one company, one kind of work) share
+    OpenAI's prompt cache. Google caches without it."""
+    models = [m for m in models if _usable(m)]
+    if not models:
         raise NotConfiguredError("Nova isn't set up on this server yet")
     config: dict[str, Any] = {"temperature": temperature, "maxOutputTokens": max_tokens}
     body: dict[str, Any] = {
@@ -114,19 +133,27 @@ async def stream(
         for i, model in enumerate(order):
             # The small models think too little for the setting to matter.
             lite = "lite" in model
-            sent = {**body, "generationConfig": {**config, **({"thinkingConfig": {"thinkingLevel": thinking}} if thinking and not lite else {})}}  # fmt: skip
             turn, shown, began = Turn(model=model), False, time.monotonic()
-            pieces = _once(model, sent, turn)
+            if oai.is_openai(model):
+                patience = PATIENCE_REASONING
+                pieces = _openai(model, oai.request(
+                    model=model, system=system, contents=contents, tools=tools, may_call=may_call,
+                    thinking=thinking, max_tokens=max_tokens, cache_key=cache_key,
+                ), turn)  # fmt: skip
+            else:
+                patience = PATIENCE_SMALL if lite else PATIENCE
+                sent = {**body, "generationConfig": {**config, **({"thinkingConfig": {"thinkingLevel": thinking}} if thinking and not lite else {})}}  # fmt: skip
+                pieces = _once(model, sent, turn)
             try:
                 while True:
                     last = i == len(order) - 1
-                    async with asyncio.timeout(None if shown or last else PATIENCE_SMALL if lite else PATIENCE):
+                    async with asyncio.timeout(None if shown or last else patience):
                         piece = await anext(pieces, None)
                     if piece is None:
                         break
                     shown = True
                     yield piece
-            except _BusyError as exc:
+            except (_BusyError, oai.BusyError) as exc:
                 busy = busy or exc.status == 429
                 why = str(exc.status)
             except (httpx.HTTPError, json.JSONDecodeError, TimeoutError) as exc:
@@ -151,6 +178,19 @@ async def stream(
         "Nova is busy right now. Please try again in a minute" if busy else "Nova couldn't answer just now. Please try again",
         gave_up,
     )  # fmt: skip
+
+
+async def _openai(model: str, body: dict[str, Any], turn: Turn) -> AsyncGenerator[str | dict[str, Any]]:
+    async with client() as http:
+        try:
+            async for piece in oai.once(http, model, body, turn):
+                yield piece
+        except oai.BadKeyError as exc:
+            raise ModelError(
+                "Nova's OpenAI key on this server isn't valid or is out of credit. Ask whoever runs it", [model]
+            ) from exc
+        except oai.RequestError as exc:
+            raise ModelError("Nova couldn't answer just now. Please try again", [model]) from exc
 
 
 class _BusyError(Exception):
@@ -199,4 +239,4 @@ def _take(turn: Turn, data: dict[str, Any]) -> list[str | dict[str, Any]]:
     return out
 
 
-__all__ = ["ModelError", "NotConfiguredError", "Turn", "client", "configured", "stream"]
+__all__ = ["ModelError", "NotConfiguredError", "Turn", "client", "configured", "google_configured", "stream"]

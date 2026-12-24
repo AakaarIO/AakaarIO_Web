@@ -11,9 +11,11 @@ import { BrandLogo } from "@/shared/components/ui/brand-logo";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
-import { ask, loadChat, useChats, useNova, useNovaMutations, type NovaMessage, type Source, type TaskDraft } from "../api";
+import { ask, cancelPlan, loadChat, useChats, useNova, useNovaMutations, type NovaMessage, type Plan, type Source, type TaskDraft } from "../api";
+import { useNovaRun } from "../run-store";
 import { novaSources, playbooks, type NovaSource } from "../sources";
 import { Answer } from "./answer";
+import { PlanSteps } from "./plan-steps";
 import { SourceGraph } from "./source-graph";
 import { NovaUsageCard } from "./usage-card";
 
@@ -60,6 +62,52 @@ function Draft({ draft, id }: { draft: TaskDraft; id: string }) {
       <div className="mt-3">
         {done ? <Link href="/tasks" className="inline-flex items-center gap-1.5 text-xs font-medium text-success"><Check className="h-3.5 w-3.5" aria-hidden="true" />Created. See it in Tasks</Link>
           : <button type="button" disabled={createTask.isPending} onClick={create} className="orion-add-widget inline-flex h-9 items-center rounded-lg px-4 text-xs font-semibold disabled:opacity-60">{createTask.isPending ? "Creating…" : "Create task"}</button>}
+      </div>
+    </section>
+  );
+}
+
+const ENDED: Partial<Record<Plan["state"], string>> = {
+  done: "Done. Every step ran.",
+  failed: "Stopped at a step that couldn't be done. The steps before it stayed done.",
+  cancelled: "Cancelled. Nothing was changed.",
+  stopped: "Stopped partway. The steps marked done stayed done.",
+  replaced: "A newer plan below replaced this one.",
+};
+
+/** The changes Nova planned. Nothing happens until Run; then the runner opens each
+ *  page and does the steps one by one. */
+function PlanCard({ plan, message, chat }: { plan: Plan; message: string; chat: string | null }) {
+  const run = useNovaRun((s) => (s.run?.message === message ? s.run : null));
+  const start = useNovaRun((s) => s.start);
+  const busy = useNovaRun((s) => s.run?.state === "running");
+  const [ended, setEnded] = useState<Plan | null>(null);
+  const shown = run ?? ended ?? plan;
+  const saved = message.startsWith("new-") ? null : message; // the id arrives when the answer is saved
+  async function cancel() {
+    if (!saved) return;
+    try {
+      setEnded(await cancelPlan(saved));
+    } catch (problem) {
+      toast.error(friendlyError(problem));
+    }
+  }
+  const n = shown.steps.length;
+  return (
+    <section aria-label="Nova's plan" className="rounded-xl border border-primary/25 bg-primary/[0.04] p-3.5">
+      <p className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-foreground"><Workflow className="h-4 w-4 text-primary" aria-hidden="true" />{n === 1 ? "1 step" : `${n} steps`} to run</p>
+      <PlanSteps steps={shown.steps} />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {shown.state === "proposed" ? (
+          <>
+            <button type="button" disabled={!saved || busy} onClick={() => saved && start({ message: saved, chat, steps: shown.steps })} className="orion-add-widget inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold disabled:opacity-60">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />Run {n === 1 ? "it" : `all ${n}`}
+            </button>
+            <button type="button" disabled={!saved} onClick={() => void cancel()} className={quiet}>Cancel</button>
+            <p className="w-full text-xs text-muted-foreground">Nova opens each page and does the steps in order, with your access. You can stop it between steps.</p>
+          </>
+        ) : shown.state === "running" ? <p className="text-xs text-muted-foreground">Nova is doing this now. Follow along in the panel at the bottom.</p>
+          : <p className="text-xs text-muted-foreground">{ENDED[shown.state]}</p>}
       </div>
     </section>
   );
@@ -139,7 +187,7 @@ export function NovaWorkspace() {
         if (event.chat_id) setChatId(event.chat_id);
         if (event.doing?.length) setDoing(event.doing.join(", "));
         if (event.text) { setDoing("Writing"); change((m) => ({ ...m, text: m.text + event.text })); }
-        if (event.done) change((m) => ({ ...m, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts }));
+        if (event.done) change((m) => ({ ...m, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts, plan: event.plan }));
         if (event.error) fail(event.error);
       }, abort.signal);
     } catch (problemFound) {
@@ -149,6 +197,15 @@ export function NovaWorkspace() {
     void refresh();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `can` only reads the latest permissions
   }, [refresh, router]);
+
+  // Back from a plan Nova carried out: reopen that conversation.
+  const reopen = params.get("chat");
+  useEffect(() => {
+    if (!reopen) return;
+    const t = setTimeout(() => { router.replace("/ai"); void open(reopen); }, 0);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is recreated each render; only the id matters
+  }, [reopen, router]);
 
   // Asked from the dashboard or the round button on another page.
   const asked = params.get("prompt");
@@ -218,7 +275,7 @@ export function NovaWorkspace() {
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 shadow-glow"><Sparkles className="h-5 w-5 text-primary" aria-hidden="true" /></span>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">Nova</h1>
-            <p className="text-sm text-muted-foreground">Answers from your company’s ORION, and sees only what you can see.</p>
+            <p className="text-sm text-muted-foreground">Answers from your company’s ORION, and does what you ask once you approve. It sees only what you can see.</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -276,6 +333,7 @@ export function NovaWorkspace() {
                     <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md bg-foreground/[0.04] px-4 py-3">
                       <Answer text={m.text} />
                       {m.drafts?.map((d, i) => <Draft key={i} draft={d} id={`${m.id}:${i}`} />)}
+                      {m.plan ? <PlanCard plan={m.plan} message={m.id} chat={chatId} /> : null}
                       {m.sources?.length ? <div className="border-t border-border pt-2.5"><Sources sources={m.sources} /></div> : null}
                     </div>
                   </div>
@@ -305,7 +363,7 @@ export function NovaWorkspace() {
                   rows={1}
                   maxLength={2000}
                   aria-label="Ask Nova"
-                  placeholder={!nova.ready ? "Nova isn’t set up yet" : left === 0 ? "No questions left this month" : "Ask about your work, sales or code"}
+                  placeholder={!nova.ready ? "Nova isn’t set up yet" : left === 0 ? "No questions left this month" : "Ask a question, or tell Nova what to do"}
                   disabled={off}
                   className="max-h-40 min-h-9 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground"
                 />
@@ -371,7 +429,7 @@ export function NovaWorkspace() {
         <section aria-label="How Nova answers" className={cn(card, "p-5")}>
           <h2 className="text-sm font-semibold text-foreground">How Nova answers</h2>
           <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted-foreground">
-            {["It looks things up again for every question, so answers are current.", "It has your access and no more. Ask about someone you can’t see, and it says no.", "It can’t change or send anything. Tasks it prepares wait for your click.", "It can’t open the Secure Vault."].map((x) => <li key={x} className="flex gap-2.5"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />{x}</li>)}
+            {["It looks things up again for every question, so answers are current.", "It has your access and no more. Ask about someone you can’t see, and it says no.", "Ask it to do something, such as making a team and giving out tasks: it shows the plan, and does it step by step only when you press Run.", "It can’t open the Secure Vault."].map((x) => <li key={x} className="flex gap-2.5"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />{x}</li>)}
           </ul>
         </section>
       </div>

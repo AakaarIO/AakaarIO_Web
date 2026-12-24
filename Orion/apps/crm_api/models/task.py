@@ -51,7 +51,8 @@ class Task(WorkspaceEntity):
             name="uq_tasks_workspace_id_external_source_external_id",
         ),
         CheckConstraint("stage IN ('todo', 'in_progress', 'review', 'done')", name="stage"),
-        CheckConstraint("priority IN ('low', 'medium', 'high')", name="priority"),
+        # urgent, high, medium, low: shown as P0 to P3
+        CheckConstraint("priority IN ('urgent', 'high', 'medium', 'low')", name="priority"),
         CheckConstraint("kind IN ('task', 'bug')", name="kind"),
         CheckConstraint("size IN ('S', 'M', 'L')", name="size"),
     )
@@ -97,6 +98,10 @@ class Task(WorkspaceEntity):
     )
     session_added_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+    # The team the work is for: only its members can be given it.
+    team_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid

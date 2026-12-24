@@ -287,7 +287,7 @@ async def test_catching_up_fills_in_once_and_notices_deleted_branches(
     repos = await _get(crm_client, co, "")
     assert repos == [{
         "id": 1, "name": "acme/shop", "private": True, "commits": 150, "branches": 2,
-        "open_pulls": 1, "open_issues": 1,
+        "open_pulls": 1, "open_issues": 1, "can_report": True,
     }]  # fmt: skip
     page = await _get(crm_client, co, "/1/commits", per_page=20, page=2)
     assert (page["total"], len(page["items"]), page["items"][0]["title"]) == (150, 20, "Change 21")

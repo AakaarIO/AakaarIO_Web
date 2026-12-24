@@ -81,7 +81,8 @@ export interface ApiTask {
   original_due_date: string | null;
   status: "OPEN" | "COMPLETED";
   stage: "todo" | "in_progress" | "review" | "done";
-  priority: "low" | "medium" | "high";
+  /** P0 urgent, P1 high, P2 medium, P3 low. */
+  priority: "urgent" | "high" | "medium" | "low";
   kind: "task" | "bug";
   size: "S" | "M" | "L";
   completed_at: string | null;
@@ -91,6 +92,9 @@ export interface ApiTask {
   assignee_name: string | null;
   created_by: string | null;
   session_id: string | null;
+  /** The team the work is for; only its members can be given it. */
+  team_id: string | null;
+  team_name: string | null;
   lead_id: string | null;
   deal_id: string | null;
   created_at: string;

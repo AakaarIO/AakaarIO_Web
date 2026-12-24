@@ -274,7 +274,7 @@ async def test_a_bug_becomes_an_issue_on_the_board(
     await _send(session)
     made = gh.issues[1]
     assert (made["title"], made["labels"]) == ("Total is wrong", ["bug"])
-    assert "Two coupons" in made["body"] and "High severity" in made["body"]
+    assert "Two coupons" in made["body"] and "P1 · High priority" in made["body"]
     assert "@" not in made["body"] and "Emp" not in made["body"]  # it may be a public repository
     assert gh.board == [901]
     got = (await _stage(crm_client, co, task))["github"]

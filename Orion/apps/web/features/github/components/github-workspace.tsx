@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckSquare, ExternalLink, GitBranch, GitCommitHorizontal, GitPullRequest, CircleDot, Lock, Shield } from "lucide-react";
+import { Activity, CheckSquare, ExternalLink, GitBranch, GitCommitHorizontal, GitMerge, GitPullRequest, CircleDot, Lock, Plus, Shield, Sparkles, Upload } from "lucide-react";
 
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
-import { useTrackedRepos, useRepoItems, type Branch, type Commit, type Pull, type RepoIssue, type RepoTab } from "../api";
+import { useCan } from "@/features/access/api";
+import { useTrackedRepos, useRepoItems, type Branch, type Commit, type Pull, type RepoEvent, type RepoIssue, type RepoTab } from "../api";
+import { ReportIssue } from "./report-issue";
 
 const PER_PAGE = 30;
 
 const TABS: { id: RepoTab; label: string; icon: typeof GitBranch }[] = [
+  { id: "activity", label: "Activity", icon: Activity },
   { id: "commits", label: "Commits", icon: GitCommitHorizontal },
   { id: "branches", label: "Branches", icon: GitBranch },
   { id: "pulls", label: "Pull requests", icon: GitPullRequest },
@@ -144,21 +147,60 @@ function Issues({ rows }: { rows: RepoIssue[] }) {
   );
 }
 
+const KIND: Record<RepoEvent["kind"], { icon: typeof GitBranch; label: string }> = {
+  push: { icon: Upload, label: "Push" },
+  pull_request: { icon: GitPullRequest, label: "Pull request" },
+  issues: { icon: CircleDot, label: "Issue" },
+  create: { icon: GitBranch, label: "Branch" },
+  delete: { icon: GitBranch, label: "Branch" },
+  orion: { icon: Sparkles, label: "From ORION" },
+};
+const ACTION_TONE: Record<string, string> = { merged: "text-primary", opened: "text-success", closed: "text-destructive", deleted: "text-destructive", reopened: "text-success" };
+
+/** Everything that happened, newest first. Kept for good, so nothing is lost. */
+function Log({ rows }: { rows: RepoEvent[] }) {
+  return (
+    <ol className="divide-y divide-border">
+      {rows.map((e) => {
+        const k = KIND[e.kind] ?? KIND.push;
+        const Icon = e.kind === "pull_request" && e.action === "merged" ? GitMerge : k.icon;
+        return (
+          <li key={e.id} className="flex items-start gap-3 px-3 py-2.5">
+            <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-foreground/[0.05]"><Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{e.actor ?? "Someone"}</span>{" "}
+                <span className={cn("font-medium", ACTION_TONE[e.action])}>{e.action}</span>{" "}
+                {k.label.toLowerCase()}{e.ref && e.kind !== "push" && e.kind !== "create" && e.kind !== "delete" ? <> from <code className="text-[11px]">{e.ref}</code></> : null}
+              </p>
+              <div className="mt-0.5 text-sm">{e.url ? <Out href={e.url}>{e.title}</Out> : <span className="text-foreground">{e.title}</span>}</div>
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground" title={new Date(e.at).toLocaleString()}>{ago(e.at)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 const STATES: Partial<Record<RepoTab, string[]>> = { pulls: ["all", "open", "merged", "closed"], issues: ["all", "open", "closed"] };
+const KINDS: [string, string][] = [["", "Everything"], ["push", "Pushes"], ["pull_request", "Pull requests"], ["issues", "Issues"], ["branch", "Branches"], ["orion", "From ORION"]];
 
 function Items({ repo, tab }: { repo: number; tab: RepoTab }) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState("all");
   const [branch, setBranch] = useState("");
   const [deleted, setDeleted] = useState(false);
+  const [kind, setKind] = useState("");
   const params = {
+    kind: tab === "activity" ? kind : undefined,
     page,
     per_page: PER_PAGE,
     state: STATES[tab] ? state : undefined,
     branch: tab === "commits" ? branch.trim() : undefined,
     deleted: tab === "branches" && deleted ? "true" : undefined,
   };
-  const { data, isLoading, isError } = useRepoItems<Commit | Branch | Pull | RepoIssue>(repo, tab, params);
+  const { data, isLoading, isError } = useRepoItems<Commit | Branch | Pull | RepoIssue | RepoEvent>(repo, tab, params);
   const pages = data ? Math.max(1, Math.ceil(data.total / PER_PAGE)) : 1;
   const control = "orion-glass-control h-8 rounded-lg px-2 text-xs";
   const label = TABS.find((t) => t.id === tab)!.label.toLowerCase();
@@ -167,13 +209,15 @@ function Items({ repo, tab }: { repo: number; tab: RepoTab }) {
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         {STATES[tab] ? <select aria-label="State" value={state} onChange={(e) => { setState(e.target.value); setPage(1); }} className={control}>{STATES[tab]!.map((s) => <option key={s} value={s}>{s === "all" ? "All states" : s[0].toUpperCase() + s.slice(1)}</option>)}</select> : null}
+        {tab === "activity" ? <select aria-label="Show" value={kind} onChange={(e) => { setKind(e.target.value); setPage(1); }} className={control}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select> : null}
         {tab === "commits" ? <input aria-label="Branch" placeholder="Filter by branch" value={branch} onChange={(e) => { setBranch(e.target.value); setPage(1); }} className={cn(control, "w-48")} /> : null}
         {tab === "branches" ? <label className="flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={deleted} onChange={(e) => { setDeleted(e.target.checked); setPage(1); }} className="h-4 w-4 accent-primary" />Show deleted</label> : null}
         <span className="ml-auto text-xs text-muted-foreground">{data ? `${data.total} ${label}` : ""}</span>
       </div>
       {isLoading ? <p className="p-6 text-center text-xs text-muted-foreground">Loading…</p>
         : isError ? <p role="alert" className="p-6 text-center text-xs text-destructive">Couldn&apos;t load {label}. Try again in a moment.</p>
-        : !data?.items.length ? <EmptyState variant="inline" icon={TABS.find((t) => t.id === tab)!.icon} title={`No ${label} yet`} description="They appear as GitHub reports them, and ORION catches up every 15 minutes." />
+        : !data?.items.length ? <EmptyState variant="inline" icon={TABS.find((t) => t.id === tab)!.icon} title={tab === "activity" ? "Nothing logged yet" : `No ${label} yet`} description={tab === "activity" ? "Each push, pull request, issue and branch GitHub tells ORION about is kept here, with the issues ORION opens." : "They appear as GitHub reports them, and ORION catches up every 15 minutes."} />
+        : tab === "activity" ? <Log rows={data.items as RepoEvent[]} />
         : tab === "commits" ? <Commits rows={data.items as Commit[]} />
         : tab === "branches" ? <Branches rows={data.items as Branch[]} />
         : tab === "pulls" ? <Pulls rows={data.items as Pull[]} />
@@ -193,7 +237,9 @@ function Items({ repo, tab }: { repo: number; tab: RepoTab }) {
 export function GithubWorkspace() {
   const repos = useTrackedRepos();
   const [picked, setPicked] = useState<number | null>(null);
-  const [tab, setTab] = useState<RepoTab>("commits");
+  const [tab, setTab] = useState<RepoTab>("activity");
+  const [reporting, setReporting] = useState(false);
+  const canReport = useCan()("tasks:write");
   const list = repos.data ?? [];
   const repo = list.find((r) => r.id === picked) ?? list[0];
 
@@ -209,7 +255,16 @@ export function GithubWorkspace() {
             {list.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select>
         ) : repo ? <span className="flex items-center gap-1.5 text-sm text-foreground">{repo.private ? <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Private" /> : null}{repo.name}</span> : null}
+        {repo && canReport ? (
+          <button type="button" disabled={!repo.can_report} onClick={() => setReporting(true)}
+            title={repo.can_report ? `Open an issue in ${repo.name}` : "An Admin ticks “Report bugs” for this repository in Connectors → GitHub first"}
+            className="orion-add-widget flex h-9 items-center gap-2 rounded-lg px-4 text-xs font-semibold disabled:opacity-50">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />Report an issue
+          </button>
+        ) : null}
       </header>
+      {repo && canReport && !repo.can_report ? <p className="-mt-2 text-xs text-muted-foreground">To report issues into {repo.name}, an Admin ticks <span className="text-foreground">Report bugs</span> for it in <Link href="/connectors/github" className="text-primary">Connectors → GitHub</Link>.</p> : null}
+      {reporting && repo ? <ReportIssue repo={repo} onClose={() => setReporting(false)} onSent={() => { setReporting(false); setTab("issues"); }} /> : null}
       {repos.isLoading ? <p className="text-xs text-muted-foreground">Loading…</p>
         : repos.isError ? <p role="alert" className="text-xs text-destructive">Couldn&apos;t load GitHub. Try again in a moment.</p>
         : !repo ? (
@@ -223,11 +278,11 @@ export function GithubWorkspace() {
           <section className="orion-panel flex flex-col">
             <div role="tablist" aria-label="GitHub" className="flex flex-wrap gap-1 border-b border-border p-2">
               {TABS.map((t) => {
-                const count = t.id === "commits" ? repo.commits : t.id === "branches" ? repo.branches : t.id === "pulls" ? repo.open_pulls : repo.open_issues;
+                const count = t.id === "activity" ? null : t.id === "commits" ? repo.commits : t.id === "branches" ? repo.branches : t.id === "pulls" ? repo.open_pulls : repo.open_issues;
                 return (
                   <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex h-8 items-center gap-2 rounded-lg px-3 text-xs", tab === t.id ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}>
                     <t.icon className="h-3.5 w-3.5" aria-hidden="true" />{t.label}
-                    <span className="rounded-full bg-foreground/[0.06] px-1.5 text-[11px]" title={t.id === "pulls" || t.id === "issues" ? "Open" : undefined}>{count}</span>
+                    {count === null ? null : <span className="rounded-full bg-foreground/[0.06] px-1.5 text-[11px]" title={t.id === "pulls" || t.id === "issues" ? "Open" : undefined}>{count}</span>}
                   </button>
                 );
               })}

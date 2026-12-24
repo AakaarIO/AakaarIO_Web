@@ -8,7 +8,7 @@ import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   CalendarOff,
@@ -827,6 +827,7 @@ function TimeGrid({
                       return (
                         <button
                           key={event.id}
+                          data-nova-id={event.id}
                           type="button"
                           onClick={() => onEvent(event)}
                           title={`${event.title}\nAll day`}
@@ -931,6 +932,7 @@ function TimeGrid({
                   return (
                     <button
                       key={`${event.id}-${event.dayIndex}`}
+                      data-nova-id={event.id}
                       type="button"
                       onClick={() => onEvent(event)}
                       title={`${event.title}\n${timeRange(event.startHour, event.duration)}${hasAccount ? `\n${event.account}` : ""}`}
@@ -1107,6 +1109,8 @@ export function CalendarWorkspace() {
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [view, setView] = useState<CalendarView>("week");
   const [weekOffset, setWeekOffset] = useState(0);
+  const linkedDay = useSearchParams().get("day"); // ?day=YYYY-MM-DD opens that week
+  const [lastLinkedDay, setLastLinkedDay] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(() => (new Date().getDay() + 6) % 7);
   const router = useRouter();
   const [dialogEvent, openDialog] = useState<
@@ -1135,6 +1139,14 @@ export function CalendarWorkspace() {
   // One zone for the grid, labels, today and the now-line: the person's own
   // (from /auth/me), else this browser's. Days below are wall dates in it.
   const timeZone = useTimeZone();
+  if (linkedDay !== lastLinkedDay) {
+    setLastLinkedDay(linkedDay);
+    if (linkedDay && /^\d{4}-\d{2}-\d{2}$/.test(linkedDay)) {
+      const target = new Date(`${linkedDay}T00:00:00Z`);
+      setWeekOffset(Math.round(daysBetween(mondayOf(wallOf(new Date(), timeZone)), mondayOf(target)) / 7));
+      setSelectedDay((target.getUTCDay() + 6) % 7);
+    }
+  }
   /** Monday of the shown week. */
   const weekStart = useMemo(
     () => addDays(mondayOf(wallOf(new Date(), timeZone)), weekOffset * 7),
@@ -1665,6 +1677,7 @@ export function CalendarWorkspace() {
                       {shown.map((event) => (
                         <button
                           key={event.id}
+                          data-nova-id={event.id}
                           type="button"
                           onClick={openDay}
                           className="flex w-full items-center gap-1.5 rounded px-1 py-[3px] text-left transition hover:bg-foreground/[0.07]"
@@ -1707,6 +1720,7 @@ export function CalendarWorkspace() {
                   .map((event) => (
                     <div
                       key={event.id}
+                      data-nova-id={event.id}
                       role="button"
                       tabIndex={0}
                       onClick={() => setDialogEvent(event)}
@@ -1827,6 +1841,7 @@ export function CalendarWorkspace() {
                     {dayEvents.map((event) => (
                       <button
                         key={event.id}
+                        data-nova-id={event.id}
                         type="button"
                         onClick={() => setDialogEvent(event)}
                         className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-foreground/[0.05]"

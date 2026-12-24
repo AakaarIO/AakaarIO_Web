@@ -14,23 +14,28 @@ id, and any retry looks for it before making another.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import event, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from apps.crm_api.models.github import GithubConnection, GithubLink
 from apps.crm_api.models.task import Task, TaskEvent
+from shared.config.settings import get_settings
+from shared.db import session as db_session
 from shared.db.session import get_sessionmaker
 from shared.integrations import github
 
 log = logging.getLogger("orion.github")
 BATCH = 50
 LEASE = timedelta(minutes=5)
-SEVERITY = {"high": "High", "medium": "Medium", "low": "Low"}
+# P0 to P3, as ORION shows them. An unknown one (a future level) still sends.
+SEVERITY = {"urgent": "P0 · Urgent", "high": "P1 · High", "medium": "P2 · Medium", "low": "P3 · Low"}
 
 
 def _marker(task_id: uuid.UUID) -> str:
@@ -41,7 +46,7 @@ def _body(task: Task) -> str:
     # No names or email addresses: the repository may be public.
     parts = [
         task.description or "",
-        f"---\n_{SEVERITY[task.priority]} severity. Reported from ORION._",
+        f"---\n_{SEVERITY.get(task.priority, task.priority.title())} priority. Reported from ORION._",
     ]
     return "\n\n".join([p for p in parts if p] + [_marker(task.id)])
 
@@ -72,7 +77,7 @@ def chosen_repo(conn: GithubConnection, repo_id: int) -> dict[str, Any] | None:
     return None
 
 
-async def link_task(db: AsyncSession, task: Task, repo_id: int, by: uuid.UUID) -> GithubLink | None:
+async def link_task(db: AsyncSession, task: Task, repo_id: int, by: uuid.UUID | None) -> GithubLink | None:
     """Queue an issue for this task. None if that repository isn't open for it."""
     conn = await connection_of(db, task.workspace_id)
     repo = chosen_repo(conn, repo_id) if conn else None
@@ -107,6 +112,32 @@ async def task_changed(db: AsyncSession, task: Task, *, text: bool) -> uuid.UUID
     link.send_text = link.send_text or text
     await db.flush()
     return link.id
+
+
+def send_after_commit(db: AsyncSession, link_id: uuid.UUID) -> None:
+    """Send this link's issue as soon as the change that made it is saved (an
+    automation step has no response to wait for). The worker catches any missed."""
+    db.sync_session.info.setdefault("github_send", []).append(link_id)
+
+
+def _sent_after_commit(session: Session) -> None:
+    ids = session.info.pop("github_send", None)
+    if not ids or db_session._pooling_disabled or get_settings().environment == "test":
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return  # no loop stays around (Celery): the worker sends it
+    for link_id in ids:
+        task = loop.create_task(send_soon(link_id))
+        _sending.add(task)
+        task.add_done_callback(_sending.discard)
+
+
+_sending: set[asyncio.Task[None]] = set()
+event.listen(Session, "after_commit", _sent_after_commit)
+# Not saved: nothing to send.
+event.listen(Session, "after_rollback", lambda session: session.info.pop("github_send", None))
 
 
 # ── ORION -> GitHub ───────────────────────────────────────────────────────
@@ -211,6 +242,18 @@ async def send(db: AsyncSession, link: GithubLink) -> bool:
     await db.refresh(link, with_for_update=True)
     link.lease_until = None
     if got is not None:
+        if link.issue_number is None:  # ORION just opened it: the repository's log says so
+            from apps.crm_api.services import github_track
+
+            github_track.record(
+                db, link.workspace_id, link.repo_id, link.repo, "orion", "opened", f"#{got['number']} {task.title}",
+                actor="ORION", number=int(got["number"]), url=str(got.get("url") or ""),
+            )  # fmt: skip
+            if conn is not None:  # in the Issues list now, not only when GitHub's webhook comes
+                row = {"number": int(got["number"]), "title": task.title[:300], "state": got["state"], "author": None,
+                       "assignees": [], "labels": ["bug"] if task.kind == "bug" else [], "url": str(got["url"])[:400],
+                       "opened_at": got["at"], "changed_at": got["at"], "closed_at": None}  # fmt: skip
+                await github_track.save_issues(db, conn, link.repo_id, link.repo, [row])
         _took(link, got)
     link.board_state = board
     link.error = error[:300] if error else None

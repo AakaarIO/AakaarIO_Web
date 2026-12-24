@@ -16,6 +16,7 @@ export interface TaskInput {
   due_date: string | null;
   assigned_to: string | null;
   session_id: string | null;
+  team_id: string | null;
   priority: Priority;
   kind: ApiTask["kind"];
   size: ApiTask["size"];
@@ -25,7 +26,7 @@ export interface TaskInput {
 
 export interface TaskEvent {
   id: string;
-  kind: "created" | "stage" | "due_date" | "assigned_to" | "session_id" | "size" | "github";
+  kind: "created" | "stage" | "due_date" | "assigned_to" | "session_id" | "team_id" | "size" | "github";
   before: string | null;
   after: string | null;
   by: string;
@@ -55,13 +56,12 @@ export const shortDay = (iso: string) => {
 
 /** Who the signed-in person may give work to, themselves first. */
 /** Who the caller may give work to; with a session, only that session's team. */
-export function useAssignable(sessionId?: string | null) {
+export function useAssignable(sessionId?: string | null, teamId?: string | null) {
   const enabled = useAuthStore((state) => Boolean(state.accessToken));
+  const query = new URLSearchParams({ ...(sessionId ? { session_id: sessionId } : {}), ...(teamId ? { team_id: teamId } : {}) }).toString();
   return useQuery({
-    queryKey: ["crm", "tasks-assignable", sessionId ?? null],
-    queryFn: () => crmApi<{ id: string; name: string }[]>(
-      sessionId ? `/api/v1/tasks/assignable?session_id=${encodeURIComponent(sessionId)}` : "/api/v1/tasks/assignable",
-    ),
+    queryKey: ["crm", "tasks-assignable", sessionId ?? null, teamId ?? null],
+    queryFn: () => crmApi<{ id: string; name: string }[]>(`/api/v1/tasks/assignable${query ? `?${query}` : ""}`),
     enabled,
     staleTime: 60_000,
   });

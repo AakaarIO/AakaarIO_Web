@@ -34,6 +34,18 @@ export type AutomationNodeConfig = {
   headers?: string;
   body?: string;
   schedule?: string;
+  /** Create GitHub Issue: its title; its text is `message`. */
+  issueTitle?: string;
+  /** Create GitHub Issue: the repository ("owner/name"); empty when only one is open. */
+  repo?: string;
+  /** Create GitHub Issue: "Task" or "Bug". */
+  issueType?: "Task" | "Bug";
+  /** Ask Your Data: what to find out from the company's data. */
+  question?: string;
+  /** Post to Dashboard: the card's title; its text is `message`. */
+  cardTitle?: string;
+  /** Post to Dashboard: who sees it ("Owners and Admins", "Managers and above", …). */
+  audience?: string;
   integration?: string;
   mcpEndpoint?: string;
   mcpTransport?: "streamable-http";

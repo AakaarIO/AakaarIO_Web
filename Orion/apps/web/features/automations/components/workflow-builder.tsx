@@ -2315,7 +2315,12 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               Activate automation?
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              It will really create, change and send things for every new match. Records you already have aren’t touched. Results appear in the Results tab.
+              {(() => {
+                const start = automation.nodes.find((node) => node.category === "trigger");
+                if (start?.type === "Scheduled Trigger") return `It will run ${start.config.schedule ? start.config.schedule.charAt(0).toLowerCase() + start.config.schedule.slice(1) : "on its schedule"} (India time) and really do every step. You can also run it now by hand. Results appear in the Results tab.`;
+                if (start?.type === "MCP Server Trigger") return "It will really do every step each time an AI tool calls it. Results appear in the Results tab.";
+                return "It will really create, change and send things for every new match. Records you already have aren’t touched. Results appear in the Results tab.";
+              })()}
             </p>
             {catalog?.refusal ? <p role="alert" className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-foreground">{catalog.refusal}.</p> : null}
             <div className="mt-5 flex justify-end gap-2">

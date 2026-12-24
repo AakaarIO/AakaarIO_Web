@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     text,
 )
@@ -91,4 +92,26 @@ class AutomationRun(WorkspaceEntity):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
-__all__ = ["AutomationEvent", "AutomationRun", "AutomationStore"]
+class AutomationCard(WorkspaceEntity):
+    """What a "Post to dashboard" step put on the dashboard.
+
+    `audience` is the lowest access level that sees it (5 Owner … 1 Employee).
+    The dashboard shows the newest card of each automation; older ones are
+    pruned as new ones arrive.
+    """
+
+    __tablename__ = "automation_cards"
+    __table_args__ = (
+        CheckConstraint("audience BETWEEN 1 AND 5", name="audience"),
+        Index("ix_automation_cards_latest", "workspace_id", "automation_id", "created_at"),
+    )
+
+    automation_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    automation_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    audience: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(PGUUID(as_uuid=True), nullable=True)
+
+
+__all__ = ["AutomationCard", "AutomationEvent", "AutomationRun", "AutomationStore"]

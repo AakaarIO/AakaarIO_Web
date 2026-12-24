@@ -32,6 +32,7 @@ from apps.crm_api.models.github import (
     GithubBranch,
     GithubCommit,
     GithubConnection,
+    GithubEvent,
     GithubIssueRow,
     GithubLink,
     GithubPull,
@@ -232,6 +233,59 @@ async def save_issues(
 
 
 # ── webhooks ──────────────────────────────────────────────────────────────
+async def _started(db: AsyncSession, conn: GithubConnection, kind: str, model: Any, repo_id: int, **match: Any) -> None:
+    """Start the automations listening for `kind`, on the row just saved."""
+    from apps.crm_api.services import automation
+
+    row_id = await db.scalar(
+        select(model.id).where(
+            model.workspace_id == conn.workspace_id, model.repo_id == repo_id,
+            *(getattr(model, k) == v for k, v in match.items()),
+        )
+    )  # fmt: skip
+    if row_id is not None:
+        await automation.note(db, conn.workspace_id, kind, row_id)
+
+
+def record(
+    db: AsyncSession, workspace_id: uuid.UUID, repo_id: int, repo: str, kind: str, action: str, title: str,
+    *, actor: str | None = None, number: int | None = None, ref: str | None = None, url: str = "",
+    at: datetime | None = None,
+) -> None:
+    """One line in the repository's lasting log (GithubEvent)."""
+    db.add(GithubEvent(
+        workspace_id=workspace_id, repo_id=repo_id, repo=repo[:200], kind=kind[:24], action=action[:24],
+        actor=(actor or None) and actor[:100], title=title[:300], number=number, ref=ref and ref[:255],
+        url=url[:400], at=at or datetime.now(UTC),
+    ))  # fmt: skip
+
+
+def _logged(db: AsyncSession, conn: GithubConnection, repo_id: int, repo: str, event: str, data: dict[str, Any]) -> None:
+    """What this webhook said, in a line people can read."""
+    action, who = str(data.get("action") or ""), str((data.get("sender") or {}).get("login") or "") or None
+    note = lambda kind, act, title, **kw: record(db, conn.workspace_id, repo_id, repo, kind, act, title, actor=who, **kw)  # noqa: E731
+    if event == "push":
+        branch = str(data.get("ref") or "").removeprefix("refs/heads/")
+        if data.get("deleted"):
+            return note("delete", "deleted", f"Branch {branch} deleted", ref=branch)
+        commits = data.get("commits") or []
+        head = str((data.get("head_commit") or {}).get("message") or "").split("\n")[0]
+        many = f"{len(commits)} commit{'s' if len(commits) != 1 else ''}"
+        return note("push", "pushed", f"{many} to {branch}" + (f": {head}" if head else ""), ref=branch, url=str(data.get("compare") or ""))
+    if event in ("create", "delete") and data.get("ref_type") == "branch":
+        name = str(data.get("ref") or "")
+        return note(event, "created" if event == "create" else "deleted", f"Branch {name} {'created' if event == 'create' else 'deleted'}", ref=name)
+    if event == "pull_request" and action in PULL_ACTIONS - {"labeled", "unlabeled", "edited"}:
+        pr = data["pull_request"]
+        act = "merged" if action == "closed" and pr.get("merged") else "updated" if action == "synchronize" else action
+        return note("pull_request", act, f"#{pr['number']} {pr.get('title') or ''}", number=int(pr["number"]),
+                    ref=str((pr.get("head") or {}).get("ref") or "") or None, url=str(pr.get("html_url") or ""))  # fmt: skip
+    if event == "issues" and "pull_request" not in (data.get("issue") or {}) and action in {*ISSUE_ACTIONS, "deleted"} - {"labeled", "unlabeled", "edited"}:
+        issue = data["issue"]
+        return note("issues", action, f"#{issue['number']} {issue.get('title') or ''}", number=int(issue["number"]), url=str(issue.get("html_url") or ""))
+    return None
+
+
 async def heard(db: AsyncSession, conn: GithubConnection, event: str, data: dict[str, Any]) -> bool:
     """One webhook, for one workspace. Returns whether anything was stored."""
     try:
@@ -243,6 +297,7 @@ async def heard(db: AsyncSession, conn: GithubConnection, event: str, data: dict
         return False  # not a repository this workspace chose
     repo = str(data["repository"].get("full_name") or names[repo_id])
     action = data.get("action")
+    _logged(db, conn, repo_id, repo, event, data)
     if event == "push":
         ref = str(data.get("ref") or "")
         if not ref.startswith("refs/heads/"):
@@ -255,6 +310,8 @@ async def heard(db: AsyncSession, conn: GithubConnection, event: str, data: dict
             github.commit_row(c, branch) for c in (data.get("commits") or [])[: github.MAX_ROWS]
         ]
         await save_commits(db, conn, repo_id, repo, commits)
+        if commits and data.get("after"):
+            await _started(db, conn, "Commits Pushed", GithubCommit, repo_id, sha=str(data["after"])[:40])
         head = data.get("head_commit") or {}
         at = github.commit_row(head)["committed_at"] if head else None
         row = {"name": branch[:255], "head_sha": str(data.get("after") or "")[:40] or None,
@@ -271,7 +328,11 @@ async def heard(db: AsyncSession, conn: GithubConnection, event: str, data: dict
             await branch_gone(db, conn, repo_id, name)
         return True
     if event == "pull_request" and action in PULL_ACTIONS:
-        await save_pulls(db, conn, repo_id, repo, [github.pull_row(data["pull_request"])])
+        pull = data["pull_request"]
+        await save_pulls(db, conn, repo_id, repo, [github.pull_row(pull)])
+        kind = "Pull Request Opened" if action == "opened" else "Pull Request Merged" if action == "closed" and pull.get("merged") else None
+        if kind:
+            await _started(db, conn, kind, GithubPull, repo_id, number=int(pull["number"]))
         return True
     if event == "issues":
         issue = data.get("issue") or {}
@@ -288,6 +349,8 @@ async def heard(db: AsyncSession, conn: GithubConnection, event: str, data: dict
             return True
         if action in ISSUE_ACTIONS:
             await save_issues(db, conn, repo_id, repo, [github.issue_row(issue)])
+            if action == "opened":
+                await _started(db, conn, "GitHub Issue Opened", GithubIssueRow, repo_id, number=int(issue["number"]))
             return True
     return False
 
