@@ -43,6 +43,7 @@ from apps.crm_api.models.github import (
     GithubBranch,
     GithubCommit,
     GithubConnection,
+    GithubEvent,
     GithubIssueRow,
     GithubLink,
     GithubPull,
@@ -463,6 +464,8 @@ async def repos(db: Db, p: TaskRead_) -> list[dict[str, Any]]:
             "branches": branches.get(i, 0),
             "open_pulls": pulls.get(i, 0),
             "open_issues": issues.get(i, 0),
+            # Issues can be reported here (an Admin ticked "Report bugs")
+            "can_report": github_sync.chosen_repo(conn, i) is not None,
         }
         for i, n in names.items()
     ]
@@ -481,6 +484,33 @@ async def _list(db: AsyncSession, query: Any, page: int, per_page: int, row: Any
 
 def _id(value: uuid.UUID | None) -> str | None:
     return str(value) if value else None
+
+
+@router.get("/repos/{repo_id}/activity")
+async def activity(
+    repo_id: int,
+    db: Db,
+    p: TaskRead_,
+    kind: Annotated[str | None, Query(pattern=r"^(push|pull_request|issues|branch|orion)$")] = None,
+    page: PageNo = 1,
+    per_page: PerPage = 30,
+) -> dict[str, Any]:
+    """Everything that happened in the repository, newest first: what GitHub sent
+    (pushes, pull requests, issues, branches) and the issues ORION opened there."""
+    await _repo(db, p, repo_id)
+    q = select(GithubEvent).where(GithubEvent.workspace_id == p.workspace_id, GithubEvent.repo_id == repo_id)
+    if kind == "branch":
+        q = q.where(GithubEvent.kind.in_(("create", "delete")))
+    elif kind:
+        q = q.where(GithubEvent.kind == kind)
+    q = q.order_by(GithubEvent.at.desc(), GithubEvent.id)
+
+    def row(r: Any) -> dict[str, Any]:
+        e: GithubEvent = r[0]
+        return {"id": str(e.id), "kind": e.kind, "action": e.action, "actor": e.actor, "title": e.title,
+                "number": e.number, "ref": e.ref, "url": e.url, "at": e.at}  # fmt: skip
+
+    return await _list(db, q, page, per_page, row)
 
 
 @router.get("/repos/{repo_id}/commits")

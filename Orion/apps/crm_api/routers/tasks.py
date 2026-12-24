@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.github import GithubCommit, GithubLink, GithubPull
 from apps.crm_api.models.task import Task, TaskEvent, TaskStatus
-from apps.crm_api.models.team import TeamMember
+from apps.crm_api.models.team import Team, TeamMember
 from apps.crm_api.models.work_session import WorkSession
 from apps.crm_api.schemas.common import PageResponse
 from apps.crm_api.schemas.task import (
@@ -52,6 +52,11 @@ async def _names(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
 
 async def to_read(db: AsyncSession, reach: Reach, tasks: list[Task]) -> list[TaskRead]:
     names = await _names(db, {t.assigned_to for t in tasks if t.assigned_to})
+    team_ids = {t.team_id for t in tasks if t.team_id}
+    team_names = (
+        dict((await db.execute(select(Team.id, Team.name).where(Team.id.in_(team_ids)))).tuples().all())
+        if team_ids else {}
+    )
     found = await db.execute(
         select(GithubLink).where(GithubLink.task_id.in_([t.id for t in tasks]))
     )
@@ -72,6 +77,7 @@ async def to_read(db: AsyncSession, reach: Reach, tasks: list[Task]) -> list[Tas
         TaskRead.model_validate(t).model_copy(
             update={
                 "assignee_name": names.get(t.assigned_to) if t.assigned_to else None,
+                "team_name": team_names.get(t.team_id) if t.team_id else None,
                 "timeliness": timeliness(t),
                 "can_edit": reach.may_edit(t),
                 "can_move": reach.may_move(t),
@@ -174,10 +180,10 @@ async def list_tasks(
 
 @router.get("/assignable", response_model=list[PersonRef])
 async def assignable_people(
-    db: Db, principal: Read, session_id: uuid.UUID | None = None
+    db: Db, principal: Read, session_id: uuid.UUID | None = None, team_id: uuid.UUID | None = None
 ) -> list[PersonRef]:
-    """Who this caller may give work to, themselves first. With a session,
-    only the people in that session's team."""
+    """Who this caller may give work to, themselves first. With a session or a
+    team, only the people in that team (a team's session decides)."""
     reach = await reach_of(db, principal)
     stmt = select(User).where(User.workspace_id == principal.workspace_id, User.is_active.is_(True))
     if reach.manages is not None:
@@ -186,10 +192,12 @@ async def assignable_people(
         session = await db.get(WorkSession, session_id)
         if session is None or session.workspace_id != principal.workspace_id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
-        if session.team_id is not None:
-            stmt = stmt.where(
-                User.id.in_(select(TeamMember.user_id).where(TeamMember.team_id == session.team_id))
-            )
+        team_id = session.team_id or team_id
+    if team_id is not None:
+        team = await db.get(Team, team_id)
+        if team is None or team.workspace_id != principal.workspace_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Team not found")
+        stmt = stmt.where(User.id.in_(select(TeamMember.user_id).where(TeamMember.team_id == team_id)))
     people = (await db.execute(stmt.order_by(User.full_name, User.email))).scalars()
     return sorted(
         (PersonRef(id=u.id, name=u.full_name or u.email) for u in people),
@@ -222,20 +230,23 @@ async def task_history(task_id: uuid.UUID, db: Db, principal: Read) -> list[Task
     )
     people: set[uuid.UUID] = {r.created_by for r in rows if r.created_by}
     sessions: set[uuid.UUID] = set()
+    teams: set[uuid.UUID] = set()
     for r in rows:
-        wanted = {"assigned_to": people, "session_id": sessions}.get(r.kind)
+        wanted = {"assigned_to": people, "session_id": sessions, "team_id": teams}.get(r.kind)
         if wanted is not None:
             wanted.update(uuid.UUID(v) for v in (r.before, r.after) if v)
     names = {str(k): v for k, v in (await _names(db, people)).items()}
     found = await db.execute(select(WorkSession).where(WorkSession.id.in_(sessions)))
     names.update({str(s.id): s.name for s in found.scalars()})
+    if teams:
+        found = await db.execute(select(Team.id, Team.name).where(Team.id.in_(teams)))
+        names.update({str(i): n for i, n in found.tuples()})
 
     def show(row: TaskEvent, value: str | None) -> str | None:
-        if value is None or row.kind not in ("assigned_to", "session_id"):
+        if value is None or row.kind not in ("assigned_to", "session_id", "team_id"):
             return value
-        return names.get(
-            value, "someone who left" if row.kind == "assigned_to" else "a deleted session"
-        )
+        gone = {"assigned_to": "someone who left", "session_id": "a deleted session"}
+        return names.get(value, gone.get(row.kind, "a deleted team"))
 
     return [
         TaskEventRead(

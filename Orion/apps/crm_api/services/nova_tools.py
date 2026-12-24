@@ -2,8 +2,8 @@
 
 Every lookup runs as the person asking: the same permissions and the same
 `Reach` as the pages they can open, so Nova can't tell anyone something ORION
-wouldn't show them. Lookups never change anything. The one exception in name,
-`draft_task`, only fills in a form; the person presses the button.
+wouldn't show them. Lookups never change anything: changes are planned by
+services/nova_actions.py and wait for the person to press Run.
 
 The Secure Vault is deliberately not here.
 """
@@ -25,6 +25,7 @@ from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal, DealStatus
 from apps.crm_api.models.github import GithubConnection
 from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.people_ops import AttendanceRecord, LeaveRequest
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
 from apps.crm_api.services.syncup import visible_rooms
@@ -50,6 +51,8 @@ class Ctx:
     tz: tzinfo = IST
     sources: dict[str, dict[str, str]] = field(default_factory=dict)
     drafts: list[dict[str, Any]] = field(default_factory=list)
+    # The steps Nova's actions planned in this answer (services/nova_actions.py).
+    plan: list[dict[str, Any]] = field(default_factory=list)
 
     def source(self, label: str, href: str) -> None:
         self.sources[href] = {"label": label, "href": href}
@@ -144,7 +147,7 @@ async def find_tasks(
     if due_within_days is not None:
         last = now + timedelta(days=max(0, min(int(due_within_days), 366)))
         q = q.where(Task.due_date.between(now, last))
-    if priority in ("low", "medium", "high"):
+    if priority in ("urgent", "high", "medium", "low"):
         q = q.where(Task.priority == priority)
     if kind in ("task", "bug"):
         q = q.where(Task.kind == kind)
@@ -183,7 +186,7 @@ async def team_workload(c: Ctx) -> dict[str, Any]:
             func.count().label("open"),
             func.count().filter(late, Task.stage != "review").label("overdue"),
             func.count().filter(Task.stage == "review").label("waiting"),
-            func.count().filter(Task.priority == "high").label("high"),
+            func.count().filter(Task.priority.in_(("urgent", "high"))).label("high"),
         )
         .where(Task.workspace_id == c.p.workspace_id, Task.stage != "done", c.reach.visible())
         .group_by(Task.assigned_to)
@@ -202,6 +205,46 @@ async def team_workload(c: Ctx) -> dict[str, Any]:
             }
             for r in rows
         ]
+    }
+
+
+async def people_and_teams(c: Ctx, text: str = "") -> dict[str, Any]:
+    """Everyone in the company, with their level, teams and open work; and the teams."""
+    from apps.crm_api.models.team import Team, TeamMember
+
+    people = await _people(c.db, c.p)
+    teams = {t.id: t.name for t in (await c.db.execute(select(Team).where(Team.workspace_id == c.p.workspace_id))).scalars()}
+    on: dict[uuid.UUID, list[str]] = {}
+    roster: dict[uuid.UUID, list[str]] = {}
+    for m in (await c.db.execute(select(TeamMember).where(TeamMember.team_id.in_(teams)))).scalars():
+        on.setdefault(m.user_id, []).append(teams[m.team_id] + (" (lead)" if m.role == "lead" else ""))
+        if m.user_id in people:
+            roster.setdefault(m.team_id, []).append(str(_name(people[m.user_id])) + (" (lead)" if m.role == "lead" else ""))
+    open_work = dict(
+        (await c.db.execute(
+            select(Task.assigned_to, func.count())
+            .where(Task.workspace_id == c.p.workspace_id, Task.stage != "done", c.reach.visible())
+            .group_by(Task.assigned_to)
+        )).tuples().all()
+    )  # fmt: skip
+    want = text.strip().lower()
+    rows = [
+        {
+            "name": _name(u),
+            "level": levels.LEVEL_NAMES.get(u.level, "Employee"),
+            "teams": on.get(u.id, []),
+            "open_tasks": open_work.get(u.id, 0),
+            "you_can_give_work": c.reach.may_assign(u.id),
+            **({"you": True} if u.id == c.p.user_id else {}),
+        }
+        for u in sorted(people.values(), key=lambda u: (_name(u) or "").lower())
+        if not want or want in (_name(u) or "").lower() or any(want in t.lower() for t in on.get(u.id, []))
+    ]
+    c.source("Teams", "/team?view=teams")
+    return {
+        "total": len(rows),
+        "people": rows[:60],
+        "teams": [{"name": n, "members": roster.get(i, [])} for i, n in sorted(teams.items(), key=lambda x: x[1].lower())][:40],
     }
 
 
@@ -462,38 +505,6 @@ async def find_contacts(c: Ctx, text: str = "") -> dict[str, Any]:
 
 
 # ── drafts ────────────────────────────────────────────────────────────────
-async def draft_task(
-    c: Ctx,
-    title: str,
-    description: str = "",
-    assignee: str = "",
-    due: str = "",
-    priority: str = "medium",
-    kind: str = "task",
-) -> dict[str, Any]:
-    if len(c.drafts) >= 5:
-        raise LookupError_("At most 5 task drafts in one answer")
-    people = await _people(c.db, c.p)
-    person = _find(people, assignee, c.p.user_id) if assignee else None
-    if person and not c.reach.may_assign(person.id):
-        raise LookupError_(f"The person asking can't give work to {_name(person)}")
-    try:
-        when = date.fromisoformat(due).isoformat() if due else None
-    except ValueError as exc:
-        raise LookupError_("due must be a date like 2026-12-31") from exc
-    draft = {
-        "title": title.strip()[:200] or "Untitled task",
-        "description": description.strip()[:5000] or None,
-        "assigned_to": str(person.id) if person else None,
-        "assignee": _name(person),
-        "due_date": when,
-        "priority": priority if priority in ("low", "medium", "high") else "medium",
-        "kind": kind if kind in ("task", "bug") else "task",
-    }
-    c.drafts.append(draft)
-    return {"drafted": draft["title"], "note": "Not created yet: the person must press Create."}
-
-
 # ── GitHub ────────────────────────────────────────────────────────────────
 def readable(conn: GithubConnection | None) -> list[str]:
     """Full names of the repositories an Admin opened to Nova."""
@@ -575,6 +586,104 @@ async def github_board(c: Ctx) -> dict[str, Any]:
     return {"boards": out}
 
 
+# ── people ────────────────────────────────────────────────────────────────
+async def _looked_after(c: Ctx) -> set[uuid.UUID] | None:
+    """Whose attendance and leave this person may see, besides their own (None: everyone).
+    The same people as the Attendance and Leave pages."""
+    from apps.crm_api.routers.people_ops import _managed
+
+    return await _managed(c.db, c.p, c.reach)
+
+
+def _start(start: str, tz: tzinfo) -> date:
+    try:
+        return date.fromisoformat(start) if start else today(tz)
+    except ValueError as exc:
+        raise LookupError_("Give the day as YYYY-MM-DD") from exc
+
+
+async def attendance(c: Ctx, start: str = "", days: int = 1) -> dict[str, Any]:
+    first = _start(start, c.tz)
+    days = max(1, min(int(days or 1), 31))
+    last = first + timedelta(days=days - 1)
+    managed = await _looked_after(c)
+    people = {
+        k: u for k, u in (await _people(c.db, c.p)).items()
+        if managed is None or k in managed or k == c.p.user_id
+    }  # fmt: skip
+    rows = await c.db.execute(
+        select(AttendanceRecord).where(
+            AttendanceRecord.workspace_id == c.p.workspace_id,
+            AttendanceRecord.day.between(first, last),
+            AttendanceRecord.user_id.in_(people),
+        )
+    )
+    away = await c.db.execute(
+        select(LeaveRequest.user_id, LeaveRequest.starts_on, LeaveRequest.ends_on).where(
+            LeaveRequest.workspace_id == c.p.workspace_id,
+            LeaveRequest.status == "approved",
+            LeaveRequest.starts_on <= last,
+            LeaveRequest.ends_on >= first,
+            LeaveRequest.user_id.in_(people),
+        )
+    )
+    on_leave: dict[uuid.UUID, set[date]] = {}
+    for who, a, b in away:
+        on_leave.setdefault(who, set()).update(
+            first + timedelta(days=i) for i in range(days) if a <= first + timedelta(days=i) <= b
+        )
+    seen: dict[uuid.UUID, list[AttendanceRecord]] = {}
+    for r in rows.scalars():
+        seen.setdefault(r.user_id, []).append(r)
+    c.source("Attendance", "/attendance")
+    if days == 1:
+        out = []
+        for k, u in sorted(people.items(), key=lambda kv: str(_name(kv[1]))):
+            r = (seen.get(k) or [None])[0]
+            out.append({
+                "name": _name(u),
+                "status": "present" if r else "on leave" if first in on_leave.get(k, set()) else "not punched in",
+                "in": f"{r.in_at.astimezone(c.tz):%H:%M}" if r else None,
+                "out": f"{r.out_at.astimezone(c.tz):%H:%M}" if r and r.out_at else None,
+                "place": r.in_place if r else None,
+            })  # fmt: skip
+        return {"day": first.isoformat(), "people": out}
+    return {
+        "from": first.isoformat(), "to": last.isoformat(),
+        "people": [
+            {"name": _name(u), "days_present": len(seen.get(k, [])), "days_on_leave": len(on_leave.get(k, set()))}
+            for k, u in sorted(people.items(), key=lambda kv: str(_name(kv[1])))
+        ],
+    }  # fmt: skip
+
+
+async def leave(c: Ctx, start: str = "", days: int = 7, status: str = "approved") -> dict[str, Any]:
+    first = _start(start, c.tz)
+    days = max(1, min(int(days or 7), 92))
+    last = first + timedelta(days=days - 1)
+    managed = await _looked_after(c)
+    people = await _people(c.db, c.p)
+    stmt = select(LeaveRequest).where(
+        LeaveRequest.workspace_id == c.p.workspace_id,
+        LeaveRequest.starts_on <= last,
+        LeaveRequest.ends_on >= first,
+    )
+    if status in ("pending", "approved", "rejected"):
+        stmt = stmt.where(LeaveRequest.status == status)
+    if managed is not None:
+        stmt = stmt.where(LeaveRequest.user_id.in_(managed | {c.p.user_id}))
+    rows = list((await c.db.execute(stmt.order_by(LeaveRequest.starts_on).limit(LIMIT + 1))).scalars())
+    c.source("Leave", "/leave")
+    return {
+        "from": first.isoformat(), "to": last.isoformat(), "cut_short": len(rows) > LIMIT,
+        "leave": [
+            {"name": _name(people.get(r.user_id)) or "someone who left", "kind": r.kind, "status": r.status,
+             "from": r.starts_on.isoformat(), "to": r.ends_on.isoformat(), "half_day": r.half_day}
+            for r in rows[:LIMIT]
+        ],
+    }  # fmt: skip
+
+
 REPO = _s("Repository name. Leave out when there is only one.")
 WHO = _s('A person\'s name, "me", or "unassigned". Leave out for everyone.')
 DAYS = {"type": "integer"}
@@ -589,7 +698,7 @@ TOOLS: tuple[Tool, ...] = (
             "stage": _s("Stage", ["todo", "in_progress", "review", "done", "any"]),
             "overdue": {"type": "boolean", "description": "Only tasks past their due date"},
             "due_within_days": {"type": "integer", "description": "Due from today to this many days ahead (0 = today)"},
-            "priority": _s("Priority", ["low", "medium", "high"]),
+            "priority": _s("urgent is P0, high P1, medium P2, low P3", ["urgent", "high", "medium", "low"]),
             "kind": _s("Kind", ["task", "bug"]),
             "text": _s("Words in the title or description"),
         },
@@ -599,6 +708,11 @@ TOOLS: tuple[Tool, ...] = (
         "team_workload", "Adding up everyone's work",
         "Open, overdue, waiting and high-priority task counts for each person. Use for who is busy, free or behind.",
         team_workload, {}, needs=("tasks:read",),
+    ),
+    Tool(
+        "people_and_teams", "Looking at people and teams",
+        "Everyone in the company: level, teams, open tasks and whether the person asking may give them work; and every team with its members. Use before planning teams or giving out work.",
+        people_and_teams, {"text": _s("Only people or teams matching this")}, needs=("teams:read",),
     ),
     Tool(
         "work_sessions", "Checking sessions",
@@ -647,15 +761,20 @@ TOOLS: tuple[Tool, ...] = (
         {"text": _s("Name, email or company")}, needs=("contacts:read", "companies:read"),
     ),
     Tool(
-        "draft_task", "Preparing a task",
-        "Fill in a new task for the person to check and create with one click. Use when they ask to create, assign or follow up on something. Never say it was created.",
-        draft_task,
+        "attendance", "Checking attendance",
+        "Who punched in, when, and who is on leave or hasn't punched in. One day gives each person; several days give totals. Managers and above see their people, Admins everyone, others only themselves.",
+        attendance,
+        {"start": _s("First day, YYYY-MM-DD. Default today."), "days": {**DAYS, "description": "1 to 31, default 1"}},
+    ),
+    Tool(
+        "leave", "Checking leave",
+        "Leave requests overlapping some days: who is away, the kind of leave and whether it is approved.",
+        leave,
         {
-            "title": _s("Short and specific"), "description": _s("What to do and why"),
-            "assignee": _s('A person\'s name or "me"'), "due": _s("YYYY-MM-DD"),
-            "priority": _s("Priority", ["low", "medium", "high"]), "kind": _s("Kind", ["task", "bug"]),
+            "start": _s("First day, YYYY-MM-DD. Default today."),
+            "days": {**DAYS, "description": "1 to 92, default 7"},
+            "status": _s("Default approved", ["approved", "pending", "rejected", "any"]),
         },
-        required=("title",), needs=("tasks:write",),
     ),
     Tool(
         "github_activity", "Reading recent GitHub activity",

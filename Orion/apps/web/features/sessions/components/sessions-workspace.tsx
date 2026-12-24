@@ -287,7 +287,7 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
   return (
     <div className="space-y-4">
       {back}
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header data-nova-id={s.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5"><h1 className="text-xl font-semibold tracking-tight text-foreground">{s.name}</h1><Health progress={s.progress} /></div>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><Owner session={s} link /> {shortDay(s.starts_on)} to {shortDay(s.ends_on)} · {s.days} days · {STATE[s.state]}</p>

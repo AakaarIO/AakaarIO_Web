@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import type { ApiTask } from "@/features/crm/api";
 import { useTargets } from "@/features/github/api";
 import { useSessions } from "@/features/sessions/api";
+import { useTeams } from "@/features/team/api";
+import { PRIORITIES } from "../priority";
 import { useMe, TEAM_LEAD } from "@/features/access/api";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
@@ -21,10 +23,12 @@ const RULES = { title: rules(required("a title"), maxLength(200, "The title")) }
 const BUG_TEMPLATE = "Steps to see it:\n1. \n\nWhat should happen:\n\nWhat happens instead:\n";
 
 /** Create or edit a task, or report a bug. */
-export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onSaved }: {
+export function TaskDialog({ task, kind = "task", sessionId = null, teamId: startTeam = null, onClose, onSaved }: {
   task?: ApiTask;
   kind?: ApiTask["kind"];
   sessionId?: string | null;
+  /** A new task starts in this team (from a team's page). */
+  teamId?: string | null;
   onClose: () => void;
   onSaved?: (task: ApiTask) => void;
 }) {
@@ -41,6 +45,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
     due_date: task?.due_date ?? null,
     assigned_to: task ? task.assigned_to : kind === "task" ? me?.user_id ?? null : null,
     session_id: task?.session_id ?? sessionId,
+    team_id: task ? task.team_id : startTeam,
     priority: task?.priority ?? "medium",
     kind: task?.kind ?? kind,
     size: task?.size ?? "M",
@@ -54,10 +59,13 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
   const repoId = picked === undefined ? (bug ? targets[0]?.id ?? null : null) : picked;
   const repo = targets.find((t) => t.id === repoId);
   const heading = task ? (bug ? "Edit bug" : "Edit task") : bug ? "Report a bug" : "New task";
-  // A team's session only takes work for people in that team.
-  const assignable = useAssignable(draft.session_id);
+  // Work goes only to people in its team; a team's session decides the team.
+  const teams = useTeams().data ?? [];
+  const sessionTeam = allSessions.find((s) => s.id === draft.session_id)?.team ?? null;
+  const teamId = sessionTeam?.id ?? draft.team_id;
+  const assignable = useAssignable(draft.session_id, teamId);
   const people = assignable.data ?? [];
-  const team = allSessions.find((s) => s.id === draft.session_id)?.team ?? null;
+  const team = sessionTeam ?? teams.find((t) => t.id === teamId) ?? null;
   const listed = people.some((p) => p.id === draft.assigned_to);
   const outsider = Boolean(draft.assigned_to) && assignable.isSuccess && !listed;
   // A new task drops a choice the session's team doesn't include (by default
@@ -67,7 +75,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!v.validateAll()) return;
-    const body = { ...draft, assigned_to: assignedTo, title: draft.title.trim(), description: draft.description?.trim() || null };
+    const body = { ...draft, team_id: teamId, assigned_to: assignedTo, title: draft.title.trim(), description: draft.description?.trim() || null };
     const onSuccess = (saved: ApiTask) => {
       toast.success(task ? "Changes saved" : bug ? "Bug reported" : "Task created");
       onSaved?.(saved);
@@ -95,6 +103,15 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
             <FieldError id={v.errorId("title")} message={v.error("title")} />
           </label>
           <label className="text-xs text-muted-foreground">
+            Team
+            <select value={teamId ?? ""} disabled={Boolean(sessionTeam)} onChange={(e) => set("team_id", e.target.value || null)} className={cn(field, "disabled:opacity-70")}>
+              <option value="">No team</option>
+              {teamId && !teams.some((t) => t.id === teamId) ? <option value={teamId}>{task?.team_name ?? sessionTeam?.name ?? "Current team"}</option> : null}
+              {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <span className="mt-1 block">{sessionTeam ? `Set by the session: it is for ${sessionTeam.name}.` : teamId ? "Only its members can be given this." : task ? "Not in a team." : "Left empty, it goes in the person's team if they're in only one."}</span>
+          </label>
+          <label className="text-xs text-muted-foreground">
             Assigned to
             <select value={assignedTo ?? ""} onChange={(e) => set("assigned_to", e.target.value || null)} className={field}>
               <option value="">Nobody yet</option>
@@ -103,7 +120,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
             </select>
             {team ? (
               <span className={cn("mt-1 block", task && outsider ? "text-warning" : "")}>
-                {task && outsider ? `Not in the ${team.name} team. Pick someone from the team to keep this in the session.` : `Only people in the ${team.name} team.`}
+                {task && outsider ? `Not in the ${team.name} team. Pick someone from the team.` : `Only people in the ${team.name} team.`}
               </span>
             ) : null}
           </label>
@@ -120,7 +137,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, onClose, onS
           <label className="text-xs text-muted-foreground">
             {bug ? "Severity" : "Priority"}
             <select value={draft.priority} onChange={(e) => set("priority", e.target.value as TaskInput["priority"])} className={field}>
-              <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option>
+              {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.label}</option>)}
             </select>
           </label>
           <label className="text-xs text-muted-foreground">

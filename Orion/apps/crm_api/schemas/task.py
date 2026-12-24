@@ -11,7 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from apps.crm_api.models.task import TaskStatus
 
 Stage = Literal["todo", "in_progress", "review", "done"]
-Priority = Literal["low", "medium", "high"]
+# urgent, high, medium, low: shown as P0 to P3
+Priority = Literal["urgent", "high", "medium", "low"]
 Kind = Literal["task", "bug"]
 Size = Literal["S", "M", "L"]
 
@@ -24,6 +25,8 @@ class TaskCreate(BaseModel):
     lead_id: uuid.UUID | None = None
     deal_id: uuid.UUID | None = None
     session_id: uuid.UUID | None = None
+    #: Left out: the session's team, else the assignee's team if they're in only one.
+    team_id: uuid.UUID | None = None
     priority: Priority = "medium"
     kind: Kind = "task"
     size: Size = "M"
@@ -40,6 +43,7 @@ class TaskUpdate(BaseModel):
     due_date: date | None = None
     assigned_to: uuid.UUID | None = None
     session_id: uuid.UUID | None = None
+    team_id: uuid.UUID | None = None
     priority: Priority | None = None
     kind: Kind | None = None
     size: Size | None = None
@@ -96,10 +100,12 @@ class TaskRead(BaseModel):
     lead_id: uuid.UUID | None
     deal_id: uuid.UUID | None
     session_id: uuid.UUID | None
+    team_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
     # Filled in by the router for this caller.
     assignee_name: str | None = None
+    team_name: str | None = None
     timeliness: Literal["early", "on_time", "late"] | None = None
     can_edit: bool = False
     can_move: bool = False

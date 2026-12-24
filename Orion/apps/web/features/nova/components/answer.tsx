@@ -6,11 +6,12 @@ import { Fragment, type ReactNode } from "react";
  * (an issue, a lead), and that must not be able to send people anywhere.
  */
 
-const INLINE = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE = /(\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*?\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\))/g;
 
 function inline(text: string): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (part.startsWith("**") && part.length > 4) return <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2 && !part.startsWith("**")) return <em key={i} className="italic text-foreground/90">{part.slice(1, -1)}</em>;
     if (part.startsWith("`") && part.length > 2) return <code key={i} className="rounded bg-foreground/[0.07] px-1 py-0.5 font-mono text-[0.9em]">{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link) return link[2].startsWith("https://github.com/") ? <a key={i} href={link[2]} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">{link[1]}</a> : <Fragment key={i}>{link[1]}</Fragment>;

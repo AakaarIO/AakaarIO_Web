@@ -116,6 +116,32 @@ async def read_store(
                      can_run=allows(workspace, "automation"))
 
 
+def _stamp_run_as(
+    document: dict[str, Any], before: dict[str, Any], user_id: uuid.UUID | None
+) -> None:
+    """Record whose access each automation's "Ask Your Data" steps use.
+
+    The browser never decides this. Whoever saves a changed workflow becomes the
+    person it runs as; an unchanged one keeps the person it had. A machine caller
+    (an API key) has no access of its own to lend, so it changes nobody.
+    """
+    old = {a.get("id"): a for a in before.get("automations") or [] if isinstance(a, dict)}
+    for a in document.get("automations") or []:
+        if not isinstance(a, dict):
+            continue
+        prev = old.get(a.get("id"))
+        same = prev is not None and {**automation.graph_of(prev), "run_as": None} == {
+            **automation.graph_of(a),
+            "run_as": None,
+        }
+        if (same or user_id is None) and prev is not None and prev.get("runAs"):
+            a["runAs"] = prev["runAs"]
+        elif user_id is not None:
+            a["runAs"] = str(user_id)
+        else:
+            a.pop("runAs", None)
+
+
 @router.put("", response_model=StoreRead)
 async def write_store(
     payload: StoreWrite,
@@ -134,6 +160,8 @@ async def write_store(
     from shared.db.models.workspace import Workspace
 
     workspace = await session.get(Workspace, ws)
+    before = await automation.store_of(session, ws)
+    _stamp_run_as(payload.document, before.document if before else {}, principal.user_id)
     active = [
         a
         for a in payload.document.get("automations", [])
@@ -146,7 +174,6 @@ async def write_store(
         )
     # Only what can really run may be switched on. One that was already on and
     # hasn't changed is left alone.
-    before = await automation.store_of(session, ws)
     running = {a["id"]: automation.graph_of(a) for a in automation.active(before.document if before else {})}
     for a in active:
         if running.get(a.get("id")) == automation.graph_of(a):

@@ -86,6 +86,8 @@ export interface TrackedRepo {
   branches: number;
   open_pulls: number;
   open_issues: number;
+  /** Issues can be reported into it (an Admin ticked "Report bugs"). */
+  can_report: boolean;
 }
 
 export interface Paged<T> {
@@ -146,7 +148,20 @@ export interface RepoIssue {
   task_id: string | null;
 }
 
-export type RepoTab = "commits" | "branches" | "pulls" | "issues";
+/** One line of a repository's lasting log: what GitHub sent, or an issue ORION opened. */
+export interface RepoEvent {
+  id: string;
+  kind: "push" | "pull_request" | "issues" | "create" | "delete" | "orion";
+  action: string;
+  actor: string | null;
+  title: string;
+  number: number | null;
+  ref: string | null;
+  url: string;
+  at: string;
+}
+
+export type RepoTab = "activity" | "commits" | "branches" | "pulls" | "issues";
 
 export function useTrackedRepos() {
   const enabled = useAuthStore((state) => Boolean(state.accessToken));

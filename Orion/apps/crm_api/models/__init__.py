@@ -1,7 +1,12 @@
 """CRM domain models, imported here so Alembic autogenerate and the app both
 see a fully populated metadata from a single import."""
 
-from apps.crm_api.models.automation import AutomationEvent, AutomationRun, AutomationStore
+from apps.crm_api.models.automation import (
+    AutomationCard,
+    AutomationEvent,
+    AutomationRun,
+    AutomationStore,
+)
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
@@ -10,6 +15,7 @@ from apps.crm_api.models.github import (
     GithubBranch,
     GithubCommit,
     GithubConnection,
+    GithubEvent,
     GithubIssueRow,
     GithubLink,
     GithubPull,
@@ -39,6 +45,7 @@ from apps.crm_api.models.work_session import SessionReport, WorkSession
 
 __all__ = [
     "AttendanceRecord",
+    "AutomationCard",
     "AutomationEvent",
     "AutomationRun",
     "AutomationStore",
@@ -50,6 +57,7 @@ __all__ = [
     "GithubBranch",
     "GithubCommit",
     "GithubConnection",
+    "GithubEvent",
     "GithubIssueRow",
     "GithubLink",
     "GithubPull",

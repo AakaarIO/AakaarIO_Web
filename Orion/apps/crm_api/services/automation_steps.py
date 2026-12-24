@@ -18,17 +18,21 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.automation import AutomationCard
 from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.company import Company
 from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal
+from apps.crm_api.models.github import GithubCommit, GithubIssueRow, GithubPull
 from apps.crm_api.models.lead import Lead, LeadStatus
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
-from apps.crm_api.services.work import today, zone_of
+from apps.crm_api.services.work import IST, today, zone_of
+from shared.auth_rbac import levels
+from shared.auth_rbac.service import AuthService
 from shared.db.models.user import User
 from shared.integrations import gemini
 from shared.net.egress import EgressError, guarded_request
@@ -39,14 +43,28 @@ TRIGGERS = {
     "Deal Created": "deal", "Deal Stage Changed": "deal", "Deal Won": "deal", "Deal Lost": "deal",
     "Contact Created": "contact", "Contact Updated": "contact",
     "Task Created": "task", "Task Completed": "task",
+    # From GitHub, as it happens (its webhooks), in the repositories an Admin chose.
+    "Pull Request Opened": "pull", "Pull Request Merged": "pull",
+    "GitHub Issue Opened": "issue", "Commits Pushed": "commit",
     "Scheduled Trigger": "", "MCP Server Trigger": "",
 }  # fmt: skip
 LOGIC = {"Condition", "Filter", "Wait / Delay", "Stop Workflow"}
+#: Ready-made choices. Any schedule `schedule_slot` understands works, such as
+#: "Every 2 hours", "Every weekday at 18:30" or "Every Mon, Thu at 9:00 AM".
 SCHEDULES = (
-    "Every hour", "Every 4 hours", "Every day at 9:00 AM", "Every Monday at 9:00 AM",
-    "First day of every month at 9:00 AM",
+    "Every hour", "Every 4 hours", "Every day at 9:00 AM", "Every weekday at 9:00 AM",
+    "Every Monday at 9:00 AM", "Every Friday at 5:00 PM", "First day of every month at 9:00 AM",
 )  # fmt: skip
-RECORDS: dict[str, Any] = {"lead": Lead, "deal": Deal, "contact": Contact, "task": Task}
+#: Who sees a "Post to dashboard" card: the lowest access level that does.
+AUDIENCES = {
+    "Owners and Admins": levels.ADMIN, "Managers and above": levels.MANAGER,
+    "Team Leads and above": levels.TEAM_LEAD, "Everyone": levels.EMPLOYEE,
+}  # fmt: skip
+CARDS_KEPT = 20  # per automation
+RECORDS: dict[str, Any] = {
+    "lead": Lead, "deal": Deal, "contact": Contact, "task": Task,
+    "pull": GithubPull, "issue": GithubIssueRow, "commit": GithubCommit,
+}  # fmt: skip
 PLACES = {"lead": "/leads", "deal": "/deals", "contact": "/contacts", "task": "/tasks"}
 _VAR = re.compile(r"\{\{\s*([\w. ]+?)\s*\}\}")
 
@@ -72,7 +90,7 @@ def key_of(field: str) -> str:
     """"Lead Score" and "lead.score" are the same field."""
     k = re.sub(r"[\s_]+", "_", field.strip().lower())
     head, _, rest = k.partition("_")
-    return f"{head}.{rest}" if "." not in k and rest and head in {*RECORDS, "owner", "nova"} else k
+    return f"{head}.{rest}" if "." not in k and rest and head in {*RECORDS, "owner", "nova", "github"} else k
 
 
 def render(text: str | None, data: dict[str, Any]) -> str:
@@ -81,6 +99,74 @@ def render(text: str | None, data: dict[str, Any]) -> str:
         return "" if value is None else str(value)
 
     return _VAR.sub(fill, text or "").strip()
+
+
+# ── schedules ─────────────────────────────────────────────────────────────
+_DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_CLOCK = re.compile(r"(\d{1,2}):(\d{2})(?:\s*([ap])\.?m\.?)?", re.I)
+
+
+def _clock(text: str) -> tuple[int, int] | None:
+    m = _CLOCK.fullmatch(text.strip())
+    if not m:
+        return None
+    hour, minute = int(m[1]), int(m[2])
+    if m[3]:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if m[3].lower() == "p" else 0)
+    return (hour, minute) if hour < 24 and minute < 60 else None
+
+
+def _weekdays(text: str) -> set[int] | None:
+    found: set[int] = set()
+    for word in re.split(r"\s*(?:,|\band\b)\s*", text.strip().lower()):
+        day = next((i for i, d in enumerate(_DAYS) if len(word) >= 3 and d.startswith(word)), None)
+        if day is None:
+            return None
+        found.add(day)
+    return found or None
+
+
+def schedule_slot(schedule: str, now: datetime) -> datetime | None:
+    """The latest time, up to `now` (in India time), this schedule was due.
+    None: not a schedule ORION understands."""
+    s, now = " ".join(str(schedule or "").split()), now.astimezone(IST)
+    if m := re.fullmatch(r"Every (15|30) minutes", s, re.I):
+        n = int(m[1])
+        return now.replace(minute=now.minute - now.minute % n, second=0, microsecond=0)
+    if s.lower() == "every hour" or (m := re.fullmatch(r"Every (\d{1,2}) hours", s, re.I)):
+        n = int(m[1]) if m else 1
+        if not 1 <= n <= 12:
+            return None
+        t = now.replace(minute=0, second=0, microsecond=0)
+        return t.replace(hour=t.hour - t.hour % n)
+    head, sep, at = s.rpartition(" at ")
+    clock = _clock(at) if sep else None
+    if clock is None:
+        return None
+    low = head.lower()
+    if low == "every day":
+        ok: Callable[[datetime], bool] = lambda d: True  # noqa: E731
+    elif low == "every weekday":
+        ok = lambda d: d.weekday() < 5  # noqa: E731
+    elif low == "first day of every month":
+        ok = lambda d: d.day == 1  # noqa: E731
+    elif m := re.fullmatch(r"every month on day (\d{1,2})", low):
+        day = int(m[1])
+        if not 1 <= day <= 28:
+            return None
+        ok = lambda d: d.day == day  # noqa: E731
+    elif low.startswith("every ") and (days := _weekdays(low[6:])):
+        ok = lambda d: d.weekday() in days  # noqa: E731
+    else:
+        return None
+    t = now.replace(hour=clock[0], minute=clock[1], second=0, microsecond=0)
+    for _ in range(62):
+        if t <= now and ok(t):
+            return t
+        t -= timedelta(days=1)
+    return None
 
 
 async def load(
@@ -120,6 +206,24 @@ async def load(
               "deal.contact": f"{contact.first_name} {contact.last_name}".strip() if contact else None,
               "deal.email": contact.email if contact else None}  # fmt: skip
         owner = await named(User, r.created_by)
+    elif kind in ("pull", "issue", "commit"):
+        d |= {"github.repo": r.repo, f"{kind}.url": r.url}
+        if kind == "pull":
+            name = f"#{r.number} {r.title}"
+            d |= {"pull.number": r.number, "pull.title": r.title, "pull.author": r.author, "pull.state": r.state,
+                  "pull.branch": r.head, "pull.base": r.base, "pull.merged": "yes" if r.merged_at else "no"}  # fmt: skip
+        elif kind == "issue":
+            name = f"#{r.number} {r.title}"
+            d |= {"issue.number": r.number, "issue.title": r.title, "issue.author": r.author, "issue.state": r.state,
+                  "issue.labels": ", ".join(r.labels or [])}  # fmt: skip
+        else:
+            name = r.title or r.sha[:7]
+            d |= {"commit.title": r.title, "commit.message": r.message, "commit.sha": r.sha[:7],
+                  "commit.author": r.author_name or r.author_login, "commit.branch": r.branch}  # fmt: skip
+        linked = await named(Task, r.task_id)  # the ORION task it names, if any
+        if linked is not None:
+            owner = await named(User, linked.assigned_to)
+            d |= {"task.title": linked.title, "task.id": str(linked.id)}
     else:
         name = r.title
         owner = await named(User, r.assigned_to)
@@ -183,6 +287,11 @@ class Ctx:
     record_type: str | None
     record_id: uuid.UUID | None
     live: bool
+    automation_id: str = ""
+    automation_name: str = ""
+    #: Whose access "Ask your data" uses: the Admin who last saved the workflow.
+    run_as: uuid.UUID | None = None
+    run_id: uuid.UUID | None = None
 
     def text(self, value: Any) -> str:
         return render(str(value or ""), self.data)
@@ -212,13 +321,48 @@ async def create_task(c: Ctx, cfg: dict[str, Any]) -> Done:
     task = Task(
         workspace_id=c.workspace_id, title=title, description=c.text(cfg.get("message")) or None,
         assigned_to=who.id if who else None, due_date=due,
-        priority=priority if priority in ("low", "medium", "high") else "medium",
+        priority=priority if priority in ("urgent", "high", "medium", "low") else "medium",
         lead_id=c.record_id if c.record_type == "lead" else None,
         deal_id=c.record_id if c.record_type == "deal" else None,
     )  # fmt: skip
     c.db.add(task)
     await c.db.flush()
     return Done(f"Created “{title}”{to}{when}", "/tasks")
+
+
+async def github_issue(c: Ctx, cfg: dict[str, Any]) -> Done:
+    """An ORION task with its GitHub issue, kept in step both ways (services/github_sync.py)."""
+    from apps.crm_api.services import github_sync
+
+    title = c.text(cfg.get("issueTitle"))[:200]
+    if not title:
+        raise StepError("The issue has no title")
+    conn = await github_sync.connection_of(c.db, c.workspace_id)
+    open_to = [github_sync.chosen_repo(conn, r["id"]) for r in conn.chosen] if conn else []
+    repos = [r for r in open_to if r]
+    if not repos:
+        raise StepError("GitHub isn't connected, or no repository is open for issues. An Admin sets it up on the GitHub page")
+    want = c.text(cfg.get("repo")).lower()
+    repo = next((r for r in repos if r["name"].lower() == want), None) if want else repos[0] if len(repos) == 1 else None
+    if repo is None:
+        raise StepError(f"Choose a repository: {', '.join(r['name'] for r in repos[:5])}" if not want else f"{cfg.get('repo')} isn't open for issues")
+    who = await person(c.db, c.workspace_id, str(cfg.get("assignee") or ""), c.data)
+    kind = "bug" if str(cfg.get("issueType") or "").lower() == "bug" else "task"
+    if not c.live:
+        return Done(f"Would open the issue “{title}” in {repo['name']}" + (f" for {who.full_name or who.email}" if who else ""))
+    priority = str(cfg.get("priority") or "medium").lower()
+    task = Task(
+        workspace_id=c.workspace_id, title=title, description=c.text(cfg.get("message")) or None,
+        assigned_to=who.id if who else None, kind=kind,
+        priority=priority if priority in ("urgent", "high", "medium", "low") else "medium",
+    )  # fmt: skip
+    c.db.add(task)
+    await c.db.flush()
+    link = await github_sync.link_task(c.db, task, int(repo["id"]), c.run_as)
+    if link is None:
+        raise StepError(f"{repo['name']} isn't open for issues")
+    github_sync.send_after_commit(c.db, link.id)
+    return Done(f"Opened the issue “{title}” in {repo['name']}", f"/tasks?task={task.id}", data={"task.title": title, "task.id": str(task.id)})
 
 
 async def assign_lead(c: Ctx, cfg: dict[str, Any]) -> Done:
@@ -392,6 +536,73 @@ async def nova_writes(c: Ctx, cfg: dict[str, Any]) -> Done:
     return Done("Nova wrote the text", output=text[:4000], data={"nova.text": text[:4000]})
 
 
+async def ask_data(c: Ctx, cfg: dict[str, Any]) -> Done:
+    """Answer a question from the company's own data, with one person's access."""
+    question = c.text(cfg.get("question"))
+    if not question:
+        raise StepError("Write the question to ask")
+    if not gemini.configured():
+        raise StepError("Nova isn't set up on this server yet")
+    if c.run_as is None:
+        raise StepError("Save this automation again so ORION knows whose access to use")
+    p = await AuthService(c.db, c.workspace_id).load_principal(c.run_as)
+    if p is None or p.workspace_id != c.workspace_id:
+        raise StepError(
+            "The person who set this up no longer has an account here. "
+            "An Admin needs to save it again"
+        )
+    who = await c.db.get(User, p.user_id)
+    name = (who.full_name or who.email) if who else "their"
+    from apps.crm_api.services import nova  # it builds on this module
+
+    try:
+        answer = await nova.report(p, question)
+    except gemini.ModelError as exc:
+        raise StepError(str(exc), retry="used up" not in str(exc)) from exc
+    if not answer:
+        raise StepError("Nova couldn't find an answer", retry=True)
+    answer = answer[:6000]
+    return Done(
+        f"Answered from the company's data, with {name}'s access. Use it as {{{{data.answer}}}}",
+        output=answer[:4000],
+        data={"data.answer": answer, "data.question": question[:500]},
+    )
+
+
+async def post_card(c: Ctx, cfg: dict[str, Any]) -> Done:
+    title = c.text(cfg.get("cardTitle")).strip()[:200]
+    body = c.text(cfg.get("message")).strip()[:8000]
+    if not title or not body:
+        raise StepError("Give the card a title and text")
+    who = str(cfg.get("audience") or "Owners and Admins")
+    audience = AUDIENCES.get(who)
+    if audience is None:
+        raise StepError("Choose who sees the card")
+    if not c.live:
+        return Done(f"Would post “{title}” to the dashboard for {who.lower()}", output=body[:2000])
+    c.db.add(
+        AutomationCard(
+            workspace_id=c.workspace_id, automation_id=c.automation_id[:64],
+            automation_name=(c.automation_name or "Automation")[:120], title=title, body=body,
+            audience=audience, run_id=c.run_id,
+        )
+    )  # fmt: skip
+    await c.db.flush()
+    mine = (
+        AutomationCard.workspace_id == c.workspace_id,
+        AutomationCard.automation_id == c.automation_id[:64],
+    )
+    keep = (
+        select(AutomationCard.id)
+        .where(*mine)
+        .order_by(AutomationCard.created_at.desc(), AutomationCard.id.desc())
+        .limit(CARDS_KEPT)
+    )
+    await c.db.execute(delete(AutomationCard).where(*mine, AutomationCard.id.not_in(keep)))
+    said = f"Posted “{title}” to the dashboard for {who.lower()}"
+    return Done(said, href="/dashboard", output=body[:2000])
+
+
 Act = Callable[[Ctx, dict[str, Any]], Awaitable[Done]]
 
 
@@ -413,6 +624,9 @@ ACTIONS: dict[str, Action] = {
     "Send Slack Notification": Action(slack, ("url", "message"), external=True),
     "HTTP Request": Action(http_request, ("url",), external=True),
     "AI / Nova Action": Action(nova_writes, ("message",), external=True),
+    "Ask Your Data": Action(ask_data, ("question",), external=True),
+    "Post to Dashboard": Action(post_card, ("cardTitle", "message")),
+    "Create GitHub Issue": Action(github_issue, ("issueTitle",), external=True),
 }
 
 
@@ -433,7 +647,8 @@ def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[d
     record = TRIGGERS.get(start["type"])
     if record is None:
         bad(start, f"“{start['type']}” isn't available yet")
-    if start["type"] == "Scheduled Trigger" and (start.get("config") or {}).get("schedule") not in SCHEDULES:
+    when = str((start.get("config") or {}).get("schedule") or "")
+    if start["type"] == "Scheduled Trigger" and schedule_slot(when, datetime.now(UTC)) is None:
         bad(start, "Choose when it runs")
     if len(nodes) == 1:
         bad(start, "Add a step after the trigger")
@@ -485,8 +700,10 @@ def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[d
                 bad(n, f"“{title}” works on a {action.record}, but this starts from {record or 'a schedule'}")
             if kind == "Send Email" and not email_ready():
                 bad(n, "Email isn't set up on this server yet")
-            if kind == "AI / Nova Action" and not gemini.configured():
+            if kind in ("AI / Nova Action", "Ask Your Data") and not gemini.configured():
                 bad(n, "Nova isn't set up on this server yet")
+            if kind == "Post to Dashboard" and cfg.get("audience") not in (None, "", *AUDIENCES):
+                bad(n, f"“{title}” needs to say who sees the card")
         else:
             bad(n, f"“{kind}” isn't available yet")
         if kind != "Condition" and len(outgoing[n["id"]]) > 1:
@@ -495,6 +712,6 @@ def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[d
 
 
 __all__ = [
-    "ACTIONS", "LOGIC", "PLACES", "RECORDS", "SCHEDULES", "TRIGGERS", "Ctx", "Done", "StepError",
-    "email_ready", "key_of", "load", "matches", "problems", "render",
+    "ACTIONS", "AUDIENCES", "LOGIC", "PLACES", "RECORDS", "SCHEDULES", "TRIGGERS", "Ctx", "Done",
+    "StepError", "email_ready", "key_of", "load", "matches", "problems", "render", "schedule_slot",
 ]  # fmt: skip

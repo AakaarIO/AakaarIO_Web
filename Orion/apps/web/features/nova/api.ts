@@ -30,12 +30,37 @@ export interface TaskDraft {
   kind: "task" | "bug";
 }
 
+export type StepState = "waiting" | "running" | "done" | "failed" | "skipped";
+export type PlanState = "proposed" | "running" | "done" | "failed" | "cancelled" | "stopped" | "replaced";
+
+/** One change Nova planned. Nothing happens until the person presses Run. */
+export interface PlanStep {
+  action: "create_team" | "add_to_team" | "create_task" | "update_task" | "create_session" | "schedule_meeting";
+  /** What the step does, with **bold** names. */
+  summary: string;
+  /** The page opened while it runs. */
+  page: string;
+  state: StepState;
+  /** Where to see what it made or changed, once done. */
+  href?: string | null;
+  /** The id of that card on the page (data-nova-id). */
+  ref?: string | null;
+  /** Why it failed, or a warning. */
+  note?: string | null;
+}
+
+export interface Plan {
+  state: PlanState;
+  steps: PlanStep[];
+}
+
 export interface NovaMessage {
   id: string;
   role: "user" | "nova";
   text: string;
   sources?: Source[];
   drafts?: TaskDraft[];
+  plan?: Plan;
 }
 
 export interface ChatRow {
@@ -53,6 +78,7 @@ export type NovaEvent = {
   id?: string;
   sources?: Source[];
   drafts?: TaskDraft[];
+  plan?: Plan;
   error?: string;
 };
 
@@ -116,6 +142,12 @@ export function useNovaMutations() {
     }),
   };
 }
+
+/** Run step `index` of the plan in Nova's answer `message`. Steps run in order, once each. */
+export const runStep = (message: string, index: number) =>
+  crmApi<{ index: number; step: PlanStep; state: PlanState }>(`/api/v1/nova/messages/${message}/steps/${index}`, { method: "POST" });
+
+export const cancelPlan = (message: string) => crmApi<Plan>(`/api/v1/nova/messages/${message}/cancel`, { method: "POST" });
 
 export const ask = (body: { text: string; chat_id?: string; page?: string }, onEvent: (event: NovaEvent) => void, signal: AbortSignal) => stream<NovaEvent>("/api/v1/nova/ask", body, onEvent, signal);
 

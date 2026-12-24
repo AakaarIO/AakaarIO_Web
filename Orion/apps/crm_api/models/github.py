@@ -192,10 +192,33 @@ class GithubIssueRow(WorkspaceEntity):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+
+class GithubEvent(WorkspaceEntity):
+    """The log of what happened in a tracked repository, kept for good: every
+    update GitHub sent (a push, a pull request or issue opened, merged or
+    closed, a branch made or deleted) and every issue ORION opened there."""
+
+    __tablename__ = "github_events"
+    __table_args__ = (Index("ix_github_events_repo_at", "workspace_id", "repo_id", "at"),)
+
+    repo_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    repo: Mapped[str] = mapped_column(String(200), nullable=False)
+    #: push, pull_request, issues, create, delete, orion
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    action: Mapped[str] = mapped_column(String(24), nullable=False, server_default="")
+    actor: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, server_default="")
+    number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    url: Mapped[str] = mapped_column(String(400), nullable=False, server_default="")
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 __all__ = [
     "GithubBranch",
     "GithubCommit",
     "GithubConnection",
+    "GithubEvent",
     "GithubIssueRow",
     "GithubLink",
     "GithubPull",

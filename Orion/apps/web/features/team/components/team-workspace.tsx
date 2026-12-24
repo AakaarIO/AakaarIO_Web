@@ -10,6 +10,8 @@ import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { KpiCard } from "@/shared/components/ui/kpi-card";
 import { cn, getInitials } from "@/shared/lib/utils";
 import { useSessions, type WorkSession } from "@/features/sessions/api";
+import { useTasks, type ApiTask } from "@/features/crm/api";
+import { Counts, TeamGroups } from "@/features/tasks/components/team-groups";
 import { Owner } from "@/features/sessions/components/sessions-workspace";
 import { TeamDetail } from "./team-detail";
 import { usePeople, useTeamMutations, useTeams, type Person, type Team, type TeamRole } from "../api";
@@ -86,7 +88,7 @@ function TeamDialog({ team, people, onClose }: { team: Team | null; people: Pers
   );
 }
 
-function TeamCard({ team, sessions, onEdit, onDelete }: { team: Team; sessions: WorkSession[]; onEdit: () => void; onDelete: () => void }) {
+function TeamCard({ team, sessions, tasks, onEdit, onDelete }: { team: Team; sessions: WorkSession[]; tasks: ApiTask[]; onEdit: () => void; onDelete: () => void }) {
   const leads = team.members.filter((m) => m.role === "lead");
   const managers = team.managers.filter((m) => !leads.some((l) => l.id === m.id)); // said once when they also lead it
   return (
@@ -112,6 +114,7 @@ function TeamCard({ team, sessions, onEdit, onDelete }: { team: Team; sessions: 
         {leads.length ? ` · led by ${leads.map((l) => l.name).join(", ")}` : " · no lead yet"}
         {managers.length ? ` · ${managers.length === 1 ? "manager" : "managers"} ${managers.map((m) => m.name).join(", ")}` : ""}
       </p>
+      {team.can_see_work ? <Counts tasks={tasks} className="mt-2" /> : null}
       <ul className="mt-3 flex-1 space-y-1.5" aria-label={`${team.name} members`}>
         {team.members.slice(0, 6).map((m) => (
           <li key={m.id} className="flex items-center gap-2">
@@ -151,6 +154,7 @@ export function TeamWorkspace() {
   const canCreate = useCan()("teams:write");
   const teamsQuery = useTeams();
   const peopleQuery = usePeople();
+  const allTasks = useTasks().data;
   const openId = useSearchParams().get("id");
   // A company-wide session is every team's session too.
   const running = (useSessions().data ?? []).filter((s) => s.state === "active" || s.state === "ended");
@@ -227,9 +231,19 @@ export function TeamWorkspace() {
         )
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map((team) => <TeamCard key={team.id} team={team} sessions={running.filter((s) => !s.team || s.team.id === team.id).sort((a, b) => Number(!a.team) - Number(!b.team))} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}
+          {shown.map((team) => <TeamCard key={team.id} team={team} tasks={(allTasks ?? []).filter((t) => t.team_id === team.id)} sessions={running.filter((s) => !s.team || s.team.id === team.id).sort((a, b) => Number(!a.team) - Number(!b.team))} onEdit={() => setEditing(team)} onDelete={() => confirmDelete(team)} />)}
         </div>
       )}
+
+      {allTasks?.length && shown.length ? (
+        <section aria-label="Tasks by team" className="space-y-2 pt-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div><h2 className="text-sm font-semibold text-foreground">Tasks by team</h2><p className="text-xs text-muted-foreground">Every task you can see, in the team it is for. Most pressing first: P0, then P1, P2 and P3.</p></div>
+            <Link href="/tasks?view=teams" className="text-xs font-medium text-primary">Open in Tasks</Link>
+          </div>
+          <div className="orion-panel"><TeamGroups tasks={allTasks} teams={shown} /></div>
+        </section>
+      ) : null}
 
       {editing !== undefined ? <TeamDialog team={editing} people={people} onClose={() => setEditing(undefined)} /> : null}
     </div>

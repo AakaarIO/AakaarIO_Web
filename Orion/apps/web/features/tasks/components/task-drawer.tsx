@@ -9,6 +9,7 @@ import { TaskIssue } from "@/features/github/components/task-issue";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
+import { priorityMeta } from "../priority";
 import { SIZES, isLate, shortDay, stageMeta, useTaskEvents, useWorkMutations, type Stage, type TaskEvent } from "../api";
 
 const TIMELINESS = { early: "Handed in early", on_time: "Handed in on time", late: "Handed in late" } as const;
@@ -36,6 +37,7 @@ function describe(e: TaskEvent): string {
     case "assigned_to": return e.after ? `assigned it to ${e.after}` : `unassigned ${e.before}`;
     case "due_date": return !e.after ? "removed the due date" : e.before ? `moved the due date from ${shortDay(e.before)} to ${shortDay(e.after)}` : `set the due date to ${shortDay(e.after)}`;
     case "session_id": return e.after ? `planned it into ${e.after}` : `took it out of ${e.before}`;
+    case "team_id": return e.after ? `moved it to the ${e.after} team` : `took it out of the ${e.before} team`;
     case "github": return `: the issue was ${e.after === "closed" ? "closed" : "reopened"}${e.before ? ` by ${e.before}` : ""}`;
     case "size": return `changed the size from ${e.before} to ${e.after}`;
   }
@@ -75,7 +77,8 @@ export function TaskDrawer({ task, sessionName, related, onClose, onEdit }: {
     ["Assigned to", task.assignee_name ?? "Nobody yet"],
     ["Due", task.due_date ? `${shortDay(task.due_date)}${isLate(task) ? " · late" : ""}` : "No due date"],
     ...(task.original_due_date && task.original_due_date !== task.due_date ? [["First due date", shortDay(task.original_due_date)] as [string, string]] : []),
-    ["Priority", task.priority[0].toUpperCase() + task.priority.slice(1)],
+    ["Priority", `${priorityMeta(task.priority).code} · ${priorityMeta(task.priority).label}`],
+    ["Team", task.team_name ?? "No team"],
     ["Size", SIZES[task.size]],
     ["Session", sessionName ?? "Not in a session"],
     ...(related ? [["Related to", related] as [string, string]] : []),
@@ -85,7 +88,7 @@ export function TaskDrawer({ task, sessionName, related, onClose, onEdit }: {
 
   return (
     <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <aside role="dialog" aria-label={task.title} className="neon-panel absolute bottom-3 right-3 top-3 flex w-[430px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl shadow-floating">
+      <aside role="dialog" aria-label={task.title} data-nova-id={task.id} className="neon-panel absolute bottom-3 right-3 top-3 flex w-[430px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl shadow-floating">
         <header className="border-b border-border p-5 pb-4">
           <div className="flex items-start gap-3">
             <h2 className="min-w-0 flex-1 break-words text-lg font-semibold leading-tight text-foreground">

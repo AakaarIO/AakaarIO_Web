@@ -218,29 +218,6 @@ async def test_it_is_never_offered_the_vault_or_github_when_not_connected(
     assert all(r == {"error": "There's no such lookup"} for r in model.results())
 
 
-async def test_a_task_is_only_drafted(
-    crm_client: AsyncClient, session: AsyncSession, co_: Company, model: FakeModel
-) -> None:
-    due = (today() + timedelta(days=2)).isoformat()
-    model.script = [
-        [call("draft_task", title="Call Ravi", assignee="Emp", due=due, priority="high")],
-        say("The draft is ready."),
-    ]
-    got = await ask(crm_client, co_, "manager")
-    (draft,) = got[-1]["drafts"]
-    assert (draft["title"], draft["assigned_to"], draft["due_date"]) == ("Call Ravi", co_.ids["emp"], due)  # fmt: skip
-    n = select(func.count()).select_from(Task).where(Task.workspace_id == co_.workspace_id)
-    assert (await session.execute(n)).scalar_one() == 4  # nothing new
-    # what the button sends is accepted as it is
-    body = {k: v for k, v in draft.items() if k != "assignee"}
-    r = await crm_client.post("/api/v1/tasks", headers=co_.h("manager"), json=body)
-    assert r.status_code == 201, r.text
-
-    model.script = [[call("draft_task", title="Do my work", assignee="Manager")], say("I can't.")]
-    got = await ask(crm_client, co_, "emp")
-    assert got[-1]["drafts"] == [] and "can't give work" in model.results()[0]["error"]
-
-
 async def test_conversations_are_private_even_from_the_owner(
     crm_client: AsyncClient, co_: Company, model: FakeModel
 ) -> None:
@@ -490,11 +467,13 @@ async def test_every_ready_made_automation_can_run(crm_client: AsyncClient, co_:
     from apps.crm_api.services import automation_steps
 
     rows = (await crm_client.get("/api/v1/automations/recipes", headers=co_.h("manager"))).json()
-    assert len(rows) == 10
+    assert len(rows) == 12
+    # what each one leaves for the person to fill in: a Slack address, who to email
+    blank = {"deal-slack": ["“Send Slack Notification” isn't filled in"], "weekly-sales": ["“Send Email” isn't filled in"]}
     for r in rows:
         left = [p["message"] for p in automation_steps.problems(r["nodes"], r["edges"])]
         left = [m for m in left if "set up on this server" not in m]
-        assert left == ([] if r["id"] != "deal-slack" else ["“Send Slack Notification” isn't filled in"]), r["id"]
+        assert left == blank.get(r["id"], []), r["id"]
         spots = [(n["x"], n["y"]) for n in r["nodes"]]
         assert len(set(spots)) == len(spots), r["id"]
 
@@ -504,7 +483,7 @@ async def test_every_ready_made_automation_can_run(crm_client: AsyncClient, co_:
     ("question", "job"),
     [
         ("What is late, and who has it?", "quick"), ("Find Ravi's phone number", "quick"),
-        ("What meetings are there this week?", "quick"), ("Create a task to call Ravi", "quick"),
+        ("What meetings are there this week?", "quick"), ("Create a task to call Ravi", "act"),
         ("Brief me for today", "analysis"), ("Who is behind, and on what?", "analysis"),
         ("What should I work on first today?", "analysis"), ("How is each session going?", "analysis"),
         ("What needs my attention today?", "analysis"), ("Why did we lose the Globex deal?", "analysis"),

@@ -302,7 +302,7 @@ def test_schedule_slots() -> None:
     now = datetime(2026, 12, 16, 10, 25, tzinfo=IST)  # a Wednesday
     at = {s: automation.slot_of(s, now) for s in steps.SCHEDULES}
     assert [at[s].strftime("%d %H:%M") for s in steps.SCHEDULES if at[s]] == [
-        "16 10:00", "16 08:00", "16 09:00", "14 09:00", "01 09:00",
+        "16 10:00", "16 08:00", "16 09:00", "16 09:00", "14 09:00", "11 17:00", "01 09:00",
     ]  # fmt: skip
     early = automation.slot_of("Every day at 9:00 AM", datetime(2026, 12, 16, 8, 0, tzinfo=IST))
     assert early is not None and early.day == 15

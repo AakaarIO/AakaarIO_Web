@@ -7,13 +7,17 @@ GET    /api/v1/nova/chats/{id}      one of mine, with its messages
 DELETE /api/v1/nova/chats/{id}      delete one of mine
 POST   /api/v1/nova/ask             ask; the answer streams back as server-sent events
 POST   /api/v1/nova/build           build an automation, or improve the one sent (automations:write)
+POST   /api/v1/nova/messages/{id}/steps/{n}   run step n of the plan in one of my answers
+POST   /api/v1/nova/messages/{id}/cancel      drop the rest of that plan
 
 Conversations are private: not even an Owner can open someone else's.
 """
 
 from __future__ import annotations
 
+import copy
 import json
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from datetime import date
@@ -26,14 +30,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage
-from apps.crm_api.services import github_sync, nova, nova_models, nova_tools
+from apps.crm_api.services import github_sync, nova, nova_actions, nova_models, nova_tools
 from shared.auth_rbac import levels
 from shared.auth_rbac.dependencies import get_current_principal, require_permission
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.service import Principal
 from shared.db.models.workspace import Workspace
-from shared.db.session import get_session
+from shared.db.session import get_session, get_sessionmaker
 from shared.integrations import gemini
+
+log = logging.getLogger("orion.nova")
 
 router = APIRouter(prefix="/api/v1/nova", tags=["nova"])
 Db = Annotated[AsyncSession, Depends(get_session, scope="function")]
@@ -260,6 +266,96 @@ async def build(payload: BuildIn, db: Db, p: Builder) -> StreamingResponse:
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
     return _stream(events())
+
+
+# ── plans: the changes Nova prepared, run one step at a time ────────────
+async def _planned(db: AsyncSession, p: Principal, message_id: uuid.UUID) -> NovaMessage:
+    """One of my answers that has a plan, locked so a step can't run twice."""
+    found = await db.execute(
+        select(NovaMessage)
+        .join(NovaChat, NovaChat.id == NovaMessage.chat_id)
+        .where(
+            NovaMessage.id == message_id,
+            NovaChat.workspace_id == p.workspace_id,
+            NovaChat.user_id == p.user_id,
+        )
+        .with_for_update(of=NovaMessage)
+        .execution_options(populate_existing=True)
+    )
+    m = found.scalar_one_or_none()
+    if m is None or not (m.meta or {}).get("plan"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Plan not found")
+    return m
+
+
+def _keep(m: NovaMessage, plan: dict[str, Any]) -> None:
+    # A copy: the plan is changed again later, and an object shared with the saved
+    # value would look unchanged, so it would never be written.
+    m.meta = {**(m.meta or {}), "plan": copy.deepcopy(plan)}
+
+
+ENDED = {
+    "cancelled": "This plan was cancelled",
+    "stopped": "This plan was stopped partway",
+    "replaced": "A newer plan in this chat replaced this one",
+    "done": "Every step has run",
+    "failed": "This plan stopped at a step that couldn't be done",
+}
+
+
+@router.post("/messages/{message_id}/steps/{index}")
+async def run_step(message_id: uuid.UUID, index: int, db: Db, p: Me) -> dict[str, Any]:
+    """Run one step, as the person pressing Run, through the route its page uses."""
+    m = await _planned(db, p, message_id)
+    plan = copy.deepcopy(m.meta["plan"])
+    steps = plan["steps"]
+    if not 0 <= index < len(steps):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such step")
+    if steps[index]["state"] == nova_actions.DONE:  # asked again after a dropped connection
+        return {"index": index, "step": steps[index], "state": plan["state"]}
+    if plan["state"] in ENDED:
+        raise HTTPException(status.HTTP_409_CONFLICT, ENDED[plan["state"]])
+    nxt = next((i for i, s in enumerate(steps) if s["state"] == nova_actions.WAITING), None)
+    if index != nxt or any(s["state"] == nova_actions.RUNNING for s in steps):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The steps run in order, one at a time")
+    steps[index]["state"], plan["state"] = nova_actions.RUNNING, "running"
+    _keep(m, plan)
+    await db.commit()  # claimed: a second press now waits, then sees it running
+
+    step = steps[index]
+    try:
+        async with get_sessionmaker()() as work:
+            out = await nova_actions.run(work, p, step, plan.get("made", {}))
+        step.update(state=nova_actions.DONE, href=out.get("href"), ref=out.get("ref"), note=out.get("note"))
+        plan["made"] = {**plan.get("made", {}), **out.get("made", {})}
+    except nova_actions.StepError as exc:
+        step.update(state=nova_actions.FAILED, note=str(exc))
+    except Exception:
+        log.exception("nova: plan step %s failed", step["action"])
+        step.update(state=nova_actions.FAILED, note="That step failed. Nothing more was changed")
+    if step["state"] == nova_actions.FAILED:
+        for s in steps[index + 1 :]:
+            s["state"] = nova_actions.SKIPPED
+        plan["state"] = "failed"
+    elif all(s["state"] == nova_actions.DONE for s in steps):
+        plan["state"] = "done"
+    m = await _planned(db, p, message_id)
+    _keep(m, plan)
+    await db.commit()
+    return {"index": index, "step": step, "state": plan["state"]}
+
+
+@router.post("/messages/{message_id}/cancel")
+async def cancel_plan(message_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
+    m = await _planned(db, p, message_id)
+    plan = copy.deepcopy(m.meta["plan"])
+    if plan["state"] in ("proposed", "running"):
+        for s in plan["steps"]:
+            if s["state"] == nova_actions.WAITING:
+                s["state"] = nova_actions.SKIPPED
+        plan["state"] = "cancelled" if not any(s["state"] == nova_actions.DONE for s in plan["steps"]) else "stopped"
+        _keep(m, plan)
+    return plan
 
 
 __all__ = ["router"]

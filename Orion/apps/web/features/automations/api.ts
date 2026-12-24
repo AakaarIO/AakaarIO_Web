@@ -45,10 +45,14 @@ export const fetchRuns = (id: string) => crmApi<AutomationRun[]>(`/api/v1/automa
 
 export interface Catalog {
   schedules: string[];
+  /** Who a "Post to Dashboard" card can be for. */
+  audiences?: string[];
   people: string[];
   stages: string[];
   email_ready: boolean;
   nova_ready: boolean;
+  /** GitHub: connected, and the repositories open for issues. */
+  github?: { connected: boolean; repos: string[] };
   /** Why this company can't run automations, if it can't (plan, monthly limit). */
   refusal: string | null;
 }
@@ -66,3 +70,18 @@ export interface Recipe {
   ready?: boolean;
 }
 export const fetchRecipes = () => crmApi<Recipe[]>("/api/v1/automations/recipes");
+
+/** What a "Post to Dashboard" step put on the dashboard. */
+export interface DashboardCard {
+  id: string;
+  automationId: string;
+  automationName: string;
+  title: string;
+  body: string;
+  audience: string;
+  postedAt: string;
+}
+/** The newest card of each automation this person may see. */
+export const fetchCards = () => crmApi<DashboardCard[]>("/api/v1/automations/cards");
+export const fetchCardHistory = (automationId: string) => crmApi<DashboardCard[]>(`/api/v1/automations/cards/${encodeURIComponent(automationId)}`);
+export const clearCards = (automationId: string) => crmApi<void>(`/api/v1/automations/cards/${encodeURIComponent(automationId)}`, { method: "DELETE" });

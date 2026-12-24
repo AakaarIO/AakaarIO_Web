@@ -11,6 +11,7 @@ import {
   WidgetFocusTimer,
   WidgetQuickActions,
 } from "@/features/dashboard";
+import { AutomationReports } from "@/features/dashboard/components/automation-reports";
 import { LiveOverview } from "@/features/dashboard/components/live-overview";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -101,6 +102,9 @@ export default function DashboardPage() {
 
       {/* Live CRM numbers (were static sample data). */}
       <LiveOverview />
+
+      {/* What automations posted with "Post to Dashboard", for this person's level. */}
+      <AutomationReports />
 
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <AiAskPanel />

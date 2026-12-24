@@ -1,6 +1,48 @@
 # Setting up Nova, ORION's AI assistant
 
-Done once per server.
+Done once per server. Nova runs on OpenAI's GPT-6 Luna or on Google Gemini.
+
+## OpenAI (GPT-6 Luna)
+
+1. Create a project key at <https://platform.openai.com/api-keys> and give the
+   project credit. API traffic isn't used to train OpenAI's models, and Nova
+   sends every request with `store: false`, so OpenAI doesn't keep the
+   conversation.
+2. Add it to the server's `.env` and restart ORION:
+
+```
+ORION_OPENAI_API_KEY=sk-proj-...
+```
+
+With both keys set, OpenAI is used. `ORION_NOVA_PROVIDER=google` switches back
+without removing a key. On this machine, the key goes in
+`Orion/.orion-cache/nova.env`.
+
+How it runs (`shared/integrations/openai_responses.py`):
+
+- **The Responses API, not Chat Completions.** On GPT-6, Chat Completions turns
+  reasoning off whenever tools are offered, and Nova always offers its lookups.
+- **The model's reasoning goes back encrypted** with the next turn
+  (`include: reasoning.encrypted_content`), so it reasons across lookups
+  without OpenAI storing anything.
+- **Lookups are declared `strict: false`.** Strict tools make every filter
+  required, and the model then fills in filters nobody asked for ("priority:
+  low"), which hides most of the answer.
+- **One model, different effort** (`OPENAI_STEPS` in
+  `apps/crm_api/services/nova_models.py`): choosing lookups and quick answers
+  think `low`; briefings, analysis, code and fixing an automation think
+  `medium`. GPT-5.6 Luna takes over when GPT-6 Luna is busy or missing.
+- **Prompt caching:** every request names a cache key per company and kind of
+  work, so the instructions and lookup list are read from OpenAI's cache.
+
+Measured 24 Dec 2026 on the demo company: "What is late?" 3.4 s (one
+lookup); a full morning briefing 9.8 s (eight lookups); building a four-step
+automation from one sentence 7 to 8 s.
+
+Set the real prices for the cost estimate on the Company page:
+`ORION_AI_PRICES='{"gpt-6-luna": [IN, OUT]}'` (US$ per million tokens).
+
+## Google Gemini
 
 1. Create a key at <https://aistudio.google.com/apikey>.
 2. **Turn on billing for that key's project.** On Google's free tier, what is
