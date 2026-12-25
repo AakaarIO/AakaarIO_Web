@@ -18,6 +18,10 @@
   --mint: #bfe8d2;
   --butter: #ffe08a;
   --pink: #ffc4cf;
+  /* the sky only (.sky, and the same values in sky.js) */
+  --air-peach: #ffd2b0;
+  --air-orange: #ffb27a;
+  --air-lilac: #e6ddfb;
 
   --font-head: 'Sora', sans-serif;
   --font-body: 'Inter', sans-serif;
@@ -61,7 +65,7 @@
 }
 
 .page :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -195,6 +199,31 @@
   transition: transform var(--slow) var(--ease);
 }
 
+/* In place of the arrow while the next page opens. */
+.dots {
+  display: inline-flex;
+  justify-content: space-between;
+  width: 16px;
+}
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot 900ms ease-in-out infinite alternate;
+}
+.dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes dot {
+  from {
+    opacity: 0.3;
+  }
+}
+
 .arrow {
   transition: transform var(--fast) var(--ease);
 }
@@ -206,6 +235,55 @@
   .button:hover > .arrow,
   .link:hover > .arrow {
     transform: translateX(3px);
+  }
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(calc(100svh - var(--nav-height)), 60rem);
+}
+
+/* The headline's words rise in once, 40 ms apart. */
+.word {
+  display: inline-block;
+  animation: rise var(--slow) var(--ease) calc(var(--i) * 40ms) backwards;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+}
+
+/* The sky (Atmosphere.jsx): reaches up behind the nav and fades into the paper
+   at the bottom. The canvas with the moving version covers these gradients. */
+.sky {
+  position: absolute;
+  inset: calc(-1 * var(--nav-height)) 0 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--paper), transparent 42%),
+    radial-gradient(30% 38% at 100% 45%, color-mix(in srgb, var(--air-orange) 55%, transparent), transparent),
+    radial-gradient(50% 55% at 90% 50%, var(--air-peach), transparent),
+    radial-gradient(45% 60% at 95% 5%, var(--air-lilac), transparent),
+    radial-gradient(60% 75% at 55% -5%, var(--sky), transparent);
+}
+.sky canvas {
+  width: 100%;
+  height: 100%;
+  animation: fade var(--slow) var(--ease);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -238,6 +316,16 @@
   background: transparent;
   color: var(--ink);
   font-size: 1.0625rem;
+  text-overflow: ellipsis;
+  scroll-margin-top: calc(var(--nav-height) + 16px);
+}
+/* The ring goes round the whole pill; on phones, round the input itself. */
+.page .input:focus-visible {
+  outline: none;
+}
+.prompt:has(.input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 .input::placeholder {
   color: var(--ink-2);
@@ -252,6 +340,12 @@
     border: 0;
     background: none;
     box-shadow: none;
+  }
+  .prompt:has(.input:focus-visible) {
+    outline: none;
+  }
+  .page .input:focus-visible {
+    outline: 2px solid var(--ink);
   }
   .input {
     flex: none;

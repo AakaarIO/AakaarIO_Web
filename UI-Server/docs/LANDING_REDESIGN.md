@@ -55,7 +55,7 @@ page root. Do not edit `public/brand/theme.css` (shared with the CRM) or the app
 | `--ink` | `#16161A` | Headings, body text, primary button fill |
 | `--ink-2` | `#55555E` | Secondary text |
 | `--line` | `rgba(22, 22, 26, 0.10)` | Hairlines, input borders |
-| `--accent` | `var(--c-main, #ff6b00)` | One emphasis per screen, focus ring, the dot |
+| `--accent` | `var(--c-main, #ff6b00)` | One emphasis per screen, the dot. Not the focus ring: that is `--ink` (orange on paper is 2.74:1, under the 3:1 minimum) |
 | `--sky` `--mint` `--butter` `--pink` | `#CFE4FA` `#BFE8D2` `#FFE08A` `#FFC4CF` | Playground props, footer hills (mint), Memphis marks |
 | atmosphere stops | `#FFD2B0` `#FFB27A` `#CFE4FA` `#E6DDFB` over `--paper` | The gradient only |
 
@@ -305,7 +305,30 @@ nothing else imports (check each import first: `useGlyphField` is shared with pr
 - No gradient outside the two atmosphere areas, no text under 0.875 rem, no `href="#"`.
 - No change to any other page.
 
-## 10. Open items for the user
+## 10. Review log
+
+**Phase 0, reviewed 2026-12-26 (`a5425c1`): accepted.**
+
+- Copy: the wording in `components/home/` is now the source of truth; the drafts in sections 4
+  and 5 above are superseded where they differ (launch, grow, plan and pricing lines).
+- Focus ring is ink, not orange (token table updated).
+- FAQ answers are rewritten in Phase 4. Each is checked against `docs/brain/features.md` and
+  the price book; a claim with no support (for example "encrypted at rest") is left out.
+- Real-product section: no mock-ups. If real screenshots are not available by Phase 4 it ships
+  as text only.
+- Phase 5 additions: change the `'^/?$'` entry in `skeletonLayouts.js` to `'none'` and remove
+  the unused `landing` skeleton layout.
+- Not part of this branch, each its own PR:
+  - `app/loading.js` wraps every page in a Suspense boundary, so page text is hidden until an
+    inline script reveals it (that script waits for fonts and in-view images, up to 500 ms).
+    `NavSkeleton.jsx` records that a root `loading.js` was deliberately avoided. Removing it is
+    a site-wide change that needs the user's go-ahead; the "headline without waiting" check in
+    section 9 depends on it.
+  - `KitHost`: closing the command palette loses keyboard focus, and the palette can only be
+    opened by a key event (the nav hint fakes one). Fix: return focus on close and export an
+    `openPalette()` action.
+
+## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
    URLs need confirming. Until they exist the footer shows Product links only.
