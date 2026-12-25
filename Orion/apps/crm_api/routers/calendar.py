@@ -4,6 +4,7 @@
     POST   /api/v1/calendar/events                 create (+ Google event & Meet link)    tasks:write
                                                    with `repeats`: one event per date
     PATCH  /api/v1/calendar/events/{id}            update one date (Google follows)       tasks:write
+    GET    /api/v1/calendar/events/{id}            one event, for links to it             tasks:read
     DELETE /api/v1/calendar/events/{id}            delete (Google cancels, emails guests) tasks:write
                                                    ?following=true: and the series' later dates
     GET    /api/v1/calendar/team                   workspace members, for invites         tasks:read
@@ -137,6 +138,18 @@ async def list_events(db: Db, p: Read, start: Annotated[datetime, Query()], end:
         or_(CalendarEvent.room_id.is_(None), CalendarEvent.room_id.in_(visible_rooms(p))),
     ).order_by(CalendarEvent.start_at).limit(1000))).scalars().all()
     return [_out(e, p) for e in rows]
+
+
+@router.get("/events/{event_id}", response_model=EventOut)
+async def one_event(event_id: uuid.UUID, db: Db, p: Read) -> EventOut:
+    """One event, for a link that points at it (an invitation email, an alert)."""
+    e = (await db.execute(select(CalendarEvent).where(
+        CalendarEvent.id == event_id, CalendarEvent.workspace_id == p.workspace_id,
+        or_(CalendarEvent.room_id.is_(None), CalendarEvent.room_id.in_(visible_rooms(p))),
+    ))).scalar_one_or_none()
+    if e is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
+    return _out(e, p)
 
 
 @router.post("/events", response_model=EventOut, status_code=status.HTTP_201_CREATED)

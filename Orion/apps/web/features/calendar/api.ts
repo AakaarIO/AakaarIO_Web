@@ -53,6 +53,7 @@ export const listEvents = (start: Date, end: Date) =>
   crmApi<ApiCalendarEvent[]>(
     `${BASE}/events?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`,
   );
+export const getEvent = (id: string) => crmApi<ApiCalendarEvent>(`${BASE}/events/${id}`);
 export const createEvent = (body: CalendarEventInput) =>
   crmApi<ApiCalendarEvent>(`${BASE}/events`, { method: "POST", body });
 export const updateEvent = (id: string, body: CalendarEventInput) =>

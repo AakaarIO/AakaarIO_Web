@@ -348,7 +348,7 @@ async def meeting_changed(
     event_id: uuid.UUID,
     before: MeetingSnapshot | None,
     after: MeetingSnapshot | None,
-    link: str = "/calendar",
+    link: str | None = None,
     repeats: Sequence[datetime] = (),
 ) -> None:
     """Call with before=None for a new meeting, after=None for a cancelled one.
@@ -379,7 +379,8 @@ async def meeting_changed(
 
     common: dict[str, Any] = {
         "workspace_id": ws,
-        "link": link,
+        # The calendar opens on this meeting, with its Join button ready.
+        "link": link or f"/calendar?event={event_id}",
         "entity_id": event_id,
         "actor": actor,
         "category": "meeting",
@@ -533,7 +534,7 @@ async def meeting_reminders(db: AsyncSession) -> int:
             body="Your meeting is about to start."
             + (" Join with the link below." if e.meet_url else ""),
             facts=lambda tz, s=s, organiser=organiser: _meeting_facts(s, organiser, tz),
-            link="/calendar",
+            link=f"/calendar?event={e.id}",
             entity_id=e.id,
             dedupe_key=f"meeting:{e.id}:remind:{e.start_at.isoformat()}",
         )

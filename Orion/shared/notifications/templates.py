@@ -539,6 +539,70 @@ Next time, sign in with your email and password, then the 6-digit code we email 
     return Email(subject, text, html)
 
 
+def farewell(
+    *, name: str, workspace: str, closed_at: datetime, timezone: str | None = None
+) -> Email:
+    """Sent once, when an admin removes someone from the company for good."""
+    first = name.split()[0] if name.strip() else "there"
+    where = f"<strong style='color:{HEAD}'>{escape(workspace)}</strong>"
+    subject = f"Thank you, and all the best from {workspace}"
+    html = _layout(
+        preheader=f"Your time with {workspace} on ORION has ended. Thank you for all of it.",
+        eyebrow="Thank you",
+        title=f"Goodbye for now, {first}.",
+        body=(
+            _p(
+                f"Your time with {where} on ORION has come to an end, and we didn't want "
+                "you to leave without a proper goodbye."
+            )
+            + _p(
+                "Thank you for the work you put in, the problems you solved and the people "
+                "you helped along the way. What you built here stays part of the team's "
+                "story, and it mattered."
+            )
+            + _facts([("Workspace", workspace), ("Account closed", _when(closed_at, timezone))])
+            + _p(
+                "Your ORION account for this workspace is now closed and you have been "
+                "signed out everywhere. There is nothing you need to do."
+            )
+            + _p(
+                "We're sad to see you go. Wherever you're headed next, we hope it brings "
+                "work you're proud of, people who bring out your best, and every success "
+                "you're aiming for. Go do great things."
+            )
+            + _p(
+                f"If you think this happened by mistake, please get in touch with an admin "
+                f"at {escape(workspace)}.",
+                small=True,
+            )
+        ),
+        footer="You received this because your account in a workspace on ORION was closed.",
+    )
+    text = f"""Goodbye for now, {first}.
+
+Your time with {workspace} on ORION has come to an end, and we didn't want you to
+leave without a proper goodbye.
+
+Thank you for the work you put in, the problems you solved and the people you
+helped along the way. What you built here stays part of the team's story, and
+it mattered.
+
+Workspace: {workspace}
+Account closed: {_when(closed_at, timezone)}
+
+Your ORION account for this workspace is now closed and you have been signed out
+everywhere. There is nothing you need to do.
+
+We're sad to see you go. Wherever you're headed next, we hope it brings work
+you're proud of, people who bring out your best, and every success you're aiming
+for. Go do great things.
+
+If you think this happened by mistake, please get in touch with an admin at
+{workspace}.
+"""
+    return Email(subject, text, html)
+
+
 # A different opening every sign-in: (eyebrow, headline, line). {first} is filled in.
 GREETINGS: tuple[tuple[str, str, str], ...] = (
     (
@@ -717,6 +781,7 @@ __all__ = [
     "activity",
     "code",
     "email_changed",
+    "farewell",
     "invitation",
     "joined",
     "signin_alert",

@@ -175,6 +175,11 @@ export function useAccessMutations() {
         crmApi<PersonAccess>(`/api/v1/access/people/${id}/${active ? "reactivate" : "deactivate"}`, { method: "POST" }),
       onSuccess,
     }),
+    remove: useMutation({
+      mutationFn: (id: string) =>
+        crmApi<{ removed: boolean; name: string; unassigned_tasks: number }>(`/api/v1/access/people/${id}`, { method: "DELETE" }),
+      onSuccess: () => client.invalidateQueries({ queryKey: ["orion"] }),
+    }),
     invite: useMutation({
       mutationFn: (body: { email: string; level: number; manager_id: string | null }) =>
         crmApi<InviteWithLink>("/api/v1/access/invites", { method: "POST", body: { ...body, link_base: linkBase() } }),

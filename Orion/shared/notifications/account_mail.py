@@ -173,6 +173,15 @@ async def send_joined(*, to: str, name: str, workspace: str, role: str, base: st
     await _deliver(to, templates.joined(name=name, workspace=workspace, role=role, url=base))
 
 
+async def send_farewell(
+    *, to: str, name: str, workspace: str, closed_at: datetime, timezone: str | None = None
+) -> bool:
+    return await _deliver(
+        to,
+        templates.farewell(name=name, workspace=workspace, closed_at=closed_at, timezone=timezone),
+    )
+
+
 async def send_invitation(
     *,
     to: str,
@@ -201,6 +210,7 @@ __all__ = [
     "app_base",
     "device_of",
     "send_email_changed",
+    "send_farewell",
     "send_invitation",
     "send_joined",
     "send_signin_alert",

@@ -5,6 +5,7 @@
     PATCH  /api/v1/access/people/{id}             change level / reports-to          Admin+, above them
     POST   /api/v1/access/people/{id}/deactivate  sign out and block                 Admin+, above them
     POST   /api/v1/access/people/{id}/reactivate                                     Admin+, above them
+    DELETE /api/v1/access/people/{id}             remove for good                    Admin+, above them
     GET    /api/v1/access/invites                 open invitations                   Manager+ (own only)
     POST   /api/v1/access/invites                 invite; the link is returned once  Manager+
     POST   /api/v1/access/invites/{id}/renew      new link, 7 more days              as above
@@ -506,6 +507,73 @@ async def deactivate(user_id: uuid.UUID, db: Db, p: AdminUp) -> dict[str, Any]:
 @router.post("/people/{user_id}/reactivate")
 async def reactivate(user_id: uuid.UUID, db: Db, p: AdminUp) -> dict[str, Any]:
     return await _set_active(db, p, user_id, True)
+
+
+@router.delete("/people/{user_id}")
+async def remove_person(
+    user_id: uuid.UUID, db: Db, p: AdminUp, background: BackgroundTasks
+) -> dict[str, Any]:
+    """Take someone out of the company for good.
+
+    Their account goes, and with it their team memberships, access, sessions
+    and private things (Nova chats, habits, attendance). What they made for
+    the company stays without their name on it, and their open tasks become
+    unassigned. Deactivating is the reversible choice; this one is not.
+
+    They get one last email: thanks, what closed, and good wishes.
+    """
+    w = await _lock(db, p)
+    if user_id == p.user_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You can't remove yourself")
+    user = await _target(db, p, user_id)
+    await _keep_an_owner(db, w, user)
+
+    # Whoever reported to them moves up the line instead of dropping out of it.
+    reports = (await db.execute(select(User).where(User.manager_id == user.id))).scalars().all()
+    for r in reports:
+        r.manager_id = (
+            await _first_above(db, await db.get(User, user.manager_id), r.level)
+            if user.manager_id
+            else None
+        )
+    unassigned = (
+        await db.execute(
+            select(func.count())
+            .select_from(Task)
+            .where(
+                Task.workspace_id == p.workspace_id,
+                Task.assigned_to == user.id,
+                Task.status == TaskStatus.OPEN,
+            )
+        )
+    ).scalar_one()
+    zone = user.timezone or w.timezone
+    gone = {
+        "name": user.full_name or user.email,
+        "email": user.email,
+        "level": levels.LEVEL_NAMES[user.level],
+    }
+    await db.flush()
+    await db.delete(user)
+    await db.flush()
+    await AuditService(db, p.workspace_id).record(
+        action="access.removed",
+        entity_type="user",
+        entity_id=user_id,
+        actor_id=p.user_id,
+        before=gone,
+    )
+    # The goodbye goes out only once the removal is really saved.
+    await db.commit()
+    background.add_task(
+        account_mail.send_farewell,
+        to=gone["email"],
+        name=gone["name"],
+        workspace=w.name,
+        closed_at=datetime.now(UTC),
+        timezone=zone,
+    )
+    return {"removed": True, "name": gone["name"], "unassigned_tasks": unassigned}
 
 
 # ── invitations ───────────────────────────────────────────────────────────

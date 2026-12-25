@@ -7,6 +7,7 @@ import { scheduleInRoom, useRooms } from "@/features/team/api";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
+import { JoinPrompt } from "./join-prompt";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -1291,7 +1292,9 @@ export function CalendarWorkspace() {
   const [google, setGoogle] = useState<GoogleStatus | null>(null);
   const [view, setView] = useState<CalendarView>("week");
   const [weekOffset, setWeekOffset] = useState(0);
-  const linkedDay = useSearchParams().get("day"); // ?day=YYYY-MM-DD opens that week
+  const linked = useSearchParams();
+  const linkedDay = linked.get("day"); // ?day=YYYY-MM-DD opens that week
+  const linkedEvent = linked.get("event"); // ?event=<id>: the Join card, as emails link
   const [lastLinkedDay, setLastLinkedDay] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState(() => (new Date().getDay() + 6) % 7);
   const router = useRouter();
@@ -1563,6 +1566,15 @@ export function CalendarWorkspace() {
     setWeekOffset(0);
     setSelectedDay((wallOf(new Date(), timeZone).getUTCDay() + 6) % 7);
   }
+  /** A linked meeting was found: turn the calendar to its day. */
+  const showLinked = useCallback(
+    (startIso: string) => {
+      const wall = wallOf(new Date(startIso), timeZone);
+      setWeekOffset(Math.round(daysBetween(mondayOf(wallOf(new Date(), timeZone)), mondayOf(wall)) / 7));
+      setSelectedDay((wall.getUTCDay() + 6) % 7);
+    },
+    [timeZone],
+  );
   function openEvent(event: OrionCalendarEvent, at?: Anchor) {
     setDialogAnchor(at ?? null);
     setDialogEvent(event);
@@ -2162,6 +2174,19 @@ export function CalendarWorkspace() {
         />
       </div>
       {taskOpen ? <TaskDialog onClose={() => setTaskOpen(false)} /> : null}
+      {linkedEvent && /^[0-9a-f-]{36}$/i.test(linkedEvent) ? (
+        <JoinPrompt
+          eventId={linkedEvent}
+          timeZone={timeZone}
+          now={now}
+          onFound={showLinked}
+          onDetails={(id) => {
+            const found = events.find((event) => event.id === id);
+            if (found) openEvent(found);
+          }}
+          onClose={() => router.replace("/calendar")}
+        />
+      ) : null}
       {dialogEvent !== undefined ? (
         <EventDialog
           event={dialogEvent ?? undefined}

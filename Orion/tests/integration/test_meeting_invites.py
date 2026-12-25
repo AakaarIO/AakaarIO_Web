@@ -183,3 +183,31 @@ async def test_each_person_sees_their_own_part_in_an_event(
             assert mine[0]["your_role"] == role, who
     finally:
         await crm_client.delete(f"{V}/calendar/events/{eid}", headers=co.h("owner"))
+
+
+async def test_an_invitation_links_straight_to_its_meeting(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """The email's link opens the calendar on that meeting, where its Join card
+    reads the one event back."""
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=4)
+    emp = await _email(session, co, "emp")
+    r = await crm_client.post(
+        f"{V}/calendar/events", headers=co.h("owner"), json=_meeting(start, [emp])
+    )
+    assert r.status_code == 201, r.text
+    eid = r.json()["id"]
+    try:
+        notes = [n for n in await _notes(session, co, "emp") if str(n.entity_id) == eid]
+        assert notes and {n.link for n in notes} == {f"/calendar?event={eid}"}
+
+        for who, role in (("owner", "organiser"), ("emp", "invited"), ("lead", None)):
+            one = await crm_client.get(f"{V}/calendar/events/{eid}", headers=co.h(who))
+            assert one.status_code == 200, one.text
+            assert one.json()["id"] == eid and one.json()["your_role"] == role, who
+        gone = await crm_client.get(f"{V}/calendar/events/{uuid.uuid4()}", headers=co.h("owner"))
+        assert gone.status_code == 404
+    finally:
+        await crm_client.delete(f"{V}/calendar/events/{eid}", headers=co.h("owner"))
