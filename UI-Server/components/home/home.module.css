@@ -1,0 +1,457 @@
+/* The light home page: tokens and styles (docs/LANDING_REDESIGN.md, section 3).
+   Everything is scoped to .page. Sizes are rem and clamp(); this page does not
+   use --landing-zoom. Spacing comes from one scale:
+   4, 8, 12, 16, 24, 32, 48, 64, 96, 128 px.
+   The phone breakpoint is 48em (768px) and not px, so a visitor with a large
+   default font size gets the phone layout before anything overflows. */
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+
+.page {
+  --paper: #fbfaf7;
+  --surface: #ffffff;
+  --ink: #16161a;
+  --ink-2: #55555e;
+  --line: rgba(22, 22, 26, 0.1);
+  --accent: var(--c-main, #ff6b00);
+  --sky: #cfe4fa;
+  --mint: #bfe8d2;
+  --butter: #ffe08a;
+  --pink: #ffc4cf;
+
+  --font-head: 'Sora', sans-serif;
+  --font-body: 'Inter', sans-serif;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 120ms;
+  --slow: 240ms;
+
+  --gutter: clamp(20px, 5vw, 48px);
+  --nav-height: 64px;
+
+  position: relative;
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* The site's <body> is near-black. While this page is up it is paper, so
+   overscroll and page switches don't flash dark. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: #fbfaf7;
+}
+
+.page ::selection {
+  background: var(--butter);
+  color: var(--ink);
+}
+
+/* globals.css gives every link the Syne font and turns it orange on hover with
+   !important. Here a link keeps its colour; set --link to change it. */
+.page a {
+  color: var(--link, var(--ink));
+  font-family: inherit;
+}
+.page a:hover {
+  color: var(--link, var(--ink)) !important;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+
+.container {
+  width: 100%;
+  max-width: calc(1200px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  padding-block: clamp(72px, 12vh, 128px);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* On-page link targets stop below the nav. */
+.anchor {
+  scroll-margin-top: var(--nav-height);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 32px;
+  width: 100%;
+}
+
+/* ── Type ───────────────────────────────────────────────────────────────── */
+
+.display,
+.h2,
+.h3 {
+  font-family: var(--font-head);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.display {
+  font-size: clamp(2.75rem, 6vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.h2 {
+  max-width: 24ch;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+.lead,
+.body {
+  max-width: 62ch;
+  color: var(--ink-2);
+}
+
+/* ── Buttons, chips, links ──────────────────────────────────────────────── */
+
+/* Press uses `scale`, not `transform`: globals.css already sets `scale` on
+   pressed buttons, and the two would multiply. */
+.button,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  transition: scale var(--fast) var(--ease);
+}
+.button:active,
+.chip:active,
+.navToggle:active,
+.navKeys:active {
+  scale: 0.97;
+}
+
+.button {
+  --link: #ffffff;
+  flex: none;
+  height: 48px;
+  padding-inline: 24px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+
+/* Text of a link: the line under it is drawn in on hover. */
+.underline {
+  position: relative;
+}
+.underline::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--slow) var(--ease);
+}
+
+.arrow {
+  transition: transform var(--fast) var(--ease);
+}
+
+@media (hover: hover) {
+  a:hover > .underline::after {
+    transform: scaleX(1);
+  }
+  .button:hover > .arrow,
+  .link:hover > .arrow {
+    transform: translateX(3px);
+  }
+}
+
+/* ── Prompt input ───────────────────────────────────────────────────────── */
+
+.promptBox {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
+}
+
+/* One pill holding the input and the button. */
+.prompt {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(22, 22, 26, 0.06);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding-inline: 24px 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.0625rem;
+}
+.input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+/* On phones the input is its own pill and the button sits under it. */
+@media (max-width: 47.99em) {
+  .prompt {
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .input {
+    flex: none;
+    padding-inline: 24px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 12px 32px rgba(22, 22, 26, 0.06);
+  }
+}
+
+/* ── Nav ────────────────────────────────────────────────────────────────── */
+
+.navMarker {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 8px;
+}
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+/* The white fill and the hairline fade in once the page is scrolled. */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+}
+.nav[data-solid]::before {
+  opacity: 1;
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: var(--nav-height);
+}
+.navLogo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+}
+.navLogo img,
+.footerLogo {
+  width: auto;
+  height: 28px;
+}
+
+.navLinks,
+.navActions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.navActions {
+  gap: 16px;
+  margin-left: auto;
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  font-size: 1rem;
+}
+
+.navKeys {
+  height: 44px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transition: scale var(--fast) var(--ease);
+}
+
+.navToggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  border-radius: 12px;
+  transition: scale var(--fast) var(--ease);
+}
+
+.navMenu {
+  display: none;
+}
+
+@media (max-width: 47.99em) {
+  .navLinks,
+  .navSignIn,
+  .navKeys {
+    display: none;
+  }
+  .navActions {
+    gap: 8px;
+  }
+  .navRow .button {
+    height: 44px;
+    padding-inline: 16px;
+  }
+  .navToggle {
+    display: inline-flex;
+  }
+  /* Hangs under the bar, over the page, so opening it moves nothing. */
+  .navMenu:not([hidden]) {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: grid;
+    padding: 8px var(--gutter) 24px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .navMenuLink {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    font-size: 1.0625rem;
+  }
+}
+
+/* Very narrow for the text size: the hero's own button is right below. */
+@media (max-width: 21.99em) {
+  .navRow .button {
+    display: none;
+  }
+}
+
+/* ── FAQ rows ───────────────────────────────────────────────────────────── */
+
+.rows {
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+.row {
+  padding-block: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+
+.footer {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 48px 32px;
+}
+.footerLogo {
+  margin-bottom: 16px;
+}
+.footerTitle {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.footerLink {
+  --link: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.copyright {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 47.99em) {
+  .footer {
+    grid-template-columns: 1fr 1fr;
+  }
+  .footer > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    scale: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.page[data-motion='off'] *,
+.page[data-motion='off'] *::before,
+.page[data-motion='off'] *::after {
+  scale: none !important;
+  transition: none !important;
+  animation: none !important;
+}
