@@ -16,6 +16,7 @@ export const ROUTE_LAYOUTS = [
   ['^/workspace/(crm|orion-plan|verify)', 'none'], // ORION draws its own splash
   ['^/backend-generate', 'split'],
   ['^/admin', 'admin'],
+  ['^/home-next', 'none'], // the light home page: its text shows straight away, no dark loader over it
   ['^/?$', 'landing'],
 ];
 
