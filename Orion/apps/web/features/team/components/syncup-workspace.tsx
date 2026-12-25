@@ -25,6 +25,7 @@ import {
   type RoomAccess,
   type Team,
 } from "../api";
+import { CalendarMeetings } from "./calendar-meetings";
 import { MeetingLobby } from "./meeting-lobby";
 import { PeoplePicker } from "./people-picker";
 import { defaultVideo, VIDEO_LABEL, VideoAppsBar, VideoPicker, type VideoChoice } from "./video";
@@ -633,6 +634,8 @@ export function SyncUpWorkspace() {
         </div>
         </>
       )}
+
+      {teamFilter ? null : <CalendarMeetings />}
 
       {editing !== undefined ? (
         <RoomDialog room={editing} teams={teams} people={people} defaultTeamId={editing ? null : teamFilter}

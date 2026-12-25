@@ -259,7 +259,7 @@ function OpenInvites({ invites, onLink }: { invites: Invite[]; onLink: (invite: 
 export function PeopleSection({ level, grantable }: { level: number; grantable: LevelOption[] }) {
   const peopleQuery = usePeopleAccess();
   const invites = useInvites();
-  const { setActive } = useAccessMutations();
+  const { setActive, remove } = useAccessMutations();
   const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<PersonAccess | null>(null);
@@ -286,6 +286,27 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
         onError: (error) => toast.error(friendlyError(error)),
       },
     );
+  }
+
+  async function removeForGood(person: PersonAccess) {
+    const tasks = person.open_tasks
+      ? ` Their ${person.open_tasks} open ${person.open_tasks === 1 ? "task becomes" : "tasks become"} unassigned.`
+      : "";
+    const ok = await confirm({
+      title: `Remove ${person.name} from the company?`,
+      description: `This can't be undone. Their account, team memberships and access are deleted, and they are signed out everywhere.${tasks} Work they did for the company stays, and they get a goodbye email. To block them for a while instead, use Deactivate.`,
+      confirmLabel: "Remove for good",
+    });
+    if (!ok) return;
+    remove.mutate(person.id, {
+      onSuccess: (done) =>
+        toast.success(
+          done.unassigned_tasks
+            ? `${done.name} is removed. ${done.unassigned_tasks} open ${done.unassigned_tasks === 1 ? "task needs" : "tasks need"} a new owner.`
+            : `${done.name} is removed from the company`,
+        ),
+      onError: (error) => toast.error(friendlyError(error)),
+    });
   }
 
   return (
@@ -327,7 +348,7 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
                 {person.open_tasks} open{person.overdue_tasks ? <span className="text-destructive"> · {person.overdue_tasks} late</span> : null}
               </p>
               <div className="flex w-24 justify-start"><LevelBadge level={person.level} /></div>
-              <div className="flex w-24 justify-end">
+              <div className="flex w-32 justify-end">
                 {person.can_manage ? (
                   <>
                     {level >= ADMIN && person.level < ADMIN ? (
@@ -340,6 +361,12 @@ export function PeopleSection({ level, grantable }: { level: number; grantable: 
                         {person.is_active ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
                       </button>
                     )}
+                    {level >= ADMIN && !person.is_you && !person.account_holder ? (
+                      <button type="button" className={cn(iconButton, "hover:text-destructive")} disabled={remove.isPending} onClick={() => removeForGood(person)}
+                        aria-label={`Remove ${person.name} from the company`} title="Remove from the company for good">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                   </>
                 ) : null}
               </div>

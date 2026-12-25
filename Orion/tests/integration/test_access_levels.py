@@ -477,3 +477,83 @@ async def test_plan_holder_owns_their_workspace_and_can_switch_to_the_company(
     pair = (await crm_client.post("/api/v1/auth/switch", headers=h, json=target)).json()
     h2 = {"Authorization": f"Bearer {pair['access_token']}"}
     assert (await crm_client.get("/api/v1/auth/me", headers=h2)).json()["level"] == 1
+
+
+# ── removing someone for good ─────────────────────────────────────────────
+async def test_removing_someone_takes_them_out_of_the_company_for_good(
+    crm_client: AsyncClient, co: Company, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.crm_api.models.task import Task
+    from apps.crm_api.models.team import Team, TeamMember
+    from shared.notifications import account_mail, templates
+
+    goodbyes: list[dict[str, object]] = []
+
+    async def fake_farewell(**kw: object) -> bool:
+        goodbyes.append(kw)
+        return True
+
+    monkeypatch.setattr(account_mail, "send_farewell", fake_farewell)
+
+    lead, emp = uuid.UUID(co.ids["lead"]), uuid.UUID(co.ids["emp"])
+    team = Team(workspace_id=co.workspace_id, name="Removal")
+    session.add(team)
+    await session.flush()
+    session.add(TeamMember(workspace_id=co.workspace_id, team_id=team.id, user_id=lead))
+    task = Task(workspace_id=co.workspace_id, title="Left behind", assigned_to=lead)
+    session.add(task)
+    await session.flush()
+    task_id = task.id
+
+    url = f"{API}/people/{co.ids['lead']}"
+    # Only Admins and Owners, never yourself, never across companies' levels.
+    assert (await crm_client.delete(url, headers=co.h("manager"))).status_code == 403
+    assert (await crm_client.delete(url, headers=co.h("lead"))).status_code == 403
+    mine = f"{API}/people/{co.ids['admin']}"
+    assert (await crm_client.delete(mine, headers=co.h("admin"))).status_code == 409
+    peer = f"{API}/people/{co.ids['admin2']}"
+    assert (await crm_client.delete(peer, headers=co.h("admin"))).status_code == 403
+
+    was = co.h("lead")
+    assert (await crm_client.get(f"{API}/overview", headers=was)).status_code == 200
+    r = await crm_client.delete(url, headers=co.h("admin"))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"removed": True, "name": "Lead", "unassigned_tasks": 1}
+
+    # One goodbye, to them, and only for the removal that went through.
+    assert len(goodbyes) == 1
+    assert goodbyes[0]["to"] == f"lead@{co.domain}.example.com" and goodbyes[0]["name"] == "Lead"
+    mail = templates.farewell(
+        name="Lead <b>", workspace="Acme & Co", closed_at=goodbyes[0]["closed_at"]  # type: ignore[arg-type]
+    )
+    assert "Acme & Co" in mail.subject and "Goodbye for now, Lead." in mail.text
+    assert "every success" in mail.text and "Acme &amp; Co" in mail.html
+
+    # Gone from the list, signed out, and a second try finds nobody.
+    seen = (await crm_client.get(f"{API}/people", headers=co.h("owner"))).json()
+    assert co.ids["lead"] not in {p["id"] for p in seen}
+    assert (await crm_client.get(f"{API}/overview", headers=was)).status_code == 401
+    assert (await crm_client.delete(url, headers=co.h("admin"))).status_code == 404
+
+    session.expire_all()
+    # Their report moved up the line; their task stays, with nobody on it.
+    assert (await session.get(User, emp)).manager_id == uuid.UUID(co.ids["manager"])
+    assert (await session.get(Task, task_id)).assigned_to is None
+    left = await session.execute(select(TeamMember).where(TeamMember.user_id == lead))
+    assert left.first() is None
+
+    log = (await crm_client.get(f"{API}/audit", headers=co.h("owner"))).json()
+    rows = log["items"] if isinstance(log, dict) else log
+    assert any(x["action"] == "access.removed" and x["before"]["name"] == "Lead" for x in rows)
+
+
+async def test_the_last_owner_cannot_be_removed(crm_client: AsyncClient, co: Company) -> None:
+    h = co.h("owner")
+    r = await crm_client.patch(f"{API}/people/{co.ids['admin']}", headers=h, json={"level": 5})
+    assert r.status_code == 200
+    # Two owners: one may remove the other, and then nobody can remove the last.
+    assert (
+        await crm_client.delete(f"{API}/people/{co.ids['admin']}", headers=h)
+    ).status_code == 200
+    last = await crm_client.delete(f"{API}/people/{co.ids['owner']}", headers=h)
+    assert last.status_code == 409

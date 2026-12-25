@@ -45,6 +45,7 @@ function describe(row: AuditRow): string {
     case "access.invite_accepted": return `joined as ${level}`;
     case "access.deactivated": return `deactivated ${who}`;
     case "access.reactivated": return `reactivated ${who}`;
+    case "access.removed": return `removed ${text(row.before?.name) || "someone"} from the company`;
     case "access.person_changed":
       return row.before?.level !== row.after?.level
         ? `changed ${who} from ${text(row.before?.level)} to ${level}`
