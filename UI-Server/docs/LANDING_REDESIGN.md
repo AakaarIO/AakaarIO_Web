@@ -1,0 +1,316 @@
+# Landing page redesign: light, minimal, scroll-driven
+
+Plan for replacing the home page (`app/page.js`) with a light, minimal page built around one
+scroll-driven isometric 3D story told by the existing mascots.
+
+Owner: planner. Builder: one worker agent (Claude Opus 5.6). Written 2026-12-26.
+Worker start prompt: [LANDING_WORKER_PROMPT.md](LANDING_WORKER_PROMPT.md).
+
+## 1. What we are making
+
+"Aakaar" means shape. The page tells one story: **an idea takes shape.**
+
+The idea is the orange dot from our logo (`public/assets/aakaar-mark-dot.png`). The visitor
+scrolls, the dot travels through an open isometric playground, and at each stop a mascot does
+its job on it, until it is a live product with visitors. Every stop is a real stage of the
+product pipeline (BuildIO → BlueprintIO → CanvasIO → Code → DeployerIO → MaintenanceIO / ORION).
+
+Three things carry the look, and nothing else:
+
+1. **Paper.** A warm white page, near-black text, a lot of calm space, one accent (brand orange).
+2. **Atmosphere.** One soft, slowly moving mesh gradient, like a sky. It appears in exactly two
+   places: behind the hero and behind the footer.
+3. **Playground.** The isometric 3D world. Its props are Minimal Memphis solids (arches,
+   half-discs, cylinders, steps, squiggles, dots) in four flat pastels plus orange.
+
+## 2. Decisions (already made; do not reopen)
+
+| Decision | Why |
+|---|---|
+| The landing page is light. The app pages stay dark and are not touched. | Asked for: professional and clean |
+| Gradients are allowed only as the atmosphere (hero sky, footer sky). Never on buttons, text, cards, borders or icons. | Settles "remove gradient" against "use a mesh gradient": one gradient with a job, none as decoration. Amends the "no gradients" rule in `WEBSITE_UI_OVERHAUL.md` for these two places only |
+| The atmosphere is a small fragment shader (simplex noise) on a low-resolution canvas, with a static CSS `radial-gradient()` underneath. No `filter: blur()`, no SVG Gaussian blur. | `decisions-and-rules.md`: blur filters made the landing lag. A low-res shader gives the same diffused look for almost no cost |
+| The shader is raw WebGL, not Three.js. | Three.js must stay out of the first load; the hero paints before it arrives |
+| The story is one transparent, full-bleed WebGL canvas. No window frames, no terminal mock-ups, no code screens, no cards or boxes around the scene. | Asked for: "keep it free" |
+| Reuse the mascot rig (`components/mascots/mascots.js`: `createKit`, `Mascot`, `SPECIES`). Do not reuse `opsRoomStage.js` (dark room, monitors, terminals) or the login room `stage.js` (tied to a background picture). | Same characters everywhere; the old scenes are the look we are leaving |
+| Pinning is CSS `position: sticky`. GSAP ScrollTrigger only reports progress. Lenis stays as is. | Fewer moving parts with the existing Lenis + ScrollTrigger setup in `SmoothScroll.jsx` |
+| The story canvas renders on demand: every frame while the scroll position is changing, at most 30 fps for idle motion, never when off screen or in a hidden tab. | Keeps the "30 fps canvases" rule for idle work but a scrubbed scene at 30 fps would stutter |
+| The `.landing-zoom` / `--landing-zoom: 0.75` system is not used on the new page. Sizes are `rem` and `clamp()`. | It is the cause of the text-scaling problems |
+| Native cursor on the landing page. | Minimal; the target cursor rule covers app pages only |
+| No new npm packages. `three`, `gsap`, `lenis`, `framer-motion` are already installed. | Nothing here needs more |
+| Built at a preview route `/home-next` and swapped into `/` only in the last phase. | `main` auto-deploys; the live home page must never be half-built |
+
+## 3. Design system (landing only)
+
+Scoped to the new page: one stylesheet, `components/home/home.module.css`, with tokens on the
+page root. Do not edit `public/brand/theme.css` (shared with the CRM) or the app tokens in
+`globals.css`.
+
+### Colour
+
+| Token | Value | Use |
+|---|---|---|
+| `--paper` | `#FBFAF7` | Page background |
+| `--surface` | `#FFFFFF` | Inputs, the nav when scrolled |
+| `--ink` | `#16161A` | Headings, body text, primary button fill |
+| `--ink-2` | `#55555E` | Secondary text |
+| `--line` | `rgba(22, 22, 26, 0.10)` | Hairlines, input borders |
+| `--accent` | `var(--c-main, #ff6b00)` | One emphasis per screen, focus ring, the dot |
+| `--sky` `--mint` `--butter` `--pink` | `#CFE4FA` `#BFE8D2` `#FFE08A` `#FFC4CF` | Playground props, footer hills (mint), Memphis marks |
+| atmosphere stops | `#FFD2B0` `#FFB27A` `#CFE4FA` `#E6DDFB` over `--paper` | The gradient only |
+
+Rules: orange is never used for text below 24 px (it fails contrast on white). The primary
+button is ink with white text. Check every text/background pair at 4.5:1 or better.
+
+### Type
+
+Two families, both already loaded: **Sora** for headings, **Inter** for everything else.
+
+| Role | Size | Notes |
+|---|---|---|
+| Display (hero h1) | `clamp(2.75rem, 6vw, 5rem)` | Sora 600, line-height 1.02, tracking -0.03em |
+| h2 | `clamp(2rem, 3.6vw, 3rem)` | Sora 600, line-height 1.1 |
+| h3 | `1.25rem` | Sora 600 |
+| Body | `1.0625rem` | Inter 400, line-height 1.6, max 62 characters per line |
+| Small | `0.875rem` | The smallest text on the page |
+
+### Space and shape
+
+- Spacing scale: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. Nothing off the scale.
+- Section padding: `clamp(72px, 12vh, 128px)` top and bottom. Container 1200 px,
+  gutters `clamp(20px, 5vw, 48px)`.
+- Buttons and inputs are 48 px tall (never under 44), pill-shaped. Surfaces use a 12 px radius.
+- No drop shadows except one soft one under the hero prompt input.
+
+### Motion
+
+One curve, `cubic-bezier(0.2, 0.8, 0.2, 1)`, 120 to 240 ms. Only `transform` and `opacity`.
+All of it is off with `prefersReducedMotion()` from `lib/userSettings.js`.
+
+Micro-animations to build (this is the whole list):
+
+- Press: buttons and chips scale to 0.97 on `:active`.
+- Hover: the arrow in a button moves 3 px; text links draw an underline.
+- Nav: a hairline appears under it once the page is scrolled.
+- Hero headline: words rise in once on load, 40 ms apart.
+- Prompt input: the placeholder types and erases example ideas; it stops on focus.
+- Suggestion chips: clicking one fills the input.
+- Hero mascot: Bolt's eyes follow the pointer (`Mascot.lookAt`).
+- Story: a six-dot chapter rail fills as you scroll; chapter text cross-fades.
+- FAQ: rows open with `grid-template-rows: 0fr → 1fr`.
+- Form: the submit button shows three dots, then a tick.
+
+### Memphis marks (2D)
+
+Small inline SVGs: squiggle, half-disc, dot grid, arch. At most two per section, used as
+section markers and in the footer sky. Flat fills from the pastel set, no outlines, no rotation
+animation.
+
+## 4. Page structure
+
+| # | Section | Content |
+|---|---|---|
+| 1 | Nav | Logo, Product (scrolls to the story), Pricing, Templates, Sign in, **Start building**. A small `Ctrl/⌘ K` hint opens the existing command palette (`KitHost`). |
+| 2 | Hero | h1, one sentence, the prompt input with three suggestion chips. Atmosphere behind. The playground's first island sits below and to the right, with Bolt holding the dot. |
+| 3 | Story | Pinned scene, six chapters and a finale (section 5). |
+| 4 | The real product | Two or three real screenshots (editor, deployer, CRM) with one line each. Hairline border, no browser chrome. |
+| 5 | Pricing | One sentence and a link to `/pricing`. Do not copy the price book. |
+| 6 | FAQ | The existing questions from `sections/FAQ.js`, restyled, as an accordion. |
+| 7 | Closing | h2 and the prompt input again, sitting in the footer sky. |
+| 8 | Footer | Section 6 below. |
+
+Removed for good: marquees, the stats row ("10+ tools replaced" and similar unproven numbers),
+the six-card capabilities grid, the tabbed simulators (`PromptForm`, `ThemeForm`,
+`LaunchSimulator`), the celestial/space backdrop, glitch text, spotlight cards, the noise
+overlay, the scroll progress bar, the early-access modal (the product is open: the CTA goes to
+`/prompt-entry`).
+
+The hero prompt keeps its current behaviour exactly: `setNavState('heroPrompt', { prompt })`
+then `router.push('/prompt-entry')` (see `app/page.js`). An empty prompt still navigates.
+
+### Copy
+
+Draft copy is in section 5. Rules: plain words, short sentences, say what the product does.
+Banned: "unleash", "revolutionize", "seamless", "supercharge", "vibe code". Every claim must
+match `docs/brain/features.md`; if a feature is not marked done there, do not claim it.
+
+- h1: **Give your idea a shape.**
+- Sub: Describe what you want to build. AakaarIO plans it, designs it, writes the code and puts
+  it online.
+- Chips: "A booking site for my salon", "An online store for handmade candles", "A portfolio
+  with a contact form".
+
+## 5. The story
+
+### The world
+
+One long isometric playground laid out on a diagonal, floating on the page with no ground
+rectangle and no frame. The camera is orthographic at the classic isometric angle and never
+rotates; it only travels along the path and changes zoom. Scrolling down moves it down the
+diagonal, so the motion matches the scroll.
+
+- Ground: soft-edged pastel islands joined by a path. Blob shadows only (a radial texture
+  under each object); no shadow maps.
+- Props: Memphis solids with flat `MeshStandardMaterial` colours. No textures, no screens, no
+  text inside the scene.
+- Light: `RoomEnvironment` plus one directional light, as the other mascot stages do.
+- Mascots: one to three per chapter. All ten only in the finale.
+
+### Chapters
+
+| # | Stage | Mascot | What happens | Heading / line (draft) |
+|---|---|---|---|---|
+| 0 | Hero | Bolt (robot) | Bolt stands on the first island holding the dot, looks at the pointer. | (hero copy) |
+| 1 | Describe · BuildIO | Bolt | The dot drops to the ground and bounces; Bolt catches it and nods. | **Say what you want.** One sentence is enough to start. |
+| 2 | Plan · BlueprintIO | Bao (panda) | Bao rolls the dot along the ground; it leaves chalk lines that form a floor plan. | **It gets a plan.** Pages, data and features, laid out before anything is built. |
+| 3 | Design · CanvasIO | Kit (fox) | Shapes rise out of the plan lines and take colour as Kit paints. | **It gets a look.** Change anything by clicking on it. |
+| 4 | Build · Code | Rex (dino), Mochi (bunny) | They carry and stack the shapes into one small structure; pieces snap together. | **It gets built.** Real code that you own and can export. |
+| 5 | Launch · DeployerIO | Pip (penguin) | Pip raises a flag; a bridge extends to the next island. | **It goes live.** Hosting and your domain, set up for you. |
+| 6 | Grow · MaintenanceIO, ORION | Remy (cat), Coco (bear) | Small visitors cross the bridge; Coco greets them, Remy keeps watch; trees pop up. | **It keeps running.** Monitoring, fixes and a CRM for the customers who arrive. |
+| 7 | Finale | All ten | The camera pulls back to show the whole playground; everyone waves. | **Your turn.** → Start building |
+
+Casting follows the app: Bolt lives on the BuildIO prompt box, the fox is Arix in the editor,
+Pip is on DeployerIO, Remy watches MaintenanceIO.
+
+### Engine
+
+New folder `components/home/story/`:
+
+- `Story.jsx`: the section. A tall wrapper (about 80 vh of scroll per chapter) holding a
+  sticky, full-viewport container with the canvas, the chapter text and the rail. Lazy-loads
+  the stage when the section is within two screens (same approach as `AgentOpsRoom.jsx`).
+- `storyStage.js`: Three.js scene.
+  `createStoryStage(host, { reducedMotion }) → { setProgress(p), setActive(on), resize(), dispose() }`.
+- `chapters.js`: data only (ids, progress ranges, camera position and zoom, cast, copy).
+
+Rules for the engine:
+
+- **The scene is a function of progress.** `setProgress(p)` with `p` from 0 to 1 sets every
+  target (camera, each mascot's place, pose and expression, each prop's rise/colour). Scrolling
+  back must undo everything. No timers or one-shot triggers for story beats.
+- The mascot rig already eases toward its targets (`Mascot.update`), so scrubbing looks smooth
+  without extra tweening. Read `arixStage.js` and `boltStage.js` for how to drive a `Mascot`
+  outside the login room.
+- Idle life (breathing, blinking, small sways) continues when the scroll is still.
+- Pixel ratio: at most 1.5 on desktop, 1.25 on phones; step down if frames run long (the
+  existing stages do this).
+- Handle `webglcontextlost` by showing the poster.
+
+Chapter text is real DOM (`<h2>` and `<p>` per chapter) so it is readable by search engines and
+screen readers. The canvas is `aria-hidden`.
+
+### Posters and fallbacks
+
+- Render one still per chapter to `public/home/chapter-N.webp` (add a dev-only `?capture=1`
+  helper to export them). The poster for the current chapter shows until the scene is ready,
+  so there is never a spinner or an empty box.
+- Reduced motion or no WebGL: no pinning. The chapters stack as normal sections, each with its
+  poster.
+- Phones (under 768 px): the canvas takes the top 58svh of the sticky area and the text sits
+  below it; at most two mascots per chapter, five in the finale.
+
+## 6. Footer
+
+Inspired by the reference (light link area that fades into a sky, a giant wordmark sinking
+behind rolling hills). Ours, not a copy:
+
+- **Top:** on `--paper`. Left: logo, one line ("Built in India, for builders everywhere."),
+  social icons. Right: link columns. Then the copyright line.
+- **Scene:** the atmosphere gradient as a sky, fading in from the paper with no hard edge. Two
+  or three flat Memphis half-disc clouds. The wordmark "AakaarIO" in white Sora 700 at
+  `clamp(64px, 15.5vw, 236px)`, with two layers of mint hills (inline SVG paths, flat fills)
+  in front of its lower third. One or two mascots sit on the near hill as a static image
+  exported from the story stage (do not start a second WebGL scene here).
+- The closing CTA (section 7 of the page) sits in the upper part of this sky.
+
+Links: **only routes that exist.** Today that is Pricing, Templates, Gallery, Sign in, Sign up
+and Start building. The current footer has about twenty `href="#"` links; none of those carry
+over. Legal and company columns are added when the pages exist (open item 1).
+
+## 7. "No AI slop" checklist for this page
+
+From the list the user gave. Items that belong to the app (data tables, bulk actions, filters,
+sidebar, autosave, optimistic updates, onboarding, destructive-action confirms) are tracked in
+`WEBSITE_UI_OVERHAUL.md` phases 2 to 4 and are **out of scope here**. Much of it already exists
+in `components/kit/`.
+
+| Item | On the landing page |
+|---|---|
+| Gradients | Atmosphere only (section 2) |
+| Excessive padding | The spacing scale and one section padding value |
+| Keyboard covers inputs | The prompt input scrolls into view on focus; uses `--keyboard-inset` from `KeyboardAware` |
+| Small buttons | 48 px, 44 px minimum tap target, including nav links and footer links on phones |
+| Small text | Nothing under 0.875 rem |
+| Text scaling | `rem` and `clamp()` only; test at 200% browser zoom and with a large default font size |
+| Spinners | None. Posters, then the scene |
+| Double submission | The prompt button is disabled from the first press until navigation (`lib/singleFlight.js`) |
+| Raw error messages | Any error text goes through `lib/friendlyError.js` |
+| No tap animation | Press state on every button, chip and link |
+| Preferences wiped | The typed prompt survives a reload (`usePersistedState`); reduced motion is respected. Nothing on this page writes theme variables on mount |
+| No caching | Static export; posters and screenshots are sized `webp` with `width`/`height` set; Three.js is a lazy chunk |
+| Blank screen | The page is complete without JavaScript-loaded parts: text, posters and links all render first |
+| Command palette, shortcuts | `Ctrl/⌘ K` hint in the nav; `/` focuses the prompt input |
+| Form validation | n/a unless a form is added; then `useFormValidation` + `kit/FieldError` |
+| Custom 404 | Exists (`app/not-found.js`); restyle is not part of this plan |
+| Error recovery | WebGL failure or context loss falls back to posters; the page never breaks |
+| Debounce / throttle | Scroll work goes through ScrollTrigger and the GSAP ticker; resize handling is debounced |
+
+## 8. Phases
+
+Each phase ends with `npx next build` passing and a short report. The worker stops after each
+phase; the planner reviews before the next one starts.
+
+**Phase 0: foundations.**
+Preview route `app/home-next/page.js` (not linked, `robots: noindex`). `home.module.css` with the
+tokens, type, spacing, button, chip, input and link styles. Light nav. Empty section shells in
+the right order with the draft copy.
+
+**Phase 1: atmosphere and hero.**
+`Atmosphere.jsx` (CSS gradient base, then the shader canvas: about 1/8 resolution scaled up,
+dithered to avoid banding, 30 fps, paused off screen and in hidden tabs, static with reduced
+motion). Hero with the prompt input, chips, handoff to `/prompt-entry`, and the hero
+micro-animations.
+
+**Phase 2: story, vertical slice. ← look approval gate**
+`Story.jsx`, `storyStage.js`, `chapters.js` with the hero island and chapters 1 and 2 only:
+camera travel, Bolt and Bao, the dot, the chalk-line plan, chapter text, the rail, on-demand
+rendering. The user approves the look here before the rest is built.
+
+**Phase 3: the rest of the story.**
+Chapters 3 to 6 and the finale. Posters and the capture helper. Phone layout, reduced motion
+and no-WebGL fallbacks.
+
+**Phase 4: lower page and footer.**
+Real-product section, pricing line, FAQ, closing CTA, footer scene.
+
+**Phase 5: swap and clean up.**
+Move the new page to `app/page.js`, remove `app/home-next`. Delete the old landing code that
+nothing else imports (check each import first: `useGlyphField` is shared with prompt-entry and
+`LogoMark` is exported from `sections/Footer.js`). Remove the old landing blocks and the
+`.landing-zoom` rules from `globals.css` by hand, never with a bulk replace. Update
+`docs/brain/changelog.md`, `features.md`, `decisions-and-rules.md` and tick Phase 1 in
+`WEBSITE_UI_OVERHAUL.md`.
+
+## 9. Done means
+
+- First load of `/` does not include Three.js; the headline is the largest paint and shows
+  without waiting for any canvas.
+- Lighthouse on a phone profile: performance 90+, accessibility 95+, no layout shift from fonts
+  or posters.
+- The story holds 50 fps or better on a mid-range laptop and does not drop scroll frames; the
+  canvas draws nothing while off screen.
+- Scrolling backwards through the story undoes it exactly.
+- Works at 360 px wide, at 200% zoom, with reduced motion, with WebGL off, and by keyboard
+  alone (visible focus ring, sensible tab order).
+- No gradient outside the two atmosphere areas, no text under 0.875 rem, no `href="#"`.
+- No change to any other page.
+
+## 10. Open items for the user
+
+1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
+   URLs need confirming. Until they exist the footer shows Product links only.
+2. **Brand colour generator.** The current page has a section that lets a visitor change the
+   site's accent colour (`BrandGenerator.js`). The plan drops it from the landing page: on a
+   light page an arbitrary accent can break contrast. Say if it should stay.
+3. **Screenshots.** The real-product section needs current light-friendly screenshots of the
+   editor, deployer and CRM. `public/assets/dashboard-preview.webp` is the only one available.
