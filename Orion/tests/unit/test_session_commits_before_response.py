@@ -29,10 +29,16 @@ def _session_deps(dependant: Dependant) -> Iterator[Dependant]:
 def _routes(routes: list) -> Iterator[APIRoute]:
     """Every served route: plain ones, those of included routers (FastAPI wraps
     them and builds the served route, with its real dependencies, lazily),
-    and those of mounted apps. Matched by shape, not private class names."""
+    and those of mounted apps. Matched by shape, not private class names.
+
+    An included router hands out its routes in one of two shapes, by FastAPI
+    version: ready-built (`effective_route_contexts`, which also builds the
+    ones it keeps lazy until a request matches), or as candidates to walk."""
     for route in routes:
         if hasattr(route, "dependant"):
             yield route
+        elif hasattr(route, "effective_route_contexts"):
+            yield from _routes(list(route.effective_route_contexts()))
         elif hasattr(route, "effective_candidates"):
             yield from _routes(route.effective_candidates())
         elif isinstance(route, Mount):
@@ -47,6 +53,7 @@ def test_every_route_commits_before_responding(module: str) -> None:
         for dep in _session_deps(route.dependant):
             checked += 1
             if dep.scope != "function":
-                wrong.append(f"{sorted(route.methods)} {route.path}")
+                methods = sorted(getattr(route, "methods", None) or [])
+                wrong.append(f"{methods} {getattr(route, 'path', '?')}")
     assert checked > 0, "no route uses get_session — the check found nothing to check"
     assert not wrong, f'declare Depends(get_session, scope="function") in: {sorted(set(wrong))}'
