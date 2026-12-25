@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  BarChart3,
   CheckCircle2,
   CircleUserRound,
-  EllipsisVertical,
   Phone,
   Plus,
   SlidersHorizontal,
@@ -16,7 +16,9 @@ import {
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CompanyBrand } from "@/shared/components/company-brand";
-import { KpiCard, thisMonthNote, weeklyCounts } from "@/shared/components/ui/kpi-card";
+import { Gauge, InsightCard, monthOverMonth, PillTabs, StatCard, TargetBar, TrendCard } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
+import { RowMenu, RowMenuItem } from "@/shared/components/ui/row-menu";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import {
   type ApiLead,
@@ -49,6 +51,8 @@ import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
 import { useNotes } from "@/features/contacts/components/record-panels";
 
 const PAGE_SIZE = 8;
+const countLeads = (n: number) => `${n.toLocaleString()} ${n === 1 ? "lead" : "leads"}`;
+const plainNumber = (n: number) => n.toLocaleString();
 
 const statusMeta: Record<LeadStatus, { label: string; className: string }> = {
   new: { label: "New", className: "border-primary/25 bg-primary/10 text-primary" },
@@ -91,14 +95,16 @@ const stats: Array<{
   id: LeadStatus | "all";
   label: string;
   icon: typeof CircleUserRound;
-  tone: string;
+  /** What the card counts, shown on its ⓘ. */
+  info: string;
 }> = [
-  { id: "all", label: "Total Leads", icon: CircleUserRound, tone: "text-primary border-primary/25 bg-primary/10" },
-  { id: "new", label: "New Leads", icon: UserPlus, tone: "text-success border-success/25 bg-success/10" },
-  { id: "contacted", label: "Contacted", icon: Phone, tone: "text-info border-info/25 bg-info/10" },
-  { id: "qualified", label: "Qualified", icon: SlidersHorizontal, tone: "text-warning border-warning/25 bg-warning/10" },
-  { id: "converted", label: "Converted", icon: CheckCircle2, tone: "text-[#b9a7ff] border-[#9b7cff]/25 bg-[#9b7cff]/10" },
+  { id: "all", label: "Total Leads", icon: CircleUserRound, info: "Every lead, whatever its status. The change compares leads added this month so far with the same days of last month." },
+  { id: "new", label: "New Leads", icon: UserPlus, info: "Leads nobody has contacted yet." },
+  { id: "contacted", label: "Contacted", icon: Phone, info: "Leads someone has reached out to." },
+  { id: "qualified", label: "Qualified", icon: SlidersHorizontal, info: "Leads judged a real opportunity." },
+  { id: "converted", label: "Converted", icon: CheckCircle2, info: "Leads turned into a contact and a deal." },
 ];
+const STATUS_TABS = statusTabs.map((tab) => ({ label: tab.label, value: tab.id }));
 
 function scoreMeta(score: number) {
   if (score >= 75) return { label: "High", className: "bg-success/10 text-success" };
@@ -430,6 +436,18 @@ export function LeadsWorkspace() {
     },
   ], [leads, sources]);
 
+  // The charts can be put away: this is a working list first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("leads-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("leads-insights", !shown);
+      return !shown;
+    });
+  }
+  const leadDates = useMemo(() => leads.map((lead) => ({ at: lead.createdAt, value: 1 })), [leads]);
+  const convertedCount = leads.filter((lead) => lead.status === "converted").length;
+  const readyCount = leads.filter((lead) => lead.status === "qualified" || lead.status === "converted").length;
+
   function changeStatus(status: LeadStatus | "all") {
     const params = new URLSearchParams(window.location.search);
     if (status === "all") params.delete("status"); else params.set("status", status);
@@ -529,25 +547,38 @@ export function LeadsWorkspace() {
   }
 
   return (
-    <div className="space-y-3">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-xl font-semibold tracking-tight text-foreground">Leads</h1><p className="mt-0.5 text-sm text-muted-foreground">Capture, qualify, and convert your sales pipeline.</p></div>
-        <button type="button" onClick={() => setEditingLead(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />Add lead</button>
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold tracking-tight text-foreground">Leads</h1><p className="mt-1 text-sm text-muted-foreground">Capture, qualify, and convert your sales pipeline.</p></div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button>
+        <button type="button" onClick={() => setEditingLead(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />Add lead</button>
+        </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" aria-label="Lead metrics">
+      <section className="fill-row [--fill-min:200px]" aria-label="Lead metrics">
         {stats.map((stat) => {
           const rows = stat.id === "all" ? leads : leads.filter((lead) => lead.status === stat.id);
-          const dates = rows.map((lead) => lead.createdAt);
-          return <KpiCard key={stat.id} label={stat.label} value={rows.length.toLocaleString()} note={thisMonthNote(dates)}
-            spark={weeklyCounts(dates)} icon={stat.icon} tone={stat.tone} active={activeStatus === stat.id}
-            onClick={() => changeStatus(stat.id)} className="last:col-span-2 md:last:col-span-1" />;
+          const month = monthOverMonth(rows.map((lead) => lead.createdAt));
+          return <StatCard key={stat.id} icon={stat.icon} label={stat.label} value={rows.length.toLocaleString()} info={stat.info}
+            delta={month.change} caption={rows.length ? `+${month.current.toLocaleString()} this month` : "None yet"}
+            active={activeStatus === stat.id} onClick={() => changeStatus(stat.id)} />;
         })}
       </section>
 
+      {showInsights ? (
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Lead insights">
+          <TrendCard title="Lead insights" items={leadDates} asOf={leadsQuery.dataUpdatedAt} format={countLeads} tickFormat={plainNumber} what="new leads" onSelect={() => changeStatus("all")} />
+          <InsightCard title="Conversion" subtitle="All leads" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+            <Gauge share={leads.length ? convertedCount / leads.length : null} value={leads.length ? `${((100 * convertedCount) / leads.length).toFixed(1)}%` : "—"} label={leads.length ? "Leads converted" : "No leads yet"} />
+            <TargetBar label="Qualified or converted" value={readyCount.toLocaleString()} targetLabel="All leads" target={leads.length.toLocaleString()} share={leads.length ? readyCount / leads.length : null} />
+          </InsightCard>
+        </section>
+      ) : null}
+
       <section className="orion-panel overflow-visible">
-        <div className="flex min-w-0 gap-6 overflow-x-auto border-b border-border px-4" role="tablist" aria-label="Lead status">
-          {statusTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={activeStatus === tab.id} onClick={() => changeStatus(tab.id)} className={cn("relative shrink-0 py-3 text-sm text-muted-foreground transition hover:text-foreground", activeStatus === tab.id && "text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary")}>{tab.label}</button>)}
+        <div className="border-b border-border p-3">
+          <PillTabs tabs={STATUS_TABS} value={activeStatus} onChange={changeStatus} label="Lead status" />
         </div>
 
         <DataTable
@@ -597,14 +628,13 @@ export function LeadsWorkspace() {
               <BulkButton tone="danger" onClick={() => { clear(); deleteLeads(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
             </>;
           }}
-          rowActions={(lead) => <>
-            <button type="button" aria-label={`Actions for ${lead.name}`} aria-expanded={rowMenuId === lead.id} onClick={() => setRowMenuId((current) => current === lead.id ? null : lead.id)} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground"><EllipsisVertical className="h-4 w-4" /></button>
-            {rowMenuId === lead.id ? <div className="absolute right-12 top-2 z-30 w-40 rounded-lg border border-border bg-popover p-1 text-left shadow-floating">
-              <button type="button" onClick={() => { setDetailLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">View profile</button>
-              <button type="button" onClick={() => { setEditingLead(lead); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">Edit lead</button>
-              <button type="button" onClick={() => deleteLeads([lead.id])} className="block w-full rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10">Delete</button>
-            </div> : null}
-          </>}
+          rowActions={(lead) => (
+            <RowMenu label={`Actions for ${lead.name}`} open={rowMenuId === lead.id} onOpenChange={(open) => setRowMenuId(open ? lead.id : null)} width={168}>
+              <RowMenuItem onSelect={() => { setDetailLead(lead); setRowMenuId(null); }}>View profile</RowMenuItem>
+              <RowMenuItem onSelect={() => { setEditingLead(lead); setRowMenuId(null); }}>Edit lead</RowMenuItem>
+              <RowMenuItem danger onSelect={() => deleteLeads([lead.id])}>Delete</RowMenuItem>
+            </RowMenu>
+          )}
         />
       </section>
 

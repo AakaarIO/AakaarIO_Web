@@ -25,7 +25,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { toast } from "sonner";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { type BarPoint, Gauge, InsightCard, PillBars, PillTabs, StatCard } from "@/shared/components/insights";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 import { cn } from "@/shared/lib/utils";
 import { friendlyError } from "@/shared/lib/friendly-error";
@@ -82,15 +82,14 @@ function useNow(ms = 1000) {
 // ── building blocks ──────────────────────────────────────────────────────
 function Panel({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("orion-panel min-w-0 rounded-2xl p-4", className)}>
-      <header className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {action}
-      </header>
+    <InsightCard title={title} action={action} className={className} bodyClassName="px-5 pb-5 pt-3">
       {children}
-    </section>
+    </InsightCard>
   );
 }
+
+const compactInr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", notation: "compact", maximumFractionDigits: 1 });
+const shortInr = (v: number) => compactInr.format(v);
 
 function Bar({ value, max, tone = "bg-primary" }: { value: number; max: number; tone?: string }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -143,6 +142,7 @@ const TABS = [
   { id: "work", label: "Work" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
+const TAB_LIST = TABS.map((t) => ({ label: t.label, value: t.id }));
 
 export function CompanyWorkspace() {
   const overview = useOverview();
@@ -165,27 +165,21 @@ export function CompanyWorkspace() {
       <header className="flex flex-wrap items-center gap-4">
         <CompanyLogo name={o?.workspace.name ?? ""} logo={o?.workspace.logo ?? null} />
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{o?.workspace.name ?? "Your company"}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Plan, spending, people, work, connectors and documents.</p>
+          <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">{o?.workspace.name ?? "Your company"}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Plan, spending, people, work, connectors and documents.</p>
         </div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" aria-label="Company at a glance">
-        <KpiCard label="Spend this month" value={k ? inr(k.spend_month_inr) : "—"} note={k ? `AI ${inr(k.ai_cost_month_inr)} (estimated)` : undefined} icon={Wallet} tone="text-primary border-primary/25 bg-primary/10" onClick={() => open("spend")} active={tab === "spend"} />
-        <KpiCard label="Plan" value={o?.workspace.plan_label ?? "—"} note={o?.workspace.expires_at ? `Renews ${day(o.workspace.expires_at)}` : "No end date"} icon={Building2} tone="text-info border-info/25 bg-info/10" onClick={() => open("plan")} active={tab === "plan"} />
-        <KpiCard label="People" value={k ? `${k.people_total}${o?.seats.limit ? ` / ${o.seats.limit}` : ""}` : "—"} note={k ? `${k.people_active_today} active today` : undefined} icon={Users} tone="text-success border-success/25 bg-success/10" onClick={() => open("people")} active={tab === "people"} />
-        <KpiCard label="Open tasks" value={k ? num.format(k.open_tasks) : "—"} note={k ? `${k.overdue_tasks} overdue · ${k.done_this_month} done this month` : undefined} icon={CheckSquare} tone="text-warning border-warning/25 bg-warning/10" onClick={() => open("work")} active={tab === "work"} />
-        <KpiCard label="Active sessions" value={k ? num.format(k.active_sessions) : "—"} note={k ? `${k.teams} teams` : undefined} icon={CalendarRange} tone="text-[#b9a7ff] border-[#9b7cff]/25 bg-[#9b7cff]/10" onClick={() => open("work")} />
-        <KpiCard label="Connectors healthy" value={k ? `${k.connectors_ok} / ${k.connectors_total}` : "—"} note={k ? `${num.format(k.documents)} documents` : undefined} icon={Blocks} tone="text-primary border-primary/25 bg-primary/10" onClick={() => open("connectors")} active={tab === "connectors"} />
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Company at a glance">
+        <StatCard icon={Wallet} label="Spend this month" value={k ? inr(k.spend_month_inr) : "—"} caption={k ? `AI ${inr(k.ai_cost_month_inr)} (estimated)` : ""} info="Expenses, your ORION plan and estimated AI cost for this calendar month." onClick={() => open("spend")} active={tab === "spend"} />
+        <StatCard icon={Building2} label="Plan" value={o?.workspace.plan_label ?? "—"} caption={o?.workspace.expires_at ? `Renews ${day(o.workspace.expires_at)}` : "No end date"} info="Your ORION plan and when it renews." onClick={() => open("plan")} active={tab === "plan"} />
+        <StatCard icon={Users} label="People" value={k ? `${k.people_total}${o?.seats.limit ? ` / ${o.seats.limit}` : ""}` : "—"} caption={k ? `${k.people_active_today} active today` : ""} info="People in the company, against the seats on your plan." onClick={() => open("people")} active={tab === "people"} />
+        <StatCard icon={CheckSquare} label="Open tasks" value={k ? num.format(k.open_tasks) : "—"} caption={k ? `${k.overdue_tasks} overdue · ${k.done_this_month} done this month` : ""} info="Tasks that aren't finished, with how many are overdue and how many were done this month." onClick={() => open("work")} active={tab === "work"} />
+        <StatCard icon={CalendarRange} label="Active sessions" value={k ? num.format(k.active_sessions) : "—"} caption={k ? `${k.teams} teams` : ""} info="Work sessions running now." onClick={() => open("work")} />
+        <StatCard icon={Blocks} label="Connectors healthy" value={k ? `${k.connectors_ok} / ${k.connectors_total}` : "—"} caption={k ? `${num.format(k.documents)} documents` : ""} info="Connected apps that passed their last check, out of all that are connected." onClick={() => open("connectors")} active={tab === "connectors"} />
       </section>
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Company sections">
-        {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => open(t.id)} className={cn("relative shrink-0 px-3 py-2.5 text-sm text-muted-foreground transition hover:text-foreground", tab === t.id && "text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary")}>
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      <PillTabs tabs={TAB_LIST} value={tab} onChange={open} label="Company sections" />
 
       {overview.isError && !o ? <Failed error={overview.error} retry={() => void overview.refetch()} /> : null}
       {tab === "overview" ? <OverviewTab now={now} /> : null}
@@ -311,40 +305,37 @@ function OverviewTab({ now }: { now: number }) {
   const spend = useSpend().data;
   const work = useWork().data;
   if (!o) return <Loading />;
-  const max = Math.max(1, ...(spend?.months.map((m) => m.total_inr) ?? [1]));
+  const latest = spend?.months[spend.months.length - 1];
+  const seatShare = o.seats.limit ? Math.min(1, o.seats.used / o.seats.limit) : null;
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
-      <Panel title="Spend, last 6 months" className="lg:col-span-2">
+    <div className="grid gap-4 lg:grid-cols-3">
+      <InsightCard title="Spend, last 6 months" subtitle="Expenses, your ORION plan and estimated AI cost" className="lg:col-span-2">
         {spend ? (
-          <div className="flex h-48 items-stretch gap-3">
-            {spend.months.map((m) => (
-              <div key={m.month} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">{m.total_inr ? inrFmt.format(m.total_inr) : ""}</span>
-                <span className="flex w-full min-h-0 flex-1 items-end justify-center">
-                  <span className="flex w-full max-w-14 flex-col overflow-hidden rounded-md transition-[height] duration-500" style={{ height: `${Math.max(3, (m.total_inr / max) * 100)}%` }} title={`Expenses ${inr(m.expenses_inr)} · Plan ${inr(m.plan_inr)} · AI ${inr(m.ai_inr)}`}>
-                    <span className="block shrink-0 bg-primary/40" style={{ height: `${(m.ai_inr / Math.max(1, m.total_inr)) * 100}%` }} />
-                    <span className="block shrink-0 bg-info/60" style={{ height: `${(m.plan_inr / Math.max(1, m.total_inr)) * 100}%` }} />
-                    <span className="block shrink-0 bg-primary" style={{ height: `${(m.expenses_inr / Math.max(1, m.total_inr)) * 100}%` }} />
-                  </span>
-                </span>
-                <span className="text-xs text-muted-foreground">{monthName(m.month)}</span>
-              </div>
-            ))}
-          </div>
-        ) : <div className="h-40 animate-pulse rounded-xl bg-foreground/[0.04]" />}
-        <p className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-primary" />Expenses</span>
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-info/60" />ORION plan</span>
-          <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-primary/40" />AI (estimated)</span>
-        </p>
-      </Panel>
-      <Panel title="Plan & usage">
+          <>
+            <PillBars
+              data={spend.months.map<BarPoint>((m) => ({ label: monthName(m.month), title: monthName(m.month), value: Math.round(m.total_inr), note: `Expenses ${shortInr(m.expenses_inr)} · Plan ${shortInr(m.plan_inr)} · AI ${shortInr(m.ai_inr)}` }))}
+              format={shortInr}
+              height={250}
+              ariaLabel="Company spend in each of the last six months"
+              empty="Nothing spent in the last six months."
+            />
+            {latest ? (
+              <dl className="grid grid-cols-3 gap-3 border-t border-border/60 px-5 py-3 text-sm">
+                {([["Expenses", latest.expenses_inr], ["ORION plan", latest.plan_inr], ["AI (estimated)", latest.ai_inr]] as const).map(([label, value]) => (
+                  <div key={label} className="min-w-0"><dt className="truncate text-xs text-muted-foreground">{label} · {monthName(latest.month)}</dt><dd className="mt-0.5 font-semibold tabular-nums text-foreground">{inr(value)}</dd></div>
+                ))}
+              </dl>
+            ) : null}
+          </>
+        ) : <div className="m-5 h-48 animate-pulse rounded-xl bg-foreground/[0.04]" />}
+      </InsightCard>
+      <InsightCard title="Plan & usage" subtitle={o.workspace.plan_label ?? undefined} bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+        <Gauge share={seatShare} value={o.seats.limit ? `${Math.round((100 * o.seats.used) / o.seats.limit)}%` : num.format(o.seats.used)} label={o.seats.limit ? `${num.format(o.seats.used)} of ${num.format(o.seats.limit)} seats used` : "people · no seat limit"} />
         <div className="space-y-4">
-          <Meter label="Seats" data={o.seats} unit="people" />
           <Meter label="Nova questions" data={o.usage.nova_questions} unit="this month" />
           <Meter label="Automation runs" data={o.usage.automation_runs} unit="this month" />
         </div>
-      </Panel>
+      </InsightCard>
       <Panel title="Overdue work" className="lg:col-span-2">
         {work?.overdue.length ? (
           <ul className="divide-y divide-border">
@@ -435,7 +426,7 @@ function SpendTab() {
   const field = "orion-glass-control h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/50";
 
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-3">
       <Panel title={`This month: ${inr(current?.total_inr ?? 0)}`}>
         <ul className="space-y-3">
           {data.by_category.map((c) => (
@@ -504,22 +495,19 @@ function AiTab() {
   const d = ai.data;
   if (ai.isError && !d) return <Failed error={ai.error} retry={() => void ai.refetch()} />;
   if (!d) return <Loading />;
-  const max = Math.max(1, ...d.months.map((m) => m.cost_inr));
   const month = d.months[d.months.length - 1];
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
-      <Panel title="AI cost by month (estimated)" className="lg:col-span-2">
-        <ul className="space-y-2.5">
-          {d.months.map((m) => (
-            <li key={m.month} className="grid grid-cols-[64px_minmax(0,1fr)_88px] items-center gap-3 text-sm">
-              <span className="text-muted-foreground">{monthName(m.month)}</span>
-              <Bar value={m.cost_inr} max={max} />
-              <span className="text-right font-medium text-foreground">{inr(m.cost_inr)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-muted-foreground">Calls and tokens are exact. Cost uses the price list in settings at $1 = ₹{d.rate_usd_inr}.</p>
-      </Panel>
+    <div className="grid gap-4 lg:grid-cols-3">
+      <InsightCard title="AI cost by month" subtitle="Estimated" className="lg:col-span-2">
+        <PillBars
+          data={d.months.map<BarPoint>((m) => ({ label: monthName(m.month), title: monthName(m.month), value: Math.round(m.cost_inr * 100) / 100, note: `${num.format(m.calls)} calls` }))}
+          format={inr}
+          height={240}
+          ariaLabel="Estimated AI cost in each month"
+          empty="No AI cost recorded yet."
+        />
+        <p className="px-5 pb-4 text-xs text-muted-foreground">Calls and tokens are exact. Cost uses the price list in settings at $1 = ₹{d.rate_usd_inr}.</p>
+      </InsightCard>
       <Panel title="This month">
         <dl className="grid grid-cols-2 gap-3 text-sm">
           {[
@@ -793,7 +781,7 @@ function DocumentsTab({ now }: { now: number }) {
   if (q.isError && !d) return <Failed error={q.error} retry={() => void q.refetch()} />;
   if (!d) return <Loading />;
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-3">
       <CompanyDocsPanel now={now} />
       <Panel title={`Secure Vault folders · ${num.format(d.total_files)} files · ${bytes(d.total_size)}`}>
         <ul className="space-y-2 text-sm">
@@ -830,7 +818,7 @@ function PeopleTab({ now }: { now: number }) {
   if (!d) return <Loading />;
   const maxLevel = Math.max(1, ...d.by_level.map((l) => l.count));
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="By level">
         <ul className="space-y-2.5">{d.by_level.map((l) => (
           <li key={l.level} className="grid grid-cols-[90px_minmax(0,1fr)_32px] items-center gap-3 text-sm"><span className="text-muted-foreground">{l.name}</span><Bar value={l.count} max={maxLevel} /><span className="text-right font-medium text-foreground">{l.count}</span></li>
@@ -879,7 +867,7 @@ function WorkTab() {
   if (!d) return <Loading />;
   const maxOpen = Math.max(1, ...d.by_team.map((t) => t.open));
   return (
-    <div className="grid gap-3 lg:grid-cols-3">
+    <div className="grid gap-4 lg:grid-cols-3">
       <Panel title="Open tasks by team">
         <ul className="space-y-2.5">{d.by_team.map((t) => (
           <li key={t.team} className="space-y-1"><div className="flex justify-between text-sm"><span className="text-muted-foreground">{t.team}</span><span className="text-foreground">{t.open}{t.overdue ? <span className="text-destructive"> · {t.overdue} late</span> : null}</span></div><Bar value={t.open} max={maxOpen} /></li>

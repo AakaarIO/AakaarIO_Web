@@ -153,3 +153,33 @@ async def test_the_organiser_sees_who_the_invite_reached(
     assert (
         await crm_client.get(f"{V}/calendar/events/{eid}/invites", headers=co.h("manager"))
     ).status_code == 200
+
+
+async def test_each_person_sees_their_own_part_in_an_event(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """The calendar is shared, so the side panel's counts rest on `your_role`:
+    organiser for whoever made it, invited for whoever is on it, none for the rest."""
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=4)
+    emp = await _email(session, co, "emp")
+    r = await crm_client.post(
+        f"{V}/calendar/events", headers=co.h("owner"), json=_meeting(start, [emp.upper()])
+    )
+    assert r.status_code == 201, r.text
+    eid = r.json()["id"]
+    assert r.json()["your_role"] == "organiser"
+    window = {
+        "start": (start - timedelta(hours=1)).isoformat(),
+        "end": (start + timedelta(hours=2)).isoformat(),
+    }
+    try:
+        for who, role in (("owner", "organiser"), ("emp", "invited"), ("lead", None)):
+            listed = await crm_client.get(f"{V}/calendar/events", headers=co.h(who), params=window)
+            assert listed.status_code == 200, listed.text
+            mine = [e for e in listed.json() if e["id"] == eid]
+            assert len(mine) == 1, who
+            assert mine[0]["your_role"] == role, who
+    finally:
+        await crm_client.delete(f"{V}/calendar/events/{eid}", headers=co.h("owner"))

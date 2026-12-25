@@ -3,7 +3,9 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Building2, CalendarRange, ChevronLeft, ChevronRight, Flag, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Building2, CalendarRange, CheckCircle2, ChevronLeft, ChevronRight, Flag, ListChecks, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { type BarPoint, Gauge, InsightCard, PillBars, StatCard, TargetBar } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import { toast } from "sonner";
 
 import { ADMIN, MANAGER, TEAM_LEAD, useMe } from "@/features/access/api";
@@ -19,6 +21,8 @@ import { FieldError } from "@/shared/components/ui/field-error";
 import { SessionResources } from "./session-resources";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+
+const percent = (n: number) => `${Math.round(n)}%`;
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const HEALTH = {
@@ -289,7 +293,7 @@ function Detail({ id, all, onBack }: { id: string; all: WorkSession[]; onBack: (
       {back}
       <header data-nova-id={s.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5"><h1 className="text-xl font-semibold tracking-tight text-foreground">{s.name}</h1><Health progress={s.progress} /></div>
+          <div className="flex flex-wrap items-center gap-2.5"><h1 className="text-2xl font-semibold tracking-tight text-foreground">{s.name}</h1><Health progress={s.progress} /></div>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><Owner session={s} link /> {shortDay(s.starts_on)} to {shortDay(s.ends_on)} · {s.days} days · {STATE[s.state]}</p>
           {s.goal ? <p className="mt-2 max-w-prose text-sm text-foreground">{s.goal}</p> : null}
         </div>
@@ -378,25 +382,71 @@ export function SessionsWorkspace() {
   const me = useMe().data;
   const { data, isLoading, isError, error, refetch } = useSessions();
   const [creating, setCreating] = useState(false);
+  // The charts can be put away: this is a working page first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("sessions-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("sessions-insights", !shown);
+      return !shown;
+    });
+  }
   const open = (next: string | null) => router.push(next ? `/sessions?id=${next}` : "/sessions");
   const sessions = data ?? [];
   const canCreate = (me?.level ?? 1) >= MANAGER;
   if (id) return <Detail key={id} id={id} all={sessions} onBack={() => open(null)} />;
   const running = sessions.filter((s) => s.state !== "closed");
   const closed = sessions.filter((s) => s.state === "closed");
+  // The page's numbers, from the sessions that are not closed.
+  const atRisk = running.filter((s) => s.progress.health === "at_risk").length;
+  const upcoming = running.filter((s) => s.state === "upcoming").length;
+  const tasksTotal = running.reduce((sum, s) => sum + s.progress.total, 0);
+  const tasksDone = running.reduce((sum, s) => sum + s.progress.done, 0);
+  const tasksLate = running.reduce((sum, s) => sum + s.progress.late, 0);
+  // Comparing progress needs at least two sessions; one is already shown by its own bar.
+  const chartable = running.length >= 2;
+  const charted = running.toSorted((a, b) => b.progress.percent - a.progress.percent).slice(0, 12);
   return (
     <div className="space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div><h1 className="text-xl font-semibold tracking-tight text-foreground">Sessions</h1><p className="mt-0.5 text-xs text-muted-foreground">Plan work for a set number of days, then see how it went at mid-week, each week and at the end.</p></div>
-        {canCreate ? <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New session</button> : null}
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-2xl font-semibold tracking-tight text-foreground">Sessions</h1><p className="mt-1 text-sm text-muted-foreground">Plan work for a set number of days, then see how it went at mid-week, each week and at the end.</p></div>
+        <div className="flex flex-wrap items-center gap-2">
+          {chartable ? <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button> : null}
+          {canCreate ? <button type="button" onClick={() => setCreating(true)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />New session</button> : null}
+        </div>
       </header>
+      {!isLoading && !isError && sessions.length ? (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Session numbers">
+          <StatCard icon={CalendarRange} label="Running" value={(running.length - upcoming).toLocaleString()} caption={upcoming ? `${upcoming} more starting soon` : "None waiting to start"} info="Sessions under way or ended and not yet closed." />
+          <StatCard icon={AlertTriangle} label="At risk" value={atRisk.toLocaleString()} caption={atRisk ? "Behind where they should be" : "All on track"} info="Sessions whose finished work is behind the working days gone." />
+          <StatCard icon={ListChecks} label="Tasks done" value={tasksTotal ? `${tasksDone.toLocaleString()} / ${tasksTotal.toLocaleString()}` : "—"} caption={tasksLate ? `${tasksLate.toLocaleString()} late` : "None late"} info="Finished tasks out of all tasks in the sessions that are not closed." />
+          <StatCard icon={CheckCircle2} label="Closed" value={closed.length.toLocaleString()} caption="Finished and closed" info="Sessions that have been closed." />
+        </section>
+      ) : null}
+      {chartable && showInsights && !isLoading && !isError ? (
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Session insights">
+          <InsightCard title="Progress by session" subtitle={running.length > charted.length ? `The ${charted.length} furthest along of ${running.length}` : "Share of each session's tasks that are done"}>
+            <PillBars
+              data={charted.map<BarPoint>((s) => ({ label: s.name, title: s.name, value: s.progress.percent, note: `${s.progress.done} of ${s.progress.total} done${s.progress.late ? ` · ${s.progress.late} late` : ""}` }))}
+              format={percent}
+              max={100}
+              height={236}
+              ariaLabel="How far along each session is"
+              onSelect={(_, index) => open(charted[index].id)}
+            />
+          </InsightCard>
+          <InsightCard title="Overall" subtitle="Sessions that are not closed" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+            <Gauge share={tasksTotal ? tasksDone / tasksTotal : null} value={tasksTotal ? `${Math.round((100 * tasksDone) / tasksTotal)}%` : "—"} label={tasksTotal ? "Tasks done" : "No tasks added yet"} />
+            <TargetBar label="On track" value={(running.length - atRisk).toLocaleString()} targetLabel="Sessions" target={running.length.toLocaleString()} share={running.length ? (running.length - atRisk) / running.length : null} />
+          </InsightCard>
+        </section>
+      ) : null}
       {isLoading ? <div className="orion-panel h-40 animate-pulse" aria-busy="true" />
         : isError ? <div role="alert" className="orion-panel p-6 text-center text-sm text-muted-foreground">{friendlyError(error)} <button type="button" onClick={() => refetch()} className="text-primary">Try again</button></div>
         : !running.length ? <EmptyState icon={CalendarRange} title="No session is running" description={canCreate ? "Create one, then add the tasks it should finish." : "Your manager hasn't started one for your team."} action={canCreate ? { label: "New session", onClick: () => setCreating(true) } : undefined} />
         : (
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid gap-4 lg:grid-cols-2">
             {running.map((s) => (
-              <li key={s.id}><button type="button" onClick={() => open(s.id)} className="orion-panel orion-panel-hover w-full p-4 text-left transition">
+              <li key={s.id}><button type="button" onClick={() => open(s.id)} className="orion-panel orion-panel-hover w-full rounded-[20px] p-5 text-left transition">
                 <span className="flex items-start justify-between gap-3"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-foreground">{s.name}</span><span className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"><Owner session={s} /> {shortDay(s.starts_on)} – {shortDay(s.ends_on)} · {STATE[s.state]}</span></span><Health progress={s.progress} /></span>
                 <span className="mt-3 block"><Bar progress={s.progress} expected={s.state === "active"} /></span>
               </button></li>
@@ -405,7 +455,7 @@ export function SessionsWorkspace() {
         )}
       <MonthView onOpen={open} />
       {closed.length ? (
-        <section className="orion-panel p-4"><h2 className="text-sm font-semibold text-foreground">Closed sessions</h2>
+        <section className="orion-panel rounded-[20px] p-5"><h2 className="text-[15px] font-semibold text-foreground">Closed sessions</h2>
           <ul className="mt-1 divide-y divide-border">{closed.map((s) => <li key={s.id}><button type="button" onClick={() => open(s.id)} className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-sm text-foreground hover:text-primary"><span className="min-w-0 truncate">{s.name} <Owner session={s} /></span><span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDay(s.ends_on)} · {s.progress.percent}% done</span></button></li>)}</ul>
         </section>
       ) : null}

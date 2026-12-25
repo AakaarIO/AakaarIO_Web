@@ -231,7 +231,7 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
     <article
       data-workflow-node
       className={cn(
-        "group w-[248px] cursor-grab select-none rounded-xl border bg-[#101213] shadow-[0_8px_24px_rgba(0,0,0,.35)] transition-[box-shadow,border-color] duration-150 hover:border-foreground/25 active:cursor-grabbing",
+        "group w-[248px] cursor-grab select-none rounded-xl border bg-popover shadow-[0_8px_24px_rgba(0,0,0,.35)] transition-[box-shadow,border-color] duration-150 hover:border-foreground/25 active:cursor-grabbing",
         tone.border,
         selected &&
           "ring-2 ring-primary/45 shadow-[0_18px_45px_rgba(0,0,0,.45)]",
@@ -317,7 +317,7 @@ function WorkflowNodeCard({ data, selected }: NodeProps<WorkflowFlowNode>) {
           event.stopPropagation();
           onAddAfter(node.id);
         }}
-        className="nodrag absolute -right-12 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-primary/30 bg-[#0d0f0f] text-primary opacity-0 shadow-lg transition-all hover:scale-110 group-hover:opacity-100 [.selected_&]:opacity-100"
+        className="nodrag absolute -right-12 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-primary/30 bg-popover text-primary opacity-0 shadow-lg transition-all hover:scale-110 group-hover:opacity-100 [.selected_&]:opacity-100"
         title="Add next node"
       >
         <Plus className="h-3.5 w-3.5" />
@@ -431,7 +431,7 @@ function WorkflowAnalytics({
     ],
   ] as const;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-[#070809] p-4 sm:p-5">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-background p-4 sm:p-5">
       <div className="mx-auto max-w-[1540px] space-y-4">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -682,7 +682,7 @@ function ValidationPanel({
   onSelect: (id: string) => void;
 }) {
   return (
-    <div className="absolute bottom-4 right-4 z-30 w-72 rounded-xl border border-border bg-[#0d0f0f]/98 p-3 shadow-2xl">
+    <div className="absolute bottom-4 right-4 z-30 w-72 rounded-xl border border-border bg-popover/98 p-3 shadow-2xl">
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold">Workflow validation</h3>
         <span
@@ -1523,8 +1523,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
       </header>
 
       {tab === "Builder" ? (
-        <div ref={canvasRef} className="relative flex min-h-0 flex-1 bg-[#0a0b0c] fullscreen:h-screen fullscreen:w-screen">
-          <aside aria-label="Steps" className="hidden w-[232px] shrink-0 flex-col border-r border-border bg-[#0c0d0d]/90 lg:flex">
+        <div ref={canvasRef} className="relative flex min-h-0 flex-1 bg-background fullscreen:h-screen fullscreen:w-screen">
+          <aside aria-label="Steps" className="hidden w-[232px] shrink-0 flex-col border-r border-border bg-popover/90 lg:flex">
             <div className="border-b border-border p-3">
               <h2 className="text-sm font-semibold">Steps</h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -1596,7 +1596,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
           <div
             className={cn("relative hidden min-w-0 flex-1 overflow-hidden transition-[margin] duration-200 lg:block", selected ? "lg:mr-[340px]" : novaOpen && "lg:mr-[356px]")}
           >
-            <div className="absolute left-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-border bg-[#0d0f0f]/92 p-1 shadow-xl backdrop-blur-xl">
+            <div className="absolute left-3 top-3 z-30 flex items-center gap-1 rounded-xl border border-border bg-popover/92 p-1 shadow-xl backdrop-blur-xl">
               <button
                 onClick={undo}
                 disabled={!history.length}
@@ -1712,7 +1712,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               Add step
             </button>
             {selectedEdgeId ? (
-              <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-[#11160e]/95 px-3 py-2 text-xs text-warning shadow-xl">
+              <div className="absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-warning/30 bg-popover/95 px-3 py-2 text-xs text-warning shadow-xl">
                 Connection selected
                 <button
                   onClick={() => deleteEdge(selectedEdgeId)}
@@ -1826,7 +1826,7 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                     "pointer-events-none w-96 rounded-2xl border border-dashed p-5 text-center shadow-2xl backdrop-blur-xl transition-all",
                     isDragOverCanvas
                       ? "scale-[1.03] border-primary/70 bg-primary/10"
-                      : "border-primary/25 bg-[#0d0f0f]/94",
+                      : "border-primary/25 bg-popover/94",
                   )}
                 >
                   <Grid2X2 className="mx-auto h-8 w-8 text-primary/60" />

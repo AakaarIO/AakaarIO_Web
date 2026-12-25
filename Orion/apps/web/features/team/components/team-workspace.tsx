@@ -7,7 +7,7 @@ import { Pencil, Plus, Search, Star, Trash2, UserRound, Users, UsersRound, Video
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { StatCard } from "@/shared/components/insights";
 import { cn, getInitials } from "@/shared/lib/utils";
 import { useSessions, type WorkSession } from "@/features/sessions/api";
 import { useTasks, type ApiTask } from "@/features/crm/api";
@@ -187,24 +187,24 @@ export function TeamWorkspace() {
   if (openId && teamsQuery.data) return <TeamDetail key={openId} team={teams.find((t) => t.id === openId)} />;
 
   return (
-    <div className="space-y-3">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Team</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Team</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Your company&apos;s teams, who is in them and who leads them.</p>
         </div>
         {canCreate ? (
-          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold">
-            <Plus className="h-3.5 w-3.5" /> New team
+          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]">
+            <Plus className="h-4 w-4" /> New team
           </button>
         ) : null}
       </header>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Teams" value={teams.length.toLocaleString()} note="In this workspace" icon={UsersRound} color="#ff8f36" />
-        <KpiCard label="People in teams" value={stats.inTeams.toLocaleString()} note={`Of ${people.length} in the workspace`} icon={Users} color="#6aa9ff" />
-        <KpiCard label="Leads" value={stats.leads.toLocaleString()} note="Can manage their team" icon={Star} color="#f5b84a" />
-        <KpiCard label="Not in a team" value={stats.unassigned.toLocaleString()} note="Ready to be added" icon={UserRound} color="#9b6cff" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={UsersRound} label="Teams" value={teams.length.toLocaleString()} caption="In this workspace" info="Teams in your company that you can see." />
+        <StatCard icon={Users} label="People in teams" value={stats.inTeams.toLocaleString()} caption={`Of ${people.length} in the workspace`} info="Different people who are in at least one team." />
+        <StatCard icon={Star} label="Leads" value={stats.leads.toLocaleString()} caption="Can manage their team" info="People marked as a lead of a team. A lead can manage that team." />
+        <StatCard icon={UserRound} label="Not in a team" value={stats.unassigned.toLocaleString()} caption="Ready to be added" info="People in the company who aren't in any team yet." />
       </div>
 
       <label className="orion-glass-control flex h-9 max-w-md items-center gap-2 rounded-lg px-3">

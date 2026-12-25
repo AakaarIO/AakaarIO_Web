@@ -16,7 +16,7 @@ import { PriorityBadge, priorityMeta } from "@/features/tasks/priority";
 import { ADMIN, useCan, useMe } from "@/features/access/api";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { EmptyState } from "@/shared/components/ui/empty-state";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { StatCard } from "@/shared/components/insights";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
 import type { Team, TeamMember } from "../api";
@@ -54,9 +54,9 @@ function Timeline({ tasks, who = true }: { tasks: ApiTask[]; who?: boolean }) {
     <section className="orion-panel p-4" aria-label="Timeline">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="text-sm font-semibold text-foreground">Timeline</h2><p className="text-xs text-muted-foreground">Colour shows priority: P0 red, P1 orange, P2 amber, P3 green.</p></div>
-        <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Show">
+        <div className="flex items-center gap-1 rounded-full border border-border/70 bg-foreground/[0.03] p-1" role="group" aria-label="Show">
           {([["next", "Coming up"], ["done", "Delivered"]] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={side === id} onClick={() => setSide(id)} className={cn("h-7 rounded-md px-2.5 text-xs", side === id ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}>{label}</button>
+            <button key={id} type="button" aria-pressed={side === id} onClick={() => setSide(id)} className={cn("flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition", side === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>{side === id ? <span className="h-1 w-1 rounded-full bg-current" aria-hidden="true" /> : null}{label}</button>
           ))}
         </div>
       </header>
@@ -97,9 +97,9 @@ function WorkTabs({ tasks, title, who = true, action }: { tasks: ApiTask[]; titl
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="Show">
+          <div className="flex items-center gap-1 rounded-full border border-border/70 bg-foreground/[0.03] p-1" role="group" aria-label="Show">
             {([["open", `Assigned · ${live.length}`], ["done", `Delivered · ${done.length}`]] as const).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={side === id} onClick={() => setSide(id)} className={cn("h-7 rounded-md px-2.5 text-xs", side === id ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}>{label}</button>
+              <button key={id} type="button" aria-pressed={side === id} onClick={() => setSide(id)} className={cn("flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition", side === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>{side === id ? <span className="h-1 w-1 rounded-full bg-current" aria-hidden="true" /> : null}{label}</button>
             ))}
           </div>
           {action}
@@ -163,15 +163,15 @@ function Member({ member, tasks, onBack, team }: { member: TeamMember; tasks: Ap
       <button type="button" onClick={onBack} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5" />{team.name}</button>
       <header className="flex items-center gap-3">
         <Avatar className="h-11 w-11"><AvatarFallback>{getInitials(member.name)}</AvatarFallback></Avatar>
-        <div className="min-w-0"><h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold tracking-tight text-foreground">{member.name}<LevelBadge level={member.level} /></h1><p className="truncate text-xs text-muted-foreground">{member.email} · {member.role === "lead" ? "leads" : "member of"} {team.name}</p></div>
+        <div className="min-w-0"><h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">{member.name}<LevelBadge level={member.level} /></h1><p className="truncate text-xs text-muted-foreground">{member.email} · {member.role === "lead" ? "leads" : "member of"} {team.name}</p></div>
       </header>
       {team.can_see_work || member.id === me ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <KpiCard label="Open tasks" value={tasks.filter(open).length.toLocaleString()} note={`${inSession} in a session`} icon={ClipboardList} color="#6aa9ff" />
-            <KpiCard label="Late" value={tasks.filter(isLate).length.toLocaleString()} note="Past the due date" icon={AlarmClock} color="#ef4444" />
-            <KpiCard label="In review" value={tasks.filter((t) => t.stage === "review").length.toLocaleString()} note="Waiting for approval" icon={Eye} color="#9b6cff" />
-            <KpiCard label="Finished" value={tasks.filter((t) => !open(t)).length.toLocaleString()} note="All time" icon={CheckCircle2} color="#22c55e" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard icon={ClipboardList} label="Open tasks" value={tasks.filter(open).length.toLocaleString()} caption={`${inSession} in a session`} info="Tasks given to this person that aren't finished." />
+            <StatCard icon={AlarmClock} label="Late" value={tasks.filter(isLate).length.toLocaleString()} caption="Past the due date" info="Open tasks whose due date has passed." />
+            <StatCard icon={Eye} label="In review" value={tasks.filter((t) => t.stage === "review").length.toLocaleString()} caption="Waiting for approval" info="Tasks handed in and waiting for someone to approve them." />
+            <StatCard icon={CheckCircle2} label="Finished" value={tasks.filter((t) => !open(t)).length.toLocaleString()} caption="All time" info="Tasks this person has completed, all time." />
           </div>
           <WorkTabs tasks={tasks} title="Their work" who={false} />
           <Timeline tasks={tasks} who={false} />
@@ -210,21 +210,21 @@ export function TeamDetail({ team }: { team: Team | undefined }) {
     <div className="space-y-4">
       {back}
       <header data-nova-id={team.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl">
-        <div><h1 className="text-xl font-semibold tracking-tight text-foreground">{team.name}</h1>{team.description ? <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">{team.description}</p> : null}</div>
-        {canAdd && team.can_see_work ? <button type="button" onClick={() => setAdding(true)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New task for {team.name}</button> : null}
+        <div><h1 className="text-2xl font-semibold tracking-tight text-foreground">{team.name}</h1>{team.description ? <p className="mt-1 max-w-prose text-sm text-muted-foreground">{team.description}</p> : null}</div>
+        {canAdd && team.can_see_work ? <button type="button" onClick={() => setAdding(true)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />New task for {team.name}</button> : null}
       </header>
-      <dl className="orion-panel grid grid-cols-2 gap-4 p-4 sm:grid-cols-4">
+      <dl className="orion-panel grid grid-cols-2 gap-4 rounded-[20px] p-5 sm:grid-cols-4">
         {fact(leads.length === 1 ? "Team lead" : "Team leads", leads.map((l) => l.name).join(", ") || "Nobody yet")}
         {fact(team.managers.length === 1 ? "Manager" : "Managers", team.managers.map((m) => m.name).join(", ") || "Nobody yet")}
         {fact("People", team.members.length.toLocaleString())}
         {fact("Running sessions", team.can_see_work ? running.length.toLocaleString() : "—")}
       </dl>
       {team.can_see_work ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <KpiCard label="Open" value={counts.open.toLocaleString()} note="Assigned and not done" icon={ClipboardList} color="#6aa9ff" />
-          <KpiCard label="P0 and P1" value={counts.pressing.toLocaleString()} note="Urgent and high, open" icon={Flame} color="#f97316" />
-          <KpiCard label="Late" value={counts.late.toLocaleString()} note="Past the due date" icon={AlarmClock} color="#ef4444" />
-          <KpiCard label="Delivered" value={counts.done.toLocaleString()} note={counts.onTime === null ? "None with a due date yet" : `${counts.onTime}% on time`} icon={CheckCircle2} color="#22c55e" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard icon={ClipboardList} label="Open" value={counts.open.toLocaleString()} caption="Assigned and not done" info="Tasks given to this team that aren't finished." />
+          <StatCard icon={Flame} label="P0 and P1" value={counts.pressing.toLocaleString()} caption="Urgent and high, open" info="Open tasks marked Urgent (P0) or High (P1)." />
+          <StatCard icon={AlarmClock} label="Late" value={counts.late.toLocaleString()} caption="Past the due date" info="Open tasks whose due date has passed." />
+          <StatCard icon={CheckCircle2} label="Delivered" value={counts.done.toLocaleString()} caption={counts.onTime === null ? "None with a due date yet" : `${counts.onTime}% on time`} info="Tasks this team has completed, and how many met their due date." />
         </div>
       ) : null}
 

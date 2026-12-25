@@ -13,8 +13,8 @@ import { AlertTriangle, Loader2, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 
-export const label = "text-xs font-semibold uppercase tracking-[.12em] text-muted-foreground";
-export const field = "orion-glass-control rounded-md px-2 py-1.5 text-xs text-foreground outline-none";
+export const label = "text-xs font-medium text-muted-foreground";
+export const field = "orion-glass-control rounded-lg px-2.5 py-1.5 text-xs text-foreground outline-none";
 
 export function formatBytes(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";
@@ -47,12 +47,36 @@ export function ago(iso: string | null | undefined): string {
   return `${Math.round(s / 86400)} d ago`;
 }
 
+/**
+ * One bar per day for the last `days` days, oldest first, from a list that only
+ * has the days something happened. Days with nothing are kept as zero: a chart
+ * of only the busy days stretches one bar across the whole box.
+ */
+export function dailyBars(growth: { day: string; rows_written: number; commits: number }[], asOf: string | null | undefined, days = 30) {
+  const byDay = new Map(growth.map((g) => [g.day.slice(0, 10), g]));
+  const end = asOf ? new Date(asOf) : new Date(growth.at(-1)?.day ?? 0);
+  const last = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  return Array.from({ length: days }, (_, i) => {
+    const day = new Date(last - (days - 1 - i) * 86_400_000);
+    const hit = byDay.get(day.toISOString().slice(0, 10));
+    return {
+      label: day.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }),
+      title: day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+      value: hit?.rows_written ?? 0,
+      note: `${hit?.commits ?? 0} ${hit?.commits === 1 ? "commit" : "commits"}`,
+    };
+  });
+}
+
+/** "12.4K", "1.2M": a row count short enough for a chart axis. */
+export const compactCount = (n: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+
 export function Stat({ title, value, note, tone }: { title: string; value: React.ReactNode; note?: React.ReactNode; tone?: "warn" | "bad" | "good" }) {
   return (
-    <div className="orion-panel flex min-w-0 flex-col gap-0.5 px-3 py-2.5">
-      <span className={label}>{title}</span>
-      <span className={cn("truncate text-[18px] font-semibold leading-tight text-foreground",
-        tone === "warn" && "text-amber-300", tone === "bad" && "text-red-300", tone === "good" && "text-emerald-300")}>{value}</span>
+    <div className="orion-panel flex min-w-0 flex-col gap-1 rounded-[20px] p-4">
+      <span className="truncate text-sm font-medium text-foreground">{title}</span>
+      <span className={cn("truncate text-[26px] font-semibold leading-8 tracking-tight tabular-nums text-foreground",
+        tone === "warn" && "text-warning", tone === "bad" && "text-destructive", tone === "good" && "text-success")}>{value}</span>
       {note ? <span className="truncate text-xs text-muted-foreground">{note}</span> : null}
     </div>
   );
@@ -82,12 +106,12 @@ export function Tabs<T extends string>({ tabs, value, onChange, label: aria }: {
   tabs: { id: T; label: string; icon?: React.ComponentType<{ className?: string }>; badge?: React.ReactNode }[]; value: T; onChange: (t: T) => void; label: string;
 }) {
   return (
-    <nav className="flex flex-wrap gap-1 border-b border-border pb-1.5" role="tablist" aria-label={aria}>
+    <nav className="flex gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-foreground/[0.02] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label={aria}>
       {tabs.map((t) => (
         <button key={t.id} type="button" role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-          className={cn("flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition focus-visible:outline-2 focus-visible:outline-primary",
-            value === t.id ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>
-          {t.icon ? <t.icon className="h-3.5 w-3.5" /> : null} {t.label} {t.badge}
+          className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-primary",
+            value === t.id ? "bg-primary/12 text-primary ring-1 ring-primary/25" : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground")}>
+          {t.icon ? <t.icon className="h-4 w-4" /> : null} {t.label} {t.badge}
         </button>
       ))}
     </nav>

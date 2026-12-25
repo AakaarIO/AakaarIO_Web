@@ -402,7 +402,10 @@ export function NovaWorkspace() {
         </section>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-3">
+      {/* A bento row: the two short boxes stack on the left and together match
+          the height of Playbooks on the right, so no box leaves a gap under it. */}
+      <div className="grid items-stretch gap-5 lg:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-5">
         <section aria-label="Selected source" className={cn(card, "p-5")}>
           <div className="flex items-center gap-3"><SourceTile source={chosen} size="h-11 w-11" /><div className="min-w-0"><h2 className="truncate text-sm font-semibold text-foreground">{chosen.name}</h2><p className="text-xs text-muted-foreground">{stateText[chosen.state]}</p></div></div>
           <p className="mt-3 text-sm text-muted-foreground">{chosen.description}</p>
@@ -412,24 +415,25 @@ export function NovaWorkspace() {
           </div>
         </section>
 
-        <section aria-label="Playbooks" className={cn(card, "p-5")}>
-          <h2 className="text-sm font-semibold text-foreground">Playbooks</h2>
-          <ul className="mt-3 space-y-2">
-            {playbooks.filter((b) => !b.github || nova.repositories.length).map((b) => (
-              <li key={b.title}>
-                <button type="button" disabled={off} onClick={() => pose(b.ask)} className="orion-glass-control flex w-full items-start gap-2.5 rounded-xl p-3 text-left disabled:opacity-50">
-                  <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                  <span><span className="block text-sm font-semibold text-foreground">{b.title}</span><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{b.description}</span></span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section aria-label="How Nova answers" className={cn(card, "p-5")}>
+        <section aria-label="How Nova answers" className={cn(card, "flex-1 p-5")}>
           <h2 className="text-sm font-semibold text-foreground">How Nova answers</h2>
           <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-muted-foreground">
             {["It looks things up again for every question, so answers are current.", "It has your access and no more. Ask about someone you can’t see, and it says no.", "Ask it to do something, such as making a team and giving out tasks: it shows the plan, and does it step by step only when you press Run.", "It can’t open the Secure Vault."].map((x) => <li key={x} className="flex gap-2.5"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />{x}</li>)}
+          </ul>
+        </section>
+        </div>
+
+        <section aria-label="Playbooks" className={cn(card, "flex flex-col p-5 lg:col-span-2")}>
+          <h2 className="text-sm font-semibold text-foreground">Playbooks</h2>
+          <ul className="mt-3 grid flex-1 auto-rows-fr gap-2.5">
+            {playbooks.filter((b) => !b.github || nova.repositories.length).map((b) => (
+              <li key={b.title}>
+                <button type="button" disabled={off} onClick={() => pose(b.ask)} className="orion-glass-control flex h-full w-full items-center gap-3 rounded-2xl px-4 py-3 text-left transition hover:border-primary/40 disabled:opacity-50">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Zap className="h-4 w-4" aria-hidden="true" /></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold text-foreground">{b.title}</span><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{b.description}</span></span>
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       </div>

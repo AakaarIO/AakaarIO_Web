@@ -7,7 +7,7 @@ import { AlarmClock, ArrowRight, CalendarClock, CheckCircle2, ClipboardList, Cre
 import { toast } from "sonner";
 
 import { EmptyState } from "@/shared/components/ui/empty-state";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { type BarPoint, Gauge, InsightCard, PillBars, PillTabs, StatCard, TargetBar } from "@/shared/components/insights";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn } from "@/shared/lib/utils";
 import { ADMIN, AUDIT_PAGE, MANAGER, OWNER, TEAM_LEAD, useAccessMutations, useAudit, useOverview, type AuditRow, type Overview } from "../api";
@@ -79,35 +79,60 @@ function AuditList({ rows }: { rows: AuditRow[] }) {
 function Card({ title, action, children }: { title: string; action?: { label: string; href?: string; onClick?: () => void }; children: React.ReactNode }) {
   const link = "flex items-center gap-1 text-xs font-medium text-primary hover:underline";
   return (
-    <section className="orion-panel min-w-0 p-4">
-      <header className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {action?.href ? <Link href={action.href} className={link}>{action.label} <ArrowRight className="h-3 w-3" /></Link>
-          : action ? <button type="button" onClick={action.onClick} className={link}>{action.label} <ArrowRight className="h-3 w-3" /></button> : null}
-      </header>
+    <InsightCard
+      title={title}
+      bodyClassName="px-5 pb-4 pt-2"
+      action={action?.href ? <Link href={action.href} className={link}>{action.label} <ArrowRight className="h-3 w-3" /></Link>
+        : action ? <button type="button" onClick={action.onClick} className={link}>{action.label} <ArrowRight className="h-3 w-3" /></button> : undefined}
+    >
       {children}
-    </section>
+    </InsightCard>
   );
 }
+
+const countTasks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "task" : "tasks"}`;
+const countPeople = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;
+const plainNumber = (n: number) => n.toLocaleString();
 
 function OverviewSection({ data, open }: { data: Overview; open: (section: Section) => void }) {
   const { level, tasks } = data;
   const running = (useSessions().data ?? []).filter((s) => s.state === "active");
   const scope = level >= ADMIN ? "Across the company" : level === MANAGER ? "You and your reporting line" : level === TEAM_LEAD ? "You and the teams you lead" : "Assigned to you";
   const today = todayIn();
+  // The busiest teams first; a chart of more than twelve would be unreadable.
+  const teams = (data.teams ?? []).toSorted((a, b) => b.open - a.open).slice(0, 12);
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="Open tasks" value={tasks.open.toLocaleString()} note={scope} icon={ClipboardList} color="#6aa9ff" />
-        <KpiCard label="Late" value={tasks.overdue.toLocaleString()} note={tasks.overdue ? "Past their due date" : "Nothing is late"} icon={AlarmClock} color="#ef4444" />
-        <KpiCard label="Due this week" value={tasks.due_this_week.toLocaleString()} note={`${tasks.due_today} due today${tasks.in_review ? `, ${tasks.in_review} in review` : ""}`} icon={CalendarClock} color="#f5b84a" />
-        <KpiCard label="Done this week" value={tasks.completed_this_week.toLocaleString()} note="Since Monday" icon={CheckCircle2} color="#22c55e" />
-        {data.seats ? <KpiCard label="Active people" value={data.seats.limit ? `${data.seats.used} / ${data.seats.limit}` : data.seats.used.toLocaleString()} note={data.seats.limit ? "Seats used on your plan" : "In this workspace"} icon={Users} color="#9b6cff" onClick={() => open("people")} /> : null}
-        {data.teams ? <KpiCard label="Teams" value={data.teams.length.toLocaleString()} note="In this workspace" icon={UsersRound} color="#ff8f36" /> : null}
-        {data.pending_invites !== undefined ? <KpiCard label="Waiting to join" value={data.pending_invites.toLocaleString()} note={level >= ADMIN ? "Open invitations" : "Invited by you"} icon={MailPlus} color="#22d3c5" onClick={() => open("people")} /> : null}
+    <div className="space-y-4">
+      <div className="fill-row [--fill-min:240px]">
+        <StatCard icon={ClipboardList} label="Open tasks" value={tasks.open.toLocaleString()} caption={scope} info="Tasks that aren't finished, for the people this panel covers." />
+        <StatCard icon={AlarmClock} label="Late" value={tasks.overdue.toLocaleString()} caption={tasks.overdue ? "Past their due date" : "Nothing is late"} info="Open tasks whose due date has passed." />
+        <StatCard icon={CalendarClock} label="Due this week" value={tasks.due_this_week.toLocaleString()} caption={`${tasks.due_today} due today${tasks.in_review ? `, ${tasks.in_review} in review` : ""}`} info="Open tasks due between Monday and Sunday of this week." />
+        <StatCard icon={CheckCircle2} label="Done this week" value={tasks.completed_this_week.toLocaleString()} caption="Since Monday" info="Tasks completed since Monday." />
+        {data.seats ? <StatCard icon={Users} label="Active people" value={data.seats.limit ? `${data.seats.used} / ${data.seats.limit}` : data.seats.used.toLocaleString()} caption={data.seats.limit ? "Seats used on your plan" : "In this workspace"} info="People who can sign in, against the seats on your plan." onClick={() => open("people")} /> : null}
+        {data.teams ? <StatCard icon={UsersRound} label="Teams" value={data.teams.length.toLocaleString()} caption="In this workspace" info="Teams in your company." /> : null}
+        {data.pending_invites !== undefined ? <StatCard icon={MailPlus} label="Waiting to join" value={data.pending_invites.toLocaleString()} caption={level >= ADMIN ? "Open invitations" : "Invited by you"} info="Invitations sent that haven't been accepted yet." onClick={() => open("people")} /> : null}
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className={cn("grid gap-4", teams.length ? "xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" : "")}>
+        {teams.length ? (
+          <InsightCard title="Open work by team" subtitle={`${countTasks(tasks.open)} open · ${scope.toLowerCase()}`} action={<Link href="/team" className="text-xs font-medium text-primary hover:underline">Manage teams</Link>}>
+            <PillBars
+              data={teams.map<BarPoint>((team) => ({ label: team.name, title: team.name, value: team.open, note: `${team.overdue} late · ${countPeople(team.members)}` }))}
+              format={countTasks}
+              tickFormat={plainNumber}
+              height={236}
+              ariaLabel="Open tasks in each team"
+              empty="No team has open work right now."
+            />
+          </InsightCard>
+        ) : null}
+        <InsightCard title="On track" subtitle={scope} bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+          <Gauge share={tasks.open ? (tasks.open - tasks.overdue) / tasks.open : null} value={tasks.open ? `${Math.round((100 * (tasks.open - tasks.overdue)) / tasks.open)}%` : "—"} label={tasks.open ? "Open tasks not late" : "No open tasks"} />
+          <TargetBar label="Done this week" value={countTasks(tasks.completed_this_week)} targetLabel="Done + still due this week" target={(tasks.completed_this_week + tasks.due_this_week).toLocaleString()} share={tasks.completed_this_week + tasks.due_this_week ? tasks.completed_this_week / (tasks.completed_this_week + tasks.due_this_week) : null} />
+        </InsightCard>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card title="My open tasks" action={{ label: "All tasks", href: "/tasks" }}>
           {data.my_tasks.length ? (
             <ul className="divide-y divide-border">
@@ -141,13 +166,17 @@ function OverviewSection({ data, open }: { data: Overview; open: (section: Secti
         </Card>
 
         {data.by_level ? (
-          <Card title={level >= ADMIN ? "People by level" : "Your reporting line"} action={{ label: "People & Access", onClick: () => open("people") }}>
-            <ul className="divide-y divide-border">
-              {data.by_level.map((row) => (
-                <li key={row.level} className="flex items-center justify-between py-2"><LevelBadge level={row.level} /><span className="text-sm text-foreground tabular-nums">{row.count}</span></li>
-              ))}
-            </ul>
-          </Card>
+          <InsightCard title={level >= ADMIN ? "People by level" : "Your reporting line"} action={<button type="button" onClick={() => open("people")} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">People &amp; Access <ArrowRight className="h-3 w-3" /></button>}>
+            <PillBars
+              data={data.by_level.map<BarPoint>((row) => ({ label: row.name, title: row.name, value: row.count }))}
+              format={countPeople}
+              tickFormat={plainNumber}
+              height={236}
+              ariaLabel="People at each level"
+              onSelect={() => open("people")}
+              empty="Nobody yet."
+            />
+          </InsightCard>
         ) : null}
 
         {data.teams ? (
@@ -256,24 +285,15 @@ export function AccessPanel() {
     <div className="space-y-4">
       <header>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">{look.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{look.title}</h1>
           <LevelBadge level={data.level} />
           <span className="truncate text-xs text-muted-foreground">{data.workspace}</span>
         </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">{look.about}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{look.about}</p>
       </header>
 
       {sections.length > 1 ? (
-        <nav aria-label="Panel sections" className="flex gap-1 overflow-x-auto border-b border-border">
-          {sections.map((s) => (
-            <button key={s.id} type="button" onClick={() => setPicked(s.id)} aria-current={s.id === section ? "page" : undefined}
-              className={cn("relative shrink-0 px-3 py-2.5 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
-                s.id === section ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {s.label}
-              {s.id === section ? <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" /> : null}
-            </button>
-          ))}
-        </nav>
+        <PillTabs tabs={sections.map((item) => ({ label: item.label, value: item.id }))} value={section} onChange={setPicked} label="Panel sections" />
       ) : null}
 
       {section === "overview" ? <OverviewSection data={data} open={setPicked} />

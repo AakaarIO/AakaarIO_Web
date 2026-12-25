@@ -90,6 +90,9 @@ class EventOut(BaseModel):
     room_id: uuid.UUID | None = None
     all_day: bool = False
     series_id: uuid.UUID | None = None
+    #: The caller's part in it: "organiser" (they made it), "invited" (their
+    #: email is on it) or None (it is someone else's, on the shared calendar).
+    your_role: str | None = None
     #: How many events the request made (more than 1 for a series).
     count: int = 1
     warning: str | None = None
@@ -101,11 +104,24 @@ class CallbackIn(BaseModel):
     redirect_uri: str = Field(min_length=1, max_length=500)
 
 
-def _out(e: CalendarEvent, warning: str | None = None, count: int = 1) -> EventOut:
-    return EventOut(id=e.id, title=e.title, kind=e.kind, account=e.account, location=e.location, notes=e.notes,
-                    start_at=e.start_at, end_at=e.end_at, invitees=list(e.invitees or []), meet_url=e.meet_url,
-                    google_html_link=e.google_html_link, synced_to_google=bool(e.google_event_id), room_id=e.room_id,
-                    all_day=bool(e.all_day), series_id=e.series_id, count=count, warning=warning)
+def _role(e: CalendarEvent, viewer: Principal) -> str | None:
+    if e.created_by == viewer.user_id:
+        return "organiser"
+    if viewer.email.lower() in {i.lower() for i in e.invitees or []}:
+        return "invited"
+    return None
+
+
+def _out(
+    e: CalendarEvent, viewer: Principal, warning: str | None = None, count: int = 1
+) -> EventOut:
+    return EventOut(
+        id=e.id, title=e.title, kind=e.kind, account=e.account, location=e.location,
+        notes=e.notes, start_at=e.start_at, end_at=e.end_at, invitees=list(e.invitees or []),
+        meet_url=e.meet_url, google_html_link=e.google_html_link,
+        synced_to_google=bool(e.google_event_id), room_id=e.room_id, all_day=bool(e.all_day),
+        series_id=e.series_id, your_role=_role(e, viewer), count=count, warning=warning,
+    )
 
 
 # ── events ────────────────────────────────────────────────────────────────
@@ -120,7 +136,7 @@ async def list_events(db: Db, p: Read, start: Annotated[datetime, Query()], end:
         CalendarEvent.workspace_id == p.workspace_id, CalendarEvent.start_at < end, CalendarEvent.end_at > start,
         or_(CalendarEvent.room_id.is_(None), CalendarEvent.room_id.in_(visible_rooms(p))),
     ).order_by(CalendarEvent.start_at).limit(1000))).scalars().all()
-    return [_out(e) for e in rows]
+    return [_out(e, p) for e in rows]
 
 
 @router.post("/events", response_model=EventOut, status_code=status.HTTP_201_CREATED)
@@ -149,7 +165,7 @@ async def create_event(payload: EventIn, db: Db, p: Write, background: Backgroun
     await db.commit()
     background.add_task(nt.deliver_soon)
     await db.refresh(first)
-    return _out(first, warning, len(made))
+    return _out(first, p, warning, len(made))
 
 
 async def _get(db: AsyncSession, ws: uuid.UUID, event_id: uuid.UUID) -> CalendarEvent:
@@ -245,7 +261,7 @@ async def update_event(event_id: uuid.UUID, payload: EventIn, db: Db, p: Write, 
     await db.commit()
     background.add_task(nt.deliver_soon)
     await db.refresh(e)
-    return _out(e, warning)
+    return _out(e, p, warning)
 
 
 @router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)

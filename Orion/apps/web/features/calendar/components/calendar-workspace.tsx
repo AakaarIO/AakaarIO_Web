@@ -9,16 +9,35 @@ import { tempId } from "@/shared/lib/optimistic";
 import { joinAndOpen } from "@/features/meetings/join";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { type CSSProperties, type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import {
+  AlignLeft,
+  ArrowRight,
+  Building2,
+  CalendarDays,
   CalendarOff,
+  CalendarPlus,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Filter,
+  Clock,
+  ExternalLink,
+  Link2,
+  List,
+  ListTodo,
+  type LucideIcon,
+  MoreHorizontal,
+  PenLine,
   Plus,
   Repeat,
+  Search,
+  SlidersHorizontal,
+  Tag,
+  Type,
+  UserRound,
+  Video,
   Trash2,
   Users,
   X,
@@ -52,6 +71,8 @@ import {
   wallOf,
 } from "@/shared/lib/timezone";
 import { TaskDialog } from "@/features/tasks/components/task-dialog";
+import { CalendarSidebar, type YourEvents } from "./calendar-sidebar";
+import { Avatar, AvatarStack, type CalendarPlatform, EventChip, nameOf, PlatformIcon, platformMeta, platformOf, platforms } from "./people";
 
 /** Saved on the server (not a just-added, still-saving copy). */
 const isSaved = (id: string) => !id.startsWith("temp-");
@@ -63,16 +84,19 @@ const DURATIONS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 /** The choices plus the current value, so an event at 9:10 keeps 9:10. */
 const withValue = (choices: number[], value: number) =>
   choices.includes(value) ? choices : [...choices, value].sort((a, b) => a - b);
-const PX_PER_HOUR = 72;
-/** Opaque base under every event card — see the boxShadow note in TimeGrid. */
-const CARD_BASE = "#0a1120";
+/** Tall enough that a one-hour card holds the whole design: band, title, description, team. */
+const PX_PER_HOUR = 124;
+/** The week shows this many days across; the rest scroll in from the side. */
+const VISIBLE_DAYS = 4;
+/** The hour labels down the left. */
+const GUTTER = 68;
 /** Chrome accent for this workspace: aligns calendar controls with Orion teal. */
 const ACCENT = "var(--c-main, #ff6b00)"; // AakaarIO brand accent (shared theme)
 const kinds = Object.keys(eventKindMeta) as CalendarEventKind[];
 /** Named groups of emails that can be invited in one click (the workspace team). */
 type TeamGroups = Record<string, string[]>;
 /** `key` is the day as "2026-12-31" in the calendar's time zone. */
-type WeekDay = { label: string; date: number; month: string; key: string };
+type WeekDay = { label: string; name: string; date: number; month: string; key: string };
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function matchingTeam(value: string, teams: TeamGroups) {
@@ -111,6 +135,7 @@ function toGridEvents(e: ApiCalendarEvent, weekStart: Date, tz: string): OrionCa
     roomId: e.room_id ?? null,
     allDay: Boolean(e.all_day),
     seriesId: e.series_id ?? null,
+    yourRole: e.your_role ?? null,
     whole: {
       dayIndex: daysBetween(weekStart, start),
       startHour: hoursOf(start),
@@ -197,12 +222,6 @@ function timeRange(startHour: number, duration: number) {
     : `${part(startHour)} ${meridiem(startHour)} – ${part(end)} ${meridiem(end)}`;
 }
 
-/** Start time alone, "9:30 AM", for cards too narrow for the range. */
-function startLabel(startHour: number) {
-  const [h, m] = clock(startHour);
-  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? "PM" : "AM"}`;
-}
-
 /** Compact form for month cells, where a full "9:00 AM" will not fit. */
 function compactTime(hour: number) {
   const [h, m] = clock(hour);
@@ -218,35 +237,12 @@ function durationLabel(duration: number) {
 }
 
 /** "Tomorrow, May 30" style heading used to group the upcoming list by day. */
-function dayHeading(
-  label: string,
-  date: number,
-  month: string,
-  offsetFromToday: number,
-) {
-  const weekday: Record<string, string> = {
-    Mon: "Monday",
-    Tue: "Tuesday",
-    Wed: "Wednesday",
-    Thu: "Thursday",
-    Fri: "Friday",
-    Sat: "Saturday",
-    Sun: "Sunday",
-  };
-  const name =
-    offsetFromToday === 0
-      ? "Today"
-      : offsetFromToday === 1
-        ? "Tomorrow"
-        : (weekday[label] ?? label);
-  return `${name}, ${month} ${date}`;
-}
-
 const EVENT_RULES = { title: rules(required("a title for the event"), maxLength(200, "The title")) };
 
 function EventDialog({
   event,
   initial,
+  anchor,
   days,
   weekStart,
   teams,
@@ -257,6 +253,8 @@ function EventDialog({
 }: {
   event?: OrionCalendarEvent;
   initial?: Partial<CalendarEventDraft>;
+  /** What was clicked to open it: the form opens beside it. */
+  anchor?: Anchor;
   days: WeekDay[];
   /** Monday of the shown week: `dayIndex` counts from it (any number, so any date). */
   weekStart: Date;
@@ -302,7 +300,7 @@ function EventDialog({
   const [inviteeInput, setInviteeInput] = useState("");
   const [kindOpen, setKindOpen] = useState(false);
   const field =
-    "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none";
+    "orion-glass-control h-9 w-full rounded-lg px-3 text-sm text-foreground outline-none";
   const addInvitees = (values: string[], source?: string) => {
     const members = values.map((value) => value.trim().toLocaleLowerCase()).filter(Boolean);
     if (!members.length) return;
@@ -351,9 +349,42 @@ function EventDialog({
       setSaving(false);
     }
   }
+  // Opens beside what was clicked (a card, a slot, the Add button), like a
+  // popover; on narrow screens it is centred. It is placed by writing the
+  // position straight onto the form once it is measured.
+  const formRef = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const place = () => {
+      const zoom = Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      const viewW = window.innerWidth / zoom;
+      const viewH = window.innerHeight / zoom;
+      const width = form.offsetWidth;
+      const height = form.offsetHeight;
+      let left = (viewW - width) / 2;
+      let top = Math.max(8, Math.min(viewH - height - 8, viewH * 0.08));
+      if (anchor && viewW >= 900) {
+        const gap = 12;
+        left = anchor.left + anchor.width + gap;
+        if (left + width > viewW - 8) left = anchor.left - gap - width;
+        if (left < 8) left = anchor.left + anchor.width / 2 - width / 2;
+        top = anchor.top - 24;
+      }
+      const y = Math.max(8, Math.min(viewH - height - 8, top));
+      form.style.left = `${Math.max(8, Math.min(viewW - width - 8, left))}px`;
+      form.style.top = `${y}px`;
+      // It never moves while open: a control must not slide out from under
+      // the pointer. Growing (an error, more invitees) scrolls inside instead.
+      form.style.maxHeight = `${viewH - y - 8}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchor]);
   return (
     <div
-      className="fixed inset-0 z-50 grid h-dvh items-start justify-items-center px-4 py-4 sm:py-5"
+      className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-dialog-title"
@@ -362,40 +393,46 @@ function EventDialog({
         type="button"
         aria-label="Close event dialog"
         onClick={onClose}
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
       />
       <form
+        ref={formRef}
         onSubmit={submit}
-        className="orion-event-dialog neon-panel relative z-10 flex max-h-[calc(100dvh/var(--orion-zoom,1)_-_2rem)] w-full max-w-xl flex-col rounded-2xl p-4 shadow-floating sm:max-h-[calc(100dvh/var(--orion-zoom,1)_-_2.5rem)]"
+        style={{ left: 8, top: 8 }}
+        className="orion-event-dialog neon-panel fixed z-10 flex max-h-[calc(100dvh/var(--orion-zoom,1)_-_1rem)] w-[min(468px,calc(100vw/var(--orion-zoom,1)_-_1rem))] flex-col rounded-2xl p-4 shadow-floating"
       >
-        <header className="flex justify-between">
-          <div>
+        <header className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-foreground/[0.04] text-foreground">
+            {event ? <PenLine className="h-[18px] w-[18px]" /> : <CalendarPlus className="h-[18px] w-[18px]" />}
+          </span>
+          <div className="min-w-0 flex-1">
             <h2
               id="event-dialog-title"
               className="text-base font-semibold text-foreground"
             >
-              {event ? "Edit event" : "Create event"}
+              {event ? "Edit schedule" : "Create schedule"}
             </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Schedule the right people with clear context.
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {event ? "Change the details below, then save." : "Fill in the details below to add it to the calendar."}
             </p>
           </div>
           <button
             type="button"
             aria-label="Close"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center text-muted-foreground"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
-        <div className="-mx-4 mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-1">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-xs text-muted-foreground">
-            Event title
+        <div className="-mx-4 mt-4 min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 pb-1">
+          <FormRow icon={Type} label="Title" htmlFor="event-title">
             <input
+              id="event-title"
               autoFocus
               value={draft.title}
+              placeholder="What is it about?"
               onChange={(e) =>
                 setDraft((d) => ({ ...d, title: e.target.value }))
               }
@@ -403,25 +440,33 @@ function EventDialog({
               className={`${field} aria-[invalid]:border-destructive/60`}
             />
             <FieldError id={v.errorId("title")} message={v.error("title")} />
-          </label>
-          <label className="text-xs text-muted-foreground">
-            Account or team
-            <input
-              value={draft.account}
+          </FormRow>
+          <FormRow icon={AlignLeft} label="Description" htmlFor="event-notes">
+            <textarea
+              id="event-notes"
+              rows={2}
+              value={draft.notes}
+              placeholder="Add a description"
               onChange={(e) =>
-                setDraft((d) => ({ ...d, account: e.target.value }))
+                setDraft((d) => ({ ...d, notes: e.target.value }))
               }
-              onBlur={() => {
-                const team = matchingTeam(draft.account, teams);
-                if (team) addInvitees([...teams[team]], `${team} (${teams[team].length} members)`);
-              }}
-              className={field}
+              className="orion-glass-control min-h-[60px] w-full resize-none rounded-lg px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
-          </label>
-          <div className="text-xs text-muted-foreground">
-            <div className="flex items-center justify-between">
-              <label htmlFor="event-date">Date</label>
-              <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
+          </FormRow>
+          <FormRow icon={CalendarDays} label="Date" htmlFor="event-date">
+            <div className="flex items-center gap-2">
+              <input
+                id="event-date"
+                type="date"
+                value={dayKey(addDays(weekStart, draft.dayIndex))}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  const picked = new Date(`${e.target.value}T00:00:00Z`);
+                  setDraft((d) => ({ ...d, dayIndex: daysBetween(weekStart, picked) }));
+                }}
+                className={cn(field, "min-w-0 flex-1")}
+              />
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-foreground">
                 <input
                   type="checkbox"
                   checked={draft.allDay}
@@ -431,108 +476,211 @@ function EventDialog({
                 All day
               </label>
             </div>
-            <input
-              id="event-date"
-              type="date"
-              value={dayKey(addDays(weekStart, draft.dayIndex))}
-              onChange={(e) => {
-                if (!e.target.value) return;
-                const picked = new Date(`${e.target.value}T00:00:00Z`);
-                setDraft((d) => ({ ...d, dayIndex: daysBetween(weekStart, picked) }));
-              }}
-              className={field}
-            />
             {startsInPast ? <span className="mt-1 block text-xs text-warning">This time has already passed. Pick a later time, or save it to record a past event.</span> : null}
-          </div>
+          </FormRow>
           {draft.allDay ? null : (
-          <>
-          <label className="text-xs text-muted-foreground">
-            Start time
-            <select
-              value={draft.startHour}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, startHour: Number(e.target.value) }))
-              }
-              className={field}
-            >
-              {withValue(EVENT_START_TIMES, draft.startHour).map((hour) => (
-                  <option key={hour} value={hour}>
-                    {timeLabel(hour)}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label className="text-xs text-muted-foreground">
-            Duration
-            <select
-              value={draft.duration}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, duration: Number(e.target.value) }))
-              }
-              className={field}
-            >
-              {withValue(DURATIONS, draft.duration).map((hours) => (
-                <option key={hours} value={hours}>
-                  {durationLabel(hours)}
-                </option>
-              ))}
-            </select>
-          </label>
-          </>
-          )}
-          <div className="relative text-xs text-muted-foreground">
-            <span>Event type</span>
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={kindOpen}
-              disabled={Boolean(room)}
-              title={room ? "A capsule booking is always a meeting" : undefined}
-              onClick={() => setKindOpen((open) => !open)}
-              className="orion-glass-control mt-1.5 flex h-10 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none disabled:opacity-60"
-            >
-              <span className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[draft.kind].color }} />
-                {eventKindMeta[draft.kind].label}
-              </span>
-              <ChevronDown className={cn("h-4 w-4 transition-transform", kindOpen && "rotate-180")} />
-            </button>
-            {kindOpen ? (
-              <div role="listbox" aria-label="Event type" className="neon-panel absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-xl p-1.5 shadow-floating">
-                {kinds.map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    role="option"
-                    aria-selected={draft.kind === kind}
-                    onClick={() => { setDraft((current) => ({ ...current, kind })); setKindOpen(false); }}
-                    className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-foreground transition hover:bg-primary/10", draft.kind === kind && "bg-primary/12 text-primary")}
-                  >
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[kind].color }} />
-                    {eventKindMeta[kind].label}
-                    {draft.kind === kind ? <Check className="ml-auto h-3.5 w-3.5" /> : null}
-                  </button>
-                ))}
+            <FormRow icon={Clock} label="Time" htmlFor="event-start">
+              <div className="flex items-center gap-2">
+                <select
+                  id="event-start"
+                  value={draft.startHour}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, startHour: Number(e.target.value) }))
+                  }
+                  className={cn(field, "min-w-0 flex-1")}
+                >
+                  {withValue(EVENT_START_TIMES, draft.startHour).map((hour) => (
+                    <option key={hour} value={hour}>
+                      {timeLabel(hour)}
+                    </option>
+                  ))}
+                </select>
+                <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <select
+                  aria-label="Ends at"
+                  value={draft.duration}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, duration: Number(e.target.value) }))
+                  }
+                  className={cn(field, "min-w-0 flex-1")}
+                >
+                  {withValue(DURATIONS, draft.duration).map((hours) => (
+                    <option key={hours} value={hours}>
+                      {endLabel(draft.startHour, hours)}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : null}
-          </div>
+            </FormRow>
+          )}
+          <FormRow icon={Tag} label="Type">
+            <div className="relative">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={kindOpen}
+                aria-label="Event type"
+                disabled={Boolean(room)}
+                title={room ? "A capsule booking is always a meeting" : undefined}
+                onClick={() => setKindOpen((open) => !open)}
+                className="orion-glass-control flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-sm text-foreground outline-none disabled:opacity-60"
+              >
+                <span className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[draft.kind].color }} />
+                  {eventKindMeta[draft.kind].label}
+                </span>
+                <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", kindOpen && "rotate-180")} />
+              </button>
+              {kindOpen ? (
+                <div role="listbox" aria-label="Event type" className="neon-panel absolute left-0 right-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-xl p-1.5 shadow-floating">
+                  {kinds.map((kind) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      role="option"
+                      aria-selected={draft.kind === kind}
+                      onClick={() => { setDraft((current) => ({ ...current, kind })); setKindOpen(false); }}
+                      className={cn("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-foreground transition hover:bg-primary/10", draft.kind === kind && "bg-primary/12 text-primary")}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: eventKindMeta[kind].color }} />
+                      {eventKindMeta[kind].label}
+                      {draft.kind === kind ? <Check className="ml-auto h-3.5 w-3.5" /> : null}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </FormRow>
           {!event && (rooms.data ?? []).length ? (
-            <label className="text-xs text-muted-foreground">
-              Capsule <span className="opacity-70">(optional)</span>
+            <FormRow icon={Video} label="Capsule" htmlFor="event-capsule">
               <select
+                id="event-capsule"
                 value={draft.roomId}
                 onChange={(e) => setDraft((d) => ({ ...d, roomId: e.target.value, ...(e.target.value ? { kind: "meeting" as const } : {}) }))}
                 className={field}
               >
-                <option value="">No capsule</option>
+                <option value="">No capsule (optional)</option>
                 {(rooms.data ?? []).map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name} · {r.members.length} {r.members.length === 1 ? "person" : "people"}
                   </option>
                 ))}
               </select>
-            </label>
+            </FormRow>
           ) : null}
+          {room ? (
+            <FormRow icon={Users} label="Team">
+              <div className="rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2.5 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">Booked in {room.name}</p>
+                <p className="mt-0.5">
+                  Everyone in the capsule ({room.members.map((m) => m.name).join(", ")}) gets the invite. A capsule holds one meeting at a time, so every date must be free.
+                </p>
+              </div>
+            </FormRow>
+          ) : (
+            <FormRow icon={Users} label="Team" htmlFor="event-invitees">
+              {draft.invitees.length ? (
+                <div className="mb-1.5 flex flex-wrap gap-1.5">
+                  {draft.invitees.map((email) => (
+                    <span key={email} title={email} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-foreground/[0.04] py-1 pl-1 pr-1.5 text-xs text-foreground">
+                      <Avatar email={email} className="h-6 w-6 ring-0" />
+                      <span className="truncate">{nameOf(email)}</span>
+                      <button type="button" aria-label={`Remove ${email}`} onClick={() => removeInvitee(email)} className="text-muted-foreground transition hover:text-foreground">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="event-invitees"
+                  value={inviteeInput}
+                  onChange={(e) => setInviteeInput(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addInviteeInput(); } }}
+                  onBlur={addInviteeInput}
+                  placeholder="Add an email or a team name"
+                  className={cn(field, "min-w-0 flex-1 placeholder:text-muted-foreground")}
+                />
+                <button
+                  type="button"
+                  aria-label="Add to the invite list"
+                  onClick={addInviteeInput}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              {Object.keys(teams).length ? (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {Object.keys(teams).map((team) => (
+                    <button key={team} type="button" onClick={() => addInvitees([...teams[team]], `${team} (${teams[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-primary">
+                      + {team} · {teams[team].length}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </FormRow>
+          )}
+          <FormRow icon={Link2} label="Link" htmlFor="event-location">
+            <input
+              id="event-location"
+              value={draft.location}
+              placeholder="Room, address or meeting link"
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, location: e.target.value }))
+              }
+              className={cn(field, "placeholder:text-muted-foreground")}
+            />
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={draft.googleMeet}
+                  onChange={(e) => setDraft((d) => ({ ...d, googleMeet: e.target.checked }))}
+                  className="accent-[var(--c-main,#ff6b00)]"
+                />
+                Add a Google Meet link
+              </label>
+              {event?.meetUrl ? (
+                <a
+                  href={event.meetUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => {
+                    if (!isSaved(event.id)) return;
+                    e.preventDefault();
+                    void joinAndOpen(event.id, event.meetUrl!);
+                  }}
+                  className="text-xs font-semibold text-primary"
+                >
+                  Join Google Meet ↗
+                </a>
+              ) : null}
+            </div>
+            {event?.meetUrl ? null : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {googleConnected
+                  ? "Everyone invited gets an email with a calendar invite."
+                  : "Everyone invited gets an email with a calendar invite. Connect Google Calendar in the side panel to add Meet links."}
+              </p>
+            )}
+          </FormRow>
+          <FormRow icon={Building2} label="Account" htmlFor="event-account">
+            <input
+              id="event-account"
+              value={draft.account}
+              placeholder="Company or team (optional)"
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, account: e.target.value }))
+              }
+              onBlur={() => {
+                const team = matchingTeam(draft.account, teams);
+                if (team) addInvitees([...teams[team]], `${team} (${teams[team].length} members)`);
+              }}
+              className={cn(field, "placeholder:text-muted-foreground")}
+            />
+          </FormRow>
           {!event ? (
             <RepeatPicker
               first={firstKey}
@@ -541,108 +689,15 @@ function EventDialog({
               onChange={(repeat) => setDraft((d) => ({ ...d, repeat }))}
             />
           ) : event.seriesId ? (
-            <p className="sm:col-span-2 flex items-center gap-2 rounded-lg border border-border/70 bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
+            <p className="flex items-center gap-2 rounded-lg border border-border/70 bg-foreground/[0.02] px-3 py-2 text-xs text-muted-foreground">
               <Repeat className="h-3.5 w-3.5 shrink-0 text-primary" />
               Part of a repeating meeting. Changes here apply to this date only.
             </p>
           ) : null}
-          {room ? (
-            <div className="sm:col-span-2 rounded-lg border border-primary/25 bg-primary/[0.06] px-3 py-2.5 text-xs text-muted-foreground">
-              <p className="font-medium text-foreground">Booked in {room.name}</p>
-              <p className="mt-0.5">
-                Everyone in the capsule ({room.members.map((m) => m.name).join(", ")}) gets the invite. A capsule holds one meeting at a time, so every date must be free.
-              </p>
-            </div>
-          ) : (
-          <div className="sm:col-span-2">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <label htmlFor="event-invitees">Invite members</label>
-              <span>{draft.invitees.length} invited</span>
-            </div>
-            <div className="orion-glass-control mt-1.5 rounded-lg p-2">
-              <div className="flex flex-wrap gap-1.5">
-                {draft.invitees.map((email) => (
-                  <span key={email} className="inline-flex items-center gap-1 rounded-md bg-primary/12 px-2 py-1 text-xs text-primary">
-                    {email}
-                    <button type="button" aria-label={`Remove ${email}`} onClick={() => removeInvitee(email)} className="text-primary/80 hover:text-primary"><X className="h-3 w-3" /></button>
-                  </span>
-                ))}
-                <input
-                  id="event-invitees"
-                  value={inviteeInput}
-                  onChange={(e) => setInviteeInput(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addInviteeInput(); } }}
-                  onBlur={addInviteeInput}
-                  placeholder="Add email, or a team name"
-                  className="min-w-44 flex-1 bg-transparent px-1 py-1 text-sm text-foreground outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {Object.keys(teams).map((team) => (
-                <button key={team} type="button" onClick={() => addInvitees([...teams[team]], `${team} (${teams[team].length} members)`)} className="rounded-full border border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-primary">
-                  {team} · {teams[team].length}
-                </button>
-              ))}
-            </div>
-          </div>
-          )}
-          <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-            <label className="flex items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
-                checked={draft.googleMeet}
-                onChange={(e) => setDraft((d) => ({ ...d, googleMeet: e.target.checked }))}
-              />
-              Add Google Meet video link
-            </label>
-            {event?.meetUrl ? (
-              <a
-                href={event.meetUrl}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => {
-                  if (!isSaved(event.id)) return;
-                  e.preventDefault();
-                  void joinAndOpen(event.id, event.meetUrl!);
-                }}
-                className="text-xs font-semibold text-primary"
-              >
-                Join Google Meet ↗
-              </a>
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                {googleConnected
-                  ? "Everyone invited gets an email with a calendar invite."
-                  : "Everyone invited gets an email with a calendar invite. Connect Google Calendar (right panel) to add Meet links."}
-              </span>
-            )}
-          </div>
-          <label className="text-xs text-muted-foreground">
-            Location
-            <input
-              value={draft.location}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, location: e.target.value }))
-              }
-              className={field}
-            />
-          </label>
-          <label className="text-xs text-muted-foreground sm:col-span-2">
-            Notes
-            <textarea
-              value={draft.notes}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, notes: e.target.value }))
-              }
-              className="orion-glass-control mt-1.5 min-h-16 w-full resize-none rounded-lg p-2.5 text-sm text-foreground outline-none"
-            />
-          </label>
+          {event && event.kind === "meeting" && event.invitees?.length ? <InviteStatus eventId={event.id} className="mt-1" /> : null}
         </div>
-        {event && event.kind === "meeting" && event.invitees?.length ? <InviteStatus eventId={event.id} className="mt-3" /> : null}
-        </div>
-        <footer className="-mx-4 mt-3 flex shrink-0 items-center justify-between border-t border-border px-4 pt-3">
-          <div>
+        <footer className="-mx-4 mt-3 flex shrink-0 items-center justify-between gap-3 border-t border-border px-4 pt-3">
+          <div className="min-w-0">
             {event && onDelete ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <button
@@ -651,7 +706,7 @@ function EventDialog({
                   className="flex items-center gap-2 text-xs text-destructive"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  {event.seriesId ? "Delete this date" : "Delete event"}
+                  {event.seriesId ? "Delete this date" : "Delete"}
                 </button>
                 {event.seriesId ? (
                   <button
@@ -665,32 +720,93 @@ function EventDialog({
               </div>
             ) : null}
           </div>
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-2">
             <button
               type="button"
+              // Keeps focus where it is, so leaving an empty title does not
+              // flash its error on the way out.
+              onMouseDown={(e) => e.preventDefault()}
               onClick={onClose}
-              className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground"
+              className="h-9 rounded-lg border border-border px-5 text-xs font-medium text-foreground transition hover:bg-foreground/[0.05]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || Boolean(repeatIssue)}
-              className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
+              className="h-9 rounded-lg px-5 text-xs font-semibold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+              style={{ backgroundColor: ACCENT }}
             >
               {saving
                 ? "Saving…"
                 : event
-                  ? "Save changes"
+                  ? "Save"
                   : draft.repeat.mode !== "none" && !repeatIssue
-                    ? `Create ${repeatDates(firstKey, draft.repeat).length} meetings`
-                    : "Create event"}
+                    ? `Save ${repeatDates(firstKey, draft.repeat).length} meetings`
+                    : "Save"}
             </button>
           </div>
         </footer>
       </form>
     </div>
   );
+}
+
+/** One line of the form: an icon and label on the left, the control on the right. */
+function FormRow({
+  icon: Icon,
+  label,
+  htmlFor,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  const caption = (
+    <>
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {label}
+    </>
+  );
+  return (
+    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-[108px_minmax(0,1fr)] sm:gap-3">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className="flex items-center gap-2 text-xs text-muted-foreground sm:h-9">
+          {caption}
+        </label>
+      ) : (
+        <span className="flex items-center gap-2 text-xs text-muted-foreground sm:h-9">{caption}</span>
+      )}
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+/** "10:30 AM · 1h 30m": where an event of `hours` from `start` ends. */
+function endLabel(start: number, hours: number) {
+  const end = start + hours;
+  return `${timeLabel(end % 24)}${end >= 24 ? " (next day)" : ""} · ${durationLabel(hours)}`;
+}
+
+/** A box on screen in CSS pixels (the app is zoomed, so client pixels are divided out). */
+export type Anchor = { left: number; top: number; width: number; height: number };
+
+function zoomOf() {
+  return Number.parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+}
+
+function anchorOf(el: Element): Anchor {
+  const rect = el.getBoundingClientRect();
+  const zoom = zoomOf();
+  return { left: rect.left / zoom, top: rect.top / zoom, width: rect.width / zoom, height: rect.height / zoom };
+}
+
+/** A point the person clicked, as a zero-size anchor. */
+function anchorAt(clientX: number, clientY: number): Anchor {
+  const zoom = zoomOf();
+  return { left: clientX / zoom, top: clientY / zoom, width: 0, height: 0 };
 }
 
 function TimeGrid({
@@ -701,14 +817,16 @@ function TimeGrid({
   onSelectDay,
   onEvent,
   onCreate,
+  onDelete,
 }: {
   days: WeekDay[];
   timeZone: string;
   events: OrionCalendarEvent[];
   selectedDay: number;
   onSelectDay: (day: number) => void;
-  onEvent: (event: OrionCalendarEvent) => void;
-  onCreate: (day: number, hour: number) => void;
+  onEvent: (event: OrionCalendarEvent, at: Anchor) => void;
+  onCreate: (day: number, hour: number, at: Anchor) => void;
+  onDelete: (event: OrionCalendarEvent) => void;
 }) {
   // The clock starts null and is filled in after mount. Seeding it with
   // `new Date()` renders one time on the server and a later one on the client,
@@ -723,11 +841,58 @@ function TimeGrid({
   // Open an hour before now (in the calendar's zone), so the current time and
   // what comes next are on screen; an 8:30 PM meeting is visible at 8 PM.
   const scroller = useRef<HTMLDivElement>(null);
+  const firstKey = days[0]?.key ?? "";
+  const shownWeek = useRef<string | null>(null);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || days.length <= VISIBLE_DAYS) return;
+    const column = (el.clientWidth - GUTTER) / VISIBLE_DAYS;
+    const left = selectedDay * column;
+    const inSight = left >= el.scrollLeft - 1 && left + column <= el.scrollLeft + el.clientWidth - GUTTER + 1;
+    if (shownWeek.current === firstKey && inSight) return;
+    const opening = shownWeek.current === null;
+    shownWeek.current = firstKey;
+    el.scrollTo({
+      left: Math.min(selectedDay, days.length - VISIBLE_DAYS) * column,
+      behavior: opening ? "auto" : "smooth",
+    });
+  }, [firstKey, selectedDay, days.length]);
   useEffect(() => {
     if (!scroller.current) return;
     const hour = wallOf(new Date(), timeZone).getUTCHours();
     scroller.current.scrollTop = Math.max(0, Math.min(23, hour - 1)) * PX_PER_HOUR;
   }, [timeZone]);
+  // The ⋯ menu of one card. It is drawn on the page, not in the card, so the
+  // card's rounded clipping cannot cut it off.
+  const [menu, setMenu] = useState<{ event: OrionCalendarEvent; card: Anchor; top: number; left: number } | null>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu]);
+  function openMenu(event: OrionCalendarEvent, button: HTMLElement) {
+    const zoom = zoomOf();
+    const rect = button.getBoundingClientRect();
+    const width = 208;
+    const height = 172;
+    const viewW = window.innerWidth / zoom;
+    const viewH = window.innerHeight / zoom;
+    const left = Math.max(8, Math.min(viewW - width - 8, rect.right / zoom - width));
+    const below = rect.bottom / zoom + 4;
+    const top = below + height > viewH - 8 ? Math.max(8, rect.top / zoom - 4 - height) : below;
+    const card = button.closest("[data-nova-id]");
+    setMenu({ event, card: card ? anchorOf(card) : anchorOf(button), top, left });
+  }
   const wallNow = now ? wallOf(now, timeZone) : null;
   const todayKey = wallNow ? dayKey(wallNow) : "";
   const currentHour = wallNow ? hoursOf(wallNow) : 0;
@@ -748,74 +913,98 @@ function TimeGrid({
   const columnDay = (visibleIndex: number) => (days.length === 1 ? selectedDay : visibleIndex);
   const allDay = events.filter((event) => event.allDay);
   const timed = events.filter((event) => !event.allDay);
+  const menuButton = (event: OrionCalendarEvent, className?: string) => (
+    <button
+      type="button"
+      aria-label={`More for ${event.title}`}
+      aria-haspopup="menu"
+      onClick={(e) => {
+        e.stopPropagation();
+        openMenu(event, e.currentTarget);
+      }}
+      // Enter and Space press this button, not the card under it.
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+      }}
+      className={cn(
+        "grid h-6 w-6 shrink-0 place-items-center rounded-lg text-[#344054] transition hover:bg-black/[0.06] hover:text-[#101828] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/30",
+        className,
+      )}
+    >
+      <MoreHorizontal className="h-4 w-4" />
+    </button>
+  );
 
   return (
-    <div ref={scroller} className="h-full overflow-auto">
-      <div className="min-w-[880px]">
+    // A width container, so the week can be four columns of whatever width it
+    // has: the grid is as wide as all seven, and scrolls sideways.
+    <div ref={scroller} className="h-full overflow-auto [container-type:inline-size]">
+      <div
+        style={{
+          width:
+            days.length > VISIBLE_DAYS
+              ? `max(calc(${GUTTER}px + ${days.length} * ((100cqw - ${GUTTER}px) / ${VISIBLE_DAYS})), ${GUTTER + days.length * 190}px)`
+              : "100%",
+        }}
+      >
         <div
-          className="sticky top-0 z-30 grid grid-cols-[68px_repeat(var(--days),1fr)] border-b bg-popover/95 orion-grid-line backdrop-blur-sm"
+          className="sticky top-0 z-40 grid grid-cols-[68px_repeat(var(--days),1fr)] border-b bg-popover/95 orion-grid-line backdrop-blur-sm"
           style={{ "--days": days.length } as CSSProperties}
         >
-          {/* "GMT" over the offset: one line overflowed the 68px gutter. */}
-          <div className="flex flex-col items-end justify-end pb-3 pr-3 text-right font-medium leading-tight text-muted-foreground">
+          {/* "GMT" over the offset: one line does not fit the 68px gutter. */}
+          <div className="sticky left-0 z-10 flex flex-col items-end justify-center bg-popover pr-3 text-right text-xs font-medium leading-tight text-muted-foreground">
             {(() => {
               const zone = offsetLabel(timeZone, now ?? undefined);
               const match = zone.match(/^([A-Z]+)(.*)$/);
               return match && match[2] ? (
                 <>
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
-                    {match[1]}
-                  </span>
-                  <span className="text-[11px] tabular-nums">{match[2]}</span>
+                  <span className="text-muted-foreground/70">{match[1]}</span>
+                  <span className="tabular-nums">{match[2]}</span>
                 </>
               ) : (
-                <span className="text-[11px]">{zone}</span>
+                <span>{zone}</span>
               );
             })()}
           </div>
           {days.map((day, index) => {
             const isToday = day.key === todayKey;
+            const isSelected = days.length > 1 && index === selectedDay && !isToday;
             return (
               <button
-                key={day.label}
+                key={day.key}
                 type="button"
                 onClick={() => onSelectDay(index)}
-                className="border-l orion-grid-line py-2.5 text-center transition hover:bg-foreground/[0.03]"
+                aria-label={`${day.name} ${day.month} ${day.date}`}
+                className="border-l orion-grid-line px-1.5 py-2 text-center transition hover:bg-foreground/[0.03]"
               >
+                {/* Today is a raised box with a filled date, the way the image
+                    marks it; any other day is a name and a ringed date. */}
                 <span
                   className={cn(
-                    "block text-xs font-medium",
-                    isToday ? "text-primary" : "text-muted-foreground",
+                    "mx-auto flex h-10 max-w-[190px] items-center justify-center gap-2 rounded-xl px-2 text-[13px]",
+                    isToday
+                      ? "border border-border bg-foreground/[0.06] font-semibold text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                      : isSelected
+                        ? "bg-foreground/[0.04] font-medium text-foreground"
+                        : "font-medium text-muted-foreground",
                   )}
                 >
-                  {day.label}
-                </span>
-                {/* Today collapses to a circled number; the rest spell the
-                    date out, so a column is readable without the header row. */}
-                <span className="mt-1 grid h-8 place-items-center">
-                  {isToday ? (
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-[15px] font-semibold leading-none text-primary-foreground shadow-[0_0_18px_rgba(230, 123, 46,0.35)]">
-                      {day.date}
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        "rounded-md px-2 py-0.5 text-sm font-semibold leading-none",
-                        index === selectedDay
-                          ? "bg-foreground/[0.08] text-foreground"
-                          : "text-foreground",
-                      )}
-                    >
-                      {day.month} {day.date}
-                    </span>
-                  )}
+                  <span className="truncate">{day.name}</span>
+                  <span
+                    className={cn(
+                      "grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums",
+                      isToday ? "bg-primary text-primary-foreground" : "border border-border text-foreground",
+                    )}
+                  >
+                    {day.date}
+                  </span>
                 </span>
               </button>
             );
           })}
           {allDay.length ? (
             <>
-              <div className="flex items-start justify-end whitespace-nowrap border-t orion-grid-line pr-3 pt-2 text-[11px] font-medium text-muted-foreground/80">
+              <div className="sticky left-0 z-10 flex items-start justify-end whitespace-nowrap border-t bg-popover orion-grid-line pr-3 pt-2 text-[11px] font-medium text-muted-foreground/80">
                 All day
               </div>
               {days.map((day, visibleIndex) => (
@@ -829,14 +1018,14 @@ function TimeGrid({
                           key={event.id}
                           data-nova-id={event.id}
                           type="button"
-                          onClick={() => onEvent(event)}
+                          onClick={(e) => onEvent(event, anchorOf(e.currentTarget))}
                           title={`${event.title}\nAll day`}
-                          className="flex min-w-0 items-center gap-1.5 rounded-md border px-2 py-1 text-left text-xs font-semibold text-white/95 transition hover:brightness-125"
-                          style={{ backgroundColor: `${meta.color}26`, borderColor: `${meta.color}40` }}
+                          className="flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs font-semibold text-[#101828] transition hover:brightness-95"
+                          style={{ backgroundColor: meta.card.band, borderColor: meta.card.border }}
                         >
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.color }} />
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.card.ink }} />
                           <span className="truncate">{event.title}</span>
-                          {event.seriesId ? <Repeat className="ml-auto h-3 w-3 shrink-0 text-white/55" aria-label="Repeats" /> : null}
+                          {event.seriesId ? <Repeat className="ml-auto h-3 w-3 shrink-0 text-[#475467]" aria-label="Repeats" /> : null}
                         </button>
                       );
                     })}
@@ -850,11 +1039,20 @@ function TimeGrid({
           style={{ "--days": days.length } as CSSProperties}
         >
           {/* Hour ruler. Labels sit ON the line they name, which is why they are
-              nudged up by half a line-height rather than centred in the row. */}
+              nudged up by half a line-height rather than centred in the row.
+              It stays put while the days scroll sideways under it. */}
           <div
-            className="relative border-r orion-grid-line"
+            className="sticky left-0 z-30 border-r bg-popover orion-grid-line"
             style={{ height: gridHeight }}
           >
+            {showCurrentTime ? (
+              <span
+                className="absolute right-1 z-10 whitespace-nowrap rounded-full bg-foreground px-1.5 py-0.5 text-xs font-semibold tabular-nums text-background shadow-[0_4px_12px_-4px_rgba(0,0,0,.6)]"
+                style={{ top: currentTimeTop - 11 }}
+              >
+                {currentTimeLabel}
+              </span>
+            ) : null}
             {HOURS.slice(1).map((hour) => (
               <span
                 key={hour}
@@ -879,9 +1077,9 @@ function TimeGrid({
                 className={cn(
                   "relative border-r orion-grid-line last:border-r-0",
                   isTodayColumn
-                    ? "bg-primary/[0.022]"
+                    ? "bg-foreground/[0.025]"
                     : isWeekend
-                      ? "bg-white/[0.015]"
+                      ? "bg-white/[0.012]"
                       : "",
                 )}
                 style={{
@@ -890,126 +1088,113 @@ function TimeGrid({
                   // background so events and labels have a line to sit on.
                   backgroundImage: `repeating-linear-gradient(to bottom, rgba(255,255,255,0.07) 0 1px, transparent 1px ${PX_PER_HOUR / 2}px, rgba(255,255,255,0.03) ${PX_PER_HOUR / 2}px ${PX_PER_HOUR / 2 + 1}px, transparent ${PX_PER_HOUR / 2 + 1}px ${PX_PER_HOUR}px)`,
                 }}
+                title="Double-click to add a schedule"
                 onDoubleClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
+                  const zoom = zoomOf();
                   const hour = Math.min(
                     HOURS.at(-1)! + 0.5,
                     Math.max(
                       HOURS[0],
                       Math.round(
-                        (HOURS[0] + (e.clientY - rect.top) / PX_PER_HOUR) * 2,
+                        (HOURS[0] + (e.clientY - rect.top) / zoom / PX_PER_HOUR) * 2,
                       ) / 2,
                     ),
                   );
-                  onCreate(actualDay, hour);
+                  onCreate(actualDay, hour, anchorAt(e.clientX, e.clientY));
                 }}
               >
-                {dayEvents.length === 0 ? (
-                  <span className="pointer-events-none absolute inset-x-0 top-1/3 flex flex-col items-center gap-2 text-muted-foreground/60">
-                    <CalendarOff className="h-5 w-5" />
-                    <span className="text-xs">No events</span>
-                  </span>
-                ) : null}
-
                 {dayEvents.map((event) => {
                   const meta = eventKindMeta[event.kind];
-                  // Every card carries the full set — title, range, account,
-                  // attendees — so the floor is the height that fits all of it
-                  // rather than a height that drops rows as events get shorter.
+                  const tone = meta.card;
                   const top = (event.startHour - HOURS[0]) * PX_PER_HOUR + 2;
                   const height = Math.min(
                     gridHeight - top - 2,
                     Math.max(66, event.duration * PX_PER_HOUR - 4),
                   );
-                  // Short cards (an hour is ~68px) get one title line with the
-                  // time and people on a single row; taller ones add a second
-                  // title line and the account. Rows never overlap.
-                  const roomy = height >= 92;
-                  // "Internal" is the placeholder for no account: a grey letter
-                  // tile for it is noise, so only real accounts get a logo.
-                  const hasAccount =
-                    !!event.account && event.account !== "Internal";
+                  // The design's card: a light body in the event's hue, a deeper
+                  // band holding a white label chip and the ⋯ menu, a dark title,
+                  // a grey description and a "Team" row with faces. Rows are
+                  // added as the card gets taller, never squeezed.
+                  const compact = height < 76;
+                  // Under an hour and a quarter the card is tight: one line of
+                  // title and one of description, so all four parts still fit.
+                  const tight = height < 150;
+                  const people = event.invitees ?? [];
+                  const about = event.notes || event.location;
+                  const showDetails = !compact && height >= 112;
+                  const aboutLines = height >= 230 ? "line-clamp-3" : height >= 180 ? "line-clamp-2" : "line-clamp-1";
+                  const team =
+                    event.account && event.account !== "Internal"
+                      ? event.account
+                      : people.length
+                        ? "Team"
+                        : "Just you";
                   return (
-                    <button
+                    <div
                       key={`${event.id}-${event.dayIndex}`}
                       data-nova-id={event.id}
-                      type="button"
-                      onClick={() => onEvent(event)}
-                      title={`${event.title}\n${timeRange(event.startHour, event.duration)}${hasAccount ? `\n${event.account}` : ""}`}
-                      // A container, so the card lays itself out by its own width:
-                      // a seven-day week leaves each card far narrower than a day view.
-                      className="@container group absolute left-1 right-1 z-10 flex flex-col overflow-hidden rounded-[10px] border px-2.5 py-1.5 text-left text-foreground backdrop-blur-sm transition-[transform,box-shadow,border-color] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-[0_12px_28px_-12px_var(--card-glow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--card-glow)]"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => onEvent(event, anchorOf(e.currentTarget))}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onEvent(event, anchorOf(e.currentTarget));
+                        }
+                      }}
+                      title={`${event.title}\n${timeRange(event.startHour, event.duration)}`}
+                      className="@container group absolute left-1.5 right-1.5 z-10 flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left text-[#101828] transition-[transform,box-shadow] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-[0_16px_32px_-16px_rgba(0,0,0,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--card-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
                       style={{
                         top,
                         height,
-                        // Opaque base under the tint. Without it the now-line
-                        // and hour rules show through the card.
-                        backgroundColor: CARD_BASE,
-                        backgroundImage: `linear-gradient(160deg, ${meta.color}30 0%, ${meta.color}14 45%, ${meta.color}08 100%)`,
-                        borderColor: `${meta.color}38`,
-                        // Top highlight and a soft drop: reads as a raised glass tile.
-                        boxShadow: `inset 0 1px 0 rgba(255,255,255,0.07), 0 4px 14px -6px rgba(0,0,0,0.6)`,
-                        ["--card-glow" as string]: `${meta.color}aa`,
+                        backgroundColor: tone.body,
+                        borderColor: tone.border,
+                        boxShadow: "0 1px 2px rgba(16,24,40,0.06), 0 8px 20px -14px rgba(0,0,0,0.6)",
+                        ["--card-ink" as string]: tone.ink,
                       }}
                     >
-                      <span
-                        className={cn(
-                          "break-words text-[13px] font-semibold leading-[16px] tracking-[-0.01em] text-white/95 @[160px]:text-sm",
-                          roomy ? "line-clamp-2" : "line-clamp-1",
-                        )}
-                      >
-                        {event.title}
-                      </span>
-                      <span className="mt-1 flex min-w-0 items-center gap-1.5">
-                        {hasAccount && !roomy ? (
-                          <CompanyBrand
-                            company={event.account}
-                            showName={false}
-                            // The time outranks the logo: it only joins the row
-                            // once the card is wide enough for both.
-                            className="hidden shrink-0 @[150px]:inline-flex"
-                            iconClassName="h-3.5 w-3.5 rounded-[3px] ring-1 ring-white/10"
-                          />
-                        ) : null}
-                        {/* Narrow cards show only the start; the range is in the
-                            tooltip and the detail panel. */}
-                        <span
-                          className="shrink-0 whitespace-nowrap text-[11px] font-semibold leading-[16px] tabular-nums tracking-wide"
-                          style={{ color: meta.color }}
-                        >
-                          <span className="@[200px]:hidden">
-                            {startLabel(event.startHour)}
+                      {compact ? (
+                        <div className="flex min-h-0 flex-1 flex-col justify-center px-3 py-1.5" style={{ backgroundColor: tone.band }}>
+                          <span className="flex min-w-0 items-center gap-1">
+                            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#101828]">
+                              {event.title}
+                            </span>
+                            {event.seriesId ? <Repeat className="h-3 w-3 shrink-0 text-[#475467]" aria-label="Repeats" /> : null}
+                            {menuButton(event, "-mr-1.5")}
                           </span>
-                          <span className="hidden @[200px]:inline">
+                          <span className="whitespace-nowrap text-xs font-semibold tabular-nums" style={{ color: tone.ink }}>
                             {timeRange(event.startHour, event.duration)}
                           </span>
-                        </span>
-                        <span className="min-w-0 flex-1" />
-                        {event.seriesId ? (
-                          <Repeat className="hidden h-3 w-3 shrink-0 text-white/50 @[120px]:block" aria-label="Repeats" />
-                        ) : null}
-                        {event.attendees > 0 ? (
-                          <span
-                            className="hidden h-[18px] shrink-0 @[104px]:inline-flex items-center gap-1 rounded-full px-1.5 text-[10.5px] font-semibold tabular-nums leading-none text-white/80"
-                            style={{ backgroundColor: `${meta.color}1f` }}
-                            aria-label={`${event.attendees} ${event.attendees === 1 ? "attendee" : "attendees"}`}
-                          >
-                            <Users
-                              className="h-3 w-3"
-                              style={{ color: meta.color }}
-                            />
-                            {event.attendees}
-                          </span>
-                        ) : null}
-                      </span>
-                      {roomy && hasAccount ? (
-                        <CompanyBrand
-                          company={event.account}
-                          className="mt-auto min-w-0 gap-1.5 pt-1 text-[11px] leading-[16px] text-white/55"
-                          iconClassName="h-4 w-4 rounded-[4px] ring-1 ring-white/10"
-                        />
-                      ) : null}
-                    </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className={cn("flex shrink-0 items-center gap-1 px-2 @[150px]:gap-1.5 @[150px]:px-2.5", tight ? "h-[34px]" : "h-10")} style={{ backgroundColor: tone.band }}>
+                            <EventChip event={event} light />
+                            {event.seriesId ? <Repeat className="h-3.5 w-3.5 shrink-0 text-[#475467]" aria-label="Repeats" /> : null}
+                            <span className="min-w-0 flex-1" />
+                            {menuButton(event, "-mr-1")}
+                          </div>
+                          <div className={cn("flex min-h-0 flex-1 flex-col px-3", tight ? "py-2" : "pb-2.5 pt-2.5")}>
+                            <span className={cn("break-words text-sm font-semibold leading-5 tracking-[-0.01em] text-[#101828]", tight ? "line-clamp-1" : "line-clamp-2")}>
+                              {event.title}
+                            </span>
+                            {showDetails ? (
+                              <span className={cn("mt-0.5 text-xs leading-[18px]", about ? "text-[#667085]" : "italic text-[#667085]", aboutLines)}>
+                                {about || "No description added"}
+                              </span>
+                            ) : null}
+                            {showDetails ? (
+                              <span className={cn("mt-auto flex min-w-0 items-center gap-2 border-t border-black/[0.06]", tight ? "pt-1.5" : "pt-2.5")}>
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#101828]">{team}</span>
+                                <AvatarStack emails={people} max={4} light size={tight ? "h-6 w-6 min-w-6 ring-white" : "h-7 w-7 min-w-7 ring-white"} />
+                              </span>
+                            ) : null}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -1021,82 +1206,79 @@ function TimeGrid({
           {showCurrentTime ? (
             <div
               aria-label={`Current time: ${currentTimeLabel}`}
-              className="pointer-events-none absolute left-[68px] right-0 z-0 border-t-2 border-red-500/80"
+              className="pointer-events-none absolute left-[68px] right-0 z-0 h-px bg-foreground/70"
               style={{ top: currentTimeTop }}
-            >
-              <span className="absolute -left-1 -top-[5px] h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_10px_rgba(239,68,68,.8)]" />
-              {/* The current time, in the gutter over the hour labels. */}
-              <span className="absolute -left-[64px] -top-[10px] rounded-full bg-red-500 px-1.5 py-[2px] text-[10px] font-semibold leading-[14px] tabular-nums text-white shadow-[0_0_12px_rgba(239,68,68,.55)]">
-                {currentTimeLabel}
-              </span>
-            </div>
+            />
           ) : null}
         </div>
       </div>
+      {menu
+        ? createPortal(
+            <>
+              <button type="button" aria-label="Close menu" onClick={() => setMenu(null)} className="fixed inset-0 z-[60] cursor-default" />
+              <div role="menu" aria-label={menu.event.title} className="neon-panel fixed z-[61] w-[208px] rounded-xl p-1.5 shadow-floating" style={{ top: menu.top, left: menu.left }}>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const { event, card } = menu;
+                    setMenu(null);
+                    onEvent(event, card);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                >
+                  <PenLine className="h-3.5 w-3.5 text-muted-foreground" />
+                  {menu.event.roomId ? "Open in Sync-up" : "Open details"}
+                </button>
+                {menu.event.meetUrl && isSaved(menu.event.id) ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const { event } = menu;
+                      setMenu(null);
+                      void joinAndOpen(event.id, event.meetUrl!);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                  >
+                    <Video className="h-3.5 w-3.5 text-muted-foreground" />
+                    Join video call
+                  </button>
+                ) : null}
+                {menu.event.googleLink ? (
+                  <a
+                    role="menuitem"
+                    href={menu.event.googleLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => setMenu(null)}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                    Open in Google Calendar
+                  </a>
+                ) : null}
+                {!menu.event.roomId && isSaved(menu.event.id) ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const { event } = menu;
+                      setMenu(null);
+                      onDelete(event);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-destructive transition hover:bg-destructive/10"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {menu.event.seriesId ? "Delete this date" : "Delete"}
+                  </button>
+                ) : null}
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
     </div>
-  );
-}
-
-function MiniMonth({
-  anchor,
-  selected,
-  todayKey,
-  onPick,
-  onMonth,
-}: {
-  todayKey: string;
-  /** Any day in the month to show (the week being viewed). */
-  anchor: Date;
-  selected: Date;
-  onPick: (day: Date) => void;
-  onMonth: (firstOfMonth: Date) => void;
-}) {
-  // Wall dates (see shared/lib/timezone): read with the UTC getters.
-  const first = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 1));
-  const length = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 0)).getUTCDate();
-  const blanks = Array.from({ length: first.getUTCDay() });
-  const label = first.toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
-  return (
-    <section className="orion-panel p-3">
-      <header className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-foreground">{label}</h3>
-        <div className="flex gap-1.5">
-          <button type="button" aria-label="Previous month" onClick={() => onMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - 1, 1)))}>
-            <ChevronLeft className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-          </button>
-          <button type="button" aria-label="Next month" onClick={() => onMonth(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1)))}>
-            <ChevronRight className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-          </button>
-        </div>
-      </header>
-      <div className="mt-3 grid grid-cols-7 gap-y-1 text-center">
-        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
-          <span key={day} className="pb-1 text-xs text-muted-foreground">
-            {day}
-          </span>
-        ))}
-        {blanks.map((_, index) => (
-          <span key={`b-${index}`} />
-        ))}
-        {Array.from({ length }, (_, index) => addDays(first, index)).map((day) => (
-          <button
-            key={day.getUTCDate()}
-            type="button"
-            onClick={() => onPick(day)}
-            className={cn(
-              "mx-auto grid h-7 w-7 place-items-center rounded-full text-xs transition hover:bg-foreground/[0.06]",
-              dayKey(day) === todayKey
-                ? "bg-primary font-semibold text-primary-foreground"
-                : dayKey(day) === dayKey(selected)
-                  ? "bg-foreground/[0.10] text-foreground"
-                  : "text-foreground",
-            )}
-          >
-            {day.getUTCDate()}
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -1133,9 +1315,27 @@ export function CalendarWorkspace() {
     kind?: CalendarEventKind;
   } | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [visibleKinds, setVisibleKinds] = useState<Set<CalendarEventKind>>(
     () => new Set(kinds),
   );
+  const [visiblePlatforms, setVisiblePlatforms] = useState<Set<CalendarPlatform>>(
+    () => new Set(platforms),
+  );
+  const [search, setSearch] = useState("");
+  /** Just the events this person made or is invited to. */
+  const [onlyMine, setOnlyMine] = useState(false);
+  // The clock for "next up", filled in after mount so the server and the
+  // first client render agree.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+  /** What was clicked to open the form, so it opens beside it. */
+  const [dialogAnchor, setDialogAnchor] = useState<Anchor | null>(null);
   // One zone for the grid, labels, today and the now-line: the person's own
   // (from /auth/me), else this browser's. Days below are wall dates in it.
   const timeZone = useTimeZone();
@@ -1158,6 +1358,7 @@ export function CalendarWorkspace() {
         const date = addDays(weekStart, index);
         return {
           label,
+          name: date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }),
           date: date.getUTCDate(),
           month: date.toLocaleDateString("en-US", {
             month: "short",
@@ -1215,14 +1416,30 @@ export function CalendarWorkspace() {
         .filter((e) => e.dayIndex >= 0 && e.dayIndex <= 6),
     [apiEvents, weekStart, timeZone],
   );
-  const filteredEvents = useMemo(
-    () => events.filter((event) => visibleKinds.has(event.kind)),
-    [events, visibleKinds],
+  /** The type and platform boxes, and the search box, all at once. */
+  const shows = useCallback(
+    (event: OrionCalendarEvent) => {
+      if (!visibleKinds.has(event.kind) || !visiblePlatforms.has(platformOf(event))) return false;
+      if (onlyMine && !event.yourRole) return false;
+      const query = search.trim().toLocaleLowerCase();
+      if (!query) return true;
+      return [event.title, event.notes, event.location, event.account, ...(event.invitees ?? [])]
+        .some((text) => text?.toLocaleLowerCase().includes(query));
+    },
+    [visibleKinds, visiblePlatforms, search, onlyMine],
   );
-  const monthLabel = weekStart.toLocaleDateString("en-US", {
-    month: "long",
-    timeZone: "UTC",
-  });
+  const filteredEvents = useMemo(() => events.filter(shows), [events, shows]);
+  /** How many of this week's events each box would show, before filtering. */
+  const { kindCounts, platformCounts } = useMemo(() => {
+    const byKind = Object.fromEntries(kinds.map((kind) => [kind, 0])) as Record<CalendarEventKind, number>;
+    const byPlatform = Object.fromEntries(platforms.map((platform) => [platform, 0])) as Record<CalendarPlatform, number>;
+    for (const event of firstPieces(events)) {
+      byKind[event.kind] += 1;
+      byPlatform[platformOf(event)] += 1;
+    }
+    return { kindCounts: byKind, platformCounts: byPlatform };
+  }, [events]);
+  const hidden = kinds.length - visibleKinds.size + platforms.length - visiblePlatforms.size + (onlyMine ? 1 : 0);
   // Which column is actually today, or -1 when the user has paged to another
   // week. The grid and the upcoming list both key off this, so they agree.
   const todayKey = useTodayKey(timeZone);
@@ -1230,6 +1447,51 @@ export function CalendarWorkspace() {
     () => weekDays.findIndex((day) => day.key === todayKey),
     [weekDays, todayKey],
   );
+  /**
+   * This person's own numbers for the week in view: the calendar is shared,
+   * so only events they made or are invited to count (`yourRole`).
+   */
+  const yours = useMemo<YourEvents>(() => {
+    const all = firstPieces(events);
+    const mine = all.filter((event) => event.yourRole);
+    const seenToday = new Set<string>();
+    for (const piece of events) if (piece.yourRole && piece.dayIndex === todayIndex) seenToday.add(piece.id);
+    const hours = events
+      .filter((piece) => piece.yourRole && !piece.allDay)
+      .reduce((sum, piece) => sum + piece.duration, 0);
+    // Next up: the first of theirs that has not ended yet, across all that is
+    // loaded; one that has already begun is shown as happening now.
+    const next =
+      now === null
+        ? undefined
+        : apiEvents
+            .filter((e) => e.your_role && new Date(e.end_at).getTime() > now)
+            .sort((a, b) => a.start_at.localeCompare(b.start_at))[0];
+    const nextWall = next ? wallOf(new Date(next.start_at), timeZone) : null;
+    const running = Boolean(next && now !== null && new Date(next.start_at).getTime() <= now);
+    const endWall = next ? wallOf(new Date(next.end_at), timeZone) : null;
+    return {
+      week: mine.length,
+      onCalendar: all.length,
+      today: todayIndex >= 0 ? seenToday.size : null,
+      organised: mine.filter((event) => event.yourRole === "organiser").length,
+      invited: mine.filter((event) => event.yourRole === "invited").length,
+      hours: hours ? durationLabel(Math.round(hours * 4) / 4) : "0h",
+      next:
+        next && nextWall
+          ? {
+              title: next.title,
+              now: running,
+              when: running
+                ? next.all_day || !endWall
+                  ? "Happening now · all day"
+                  : `Happening now · until ${timeLabel(hoursOf(endWall))}`
+                : `${nextWall.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })} · ${next.all_day ? "All day" : timeLabel(hoursOf(nextWall))}`,
+              day: startOfDay(nextWall),
+            }
+          : null,
+    };
+  }, [events, apiEvents, todayIndex, now, timeZone]);
   const rangeLabel = useMemo(() => {
     if (view === "month")
       return monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -1257,10 +1519,10 @@ export function CalendarWorkspace() {
   const eventsByDay = useMemo(() => {
     const map = new Map<string, OrionCalendarEvent[]>();
     for (const e of apiEvents) {
-      if (!visibleKinds.has(e.kind)) continue;
       // Every day the event touches, in the calendar's zone.
       const monday = mondayOf(wallOf(new Date(e.start_at), timeZone));
       for (const piece of toGridEvents(e, monday, timeZone)) {
+        if (!shows(piece)) continue;
         const key = dayKey(addDays(monday, piece.dayIndex));
         const bucket = map.get(key);
         if (bucket) bucket.push(piece);
@@ -1268,7 +1530,7 @@ export function CalendarWorkspace() {
       }
     }
     return map;
-  }, [apiEvents, visibleKinds, timeZone]);
+  }, [apiEvents, shows, timeZone]);
   /** Weeks from this week to the one holding `day` (a wall date). */
   const weeksTo = (day: Date) =>
     Math.round(daysBetween(mondayOf(wallOf(new Date(), timeZone)), mondayOf(day)) / 7);
@@ -1277,20 +1539,34 @@ export function CalendarWorkspace() {
     setSelectedDay((day.getUTCDay() + 6) % 7);
     setView("day");
   }
-  const upcomingGroups = useMemo(() => {
-    const sorted = firstPieces(filteredEvents).sort(
-      (a, b) => a.dayIndex - b.dayIndex || a.startHour - b.startHour,
-    );
-    const from = todayIndex < 0 ? 0 : todayIndex;
-    const ahead = sorted.filter((event) => event.dayIndex >= from);
-    const groups = new Map<number, OrionCalendarEvent[]>();
-    for (const event of (ahead.length ? ahead : sorted).slice(0, 6)) {
-      const bucket = groups.get(event.dayIndex);
-      if (bucket) bucket.push(event);
-      else groups.set(event.dayIndex, [event]);
+  /** A date picked in the side panel: show it in the view that is open. */
+  function pickDate(day: Date) {
+    setWeekOffset(weeksTo(day));
+    setSelectedDay((day.getUTCDay() + 6) % 7);
+    if (view === "agenda") setView("week");
+  }
+  /** Back or forward one day, week or month, whichever view is open. */
+  function step(by: -1 | 1) {
+    if (view === "day") {
+      const next = selectedDay + by;
+      if (next < 0 || next > 6) setWeekOffset((value) => value + by);
+      setSelectedDay((next + 7) % 7);
+      return;
     }
-    return [...groups.entries()];
-  }, [filteredEvents, todayIndex]);
+    if (view === "month") {
+      setWeekOffset(weeksTo(new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + by, 1))));
+      return;
+    }
+    setWeekOffset((value) => value + by);
+  }
+  function goToday() {
+    setWeekOffset(0);
+    setSelectedDay((wallOf(new Date(), timeZone).getUTCDay() + 6) % 7);
+  }
+  function openEvent(event: OrionCalendarEvent, at?: Anchor) {
+    setDialogAnchor(at ?? null);
+    setDialogEvent(event);
+  }
   const editingDraft =
     dialogEvent === null && draftSlot
       ? {
@@ -1397,7 +1673,8 @@ export function CalendarWorkspace() {
     return Math.min(23.5, Math.ceil(now * 2) / 2);
   }
   const [taskOpen, setTaskOpen] = useState(false);
-  function createAt(day = selectedDay, hour = nextSlot(day), kind?: CalendarEventKind) {
+  function createAt(day = selectedDay, hour = nextSlot(day), kind?: CalendarEventKind, at?: Anchor) {
+    setDialogAnchor(at ?? null);
     setDraftSlot({ day, hour, kind });
     setDialogEvent(null);
   }
@@ -1453,163 +1730,246 @@ export function CalendarWorkspace() {
       return next;
     });
   }
+  function togglePlatform(platform: CalendarPlatform) {
+    setVisiblePlatforms((current) => {
+      const next = new Set(current);
+      if (next.has(platform)) next.delete(platform);
+      else next.add(platform);
+      return next;
+    });
+  }
 
   return (
     // The shell leaves 5.5rem under every page for the floating assistant
     // button. The calendar is a fixed-height app view, so it takes back all
     // but 1rem of that; only the side panel needs to clear the button.
-    <div className="-mb-[4.5rem] flex h-[calc(100%+4.5rem)] flex-col gap-3">
-      <header className="flex shrink-0 items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-foreground">Calendar</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Manage your schedule, meetings, and important activities.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="relative">
-            <button
-              type="button"
-              aria-expanded={filterOpen}
-              onClick={() => setFilterOpen((open) => !open)}
-              className="orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground"
-            >
-              <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-              Filters
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 text-muted-foreground transition-transform",
-                  filterOpen && "rotate-180",
-                )}
-              />
-            </button>
-            {filterOpen ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Close filters"
-                  onClick={() => setFilterOpen(false)}
-                  className="fixed inset-0 z-30 cursor-default"
-                />
-                <div className="neon-panel absolute right-0 top-11 z-40 w-48 rounded-xl p-1.5">
-                  {kinds.map((kind) => {
-                    const active = visibleKinds.has(kind);
-                    return (
-                      <button
-                        key={kind}
-                        type="button"
-                        onClick={() => toggleKind(kind)}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
-                      >
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: eventKindMeta[kind].color }}
-                        />
-                        <span className="flex-1">
-                          {eventKindMeta[kind].label}
-                        </span>
-                        {active ? (
-                          <Check className="h-3.5 w-3.5 text-primary" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => setTaskOpen(true)}
-            className="orion-glass-control flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-medium text-foreground"
-          >
-            <Plus className="h-4 w-4" />
-            New task
-          </button>
-          <button
-            type="button"
-            onClick={() => createAt(todayIndex >= 0 ? todayIndex : selectedDay)}
-            className="flex h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
-            style={{
-              backgroundColor: ACCENT,
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            New event
-          </button>
-        </div>
-      </header>
-      <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_260px]">
-        <main className="flex min-h-0 min-w-0 flex-col">
-          <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setWeekOffset(0)}
-              className="orion-glass-control h-8 rounded-lg px-3 text-sm text-foreground"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              aria-label="Previous period"
-              onClick={() => setWeekOffset((value) => value - 1)}
-              className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              aria-label="Next period"
-              onClick={() => setWeekOffset((value) => value + 1)}
-              className="orion-glass-control grid h-8 w-8 place-items-center rounded-lg"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-            {/* The chevron is not decoration: the label zooms out to the month
-                grid, which is where you pick a different date. */}
-            <button
-              type="button"
-              onClick={() => setView("month")}
-              className="mr-auto flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm font-semibold text-foreground transition hover:bg-foreground/[0.06]"
-            >
-              {rangeLabel}
-              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-            </button>
-
-            {/* View switcher. One segmented control rather than four separate
-                buttons, so the active view reads as a position, not a colour. */}
+    <div className="-mb-[4.5rem] flex h-[calc(100%+4.5rem)] flex-col">
+      <div className="orion-panel flex min-h-0 flex-1 overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {/* The toolbar: views and dates on the left, find and add on the right.
+              It sits above the grid's sticky day header (z-40), so its Filter
+              and ⋯ menus open over the header instead of under it. */}
+          <div className="relative z-50 flex shrink-0 flex-wrap items-center gap-2 border-b border-border/70 px-3 py-2.5">
             <div
               role="tablist"
               aria-label="Calendar view"
-              className="orion-glass-control flex h-8 items-center gap-0.5 rounded-lg p-0.5"
+              className="flex h-9 items-center gap-0.5 rounded-xl border border-border/70 bg-foreground/[0.03] p-1"
             >
-              {(["day", "week", "month", "agenda"] as CalendarView[]).map(
-                (option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    role="tab"
-                    aria-selected={view === option}
-                    onClick={() => setView(option)}
-                    className={cn(
-                      "h-7 rounded-md px-3 text-sm font-medium capitalize transition",
-                      view === option
-                        ? "text-white"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                    style={
-                      view === option
-                        ? { backgroundColor: ACCENT }
-                        : undefined
-                    }
-                  >
-                    {option}
-                  </button>
-                ),
-              )}
+              {(["day", "week", "month"] as CalendarView[]).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === option}
+                  onClick={() => setView(option)}
+                  className={cn(
+                    "h-7 min-w-[64px] rounded-lg px-3 text-sm font-medium capitalize transition",
+                    view === option
+                      ? "bg-popover text-foreground shadow-[0_1px_0_rgba(255,255,255,0.06),0_4px_12px_-6px_rgba(0,0,0,0.7)] ring-1 ring-border"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Previous period"
+                onClick={() => step(-1)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next period"
+                onClick={() => step(1)}
+                className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.06] hover:text-foreground"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <h2 className="ml-1 whitespace-nowrap text-sm font-semibold text-foreground">{rangeLabel}</h2>
+              <button
+                type="button"
+                onClick={goToday}
+                className="ml-2 h-7 rounded-lg border border-border/70 px-2.5 text-xs font-medium text-foreground transition hover:bg-foreground/[0.05]"
+              >
+                Today
+              </button>
+              {loading ? <span className="ml-2 text-xs text-muted-foreground">Loading…</span> : null}
+            </div>
+            <div className="ml-auto flex items-center gap-2">
+              <label className="relative hidden md:block">
+                <span className="sr-only">Search the calendar</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search events, notes or people…"
+                  className="orion-glass-control h-9 w-[240px] rounded-lg pl-8 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground lg:w-[280px]"
+                />
+              </label>
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-expanded={filterOpen}
+                  onClick={() => setFilterOpen((open) => !open)}
+                  className={cn(
+                    "orion-glass-control flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground",
+                    hidden > 0 && "ring-1 ring-primary/50",
+                  )}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />
+                  Filter
+                  {hidden > 0 ? (
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground">{hidden}</span>
+                  ) : null}
+                </button>
+                {filterOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close filters"
+                      onClick={() => setFilterOpen(false)}
+                      className="fixed inset-0 z-30 cursor-default"
+                    />
+                    <div className="neon-panel absolute right-0 top-11 z-40 w-56 rounded-xl p-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setOnlyMine((value) => !value)}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                      >
+                        <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="flex-1">Only my events</span>
+                        {onlyMine ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                      </button>
+                      <p className="px-2.5 pb-1 pt-2.5 text-xs font-medium text-muted-foreground">Type</p>
+                      {kinds.map((kind) => (
+                        <button
+                          key={kind}
+                          type="button"
+                          onClick={() => toggleKind(kind)}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                        >
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: eventKindMeta[kind].color }} />
+                          <span className="flex-1">{eventKindMeta[kind].label}</span>
+                          {visibleKinds.has(kind) ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                        </button>
+                      ))}
+                      <p className="px-2.5 pb-1 pt-2.5 text-xs font-medium text-muted-foreground">Platform</p>
+                      {platforms.map((platform) => (
+                        <button
+                          key={platform}
+                          type="button"
+                          onClick={() => togglePlatform(platform)}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                        >
+                          <PlatformIcon platform={platform} />
+                          <span className="flex-1">{platformMeta[platform].label}</span>
+                          {visiblePlatforms.has(platform) ? <Check className="h-3.5 w-3.5 text-primary" /> : null}
+                        </button>
+                      ))}
+                      {hidden > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVisibleKinds(new Set(kinds));
+                            setVisiblePlatforms(new Set(platforms));
+                            setOnlyMine(false);
+                          }}
+                          className="mt-1 w-full border-t border-border px-2.5 pt-2 text-left text-xs text-primary transition hover:text-primary/80"
+                        >
+                          Show everything
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="More calendar options"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen((open) => !open)}
+                  className="orion-glass-control grid h-9 w-9 place-items-center rounded-lg text-foreground"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                {moreOpen ? (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Close options"
+                      onClick={() => setMoreOpen(false)}
+                      className="fixed inset-0 z-30 cursor-default"
+                    />
+                    <div role="menu" className="neon-panel absolute right-0 top-11 z-40 w-60 rounded-xl p-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setView("agenda");
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                      >
+                        <List className="h-3.5 w-3.5 text-muted-foreground" />
+                        Agenda list
+                        {view === "agenda" ? <Check className="ml-auto h-3.5 w-3.5 text-primary" /> : null}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreOpen(false);
+                          setTaskOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                      >
+                        <ListTodo className="h-3.5 w-3.5 text-muted-foreground" />
+                        New task
+                      </button>
+                      {google?.configured ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setMoreOpen(false);
+                            if (google.connected && google.status !== "error") void disconnectGoogle();
+                            else void connectGoogle();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition hover:bg-foreground/[0.06]"
+                        >
+                          <Image src="/integrations/google.svg" alt="" width={14} height={14} className="h-3.5 w-3.5 object-contain" />
+                          {google.connected && google.status !== "error" ? "Disconnect Google Calendar" : "Connect Google Calendar"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                onClick={(e) => createAt(todayIndex >= 0 ? todayIndex : selectedDay, undefined, undefined, anchorOf(e.currentTarget))}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold text-white transition hover:brightness-110 active:scale-[0.98]"
+                style={{ backgroundColor: ACCENT }}
+              >
+                <Plus className="h-4 w-4" />
+                Add new
+              </button>
             </div>
           </div>
-          <section className="orion-panel flex min-h-0 flex-1 flex-col overflow-hidden">
+          {search.trim() ? (
+            <p className="shrink-0 border-b border-border/70 px-4 py-1.5 text-xs text-muted-foreground">
+              {filteredEvents.length ? `${firstPieces(filteredEvents).length} shown this ${view === "month" ? "week and month" : "week"} for “${search.trim()}”.` : `Nothing this week matches “${search.trim()}”.`}{" "}
+              <button type="button" onClick={() => setSearch("")} className="text-primary transition hover:text-primary/80">Clear</button>
+            </p>
+          ) : null}
+          <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {view === "week" ? (
               <TimeGrid
                 days={weekDays}
@@ -1617,8 +1977,9 @@ export function CalendarWorkspace() {
                 timeZone={timeZone}
                 selectedDay={selectedDay}
                 onSelectDay={setSelectedDay}
-                onEvent={(event) => setDialogEvent(event)}
-                onCreate={createAt}
+                onEvent={openEvent}
+                onCreate={(day, hour, at) => createAt(day, hour, undefined, at)}
+                onDelete={(event) => void deleteEvent(event)}
               />
             ) : null}
             {view === "day" ? (
@@ -1628,22 +1989,21 @@ export function CalendarWorkspace() {
                 timeZone={timeZone}
                 selectedDay={selectedDay}
                 onSelectDay={() => {}}
-                onEvent={(event) => setDialogEvent(event)}
-                onCreate={createAt}
+                onEvent={openEvent}
+                onCreate={(day, hour, at) => createAt(day, hour, undefined, at)}
+                onDelete={(event) => void deleteEvent(event)}
               />
             ) : null}
             {view === "month" ? (
-              <div className="grid h-full grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))] border-l border-t orion-grid-line">
-                {WEEKDAY_LABELS.map(
-                  (day) => (
-                    <div
-                      key={day}
-                      className="border-b border-r orion-grid-line p-2 text-center text-xs font-medium text-muted-foreground"
-                    >
-                      {day}
-                    </div>
-                  ),
-                )}
+              <div className="grid h-full grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))]">
+                {WEEKDAY_LABELS.map((day) => (
+                  <div
+                    key={day}
+                    className="border-b border-r orion-grid-line p-2 text-center text-xs font-medium text-muted-foreground last:border-r-0"
+                  >
+                    {day}
+                  </div>
+                ))}
                 {monthCells.map(({ date, inMonth, day }, index) => {
                   const dayEvents = [...(eventsByDay.get(dayKey(day)) ?? [])].sort(
                     (a, b) => a.startHour - b.startHour,
@@ -1657,7 +2017,7 @@ export function CalendarWorkspace() {
                     <div
                       key={index}
                       className={cn(
-                        "flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-r orion-grid-line p-1.5",
+                        "flex min-h-0 flex-col gap-0.5 overflow-hidden border-b border-r orion-grid-line p-1.5 [&:nth-child(7n)]:border-r-0",
                         !inMonth && "bg-foreground/[0.02]",
                       )}
                     >
@@ -1666,10 +2026,9 @@ export function CalendarWorkspace() {
                         onClick={openDay}
                         aria-label={day.toDateString()}
                         className={cn(
-                          "grid h-6 w-6 shrink-0 place-items-center self-start rounded-full text-sm transition hover:bg-foreground/[0.08]",
+                          "grid h-6 min-w-6 shrink-0 place-items-center self-start rounded-full px-1 text-xs font-semibold tabular-nums transition hover:bg-foreground/[0.08]",
                           !inMonth && "text-muted-foreground/50",
-                          isToday &&
-                            "bg-primary font-semibold text-primary-foreground hover:bg-primary",
+                          isToday && "bg-primary text-primary-foreground hover:bg-primary",
                         )}
                       >
                         {date}
@@ -1680,20 +2039,14 @@ export function CalendarWorkspace() {
                           data-nova-id={event.id}
                           type="button"
                           onClick={openDay}
-                          className="flex w-full items-center gap-1.5 rounded px-1 py-[3px] text-left transition hover:bg-foreground/[0.07]"
+                          className="flex w-full items-center gap-1.5 rounded-md border px-1.5 py-[3px] text-left transition hover:brightness-95"
+                          style={{ backgroundColor: eventKindMeta[event.kind].card.body, borderColor: eventKindMeta[event.kind].card.border }}
                         >
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor: eventKindMeta[event.kind].color,
-                            }}
-                          />
-                          <span className="shrink-0 text-xs text-muted-foreground">
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: eventKindMeta[event.kind].card.ink }} />
+                          <span className="shrink-0 text-xs font-medium" style={{ color: eventKindMeta[event.kind].card.ink }}>
                             {event.allDay ? "All day" : compactTime(event.startHour)}
                           </span>
-                          <span className="truncate text-xs text-foreground">
-                            {event.title}
-                          </span>
+                          <span className="truncate text-xs font-medium text-[#101828]">{event.title}</span>
                         </button>
                       ))}
                       {dayEvents.length > shown.length ? (
@@ -1712,49 +2065,51 @@ export function CalendarWorkspace() {
             ) : null}
             {view === "agenda" ? (
               <div className="h-full divide-y divide-border overflow-y-auto">
+                {!loading && firstPieces(filteredEvents).length === 0 ? (
+                  <div className="p-6">
+                    <EmptyState
+                      variant="inline"
+                      icon={CalendarOff}
+                      title="Nothing on this week"
+                      description="Add a call, meeting or follow-up, or connect Google Calendar to bring your events in."
+                      action={{ label: "Add new", onClick: () => createAt() }}
+                    />
+                  </div>
+                ) : null}
                 {firstPieces(filteredEvents)
-                  .toSorted(
-                    (a, b) =>
-                      a.dayIndex - b.dayIndex || a.startHour - b.startHour,
-                  )
+                  .toSorted((a, b) => a.dayIndex - b.dayIndex || a.startHour - b.startHour)
                   .map((event) => (
                     <div
                       key={event.id}
                       data-nova-id={event.id}
                       role="button"
                       tabIndex={0}
-                      onClick={() => setDialogEvent(event)}
+                      onClick={(e) => openEvent(event, anchorOf(e.currentTarget))}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setDialogEvent(event);
+                          openEvent(event, anchorOf(e.currentTarget));
                         }
                       }}
                       className="flex w-full cursor-pointer items-center gap-4 p-4 text-left hover:bg-foreground/[0.025]"
                     >
-                      <span className="w-16 text-xs text-muted-foreground">
-                        {weekDays[event.dayIndex].label}{" "}
-                        {weekDays[event.dayIndex].date}
+                      <span className="w-20 text-xs text-muted-foreground">
+                        {weekDays[event.dayIndex].label} {weekDays[event.dayIndex].month} {weekDays[event.dayIndex].date}
                       </span>
-                      <span
-                        className="h-9 w-1 rounded-full"
-                        style={{
-                          backgroundColor: eventKindMeta[event.kind].color,
-                        }}
-                      />
-                      <span className="flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          {event.title}
+                      <span className="h-9 w-1 rounded-full" style={{ backgroundColor: eventKindMeta[event.kind].color }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium text-foreground">{event.title}</span>
+                          <EventChip event={event} />
                         </span>
-                        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <CompanyBrand
-                            company={event.account}
-                            className="gap-1.5"
-                            iconClassName="h-4 w-4 rounded-[3px]"
-                          />
-                          · {event.location}
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          {event.account && event.account !== "Internal" ? (
+                            <CompanyBrand company={event.account} className="gap-1.5" iconClassName="h-4 w-4 rounded-[3px]" />
+                          ) : null}
+                          {event.location ? <span className="truncate">{event.location}</span> : null}
                         </span>
                       </span>
+                      <AvatarStack emails={event.invitees ?? []} max={3} />
                       {event.meetUrl ? (
                         <a
                           href={event.meetUrl}
@@ -1771,7 +2126,7 @@ export function CalendarWorkspace() {
                           Join Meet
                         </a>
                       ) : null}
-                      <span className="text-xs text-muted-foreground">
+                      <span className="w-32 text-right text-xs text-muted-foreground">
                         {event.allDay ? "All day" : `${timeLabel(event.startHour)} · ${durationLabel(event.duration)}`}
                       </span>
                     </div>
@@ -1779,246 +2134,39 @@ export function CalendarWorkspace() {
               </div>
             ) : null}
           </section>
-          <div className="mt-3 flex shrink-0 flex-wrap gap-3">
-            {kinds.map((kind) => (
-              <span
-                key={kind}
-                className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: eventKindMeta[kind].color }}
-                />
-                {eventKindMeta[kind].label}
-              </span>
-            ))}
-          </div>
         </main>
-        {/* Scrolls on short screens; the bottom padding lets the last card
-            scroll clear of the floating assistant button. */}
-        <aside className="min-h-0 space-y-3 overflow-y-auto pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <MiniMonth
-            anchor={addDays(weekStart, Math.max(0, selectedDay))}
-            selected={addDays(weekStart, Math.max(0, selectedDay))}
-            todayKey={todayKey}
-            onPick={openDate}
-            onMonth={(day) => setWeekOffset(weeksTo(day))}
-          />
-          <section className="orion-panel p-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">
-                Upcoming Events
-              </h3>
-              <button
-                type="button"
-                onClick={() => setView("agenda")}
-                className="text-xs text-primary transition hover:text-primary/80"
-              >
-                View all
-              </button>
-            </div>
-            <div className="mt-3 space-y-3">
-              {!loading && upcomingGroups.length === 0 ? (
-                <EmptyState
-                  variant="inline"
-                  icon={CalendarOff}
-                  title="Nothing on this week"
-                  description="Add a call, meeting or follow-up, or connect Google Calendar to bring your events in."
-                  action={{ label: "New event", onClick: () => createAt() }}
-                />
-              ) : null}
-              {upcomingGroups.map(([dayIndex, dayEvents]) => (
-                <div key={dayIndex}>
-                  <p className="text-xs text-muted-foreground">
-                    {dayHeading(
-                      weekDays[dayIndex].label,
-                      weekDays[dayIndex].date,
-                      monthLabel,
-                      todayIndex < 0 ? -1 : dayIndex - todayIndex,
-                    )}
-                  </p>
-                  <div className="mt-1.5 space-y-0.5">
-                    {dayEvents.map((event) => (
-                      <button
-                        key={event.id}
-                        data-nova-id={event.id}
-                        type="button"
-                        onClick={() => setDialogEvent(event)}
-                        className="flex w-full items-start gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-foreground/[0.05]"
-                      >
-                        <span
-                          className="mt-[5px] h-2 w-2 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: eventKindMeta[event.kind].color,
-                          }}
-                        />
-                        <span className="w-[52px] shrink-0 text-xs text-muted-foreground">
-                          {event.allDay ? "All day" : timeLabel(event.startHour)}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm text-foreground">
-                            {event.title}
-                          </span>
-                          {event.account && event.account !== "Internal" ? (
-                            <CompanyBrand
-                              company={event.account}
-                              className="gap-1.5 text-xs text-muted-foreground"
-                              iconClassName="h-4 w-4 rounded-[3px]"
-                            />
-                          ) : null}
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {event.allDay ? null : durationLabel(event.duration)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section className="orion-panel p-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">
-                Your Schedule
-              </h3>
-              <span className="text-xs text-muted-foreground">This week</span>
-            </div>
-            {(() => {
-              const counts = kinds
-                .map((kind) => ({
-                  kind,
-                  n: events.filter((e) => e.kind === kind).length,
-                }))
-                .filter((row) => row.n > 0);
-              // One ring, one arc per event kind, sized by its share.
-              const stops = counts
-                .map(({ kind, n }, index) => {
-                  const before = counts
-                    .slice(0, index)
-                    .reduce((sum, row) => sum + row.n, 0);
-                  const from = (360 * before) / events.length;
-                  const to = (360 * (before + n)) / events.length;
-                  return `${eventKindMeta[kind].color} ${from}deg ${to}deg`;
-                })
-                .join(", ");
-              return (
-                <div className="mt-3 flex items-center gap-4">
-                  <div
-                    className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full p-[5px]"
-                    style={{
-                      background: stops
-                        ? `conic-gradient(${stops})`
-                        : "rgba(255,255,255,0.06)",
-                    }}
-                  >
-                    <div className="grid h-full w-full place-items-center rounded-full bg-[#0a1120] text-center">
-                      <span>
-                        <strong className="block text-lg font-semibold leading-none tabular-nums text-foreground">
-                          {events.length}
-                        </strong>
-                        <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-muted-foreground">
-                          {events.length === 1 ? "Event" : "Events"}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    {counts.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        No events this week.
-                      </p>
-                    ) : null}
-                    {counts.map(({ kind, n }) => (
-                      <div
-                        key={kind}
-                        className="flex items-center gap-2 text-xs"
-                      >
-                        <span
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: eventKindMeta[kind].color }}
-                        />
-                        <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                          {eventKindMeta[kind].label}
-                        </span>
-                        <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
-                          {n}
-                          <span className="ml-1.5 text-muted-foreground">
-                            {Math.round((100 * n) / events.length)}%
-                          </span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
-          </section>
-          <section className="orion-panel p-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">
-                Connected Calendars
-              </h3>
-              {loading ? <span className="text-xs text-muted-foreground">Loading…</span> : null}
-            </div>
-            <div className="mt-3 space-y-2">
-              <div className="flex w-full items-center gap-2.5 rounded-lg px-1 py-1">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[0.06] p-1.5">
-                  <Image src="/integrations/google.svg" alt="Google Calendar logo" width={20} height={20} className="h-full w-full object-contain" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-foreground">Google Calendar + Meet</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {google?.connected
-                      ? google.account ?? "Connected"
-                      : google && !google.configured
-                        ? "Not set up on this server"
-                        : "Meet links and email invites"}
-                  </span>
-                </span>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full px-2 py-1 text-xs",
-                    google?.connected && google.status !== "error"
-                      ? "bg-success/10 text-success"
-                      : "bg-foreground/5 text-muted-foreground",
-                  )}
-                >
-                  {google?.connected ? (google.status === "error" ? "Reconnect" : "Synced") : "Off"}
-                </span>
-              </div>
-              {google?.connected && google.status === "error" && google.last_error ? (
-                <p className="px-1 text-xs text-destructive">{google.last_error}</p>
-              ) : null}
-            </div>
-            {google?.configured ? (
-              google.connected && google.status !== "error" ? (
-                <button
-                  type="button"
-                  onClick={disconnectGoogle}
-                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground transition hover:text-foreground"
-                >
-                  Disconnect Google Calendar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={connectGoogle}
-                  className="mt-3 flex w-full items-center justify-center gap-2 border-t border-border pt-3 text-xs font-semibold text-primary transition hover:text-primary/80"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Connect Google Calendar
-                </button>
-              )
-            ) : null}
-          </section>
-        </aside>
+        <CalendarSidebar
+          anchor={addDays(weekStart, Math.max(0, selectedDay))}
+          selected={addDays(weekStart, Math.max(0, selectedDay))}
+          weekStart={weekStart}
+          view={view}
+          todayKey={todayKey}
+          zoneLabel={offsetLabel(timeZone)}
+          onPick={pickDate}
+          onMonth={(day) => setWeekOffset(weeksTo(day))}
+          kindCounts={kindCounts}
+          visibleKinds={visibleKinds}
+          onToggleKind={toggleKind}
+          platformCounts={platformCounts}
+          visiblePlatforms={visiblePlatforms}
+          onTogglePlatform={togglePlatform}
+          google={google}
+          onConnectGoogle={() => void connectGoogle()}
+          onDisconnectGoogle={() => void disconnectGoogle()}
+          team={team}
+          onCreate={() => createAt()}
+          yours={yours}
+          weekLabel={rangeLabel}
+          onlyMine={onlyMine}
+          onToggleMine={() => setOnlyMine((value) => !value)}
+        />
       </div>
       {taskOpen ? <TaskDialog onClose={() => setTaskOpen(false)} /> : null}
       {dialogEvent !== undefined ? (
         <EventDialog
           event={dialogEvent ?? undefined}
           initial={editingDraft ?? undefined}
+          anchor={dialogAnchor ?? undefined}
           days={weekDays}
           weekStart={weekStart}
           teams={teams}

@@ -85,7 +85,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
   const tone = categoryMeta[node.category].tone;
   const state = nodeStateMeta[node.state];
   const handleClass =
-    "!h-3 !w-3 !border-2 !border-[#101213] !bg-[#7b8188] transition-transform hover:!scale-150 hover:!bg-primary";
+    "!h-3 !w-3 !border-2 !border-popover !bg-muted-foreground transition-transform hover:!scale-150 hover:!bg-primary";
 
   return (
     <div
@@ -104,12 +104,20 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
 
       <article
         className={cn(
-          "flex h-full w-full cursor-grab select-none flex-col justify-center gap-1.5 rounded-xl border bg-[#101213] px-3 py-2 text-left transition-[border-color,box-shadow] duration-150 active:cursor-grabbing",
-          selected ? "border-primary/70 ring-1 ring-primary/40" : "border-foreground/12 hover:border-foreground/30",
+          "flex h-full w-full cursor-grab select-none flex-col justify-center gap-1.5 rounded-xl border px-3 py-2 text-left transition-[border-color,box-shadow] duration-150 active:cursor-grabbing",
+          selected ? "border-primary/70 ring-1 ring-primary/40" : "border-[var(--node-edge)] hover:border-[var(--node-edge-strong)]",
           issue === "error" && !selected && "border-destructive/60",
           node.state === "running" && "animate-pulse ring-1 ring-info/50",
         )}
-        style={{ boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)" }}
+        // The card is the theme's own surface with a wash of the step's colour
+        // (blue for a source, green for quality...), so it reads in the light
+        // theme and still says what kind of step it is.
+        style={{
+          backgroundColor: `color-mix(in srgb, ${tone} 9%, var(--color-popover))`,
+          boxShadow: "0 1px 2px rgba(16, 24, 40, 0.06), 0 10px 24px -14px rgba(0, 0, 0, 0.45)",
+          ["--node-edge" as string]: `color-mix(in srgb, ${tone} 38%, var(--color-border))`,
+          ["--node-edge-strong" as string]: `color-mix(in srgb, ${tone} 70%, var(--color-border))`,
+        }}
       >
         <span className="flex items-center gap-2.5">
           <span
@@ -183,7 +191,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
               run();
             }}
             className={cn(
-              "nodrag grid h-6 w-6 place-items-center rounded-md border border-border bg-[#101213] text-muted-foreground transition hover:text-foreground",
+              "nodrag grid h-6 w-6 place-items-center rounded-md border border-border bg-popover text-muted-foreground transition hover:text-foreground",
               danger ? "hover:border-destructive/60 hover:text-destructive" : "hover:border-primary/50",
             )}
           >
@@ -208,7 +216,7 @@ function PipelineNodeCard({ data, selected }: NodeProps<PipelineFlowNode>) {
           event.stopPropagation();
           onAppendAfter(node.id);
         }}
-        className="nodrag absolute -right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-[#101213] text-muted-foreground opacity-0 transition hover:border-primary hover:text-primary group-hover:opacity-100"
+        className="nodrag absolute -right-8 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-popover text-muted-foreground opacity-0 transition hover:border-primary hover:text-primary group-hover:opacity-100"
       >
         <Plus className="h-3 w-3" />
       </button>
@@ -276,7 +284,7 @@ function InsertableEdge({
               title="Insert a step here"
               aria-label="Insert a step into this connection"
               onClick={data?.onInsert}
-              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#101213] text-muted-foreground shadow-md transition hover:border-primary hover:text-primary"
+              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-popover text-muted-foreground shadow-md transition hover:border-primary hover:text-primary"
             >
               <Plus className="h-3 w-3" />
             </button>
@@ -285,7 +293,7 @@ function InsertableEdge({
               title="Remove this connection"
               aria-label="Remove this connection"
               onClick={data?.onDelete}
-              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-[#101213] text-muted-foreground shadow-md transition hover:border-destructive/60 hover:text-destructive"
+              className="grid h-5 w-5 place-items-center rounded-full border border-border bg-popover text-muted-foreground shadow-md transition hover:border-destructive/60 hover:text-destructive"
             >
               <Trash2 className="h-2.5 w-2.5" />
             </button>
@@ -501,8 +509,8 @@ export function PipelineGraph({
             ariaLabel="Overview of the pipeline"
             nodeColor={(node) => categoryMeta[(node as PipelineFlowNode).data.node.category].tone}
             nodeBorderRadius={12}
-            maskColor="rgba(0, 0, 0, 0.55)"
-            style={{ width: 168, height: 104, background: "#101213", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}
+            maskColor="color-mix(in srgb, var(--color-foreground) 14%, transparent)"
+            style={{ width: 168, height: 104, background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 12, overflow: "hidden" }}
           />
         ) : null}
       </ReactFlow>

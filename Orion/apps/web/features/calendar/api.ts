@@ -17,6 +17,8 @@ export interface ApiCalendarEvent {
   room_id?: string | null;
   all_day?: boolean;
   series_id?: string | null;
+  /** The caller's part: they made it, they are invited, or neither. */
+  your_role?: "organiser" | "invited" | null;
   /** Events the create made: more than 1 for a repeating meeting. */
   count?: number;
   warning?: string | null;

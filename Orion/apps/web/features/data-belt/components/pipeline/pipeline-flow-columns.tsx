@@ -139,7 +139,7 @@ export function PipelineFlowColumns({
                               event.stopPropagation();
                               setMenuFor((current) => (current === node.id ? null : node.id));
                             }}
-                            className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 cursor-pointer place-items-center rounded-md border border-border bg-[#0b1220] text-muted-foreground shadow transition hover:border-primary/40 hover:text-foreground"
+                            className="absolute -right-1.5 -top-1.5 z-10 grid h-5 w-5 cursor-pointer place-items-center rounded-md border border-border bg-popover text-muted-foreground shadow transition hover:border-primary/40 hover:text-foreground"
                           >
                             <MoreVertical className="h-2.5 w-2.5" />
                           </span>

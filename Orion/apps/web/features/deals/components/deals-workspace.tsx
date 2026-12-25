@@ -7,9 +7,6 @@ import {
   BarChart3,
   CircleDollarSign,
   Clock3,
-  EllipsisVertical,
-  Info,
-  LayoutList,
   Plus,
   Trash2,
   TrendingUp,
@@ -19,7 +16,9 @@ import {
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CompanyBrand } from "@/shared/components/company-brand";
-import { KpiCard, thisMonthNote, weeklyCounts } from "@/shared/components/ui/kpi-card";
+import { Gauge, InsightCard, monthOverMonth, Segmented, StatCard, TargetBar, TrendCard } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
+import { RowMenu, RowMenuItem } from "@/shared/components/ui/row-menu";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import { UNKNOWN_STAGE, useCompanies, useContacts, useDealMutations, useDealStages, useDeals, type ApiCompany, type DealFields } from "@/features/crm/api";
 import { usePeople } from "@/features/team/api";
@@ -39,6 +38,9 @@ import { useDiscardGuard } from "@/shared/hooks/use-discard-guard";
 interface Owner { id: string; name: string }
 
 const formatCurrency = (value: number, compact = false) => formatMoney(value, compact);
+const compactCurrency = (value: number) => formatMoney(value, true);
+const VIEWS = ["Pipeline", "List"] as const;
+const DEALS_WON: [string, string] = ["deal won", "deals won"];
 
 const DEAL_RULES = {
   name: rules(required("a name for the deal"), maxLength(160, "The deal name")),
@@ -222,20 +224,38 @@ export function DealsWorkspace() {
 
   const pipelineValue = useMemo(() => deals.reduce((sum, deal) => sum + deal.value, 0), [deals]);
   const weightedValue = useMemo(() => deals.reduce((sum, deal) => sum + deal.value * dealStageMeta[deal.stage].probability, 0), [deals, dealStageMeta]);
-  const wonCount = deals.filter((deal) => dealStageMeta[deal.stage].isWon).length;
-  const created = deals.map((deal) => deal.createdAt);
-  const closedWon = deals.filter((deal) => dealStageMeta[deal.stage].isWon && deal.createdAt && deal.closedAt);
+  const wonDeals = useMemo(() => deals.filter((deal) => dealStageMeta[deal.stage].isWon), [deals, dealStageMeta]);
+  const wonCount = wonDeals.length;
+  const lostCount = deals.filter((deal) => dealStageMeta[deal.stage].isLost).length;
+  const closedCount = wonCount + lostCount;
+  const openDeals = deals.filter((deal) => !dealStageMeta[deal.stage].isWon && !dealStageMeta[deal.stage].isLost);
+  const openValue = openDeals.reduce((sum, deal) => sum + deal.value, 0);
+  const wonValue = wonDeals.reduce((sum, deal) => sum + deal.value, 0);
+  // Of the deals that have ended, the share won: the same sum Reports and Analytics use.
+  const winRate = closedCount ? wonCount / closedCount : null;
+  const created = monthOverMonth(deals.map((deal) => deal.createdAt));
+  const wonThisMonth = monthOverMonth(wonDeals.map((deal) => deal.closedAt));
+  const closedWon = wonDeals.filter((deal) => deal.createdAt && deal.closedAt);
   const cycleDays = closedWon.length
     ? Math.round(closedWon.reduce((sum, deal) => sum + Math.max(0, (new Date(deal.closedAt as string).getTime() - new Date(deal.createdAt as string).getTime()) / 86_400_000), 0) / closedWon.length)
     : null;
   const metrics = [
-    { id: "pipeline", label: "Total Pipeline", value: formatCurrency(pipelineValue), note: thisMonthNote(created, "No deals yet"), icon: CircleDollarSign, tone: "text-[#2ee6c5] border-[#2ee6c5]/25 bg-[#2ee6c5]/10", spark: weeklyCounts(created) },
-    { id: "deals", label: "Total Deals", value: deals.length.toLocaleString(), note: `${(deals.length - wonCount).toLocaleString()} open`, icon: BarChart3, tone: "text-[#38bdf8] border-[#38bdf8]/25 bg-[#38bdf8]/10", spark: weeklyCounts(created) },
-    { id: "weighted", label: "Weighted Value", value: formatCurrency(weightedValue), note: "Value × stage probability", icon: TrendingUp, tone: "text-[#9b7cff] border-[#9b7cff]/25 bg-[#9b7cff]/10" },
-    { id: "average", label: "Avg. Deal Size", value: formatCurrency(pipelineValue / Math.max(deals.length, 1)), note: "Across all deals", icon: CircleDollarSign, tone: "text-[#f59e0b] border-[#f59e0b]/25 bg-[#f59e0b]/10" },
-    { id: "win", label: "Win Rate", value: `${((wonCount / Math.max(deals.length, 1)) * 100).toFixed(1)}%`, note: `${wonCount.toLocaleString()} won`, icon: Trophy, tone: "text-[#22c55e] border-[#22c55e]/25 bg-[#22c55e]/10" },
-    { id: "cycle", label: "Avg. Sales Cycle", value: cycleDays === null ? "—" : `${cycleDays} days`, note: cycleDays === null ? "Needs a won deal" : "Created → won", icon: Clock3, tone: "text-[#94a3b8] border-[#94a3b8]/25 bg-[#94a3b8]/10" },
+    { id: "pipeline", label: "Total Pipeline", value: formatCurrency(pipelineValue, true), caption: `${formatCurrency(openValue, true)} still open`, icon: CircleDollarSign, info: "The value of every deal added up: open, won and lost." },
+    { id: "deals", label: "Total Deals", value: deals.length.toLocaleString(), delta: created.change, caption: deals.length ? `+${created.current.toLocaleString()} this month · ${openDeals.length.toLocaleString()} open` : "No deals yet", icon: BarChart3, info: "Every deal, whatever its stage. The change compares deals created this month so far with the same days of last month." },
+    { id: "weighted", label: "Weighted Value", value: formatCurrency(weightedValue, true), caption: "Value × stage probability", icon: TrendingUp, info: "Each deal's value multiplied by its stage's chance of closing, added up." },
+    { id: "average", label: "Avg. Deal Size", value: formatCurrency(pipelineValue / Math.max(deals.length, 1), true), caption: "Across all deals", icon: CircleDollarSign, info: "Total pipeline divided by the number of deals." },
+    { id: "win", label: "Win Rate", value: winRate === null ? "—" : `${(winRate * 100).toFixed(1)}%`, delta: wonThisMonth.change, caption: closedCount ? `${wonCount.toLocaleString()} won of ${closedCount.toLocaleString()} closed` : "No deals closed yet", icon: Trophy, info: "Of the deals that have ended, the share that were won. The change compares deals won this month so far with the same days of last month." },
+    { id: "cycle", label: "Avg. Sales Cycle", value: cycleDays === null ? "—" : `${cycleDays} days`, caption: cycleDays === null ? "Needs a won deal" : "Created → won", icon: Clock3, info: "The average number of days from creating a deal to winning it." },
   ];
+  const wonByDate = useMemo(() => wonDeals.map((deal) => ({ at: deal.closedAt, value: deal.value })), [wonDeals]);
+  // The charts can be put away: this is a working board first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("deals-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("deals-insights", !shown);
+      return !shown;
+    });
+  }
 
   const stageSummaries = dealStageOrder.map((stage) => ({
     stage,
@@ -357,10 +377,32 @@ export function DealsWorkspace() {
   }
   function moveNext(deal: Deal) { const index = dealStageOrder.indexOf(deal.stage); const next = dealStageOrder[Math.min(index + 1, dealStageOrder.length - 1)]; void changeStage([deal.id], next); setRowMenuId(null); }
 
-  return <div className="space-y-3">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><h1 className="text-xl font-semibold tracking-tight text-foreground">Deals</h1><Info className="h-3.5 w-3.5 text-muted-foreground" /></div><p className="mt-0.5 text-xs text-muted-foreground">Track and manage your deals across every stage of the sales pipeline.</p></div><div className="flex items-center gap-2"><div className="orion-glass-control flex rounded-lg p-0.5"><button type="button" onClick={() => setView("pipeline")} aria-pressed={view === "pipeline"} className={cn("flex h-7 items-center gap-1.5 rounded-md px-3 text-xs text-muted-foreground", view === "pipeline" && "bg-primary/12 text-primary")}><BarChart3 className="h-3.5 w-3.5" />Pipeline</button><button type="button" onClick={() => setView("list")} aria-pressed={view === "list"} className={cn("flex h-7 items-center gap-1.5 rounded-md px-3 text-xs text-muted-foreground", view === "list" && "bg-primary/12 text-primary")}><LayoutList className="h-3.5 w-3.5" />List</button></div><button type="button" onClick={() => setEditingDeal(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3.5 text-xs font-semibold text-primary-foreground"><Plus className="h-3.5 w-3.5" />New Deal</button></div></header>
+  return <div className="space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Deals</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Track and manage your deals across every stage of the sales pipeline.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented options={VIEWS} value={view === "pipeline" ? "Pipeline" : "List"} onChange={(next) => setView(next === "Pipeline" ? "pipeline" : "list")} label="How to show deals" />
+        <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button>
+        <button type="button" onClick={() => setEditingDeal(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />New Deal</button>
+      </div>
+    </header>
 
-    <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" aria-label="Deal metrics">{metrics.map((metric) => <KpiCard key={metric.id} label={metric.label} value={metric.value} note={metric.note} spark={metric.spark} icon={metric.icon} tone={metric.tone} />)}</section>
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Deal metrics">
+      {metrics.map((metric) => <StatCard key={metric.id} icon={metric.icon} label={metric.label} value={metric.value} delta={metric.delta} caption={metric.caption} info={metric.info} />)}
+    </section>
+
+    {showInsights ? (
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Deal insights">
+        <TrendCard title="Revenue insights" items={wonByDate} asOf={dealsQuery.dataUpdatedAt} format={compactCurrency} what="won" each={DEALS_WON} onSelect={wonStageId ? () => setStage(wonStageId) : undefined} />
+        <InsightCard title="Sales overview" subtitle="All time" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+          <Gauge share={winRate} value={winRate === null ? "—" : `${(winRate * 100).toFixed(1)}%`} label={winRate === null ? "No deals closed yet" : "Win rate"} />
+          <TargetBar label="Revenue won" value={formatCurrency(wonValue, true)} targetLabel="Won + open pipeline" target={formatCurrency(wonValue + openValue, true)} share={wonValue + openValue ? wonValue / (wonValue + openValue) : null} />
+        </InsightCard>
+      </section>
+    ) : null}
 
     <section className="orion-panel overflow-visible">
       {view === "pipeline" ? <div className="grid grid-cols-2 border-b border-border md:grid-cols-3 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none">{stageSummaries.map((summary) => { const meta = dealStageMeta[summary.stage]; return <button key={summary.stage} type="button" onClick={() => setStage(stageFilter === summary.stage ? "all" : summary.stage)} aria-pressed={stageFilter === summary.stage} className={cn("relative border-r border-border px-4 py-3 text-left last:border-r-0 hover:bg-foreground/[0.025]", stageFilter === summary.stage && "bg-foreground/[0.035]")}><span className="flex items-center gap-2 text-xs font-medium text-foreground"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: meta.color }} />{meta.label}</span><div className="mt-2 flex items-center justify-between text-xs text-muted-foreground"><span>{summary.count} deals</span><span>{formatCurrency(summary.value, true)}</span></div><span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full opacity-70" style={{ backgroundColor: meta.color }} /></button>; })}</div> : null}
@@ -407,15 +449,14 @@ export function DealsWorkspace() {
             <BulkButton tone="danger" onClick={() => { clear(); deleteDeals(ids); }}><Trash2 className="h-4 w-4" />Delete</BulkButton>
           </>;
         }}
-        rowActions={(deal) => <>
-          <button type="button" aria-label={`Actions for ${deal.name}`} aria-expanded={rowMenuId === deal.id} onClick={() => setRowMenuId((current) => current === deal.id ? null : deal.id)} className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"><EllipsisVertical className="h-4 w-4" /></button>
-          {rowMenuId === deal.id ? <div className="absolute right-12 top-2 z-30 w-48 rounded-lg border border-border bg-popover p-1 text-left shadow-floating">
-            <button type="button" onClick={() => { setDetailDeal(deal); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">View details</button>
-            <button type="button" onClick={() => { setEditingDeal(deal); setRowMenuId(null); }} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06]">Edit deal</button>
-            <button type="button" disabled={dealStageMeta[deal.stage].isWon || dealStageMeta[deal.stage].isLost} onClick={() => moveNext(deal)} className="block w-full rounded-md px-3 py-2 text-sm text-foreground hover:bg-foreground/[0.06] disabled:opacity-40">Move to next stage</button>
-            <button type="button" onClick={() => deleteDeals([deal.id])} className="block w-full rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/10">Delete</button>
-          </div> : null}
-        </>}
+        rowActions={(deal) => (
+          <RowMenu label={`Actions for ${deal.name}`} open={rowMenuId === deal.id} onOpenChange={(open) => setRowMenuId(open ? deal.id : null)} width={196}>
+            <RowMenuItem onSelect={() => { setDetailDeal(deal); setRowMenuId(null); }}>View details</RowMenuItem>
+            <RowMenuItem onSelect={() => { setEditingDeal(deal); setRowMenuId(null); }}>Edit deal</RowMenuItem>
+            <RowMenuItem disabled={dealStageMeta[deal.stage].isWon || dealStageMeta[deal.stage].isLost} onSelect={() => moveNext(deal)}>Move to next stage</RowMenuItem>
+            <RowMenuItem danger onSelect={() => deleteDeals([deal.id])}>Delete</RowMenuItem>
+          </RowMenu>
+        )}
       />
     </section>
 
