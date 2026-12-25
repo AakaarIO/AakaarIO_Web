@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AlarmClock, Bug, CheckCircle2, ClipboardCheck, Clock3, Eye, LayoutGrid, List, Plus, Search, UsersRound } from "lucide-react";
+import { AlarmClock, BarChart3, Bug, CheckCircle2, ClipboardCheck, Clock3, Eye, LayoutGrid, List, Plus, Search, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { useMe } from "@/features/access/api";
@@ -11,7 +11,8 @@ import { useSessions } from "@/features/sessions/api";
 import { useTeams } from "@/features/team/api";
 import { BulkButton, DataTable, type DataTableColumn } from "@/shared/components/data-table";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { Gauge, InsightCard, monthOverMonth, StatCard, TargetBar, TrendCard } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
@@ -20,6 +21,9 @@ import { PriorityBadge, priorityRank } from "../priority";
 import { TaskDialog } from "./task-dialog";
 import { TeamGroups } from "./team-groups";
 import { TaskDrawer } from "./task-drawer";
+
+const countTasks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "task" : "tasks"}`;
+const plainNumber = (n: number) => n.toLocaleString();
 
 const select = "orion-glass-control h-8 max-w-44 rounded-lg px-2 text-xs";
 
@@ -67,6 +71,21 @@ export function TasksWorkspace() {
   const selected = tasks.find((t) => t.id === selectedId);
   const count = (test: (t: ApiTask) => boolean) => tasks.filter(test).length;
   const pick = (next: Filter) => setFilter((current) => (current === next ? "all" : next));
+  // Until the tasks arrive a card says "…", not a 0 that reads as "none".
+  const shownCount = (value: string) => (tasksQuery.isLoading ? "…" : value);
+  const openCount = count((t) => t.stage !== "done");
+  const lateCount = count(isLate);
+  const doneCount = tasks.length - openCount;
+  const created = monthOverMonth(tasks.map((t) => t.created_at));
+  const doneDates = useMemo(() => tasks.filter((t) => t.completed_at).map((t) => ({ at: t.completed_at, value: 1 })), [tasks]);
+  // The charts can be put away: this is a working list first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("tasks-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("tasks-insights", !shown);
+      return !shown;
+    });
+  }
 
   async function finish(rows: ApiTask[]) {
     const results = await Promise.allSettled(rows.map((t) => update.mutateAsync({ id: t.id, stage: "done" })));
@@ -104,29 +123,40 @@ export function TasksWorkspace() {
   ], [sessionNames]);
 
   const newButtons = (
-    <div className="flex gap-2">
-      <button type="button" onClick={() => setDialog({ kind: "bug" })} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Bug className="h-3.5 w-3.5" />Report bug</button>
-      <button type="button" onClick={() => setDialog({})} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New task</button>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button>
+      <button type="button" onClick={() => setDialog({ kind: "bug" })} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><Bug className="h-4 w-4 text-muted-foreground" />Report bug</button>
+      <button type="button" onClick={() => setDialog({})} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />New task</button>
     </div>
   );
 
   return (
-    <div className="space-y-3">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Tasks</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">Work and bugs: who has them, when they&apos;re due and where they stand.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Tasks</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Work and bugs: who has them, when they&apos;re due and where they stand.</p>
         </div>
         {newButtons}
       </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="Open" value={count((t) => t.stage !== "done").toLocaleString()} note="That you can see" icon={ClipboardCheck} color="#22d3c5" />
-        <KpiCard label="Mine" value={count((t) => tests.mine(t) && t.stage !== "done").toLocaleString()} note="Open and assigned to you" icon={Clock3} color="#f59e0b" active={filter === "mine"} onClick={() => pick("mine")} />
-        <KpiCard label="Late" value={count(isLate).toLocaleString()} note="Past their due date" icon={AlarmClock} color="#ef4444" active={filter === "late"} onClick={() => pick("late")} />
-        <KpiCard label="To approve" value={count(toApprove).toLocaleString()} note="Waiting for you" icon={Eye} color="#9b6cff" active={filter === "approve"} onClick={() => pick("approve")} />
-        <KpiCard label="Open bugs" value={count(tests.bugs).toLocaleString()} note="Not fixed yet" icon={Bug} color="#ff8f36" active={filter === "bugs"} onClick={() => pick("bugs")} />
+      <section className="fill-row [--fill-min:200px]" aria-label="Task numbers">
+        <StatCard icon={ClipboardCheck} label="Open" value={shownCount(count((t) => t.stage !== "done").toLocaleString())} delta={tasksQuery.isLoading ? null : created.change} caption={tasksQuery.isLoading ? "Loading…" : `${created.current.toLocaleString()} added this month`} info="Tasks and bugs that aren't done, among those you can see. The change compares tasks added this month so far with the same days of last month." />
+        <StatCard icon={Clock3} label="Mine" value={shownCount(count((t) => tests.mine(t) && t.stage !== "done").toLocaleString())} caption="Open and assigned to you" info="Open tasks assigned to you. Click to show only these." active={filter === "mine"} onClick={() => pick("mine")} />
+        <StatCard icon={AlarmClock} label="Late" value={shownCount(count(isLate).toLocaleString())} caption="Past their due date" info="Open tasks whose due date has passed. Click to show only these." active={filter === "late"} onClick={() => pick("late")} />
+        <StatCard icon={Eye} label="To approve" value={shownCount(count(toApprove).toLocaleString())} caption="Waiting for you" info="Tasks handed in that are waiting for your approval. Click to show only these." active={filter === "approve"} onClick={() => pick("approve")} />
+        <StatCard icon={Bug} label="Open bugs" value={shownCount(count(tests.bugs).toLocaleString())} caption="Not fixed yet" info="Bugs that aren't fixed yet. Click to show only these." active={filter === "bugs"} onClick={() => pick("bugs")} />
       </section>
+
+      {showInsights && !tasksQuery.isLoading ? (
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Task insights">
+          <TrendCard title="Task insights" items={doneDates} asOf={tasksQuery.dataUpdatedAt} format={countTasks} tickFormat={plainNumber} what="tasks completed" />
+          <InsightCard title="On track" subtitle="Open tasks you can see" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+            <Gauge share={openCount ? (openCount - lateCount) / openCount : null} value={openCount ? `${Math.round((100 * (openCount - lateCount)) / openCount)}%` : "—"} label={openCount ? "Open tasks not late" : "No open tasks"} />
+            <TargetBar label="Completed" value={countTasks(doneCount)} targetLabel="All tasks" target={tasks.length.toLocaleString()} share={tasks.length ? doneCount / tasks.length : null} />
+          </InsightCard>
+        </section>
+      ) : null}
 
       <section className="orion-panel overflow-visible">
         <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
@@ -149,9 +179,9 @@ export function TasksWorkspace() {
           {filter !== "all" || person !== "all" || session !== "all" || teamFilter !== "all" || query ? (
             <button type="button" onClick={() => { setFilter("all"); setPerson("all"); setSession("all"); setTeamFilter("all"); setQuery(""); }} className="text-xs text-primary">Clear filters</button>
           ) : null}
-          <div className="ml-auto flex rounded-lg border border-border p-0.5" role="group" aria-label="View">
+          <div className="ml-auto flex items-center gap-1 rounded-full border border-border/70 bg-foreground/[0.03] p-1" role="group" aria-label="View">
             {([["list", "List", List], ["board", "Board", LayoutGrid], ["teams", "Teams", UsersRound]] as const).map(([id, label, Icon]) => (
-              <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs", view === id ? "bg-foreground/10 text-foreground" : "text-muted-foreground")}><Icon className="h-3.5 w-3.5" />{label}</button>
+              <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={cn("flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition", view === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}><Icon className="h-3.5 w-3.5" />{label}</button>
             ))}
           </div>
         </div>

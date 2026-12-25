@@ -24,8 +24,9 @@ import {
 import { dataBeltHref } from "../../constants/sections";
 import { BeltPageFrame } from "../belt-page-frame";
 import { LineageFlow } from "../lineage-flow";
-import { ConfirmTyped, ErrorNote, Measured, Pill, Stat, Tabs, Unavailable, ago, field, formatBytes, label, when } from "../platform-ui";
+import { ConfirmTyped, ErrorNote, Measured, Pill, Stat, Tabs, Unavailable, ago, compactCount, dailyBars, field, formatBytes, label, when } from "../platform-ui";
 import { Centered } from "../shell";
+import { type BarPoint, Gauge, InsightCard, PillBars, TargetBar } from "@/shared/components/insights";
 
 const keys = { overview: ["data-belt", "storage", "overview"] as const, tables: ["data-belt", "storage", "tables"] as const,
   table: (id: string) => ["data-belt", "storage", "table", id] as const, jobs: ["data-belt", "storage", "jobs"] as const };
@@ -37,12 +38,17 @@ function Overview() {
   if (q.isPending) return <p className="text-xs text-muted-foreground">Measuring the workspace’s storage…</p>;
   if (q.isError) return <ErrorNote error={q.error} />;
   const o = q.data;
-  const total = Object.values(o.layers).reduce((n, l) => n + l.bytes, 0) || 1;
-  const maxRows = Math.max(1, ...o.growth.map((g) => g.rows_written));
+  // Bronze, silver, gold in that order, whatever order the API lists them in.
+  const order = ["bronze", "silver", "gold"];
+  const layers = Object.entries(o.layers).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+  const daily = dailyBars(o.growth, o.measured_at);
+  const committed = daily.reduce((n, d) => n + d.value, 0);
+  const commits = o.growth.reduce((n, g) => n + g.commits, 0);
+  const healthy = Math.max(0, o.lakehouse.tables - o.lakehouse.needs_compaction);
   return (
-    <section className="flex flex-col gap-3" aria-label="Storage overview">
+    <section className="flex flex-col gap-4" aria-label="Storage overview">
       <div className="flex justify-end"><Measured at={o.measured_at} onRefresh={() => q.refetch()} busy={q.isFetching} /></div>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="fill-row [--fill-min:170px]">
         <Stat title="Lakehouse size" value={formatBytes(o.lakehouse.bytes)} note={`${o.lakehouse.tables} tables · Delta`} />
         <Stat title="Data files" value={o.lakehouse.files.toLocaleString()} note={`${o.lakehouse.small_files} under ${formatBytes(o.small_file_bytes)}`} tone={o.lakehouse.small_files > o.lakehouse.tables ? "warn" : undefined} />
         <Stat title="Rows" value={o.lakehouse.rows.toLocaleString()} note="current versions" />
@@ -50,36 +56,29 @@ function Overview() {
         <Stat title="Warehouse size" value={o.warehouse.measurable ? formatBytes(o.warehouse.bytes) : "—"} note={o.warehouse.measurable ? "DuckDB files" : "object store — not measurable here"} />
         <Stat title="Quota" value={o.quota ? `${Math.round((o.quota.used_bytes / o.quota.bytes) * 100)}%` : "—"} note={o.quota ? `${formatBytes(o.quota.used_bytes)} of ${formatBytes(o.quota.bytes)}` : "your plan doesn’t define a storage quota"} />
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
-        <div className="orion-panel flex flex-col gap-2 p-3">
-          <span className={label}>By layer</span>
-          {Object.keys(o.layers).length === 0 ? <Unavailable>No lakehouse tables yet — create one in the Lakehouse.</Unavailable> : (
-            <>
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-foreground/[0.06]" role="img" aria-label="Share of bytes by layer">
-                {Object.entries(o.layers).map(([k, v]) => <span key={k} className={LAYER_TONE[k] ?? "bg-primary"} style={{ width: `${(v.bytes / total) * 100}%` }} />)}
-              </div>
-              <ul className="grid grid-cols-3 gap-2 text-xs">
-                {Object.entries(o.layers).map(([k, v]) => (
-                  <li key={k} className="rounded-md border border-border px-2 py-1.5">
-                    <span className="flex items-center gap-1.5 capitalize text-foreground"><span className={cn("h-2 w-2 rounded-full", LAYER_TONE[k])} /> {k}</span>
-                    <span className="block text-muted-foreground">{formatBytes(v.bytes)} · {v.tables} tables · {v.rows.toLocaleString()} rows</span>
-                  </li>
-                ))}
-              </ul>
-            </>
+      <div className="grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(280px,0.9fr)]">
+        <InsightCard title="Storage by layer" subtitle="Space each layer takes up">
+          {layers.length === 0 ? <div className="px-5 pb-5"><Unavailable>No lakehouse tables yet — create one in the Lakehouse.</Unavailable></div> : (
+            <PillBars
+              data={layers.map<BarPoint>(([name, v]) => ({ label: name[0].toUpperCase() + name.slice(1), value: v.bytes, note: `${v.tables} tables · ${v.rows.toLocaleString()} rows` }))}
+              format={formatBytes}
+              height={250}
+              ariaLabel="Storage used by each layer"
+              empty="Nothing stored yet."
+            />
           )}
-        </div>
-        <div className="orion-panel flex flex-col gap-2 p-3">
-          <span className={label}>Rows committed per day · last 30 days</span>
-          {o.growth.length === 0 ? <Unavailable>No commits in the last 30 days.</Unavailable> : (
-            <div className="flex h-20 items-end gap-1" role="img" aria-label="Rows committed per day">
-              {o.growth.map((g) => (
-                <span key={g.day} title={`${g.day}: ${g.rows_written.toLocaleString()} rows in ${g.commits} commits`}
-                  className="min-w-[6px] flex-1 rounded-t bg-primary/70" style={{ height: `${Math.max(4, (g.rows_written / maxRows) * 100)}%` }} />
-              ))}
-            </div>
-          )}
-        </div>
+        </InsightCard>
+        <InsightCard title="Rows committed" subtitle="Per day, last 30 days">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-1 px-5 pt-1">
+            <span className="text-[30px] font-semibold leading-9 tracking-tight tabular-nums text-foreground">{committed.toLocaleString()}</span>
+            <span className="pb-1 text-xs text-muted-foreground">rows in {commits.toLocaleString()} {commits === 1 ? "commit" : "commits"}</span>
+          </div>
+          <PillBars data={daily} format={(n) => `${n.toLocaleString()} rows`} tickFormat={compactCount} height={206} ariaLabel="Rows committed each day, last 30 days" empty="No commits in the last 30 days." />
+        </InsightCard>
+        <InsightCard title="Table health" subtitle="Tables that don't need compacting" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+          <Gauge share={o.lakehouse.tables ? healthy / o.lakehouse.tables : null} value={o.lakehouse.tables ? `${Math.round((100 * healthy) / o.lakehouse.tables)}%` : "—"} label={o.lakehouse.tables ? `${healthy} of ${o.lakehouse.tables} tables healthy` : "No tables yet"} />
+          <TargetBar label="Small files" value={o.lakehouse.small_files.toLocaleString()} targetLabel="All data files" target={o.lakehouse.files.toLocaleString()} share={o.lakehouse.files ? o.lakehouse.small_files / o.lakehouse.files : null} />
+        </InsightCard>
       </div>
     </section>
   );

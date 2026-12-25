@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner";
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar";
 import { CompanyBrand } from "@/shared/components/company-brand";
-import { KpiCard, thisMonthNote } from "@/shared/components/ui/kpi-card";
+import { monthOverMonth, PillTabs, StatCard } from "@/shared/components/insights";
 import { cn, formatDate, getInitials } from "@/shared/lib/utils";
 import { fullName, splitName, useCompanies, useContacts, useDeals } from "@/features/crm/api";
 import { usePeople } from "@/features/team/api";
@@ -53,10 +53,10 @@ const statusStyle: Record<ContactStatus, string> = {
 type Selection = { kind: RelationshipView; id: string } | null;
 const money = (value: number) => formatMoney(value, true);
 
-function MetricCard({ label, value, note, icon, gold = false }: { label: string; value: number; note: string; icon: typeof UserRound; gold?: boolean }) {
-  return <KpiCard label={label} value={value.toLocaleString()} note={note} icon={icon}
-    tone={gold ? "text-amber-400 border-amber-400/20 bg-amber-400/10" : "text-primary border-primary/20 bg-primary/10"} />;
-}
+const VIEW_TABS: Array<{ label: string; value: RelationshipView }> = [
+  { label: "All Contacts", value: "contacts" },
+  { label: "All Companies", value: "companies" },
+];
 
 function StatusBadge({ status }: { status: ContactStatus }) {
   return <span className={cn("rounded-full border px-2 py-0.5 text-xs capitalize", statusStyle[status])}>{status}</span>;
@@ -418,9 +418,21 @@ export function RelationshipsWorkspace({ initialView = "contacts" }: { initialVi
     };
   }
 
-  return <div className="space-y-3"><header><h1 className="text-xl font-semibold tracking-tight text-foreground">Contacts &amp; Companies</h1><p className="mt-0.5 text-xs text-muted-foreground">Manage your relationships and build stronger connections.</p></header>
-  <nav className="flex flex-wrap items-end justify-between gap-3 border-b border-border"><div className="flex"><button type="button" onClick={() => changeView("contacts")} className={cn("border-b-2 px-1 py-2.5 text-xs", view === "contacts" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>All Contacts</button><button type="button" onClick={() => changeView("companies")} className={cn("ml-7 border-b-2 px-1 py-2.5 text-xs", view === "companies" ? "border-primary text-primary" : "border-transparent text-muted-foreground")}>All Companies</button></div><div className="mb-2 flex flex-wrap gap-2"><input ref={importRef} type="file" accept=".csv" className="hidden" onChange={(e) => { if (e.target.files?.[0]) toast.success(`${e.target.files[0].name} queued for validation`); e.target.value = ""; }} /><button type="button" onClick={() => importRef.current?.click()} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Download className="h-3.5 w-3.5" />Import</button><button type="button" onClick={() => setDialog({ kind: "contacts" })} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><UserRound className="h-3.5 w-3.5" />Add Contact</button><button type="button" onClick={() => setDialog({ kind: "companies" })} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Building2 className="h-3.5 w-3.5" />Add Company</button></div></nav>
-  <section className="grid grid-cols-2 gap-3 lg:grid-cols-4"><MetricCard label="Total Contacts" value={contacts.length} note={thisMonthNote(contacts.map((c) => c.createdAt), "No contacts yet")} icon={UsersRound} /><MetricCard label="Customers" value={contacts.filter((c) => c.status === "customer").length} note="Contacts marked customer" icon={UserRound} /><MetricCard label="Total Companies" value={companies.length} note={thisMonthNote(companies.map((c) => c.createdAt), "No companies yet")} icon={Building2} /><MetricCard label="New This Month" value={[...contacts, ...companies].filter((r) => r.createdAt.slice(0, 7) === new Date().toISOString().slice(0, 7)).length} note="Contacts and companies" icon={TrendingUp} gold /></section>
+  const contactsMonth = monthOverMonth(contacts.map((c) => c.createdAt));
+  const companiesMonth = monthOverMonth(companies.map((c) => c.createdAt));
+  const customers = contacts.filter((c) => c.status === "customer").length;
+  const button = "orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground";
+  return <div className="space-y-4"><header className="flex flex-wrap items-end justify-between gap-3">
+    <div><h1 className="text-2xl font-semibold tracking-tight text-foreground">Contacts &amp; Companies</h1><p className="mt-1 text-sm text-muted-foreground">Manage your relationships and build stronger connections.</p></div>
+    <div className="flex flex-wrap items-center gap-2"><input ref={importRef} type="file" accept=".csv" className="hidden" onChange={(e) => { if (e.target.files?.[0]) toast.success(`${e.target.files[0].name} queued for validation`); e.target.value = ""; }} /><button type="button" onClick={() => importRef.current?.click()} className={button}><Download className="h-4 w-4 text-muted-foreground" />Import</button><button type="button" onClick={() => setDialog({ kind: "contacts" })} className={button}><UserRound className="h-4 w-4 text-muted-foreground" />Add Contact</button><button type="button" onClick={() => setDialog({ kind: "companies" })} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Building2 className="h-4 w-4" />Add Company</button></div>
+  </header>
+  <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Relationship numbers">
+    <StatCard icon={UsersRound} label="Total Contacts" value={contacts.length.toLocaleString()} delta={contactsMonth.change} caption={contacts.length ? `+${contactsMonth.current.toLocaleString()} this month` : "No contacts yet"} info="Every contact. The change compares contacts added this month so far with the same days of last month." active={view === "contacts"} onClick={() => changeView("contacts")} />
+    <StatCard icon={UserRound} label="Customers" value={customers.toLocaleString()} caption={contacts.length ? `${Math.round((100 * customers) / contacts.length)}% of contacts` : "Contacts marked customer"} info="Contacts whose status is customer." />
+    <StatCard icon={Building2} label="Total Companies" value={companies.length.toLocaleString()} delta={companiesMonth.change} caption={companies.length ? `+${companiesMonth.current.toLocaleString()} this month` : "No companies yet"} info="Every company. The change compares companies added this month so far with the same days of last month." active={view === "companies"} onClick={() => changeView("companies")} />
+    <StatCard icon={TrendingUp} label="New This Month" value={(contactsMonth.current + companiesMonth.current).toLocaleString()} caption="Contacts and companies" info="Contacts and companies added this calendar month." />
+  </section>
+  <PillTabs tabs={VIEW_TABS} value={view} onChange={changeView} label="Contacts or companies" />
   <section className="orion-panel overflow-visible">{view === "contacts" ? <DataTable urlState={view}
     label="Contacts"
     resetKey="contacts"

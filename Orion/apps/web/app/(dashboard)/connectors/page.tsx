@@ -14,6 +14,7 @@ import {
   Server,
 } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { StatCard } from "@/shared/components/insights";
 import { McpServersPanel } from "@/features/mcp/components/mcp-servers-panel";
 import { usePlan } from "@/features/crm/api";
 import { ADMIN, useMe } from "@/features/access/api";
@@ -196,16 +197,16 @@ export default function ConnectorsPage() {
   };
 
   const stats = [
-    { label: "Connected", value: counts.connected, dot: "bg-emerald-400" },
-    { label: "Not connected", value: counts.available, dot: "bg-zinc-400" },
-    { label: "Needs attention", value: counts.needs_attention, dot: "bg-amber-400" },
+    { label: "Connected", value: counts.connected, icon: Zap, caption: "Working now", info: "Apps that are connected and exchanging data." },
+    { label: "Not connected", value: counts.available, icon: LayoutGrid, caption: "Available to connect", info: "Apps you could connect. Many are previews and don't exchange data yet." },
+    { label: "Needs attention", value: counts.needs_attention, icon: RefreshCw, caption: counts.needs_attention ? "Reconnect to fix" : "Nothing to fix", info: "Connected apps whose last check failed." },
   ];
 
   return (
     <div className="flex flex-col gap-5">
       {/* Heading */}
       <div className="flex flex-col gap-1">
-        <h2 className="text-2xl font-bold tracking-tight">Connectors</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Connectors</h1>
         <p className="text-sm text-muted-foreground">
           GitHub connects today, and Nova can read the repositories you choose. The other apps below are previews and don’t exchange data yet.
         </p>
@@ -215,7 +216,7 @@ export default function ConnectorsPage() {
       <GithubCard />
 
       {/* View toggle: Apps vs MCP servers */}
-      <div className="flex w-full gap-1 rounded-full border border-foreground/10 bg-foreground/[0.04] p-1 sm:w-auto sm:self-start">
+      <div className="flex w-full gap-1 rounded-full border border-border/70 bg-foreground/[0.03] p-1 sm:w-auto sm:self-start">
         {([
           { key: "apps", label: "Apps", icon: LayoutGrid },
           { key: "mcp", label: "MCP Servers", icon: Server },
@@ -227,8 +228,8 @@ export default function ConnectorsPage() {
               type="button"
               onClick={() => setView(tab.key)}
               className={cn(
-                "flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors sm:flex-none",
-                active ? "neon-active text-white" : "text-muted-foreground hover:text-foreground"
+                "flex h-8 flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition-colors sm:flex-none",
+                active ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
               )}
             >
               <tab.icon className="h-4 w-4" />
@@ -244,15 +245,9 @@ export default function ConnectorsPage() {
         <>
 
       {/* Stats */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {stats.map((s) => (
-          <div key={s.label} className="neon-panel flex items-center justify-between rounded-2xl px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className={cn("h-2.5 w-2.5 rounded-full", s.dot)} />
-              <span className="text-sm text-muted-foreground">{s.label}</span>
-            </div>
-            <span className="text-2xl font-bold">{s.value}</span>
-          </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {stats.map((stat) => (
+          <StatCard key={stat.label} icon={stat.icon} label={stat.label} value={stat.value.toLocaleString()} caption={stat.caption} info={stat.info} />
         ))}
       </div>
 

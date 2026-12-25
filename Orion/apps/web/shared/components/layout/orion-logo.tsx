@@ -35,12 +35,15 @@ export function OrionLogo({
   return (
     <div className={cn("flex min-w-0 items-center", className)}>
       <Image
-        src={withBase("/orion/orion-logo.webp")}
+        // The same artwork as orion-logo.webp, with the glow haze cleaned out of
+        // its transparency and the empty margins trimmed, so it reads clearly
+        // at sidebar size.
+        src={withBase("/orion/orion-logo-sidebar.webp")}
         alt="ORION — Ask more from CRM."
-        width={168}
-        height={58}
+        width={196}
+        height={60}
         priority
-        className="orion-logo-art h-auto w-[168px] max-w-full object-contain"
+        className="orion-logo-art h-auto w-[196px] max-w-full object-contain"
       />
     </div>
   );

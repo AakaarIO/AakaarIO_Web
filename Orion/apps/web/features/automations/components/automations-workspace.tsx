@@ -12,13 +12,24 @@ import {
 import { toast } from "sonner";
 import { fetchAutomations, removeAutomation, testAutomation, updateAutomation } from "../api";
 import type { Automation, AutomationStatus } from "../types";
-import { KpiCard } from "@/shared/components/ui/kpi-card";
+import { type BarPoint, Gauge, InsightCard, PillBars, PillTabs, StatCard, TargetBar } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import { cn } from "@/shared/lib/utils";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { EmptyState } from "@/shared/components/ui/empty-state";
 
 type FilterStatus = "All" | AutomationStatus;
+const STATUS_TABS: Array<{ label: string; value: FilterStatus }> = [
+  { label: "All Automations", value: "All" },
+  { label: "Active", value: "Active" },
+  { label: "Paused", value: "Paused" },
+  { label: "Draft", value: "Draft" },
+  { label: "Error", value: "Error" },
+];
+const STAT_INFO: Record<string, string> = {"Active Automations": "Automations that are switched on. Click to show only these.", "Runs": "Every time an automation ran, across all of them.", "Tasks Created": "Tasks made by automations, without a person doing it.", "Success Rate": "Runs that finished without an error, out of all runs.", "Failed Runs": "Runs that stopped on an error. Click to show the automations in error."};
+const countRuns = (n: number) => `${n.toLocaleString()} ${n === 1 ? "run" : "runs"}`;
+const plainNumber = (n: number) => n.toLocaleString();
 
 const statusStyle: Record<AutomationStatus, string> = {
   Active: "border-success/20 bg-success/12 text-success",
@@ -79,7 +90,7 @@ function AutomationOverview({
       <div className="mt-3 flex flex-1 items-center justify-center gap-5 md:gap-8 xl:gap-5">
         <div className="relative h-24 w-24 shrink-0 md:h-36 md:w-36 xl:h-24 xl:w-24" onMouseLeave={() => setHovered(null)}>
           <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" role="img" aria-label={`${total} automations: ${chartSegments.map((segment) => `${segment.count} ${segment.label.toLowerCase()}`).join(", ")}`}>
-            <circle cx="48" cy="48" r={radius} fill="none" stroke="#183033" strokeWidth="16" />
+            <circle cx="48" cy="48" r={radius} fill="none" className="stroke-foreground/[0.08]" strokeWidth="16" />
             {chartSegments.filter((segment) => segment.count > 0).map((segment) => (
               <circle
                 key={segment.label}
@@ -106,7 +117,7 @@ function AutomationOverview({
             ))}
           </svg>
           <div className="pointer-events-none absolute inset-0 grid place-items-center text-center text-xs text-muted-foreground"><span><b className="block text-xl text-foreground">{hovered ? hovered.count : total}</b>{hovered ? hovered.label : "Total"}{hovered ? <small className="block text-xs text-primary">{Math.round(hovered.ratio * 100)}%</small> : null}</span></div>
-          {hovered ? <div className="pointer-events-none absolute left-1/2 top-0 z-50 w-40 -translate-x-1/2 rounded-lg border border-border bg-[#071315]/98 p-2.5 text-xs shadow-2xl backdrop-blur-xl"><div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: hovered.color }} /><b className="text-xs">{hovered.label}</b><span className="ml-auto text-muted-foreground">{Math.round(hovered.ratio * 100)}%</span></div><div className="mt-2 grid grid-cols-2 gap-1 text-muted-foreground"><span>Automations</span><b className="text-right text-foreground">{hovered.count}</b><span>Total runs</span><b className="text-right text-foreground">{hovered.runs.toLocaleString()}</b><span>Failed runs</span><b className="text-right text-foreground">{hovered.failures}</b></div></div> : null}
+          {hovered ? <div className="pointer-events-none absolute left-1/2 top-0 z-50 w-40 -translate-x-1/2 rounded-lg border border-border bg-popover/98 p-2.5 text-xs shadow-2xl backdrop-blur-xl"><div className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: hovered.color }} /><b className="text-xs">{hovered.label}</b><span className="ml-auto text-muted-foreground">{Math.round(hovered.ratio * 100)}%</span></div><div className="mt-2 grid grid-cols-2 gap-1 text-muted-foreground"><span>Automations</span><b className="text-right text-foreground">{hovered.count}</b><span>Total runs</span><b className="text-right text-foreground">{hovered.runs.toLocaleString()}</b><span>Failed runs</span><b className="text-right text-foreground">{hovered.failures}</b></div></div> : null}
         </div>
         <div className="min-w-28 space-y-2 text-xs">
           {chartSegments.map((segment) => <button key={segment.label} onMouseEnter={() => setHovered(segment)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(segment)} onBlur={() => setHovered(null)} onClick={() => onStatusChange(segment.label)} className={cn("flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-foreground/[.035]", hovered?.label === segment.label && "bg-foreground/[.045]")}><span className={cn("h-2 w-2 rounded-full", segment.dot)} /><span className="flex-1 text-muted-foreground">{segment.label}</span><span className="text-xs text-muted-foreground">{Math.round(segment.ratio * 100)}%</span><b className="w-4 text-right">{segment.count}</b></button>)}
@@ -279,7 +290,7 @@ function RowMenu({ automation, onRefresh }: { automation: Automation; onRefresh:
   return (
     <div>
       <button ref={buttonRef} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-haspopup="menu" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground" aria-label={`Open actions for ${automation.name}`}><MoreHorizontal className="h-4 w-4" /></button>
-      {open ? createPortal(<div ref={menuRef} role="menu" style={{ top: place?.top ?? -9999, left: place?.left ?? -9999 }} className="fixed z-[60] w-44 rounded-xl border border-border bg-[#071315] p-1.5 shadow-2xl">
+      {open ? createPortal(<div ref={menuRef} role="menu" style={{ top: place?.top ?? -9999, left: place?.left ?? -9999 }} className="fixed z-[60] w-44 rounded-xl border border-border bg-popover p-1.5 shadow-2xl">
         {actions.map(([Icon, label, action]) => <button key={label} role="menuitem" onClick={() => { setOpen(false); action(); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-foreground/5"><Icon className="h-3.5 w-3.5 text-muted-foreground" />{label}</button>)}
         <div className="my-1 h-px bg-border" /><button onClick={() => void perform("delete")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" />Delete</button>
       </div>, document.body) : null}
@@ -344,22 +355,57 @@ export function AutomationsWorkspace() {
     ];
   }, [automations]);
 
+  const totalRuns = automations.reduce((sum, item) => sum + item.totalRuns, 0);
+  const totalFailed = automations.reduce((sum, item) => sum + item.failedRuns, 0);
+  const activeCount = automations.filter((item) => item.status === "Active").length;
+  const ran = automations.filter((item) => item.totalRuns > 0);
+  const busiest = ran.toSorted((a, b) => b.totalRuns - a.totalRuns).slice(0, 10);
+  // Comparing runs needs at least two automations that have run.
+  const chartable = ran.length >= 2;
+  // The charts can be put away: this is a working list first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("automations-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("automations-insights", !shown);
+      return !shown;
+    });
+  }
+
   return (
-    <div className="space-y-3 pb-20 xl:pb-4">
+    <div className="space-y-4 pb-20 xl:pb-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-xl font-semibold">Automations</h1><p className="mt-1 text-xs text-muted-foreground">Automate repetitive work and keep your CRM moving.</p></div>
-        <div className="flex gap-2"><Link href="/automations/templates" className="orion-glass-control flex h-9 items-center gap-2 rounded-xl px-4 text-xs font-medium"><Sparkles className="h-4 w-4 text-primary" />Templates</Link><button onClick={() => router.push("/automations/new")} className="flex h-9 items-center gap-2 rounded-xl border border-primary/60 bg-primary/85 px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary"><Plus className="h-4 w-4" />Create Automation</button></div>
+        <div><h1 className="text-2xl font-semibold tracking-tight text-foreground">Automations</h1><p className="mt-1 text-sm text-muted-foreground">Automate repetitive work and keep your CRM moving.</p></div>
+        <div className="flex flex-wrap items-center gap-2">{chartable ? <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button> : null}<Link href="/automations/templates" className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><Sparkles className="h-4 w-4 text-primary" />Templates</Link><button onClick={() => router.push("/automations/new")} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />Create Automation</button></div>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-5">
-        {stats.map(({ label, value, note, icon, tone, filter }) => <KpiCard key={label} label={label} value={String(value)} note={note} icon={icon} tone={tone} active={status === filter && filter !== "All"} onClick={() => setStatus(filter)} />)}
+      <section className="fill-row" aria-label="Automation numbers">
+        {stats.map(({ label, value, note, icon, filter }) => <StatCard key={label} icon={icon} label={label} value={String(value)} caption={note} info={STAT_INFO[label]} active={status === filter && filter !== "All"} onClick={() => setStatus(filter)} />)}
       </section>
 
-      <div className="grid min-h-[460px] items-stretch gap-3 xl:min-h-[calc(100dvh-315px)] xl:grid-cols-[minmax(0,1fr)_286px]">
+      {chartable && showInsights ? (
+        <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Automation insights">
+          <InsightCard title="Runs by automation" subtitle={ran.length > busiest.length ? `The ${busiest.length} that ran most, of ${ran.length}` : "How many times each one has run"}>
+            <PillBars
+              data={busiest.map<BarPoint>((item) => ({ label: item.name, title: item.name, value: item.totalRuns, note: item.failedRuns ? `${item.failedRuns.toLocaleString()} failed` : "No failures" }))}
+              format={countRuns}
+              tickFormat={plainNumber}
+              height={236}
+              ariaLabel="Runs of each automation"
+              onSelect={(_, index) => router.push(`/automations/${busiest[index].id}/runs`)}
+            />
+          </InsightCard>
+          <InsightCard title="Reliability" subtitle="All runs" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+            <Gauge share={totalRuns ? (totalRuns - totalFailed) / totalRuns : null} value={totalRuns ? `${(((totalRuns - totalFailed) / totalRuns) * 100).toFixed(1)}%` : "—"} label={totalRuns ? "Runs that succeeded" : "Nothing has run yet"} />
+            <TargetBar label="Switched on" value={activeCount.toLocaleString()} targetLabel="All automations" target={automations.length.toLocaleString()} share={automations.length ? activeCount / automations.length : null} />
+          </InsightCard>
+        </section>
+      ) : null}
+
+      <div className="grid min-h-[460px] items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_286px]">
         <main className="orion-panel flex h-full min-w-0 flex-col self-stretch overflow-visible">
           <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-            <nav className="mr-auto flex" aria-label="Automation status filters">{(["All", "Active", "Paused", "Draft", "Error"] as const).map((tab) => <button key={tab} onClick={() => setStatus(tab)} className={cn("border-b-2 px-3 py-2 text-xs", status === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{tab === "All" ? "All Automations" : tab}</button>)}</nav>
-            <div className="relative"><button onClick={() => setFiltersOpen((value) => !value)} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Filter className="h-3.5 w-3.5" />Filters<ChevronDown className="h-3 w-3" /></button>{filtersOpen ? <div className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-border bg-[#071315] p-3 shadow-2xl"><label className="text-xs text-muted-foreground">Category</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs"><option>All</option>{[...new Set(automations.map((item) => item.category))].map((item) => <option key={item}>{item}</option>)}</select><button onClick={() => { setCategory("All"); setStatus("All"); setFiltersOpen(false); }} className="mt-3 text-xs text-primary">Reset filters</button></div> : null}</div>
+            <div className="mr-auto min-w-0"><PillTabs tabs={STATUS_TABS} value={status} onChange={setStatus} label="Automation status filters" /></div>
+            <div className="relative"><button onClick={() => setFiltersOpen((value) => !value)} className="orion-glass-control flex h-8 items-center gap-2 rounded-lg px-3 text-xs"><Filter className="h-3.5 w-3.5" />Filters<ChevronDown className="h-3 w-3" /></button>{filtersOpen ? <div className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-border bg-popover p-3 shadow-2xl"><label className="text-xs text-muted-foreground">Category</label><select value={category} onChange={(event) => setCategory(event.target.value)} className="orion-glass-control mt-1 h-9 w-full rounded-lg px-2 text-xs"><option>All</option>{[...new Set(automations.map((item) => item.category))].map((item) => <option key={item}>{item}</option>)}</select><button onClick={() => { setCategory("All"); setStatus("All"); setFiltersOpen(false); }} className="mt-3 text-xs text-primary">Reset filters</button></div> : null}</div>
             <label className="orion-glass-control flex h-8 w-52 items-center gap-2 rounded-lg px-3"><Search className="h-3.5 w-3.5 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search automations..." className="min-w-0 flex-1 bg-transparent text-xs outline-none" /></label>
           </div>
 

@@ -334,8 +334,8 @@ function SourceRow({
       </td>
       <td className="px-3 py-2">
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
-          style={{ backgroundColor: `${meta.tone}1f`, color: meta.tone }}
+          className="tone-text inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+          style={{ backgroundColor: `${meta.tone}1f`, ["--tone" as string]: meta.tone }}
         >
           <Plug className="h-2.5 w-2.5" />
           {meta.label}

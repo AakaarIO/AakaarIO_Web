@@ -33,6 +33,8 @@ export interface OrionCalendarEvent {
   allDay?: boolean;
   /** Shared by the dates of one repeating meeting. */
   seriesId?: string | null;
+  /** The viewer's part in it; null when it is someone else's on the shared calendar. */
+  yourRole?: "organiser" | "invited" | null;
 }
 
 export interface CalendarEventDraft {

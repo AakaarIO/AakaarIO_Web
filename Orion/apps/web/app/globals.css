@@ -787,15 +787,200 @@ nav.flex.overflow-x-auto.border-b.border-border > button {
     inset 0 0 0 1px rgba(56, 118, 226, 0.20);
 }
 
-/* Calendar's current-time marker: a crisp 2px rule with a glow so it reads over
+/*
+ * Light theme: pale text made for dark surfaces.
+ *
+ * Status badges and labels across the app are written as a pale tint on a faint
+ * wash of the same hue (text-emerald-300 on bg-emerald-400/10). On the dark
+ * theme that reads well; on a light surface the pale text all but disappears.
+ * Here every pale step (50 to 300) becomes a dark shade of its own hue, so a
+ * badge stays green, amber or red and can be read. The dark theme is untouched.
+ */
+[data-theme="light"] .text-emerald-50,
+[data-theme="light"] .text-emerald-100,
+[data-theme="light"] .text-emerald-200,
+[data-theme="light"] .text-emerald-300 {
+  color: #047857;
+}
+[data-theme="light"] .text-green-50,
+[data-theme="light"] .text-green-100,
+[data-theme="light"] .text-green-200,
+[data-theme="light"] .text-green-300 {
+  color: #15803d;
+}
+[data-theme="light"] .text-teal-50,
+[data-theme="light"] .text-teal-100,
+[data-theme="light"] .text-teal-200,
+[data-theme="light"] .text-teal-300 {
+  color: #0f766e;
+}
+[data-theme="light"] .text-lime-50,
+[data-theme="light"] .text-lime-100,
+[data-theme="light"] .text-lime-200,
+[data-theme="light"] .text-lime-300 {
+  color: #4d7c0f;
+}
+[data-theme="light"] .text-amber-50,
+[data-theme="light"] .text-amber-100,
+[data-theme="light"] .text-amber-200,
+[data-theme="light"] .text-amber-300 {
+  color: #b45309;
+}
+[data-theme="light"] .text-yellow-50,
+[data-theme="light"] .text-yellow-100,
+[data-theme="light"] .text-yellow-200,
+[data-theme="light"] .text-yellow-300 {
+  color: #a16207;
+}
+[data-theme="light"] .text-orange-50,
+[data-theme="light"] .text-orange-100,
+[data-theme="light"] .text-orange-200,
+[data-theme="light"] .text-orange-300 {
+  color: #c2410c;
+}
+[data-theme="light"] .text-red-50,
+[data-theme="light"] .text-red-100,
+[data-theme="light"] .text-red-200,
+[data-theme="light"] .text-red-300 {
+  color: #b91c1c;
+}
+[data-theme="light"] .text-rose-50,
+[data-theme="light"] .text-rose-100,
+[data-theme="light"] .text-rose-200,
+[data-theme="light"] .text-rose-300 {
+  color: #be123c;
+}
+[data-theme="light"] .text-pink-50,
+[data-theme="light"] .text-pink-100,
+[data-theme="light"] .text-pink-200,
+[data-theme="light"] .text-pink-300 {
+  color: #be185d;
+}
+[data-theme="light"] .text-fuchsia-50,
+[data-theme="light"] .text-fuchsia-100,
+[data-theme="light"] .text-fuchsia-200,
+[data-theme="light"] .text-fuchsia-300 {
+  color: #a21caf;
+}
+[data-theme="light"] .text-violet-50,
+[data-theme="light"] .text-violet-100,
+[data-theme="light"] .text-violet-200,
+[data-theme="light"] .text-violet-300 {
+  color: #6d28d9;
+}
+[data-theme="light"] .text-purple-50,
+[data-theme="light"] .text-purple-100,
+[data-theme="light"] .text-purple-200,
+[data-theme="light"] .text-purple-300 {
+  color: #7e22ce;
+}
+[data-theme="light"] .text-indigo-50,
+[data-theme="light"] .text-indigo-100,
+[data-theme="light"] .text-indigo-200,
+[data-theme="light"] .text-indigo-300 {
+  color: #4338ca;
+}
+[data-theme="light"] .text-sky-50,
+[data-theme="light"] .text-sky-100,
+[data-theme="light"] .text-sky-200,
+[data-theme="light"] .text-sky-300 {
+  color: #0369a1;
+}
+[data-theme="light"] .text-blue-50,
+[data-theme="light"] .text-blue-100,
+[data-theme="light"] .text-blue-200,
+[data-theme="light"] .text-blue-300 {
+  color: #1d4ed8;
+}
+[data-theme="light"] .text-cyan-50,
+[data-theme="light"] .text-cyan-100,
+[data-theme="light"] .text-cyan-200,
+[data-theme="light"] .text-cyan-300 {
+  color: #0e7490;
+}
+[data-theme="light"] .text-slate-50,
+[data-theme="light"] .text-slate-100,
+[data-theme="light"] .text-slate-200,
+[data-theme="light"] .text-slate-300 {
+  color: #334155;
+}
+[data-theme="light"] .text-gray-50,
+[data-theme="light"] .text-gray-100,
+[data-theme="light"] .text-gray-200,
+[data-theme="light"] .text-gray-300 {
+  color: #374151;
+}
+[data-theme="light"] .text-zinc-50,
+[data-theme="light"] .text-zinc-100,
+[data-theme="light"] .text-zinc-200,
+[data-theme="light"] .text-zinc-300 {
+  color: #3f3f46;
+}
+[data-theme="light"] .text-stone-50,
+[data-theme="light"] .text-stone-100,
+[data-theme="light"] .text-stone-200,
+[data-theme="light"] .text-stone-300 {
+  color: #44403c;
+}
+
+/* Light theme: the accent as text. The bright accent is right for buttons and
+   marks, but as small text on white it falls under 3:1. Text in the accent is
+   drawn a shade deeper, mixed from whichever accent is chosen in Settings. */
+[data-theme="light"] .text-primary {
+  color: color-mix(in srgb, var(--color-primary) 74%, #000);
+}
+
+/* Light theme: the status colours as text. The green, amber and blue that
+   read well on the dark theme are too pale for small text on white (1.7 to
+   2.4:1), so text in them is a deeper shade of the same hue. Their washes and
+   borders (bg-success/10 and so on) keep the bright colour. */
+[data-theme="light"] .text-success { color: #15803d; }
+[data-theme="light"] .text-warning { color: #b45309; }
+[data-theme="light"] .text-info { color: #0369a1; }
+[data-theme="light"] .text-destructive { color: #b91c1c; }
+
+/* A label coloured by its own kind (a source type, a step type): `--tone` is
+   that colour. On the dark theme it is used as it is; on the light theme it is
+   deepened so it can be read on its own pale wash. */
+.tone-text { color: var(--tone); }
+[data-theme="light"] .tone-text { color: color-mix(in srgb, var(--tone) 62%, #000); }
+
+/* A row of cards that never leaves an empty slot: cards wrap when they run
+   out of room, and the ones on the last line grow to fill it (five cards on a
+   narrower screen sit three then two, each row edge to edge). */
+.fill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.fill-row > * {
+  flex: 1 1 var(--fill-min, 220px);
+  min-width: 0;
+}
+
+/* Reports and Analytics: the quiet bar fill, fine diagonal lines on a faint
+   wash, so the one accent bar is the only solid thing in a chart. */
+.insight-hatch {
+  background-color: color-mix(in srgb, var(--color-foreground) 5%, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-foreground) 13%, transparent) 0 2px,
+    transparent 2px 7px
+  );
+}
+.group:hover > .insight-hatch {
+  background-color: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+}
+
+/* Calendar's current-time marker: a crisp 1px rule with a soft glow so it reads over
    the grid lines. Deliberately NO z-index here — the component keeps it at z-0
    so it passes behind event cards (z-10) instead of striking through their
    titles. Raising it above the cards is what the marker must not do. */
 [aria-label^="Current time:"] {
-  height: 2px !important;
+  height: 1px !important;
   border: 0 !important;
-  background: #ff4d5a !important;
-  box-shadow: 0 0 12px rgba(255, 77, 90, 0.95) !important;
+  background: color-mix(in srgb, var(--color-foreground) 75%, transparent) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--color-foreground) 35%, transparent) !important;
 }
 
 /*

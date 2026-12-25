@@ -258,7 +258,7 @@ function RunRow({
         </td>
       </tr>
       {open ? (
-        <tr className="border-t border-border bg-[#080d18]">
+        <tr className="border-t border-border bg-foreground/[0.03]">
           <td colSpan={7} className="p-3">
             {Object.keys(nodeErrors).length > 0 ? (
               <div className="mb-3">

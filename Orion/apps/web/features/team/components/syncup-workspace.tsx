@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Repeat, Trash2, Users, Video, X } from "lucide-react";
+import { BarChart3, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Lock, Pencil, Play, Plus, Repeat, Trash2, Users, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { InviteStatus } from "@/features/calendar/components/invite-status";
 import { RepeatPicker } from "@/features/calendar/components/repeat-picker";
@@ -33,6 +33,8 @@ import { EmptyState } from "@/shared/components/ui/empty-state";
 import { FieldError } from "@/shared/components/ui/field-error";
 import { useFormValidation } from "@/shared/hooks/use-form-validation";
 import { maxLength, required, rules } from "@/shared/lib/validators";
+import { type BarPoint, Gauge, InsightCard, PillBars, PillTabs, StatCard, TargetBar } from "@/shared/components/insights";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 
 const field = "orion-glass-control mt-1.5 h-10 w-full rounded-lg px-3 text-sm text-foreground outline-none aria-[invalid]:border-destructive/60";
 const CAPSULE_RULES = { name: rules(required("a name for the capsule"), maxLength(80, "The name")) };
@@ -44,6 +46,16 @@ const when = (iso: string) => {
   const otherYear = at.getFullYear() !== new Date().getFullYear();
   return at.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", ...(otherYear ? { year: "numeric" } : {}), hour: "2-digit", minute: "2-digit" });
 };
+const MEETING_TABS = [
+  { label: "Schedule", value: "schedule" },
+  { label: "Upcoming", value: "upcoming" },
+  { label: "Past", value: "past" },
+] as const;
+/** "Fri, 25 Dec" and "23:00": the next meeting's day as the headline, its time beside the title. */
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+const countMeetings = (n: number) => `${n.toLocaleString()} ${n === 1 ? "meeting" : "meetings"}`;
+const plainNumber = (n: number) => n.toLocaleString();
 const errorText = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 function Dialog({ title, intro, onClose, onSubmit, saving, submitLabel, children }: {
@@ -475,11 +487,9 @@ function RoomDetail({ room, focusId, onFocus, onEdit, onDeleted }: {
         )
       ) : (
       <>
-      <nav className="mt-5 flex border-b border-border" aria-label="Meetings">
-        {(["schedule", "upcoming", "past"] as const).map((t) => (
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={cn("border-b-2 px-3 py-2 text-xs capitalize", tab === t ? "border-primary text-foreground" : "border-transparent text-muted-foreground")}>{t}</button>
-        ))}
-      </nav>
+      <div className="mt-5">
+        <PillTabs tabs={MEETING_TABS} value={tab} onChange={setTab} label="Meetings" />
+      </div>
       {tab === "schedule" ? (
         <WeekSchedule room={room} onBook={book} onOpen={(m) => onFocus(m.id)} />
       ) : meetingsQuery.isLoading ? (
@@ -529,14 +539,41 @@ export function SyncUpWorkspace() {
   const focusId = selected && selected.id === capsuleParam ? meetingParam : null;
   const filteredTeam = teams.find((t) => t.id === teamFilter) ?? null;
 
+  // The page's numbers, from the capsules this person can open.
+  const upcomingTotal = rooms.reduce((sum, r) => sum + r.upcoming, 0);
+  const scheduled = rooms.filter((r) => r.upcoming > 0).length;
+  const teamCapsules = rooms.filter((r) => r.access !== "members").length;
+  const everyone = new Set(rooms.flatMap((r) => r.members.map((m) => m.id))).size;
+  const next = rooms
+    .filter((r) => r.next_meeting)
+    .toSorted((a, b) => a.next_meeting!.start_at.localeCompare(b.next_meeting!.start_at))[0];
+  const busiest = rooms.toSorted((a, b) => b.upcoming - a.upcoming).slice(0, 12);
+  const bars = busiest.map<BarPoint>((r) => ({ label: r.name, title: r.name, value: r.upcoming, note: r.team ? r.team.name : "No team" }));
+  // The charts need something to compare: at least two capsules and a meeting
+  // ahead. Until then they would be an empty box above the schedule.
+  const chartable = rooms.length >= 2 && upcomingTotal > 0;
+  // They can also be put away: this is a working page first.
+  const [showInsights, setShowInsights] = useState(() => readScoped("syncup-insights", true));
+  function toggleInsights() {
+    setShowInsights((shown) => {
+      writeScoped("syncup-insights", !shown);
+      return !shown;
+    });
+  }
+
   return (
-    <div className="space-y-3">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">Sync-up</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">Meeting capsules for your teams. Each capsule decides who can join; only they see its meetings.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sync-up</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Meeting capsules for your teams. Each capsule decides who can join; only they see its meetings.</p>
         </div>
-        <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-8 items-center gap-2 rounded-lg px-4 text-xs font-semibold"><Plus className="h-3.5 w-3.5" />New capsule</button>
+        <div className="flex items-center gap-2">
+          {chartable ? (
+            <button type="button" onClick={toggleInsights} aria-pressed={showInsights} title={showInsights ? "Hide the charts" : "Show the charts"} className="orion-glass-control flex h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium text-foreground"><BarChart3 className="h-4 w-4 text-muted-foreground" />{showInsights ? "Hide insights" : "Show insights"}</button>
+          ) : null}
+          <button type="button" onClick={() => setEditing(null)} className="orion-add-widget flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-[0.98]"><Plus className="h-4 w-4" />New capsule</button>
+        </div>
       </header>
       <VideoAppsBar zoom={apps.zoom} google={apps.google} onChanged={apps.refetch} />
       {filteredTeam ? (
@@ -556,14 +593,34 @@ export function SyncUpWorkspace() {
         <EmptyState icon={Video} title="No capsules you can join yet" description="Create a capsule for a team, or for a few people, and schedule meetings in it."
           action={{ label: "New capsule", onClick: () => setEditing(null) }} />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <>
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Sync-up numbers">
+          <StatCard icon={Video} label="Capsules" value={rooms.length.toLocaleString()} caption={`${teamCapsules} for a full team · ${rooms.length - teamCapsules} for chosen people`} info="The capsules you can open. Others may exist that you are not in." />
+          <StatCard icon={CalendarClock} label="Upcoming meetings" value={upcomingTotal.toLocaleString()} caption={scheduled === rooms.length ? "Every capsule has one" : `${rooms.length - scheduled} ${rooms.length - scheduled === 1 ? "capsule has" : "capsules have"} none`} info="Meetings scheduled from now on, across your capsules." />
+          <StatCard icon={CalendarPlus} label="Next meeting" value={next?.next_meeting ? dayOf(next.next_meeting.start_at) : "—"} caption={next?.next_meeting ? `${timeOf(next.next_meeting.start_at)} · ${next.next_meeting.title} · ${next.name}` : "Nothing scheduled"} info="The soonest meeting in any of your capsules. Click to open it." onClick={next?.next_meeting ? () => go(next.id, next.next_meeting!.id) : undefined} />
+          <StatCard icon={Users} label="People" value={everyone.toLocaleString()} caption={`across ${rooms.length} ${rooms.length === 1 ? "capsule" : "capsules"}`} info="Different people who are in at least one of your capsules." />
+        </section>
+
+        {chartable && showInsights ? (
+          <section className="grid gap-4 xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" aria-label="Sync-up insights">
+            <InsightCard title="Upcoming by capsule" subtitle={rooms.length > busiest.length ? `The ${busiest.length} busiest of ${rooms.length} capsules` : "Meetings scheduled from now on"}>
+              <PillBars data={bars} format={countMeetings} tickFormat={plainNumber} height={236} ariaLabel="Upcoming meetings by capsule" onSelect={(_, index) => go(busiest[index].id)} empty="No meetings are scheduled yet. Pick a capsule and schedule one." />
+            </InsightCard>
+            <InsightCard title="Coverage" subtitle="Capsules with a meeting ahead" bodyClassName="flex flex-col justify-between gap-5 px-5 pb-5 pt-2">
+              <Gauge share={rooms.length ? scheduled / rooms.length : null} value={`${Math.round((100 * scheduled) / Math.max(rooms.length, 1))}%`} label={`${scheduled} of ${rooms.length} scheduled`} />
+              <TargetBar label="Full-team capsules" value={teamCapsules.toLocaleString()} targetLabel="All capsules" target={rooms.length.toLocaleString()} share={rooms.length ? teamCapsules / rooms.length : null} />
+            </InsightCard>
+          </section>
+        ) : null}
+
+        <div className="grid gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
           <ul className="space-y-2" aria-label="Capsules">
             {rooms.map((r) => (
               <li key={r.id}>
                 <button type="button" aria-current={selected?.id === r.id} onClick={() => go(r.id)}
-                  className={cn("neon-panel w-full rounded-xl p-3 text-left transition", selected?.id === r.id ? "ring-1 ring-primary/60" : "hover:ring-1 hover:ring-border")}>
+                  className={cn("neon-panel w-full rounded-2xl p-3.5 text-left transition", selected?.id === r.id ? "ring-1 ring-primary/60" : "hover:ring-1 hover:ring-border")}>
                   <span className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-foreground">{r.name}</span>
+                    <span className="truncate text-sm font-semibold text-foreground">{r.name}</span>
                     {r.access === "members" ? <Lock className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Selected people only" /> : <Users className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Full team" />}
                   </span>
                   <span className="mt-1 block truncate text-xs text-muted-foreground">{r.team ? r.team.name : "No team"} · {r.members.length} {r.members.length === 1 ? "person" : "people"}</span>
@@ -574,6 +631,7 @@ export function SyncUpWorkspace() {
           </ul>
           {selected ? <RoomDetail key={selected.id} room={selected} focusId={focusId} onFocus={(id) => go(selected.id, id)} onEdit={() => setEditing(selected)} onDeleted={() => go(null)} /> : null}
         </div>
+        </>
       )}
 
       {editing !== undefined ? (

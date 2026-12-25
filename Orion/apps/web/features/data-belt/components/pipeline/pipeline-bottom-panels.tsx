@@ -248,7 +248,7 @@ export function LogsPanel({ runId }: { runId: string | null }) {
 
   return (
     <div className="p-2.5">
-      <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-[#080d18] p-2.5 font-mono text-xs leading-relaxed">
+      <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-foreground/[0.03] p-2.5 font-mono text-xs leading-relaxed">
         {items.map((entry) => (
           <p key={entry.id} className="flex gap-2">
             <span className="shrink-0 text-muted-foreground">

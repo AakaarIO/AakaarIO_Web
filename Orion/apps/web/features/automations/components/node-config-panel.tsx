@@ -107,7 +107,7 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
   const kind = node.type;
 
   return (
-    <aside aria-label={`${node.title} settings`} className="absolute inset-y-0 right-0 z-40 flex w-[340px] max-w-full flex-col border-l border-border bg-[#0c0d0d]/97 backdrop-blur-xl">
+    <aside aria-label={`${node.title} settings`} className="absolute inset-y-0 right-0 z-40 flex w-[340px] max-w-full flex-col border-l border-border bg-popover/97 backdrop-blur-xl">
       <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0"><p className="text-xs text-muted-foreground">{kind}</p><h2 className="truncate text-sm font-semibold text-foreground">{title || "Untitled step"}</h2></div>
         <button type="button" onClick={onClose} aria-label="Close settings" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5 hover:text-foreground"><X className="h-4 w-4" /></button>

@@ -181,7 +181,7 @@ export function Sidebar() {
       >
         <div
           className={cn(
-            "flex h-14 shrink-0 items-center px-4",
+            "flex h-[68px] shrink-0 items-center px-4",
             iconOnly && "justify-center px-0"
           )}
         >
