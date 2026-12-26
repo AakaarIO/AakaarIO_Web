@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.automation import AutomationCard, AutomationRun
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.routers.automation_store import _Caller, _caller, mine, owner_of
-from apps.crm_api.services import automation, github_sync, nova_build
+from apps.crm_api.services import automation, github_sync, mail, nova_build
 from apps.crm_api.services import automation_steps as steps
 from apps.crm_api.services.work import IST
 from shared.auth_rbac import levels
@@ -113,6 +113,8 @@ async def catalog(db: Db, c: Read) -> dict[str, Any]:
         "people": [name or email for name, email in people],
         "stages": list(stages.scalars()),
         "email_ready": steps.email_ready(),
+        # The company's own address, when its mailbox is connected (the Inbox page).
+        "mailbox": getattr(await mail.company_box(db, c.workspace_id), "address", None),
         "nova_ready": gemini.configured(),
         "refusal": await automation.refusal(db, c.workspace_id),
     }

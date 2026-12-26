@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarClock, CalendarPlus, Check, Circle, ContactRound, ListTodo, Loader2, Minus, PencilLine, Repeat, Target, UserPlus, Users, Video, X } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, MailPlus, MailWarning, Circle, ContactRound, ListTodo, Loader2, Minus, PencilLine, Repeat, Target, UserPlus, Users, Video, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { PlanStep } from "../api";
@@ -17,6 +17,8 @@ const ICON: Record<PlanStep["action"], typeof Users> = {
   schedule_capsule_meeting: Repeat,
   update_meeting: CalendarClock,
   create_lead: ContactRound,
+  draft_email_reply: MailPlus,
+  mark_email: MailWarning,
 };
 
 /** "Create the team **SDE team**" with the names in bold. */

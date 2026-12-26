@@ -183,6 +183,9 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
         {kind === "Send Email" ? (
           <>
             {catalog && !catalog.email_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Email isn’t set up on this server yet. You can build and test this, but not activate it.</p> : null}
+            <Row label="Send from" hint={catalog?.mailbox ? "From the company mailbox, replies come back to the Inbox." : "To send from your company's own address, connect its mailbox on the Inbox page."}>
+              {pick("sendFrom", [["orion", "ORION's address"], ...(catalog?.mailbox ? [["mailbox", `Company mailbox · ${catalog.mailbox}`] as [string, string]] : config.sendFrom === "mailbox" ? [["mailbox", "Company mailbox (not connected yet)"] as [string, string]] : [])])}
+            </Row>
             <Row label="To">{text("to", "{{lead.email}}")}</Row>
             <Row label="Subject">{text("subject")}</Row>
             <Row label="Message" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={7} className={area} /></Row>
@@ -216,6 +219,22 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
             <Row label="Card title" hint="{{today}} becomes the date.">{text("cardTitle", "Report for {{today}}")}</Row>
             <Row label="Card text" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder="{{data.answer}}" className={area} /></Row>
             <Row label="Who sees it" hint="It shows on their dashboard. Each run puts up a new card; earlier ones stay in its history.">{pick("audience", catalog?.audiences?.length ? catalog.audiences : AUDIENCES)}</Row>
+          </>
+        ) : null}
+        {kind === "Mark Email" ? (
+          <Row label="Mark the email as" hint="ORION's own note: the mailbox itself isn't changed, and anyone reading the inbox can undo it. Spam and dummy emails are set aside from the main list.">
+            {pick("tag", [["spam", "Spam"], ["dummy", "Dummy or test message"], ["inbox", "A real email (keep in the inbox)"]])}
+          </Row>
+        ) : null}
+        {kind === "Draft Email Reply" ? (
+          <>
+            <p className="rounded-lg border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">The reply is not sent. It waits in the Inbox until someone reads it and presses Send. Emails marked spam or dummy get no reply.</p>
+            <Row label="What should the reply do?" hint="Nova writes the reply from the email, following this. Leave empty for a plain, polite answer.">
+              <textarea value={config.guidance ?? ""} onChange={(e) => set("guidance", e.target.value)} rows={3} placeholder="Thank them, and say we will answer within one working day" className={area} />
+            </Row>
+            <Row label="Or use this exact text" hint={`Fill this in to skip Nova. ${hint}`}>
+              <textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder={"Hello {{email.name}},\n\nThanks for writing. We will get back to you shortly.\n\nRegards"} className={area} />
+            </Row>
           </>
         ) : null}
         {kind === "HTTP Request" ? (

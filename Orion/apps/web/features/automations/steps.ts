@@ -5,9 +5,9 @@ import type { AutomationEdge, AutomationNode, AutomationNodeConfig } from "./typ
  * the library and hints. The server decides; this only keeps the screen honest.
  */
 export const library = {
-  "Starts when": ["Lead Created", "Lead Updated", "Lead Status Changed", "Deal Created", "Deal Stage Changed", "Deal Won", "Deal Lost", "Contact Created", "Contact Updated", "Task Created", "Task Completed", "Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed", "Scheduled Trigger", "MCP Server Trigger"],
+  "Starts when": ["Lead Created", "Lead Updated", "Lead Status Changed", "Deal Created", "Deal Stage Changed", "Deal Won", "Deal Lost", "Contact Created", "Contact Updated", "Task Created", "Task Completed", "Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed", "Email Received", "Scheduled Trigger", "MCP Server Trigger"],
   Decide: ["Condition", "Filter", "Wait / Delay", "Stop Workflow"],
-  Do: ["Ask Your Data", "Post to Dashboard", "Create Task", "Create GitHub Issue", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Send Slack Notification", "AI / Nova Action", "HTTP Request"],
+  Do: ["Ask Your Data", "Post to Dashboard", "Create Task", "Create GitHub Issue", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Mark Email", "Draft Email Reply", "Send Slack Notification", "AI / Nova Action", "HTTP Request"],
 } as const;
 
 export const stepHint: Record<string, string> = {
@@ -27,10 +27,15 @@ export const stepHint: Record<string, string> = {
   "GitHub Issue Opened": "Someone opens an issue on GitHub",
   "Commits Pushed": "New commits reach a branch on GitHub",
   "Create GitHub Issue": "Open an issue, kept in step with a task",
+  "Email Received": "A new email arrives in the company inbox",
+  "Mark Email": "Set it aside as spam or dummy, or keep it",
+  "Draft Email Reply": "A reply that waits for someone to send it",
 };
 /** Steps that change records or reach outside ORION (automation_steps.CHANGES). Someone
  *  given only their own automations needs "Use steps that change things" for these. */
-export const CHANGE_STEPS = ["Create Task", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue"];
+export const CHANGE_STEPS = ["Create Task", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue", "Mark Email"];
+/** Steps that only work on an email, so only after "Email Received". */
+export const EMAIL_STEPS = ["Mark Email", "Draft Email Reply"];
 /** Triggers that come from GitHub: they need it connected, with repositories chosen. */
 export const GITHUB_TRIGGERS = ["Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed"];
 
@@ -46,8 +51,9 @@ const FIELDS: Record<string, string[]> = {
   pull: ["Pull Number", "Pull Title", "Pull Author", "Pull Branch", "Pull Base", "Pull State", "Pull Url", "Github Repo", "Task Title"],
   issue: ["Issue Number", "Issue Title", "Issue Author", "Issue Labels", "Issue State", "Issue Url", "Github Repo"],
   commit: ["Commit Title", "Commit Message", "Commit Author", "Commit Branch", "Commit Sha", "Commit Url", "Github Repo", "Task Title"],
+  email: ["Email From", "Email Name", "Email Domain", "Email Subject", "Email Body", "Email Tag", "Email Words"],
 };
-const GITHUB_RECORD: Record<string, string> = { "Pull Request Opened": "pull", "Pull Request Merged": "pull", "GitHub Issue Opened": "issue", "Commits Pushed": "commit" };
+const GITHUB_RECORD: Record<string, string> = { "Pull Request Opened": "pull", "Pull Request Merged": "pull", "GitHub Issue Opened": "issue", "Commits Pushed": "commit", "Email Received": "email" };
 /** The kind of record a trigger is about; "" for schedules and MCP. */
 export const recordOf = (trigger: string) => GITHUB_RECORD[trigger] ?? ["lead", "deal", "contact", "task"].find((k) => trigger.toLowerCase().startsWith(k)) ?? "";
 export const conditionFields = (trigger: string) => FIELDS[recordOf(trigger)] ?? [];
@@ -58,6 +64,7 @@ const NEEDS: Record<string, (keyof AutomationNodeConfig)[]> = {
   "Create Calendar Event": ["subject"], "Send Email": ["to", "subject", "message"], "Send Slack Notification": ["url", "message"],
   "AI / Nova Action": ["message"], "HTTP Request": ["url"],
   "Ask Your Data": ["question"], "Post to Dashboard": ["cardTitle", "message"], "Create GitHub Issue": ["issueTitle"],
+  "Mark Email": ["tag"],
 };
 export function isReady(type: string, config: AutomationNodeConfig) {
   if (type === "Condition" || type === "Filter") return Boolean(config.conditions?.length && config.conditions.every((c) => c.field.trim()));
@@ -71,6 +78,7 @@ export function starting(type: string): AutomationNodeConfig {
   if (type === "Wait / Delay") return { delayValue: 1, delayUnit: "days" };
   if (type === "Send Email") return { to: "{{lead.email}}" };
   if (type === "Create Calendar Event") return { dueInDays: 1, hour: 10 };
+  if (type === "Mark Email") return { tag: "spam" };
   if (type === "Post to Dashboard") return { cardTitle: "Report for {{today}}", message: "{{data.answer}}", audience: "Owners and Admins" };
   return {};
 }
@@ -95,6 +103,8 @@ export function summary(node: AutomationNode) {
     case "Ask Your Data": return c.question || "Ask a question";
     case "Post to Dashboard": return c.cardTitle ? `${c.cardTitle} · ${c.audience ?? "Owners and Admins"}` : "Add a title";
     case "HTTP Request": return c.url || "Add an address";
+    case "Mark Email": return c.tag ? `As ${c.tag === "inbox" ? "a real email" : c.tag}` : "Choose what to mark it as";
+    case "Draft Email Reply": return c.message ? "Your text, sent after a person approves" : "Nova writes it; a person approves";
     default: return isSupported(node.type) ? (stepHint[node.type] ?? "Starts by itself") : "Not available yet";
   }
 }
