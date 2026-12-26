@@ -10,15 +10,19 @@ import { ADMIN, useCan, useMe } from "@/features/access/api";
 import { BrandLogo } from "@/shared/components/ui/brand-logo";
 import { useConfirm } from "@/shared/components/ui/confirm-dialog";
 import { friendlyError } from "@/shared/lib/friendly-error";
+import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import { cn } from "@/shared/lib/utils";
 import { ask, cancelPlan, loadChat, useChats, useNova, useNovaMutations, type NovaMessage, type Plan, type Source, type TaskDraft } from "../api";
 import { useNovaRun } from "../run-store";
 import { novaSources, playbooks, type NovaSource } from "../sources";
 import { Answer } from "./answer";
+import { AskCard } from "./ask-card";
 import { PlanSteps } from "./plan-steps";
 import { SourceGraph } from "./source-graph";
 import { NovaUsageCard } from "./usage-card";
 
+/** The conversation this person had open, so it is still there after a visit to another page. */
+const OPEN_CHAT = "nova:open-chat";
 const quiet = "orion-glass-control inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-xs text-foreground disabled:opacity-60";
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
 const CREATED = "orion:nova-created"; // drafts already turned into tasks, so a reload doesn't offer them twice
@@ -159,7 +163,9 @@ export function NovaWorkspace() {
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => () => control.current?.abort(), []);
+  // Leaving the page does not stop an answer: it finishes and is saved, and is
+  // there on the way back. Only Stop, a new chat or another conversation ends it.
+  const waiting = useRef(0);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [messages, doing, problem]);
 
   const send = useCallback(async (question: string, chat: string | null) => {
@@ -184,10 +190,11 @@ export function NovaWorkspace() {
     try {
       await ask({ text, ...(chat ? { chat_id: chat } : {}) }, (event) => {
         if (abort.signal.aborted) return;
-        if (event.chat_id) setChatId(event.chat_id);
+        if (event.chat_id) { setChatId(event.chat_id); writeScoped(OPEN_CHAT, event.chat_id); }
         if (event.doing?.length) setDoing(event.doing.join(", "));
+        if (event.clear) { setDoing("Thinking"); change((m) => ({ ...m, text: "" })); }
         if (event.text) { setDoing("Writing"); change((m) => ({ ...m, text: m.text + event.text })); }
-        if (event.done) change((m) => ({ ...m, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts, plan: event.plan }));
+        if (event.done) change((m) => ({ ...m, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts, plan: event.plan, asked: event.asked, choices: event.choices }));
         if (event.error) fail(event.error);
       }, abort.signal);
     } catch (problemFound) {
@@ -207,6 +214,15 @@ export function NovaWorkspace() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is recreated each render; only the id matters
   }, [reopen, router]);
 
+  // Back on this page with nothing else asked for: the conversation that was open.
+  useEffect(() => {
+    const saved = reopen || params.get("prompt") ? null : readScoped<string | null>(OPEN_CHAT, null);
+    if (!saved) return;
+    const t = setTimeout(() => void open(saved, true), 0);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
+
   // Asked from the dashboard or the round button on another page.
   const asked = params.get("prompt");
   useEffect(() => {
@@ -216,6 +232,7 @@ export function NovaWorkspace() {
   }, [asked, nova?.ready, router, send]);
 
   function stop() {
+    waiting.current += 1;
     control.current?.abort();
     control.current = null;
     setDoing(null);
@@ -224,21 +241,40 @@ export function NovaWorkspace() {
   function fresh() {
     stop();
     setChatId(null);
+    writeScoped(OPEN_CHAT, null);
     setMessages([]);
     setProblem(null);
     setHistoryOpen(false);
     box.current?.focus();
   }
-  async function open(id: string) {
+  /** `restoring`: reopening what was open before; if it is gone, start fresh without a fuss. */
+  async function open(id: string, restoring = false) {
     stop();
+    const mine = waiting.current;
     setHistoryOpen(false);
     setProblem(null);
     try {
-      const chat = await loadChat(id);
+      let chat = await loadChat(id);
+      if (mine !== waiting.current) return;
       setChatId(chat.id);
+      writeScoped(OPEN_CHAT, chat.id);
       setMessages(chat.messages);
+      // Its last question is still being answered (they left while Nova was
+      // working): wait for the answer here instead of showing a dead end.
+      for (let tries = 0; chat.messages.at(-1)?.role === "user" && tries < 30; tries += 1) {
+        setDoing("Thinking");
+        await new Promise((done) => setTimeout(done, 2500));
+        if (mine !== waiting.current) return;
+        chat = await loadChat(id);
+        if (mine !== waiting.current) return;
+        setMessages(chat.messages);
+      }
+      setDoing(null);
     } catch (failed) {
-      toast.error(friendlyError(failed));
+      if (mine !== waiting.current) return;
+      setDoing(null);
+      if (restoring) writeScoped(OPEN_CHAT, null);
+      else toast.error(friendlyError(failed));
     }
   }
   async function onDelete(id: string, title: string) {
@@ -325,7 +361,7 @@ export function NovaWorkspace() {
                     : <><h3 className="text-base font-semibold text-foreground">Nova isn’t set up on this server yet</h3><p className="mt-1 text-sm text-muted-foreground">Whoever runs this server needs to add an AI key once. The steps are in docs/NOVA_SETUP.md.</p></>}
                 </div>
               ) : null}
-              {messages.map((m) => m.role === "user"
+              {messages.map((m, at) => m.role === "user"
                 ? <p key={m.id} className="max-w-[86%] self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary/20 px-4 py-2.5 text-sm text-foreground">{m.text}</p>
                 : m.text ? (
                   <div key={m.id} className="flex gap-3">
@@ -333,6 +369,9 @@ export function NovaWorkspace() {
                     <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md bg-foreground/[0.04] px-4 py-3">
                       <Answer text={m.text} />
                       {m.drafts?.map((d, i) => <Draft key={i} draft={d} id={`${m.id}:${i}`} />)}
+                      {m.asked?.length ? (at === messages.length - 1
+                        ? <AskCard questions={m.asked} choices={m.choices ?? []} disabled={busy || off} onSend={(reply) => void send(reply, chatId)} />
+                        : <ol className="list-decimal space-y-1 pl-5 text-sm text-foreground/90 marker:text-muted-foreground">{m.asked.map((q) => <li key={q}>{q}</li>)}</ol>) : null}
                       {m.plan ? <PlanCard plan={m.plan} message={m.id} chat={chatId} /> : null}
                       {m.sources?.length ? <div className="border-t border-border pt-2.5"><Sources sources={m.sources} /></div> : null}
                     </div>

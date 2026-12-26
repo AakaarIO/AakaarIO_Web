@@ -9,6 +9,13 @@ overloaded, so it gets a time limit and has others behind it.
 A step is "<job>.<part>". Override any of them without a release:
 ORION_NOVA_MODELS='{"analysis.answer": ["gemini-4-hydrogen"]}'
 
+With a Sarvam key (ORION_SARVAM_API_KEY) Nova uses Sarvam 105B for every step
+(SARVAM_STEPS), through Sarvam's Responses API. Measured 26 Dec 2026 with Nova's
+own request: it picks its lookups, all at once, in under a second and answers
+from them in about a second at any thinking level, so the levels follow the
+ones below. Nothing stands behind it: a busy moment is retried, not sent to
+another company's model.
+
 With an OpenAI key (ORION_OPENAI_API_KEY) Nova uses GPT-6 Luna instead, through
 the Responses API (OPENAI_STEPS). One model does every step; what changes is how
 hard it thinks. Measured 23 Dec 2026 on Nova's lookups: picking lookups takes
@@ -37,6 +44,7 @@ log = logging.getLogger("orion.nova")
 LITE, LITE_OLD = "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
 FLASH, LARGE = "gemini-3.6-flash", "gemini-4-hydrogen"
 LUNA, LUNA_OLD = "gpt-6-luna", "gpt-5.6-luna"
+SARVAM_105B = "sarvam-105b"
 
 
 @dataclass(frozen=True)
@@ -75,6 +83,10 @@ OPENAI_STEPS: dict[str, Step] = {
     "build.fix": Step(GPT, thinking="MEDIUM"),
     "write.text": Step(GPT, thinking="LOW"),
 }
+SARVAM_STEPS: dict[str, Step] = {
+    name: Step((SARVAM_105B,), s.temperature, s.thinking, s.max_tokens)
+    for name, s in OPENAI_STEPS.items()
+}
 JOBS = {
     "quick": ("Quick answers", "Finding tasks, deals, leads, people and dates"),
     "analysis": ("Analysis", "Briefs, comparisons, and what to do first"),
@@ -86,15 +98,17 @@ JOBS = {
 
 
 def provider() -> str:
-    """ "openai" or "google": whose models Nova uses (ORION_NOVA_PROVIDER)."""
+    """ "sarvam", "openai" or "google": whose models Nova uses (ORION_NOVA_PROVIDER)."""
     chosen = get_settings().nova_provider.strip().lower()
-    if chosen in ("openai", "google"):
+    if chosen in ("sarvam", "openai", "google"):
         return chosen
-    return "openai" if openai_responses.configured() else "google"
+    if openai_responses.sarvam_configured():
+        return "sarvam"
+    return "openai" if openai_responses.openai_configured() else "google"
 
 
 def step(name: str) -> Step:
-    s = (OPENAI_STEPS if provider() == "openai" else STEPS)[name]
+    s = {"sarvam": SARVAM_STEPS, "openai": OPENAI_STEPS}.get(provider(), STEPS)[name]
     other = get_settings().nova_models.get(name)
     return s if not other else Step(tuple(other), s.temperature, s.thinking, s.max_tokens)
 
@@ -173,4 +187,4 @@ async def record(workspace_id: uuid.UUID, month: date, used: Iterable[Used]) -> 
         log.exception("nova: usage wasn't recorded")
 
 
-__all__ = ["JOBS", "OPENAI_STEPS", "STEPS", "Step", "Used", "job_for", "provider", "record", "step"]
+__all__ = ["JOBS", "OPENAI_STEPS", "SARVAM_STEPS", "STEPS", "Step", "Used", "job_for", "provider", "record", "step"]

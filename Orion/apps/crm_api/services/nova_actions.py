@@ -23,11 +23,12 @@ from typing import Any
 
 from fastapi import BackgroundTasks, HTTPException
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.crm_api.models.calendar_event import CalendarEvent
 from apps.crm_api.models.task import Task
-from apps.crm_api.models.team import Team, TeamMember
+from apps.crm_api.models.team import SyncRoom, Team, TeamMember
 from apps.crm_api.services.nova_tools import (
     Ctx,
     LookupError_,
@@ -38,6 +39,8 @@ from apps.crm_api.services.nova_tools import (
     _people,
     _s,
 )
+from apps.crm_api.services.series import MAX_DATES
+from apps.crm_api.services.syncup import visible_rooms
 from apps.crm_api.services.work import zone_of
 from shared.auth_rbac import levels
 from shared.auth_rbac.service import Principal
@@ -67,6 +70,76 @@ def _step(c: Ctx, action: str, args: dict[str, Any], summary: str, page: str) ->
         "will": summary,
         "note": "Not done yet: the person checks the plan and presses Run.",
     }
+
+
+def _held(c: Ctx) -> None:
+    """Once a question is open, nothing else is planned in the same answer."""
+    if c.asked and not c.may_default:
+        raise LookupError_(
+            "Nothing is planned in this answer: ask the person the open questions first"
+        )
+
+
+def _ask_first(c: Ctx, questions: list[str]) -> None:
+    """Details that decide the outcome are the person's to give, not Nova's to
+    guess. The first time any are missing, the plan waits and Nova asks, once:
+    after they reply, whatever is still open takes the default named here."""
+    if not questions or c.may_default:
+        return
+    c.asked.extend(q for q in questions if q not in c.asked)
+    raise LookupError_(
+        "Not planned yet. Ask the person these in one short numbered message, each with its "
+        "default, and say they can reply 'you choose': " + " ".join(questions)
+        + " Plan nothing until they answer."
+    )
+
+
+Q_WHO = "Who should do it? (default: nobody yet)"
+Q_DUE = "When is it due? (default: no due date)"
+Q_PRIORITY = "What priority: P0 urgent, P1 high, P2 medium or P3 low? (default: P2 medium)"
+Q_TIME = "What time does it start, and for how long? Or is it all day? (default: all day)"
+Q_GUESTS = "Who should be invited? (default: just you)"
+Q_UNTIL = "Until which date should it repeat? (default: 4 weeks)"
+#: Ready answers the chat offers as buttons under each question.
+CHOICES: dict[str, list[str]] = {
+    Q_WHO: ["Me", "Nobody yet"],
+    Q_DUE: ["Today", "Tomorrow", "This Friday", "Next week", "No due date"],
+    Q_PRIORITY: ["P0 urgent", "P1 high", "P2 medium", "P3 low"],
+    Q_TIME: ["10:00 for 30 minutes", "15:00 for 1 hour", "All day"],
+    Q_GUESTS: ["Just me"],
+    Q_UNTIL: ["4 weeks", "8 weeks", "3 months"],
+}
+
+
+def choices(question: str) -> list[str]:
+    if question.startswith("Who is the "):
+        return ["Just me"]
+    return CHOICES.get(question) or (["Nobody yet"] if question.startswith("Who should be in") else [])
+
+
+MAX_QUESTIONS, MAX_OPTIONS = 3, 4
+
+
+async def ask_person(c: Ctx, questions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Nova's own questions, shown as buttons to press: which of two teams, yes
+    or no, this date or that. The answer comes back as the person's next message."""
+    kept = 0
+    for q in (questions or [])[:MAX_QUESTIONS]:
+        ask = " ".join(str((q or {}).get("question", "")).split())[:200]
+        if not ask or ask in c.asked or len(c.asked) >= MAX_QUESTIONS:
+            continue
+        offered = [" ".join(str(o).split())[:60] for o in (q.get("options") or []) if str(o).strip()]
+        c.asked.append(ask)
+        c.options[ask] = list(dict.fromkeys(offered))[:MAX_OPTIONS]
+        kept += 1
+    if not c.asked:
+        raise LookupError_("Give one to three questions, each with two to four ready answers")
+    return {"asked": kept, "note": "Shown to the person with buttons. Stop here: their answer is their next message."}
+
+
+NOBODY = {"nobody", "no one", "none", "unassigned"}
+NO_DATE = {"none", "no", "no due date", "no date"}
+PRIORITY = {"urgent": "P0 · Urgent", "high": "P1 · High", "medium": "P2 · Medium", "low": "P3 · Low"}
 
 
 def _names(people: list[User]) -> str:
@@ -114,9 +187,12 @@ async def _team(c: Ctx, name: str) -> tuple[Team | None, str | None]:
 async def create_team(
     c: Ctx, name: str, members: list[str] | None = None, leads: list[str] | None = None, description: str = ""
 ) -> dict[str, Any]:
+    _held(c)
     name = " ".join(name.split())[:80]
     if not name:
         raise LookupError_("The team needs a name")
+    if not (members or leads):
+        _ask_first(c, [f"Who should be in the {name} team? (default: nobody yet)"])
     taken = await c.db.scalar(
         select(Team.name).where(Team.workspace_id == c.p.workspace_id, func.lower(Team.name) == name.lower())
     )
@@ -137,6 +213,7 @@ async def create_team(
 
 
 async def add_to_team(c: Ctx, team: str, members: list[str] | None = None, leads: list[str] | None = None) -> dict[str, Any]:
+    _held(c)
     found, ref = await _team(c, team)
     people = await _people(c.db, c.p)
     lead_list = _who(people, leads or [], c.p.user_id)
@@ -189,13 +266,15 @@ async def create_task(
     description: str = "",
     assignee: str = "",
     due: str = "",
-    priority: str = "medium",
+    priority: str = "",
     kind: str = "task",
     session: str = "",
     team: str = "",
 ) -> dict[str, Any]:
+    _held(c)
     people = await _people(c.db, c.p)
-    person = _find(people, assignee, c.p.user_id) if assignee.strip() else None
+    nobody = assignee.strip().lower() in NOBODY
+    person = _find(people, assignee, c.p.user_id) if assignee.strip() and not nobody else None
     if person and not c.reach.may_assign(person.id):
         raise LookupError_(f"The person asking can't give work to {_name(person)}")
     found, team_ref = await _team(c, team) if team.strip() else (None, None)
@@ -208,13 +287,20 @@ async def create_task(
             ok = any(m["user_id"] == str(person.id) for m in _planned(c, "create_team")[team_ref.lower()]["args"]["members"])  # type: ignore[union-attr]
         if not ok:
             raise LookupError_(f"{_name(person)} isn't in the {found.name if found else team_ref} team")
-    when = _day(due, "due") if due.strip() else None
+    no_date = due.strip().lower() in NO_DATE
+    when = _day(due, "due") if due.strip() and not no_date else None
     session_id, session_ref, session_name = await _session(c, session) if session.strip() else (None, None, "")
     title = title.strip()[:200] or "Untitled task"
+    _ask_first(c, [
+        *([] if person or nobody else [Q_WHO]),
+        *([] if when or no_date else [Q_DUE]),
+        *([] if priority in PRIORITY else [Q_PRIORITY]),
+    ])  # fmt: skip
+    priority = priority if priority in PRIORITY else "medium"
     said = f"Create the {'bug' if kind == 'bug' else 'task'} **{title}**"
     said += f" for {_name(person)}" if person else ", not assigned yet"
-    if when:
-        said += f", due {when:%a %d %b}"
+    said += f", due {when:%a %d %b}" if when else ", no due date"
+    said += f", {PRIORITY[priority]}"
     if found or team_ref:
         said += f" in the {found.name if found else team_ref} team"
     if session_name:
@@ -224,7 +310,7 @@ async def create_task(
         {
             "title": title, "description": description.strip()[:5000] or None,
             "assigned_to": str(person.id) if person else None, "due_date": when.isoformat() if when else None,
-            "priority": priority if priority in ("urgent", "high", "medium", "low") else "medium",
+            "priority": priority,
             "kind": kind if kind in ("task", "bug") else "task",
             "session_id": session_id, "session_ref": session_ref,
             "team_id": str(found.id) if found else None, "team_ref": team_ref,
@@ -241,7 +327,9 @@ async def update_task(
     priority: str = "",
     stage: str = "",
     title: str = "",
+    description: str = "",
 ) -> dict[str, Any]:
+    _held(c)
     rows = list(
         (
             await c.db.execute(
@@ -285,6 +373,9 @@ async def update_task(
     if title.strip():
         changes["title"] = title.strip()[:200]
         said.append(f"rename it {changes['title']!r}")
+    if description.strip():
+        changes["description"] = description.strip()[:5000]
+        said.append("rewrite its description")
     if not changes:
         raise LookupError_("Say what to change")
     return _step(
@@ -296,6 +387,7 @@ async def update_task(
 async def create_session(
     c: Ctx, name: str, starts_on: str, ends_on: str, goal: str = "", team: str = ""
 ) -> dict[str, Any]:
+    _held(c)
     if c.p.level < levels.MANAGER:
         raise LookupError_("Only a Manager or above creates sessions")
     name = " ".join(name.split())[:120]
@@ -318,10 +410,48 @@ async def create_session(
     )  # fmt: skip
 
 
+def _repeats(
+    c: Ctx, begins: datetime, ends: datetime, repeat: str, until: str
+) -> tuple[list[dict[str, str]], str]:
+    """The later dates of a repeating meeting, and how to say it ("every Monday,
+    26 Dec to 01 Feb, 6 meetings"). Asks for the end date when none was given."""
+    repeat = repeat.strip().lower()
+    if repeat in ("", "none", "no", "once"):
+        return [], ""
+    if repeat not in ("daily", "weekly"):
+        raise LookupError_("repeat must be daily or weekly")
+    if not until.strip():
+        _ask_first(c, [Q_UNTIL])
+    last = _day(until, "until") if until.strip() else begins.date() + timedelta(weeks=4)
+    if last <= begins.date():
+        raise LookupError_("until must be after the first date")
+    gap = timedelta(days=1 if repeat == "daily" else 7)
+    later: list[dict[str, str]] = []
+    start, end = begins + gap, ends + gap
+    while start.date() <= last:
+        if len(later) + 1 >= MAX_DATES:
+            raise LookupError_(f"A repeating meeting has at most {MAX_DATES} dates. Pick an earlier end date")
+        later.append({"start_at": start.isoformat(), "end_at": end.isoformat()})
+        start, end = start + gap, end + gap
+    if not later:
+        return [], ""
+    often = "every day" if repeat == "daily" else f"every {begins:%A}"
+    final = datetime.fromisoformat(later[-1]["start_at"])
+    return later, f" {often} until {final:%d %b} ({len(later) + 1} meetings)"
+
+
 async def schedule_meeting(
-    c: Ctx, title: str, day: str, at: str = "", minutes: int = 30, invitees: list[str] | None = None, notes: str = ""
+    c: Ctx, title: str, day: str, at: str = "", minutes: int = 30, invitees: list[str] | None = None, notes: str = "",
+    repeat: str = "", until: str = "",
 ) -> dict[str, Any]:
+    _held(c)
     on = _day(day, "day")
+    whole_day = at.strip().lower() in ("all day", "all-day", "allday")
+    _ask_first(c, [
+        *([] if at.strip() else [Q_TIME]),
+        *([] if invitees is not None else [Q_GUESTS]),
+    ])  # fmt: skip
+    at = "" if whole_day else at
     all_day = not at.strip()
     try:
         start = time.fromisoformat(at.strip()) if not all_day else time(0)
@@ -341,21 +471,256 @@ async def schedule_meeting(
             u = _find(people, n, c.p.user_id)
             emails.append(u.email.lower())
             names.append(str(_name(u)))
+    later, often = _repeats(c, begins, ends, repeat, until)
     when = f"{on:%a %d %b}" + ("" if all_day else f" at {begins:%H:%M}")
     title = title.strip()[:200] or "Meeting"
     said = f"Schedule **{title}** on {when}" + (" (all day)" if all_day else f" for {int((ends - begins).total_seconds() // 60)} minutes")
+    said += often
     if names:
         said += ", inviting " + (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1])
     return _step(
         c, "schedule_meeting",
         {"title": title, "start_at": begins.isoformat(), "end_at": ends.isoformat(), "all_day": all_day,
-         "invitees": sorted(set(emails)), "notes": notes.strip()[:5000] or None},
+         "invitees": sorted(set(emails)), "notes": notes.strip()[:5000] or None, "repeats": later},
         said, f"/calendar?day={on.isoformat()}",
+    )  # fmt: skip
+
+
+# ── Sync-up capsules ─────────────────────────────────────────────────────
+async def _capsule(c: Ctx, name: str) -> tuple[SyncRoom | None, str | None]:
+    """A capsule they can open, or the name of one an earlier step makes."""
+    want = " ".join(name.split()).lower()
+    if want in _planned(c, "create_capsule"):
+        return None, _planned(c, "create_capsule")[want]["args"]["name"]
+    rows = list(
+        (
+            await c.db.execute(
+                select(SyncRoom).where(
+                    SyncRoom.workspace_id == c.p.workspace_id,
+                    SyncRoom.id.in_(visible_rooms(c.p)),
+                    SyncRoom.name.ilike(_like(name)),
+                )
+            )
+        ).scalars()
+    )
+    exact = [r for r in rows if r.name.lower() == want]
+    if len(exact or rows) == 1:
+        return (exact or rows)[0], None
+    if not rows:
+        raise LookupError_(f"There's no capsule called {name!r} that they can open")
+    raise LookupError_("Several capsules match: " + ", ".join(r.name for r in rows[:8]))
+
+
+async def create_capsule(
+    c: Ctx, name: str, team: str = "", members: list[str] | None = None, description: str = ""
+) -> dict[str, Any]:
+    _held(c)
+    name = " ".join(name.split())[:80]
+    if not name:
+        raise LookupError_("The capsule needs a name")
+    taken = await c.db.scalar(
+        select(SyncRoom.id).where(
+            SyncRoom.workspace_id == c.p.workspace_id, func.lower(SyncRoom.name) == name.lower()
+        )
+    )
+    if taken or name.lower() in _planned(c, "create_capsule"):
+        raise LookupError_(f"There is already a capsule called {name!r}. Pick another name, or use that one")
+    found, ref = await _team(c, team) if team.strip() else (None, None)
+    people = _who(await _people(c.db, c.p), members or [], c.p.user_id)
+    if not (found or ref or people or members is not None):
+        _ask_first(c, [f"Who is the {name} capsule for: a team, or which people? (default: just you)"])
+    said = f"Create the capsule **{name}**"
+    if found or ref:
+        said += f" for the whole {found.name if found else ref} team"
+    elif people:
+        said += f" for {_names(people)}"
+    else:
+        said += " for you"
+    return _step(
+        c, "create_capsule",
+        {"name": name, "description": description.strip()[:2000] or None,
+         "team_id": str(found.id) if found else None, "team_ref": ref,
+         "access": "team" if found or ref else "members", "member_ids": [str(u.id) for u in people]},
+        said, "/sync-up",
+    )  # fmt: skip
+
+
+async def schedule_capsule_meeting(
+    c: Ctx, capsule: str, title: str, day: str, at: str = "", minutes: int = 30, agenda: str = "",
+    repeat: str = "", until: str = "",
+) -> dict[str, Any]:
+    _held(c)
+    room, ref = await _capsule(c, capsule)
+    on = _day(day, "day")
+    whole_day = at.strip().lower() in ("all day", "all-day", "allday")
+    if not at.strip():
+        _ask_first(c, [Q_TIME])
+    at = "" if whole_day else at
+    all_day = not at.strip()
+    try:
+        start = time.fromisoformat(at.strip()) if not all_day else time(0)
+    except ValueError as exc:
+        raise LookupError_("at must be a time like 15:30") from exc
+    tz = await zone_of(c.db, c.p.workspace_id, c.p.user_id)
+    begins = datetime.combine(on, start, tz)
+    if begins < datetime.now(tz) and not all_day:
+        raise LookupError_("That time has already passed. Pick a later day or time")
+    ends = begins + (timedelta(days=1) if all_day else timedelta(minutes=max(15, min(int(minutes or 30), 480))))
+    later, often = _repeats(c, begins, ends, repeat, until)
+    title = title.strip()[:200] or "Meeting"
+    where = room.name if room else ref
+    said = f"Schedule **{title}** in the {where} capsule on {on:%a %d %b}"
+    said += " (all day)" if all_day else f" at {begins:%H:%M} for {int((ends - begins).total_seconds() // 60)} minutes"
+    said += often + ", for everyone in the capsule"
+    return _step(
+        c, "schedule_capsule_meeting",
+        {"room_id": str(room.id) if room else None, "room_ref": ref, "title": title,
+         "agenda": agenda.strip()[:5000] or None, "start_at": begins.isoformat(), "end_at": ends.isoformat(),
+         "all_day": all_day, "repeats": later},
+        said, "/sync-up",
+    )  # fmt: skip
+
+
+async def update_meeting(
+    c: Ctx, meeting: str = "", capsule: str = "", day: str = "", every: bool | None = None, link: str = "",
+    at: str = "", minutes: int = 0, new_day: str = "", title: str = "", notes: str = "",
+) -> dict[str, Any]:
+    """Change meetings that are still ahead: one date, or every date that matches."""
+    _held(c)
+    if not (meeting.strip() or capsule.strip()):
+        raise LookupError_("Say which meeting: its title, its capsule, or both")
+    now = datetime.now(c.tz)
+    ahead = [
+        CalendarEvent.workspace_id == c.p.workspace_id,
+        CalendarEvent.end_at > now,
+        or_(CalendarEvent.room_id.is_(None), CalendarEvent.room_id.in_(visible_rooms(c.p))),
+    ]
+
+    async def find(*more: Any) -> list[CalendarEvent]:
+        q = select(CalendarEvent).where(*ahead, *more).order_by(CalendarEvent.start_at).limit(MAX_DATES)
+        return list((await c.db.execute(q)).scalars())
+
+    room, _ = await _capsule(c, capsule) if capsule.strip() else (None, None)
+    if capsule.strip() and room is None:
+        raise LookupError_("That capsule is only planned: its meetings don't exist yet")
+    in_room = [CalendarEvent.room_id == room.id] if room else []
+    named = [CalendarEvent.title.ilike(_like(meeting))] if meeting.strip() else []
+    rows = await find(*in_room, *named)
+    if not rows and meeting.strip() and room is None:
+        # People name a meeting by its capsule ("the SDE standup"): try that.
+        match = SyncRoom.name.ilike(_like(meeting))
+        rooms = select(SyncRoom.id).where(SyncRoom.workspace_id == c.p.workspace_id, match)
+        rows = await find(CalendarEvent.room_id.in_(rooms))
+    if len({e.room_id for e in rows}) > 1:
+        names = {
+            r.id: r.name
+            for r in (await c.db.execute(select(SyncRoom).where(SyncRoom.id.in_({e.room_id for e in rows if e.room_id})))).scalars()
+        }  # fmt: skip
+        places = sorted({names.get(e.room_id, "the calendar") if e.room_id else "the calendar" for e in rows})
+        raise LookupError_(
+            "Meetings with that title are in more than one place: " + ", ".join(places)
+            + ". Ask with ask_person which one, then call again with capsule set"
+        )
+    if day.strip():
+        on = _day(day, "day")
+        rows = [e for e in rows if e.start_at.astimezone(c.tz).date() == on]
+    if not rows:
+        raise LookupError_(
+            f"No meeting still ahead matches {meeting or capsule!r}" + (" on that day" if day.strip() else "")
+            + ". Look at the calendar lookup for its exact title and capsule"
+        )
+    dates = ", ".join(f"{e.start_at.astimezone(c.tz):%d %b}" for e in rows[:8])
+    if len(rows) > 1 and not every:
+        if every is None:
+            raise LookupError_(
+                f"{len(rows)} meetings match ({dates}). Ask with ask_person whether to change all of them or "
+                "one date, then call again with every=true, or with day"
+            )
+        raise LookupError_(f"{len(rows)} meetings match ({dates}). Give the day of the one to change")
+    if new_day.strip() and len(rows) > 1:
+        raise LookupError_("Only one meeting can be moved to another day at a time: give its day")
+
+    changes: dict[str, Any] = {}
+    said: list[str] = []
+    if link.strip():
+        url = link.strip()
+        if not url.startswith("https://") or len(url) > 300 or " " in url:
+            raise LookupError_("The meeting link must be an https:// address")
+        changes["link"] = url
+        said.append("set its meeting link")
+    if new_day.strip():
+        changes["day"] = _day(new_day, "new_day").isoformat()
+        said.append(f"move it to {date.fromisoformat(changes['day']):%a %d %b}")
+    if at.strip():
+        try:
+            changes["at"] = time.fromisoformat(at.strip()).isoformat(timespec="minutes")
+        except ValueError as exc:
+            raise LookupError_("at must be a time like 15:30") from exc
+        said.append(f"start at {changes['at']}")
+    if minutes:
+        changes["minutes"] = max(15, min(int(minutes), 480))
+        said.append(f"make it {changes['minutes']} minutes")
+    if title.strip():
+        changes["title"] = title.strip()[:200]
+        said.append(f"rename it {changes['title']!r}")
+    if notes.strip():
+        changes["notes"] = notes.strip()[:5000]
+        said.append("rewrite its notes")
+    if not changes:
+        raise LookupError_("Say what to change")
+    first = rows[0]
+    name = (await c.db.get(SyncRoom, first.room_id)).name if first.room_id else None  # type: ignore[union-attr]
+    what = f"Change **{first.title}**" + (f" in the {name} capsule" if name else "")
+    what += f" on {dates}" if len(rows) == 1 else f" ({len(rows)} meetings: {dates})"
+    page = f"/sync-up?capsule={first.room_id}&meeting={first.id}" if first.room_id else f"/calendar?event={first.id}"
+    return _step(
+        c, "update_meeting",
+        {"events": [{"id": str(e.id), "room_id": str(e.room_id) if e.room_id else None} for e in rows], "changes": changes},
+        what + ": " + ", ".join(said), page,
+    )  # fmt: skip
+
+
+# ── leads ─────────────────────────────────────────────────────────────────
+async def create_lead(
+    c: Ctx, name: str, email: str = "", phone: str = "", company: str = "", source: str = ""
+) -> dict[str, Any]:
+    _held(c)
+    words = " ".join(name.split()).split(" ")
+    if not words[0]:
+        raise LookupError_("The lead needs a name")
+    if not (email.strip() or phone.strip()):
+        _ask_first(c, ["What is their email or phone number? (default: none yet)"])
+    first, last = words[0][:100], " ".join(words[1:])[:100] or "-"
+    said = f"Add the lead **{' '.join(words)}**"
+    if company.strip():
+        said += f" from {company.strip()}"
+    if email.strip() or phone.strip():
+        said += f" ({email.strip() or phone.strip()})"
+    return _step(
+        c, "create_lead",
+        {"first_name": first, "last_name": last, "email": email.strip() or None, "phone": phone.strip() or None,
+         "company_name": company.strip()[:200] or None, "source": source.strip()[:100] or "Nova"},
+        said, "/leads",
     )  # fmt: skip
 
 
 PEOPLE = {"type": "array", "items": {"type": "string"}, "description": 'People\'s names, or "me"'}
 TOOLS: tuple[Tool, ...] = (
+    Tool(
+        "ask_person", "Asking you",
+        "Ask the person to choose or confirm something before you go on. This is the only way to ask them "
+        "anything: never put a question in your answer's text. One to three short questions, each with two "
+        "to four ready answers they can press, the one you would pick first.",
+        ask_person,
+        {"questions": {
+            "type": "array", "description": "One to three questions",
+            "items": {"type": "object", "properties": {
+                "question": _s("One short question, one thing only"),
+                "options": {"type": "array", "items": {"type": "string"}, "description": "Two to four short ready answers"},
+            }, "required": ["question", "options"]},
+        }},
+        required=("questions",),
+    ),
     Tool(
         "create_team", "Planning a new team",
         "Plan creating a team, with its members. Leads are members too.",
@@ -376,8 +741,9 @@ TOOLS: tuple[Tool, ...] = (
         create_task,
         {
             "title": _s("Short and specific"), "description": _s("What to do and why"),
-            "assignee": _s('A person\'s name or "me"'), "due": _s("YYYY-MM-DD"),
-            "priority": _s("urgent is P0, high P1, medium P2, low P3", ["urgent", "high", "medium", "low"]), "kind": _s("Kind", ["task", "bug"]),
+            "assignee": _s('A person\'s name or "me"; "nobody" only if they said to leave it unassigned'),
+            "due": _s('YYYY-MM-DD; "none" only if they said there is no due date'),
+            "priority": _s("Only what they said: urgent is P0, high P1, medium P2, low P3", ["urgent", "high", "medium", "low"]), "kind": _s("Kind", ["task", "bug"]),
             "session": _s("The session it belongs to, if asked"),
             "team": _s("The team the work is for. Only its members can be given it"),
         },
@@ -391,6 +757,7 @@ TOOLS: tuple[Tool, ...] = (
             "task": _s("The task's title, as find_tasks gave it"), "assignee": _s('A person\'s name, "me" or "nobody"'),
             "due": _s("YYYY-MM-DD"), "priority": _s("urgent is P0, high P1, medium P2, low P3", ["urgent", "high", "medium", "low"]),
             "stage": _s("Stage", ["todo", "in_progress", "review", "done"]), "title": _s("A new title"),
+            "description": _s("A new description: the whole text, not just what to add"),
         },
         required=("task",), needs=("tasks:write",),
     ),
@@ -404,12 +771,58 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "schedule_meeting", "Planning a meeting",
-        "Plan putting a meeting on the calendar. Leave out at for an all-day event. Times are in the person's own time zone.",
+        "Plan putting a meeting on the calendar. Times are in the person's own time zone.",
         schedule_meeting,
-        {"title": _s("What it is about"), "day": _s("YYYY-MM-DD"), "at": _s("Start time, HH:MM"),
+        {"title": _s("What it is about"), "day": _s("YYYY-MM-DD"), "at": _s('Start time, HH:MM; "all day" only if they said so'),
          "minutes": {"type": "integer", "description": "How long, default 30"},
-         "invitees": {**PEOPLE, "description": "People's names or email addresses"}, "notes": _s("Agenda or notes")},
+         "invitees": {**PEOPLE, "description": "People's names or email addresses; an empty list only if they said nobody else"}, "notes": _s("Agenda or notes"),
+         "repeat": _s("How often it repeats", ["none", "daily", "weekly"]),
+         "until": _s("YYYY-MM-DD, the last day it may repeat on; only what they said")},
         required=("title", "day"), needs=("tasks:write",),
+    ),
+    Tool(
+        "create_capsule", "Planning a capsule",
+        "Plan creating a Sync-up capsule: a standing room where a team or a few people meet. "
+        "For a session's team, name that team.",
+        create_capsule,
+        {"name": _s("The capsule's name"), "team": _s("The team it is for: every member is in it"),
+         "members": {**PEOPLE, "description": "The people in it, when it is not for a whole team"},
+         "description": _s("What it is for")},
+        required=("name",), needs=("syncup:write",),
+    ),
+    Tool(
+        "schedule_capsule_meeting", "Planning a capsule meeting",
+        "Plan a meeting in a Sync-up capsule that exists or that an earlier step creates. Everyone in the "
+        "capsule is invited. For a repeating one, day is its first date.",
+        schedule_capsule_meeting,
+        {"capsule": _s("The capsule's name"), "title": _s("What it is about"), "day": _s("YYYY-MM-DD, the first date"),
+         "at": _s('Start time, HH:MM; "all day" only if they said so'),
+         "minutes": {"type": "integer", "description": "How long, default 30"}, "agenda": _s("Agenda or notes"),
+         "repeat": _s("How often it repeats", ["none", "daily", "weekly"]),
+         "until": _s("YYYY-MM-DD, the last day it may repeat on; only what they said")},
+        required=("capsule", "title", "day"), needs=("syncup:write",),
+    ),
+    Tool(
+        "update_meeting", "Planning a meeting change",
+        "Plan changing meetings that are still ahead, on the calendar or in a capsule: add or replace the "
+        "meeting link, move the time, rename it, or rewrite its notes. With every=true the change applies "
+        "to every upcoming date that matches; with day, to that one date.",
+        update_meeting,
+        {"meeting": _s("The meeting's title. Leave out to mean every meeting in the capsule"),
+         "capsule": _s("The capsule it is in, when they named one"),
+         "day": _s("YYYY-MM-DD: the one date to change"),
+         "every": {"type": "boolean", "description": "true: every upcoming date. Only if they said all of them"},
+         "link": _s("The https:// meeting link to put on it"), "at": _s("New start time, HH:MM"),
+         "minutes": {"type": "integer", "description": "New length"}, "new_day": _s("YYYY-MM-DD: move one meeting to this day"),
+         "title": _s("A new title"), "notes": _s("New agenda or notes: the whole text")},
+        needs=("tasks:write",),
+    ),
+    Tool(
+        "create_lead", "Planning a lead", "Plan adding one lead (a possible customer) to the CRM.",
+        create_lead,
+        {"name": _s("The person's full name"), "email": _s("Their email"), "phone": _s("Their phone number"),
+         "company": _s("Their company"), "source": _s("Where the lead came from")},
+        required=("name",), needs=("leads:write",),
     ),
 )  # fmt: skip
 NAMES = {t.name for t in TOOLS}
@@ -438,10 +851,64 @@ def _id(args: dict[str, Any], key: str, made: dict[str, str], kind: str) -> uuid
     return uuid.UUID(made[f"{kind}:{ref.lower()}"])
 
 
+async def _change_meetings(
+    db: AsyncSession, p: Principal, a: dict[str, Any], background: BackgroundTasks
+) -> dict[str, Any]:
+    """Each meeting is read as it is now and saved through its own page's route,
+    with only the asked-for fields different."""
+    from apps.crm_api.routers import calendar, syncup
+    from apps.crm_api.services.syncup import room_user_ids, workspace_users
+
+    ch, tz = a["changes"], await zone_of(db, p.workspace_id, p.user_id)
+    notes: list[str] = []
+    for ref in a["events"]:
+        e = await db.get(CalendarEvent, uuid.UUID(ref["id"]))
+        if e is None or e.workspace_id != p.workspace_id:
+            raise StepError("One of those meetings no longer exists")
+        start, length = e.start_at.astimezone(tz), e.end_at - e.start_at
+        if "day" in ch or "at" in ch:
+            on = date.fromisoformat(ch["day"]) if "day" in ch else start.date()
+            start = datetime.combine(on, time.fromisoformat(ch["at"]) if "at" in ch else start.timetz().replace(tzinfo=None), tz)
+        if "minutes" in ch:
+            length = timedelta(minutes=ch["minutes"])
+        common = {"title": ch.get("title", e.title), "start_at": start, "end_at": start + length, "all_day": e.all_day}
+        if e.room_id is not None:
+            if not p.has_permission("syncup", "write"):
+                raise StepError("You can't change capsule meetings")
+            room = await db.get(SyncRoom, e.room_id)
+            members = await room_user_ids(db, room)  # type: ignore[arg-type]
+            users = await workspace_users(db, p.workspace_id, members)
+            invited = {str(i).lower() for i in (e.invitees or [])}
+            keep = [uid for uid, u in users.items() if u.email.lower() in invited]
+            video = "link" if "link" in ch else (e.video or "none")
+            body = syncup.MeetingIn(
+                **common, agenda=ch.get("notes", e.notes), attendee_ids=keep or None, video=video,
+                video_url=ch.get("link") or (e.meet_url if video == "link" else None),
+            )
+            m = await syncup.reschedule(e.room_id, e.id, body, db, p, background)
+            warning = getattr(m, "warning", None)
+        else:
+            if not p.has_permission("tasks", "write"):
+                raise StepError("You can't change the calendar")
+            body_ = calendar.EventIn(
+                **common, kind=e.kind, account=e.account, location=ch.get("link", e.location),
+                notes=ch.get("notes", e.notes), invitees=list(e.invitees or []),
+                google_meet=bool(e.meet_url) and "link" not in ch,
+            )
+            m = await calendar.update_event(e.id, body_, db, p, background)
+            warning = getattr(m, "warning", None)
+        if warning and warning not in notes:
+            notes.append(warning)
+    first = a["events"][0]
+    href = f"/sync-up?capsule={first['room_id']}&meeting={first['id']}" if first["room_id"] else f"/calendar?event={first['id']}"
+    return {"href": href, "ref": first["id"], **({"note": " · ".join(notes)} if notes else {})}
+
+
 async def run(db: AsyncSession, p: Principal, step: dict[str, Any], made: dict[str, str]) -> dict[str, Any]:
     """Do one step. Returns {href, ref, made?}: where to see it, the id of the card
     to show, and a name later steps can use. Raises StepError with the reason."""
-    from apps.crm_api.routers import calendar, sessions, tasks, teams
+    from apps.crm_api.routers import calendar, leads, sessions, syncup, tasks, teams
+    from apps.crm_api.schemas.lead import LeadCreate
     from apps.crm_api.schemas.task import TaskCreate, TaskUpdate
 
     a, background = step["args"], BackgroundTasks()
@@ -491,6 +958,29 @@ async def run(db: AsyncSession, p: Principal, step: dict[str, Any], made: dict[s
                     raise StepError("You can't add to the calendar")
                 e = await calendar.create_event(calendar.EventIn(**a), db, p, background)
                 out = {"href": f"/calendar?day={a['start_at'][:10]}", "ref": str(e.id), **({"note": e.warning} if getattr(e, "warning", None) else {})}
+            case "create_capsule":
+                if not p.has_permission("syncup", "write"):
+                    raise StepError("You can't create capsules")
+                team_id = _id(a, "team", made, "team")
+                fields = {k: v for k, v in a.items() if k not in ("team_id", "team_ref")}
+                room = await syncup.create_room(syncup.RoomIn(**fields, team_id=team_id), db, p)
+                out = {"href": f"/sync-up?capsule={room.id}", "ref": str(room.id), "made": {f"capsule:{room.name.lower()}": str(room.id)}}
+            case "schedule_capsule_meeting":
+                if not p.has_permission("syncup", "write"):
+                    raise StepError("You can't schedule capsule meetings")
+                room_id = _id(a, "room", made, "capsule")
+                assert room_id is not None
+                fields = {k: v for k, v in a.items() if k not in ("room_id", "room_ref")}
+                m = await syncup.schedule(room_id, syncup.MeetingIn(**fields), db, p, background)
+                out = {"href": f"/sync-up?capsule={room_id}&meeting={m.id}", "ref": str(m.id), **({"note": m.warning} if getattr(m, "warning", None) else {})}
+            case "update_meeting":
+                out = await _change_meetings(db, p, a, background)
+            case "create_lead":
+                if not p.has_permission("leads", "write"):
+                    raise StepError("You can't add leads")
+                lead = await leads.create_lead(LeadCreate(**a, owner_id=p.user_id), db, p, False)
+                await db.commit()
+                out = {"href": f"/leads?lead={lead.id}", "ref": str(lead.id)}
             case _:
                 raise StepError("Nova doesn't know how to do that step")
     except HTTPException as exc:
