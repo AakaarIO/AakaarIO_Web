@@ -13,6 +13,7 @@ import { cn } from "@/shared/lib/utils";
 import {
   LEAVE_KINDS,
   useLeaveActions,
+  useLeaveApprovers,
   useMyLeave,
   useTeamLeave,
   type Leave,
@@ -89,6 +90,10 @@ function MyLeave() {
   const [to, setTo] = useState(localDay(1));
   const [half, setHalf] = useState(false);
   const [reason, setReason] = useState("");
+  const approvers = useLeaveApprovers().data?.approvers ?? [];
+  // "": not chosen yet, so whoever manages them (else the first on the list). "all": nobody in particular.
+  const [sendTo, setSendTo] = useState("");
+  const chosen = sendTo || (approvers.find((a) => a.manages_you) ?? approvers[0])?.id || "all";
   const single = from === to;
   const taken = mine.data?.taken_this_year ?? {};
   const today = localDay();
@@ -96,10 +101,10 @@ function MyLeave() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     ask.mutate(
-      { kind, starts_on: from, ends_on: to < from ? from : to, half_day: single && half, reason: reason.trim() || undefined },
+      { kind, starts_on: from, ends_on: to < from ? from : to, half_day: single && half, reason: reason.trim() || undefined, ...(chosen !== "all" ? { approver_id: chosen } : {}) },
       {
-        onSuccess: () => {
-          toast.success("Leave request sent");
+        onSuccess: (sent) => {
+          toast.success(sent.approver ? `Leave request sent to ${sent.approver}` : "Leave request sent");
           setReason("");
           setHalf(false);
         },
@@ -141,6 +146,24 @@ function MyLeave() {
               <input type="checkbox" checked={single && half} disabled={!single} onChange={(e) => setHalf(e.target.checked)} />
               Half day
             </label>
+            {approvers.length ? (
+              <label className="block space-y-1 text-sm">
+                <span className="text-xs text-muted-foreground">Send to</span>
+                <select
+                  value={chosen}
+                  onChange={(e) => setSendTo(e.target.value)}
+                  className="h-9 w-full rounded-md border border-border bg-transparent px-3 text-sm"
+                >
+                  {approvers.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.manages_you ? "manages you" : a.level_name}</option>)}
+                  <option value="all">Everyone who can approve</option>
+                </select>
+                <span className="block text-xs text-muted-foreground">
+                  {chosen === "all"
+                    ? "Everyone who can approve gets the email. The first to decide answers it."
+                    : "They get the request by email. You get an email as soon as it's approved or rejected."}
+                </span>
+              </label>
+            ) : null}
             <label className="block space-y-1 text-sm">
               <span className="text-xs text-muted-foreground">Reason (optional)</span>
               <textarea
@@ -178,6 +201,7 @@ function MyLeave() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{l.kind_label} · {l.days} {l.days === 1 ? "day" : "days"}</p>
                   <p className="text-xs text-muted-foreground">{span(l)}{l.reason ? ` · ${l.reason}` : ""}</p>
+                  {l.status === "pending" && l.approver ? <p className="text-xs text-muted-foreground">Sent to {l.approver}</p> : null}
                   {l.decided_by && l.status !== "pending" ? (
                     <p className="text-xs text-muted-foreground">
                       {l.status === "cancelled" ? "Cancelled" : l.status === "approved" ? "Approved" : "Rejected"} by {l.decided_by}
@@ -260,6 +284,7 @@ function TeamRequests() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">{l.person} · {l.kind_label} · {l.days} {l.days === 1 ? "day" : "days"}</p>
                 <p className="text-xs text-muted-foreground">{span(l)}{l.reason ? ` · ${l.reason}` : ""}</p>
+                {l.status === "pending" && l.approver ? <p className="text-xs text-muted-foreground">Sent to {l.approver}</p> : null}
                 {l.status !== "pending" && l.decided_by ? (
                   <p className="text-xs text-muted-foreground">by {l.decided_by}{l.decision_note ? `: “${l.decision_note}”` : ""}</p>
                 ) : null}

@@ -3,15 +3,18 @@
 Leave
     GET    /api/v1/leave                 your requests
     GET    /api/v1/leave/team            requests from people you manage (to approve)
+    GET    /api/v1/leave/approvers       who you can send a request to
+    GET    /api/v1/leave/now             who is away today and next, and how many requests wait
     POST   /api/v1/leave                 ask for leave
-    POST   /api/v1/leave/{id}/approve    approve (whoever manages the person; Admins)
+    POST   /api/v1/leave/{id}/approve    approve (whoever manages the person; any Admin or Owner)
     POST   /api/v1/leave/{id}/reject     reject, with a note
     POST   /api/v1/leave/{id}/cancel     withdraw (the person, before it starts; or an approver)
 Attendance
-    GET    /api/v1/attendance/today      your punch in/out today
+    GET    /api/v1/attendance/today      your punch in/out today, and your leave if it bears on it
     GET    /api/v1/attendance            your last days
     GET    /api/v1/attendance/team       a day's attendance for people you manage
-    POST   /api/v1/attendance/punch-in   with the browser's location, if shared
+    POST   /api/v1/attendance/punch-in   with the browser's location, if shared; from_leave: back
+                                         early, which ends the leave the day before
     POST   /api/v1/attendance/punch-out
 Notifications
     GET    /api/v1/notifications              your inbox (+ unread count)
@@ -21,6 +24,8 @@ Notifications
     POST   /api/v1/notifications/log/retry    send failed emails again (Admins)
 
 Every change notifies the person and whoever manages them (services/notify.py).
+Leave is also shown to every Admin and Owner: asked, decided, cancelled, and
+when the person punches in again.
 """
 
 from __future__ import annotations
@@ -96,6 +101,8 @@ class LeaveIn(BaseModel):
     ends_on: date
     half_day: bool = False
     reason: str | None = Field(default=None, max_length=1000)
+    #: Who they are sending it to (GET /leave/approvers). None: everyone who can decide.
+    approver_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _dates(self) -> LeaveIn:
@@ -179,6 +186,8 @@ def _leave_out(
         "reason": r.reason,
         "status": r.status,
         "decided_by": names.get(r.decided_by, "") if r.decided_by else "",
+        "approver_id": str(r.approver_id) if r.approver_id else None,
+        "approver": names.get(r.approver_id, "") if r.approver_id else "",
         "decided_at": r.decided_at.isoformat() if r.decided_at else None,
         "decision_note": r.decision_note,
         "created_at": r.created_at.isoformat() if r.created_at else None,
@@ -187,10 +196,9 @@ def _leave_out(
 
 
 async def _approvers(db: AsyncSession, ws: uuid.UUID, user_id: uuid.UUID) -> set[uuid.UUID]:
-    """Whoever manages the person; with nobody, the Admins and Owners."""
+    """Everyone who can decide this person's leave and should see it: whoever
+    manages them, and every Admin and Owner (any of them may approve it)."""
     found = await nt.managers_of(db, ws, user_id)
-    if found:
-        return found
     rows = await db.execute(
         select(User.id).where(
             User.workspace_id == ws,
@@ -199,7 +207,7 @@ async def _approvers(db: AsyncSession, ws: uuid.UUID, user_id: uuid.UUID) -> set
             User.id != user_id,
         )
     )
-    return set(rows.scalars())
+    return found | set(rows.scalars())
 
 
 def _leave_facts(r: LeaveRequest, person: str) -> list[tuple[str, str]]:
@@ -231,7 +239,9 @@ async def my_leave(db: Db, p: Me) -> dict[str, Any]:
         .scalars()
         .all()
     )
-    names = await _names(db, p.workspace_id, {p.user_id} | {r.decided_by for r in rows})
+    names = await _names(
+        db, p.workspace_id, {p.user_id} | {x for r in rows for x in (r.decided_by, r.approver_id)}
+    )
     year = today().replace(month=1, day=1)
     taken: dict[str, float] = {}
     for r in rows:
@@ -260,9 +270,99 @@ async def team_leave(
     q = q.order_by(LeaveRequest.status != "pending", LeaveRequest.starts_on.desc()).limit(200)
     rows = (await db.execute(q)).scalars().all()
     names = await _names(
-        db, p.workspace_id, {r.user_id for r in rows} | {r.decided_by for r in rows}
+        db,
+        p.workspace_id,
+        {x for r in rows for x in (r.user_id, r.decided_by, r.approver_id)},
     )
     return {"requests": [_leave_out(r, names, reach, managed) for r in rows], "manages": True}
+
+
+@router.get("/leave/approvers")
+async def leave_approvers(db: Db, p: Me) -> dict[str, Any]:
+    """Who this person can send a leave request to: whoever manages them, and
+    every Admin and Owner."""
+    mine = await nt.managers_of(db, p.workspace_id, p.user_id)
+    ids = await _approvers(db, p.workspace_id, p.user_id)
+    rows = (
+        (
+            await db.execute(
+                select(User)
+                .where(User.workspace_id == p.workspace_id, User.id.in_(ids) if ids else false())
+                .order_by(User.level.desc(), User.full_name)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "approvers": [
+            {
+                "id": str(u.id),
+                "name": u.full_name or u.email,
+                "level_name": levels.LEVEL_NAMES.get(u.level, ""),
+                "manages_you": u.id in mine,
+            }
+            for u in rows
+        ]
+    }
+
+
+@router.get("/leave/now")
+async def leave_now(db: Db, p: Me) -> dict[str, Any]:
+    """Who is away today, who goes next, and how many requests wait: for the
+    people this caller looks after (Admins and Owners: everyone)."""
+    reach = await reach_of(db, p)
+    managed = await _managed(db, p, reach)
+    if managed is not None and not managed:
+        return {"manages": False, "today": [], "upcoming": [], "pending": 0}
+    d = today()
+    scope = [LeaveRequest.workspace_id == p.workspace_id]
+    if managed is not None:
+        scope.append(LeaveRequest.user_id.in_(managed))
+    rows = (
+        (
+            await db.execute(
+                select(LeaveRequest)
+                .where(
+                    *scope,
+                    LeaveRequest.status == "approved",
+                    LeaveRequest.ends_on >= d,
+                    LeaveRequest.starts_on <= d + timedelta(days=14),
+                )
+                .order_by(LeaveRequest.starts_on)
+                .limit(100)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    waiting = (
+        await db.execute(
+            select(func.count())
+            .select_from(LeaveRequest)
+            .where(*scope, LeaveRequest.status == "pending", LeaveRequest.user_id != p.user_id)
+        )
+    ).scalar_one()
+    names = await _names(db, p.workspace_id, {r.user_id for r in rows})
+
+    def row(r: LeaveRequest) -> dict[str, Any]:
+        return {
+            "id": str(r.id),
+            "user_id": str(r.user_id),
+            "person": names.get(r.user_id, ""),
+            "kind_label": KIND_LABEL[r.kind],
+            "starts_on": r.starts_on.isoformat(),
+            "ends_on": r.ends_on.isoformat(),
+            "half_day": r.half_day,
+            "days": _days(r),
+        }
+
+    return {
+        "manages": True,
+        "today": [row(r) for r in rows if r.starts_on <= d],
+        "upcoming": [row(r) for r in rows if r.starts_on > d],
+        "pending": waiting,
+    }
 
 
 @router.post("/leave", status_code=status.HTTP_201_CREATED)
@@ -282,6 +382,12 @@ async def ask_leave(payload: LeaveIn, db: Db, p: Me, background: BackgroundTasks
         raise HTTPException(
             status.HTTP_409_CONFLICT, "You already have leave asked for on those days"
         )
+    everyone = await _approvers(db, p.workspace_id, p.user_id)
+    if payload.approver_id is not None and payload.approver_id not in everyone:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Send it to someone who manages you, or to an Admin or Owner",
+        )
     r = LeaveRequest(
         workspace_id=p.workspace_id,
         created_by=p.user_id,
@@ -292,16 +398,19 @@ async def ask_leave(payload: LeaveIn, db: Db, p: Me, background: BackgroundTasks
     db.add(r)
     await db.flush()
     await db.refresh(r)
-    names = await _names(db, p.workspace_id, {p.user_id})
+    names = await _names(db, p.workspace_id, {p.user_id, r.approver_id})
     me = names.get(p.user_id, "")
     facts = _leave_facts(r, me)
+    sent_to = names.get(r.approver_id, "") if r.approver_id else ""
+    if sent_to:
+        facts.append(("Sent to", sent_to))
     await nt.notify(
         db,
         workspace_id=p.workspace_id,
         users=[p.user_id],
         category="leave",
         event="leave.submitted",
-        title="Your leave request was sent",
+        title="Your leave request was sent" + (f" to {sent_to}" if sent_to else ""),
         body="You'll get an email as soon as it's approved or rejected.",
         facts=facts,
         link="/team?view=leave",
@@ -310,10 +419,16 @@ async def ask_leave(payload: LeaveIn, db: Db, p: Me, background: BackgroundTasks
     await nt.notify(
         db,
         workspace_id=p.workspace_id,
-        users=await _approvers(db, p.workspace_id, p.user_id),
+        # Sent to one person: the request goes to them alone. The others still
+        # see it waiting on their pages, and any of them may decide it.
+        users=[r.approver_id] if r.approver_id else everyone,
         category="leave",
         event="leave.submitted",
-        title=f"{me} asked for {KIND_LABEL[r.kind].lower()}",
+        title=(
+            f"{me} asked you to approve {KIND_LABEL[r.kind].lower()}"
+            if r.approver_id
+            else f"{me} asked for {KIND_LABEL[r.kind].lower()}"
+        ),
         body="Approve or reject it in ORION under Leave, Team requests.",
         facts=facts,
         link="/team?view=leave&tab=team",
@@ -359,7 +474,7 @@ async def _decide(
     r.status, r.decided_by, r.decided_at = verdict, p.user_id, datetime.now(UTC)
     r.decision_note = (payload.note or "").strip() or None
     await db.flush()
-    names = await _names(db, p.workspace_id, {r.user_id, p.user_id})
+    names = await _names(db, p.workspace_id, {r.user_id, p.user_id, r.approver_id})
     person, by = names.get(r.user_id, ""), names.get(p.user_id, "")
     facts = [*_leave_facts(r, person), ("Decided by", by)]
     if r.decision_note:
@@ -380,7 +495,7 @@ async def _decide(
     await nt.notify(
         db,
         workspace_id=p.workspace_id,
-        users=await nt.managers_of(db, p.workspace_id, r.user_id),
+        users=await _approvers(db, p.workspace_id, r.user_id) - {p.user_id},
         category="team",
         event=f"leave.{verdict}",
         title=f"{person}'s leave was {verdict}",
@@ -445,7 +560,7 @@ async def cancel_leave(
     r.status = "cancelled"
     r.decided_by, r.decided_at = p.user_id, datetime.now(UTC)
     await db.flush()
-    names = await _names(db, p.workspace_id, {r.user_id, p.user_id})
+    names = await _names(db, p.workspace_id, {r.user_id, p.user_id, r.approver_id})
     person, by = names.get(r.user_id, ""), names.get(p.user_id, "")
     facts = [*_leave_facts(r, person), ("Cancelled by", by)]
     await nt.notify(
@@ -490,6 +605,8 @@ class PunchIn(BaseModel):
     lng: float | None = Field(default=None, ge=-180, le=180)
     accuracy: float | None = Field(default=None, ge=0, le=100_000)
     place: str | None = Field(default=None, max_length=200)
+    #: "Punch in from leave": they are back, on a day their leave still covers.
+    from_leave: bool = False
 
     @model_validator(mode="after")
     def _pair(self) -> PunchIn:
@@ -598,10 +715,106 @@ async def _punch_notice(db: AsyncSession, p: Principal, a: AttendanceRecord, whi
     )
 
 
+async def _my_leave_today(
+    db: AsyncSession, p: Principal, lock: bool = False
+) -> tuple[LeaveRequest | None, str | None]:
+    """This person's leave as it bears on punching in today.
+
+    ("on_leave", r): approved full-day leave covers today.
+    ("returning", r): their last approved leave has ended and they have not
+    punched in since: today is the day they come back.
+    """
+    d = today()
+    q = (
+        select(LeaveRequest)
+        .where(
+            LeaveRequest.workspace_id == p.workspace_id,
+            LeaveRequest.user_id == p.user_id,
+            LeaveRequest.status == "approved",
+            LeaveRequest.half_day.is_(False),
+            LeaveRequest.starts_on <= d,
+            LeaveRequest.ends_on >= d - timedelta(days=14),
+        )
+        .order_by(LeaveRequest.ends_on.desc())
+        .limit(1)
+    )
+    r = (await db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
+    if r is None:
+        return None, None
+    if r.ends_on >= d:
+        return r, "on_leave"
+    since = await db.scalar(
+        select(AttendanceRecord.id).where(
+            AttendanceRecord.workspace_id == p.workspace_id,
+            AttendanceRecord.user_id == p.user_id,
+            AttendanceRecord.day > r.ends_on,
+        )
+    )
+    return (None, None) if since else (r, "returning")
+
+
+async def _back_from_leave(
+    db: AsyncSession, p: Principal, r: LeaveRequest, *, early: bool
+) -> None:
+    """They punched in after leave. Back early: the leave stops the day before
+    (or is cancelled, if it only began today), so the days they work are not
+    counted as leave. Everyone who looks after them is told they are back."""
+    d = today()
+    planned = _when_text(r)
+    if early:
+        if r.starts_on >= d:
+            r.status = "cancelled"
+        else:
+            r.ends_on = d - timedelta(days=1)
+        note = f"Came back early on {_day(d)}"
+        r.decision_note = f"{r.decision_note} · {note}" if r.decision_note else note
+        await db.flush()
+        await AuditService(db, p.workspace_id).record(
+            action="leave.ended_early",
+            entity_type="leave_request",
+            entity_id=r.id,
+            actor_id=p.user_id,
+            after={"to": r.ends_on.isoformat(), "status": r.status},
+        )
+    names = await _names(db, p.workspace_id, {p.user_id})
+    person = names.get(p.user_id, "")
+    facts = [
+        ("Person", person),
+        ("Type", KIND_LABEL[r.kind]),
+        ("Leave was", planned),
+        ("Back on", _day(d)),
+    ]
+    await nt.notify(
+        db,
+        workspace_id=p.workspace_id,
+        users=await _approvers(db, p.workspace_id, p.user_id),
+        category="team",
+        event="leave.returned",
+        title=f"{person} is back from leave" + (" early" if early else ""),
+        body="They punched in today.",
+        facts=facts,
+        link="/team?view=attendance&tab=team",
+        entity_id=r.id,
+        actor=p.user_id,
+        dedupe_key=f"leave:{r.id}:returned",
+    )
+
+
 @router.get("/attendance/today")
 async def attendance_today(db: Db, p: Me) -> dict[str, Any]:
     a = await _today_record(db, p)
-    return {"day": today().isoformat(), "record": _att_out(a) if a else None}
+    r, state = await _my_leave_today(db, p)
+    leave = None
+    if r is not None and (state == "on_leave" or a is None):
+        leave = {
+            "state": state,
+            "id": str(r.id),
+            "kind_label": KIND_LABEL[r.kind],
+            "starts_on": r.starts_on.isoformat(),
+            "ends_on": r.ends_on.isoformat(),
+            "when": _when_text(r),
+        }
+    return {"day": today().isoformat(), "record": _att_out(a) if a else None, "leave": leave}
 
 
 @router.get("/attendance")
@@ -692,6 +905,12 @@ async def punch_in(payload: PunchIn, db: Db, p: Me, background: BackgroundTasks)
     already = HTTPException(status.HTTP_409_CONFLICT, "You've already punched in today")
     if await _today_record(db, p, lock=True) is not None:
         raise already
+    leave, leave_state = await _my_leave_today(db, p, lock=True)
+    if leave_state == "on_leave" and not payload.from_leave:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "You're on approved leave today. Use Punch in from leave if you're back early",
+        )
     a = AttendanceRecord(
         workspace_id=p.workspace_id,
         created_by=p.user_id,
@@ -710,6 +929,8 @@ async def punch_in(payload: PunchIn, db: Db, p: Me, background: BackgroundTasks)
     except IntegrityError as exc:
         raise already from exc
     await _punch_notice(db, p, a, "in")
+    if leave is not None:
+        await _back_from_leave(db, p, leave, early=leave_state == "on_leave")
     background.add_task(nt.deliver_soon)
     return _att_out(a)
 
