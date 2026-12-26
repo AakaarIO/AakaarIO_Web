@@ -518,9 +518,20 @@ async def work(limit: int = 200) -> int:
     return done
 
 
+async def _read_mail_quietly() -> None:
+    """The company inbox, read here when there is no worker (it reads only what is due)."""
+    from apps.crm_api.services import mail  # it notes new emails here, so it imports us
+
+    try:
+        await mail.sync_due()
+    except Exception:
+        log.exception("automations: reading mail failed")
+
+
 async def automation_ticker() -> None:
     """For a single local server without Celery: do the scheduler's job here."""
     while get_settings().automation_ticker:
+        await _read_mail_quietly()
         await _work_quietly()
         await asyncio.sleep(20)
 
@@ -539,6 +550,9 @@ SAMPLE: dict[str, dict[str, Any]] = {
              "pull.url": "https://github.com/acme/app/pull/42"},
     "issue": {"github.repo": "acme/app", "issue.number": 7, "issue.title": "Checkout button does nothing",
               "issue.author": "octocat", "issue.state": "open", "issue.labels": "bug", "issue.url": "https://github.com/acme/app/issues/7"},
+    "email": {"email.from": "asha@example.org", "email.name": "Asha Verma", "email.subject": "Pricing for 20 seats",
+              "email.body": "Hello, could you share your pricing for a team of 20? Thanks, Asha", "email.tag": "inbox",
+              "email.domain": "example.org", "email.words": 14},
     "commit": {"github.repo": "acme/app", "commit.title": "Fix rounding in totals", "commit.message": "Fix rounding in totals",
                "commit.sha": "a1b2c3d", "commit.author": "Octo Cat", "commit.branch": "main",
                "commit.url": "https://github.com/acme/app/commit/a1b2c3d"},

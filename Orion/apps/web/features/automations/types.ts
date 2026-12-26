@@ -46,6 +46,12 @@ export type AutomationNodeConfig = {
   cardTitle?: string;
   /** Post to Dashboard: who sees it ("Owners and Admins", "Managers and above", …). */
   audience?: string;
+  /** Send Email: "mailbox" sends from the company's connected address; otherwise ORION's own. */
+  sendFrom?: string;
+  /** Mark Email: inbox, spam or dummy. */
+  tag?: string;
+  /** Draft Email Reply: what Nova's reply should do. */
+  guidance?: string;
   integration?: string;
   mcpEndpoint?: string;
   mcpTransport?: "streamable-http";

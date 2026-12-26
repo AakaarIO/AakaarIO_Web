@@ -78,7 +78,7 @@ export function Sidebar() {
   const me = useMe().data;
   const level = me?.level ?? 1;
   const mainItems = mainNavItems
-    .filter((item) => can(item.needs))
+    .filter((item) => can(item.needs) && level >= (item.minLevel ?? 1))
     .map((item) => (item.href === "/panel" && level >= MANAGER ? { ...item, label: "Admin Panel" } : item));
   const toolItems = secondaryNavItems.filter((item) => can(item.needs));
   const storedUser = useAuthStore((state) => state.user);

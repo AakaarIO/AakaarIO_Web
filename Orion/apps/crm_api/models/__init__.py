@@ -22,6 +22,7 @@ from apps.crm_api.models.github import (
 )
 from apps.crm_api.models.habit import Habit, HabitCheck
 from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.mail import Mailbox, MailMessage, MailReply
 from apps.crm_api.models.meeting_attendance import MeetingAttendance, MeetingAttendanceLog
 from apps.crm_api.models.nova import NovaChat, NovaMessage, NovaModelUsage, NovaUsage
 from apps.crm_api.models.people_ops import (
@@ -64,6 +65,9 @@ __all__ = [
     "Habit",
     "HabitCheck",
     "Lead",
+    "MailMessage",
+    "MailReply",
+    "Mailbox",
     "LeadStatus",
     "LeaveRequest",
     "MeetingAttendance",

@@ -36,6 +36,7 @@ CONFIG = {  # what the model calls a setting -> what the builder calls it
     "wait_value": "delayValue", "wait_unit": "delayUnit", "schedule": "schedule",
     "question": "question", "card_title": "cardTitle", "audience": "audience",
     "issue_title": "issueTitle", "repo": "repo", "issue_type": "issueType",
+    "tag": "tag", "guidance": "guidance", "send_from": "sendFrom",
 }  # fmt: skip
 
 USES = {  # the settings each kind of step reads; anything else the model adds is dropped
@@ -44,10 +45,11 @@ USES = {  # the settings each kind of step reads; anything else the model adds i
     "Create Task": {"taskTitle", "assignee", "dueInDays", "priority", "message"},
     "Assign Lead": {"assignee"}, "Update Lead": {"status"}, "Change Deal Stage": {"stage"},
     "Create Calendar Event": {"subject", "dueInDays", "hour", "message"},
-    "Send Email": {"to", "subject", "message"}, "Send Slack Notification": {"url", "message"},
+    "Send Email": {"to", "subject", "message", "sendFrom"}, "Send Slack Notification": {"url", "message"},
     "HTTP Request": {"url", "method", "body"}, "AI / Nova Action": {"message"},
     "Ask Your Data": {"question"}, "Post to Dashboard": {"cardTitle", "message", "audience"},
     "Create GitHub Issue": {"issueTitle", "repo", "message", "assignee", "issueType", "priority"},
+    "Mark Email": {"tag"}, "Draft Email Reply": {"guidance", "message"},
 }  # fmt: skip
 
 
@@ -244,7 +246,12 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
             "audience": _string("Post to Dashboard: who sees it", list(steps.AUDIENCES)),
             "issue_title": _string("Create GitHub Issue: the issue's title"),
             "repo": _string("Create GitHub Issue: owner/name of the repository, only if they named one"),
-            "issue_type": _string("Create GitHub Issue", ["Task", "Bug"])}}},
+            "issue_type": _string("Create GitHub Issue", ["Task", "Bug"]),
+            "send_from": _string(
+                "Send Email: mailbox sends it from the company's own connected address; orion from ORION's. "
+                "Use mailbox when they name the company's address as the sender", ["orion", "mailbox"]),
+            "tag": _string("Mark Email: what to mark it as", ["spam", "dummy", "inbox"]),
+            "guidance": _string("Draft Email Reply: what Nova's reply should do, in a sentence")}}},
     ]  # fmt: skip
 
 
@@ -253,6 +260,9 @@ RULES = """- A Condition splits in two with branch yes and no; leave out a side 
 - "If they don't reply" can't be checked. Use a Wait, then a Filter on Lead Status equals NEW.
 - Steps can use values: {{lead.name}}, {{lead.first_name}}, {{lead.email}}, {{lead.company}}, {{lead.source}}, {{lead.score}}, {{deal.name}}, {{deal.amount}}, {{deal.stage}}, {{contact.name}}, {{task.title}}, {{owner.name}}. After an AI / Nova Action, {{nova.text}}. After Ask Your Data, {{data.answer}}. From GitHub triggers: {{github.repo}}, {{pull.number}}, {{pull.title}}, {{pull.author}}, {{pull.branch}}, {{pull.url}}, {{issue.number}}, {{issue.title}}, {{issue.url}}, {{commit.title}}, {{commit.author}}, {{commit.branch}}, {{commit.url}}.
 - For a report, summary or briefing about the company (tasks, people, attendance, leave, sessions, sales, calendar), use Ask Your Data with the question, then Post to Dashboard with message {{data.answer}}, and Send Email or Slack if they want it sent.
+- Email in the company inbox: start with Email Received. Conditions can use Email From, Email Name, Email Domain, Email Subject, Email Body, Email Words, and Email Tag (what ORION's own check made of it: inbox, spam or dummy). Mark Email sets one aside as spam or dummy, or keeps it (inbox); the mailbox itself is never changed. Draft Email Reply writes a reply that waits for a person to read and send: give guidance for Nova to follow, or message for an exact text. No step sends a reply or deletes mail by itself; if they ask for that, use Draft Email Reply or Mark Email and say so. Values: {{email.from}}, {{email.name}}, {{email.subject}}, {{email.body}}.
+- Send Email goes out from ORION's own address unless send_from is mailbox, which sends it from the company's connected mailbox (set up on the Inbox page). If they ask for it to come from the company's address, use send_from mailbox and say the company mailbox must be connected on the Inbox page. Never suggest HTTP Request for sending email.
+- A message with no place named ("send a message", "wish everyone", "remind the team") goes to Post to Dashboard: it needs no setup and everyone chosen sees it. Use Send Slack Notification only when they say Slack, and Send Email only when they say email or give an address. Never pick Slack or email for them.
 - WhatsApp, in-app notifications and other apps aren't available. Do the rest and say what you left out."""
 
 

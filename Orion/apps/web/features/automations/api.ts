@@ -50,6 +50,8 @@ export interface Catalog {
   people: string[];
   stages: string[];
   email_ready: boolean;
+  /** The company's own address, when its mailbox is connected on the Inbox page. */
+  mailbox?: string | null;
   nova_ready: boolean;
   /** GitHub: connected, and the repositories open for issues. */
   github?: { connected: boolean; repos: string[] };

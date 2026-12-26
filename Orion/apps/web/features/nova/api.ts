@@ -35,7 +35,7 @@ export type PlanState = "proposed" | "running" | "done" | "failed" | "cancelled"
 
 /** One change Nova planned. Nothing happens until the person presses Run. */
 export interface PlanStep {
-  action: "create_team" | "add_to_team" | "create_task" | "update_task" | "create_session" | "schedule_meeting" | "create_capsule" | "schedule_capsule_meeting" | "update_meeting" | "create_lead";
+  action: "create_team" | "add_to_team" | "create_task" | "update_task" | "create_session" | "schedule_meeting" | "create_capsule" | "schedule_capsule_meeting" | "update_meeting" | "create_lead" | "draft_email_reply" | "mark_email";
   /** What the step does, with **bold** names. */
   summary: string;
   /** The page opened while it runs. */
@@ -155,6 +155,9 @@ export const runStep = (message: string, index: number) =>
   crmApi<{ index: number; step: PlanStep; state: PlanState }>(`/api/v1/nova/messages/${message}/steps/${index}`, { method: "POST" });
 
 export const cancelPlan = (message: string) => crmApi<Plan>(`/api/v1/nova/messages/${message}/cancel`, { method: "POST" });
+
+/** Where the browser keeps which conversation this person had open (per person: shared/lib/session-scope). */
+export const OPEN_CHAT = "nova:open-chat";
 
 export const ask = (body: { text: string; chat_id?: string; page?: string }, onEvent: (event: NovaEvent) => void, signal: AbortSignal) => stream<NovaEvent>("/api/v1/nova/ask", body, onEvent, signal);
 
