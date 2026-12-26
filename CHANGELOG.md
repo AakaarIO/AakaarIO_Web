@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.14.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.13.1...v0.14.0) (2026-12-26)
+
+
+### Features
+
+* **orion:** add email-code password reset on login ([#148](https://github.com/AakaarIO/AakaarIO_Web/issues/148)) ([9c62396](https://github.com/AakaarIO/AakaarIO_Web/commit/9c623961347eb854c7fec7f4244da8e46374ee3b))
+* **orion:** calendar redesign, Analytics-style pages, light-theme and menu fixes ([607c604](https://github.com/AakaarIO/AakaarIO_Web/commit/607c604015fca4b713fc4c970758f7dfb299733e))
+* **orion:** calendar redesign, Analytics-style pages, light-theme and menu fixes ([abfab33](https://github.com/AakaarIO/AakaarIO_Web/commit/abfab33f54a0f20d744b84e620f42d40fb7e2e3a))
+* **orion:** choose which team can open a session, after it is made ([0edb974](https://github.com/AakaarIO/AakaarIO_Web/commit/0edb974902f77bcbe2bf39e596a15f5d67c76d8e))
+* **orion:** choose which team can open a session, after it is made ([33c8e75](https://github.com/AakaarIO/AakaarIO_Web/commit/33c8e750909b3a2cc90ab8a180c7cd93a17a1466))
+* **orion:** leave sent to a chosen approver, shown to owners, and punch in from leave ([36c77f9](https://github.com/AakaarIO/AakaarIO_Web/commit/36c77f9e489ff671b70c1241cc2c55ba0161d856))
+* **orion:** leave shown to owners, sent to a chosen approver, and punch in from leave ([0bafa76](https://github.com/AakaarIO/AakaarIO_Web/commit/0bafa764832c4e34d8392f4fbba1f57906601bcc))
+* **orion:** Nova does work step by step on GPT-6 Luna, team tasks with P0-P3, dashboard automations, GitHub issues and activity ([204d010](https://github.com/AakaarIO/AakaarIO_Web/commit/204d010f810f1e069a0b7b8c845827620800b0ae))
+* **orion:** Nova on GPT-6 Luna that does work step by step, team tasks with P0-P3, automations on the dashboard and GitHub ([cc68127](https://github.com/AakaarIO/AakaarIO_Web/commit/cc68127a28d3fcc5032bf384d6e1ec87d7f7b4ae))
+* **orion:** Nova on Sarvam 105B, asks with buttons, capsules, repeating and editable meetings ([8c28751](https://github.com/AakaarIO/AakaarIO_Web/commit/8c28751feb5bbeef289f724f99a8d07fb69c679c))
+* **orion:** Nova on Sarvam 105B, questions with buttons, capsules and editable meetings ([2fb80d5](https://github.com/AakaarIO/AakaarIO_Web/commit/2fb80d5906744320ecdb1a9e235805bab3fa2272))
+* **orion:** remove a person for good, Go-to-meeting card, calendar meetings in Sync-up ([a506bcc](https://github.com/AakaarIO/AakaarIO_Web/commit/a506bcc0c8002e91d2134bee27481b566402e1d2))
+* **orion:** remove a person for good, Go-to-meeting card, calendar meetings in Sync-up ([f59e927](https://github.com/AakaarIO/AakaarIO_Web/commit/f59e927dbf15edb50b33daf1c873ee42c9140255))
+* **orion:** team and person access from a list, own automations, themed dropdowns ([d6577de](https://github.com/AakaarIO/AakaarIO_Web/commit/d6577de919cc1862e5888ffc1dfdba1666e240b3))
+* **orion:** team and person access from a list, own automations, themed dropdowns ([09431f5](https://github.com/AakaarIO/AakaarIO_Web/commit/09431f5b92cac9a983948237ba06dad0d100016d))
+
+
+### Bug Fixes
+
+* **deploy:** build one image at a time on small servers ([#146](https://github.com/AakaarIO/AakaarIO_Web/issues/146)) ([b0118d4](https://github.com/AakaarIO/AakaarIO_Web/commit/b0118d41b794dcb6b1fa1972cc7f695b53032d18))
+* **web:** show page text without waiting for the root loading file ([85c7b38](https://github.com/AakaarIO/AakaarIO_Web/commit/85c7b3817fdd9064b40630494f7b010350726236))
+* **web:** show page text without waiting for the root loading file ([4e17bb7](https://github.com/AakaarIO/AakaarIO_Web/commit/4e17bb78d1a5b84a36a0af9694f389a86b47a8db))
+
 ## [0.13.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.13.0...v0.13.1) (2026-12-23)
 
 
