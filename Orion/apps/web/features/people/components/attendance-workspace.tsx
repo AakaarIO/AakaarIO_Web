@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Clock3, LogIn, LogOut, MapPin } from "lucide-react";
+import { Clock3, LogIn, LogOut, MapPin, Palmtree } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
 import { Button } from "@/shared/components/ui/button";
@@ -100,6 +100,9 @@ function MyAttendance() {
   const now = useNow();
   const rec = today.data?.record ?? null;
   const which: "in" | "out" | null = !rec ? "in" : rec.out_at ? null : "out";
+  // Leave that bears on today's punch: still running, or just ended.
+  const leave = !rec ? (today.data?.leave ?? null) : null;
+  const onLeave = leave?.state === "on_leave";
 
   async function go() {
     if (!which) return;
@@ -107,10 +110,10 @@ function MyAttendance() {
     const spot = await currentSpot();
     setLocating(false);
     punch.mutate(
-      { which, spot: { ...spot, place: place.trim() || undefined } },
+      { which, spot: { ...spot, place: place.trim() || undefined }, fromLeave: which === "in" && onLeave },
       {
         onSuccess: (r) => {
-          toast.success(which === "in" ? `Punched in at ${time(r.in_at)}` : `Punched out at ${time(r.out_at)}`);
+          toast.success(which === "in" ? (leave ? `Welcome back. Punched in at ${time(r.in_at)}` : `Punched in at ${time(r.in_at)}`) : `Punched out at ${time(r.out_at)}`);
           if (spot.lat === undefined) toast.message("Location wasn't shared, so it's recorded without one.");
         },
         onError: (e) => toast.error(friendlyError(e)),
@@ -135,6 +138,20 @@ function MyAttendance() {
               <p><span className="text-muted-foreground">Out</span> {rec.out_at ? <>{time(rec.out_at)} · <Where text={rec.out_where} map={rec.out_map} /></> : "not yet"}</p>
               <p className="text-muted-foreground">{rec.hours.toFixed(1)} hours{rec.out_at ? "" : " so far"}</p>
             </div>
+          ) : leave ? (
+            <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+              <Palmtree className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="font-medium text-foreground">
+                  {onLeave ? `You're on ${leave.kind_label.toLowerCase()} until ${dayLabel(leave.ends_on)}` : `Your ${leave.kind_label.toLowerCase()} ended on ${dayLabel(leave.ends_on)}`}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {onLeave
+                    ? "Back early? Punch in from leave: your leave ends yesterday, today counts as a working day, and whoever looks after you is told."
+                    : "Welcome back. Punch in to start your day; whoever looks after you is told you're back."}
+                </p>
+              </div>
+            </div>
           ) : (
             <p className="text-sm text-muted-foreground">You haven’t punched in today.</p>
           )}
@@ -148,7 +165,7 @@ function MyAttendance() {
               />
               <Button className="w-full" size="lg" loading={locating || punch.isPending} onClick={go}>
                 {which === "in" ? <LogIn className="h-4 w-4" /> : <LogOut className="h-4 w-4" />}
-                {locating ? "Finding your location…" : which === "in" ? "Punch in" : "Punch out"}
+                {locating ? "Finding your location…" : which === "in" ? (leave ? "Punch in from leave" : "Punch in") : "Punch out"}
               </Button>
               <p className="text-xs text-muted-foreground">
                 Your browser asks to share your location; it’s saved with the punch. Say no and it’s recorded without it.
