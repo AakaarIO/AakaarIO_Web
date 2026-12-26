@@ -136,8 +136,12 @@ class Settings(BaseSettings):
     # An OpenAI key, for the GPT models (shared/integrations/openai_responses.py).
     openai_api_key: SecretStr = SecretStr("")
     openai_api_url: str = "https://api.openai.com/v1"
-    # Whose models Nova uses: "openai", "google", or "auto" (OpenAI when its key is
-    # set, otherwise Google).
+    # A Sarvam key, for Sarvam 105B and the open-weight models Sarvam serves. Its
+    # API speaks the same Responses dialect, so it shares that integration.
+    sarvam_api_key: SecretStr = SecretStr("")
+    sarvam_api_url: str = "https://api.sarvam.ai/v2"
+    # Whose models Nova uses: "sarvam", "openai", "google", or "auto" (Sarvam when
+    # its key is set, then OpenAI, otherwise Google).
     nova_provider: str = "auto"
 
     # ── automations ──────────────────────────────────────────────────────
@@ -227,6 +231,9 @@ class Settings(BaseSettings):
         "gemini-3.6-flash": (0.30, 2.50),
         "gemini-4": (1.25, 10.00),
         "gemini": (0.30, 2.50),
+        # Sarvam 105B: Rs 10 in / Rs 25 out per million (26 Dec 2026, introductory),
+        # written in dollars at the rate below. Thinking is billed as output.
+        "sarvam-105b": (10 / 85, 25 / 85),
         # OpenAI: no published price is assumed. Set ORION_AI_PRICES, e.g.
         # {"gpt-6-luna": [IN, OUT]}, for the estimate to count them.
     }

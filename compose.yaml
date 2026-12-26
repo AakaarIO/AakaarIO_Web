@@ -40,8 +40,10 @@ x-orion-env: &orion-env
   ORION_GITHUB_WEBHOOK_SECRET: ${ORION_GITHUB_WEBHOOK_SECRET:-}
   ORION_CORS_ORIGINS: '["${PUBLIC_URL:-http://localhost:8080}"]'
   ORION_METRICS_TOKEN: ${METRICS_TOKEN:-}
-  # Nova, ORION's AI assistant (Orion/docs/NOVA_SETUP.md): an OpenAI key, a
-  # Google Gemini key, or both. ORION_NOVA_PROVIDER: auto, openai or google.
+  # Nova, ORION's AI assistant (Orion/docs/NOVA_SETUP.md): a Sarvam key, an
+  # OpenAI key, a Google Gemini key, or several. ORION_NOVA_PROVIDER: auto
+  # (Sarvam, then OpenAI, then Google), sarvam, openai or google.
+  ORION_SARVAM_API_KEY: ${ORION_SARVAM_API_KEY:-}
   ORION_OPENAI_API_KEY: ${ORION_OPENAI_API_KEY:-}
   ORION_GEMINI_API_KEY: ${ORION_GEMINI_API_KEY:-}
   ORION_NOVA_PROVIDER: ${ORION_NOVA_PROVIDER:-auto}

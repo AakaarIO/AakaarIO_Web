@@ -1,4 +1,12 @@
-"""OpenAI over the Responses API, streaming, with function calling. Used by Nova.
+"""OpenAI, and Sarvam, over the Responses API: streaming, with function calling.
+Used by Nova.
+
+Sarvam serves Sarvam 105B and a set of open-weight models behind the same
+Responses dialect (https://api.sarvam.ai/v2/responses), so one integration
+speaks to both: only the address and the key differ, chosen by the model's name.
+Checked against Sarvam 105B on 26 Dec 2026 with Nova's own request: calls asked
+for together, the reasoning sent back with the next turn, streaming, and the
+shared prompt cache all behave as they do at OpenAI.
 
 `gemini.stream()` sends every model whose name starts with "gpt-" here, so Nova
 keeps one way of talking to a model: messages as Gemini shapes them (`contents`
@@ -29,12 +37,44 @@ log = logging.getLogger("orion.openai")
 EFFORT = {"NONE": "none", "LOW": "low", "MEDIUM": "medium", "HIGH": "high", "XHIGH": "xhigh"}
 
 
-def configured() -> bool:
-    return bool(get_settings().openai_api_key.get_secret_value().strip())
+#: Model names Sarvam serves: its own, and the open-weight ones it hosts.
+SARVAM = ("sarvam-", "glm5", "gemma4", "deepseekv4", "qwen3", "kimi-")
+
+
+def is_sarvam(model: str) -> bool:
+    return model.startswith(SARVAM)
 
 
 def is_openai(model: str) -> bool:
     return model.startswith(("gpt-", "o1", "o3", "o4"))
+
+
+def handles(model: str) -> bool:
+    """Does this model speak the Responses API (at OpenAI or at Sarvam)?"""
+    return is_openai(model) or is_sarvam(model)
+
+
+def sarvam_configured() -> bool:
+    return bool(get_settings().sarvam_api_key.get_secret_value().strip())
+
+
+def openai_configured() -> bool:
+    return bool(get_settings().openai_api_key.get_secret_value().strip())
+
+
+def configured(model: str | None = None) -> bool:
+    """Is there a key for this model? With no model: for either provider."""
+    if model is None:
+        return openai_configured() or sarvam_configured()
+    return sarvam_configured() if is_sarvam(model) else openai_configured()
+
+
+def _where(model: str) -> tuple[str, str, str]:
+    """(who, address, key) for a model."""
+    s = get_settings()
+    if is_sarvam(model):
+        return "sarvam", s.sarvam_api_url, s.sarvam_api_key.get_secret_value()
+    return "openai", s.openai_api_url, s.openai_api_key.get_secret_value()
 
 
 # ── to OpenAI ─────────────────────────────────────────────────────────────
@@ -53,8 +93,9 @@ def _tools(declarations: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def _input(contents: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Gemini-shaped messages as Responses API input items."""
+def _input(contents: list[dict[str, Any]], reasoning: bool = True) -> list[dict[str, Any]]:
+    """Gemini-shaped messages as Responses API input items. `reasoning`: hand
+    the model's own thinking back to it (OpenAI), or leave it out (Sarvam)."""
     items: list[dict[str, Any]] = []
     # A call from elsewhere may have no id. The nth call to a tool and the nth
     # answer from it get the same made-up one, so they still pair up.
@@ -69,7 +110,8 @@ def _input(contents: list[dict[str, Any]]) -> list[dict[str, Any]]:
         model = message.get("role") == "model"
         for part in message.get("parts") or []:
             if "openai" in part:  # one of ours: back exactly as it came
-                items.append(part["openai"])
+                if reasoning or not part.get("thought"):
+                    items.append(part["openai"])
             elif "functionCall" in part:
                 call = part["functionCall"]
                 name = str(call.get("name", ""))
@@ -82,7 +124,12 @@ def _input(contents: list[dict[str, Any]]) -> list[dict[str, Any]]:
             elif "functionResponse" in part:
                 answer = part["functionResponse"]
                 name = str(answer.get("name", ""))
-                output = json.dumps(answer.get("response") or {}, ensure_ascii=False, default=str)
+                output = json.dumps(
+                    answer.get("response") or {},
+                    ensure_ascii=False,
+                    default=str,
+                    separators=(",", ":"),  # no padding: the model reads it either way
+                )
                 items.append({
                     "type": "function_call_output",
                     "call_id": answer.get("id") or made_up(name, answers),
@@ -104,13 +151,18 @@ def request(
     max_tokens: int,
     cache_key: str | None,
 ) -> dict[str, Any]:
+    # Sarvam refuses its own sealed reasoning about half the time it is handed
+    # back ("not issued by this endpoint", measured 26 Dec 2026), and answers
+    # correctly every time without it. So there it is neither asked for nor
+    # returned: the model thinks afresh from the lookups each turn.
+    sealed = not is_sarvam(model)
     body: dict[str, Any] = {
         "model": model,
         "instructions": system,
-        "input": _input(contents),
+        "input": _input(contents, reasoning=sealed),
         "stream": True,
         "store": False,
-        "include": ["reasoning.encrypted_content"],
+        **({"include": ["reasoning.encrypted_content"]} if sealed else {}),
         # Reasoning counts against this too, so leave it room.
         "max_output_tokens": max_tokens + (4096 if thinking and thinking != "NONE" else 0),
         "reasoning": {"effort": EFFORT.get((thinking or "LOW").upper(), "low")},
@@ -190,14 +242,15 @@ def take(turn: Any, event: dict[str, Any]) -> list[str | dict[str, Any]]:
 async def once(
     http: Any, model: str, body: dict[str, Any], turn: Any
 ) -> AsyncGenerator[str | dict[str, Any]]:
-    s = get_settings()
-    url = f"{s.openai_api_url.rstrip('/')}/responses"
-    headers = {"Authorization": f"Bearer {s.openai_api_key.get_secret_value().strip()}"}
+    who, base, key = _where(model)
+    url = f"{base.rstrip('/')}/responses"
+    headers = {"Authorization": f"Bearer {key.strip()}"}
     async with http.stream("POST", url, json=body, headers=headers) as r:
         if not r.is_success:
             detail = (await r.aread()).decode(errors="replace")[:600]
-            log.warning("openai %s %s: %s", model, r.status_code, detail)
-            if r.status_code in (401, 403) or "insufficient_quota" in detail:
+            log.warning("%s %s %s: %s", who, model, r.status_code, detail)
+            # 402 is Sarvam's "no credits left".
+            if r.status_code in (401, 402, 403) or "insufficient_quota" in detail:
                 raise BadKeyError(detail)
             if r.status_code == 404:  # no such model for this key: try the next one
                 raise BusyError(404)
@@ -216,8 +269,12 @@ __all__ = [
     "BusyError",
     "RequestError",
     "configured",
+    "handles",
     "is_openai",
+    "is_sarvam",
     "once",
+    "openai_configured",
     "request",
+    "sarvam_configured",
     "take",
 ]

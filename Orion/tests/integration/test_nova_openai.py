@@ -45,15 +45,16 @@ def message(text: str) -> dict[str, Any]:
 class FakeOpenAI:
     """Answers each request with the next scripted list of output items, streamed."""
 
-    def __init__(self) -> None:
+    def __init__(self, url: str = "https://api.openai.com/v1/responses", key: str = "sk-test") -> None:
         self.script: list[list[dict[str, Any]]] = []
         self.sent: list[dict[str, Any]] = []
         self.status: dict[str, int] = {}  # model -> HTTP status to answer with
         self.models: list[str] = []
+        self.url, self.key = url, key
 
     def __call__(self, r: httpx.Request) -> Response:
-        assert r.url.path.endswith("/responses")
-        assert r.headers["authorization"] == "Bearer sk-test"
+        assert str(r.url) == self.url
+        assert r.headers["authorization"] == f"Bearer {self.key}"
         body = json.loads(r.content)
         self.models.append(body["model"])
         if body["model"] in self.status:
@@ -76,6 +77,7 @@ class FakeOpenAI:
 def gpt(monkeypatch: pytest.MonkeyPatch) -> FakeOpenAI:
     fake = FakeOpenAI()
     monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", SecretStr(""))
     monkeypatch.setattr(get_settings(), "openai_api_key", SecretStr("sk-test"))
     monkeypatch.setattr(get_settings(), "nova_provider", "auto")
     monkeypatch.setattr(gemini, "RETRY_AFTER", (0.0,))
@@ -90,6 +92,7 @@ def test_the_openai_key_chooses_gpt_6_luna(monkeypatch: pytest.MonkeyPatch) -> N
     s = get_settings()
     monkeypatch.setattr(s, "openai_api_key", SecretStr("sk-test"))
     monkeypatch.setattr(s, "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(s, "sarvam_api_key", SecretStr(""))
     monkeypatch.setattr(s, "nova_provider", "auto")
     assert gemini.configured() and nova_models.provider() == "openai"
     assert nova_models.step("analysis.answer").models[0] == "gpt-6-luna"
@@ -173,3 +176,75 @@ async def test_a_busy_or_missing_model_hands_over_and_a_bad_key_says_so(
         "error": "Nova's OpenAI key on this server isn't valid or is out of credit. Ask whoever runs it"
     }
     assert gpt.models == ["gpt-6-luna"]  # another model won't help with a bad key
+
+
+# ── Sarvam: the same dialect, at another address ──────────────────────────
+@pytest.fixture
+def sarvam(monkeypatch: pytest.MonkeyPatch) -> FakeOpenAI:
+    """Sarvam's key is set next to OpenAI's: Sarvam is the one used."""
+    fake = FakeOpenAI("https://api.sarvam.ai/v2/responses", "sv-test")
+    monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(get_settings(), "openai_api_key", SecretStr("sk-test"))
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", SecretStr("sv-test"))
+    monkeypatch.setattr(get_settings(), "nova_provider", "auto")
+    monkeypatch.setattr(gemini, "RETRY_AFTER", (0.0,))
+    gemini._resting.clear()
+    monkeypatch.setattr(
+        gemini, "client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    )
+    return fake
+
+
+def test_the_sarvam_key_chooses_sarvam_105b(monkeypatch: pytest.MonkeyPatch) -> None:
+    s = get_settings()
+    monkeypatch.setattr(s, "sarvam_api_key", SecretStr("sv-test"))
+    monkeypatch.setattr(s, "openai_api_key", SecretStr("sk-test"))
+    monkeypatch.setattr(s, "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(s, "nova_provider", "auto")
+    assert gemini.configured() and nova_models.provider() == "sarvam"
+    # One model for every kind of work, and nothing from another company behind it.
+    assert {step.models for step in nova_models.SARVAM_STEPS.values()} == {("sarvam-105b",)}
+    assert nova_models.step("analysis.answer").thinking == "MEDIUM"
+    assert nova_models.step("quick.gather").thinking == "LOW"
+    # Naming a provider still wins.
+    monkeypatch.setattr(s, "nova_provider", "openai")
+    assert nova_models.step("quick.gather").models[0] == "gpt-6-luna"
+    # Without OpenAI's key Sarvam alone is enough, and its models need its key.
+    monkeypatch.setattr(s, "nova_provider", "auto")
+    monkeypatch.setattr(s, "openai_api_key", SecretStr(""))
+    assert gemini.configured() and nova_models.provider() == "sarvam"
+    assert oai.configured("sarvam-105b") and not oai.configured("gpt-6-luna")
+    assert oai.handles("sarvam-105b") and oai.handles("glm5.3-flash") and not oai.handles("gemini-4")
+
+
+async def test_nova_answers_through_sarvam(
+    crm_client: AsyncClient, co_: Company, sarvam: FakeOpenAI
+) -> None:
+    sarvam.script = [
+        [reasoning(1), tool("find_tasks", "call_a", overdue=True)],
+        [reasoning(2), message("**Emp late** is 3 days late.")],
+    ]
+    got = await ask(crm_client, co_, "owner", "What is late?", page="Tasks")
+    assert words(got).strip() == "**Emp late** is 3 days late." and got[-1]["done"]
+    # Sent to Sarvam's address with Sarvam's key (the stand-in checks both), never OpenAI's.
+    assert sarvam.models == ["sarvam-105b", "sarvam-105b"]
+    first, second = sarvam.sent
+    assert first["store"] is False and first["reasoning"] == {"effort": "low"}
+    # Its sealed reasoning is neither asked for nor handed back: Sarvam often refuses it.
+    assert "include" not in first
+    assert [i.get("type") or i.get("role") for i in second["input"]] == [
+        "user", "function_call", "function_call_output",
+    ]  # fmt: skip
+    async with get_sessionmaker()() as db:
+        row = (await db.execute(text(
+            "SELECT model, calls FROM nova_model_usage WHERE workspace_id = :w"
+        ), {"w": co_.workspace_id})).all()  # fmt: skip
+    assert [(r.model, r.calls) for r in row] == [("sarvam-105b", 2)]
+
+    # No credits (402) or a bad key: said plainly, naming Sarvam.
+    gemini._resting.clear()
+    sarvam.status = {"sarvam-105b": 402}
+    got = await ask(crm_client, co_, "owner", "Is anything late?")
+    assert got[-1] == {
+        "error": "Nova's Sarvam key on this server isn't valid or is out of credit. Ask whoever runs it"
+    }
