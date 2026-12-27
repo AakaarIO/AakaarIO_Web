@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -34,10 +35,13 @@ from apps.crm_api.models.task import Task, TaskStatus
 from apps.crm_api.services import automation_steps as steps
 from apps.crm_api.services.automation_steps import Ctx, Done, StepError
 from apps.crm_api.services.work import IST
+from shared.auth_rbac import levels
 from shared.auth_rbac.plans import allows, is_expired
 from shared.config.settings import get_settings
 from shared.db import session as db_session
+from shared.db.models.user import User
 from shared.db.models.workspace import Workspace
+from shared.timezones import zone_for
 
 log = logging.getLogger("orion.automation")
 MAX_DEPTH = 3
@@ -46,6 +50,14 @@ LEASE = timedelta(minutes=5)
 GRACE = timedelta(hours=2)  # a schedule missed by more than this waits for its next time
 RETRY = {"immediate": 0, "1-minute": 1, "5-minutes": 5, "1-hour": 60}
 OPEN = ("queued", "running", "waiting")
+#: The settings a run carries with it, so a run already going keeps the ones it started with.
+SETTINGS = (
+    "retryPolicy", "maxRetries", "executionPolicy", "failureThreshold", "timeoutMs", "concurrencyLimit",
+    "notifyOnFailure", "notifyOnPause", "notifyOnRecovery", "notifyOnSuccess",
+)  # fmt: skip
+#: Steps where Nova reads and writes: they are given longer than the step timeout.
+SLOW = frozenset({"Ask Your Data", "AI / Nova Action", "Draft Email Reply"})
+KEEP_DAYS = 90  # run history, unless the automation says otherwise
 
 
 # ── noticing changes ──────────────────────────────────────────────────────
@@ -164,7 +176,7 @@ def graph_of(a: dict[str, Any]) -> dict[str, Any]:
         "name": a.get("name") or "Automation",
         "nodes": a.get("nodes") or [],
         "edges": a.get("edges") or [],
-        "settings": {k: s.get(k) for k in ("retryPolicy", "maxRetries", "executionPolicy", "failureThreshold")},
+        "settings": {k: s.get(k) for k in SETTINGS},
         # Set by the server when someone saves the workflow (routers/automation_store.py),
         # never by the browser: whose access "Ask Your Data" uses.
         "run_as": a.get("runAs"),
@@ -269,9 +281,9 @@ async def _take_events(db: AsyncSession) -> int:
     return len(rows)
 
 
-def slot_of(schedule: str, now: datetime) -> datetime | None:
-    """The latest time, up to now, that this schedule was due."""
-    return steps.schedule_slot(schedule, now)
+def slot_of(schedule: str, now: datetime, tz: Any = IST) -> datetime | None:
+    """The latest time, up to now, that this schedule was due, on the company's own clock."""
+    return steps.schedule_slot(schedule, now, tz)
 
 
 async def start_scheduled(db: AsyncSession, now: datetime | None = None) -> int:
@@ -282,11 +294,12 @@ async def start_scheduled(db: AsyncSession, now: datetime | None = None) -> int:
         )
     ).scalars()
     for store in list(stores):
+        tz = zone_for(None, await db.get(Workspace, store.workspace_id))
         for a in active(store.document):
             trigger = trigger_of(a)
             if not trigger or trigger["type"] != "Scheduled Trigger":
                 continue
-            slot = slot_of(str((trigger.get("config") or {}).get("schedule")), now)
+            slot = slot_of(str((trigger.get("config") or {}).get("schedule")), now, tz)
             try:
                 since = datetime.fromisoformat(str(a.get("activatedAt") or a["updatedAt"]).replace("Z", "+00:00"))
             except (KeyError, ValueError):
@@ -300,7 +313,7 @@ async def start_scheduled(db: AsyncSession, now: datetime | None = None) -> int:
                     workspace_id=store.workspace_id, automation_id=str(a["id"])[:64], mode="live",
                     status="cancelled" if no else "queued", error=no, graph=graph_of(a), next_node=trigger["id"],
                     record_name=str((trigger.get("config") or {}).get("schedule")), slot=slot.isoformat(),
-                    data={"today": slot.astimezone(IST).date().isoformat()},
+                    data={"today": slot.astimezone(tz).date().isoformat()},
                 )
                 .on_conflict_do_nothing(constraint="uq_automation_runs_slot")
             )  # fmt: skip
@@ -317,15 +330,40 @@ async def _claim(db: AsyncSession, run_id: uuid.UUID | None = None) -> Automatio
         and_(AutomationRun.status == "waiting", AutomationRun.resume_at <= now),
         and_(AutomationRun.status == "running", AutomationRun.lease_until < now),
     )
-    q = select(AutomationRun).where(ready).order_by(AutomationRun.created_at).limit(1)
+    q = select(AutomationRun).where(ready).order_by(AutomationRun.created_at).limit(1 if run_id else 25)
     if run_id:
         q = q.where(AutomationRun.id == run_id)
-    run = (await db.execute(q.with_for_update(skip_locked=True))).scalar_one_or_none()
-    if run is None:
-        return None
-    run.status, run.lease_until = "running", now + LEASE
-    await db.commit()
-    return run
+    waiting = (await db.execute(q.with_for_update(skip_locked=True))).scalars().all()
+    busy: dict[str, int] = {}
+    for run in waiting:
+        # At most `concurrencyLimit` runs of one automation at a time: the rest keep their place in line.
+        if run_id is None and run.mode == "live" and not await _has_room(db, run, now, busy):
+            continue
+        run.status, run.lease_until = "running", now + LEASE
+        await db.commit()
+        return run
+    await db.rollback()
+    return None
+
+
+async def _has_room(db: AsyncSession, run: AutomationRun, now: datetime, busy: dict[str, int]) -> bool:
+    key = f"{run.workspace_id}:{run.automation_id}"
+    if key not in busy:
+        busy[key] = (
+            await db.execute(
+                select(func.count()).select_from(AutomationRun).where(
+                    AutomationRun.workspace_id == run.workspace_id, AutomationRun.automation_id == run.automation_id,
+                    AutomationRun.mode == "live", AutomationRun.status == "running",
+                    AutomationRun.lease_until >= now, AutomationRun.id != run.id,
+                )
+            )
+        ).scalar_one()  # fmt: skip
+    most = (run.graph.get("settings") or {}).get("concurrencyLimit")
+    try:
+        most = max(1, min(int(5 if most is None else most), 50))
+    except (TypeError, ValueError):
+        most = 5
+    return busy[key] < most
 
 
 def _finish(run: AutomationRun, status: str, error: str | None = None) -> None:
@@ -391,8 +429,8 @@ async def execute(db: AsyncSession, run: AutomationRun) -> None:
                 run = await db.get_one(AutomationRun, run_id, populate_existing=True)
                 _failed(run, node, began, StepError("Something went wrong in this step"))
                 await db.commit()
-        if run.status == "failed" and live:
-            await _stop_if_failing(db, run)
+        if live and run.status in ("failed", "success"):
+            await _afterwards(db, run)
         await db.commit()
     finally:
         db.info.pop("automation", None)
@@ -435,6 +473,8 @@ async def _step(db: AsyncSession, run: AutomationRun, node: dict[str, Any], bega
             run.status, run.resume_at, run.lease_until = "waiting", until, None
         else:
             _log(run, node, began, "Success", f"Would wait {length}")
+    elif kind == "Wait for Approval":
+        await _approval(db, run, node, began, live)
     elif kind == "Stop Workflow":
         _log(run, node, began, "Success", "Stopped here")
         run.next_node = None
@@ -456,11 +496,83 @@ async def _step(db: AsyncSession, run: AutomationRun, node: dict[str, Any], bega
             automation_id=run.automation_id, automation_name=str((run.graph or {}).get("name") or ""),
             run_as=run_as_of(run), run_id=run.id,
         )  # fmt: skip
-        done: Done = await action.run(ctx, cfg)
+        limit = _timeout(run, kind)
+        try:
+            done: Done = await asyncio.wait_for(action.run(ctx, cfg), limit)
+        except TimeoutError as exc:
+            raise StepError(f"This step took longer than {limit:.0f} seconds and was stopped", retry=True) from exc
         _log(run, node, began, "Success", done.said, href=done.href if live else None, output=done.output)
         if done.data:
             run.data = {**run.data, **done.data}
         run.next_node, run.attempts = _next(run, node["id"]), 0
+
+
+def approval_key(node_id: str) -> str:
+    return f"approval.{node_id}"
+
+
+async def _approval(db: AsyncSession, run: AutomationRun, node: dict[str, Any], began: datetime, live: bool) -> None:
+    """The run stops here until the person named says yes or no in ORION. With no
+    answer in time it is cancelled: nothing after this step happens unapproved."""
+    from apps.crm_api.services import notify as nt
+
+    cfg, key = node.get("config") or {}, approval_key(node["id"])
+    title = node.get("title") or "Approval"
+    who = await steps.person(db, run.workspace_id, str(cfg.get("assignee") or ""), run.data)
+    whom = (who.full_name or who.email) if who else "an Admin or Owner"
+    try:
+        hours = max(1, min(int(cfg.get("approvalHours") or 72), 720))
+    except (TypeError, ValueError):
+        hours = 72
+    if not live:
+        _log(run, node, began, "Success", f"Would wait for {whom} to approve")
+        run.next_node = _next(run, node["id"])
+        return
+    said = run.data.get(key)
+    by, note = str(run.data.get(f"{key}.by") or "someone"), str(run.data.get(f"{key}.note") or "")
+    if said == "approved":
+        _log(run, node, began, "Success", f"Approved by {by}" + (f": {note}" if note else ""))
+        run.next_node = _next(run, node["id"])
+    elif said == "rejected":
+        why = f"Rejected by {by}" + (f": {note}" if note else "")
+        _log(run, node, began, "Cancelled", why)
+        _finish(run, "cancelled", why)
+    elif said == "pending":
+        why = f"Nobody answered “{title}” within {hours} hours"
+        _log(run, node, began, "Cancelled", why)
+        _finish(run, "cancelled", why)
+    else:
+        if who is None:
+            asked = set((await db.execute(
+                select(User.id).where(User.workspace_id == run.workspace_id, User.is_active.is_(True), User.level >= levels.ADMIN)
+            )).scalars())  # fmt: skip
+        else:
+            asked = {who.id}
+        until = datetime.now(UTC) + timedelta(hours=hours)
+        facts = [("Automation", str(run.graph.get("name") or "Automation"))]
+        if run.record_name:
+            facts.append(("About", str(run.record_name)[:200]))
+        facts.append(("Answer by", f"{until.astimezone(IST):%d %b, %H:%M}"))
+        await nt.notify(
+            db, workspace_id=run.workspace_id, users=asked, category="automation", event="automation.approval",
+            title=f"Your approval is needed: {title}"[:200],
+            body=steps.render(str(cfg.get("message") or ""), run.data)[:600] or "A run is waiting for your yes or no before it goes on.",
+            facts=facts, link=f"/approvals/{run.automation_id}/{run.id}", entity_id=run.id,
+            dedupe_key=f"automation:{run.id}:approval:{node['id']}",
+        )  # fmt: skip
+        _log(run, node, began, "Waiting", f"Waiting for {whom} to approve", approval=True)
+        run.data = {**run.data, key: "pending", f"{key}.who": str(who.id) if who else ""}
+        run.status, run.resume_at, run.lease_until = "waiting", until, None
+
+
+def _timeout(run: AutomationRun, kind: str) -> float:
+    """How long one step may take, in seconds (the automation's own setting, within reason)."""
+    raw = (run.graph.get("settings") or {}).get("timeoutMs")
+    try:
+        secs = max(5.0, min(float(60_000 if raw is None else raw) / 1000, 300.0))
+    except (TypeError, ValueError):
+        secs = 60.0
+    return max(secs, 150.0) if kind in SLOW else secs
 
 
 def _failed(run: AutomationRun, node: dict[str, Any], began: datetime, exc: StepError) -> None:
@@ -472,12 +584,113 @@ def _failed(run: AutomationRun, node: dict[str, Any], began: datetime, exc: Step
         _log(run, node, began, "Waiting", f"{exc}. Trying again at {at.astimezone(IST):%H:%M} (attempt {run.attempts + 1})")
         run.status, run.resume_at, run.lease_until = "waiting", at, None
         return
+    if str((node.get("config") or {}).get("onFail") or "") == "continue" and node.get("category") != "trigger":
+        # This step is set not to hold the rest up: it is shown as failed, and the run goes on.
+        _log(run, node, began, "Failed", f"{exc}. The run carried on, as this step is set to")
+        run.next_node, run.attempts = _next(run, node["id"]), 0
+        return
     _log(run, node, began, "Failed", str(exc))
     _finish(run, "failed", str(exc))
 
 
-async def _stop_if_failing(db: AsyncSession, run: AutomationRun) -> None:
-    """Several failures in a row: pause it, so it stops failing on every record."""
+async def _tell(db: AsyncSession, run: AutomationRun, event: str, title: str, body: str) -> None:
+    """Whoever saved the automation, and every Admin and Owner: in ORION, and by
+    email unless they switched Automations emails off."""
+    from apps.crm_api.services import notify as nt  # it sends the emails; nothing here waits on it
+
+    admins = await db.execute(
+        select(User.id).where(
+            User.workspace_id == run.workspace_id, User.is_active.is_(True), User.level >= levels.ADMIN
+        )
+    )
+    last = next((x for x in reversed(run.steps or []) if x.get("status") in ("Failed", "Waiting")), None)
+    facts = [("Automation", str(run.graph.get("name") or "Automation"))]
+    if run.record_name:
+        facts.append(("Started by", str(run.record_name)[:200]))
+    if event in ("failed", "paused") and last:
+        facts.append(("Step", str(last.get("nodeTitle") or last.get("type"))[:200]))
+    if event in ("failed", "paused") and run.error:
+        facts.append(("Why", str(run.error)[:300]))
+    await nt.notify(
+        db,
+        workspace_id=run.workspace_id,
+        users={*admins.scalars(), run_as_of(run)},
+        category="automation",
+        event=f"automation.{event}",
+        title=title,
+        body=body,
+        facts=facts,
+        link=f"/automations/{run.automation_id}/runs",
+        entity_id=run.id,
+        dedupe_key=f"automation:{run.id}:{event}",
+    )
+
+
+async def _afterwards(db: AsyncSession, run: AutomationRun) -> None:
+    """A live run has ended. Switch the automation off if it keeps failing, and
+    tell people what its settings say they want to hear about."""
+    on = run.graph.get("settings") or {}
+    name = str(run.graph.get("name") or "Automation")
+    try:
+        if run.status == "failed":
+            paused = await _stop_if_failing(db, run)
+            if on.get("notifyOnFailure") is not False:
+                await _tell(db, run, "failed", f"Automation failed: {name}", "A run stopped at a step that couldn't be done.")
+            if paused and on.get("notifyOnPause") is not False:
+                await _tell(
+                    db, run, "paused", f"Automation switched off: {name}",
+                    "It failed several times in a row, so ORION switched it off. Fix it, then activate it again.",
+                )  # fmt: skip
+            return
+        if on.get("notifyOnSuccess"):
+            await _tell(db, run, "success", f"Automation ran: {name}", "It finished without a problem.")
+        if on.get("notifyOnRecovery") is not False:
+            before = (
+                await db.execute(
+                    select(AutomationRun.status).where(
+                        AutomationRun.workspace_id == run.workspace_id, AutomationRun.automation_id == run.automation_id,
+                        AutomationRun.mode == "live", AutomationRun.status.in_(("success", "failed")),
+                        AutomationRun.id != run.id,
+                    ).order_by(AutomationRun.finished_at.desc()).limit(1)
+                )
+            ).scalar_one_or_none()  # fmt: skip
+            if before == "failed":
+                await _tell(db, run, "recovered", f"Automation is working again: {name}", "Its last run failed; this one finished.")
+    except Exception:  # telling people must never undo or fail the run itself
+        log.exception("automations: couldn't send the notice for run %s", run.id)
+
+
+async def purge(db: AsyncSession, now: datetime | None = None) -> int:
+    """Delete finished runs older than each automation keeps them for (30 to 365
+    days, 90 unless it says otherwise). Runs still going are never touched."""
+    now, gone = now or datetime.now(UTC), 0
+    done = AutomationRun.finished_at.is_not(None)
+    stores = (await db.execute(select(AutomationStore))).scalars().all()
+    for store in stores:
+        own: dict[str, int] = {}
+        for a in store.document.get("automations") or []:
+            try:
+                own[str(a["id"])[:64]] = max(30, min(int((a.get("settings") or {}).get("auditRetentionDays") or KEEP_DAYS), 365))
+            except (KeyError, TypeError, ValueError):
+                continue
+        mine = AutomationRun.workspace_id == store.workspace_id
+        for days in sorted(set(own.values())):
+            ids = [k for k, v in own.items() if v == days]
+            r = await db.execute(
+                delete(AutomationRun).where(mine, done, AutomationRun.automation_id.in_(ids), AutomationRun.finished_at < now - timedelta(days=days))
+            )  # fmt: skip
+            gone += r.rowcount  # type: ignore[attr-defined]
+        r = await db.execute(
+            delete(AutomationRun).where(mine, done, AutomationRun.automation_id.not_in(list(own) or [""]), AutomationRun.finished_at < now - timedelta(days=KEEP_DAYS))
+        )  # fmt: skip
+        gone += r.rowcount  # type: ignore[attr-defined]
+    await db.commit()
+    return gone
+
+
+async def _stop_if_failing(db: AsyncSession, run: AutomationRun) -> bool:
+    """Several failures in a row: pause it, so it stops failing on every record.
+    Returns whether it was switched off just now."""
     most = int((run.graph.get("settings") or {}).get("failureThreshold") or 3)
     recent = (
         await db.execute(
@@ -488,21 +701,40 @@ async def _stop_if_failing(db: AsyncSession, run: AutomationRun) -> None:
         )
     ).scalars().all()  # fmt: skip
     if len(recent) < most or any(s != "failed" for s in recent):
-        return
+        return False
     store = await store_of(db, run.workspace_id, lock=True)
     if store is None:
-        return
+        return False
+    was_on = any(a.get("id") == run.automation_id and a.get("status") == "Active" for a in store.document.get("automations") or [])
     rows = [
         {**a, "status": "Error"} if a.get("id") == run.automation_id and a.get("status") == "Active" else a
         for a in store.document.get("automations") or []
     ]
     store.document = {**store.document, "automations": rows}
     store.listening, store.version = listening(store.document), store.version + 1
+    return was_on
+
+
+_purged_at = 0.0
+
+
+async def _purge_now_and_then() -> None:
+    """Old run history goes about once an hour, from whichever process gets there."""
+    global _purged_at
+    if time.monotonic() - _purged_at < 3600:
+        return
+    _purged_at = time.monotonic()
+    try:
+        async with db_session.get_sessionmaker()() as db:
+            await purge(db)
+    except Exception:
+        log.exception("automations: clearing old runs failed")
 
 
 async def work(limit: int = 200) -> int:
     """Everything that's due now. Safe to call from anywhere, any number of times."""
     done = 0
+    await _purge_now_and_then()
     async with db_session.get_sessionmaker()() as db:
         await start_scheduled(db)
     while done < limit:
@@ -580,7 +812,7 @@ async def try_out(db: AsyncSession, workspace_id: uuid.UUID, a: dict[str, Any]) 
 
 
 __all__ = [
-    "LEASE", "OPEN", "active", "automation_ticker", "execute", "find", "graph_of", "listening", "may_change", "new_run",
+    "LEASE", "OPEN", "active", "approval_key", "automation_ticker", "execute", "find", "graph_of", "listening", "may_change", "new_run",
     "note", "refusal",
     "run_as_of", "slot_of",
     "start_scheduled", "store_of", "trigger_of", "try_out", "work", "work_soon",

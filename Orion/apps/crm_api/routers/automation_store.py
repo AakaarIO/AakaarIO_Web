@@ -22,7 +22,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.automation import AutomationStore
-from apps.crm_api.services import automation, automation_steps
+from apps.crm_api.services import automation, automation_steps, mail
+from apps.crm_api.services import automation_secrets as secrets
 from shared.auth_rbac.api_key_service import authenticate
 from shared.auth_rbac.dependencies import get_current_principal
 from shared.auth_rbac.rate_limit import shared_limiter
@@ -121,9 +122,7 @@ async def read_store(
     from shared.db.models.workspace import Workspace
 
     workspace = await session.get(Workspace, principal.workspace_id)
-    document = row.document if row else {}
-    if principal.own_only:
-        document = mine(document, principal.user_id)
+    document = _shown(row.document if row else {}, principal)
     return StoreRead(document=document, version=row.version if row else 0,
                      can_run=allows(workspace, "automation"))
 
@@ -177,7 +176,8 @@ def _merge_mine(
 
 
 def _shown(document: dict[str, Any], caller: _Caller) -> dict[str, Any]:
-    return mine(document, caller.user_id) if caller.own_only else document
+    """What this caller is given back: their part of it, with stored secrets hidden."""
+    return secrets.masked(mine(document, caller.user_id) if caller.own_only else document)
 
 
 def _stamp_owner(document: dict[str, Any], before: dict[str, Any], user_id: uuid.UUID | None) -> None:
@@ -223,6 +223,44 @@ def _stamp_run_as(
             a.pop("runAs", None)
 
 
+async def _log_changes(
+    session: AsyncSession, caller: _Caller, before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    """The audit trail of who did what to which automation. It is kept on the
+    server, apart from the document, so nobody who can save the document can edit it."""
+    from shared.audit.service import AuditService
+
+    def rows(d: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {str(a.get("id")): a for a in d.get("automations") or [] if isinstance(a, dict) and a.get("id")}
+
+    def about(a: dict[str, Any]) -> dict[str, Any]:
+        return {"id": str(a.get("id"))[:64], "name": str(a.get("name") or "")[:200], "status": a.get("status"),
+                "steps": [str(n.get("type"))[:80] for n in a.get("nodes") or [] if isinstance(n, dict)][:60]}  # fmt: skip
+
+    old, new = rows(before), rows(after)
+    audit = AuditService(session, caller.workspace_id)
+    for ident in old.keys() | new.keys():
+        was, now = old.get(ident), new.get(ident)
+        if was is None and now is not None:
+            action = "automation.created"
+        elif now is None and was is not None:
+            action = "automation.deleted"
+        elif was is not None and now is not None and was.get("status") != now.get("status"):
+            action = {"Active": "automation.activated", "Paused": "automation.paused"}.get(
+                str(now.get("status")), "automation.status_changed"
+            )
+        elif was is not None and now is not None and (
+            automation.graph_of(was) != automation.graph_of(now) or was.get("name") != now.get("name")
+        ):
+            action = "automation.edited"
+        else:
+            continue
+        await audit.record(
+            action=action, entity_type="automation", actor_id=caller.user_id,
+            before=about(was) if was else None, after=about(now) if now else None,
+        )  # fmt: skip
+
+
 @router.put("", response_model=StoreRead)
 async def write_store(
     payload: StoreWrite,
@@ -245,6 +283,7 @@ async def write_store(
     earlier = before.document if before else {}
     if principal.own_only:
         payload.document = _merge_mine(payload.document, earlier, principal)
+    secrets.seal(payload.document, earlier)
     _stamp_owner(payload.document, earlier, principal.user_id)
     _stamp_run_as(payload.document, earlier, principal.user_id)
     active = [
@@ -260,10 +299,11 @@ async def write_store(
     # Only what can really run may be switched on. One that was already on and
     # hasn't changed is left alone.
     running = {a["id"]: automation.graph_of(a) for a in automation.active(before.document if before else {})}
+    has_mailbox = await mail.company_box(session, ws) is not None if active else False
     for a in active:
         if running.get(a.get("id")) == automation.graph_of(a):
             continue
-        found = automation_steps.problems(a.get("nodes") or [], a.get("edges") or [])
+        found = automation_steps.problems(a.get("nodes") or [], a.get("edges") or [], has_mailbox)
         if found:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -286,6 +326,7 @@ async def write_store(
             )
         ).scalar_one_or_none()
         if created is not None:
+            await _log_changes(session, principal, earlier, payload.document)
             return StoreRead(document=_shown(payload.document, principal), version=created)
     updated = (
         await session.execute(
@@ -303,6 +344,7 @@ async def write_store(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="stale version; reload and retry"
         )
+    await _log_changes(session, principal, earlier, payload.document)
     return StoreRead(document=_shown(payload.document, principal), version=updated)
 
 

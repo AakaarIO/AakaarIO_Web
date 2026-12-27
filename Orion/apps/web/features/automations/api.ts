@@ -41,6 +41,10 @@ export async function removeAutomation(id: string) {
 export const testAutomation = (id: string) => crmApi<AutomationRun>(`/api/v1/automations/${id}/test`, { method: "POST", body: {} });
 /** Scheduled automations only: the others run by themselves. */
 export const runNow = (id: string) => crmApi<AutomationRun>(`/api/v1/automations/${id}/run`, { method: "POST", body: {} });
+export const runAgain = (id: string, runId: string) => crmApi<AutomationRun>(`/api/v1/automations/${id}/runs/${runId}/retry`, { method: "POST", body: {} });
+export const decideRun = (id: string, runId: string, approve: boolean, note = "") => crmApi<AutomationRun>(`/api/v1/automations/${id}/runs/${runId}/decision`, { method: "POST", body: { approve, note } });
+export type Approval = { automation: string; title: string; question: string; about: string; state: "pending" | "approved" | "rejected" | "expired"; by: string; note: string; answerBy: string | null };
+export const fetchApproval = (id: string, runId: string) => crmApi<Approval>(`/api/v1/automations/${id}/runs/${runId}/approval`);
 export const fetchRuns = (id: string) => crmApi<AutomationRun[]>(`/api/v1/automations/${id}/runs`);
 
 export interface Catalog {

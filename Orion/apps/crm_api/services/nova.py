@@ -431,8 +431,10 @@ async def build(
     month: date | None,
     current: dict[str, Any] | None = None,
     earlier: list[str] | None = None,
+    ask: bool = False,
 ) -> AsyncIterator[dict[str, Any]]:
-    """Build an automation, or improve the `current` one.
+    """Build an automation, or improve the `current` one. With `ask`, Nova may put
+    questions to the person first, and build once they have answered.
 
     `month` is the one the question was counted in.
     """
@@ -442,7 +444,7 @@ async def build(
         work = (
             nova_edit.improve(p, asked, current, earlier or [], used)
             if current
-            else nova_build.build(p, asked, used)
+            else nova_build.build(p, asked, used, ask)
         )
         async for event in work:
             made = made or "error" not in event

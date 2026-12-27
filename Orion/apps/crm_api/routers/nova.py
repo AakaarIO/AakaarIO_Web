@@ -77,12 +77,14 @@ class FlowIn(BaseModel):
 
 
 class BuildIn(BaseModel):
-    text: str = Field(min_length=5, max_length=2000)
+    text: str = Field(min_length=5, max_length=3000)
     # What's on the canvas, to improve. Left out: build a new one.
     current: FlowIn | None = None
     earlier: list[Annotated[str, Field(max_length=2000)]] = Field(
         default_factory=list, max_length=5
     )
+    # May Nova ask before building? The builder allows it twice, then not again.
+    ask: bool = False
 
 
 async def _builder(p: Me) -> Principal:
@@ -270,7 +272,7 @@ async def build(payload: BuildIn, db: Db, p: Builder) -> StreamingResponse:
     current = payload.current.model_dump() if payload.current else None
 
     async def events() -> AsyncIterator[str]:
-        async for event in nova.build(p, payload.text.strip(), month, current, payload.earlier):
+        async for event in nova.build(p, payload.text.strip(), month, current, payload.earlier, payload.ask):
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
     return _stream(events())

@@ -216,7 +216,7 @@ def _tools(stages: list[str]) -> list[dict[str, Any]]:
     return [start, add, change, remove]
 
 
-def _system(people: list[str], stages: list[str]) -> str:
+def _system(people: list[str], stages: list[str], email: str = "") -> str:
     return f"""You improve an automation that already exists in ORION, a CRM, by calling tools. First work out how it flows now, from the trigger to each end, and where the request fits. Then make the changes. You may make all the calls at once.
 
 Rules:
@@ -229,7 +229,7 @@ Rules:
 - If the changes make the description wrong, correct it with set_details. Change the name only if asked, or if it no longer fits.
 - {HIDDEN} means a setting has a value you can't see. Leave it out of your calls.
 {nb.RULES}
-{nb.facts(people, stages)}
+{nb.facts(people, stages, email)}
 
 When the tools answer that it's done, reply with one or two plain sentences: what you changed, and anything the person still has to fill in or that you couldn't do. Call steps by their titles, never by ids. Never say it is active."""
 
@@ -425,6 +425,7 @@ async def improve(
         }
         return
     people, stages = await nb.around(p)
+    email = await nb.email_fact(p)
     f = Flow(current)
     known = set(nb.left(f))  # wrong before we began: not Nova's to put right
     told = f"The automation now, {f.name!r} ({f.description or 'no description'}):\n{describe(f)}\n"
@@ -443,7 +444,7 @@ async def improve(
     async for event in nb.converse(
         used,
         [{"role": "user", "parts": [{"text": told}]}],
-        system=_system(people, stages),
+        system=_system(people, stages, email),
         tools=_tools(stages),
         apply=lambda c: apply(f, c),
         wrong=lambda: [m for m in nb.left(f) if m not in known],

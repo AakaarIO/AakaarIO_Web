@@ -6,7 +6,7 @@ import type { AutomationEdge, AutomationNode, AutomationNodeConfig } from "./typ
  */
 export const library = {
   "Starts when": ["Lead Created", "Lead Updated", "Lead Status Changed", "Deal Created", "Deal Stage Changed", "Deal Won", "Deal Lost", "Contact Created", "Contact Updated", "Task Created", "Task Completed", "Pull Request Opened", "Pull Request Merged", "GitHub Issue Opened", "Commits Pushed", "Email Received", "Scheduled Trigger", "MCP Server Trigger"],
-  Decide: ["Condition", "Filter", "Wait / Delay", "Stop Workflow"],
+  Decide: ["Condition", "Filter", "Wait / Delay", "Wait for Approval", "Stop Workflow"],
   Do: ["Ask Your Data", "Post to Dashboard", "Create Task", "Create GitHub Issue", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event", "Send Email", "Mark Email", "Draft Email Reply", "Send Slack Notification", "AI / Nova Action", "HTTP Request"],
 } as const;
 
@@ -16,6 +16,7 @@ export const stepHint: Record<string, string> = {
   Condition: "Split into Yes and No",
   Filter: "Continue only if it’s true",
   "Wait / Delay": "Minutes, hours or days",
+  "Wait for Approval": "Goes on only when a person says yes",
   "Stop Workflow": "End here",
   "Send Slack Notification": "Post to a channel",
   "AI / Nova Action": "Nova writes text for later steps",
@@ -76,6 +77,7 @@ export function starting(type: string): AutomationNodeConfig {
   if (type === "HTTP Request") return { method: "POST" };
   if (type === "Create GitHub Issue") return { issueType: "Task", priority: "Medium" };
   if (type === "Wait / Delay") return { delayValue: 1, delayUnit: "days" };
+  if (type === "Wait for Approval") return { approvalHours: 72 };
   if (type === "Send Email") return { to: "{{lead.email}}" };
   if (type === "Create Calendar Event") return { dueInDays: 1, hour: 10 };
   if (type === "Mark Email") return { tag: "spam" };
@@ -91,6 +93,7 @@ export function summary(node: AutomationNode) {
   switch (node.type) {
     case "Scheduled Trigger": return c.schedule ?? "Choose when it runs";
     case "Condition": case "Filter": return rule ? `${rule.field} ${words[rule.operator]} ${rule.value || "empty"}${c.conditions!.length > 1 ? ` +${c.conditions!.length - 1}` : ""}` : "Add a condition";
+    case "Wait for Approval": return `${c.assignee || "An Admin or Owner"} decides`;
     case "Wait / Delay": return c.delayValue ? `${c.delayValue} ${c.delayUnit}` : "Choose how long";
     case "Create Task": return c.taskTitle || "Add a title";
     case "Create GitHub Issue": return c.issueTitle ? `${c.issueTitle}${c.repo ? ` · ${c.repo}` : ""}` : "Add a title";

@@ -361,22 +361,50 @@ async def test_an_automation_can_send_from_the_company_s_own_address(
         node("e", "Send Email", to="{{lead.email}}", subject="Welcome, {{lead.first_name}}", message="Thanks for getting in touch.", sendFrom="mailbox"),
         name="Welcome from our own address",
     )  # fmt: skip
-    await save(c, co_, daily)
     cat = (await c.get("/api/v1/automations/catalog", headers=co_.h("admin"))).json()
     assert cat["mailbox"] is None
+    # It can't be switched on while there is no mailbox to send from.
+    r = await save(c, co_, daily, ok=422)
+    assert "No company mailbox is connected" in r["detail"]
 
     from tests.integration.test_automations import lead
 
-    await lead(c, co_)
-    await work(session)
-    (run,) = await runs(c, co_, daily)
-    assert run["status"] != "Success" and "No company mailbox is connected" in str(run)
-    assert server.sent == []
-
     assert (await c.put(f"{M}/mailbox", headers=co_.h("admin"), json=BOX)).status_code == 200
+    await save(c, co_, daily)
     assert (await c.get("/api/v1/automations/catalog", headers=co_.h("admin"))).json()["mailbox"] == "hello@acme.example.org"
     await lead(c, co_, email="asha@customer.example.net", first_name="Asha")
     await work(session)
     sent = [s for s in server.sent if s["to"] == "asha@customer.example.net"]
     assert len(sent) == 1 and sent[0]["from_address"] == "hello@acme.example.org"
     assert sent[0]["from_name"] == "Acme Support" and sent[0]["subject"] == "Welcome, Asha"
+
+
+async def test_with_no_mail_service_of_its_own_the_company_mailbox_sends(
+    crm_client: AsyncClient, session: AsyncSession, ready: Company, server: FakeServer
+) -> None:
+    """This server has no email of its own (as on a laptop). A Send Email step
+    that names no sender can't be activated until a mailbox is connected; once
+    one is, it activates and sends from it."""
+    from apps.crm_api.services import automation_steps as steps
+    from tests.integration.test_automations import lead
+
+    assert not steps.email_ready()
+    c, co_ = crm_client, ready
+    plain = flow(
+        node("t", "Lead Created", "trigger"),
+        node("e", "Send Email", to="{{lead.email}}", subject="Hello {{lead.first_name}}", message="Happy New Year!"),
+        name="Happy New Year",
+    )
+    r = await save(c, co_, plain, ok=422)
+    assert "Happy New Year can't be activated yet" in r["detail"] and "Connect the company mailbox on the Inbox page" in r["detail"]
+
+    assert (await c.put(f"{M}/mailbox", headers=co_.h("admin"), json=BOX)).status_code == 200
+    await save(c, co_, plain)  # now it can be switched on
+    check = (await c.get(f"/api/v1/automations/{plain['id']}/check", headers=co_.h("admin"))).json()
+    assert check["problems"] == []
+    await lead(c, co_, email="ravi@customer.example.net", first_name="Ravi")
+    await work(session)
+    (run,) = await runs(c, co_, plain)
+    assert run["status"] == "Success", run
+    sent = [s for s in server.sent if s["to"] == "ravi@customer.example.net"]
+    assert len(sent) == 1 and sent[0]["from_address"] == "hello@acme.example.org" and sent[0]["body"] == "Happy New Year!"

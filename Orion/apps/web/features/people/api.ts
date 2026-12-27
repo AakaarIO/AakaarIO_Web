@@ -12,7 +12,7 @@ function useSignedIn() {
 }
 
 // ── notifications ─────────────────────────────────────────────────────────
-export type Category = "task" | "leave" | "meeting" | "attendance" | "team";
+export type Category = "task" | "leave" | "meeting" | "attendance" | "team" | "automation";
 
 export interface Note {
   id: string;

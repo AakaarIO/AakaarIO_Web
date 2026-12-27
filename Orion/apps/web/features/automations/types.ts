@@ -32,6 +32,10 @@ export type AutomationNodeConfig = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url?: string;
   headers?: string;
+  /** Wait for Approval: how long the run waits for an answer before it is cancelled. */
+  approvalHours?: number;
+  /** What the run does when this step fails for good: stop (the default), or carry on. */
+  onFail?: "stop" | "continue";
   body?: string;
   schedule?: string;
   /** Create GitHub Issue: its title; its text is `message`. */
@@ -113,6 +117,8 @@ export type AutomationStepRun = {
   /** Text it wrote or sent. */
   output?: string;
   branch?: "TRUE" | "FALSE";
+  /** A Wait for Approval step that is waiting for its yes or no. */
+  approval?: boolean;
   error?: string;
 };
 
@@ -142,7 +148,6 @@ export type AutomationSettings = {
   auditRetentionDays: number;
   notifyOnSuccess: boolean;
   notifyOnRecovery: boolean;
-  manualApproval: boolean;
 };
 
 export type Automation = {

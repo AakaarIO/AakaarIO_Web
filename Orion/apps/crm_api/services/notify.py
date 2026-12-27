@@ -51,6 +51,7 @@ LABEL = {
     "meeting": "Meetings",
     "attendance": "Attendance",
     "team": "Your team",
+    "automation": "Automations",
 }
 
 
