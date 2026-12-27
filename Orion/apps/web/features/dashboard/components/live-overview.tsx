@@ -7,6 +7,7 @@ import { AlertTriangle, BriefcaseBusiness, CircleDollarSign, ListChecks, Users }
 import { fullName, leadStatusToUi, useDealStages, useDeals, useLeads, useTasks } from "@/features/crm/api";
 import { type BarPoint, Gauge, InsightCard, monthOverMonth, PillBars, StatCard, TargetBar, TrendCard } from "@/shared/components/insights";
 import { cn, formatDate } from "@/shared/lib/utils";
+import { OnLeaveCard } from "@/features/people/components/on-leave-card";
 import { formatMoney } from "@/shared/lib/money";
 
 const MAINTENANCE = /app down|escalat|deploy failed|credits running low/i;
@@ -82,6 +83,8 @@ export function LiveOverview() {
           <TargetBar label="Revenue won" value={formatMoney(wonValue, true)} targetLabel="Won + open pipeline" target={formatMoney(wonValue + pipelineValue, true)} share={wonValue + pipelineValue ? wonValue / (wonValue + pipelineValue) : null} />
         </InsightCard>
       </section>
+
+      <OnLeaveCard />
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <InsightCard title="Pipeline by stage" action={<Link href="/deals" className={link}>Open deals →</Link>}>

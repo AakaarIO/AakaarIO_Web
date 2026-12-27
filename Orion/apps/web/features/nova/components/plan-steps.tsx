@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarPlus, Check, Circle, ListTodo, Loader2, Minus, PencilLine, Target, UserPlus, Users, X } from "lucide-react";
+import { CalendarClock, CalendarPlus, Check, Circle, ContactRound, ListTodo, Loader2, Minus, PencilLine, Repeat, Target, UserPlus, Users, Video, X } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { PlanStep } from "../api";
@@ -13,6 +13,10 @@ const ICON: Record<PlanStep["action"], typeof Users> = {
   update_task: PencilLine,
   create_session: Target,
   schedule_meeting: CalendarPlus,
+  create_capsule: Video,
+  schedule_capsule_meeting: Repeat,
+  update_meeting: CalendarClock,
+  create_lead: ContactRound,
 };
 
 /** "Create the team **SDE team**" with the names in bold. */

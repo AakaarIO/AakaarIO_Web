@@ -167,6 +167,13 @@ function toGridEvents(e: ApiCalendarEvent, weekStart: Date, tz: string): OrionCa
 }
 
 /** One entry per event (its first visible piece), for lists. */
+/** The whole event has ended. False until the clock is known, and for unsaved drafts. */
+function isOver(event: OrionCalendarEvent, now: number | null) {
+  return now !== null && Boolean(event.endAt) && new Date(event.endAt!).getTime() <= now;
+}
+/** A finished event steps back: paler and greyer, back to full on hover or focus. */
+const OVER = "opacity-45 saturate-50 hover:opacity-100 hover:saturate-100 focus-visible:opacity-100 focus-visible:saturate-100";
+
 function firstPieces(events: OrionCalendarEvent[]) {
   const seen = new Set<string>();
   return events.filter((event) => !seen.has(event.id) && Boolean(seen.add(event.id)));
@@ -1021,7 +1028,7 @@ function TimeGrid({
                           type="button"
                           onClick={(e) => onEvent(event, anchorOf(e.currentTarget))}
                           title={`${event.title}\nAll day`}
-                          className="flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs font-semibold text-[#101828] transition hover:brightness-95"
+                          className={cn("flex min-w-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs font-semibold text-[#101828] transition hover:brightness-95", isOver(event, now ? now.getTime() : null) && OVER)}
                           style={{ backgroundColor: meta.card.band, borderColor: meta.card.border }}
                         >
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: meta.card.ink }} />
@@ -1125,6 +1132,7 @@ function TimeGrid({
                   const about = event.notes || event.location;
                   const showDetails = !compact && height >= 112;
                   const aboutLines = height >= 230 ? "line-clamp-3" : height >= 180 ? "line-clamp-2" : "line-clamp-1";
+                  const over = isOver(event, now ? now.getTime() : null);
                   const team =
                     event.account && event.account !== "Internal"
                       ? event.account
@@ -1145,8 +1153,9 @@ function TimeGrid({
                           onEvent(event, anchorOf(e.currentTarget));
                         }
                       }}
-                      title={`${event.title}\n${timeRange(event.startHour, event.duration)}`}
-                      className="@container group absolute left-1.5 right-1.5 z-10 flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left text-[#101828] transition-[transform,box-shadow] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-[0_16px_32px_-16px_rgba(0,0,0,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--card-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
+                      title={`${event.title}\n${timeRange(event.startHour, event.duration)}${over ? "\nFinished" : ""}`}
+                      data-over={over || undefined}
+                      className="data-[over]:opacity-45 data-[over]:saturate-50 data-[over]:hover:opacity-100 data-[over]:hover:saturate-100 data-[over]:focus-visible:opacity-100 @container group absolute left-1.5 right-1.5 z-10 flex cursor-pointer flex-col overflow-hidden rounded-2xl border text-left text-[#101828] transition-[transform,box-shadow,opacity,filter] duration-200 hover:z-20 hover:-translate-y-px hover:shadow-[0_16px_32px_-16px_rgba(0,0,0,0.75)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--card-ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-popover"
                       style={{
                         top,
                         height,
@@ -2051,7 +2060,7 @@ export function CalendarWorkspace() {
                           data-nova-id={event.id}
                           type="button"
                           onClick={openDay}
-                          className="flex w-full items-center gap-1.5 rounded-md border px-1.5 py-[3px] text-left transition hover:brightness-95"
+                          className={cn("flex w-full items-center gap-1.5 rounded-md border px-1.5 py-[3px] text-left transition hover:brightness-95", isOver(event, now) && OVER)}
                           style={{ backgroundColor: eventKindMeta[event.kind].card.body, borderColor: eventKindMeta[event.kind].card.border }}
                         >
                           <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: eventKindMeta[event.kind].card.ink }} />

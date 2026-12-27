@@ -84,7 +84,7 @@ def configured() -> bool:
 
 
 def _usable(model: str) -> bool:
-    return oai.configured() if oai.is_openai(model) else google_configured()
+    return oai.configured(model) if oai.handles(model) else google_configured()
 
 
 def client() -> httpx.AsyncClient:  # replaced in tests
@@ -134,7 +134,7 @@ async def stream(
             # The small models think too little for the setting to matter.
             lite = "lite" in model
             turn, shown, began = Turn(model=model), False, time.monotonic()
-            if oai.is_openai(model):
+            if oai.handles(model):
                 patience = PATIENCE_REASONING
                 pieces = _openai(model, oai.request(
                     model=model, system=system, contents=contents, tools=tools, may_call=may_call,
@@ -186,8 +186,9 @@ async def _openai(model: str, body: dict[str, Any], turn: Turn) -> AsyncGenerato
             async for piece in oai.once(http, model, body, turn):
                 yield piece
         except oai.BadKeyError as exc:
+            whose = "Sarvam" if oai.is_sarvam(model) else "OpenAI"
             raise ModelError(
-                "Nova's OpenAI key on this server isn't valid or is out of credit. Ask whoever runs it", [model]
+                f"Nova's {whose} key on this server isn't valid or is out of credit. Ask whoever runs it", [model]
             ) from exc
         except oai.RequestError as exc:
             raise ModelError("Nova couldn't answer just now. Please try again", [model]) from exc

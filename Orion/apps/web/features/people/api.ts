@@ -150,6 +150,9 @@ export interface Leave {
   reason: string | null;
   status: LeaveState;
   decided_by: string;
+  /** Who the person sent it to, when they chose someone. */
+  approver_id: string | null;
+  approver: string;
   decided_at: string | null;
   decision_note: string | null;
   created_at: string | null;
@@ -182,6 +185,26 @@ export interface LeaveInput {
   ends_on: string;
   half_day: boolean;
   reason?: string;
+  /** Who to send it to. Left out: everyone who can decide it. */
+  approver_id?: string;
+}
+
+export interface LeaveApprover {
+  id: string;
+  name: string;
+  level_name: string;
+  manages_you: boolean;
+}
+
+/** Who you can send a leave request to: whoever manages you, and every Admin and Owner. */
+export function useLeaveApprovers() {
+  const enabled = useSignedIn();
+  return useQuery({
+    queryKey: [...key, "leave", "approvers"],
+    queryFn: () => crmApi<{ approvers: LeaveApprover[] }>("/api/v1/leave/approvers"),
+    enabled,
+    staleTime: 60_000,
+  });
 }
 
 export function useLeaveActions() {
@@ -230,11 +253,44 @@ export interface TeamDay {
   }[];
 }
 
+/** Your leave as it bears on punching in today. */
+export interface LeaveToday {
+  /** on_leave: approved leave covers today. returning: it has ended and this is your first day back. */
+  state: "on_leave" | "returning";
+  id: string;
+  kind_label: string;
+  starts_on: string;
+  ends_on: string;
+  when: string;
+}
+
+export interface LeaveNowRow {
+  id: string;
+  user_id: string;
+  person: string;
+  kind_label: string;
+  starts_on: string;
+  ends_on: string;
+  half_day: boolean;
+  days: number;
+}
+
+/** Who is away today and next, for the people you look after (Admins and Owners: everyone). */
+export function useLeaveNow() {
+  const enabled = useSignedIn();
+  return useQuery({
+    queryKey: [...key, "leave", "now"],
+    queryFn: () => crmApi<{ manages: boolean; today: LeaveNowRow[]; upcoming: LeaveNowRow[]; pending: number }>("/api/v1/leave/now"),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
 export function useToday() {
   const enabled = useSignedIn();
   return useQuery({
     queryKey: [...key, "attendance", "today"],
-    queryFn: () => crmApi<{ day: string; record: Attendance | null }>("/api/v1/attendance/today"),
+    queryFn: () => crmApi<{ day: string; record: Attendance | null; leave: LeaveToday | null }>("/api/v1/attendance/today"),
     enabled,
   });
 }
@@ -268,9 +324,10 @@ export interface Spot {
 export function usePunch() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ which, spot }: { which: "in" | "out"; spot: Spot }) =>
-      crmApi<Attendance>(`/api/v1/attendance/punch-${which}`, { method: "POST", body: spot }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [...key, "attendance"] }),
+    mutationFn: ({ which, spot, fromLeave }: { which: "in" | "out"; spot: Spot; fromLeave?: boolean }) =>
+      crmApi<Attendance>(`/api/v1/attendance/punch-${which}`, { method: "POST", body: { ...spot, ...(fromLeave ? { from_leave: true } : {}) } }),
+    // Coming back from leave changes the leave too.
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 

@@ -15,6 +15,7 @@ import { LEVELS, LevelBadge } from "./level-badge";
 import { PeopleSection } from "./people-section";
 import { PerformanceProfile, PerformanceSection } from "@/features/sessions/components/performance-section";
 import { useSessions } from "@/features/sessions/api";
+import { OnLeaveCard } from "@/features/people/components/on-leave-card";
 import { todayIn } from "@/shared/lib/timezone";
 
 /**
@@ -113,6 +114,8 @@ function OverviewSection({ data, open }: { data: Overview; open: (section: Secti
         {data.teams ? <StatCard icon={UsersRound} label="Teams" value={data.teams.length.toLocaleString()} caption="In this workspace" info="Teams in your company." /> : null}
         {data.pending_invites !== undefined ? <StatCard icon={MailPlus} label="Waiting to join" value={data.pending_invites.toLocaleString()} caption={level >= ADMIN ? "Open invitations" : "Invited by you"} info="Invitations sent that haven't been accepted yet." onClick={() => open("people")} /> : null}
       </div>
+
+      <OnLeaveCard />
 
       <div className={cn("grid gap-4", teams.length ? "xl:grid-cols-[minmax(0,2.2fr)_minmax(300px,1fr)]" : "")}>
         {teams.length ? (

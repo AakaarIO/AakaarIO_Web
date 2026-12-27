@@ -74,6 +74,9 @@ async def test_leave_is_asked_decided_and_everyone_is_told(
     told = await _notes(session, co, "lead")  # emp reports to lead
     assert _titles(told) == ["Emp asked for casual leave"]
     assert ["Reason", "Family function"] in told[0].facts
+    # every Admin and Owner sees it too, whoever the person reports to: any of them may approve
+    for who in ("owner", "admin", "admin2"):
+        assert _titles(await _notes(session, co, who)) == ["Emp asked for casual leave"], who
 
     # the same days twice, a half day over two days, too far back
     assert (await crm_client.post(f"{V}/leave", headers=co.h("emp"), json=body)).status_code == 409
@@ -100,8 +103,10 @@ async def test_leave_is_asked_decided_and_everyone_is_told(
     approved = (await _notes(session, co, "emp"))[-1]
     assert approved.title == "Your leave was approved"
     assert ["Note", "Enjoy"] in approved.facts
-    # only the people who manage Emp directly are told; Manager is two steps up
+    # Emp's own line and the Admins and Owners are told; Manager, two steps up, is not
     assert not await _notes(session, co, "manager")
+    assert "Emp's leave was approved" in _titles(await _notes(session, co, "owner"))
+    assert "Emp's leave was approved" not in _titles(await _notes(session, co, "lead"))  # Lead did it
 
     mine = (await crm_client.get(f"{V}/leave", headers=co.h("emp"))).json()
     assert mine["taken_this_year"].get("casual", 2) == 2 or start.year != today().year
@@ -434,3 +439,124 @@ async def test_meeting_reminder_goes_out_once(
     assert len(reminders) == 1 and reminders[0].title.endswith(": Stand-up")
     organiser = [n for n in await _notes(session, co, "lead") if n.event == "meeting.reminder"]
     assert len(organiser) == 1
+
+
+async def test_owners_see_who_is_away_and_coming_back_ends_the_leave(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """Leave shows on every Admin's and Owner's pages; any of them can approve it;
+    and punching in from leave ends it the day before."""
+    from apps.crm_api.models.people_ops import LeaveRequest
+
+    d = today()
+    body = {"kind": "sick", "starts_on": d.isoformat(), "ends_on": (d + timedelta(days=2)).isoformat()}
+    leave = (await crm_client.post(f"{V}/leave", headers=co.h("emp"), json=body)).json()
+    soon = {"kind": "casual", "starts_on": (d + timedelta(days=5)).isoformat(), "ends_on": (d + timedelta(days=5)).isoformat()}
+    later = (await crm_client.post(f"{V}/leave", headers=co.h("emp2"), json=soon)).json()
+
+    # Two wait. An Admin who manages neither person approves one, an Owner the other.
+    now = (await crm_client.get(f"{V}/leave/now", headers=co.h("owner"))).json()
+    assert now["manages"] and now["pending"] == 2 and now["today"] == []
+    r = await crm_client.post(f"{V}/leave/{leave['id']}/approve", headers=co.h("admin2"))
+    assert r.status_code == 200 and r.json()["decided_by"] == "Admin2"
+    r = await crm_client.post(f"{V}/leave/{later['id']}/approve", headers=co.h("owner"))
+    assert r.status_code == 200, r.text
+
+    for who in ("owner", "admin"):
+        now = (await crm_client.get(f"{V}/leave/now", headers=co.h(who))).json()
+        assert [(x["person"], x["kind_label"]) for x in now["today"]] == [("Emp", "Sick leave")], who
+        assert [x["person"] for x in now["upcoming"]] == ["Emp2"] and now["pending"] == 0
+    # Lead looks after Emp only; an Employee looks after nobody.
+    assert [x["person"] for x in (await crm_client.get(f"{V}/leave/now", headers=co.h("lead"))).json()["today"]] == ["Emp"]
+    assert (await crm_client.get(f"{V}/leave/now", headers=co.h("emp"))).json()["manages"] is False
+
+    # On leave: the plain punch-in is refused, and the page is told why.
+    mine = (await crm_client.get(f"{V}/attendance/today", headers=co.h("emp"))).json()
+    assert mine["leave"]["state"] == "on_leave" and mine["leave"]["kind_label"] == "Sick leave"
+    r = await crm_client.post(f"{V}/attendance/punch-in", headers=co.h("emp"), json={})
+    assert r.status_code == 409 and "Punch in from leave" in r.json()["detail"]
+
+    # Back early, on its first day: the leave is called off, and everyone is told.
+    r = await crm_client.post(f"{V}/attendance/punch-in", headers=co.h("emp"), json={"from_leave": True})
+    assert r.status_code == 201, r.text
+    session.expire_all()
+    assert (await session.get(LeaveRequest, uuid.UUID(leave["id"]))).status == "cancelled"
+    assert "Emp is back from leave early" in _titles(await _notes(session, co, "owner"))
+    assert "Emp is back from leave early" in _titles(await _notes(session, co, "lead"))
+    after = (await crm_client.get(f"{V}/attendance/today", headers=co.h("emp"))).json()
+    assert after["leave"] is None and after["record"]["out_at"] is None
+    assert (await crm_client.get(f"{V}/leave/now", headers=co.h("owner"))).json()["today"] == []
+
+    # Leave that ran its course: the first day back says so, punch-in is the normal
+    # one, and the leave keeps its dates.
+    ended = LeaveRequest(
+        workspace_id=co.workspace_id, user_id=uuid.UUID(co.ids["lead"]), kind="casual", status="approved",
+        starts_on=d - timedelta(days=4), ends_on=d - timedelta(days=1),
+    )  # fmt: skip
+    mid = LeaveRequest(
+        workspace_id=co.workspace_id, user_id=uuid.UUID(co.ids["manager2"]), kind="earned", status="approved",
+        starts_on=d - timedelta(days=2), ends_on=d + timedelta(days=2),
+    )  # fmt: skip
+    session.add_all([ended, mid])
+    await session.flush()
+    ended_id, mid_id = ended.id, mid.id
+    back = (await crm_client.get(f"{V}/attendance/today", headers=co.h("lead"))).json()["leave"]
+    assert back["state"] == "returning" and back["ends_on"] == (d - timedelta(days=1)).isoformat()
+    assert (await crm_client.post(f"{V}/attendance/punch-in", headers=co.h("lead"), json={})).status_code == 201
+    assert "Lead is back from leave" in _titles(await _notes(session, co, "owner"))
+    assert (await crm_client.get(f"{V}/attendance/today", headers=co.h("lead"))).json()["leave"] is None
+
+    # Back in the middle of it: the leave stops yesterday, so today is a working day.
+    r = await crm_client.post(f"{V}/attendance/punch-in", headers=co.h("manager2"), json={"from_leave": True})
+    assert r.status_code == 201, r.text
+    session.expire_all()
+    cut = await session.get(LeaveRequest, mid_id)
+    assert cut.status == "approved" and cut.ends_on == d - timedelta(days=1)
+    assert "Came back early" in (cut.decision_note or "")
+    assert (await session.get(LeaveRequest, ended_id)).ends_on == d - timedelta(days=1)
+
+
+async def test_leave_goes_to_the_approver_the_person_picks(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    """They choose which Owner, Admin or manager to send it to. The request goes
+    to that one inbox; the answer comes back to theirs."""
+    got = (await crm_client.get(f"{V}/leave/approvers", headers=co.h("emp"))).json()["approvers"]
+    by_name = {a["name"]: a for a in got}
+    # Their own lead, and every Admin and Owner; not a Manager two steps up, not themselves.
+    assert set(by_name) == {"Owner", "Admin", "Admin2", "Lead"}
+    assert by_name["Lead"]["manages_you"] and not by_name["Owner"]["manages_you"]
+    assert by_name["Owner"]["level_name"] == "Owner" and got[0]["name"] == "Owner"  # most senior first
+
+    start = today() + timedelta(days=6)
+    body = {"kind": "earned", "starts_on": start.isoformat(), "ends_on": start.isoformat()}
+    # Not someone who can decide it: refused.
+    r = await crm_client.post(f"{V}/leave", headers=co.h("emp"), json={**body, "approver_id": co.ids["manager2"]})
+    assert r.status_code == 422 and "Admin or Owner" in r.json()["detail"]
+
+    r = await crm_client.post(f"{V}/leave", headers=co.h("emp"), json={**body, "approver_id": co.ids["owner"]})
+    assert r.status_code == 201, r.text
+    leave = r.json()
+    assert leave["approver"] == "Owner" and leave["approver_id"] == co.ids["owner"]
+
+    # Only the Owner they picked is written to; the Lead and the Admins are not.
+    asked = await _notes(session, co, "owner")
+    assert _titles(asked) == ["Emp asked you to approve earned leave"]
+    assert ["Sent to", "Owner"] in asked[0].facts and asked[0].email_status in ("pending", "sent", "skipped")
+    for who in ("lead", "admin", "admin2"):
+        assert not await _notes(session, co, who), who
+    assert _titles(await _notes(session, co, "emp")) == ["Your leave request was sent to Owner"]
+    # The others still find it waiting, and may decide it.
+    waiting = (await crm_client.get(f"{V}/leave/team", headers=co.h("admin"))).json()["requests"]
+    assert [(x["person"], x["approver"], x["can_decide"]) for x in waiting] == [("Emp", "Owner", True)]
+
+    # The Owner approves: the answer goes to the employee.
+    r = await crm_client.post(f"{V}/leave/{leave['id']}/approve", headers=co.h("owner"), json={"note": "Approved"})
+    assert r.status_code == 200 and r.json()["decided_by"] == "Owner"
+    answer = (await _notes(session, co, "emp"))[-1]
+    assert answer.title == "Your leave was approved" and ["Decided by", "Owner"] in answer.facts
+    assert answer.email_status in ("pending", "sent", "skipped")

@@ -1,6 +1,34 @@
 # Setting up Nova, ORION's AI assistant
 
-Done once per server. Nova runs on OpenAI's GPT-6 Luna or on Google Gemini.
+Done once per server. Nova runs on Sarvam 105B, on OpenAI's GPT-6 Luna or on Google Gemini.
+
+## Sarvam (Sarvam 105B)
+
+Nova uses Sarvam 105B for every kind of work when a Sarvam key is set. Create a
+key in the Sarvam dashboard and set it on the server:
+
+```
+ORION_SARVAM_API_KEY=...
+```
+
+With several keys set, the order is Sarvam, then OpenAI, then Google.
+`ORION_NOVA_PROVIDER=sarvam`, `openai` or `google` names one instead.
+
+- **Same integration as OpenAI.** Sarvam serves the Responses API at
+  `https://api.sarvam.ai/v2`, so `shared/integrations/openai_responses.py`
+  speaks to both; the model's name picks the address and the key.
+- **One model, no stand-in.** `SARVAM_STEPS` in
+  `apps/crm_api/services/nova_models.py` sends every step to `sarvam-105b`.
+  A busy moment is retried; it is not handed to another company's model.
+  To try another model Sarvam serves, set for example
+  `ORION_NOVA_MODELS='{"analysis.answer": ["glm5.3-flash"]}'`.
+- **Its thinking is not handed back between lookups.** Measured 26 Dec 2026:
+  Sarvam refused its own sealed reasoning about half the time it was returned
+  ("not issued by this endpoint") and answered correctly every time without
+  it, so Nova neither asks for it nor sends it.
+- **Cost.** Rs 10 per million tokens in, Rs 25 out (introductory, 26 Dec 2026);
+  thinking is billed as output. The estimate on Company, AI & API cost uses
+  `ai_prices` in `shared/config/settings.py`.
 
 ## OpenAI (GPT-6 Luna)
 

@@ -53,6 +53,12 @@ class Ctx:
     drafts: list[dict[str, Any]] = field(default_factory=list)
     # The steps Nova's actions planned in this answer (services/nova_actions.py).
     plan: list[dict[str, Any]] = field(default_factory=list)
+    # Questions the person must answer before anything is planned, and whether
+    # they have just been asked (so what is still open takes its default).
+    asked: list[str] = field(default_factory=list)
+    may_default: bool = False
+    # Ready answers Nova itself offered for a question it asked (ask_person).
+    options: dict[str, list[str]] = field(default_factory=dict)
 
     def source(self, label: str, href: str) -> None:
         self.sources[href] = {"label": label, "href": href}

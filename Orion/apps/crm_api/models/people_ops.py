@@ -62,6 +62,8 @@ class LeaveRequest(WorkspaceEntity):
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
     decided_by: Mapped[uuid.UUID | None] = _user_fk("SET NULL", nullable=True)
+    # Who the person sent it to for a decision, when they chose someone.
+    approver_id: Mapped[uuid.UUID | None] = _user_fk("SET NULL", nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 

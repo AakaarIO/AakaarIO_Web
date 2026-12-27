@@ -35,7 +35,7 @@ export type PlanState = "proposed" | "running" | "done" | "failed" | "cancelled"
 
 /** One change Nova planned. Nothing happens until the person presses Run. */
 export interface PlanStep {
-  action: "create_team" | "add_to_team" | "create_task" | "update_task" | "create_session" | "schedule_meeting";
+  action: "create_team" | "add_to_team" | "create_task" | "update_task" | "create_session" | "schedule_meeting" | "create_capsule" | "schedule_capsule_meeting" | "update_meeting" | "create_lead";
   /** What the step does, with **bold** names. */
   summary: string;
   /** The page opened while it runs. */
@@ -61,6 +61,9 @@ export interface NovaMessage {
   sources?: Source[];
   drafts?: TaskDraft[];
   plan?: Plan;
+  /** Questions Nova needs answered before it plans, and ready answers for each. */
+  asked?: string[];
+  choices?: string[][];
 }
 
 export interface ChatRow {
@@ -79,6 +82,10 @@ export type NovaEvent = {
   sources?: Source[];
   drafts?: TaskDraft[];
   plan?: Plan;
+  asked?: string[];
+  choices?: string[][];
+  /** Drop what was written so far: Nova is rewording it (as questions with buttons). */
+  clear?: boolean;
   error?: string;
 };
 
