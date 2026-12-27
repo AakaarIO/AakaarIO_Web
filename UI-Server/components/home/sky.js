@@ -4,8 +4,8 @@
 // blur filter. Same colours and places as the CSS gradients under it
 // (.sky in home.module.css), so nothing jumps when it fades in.
 //
-//   const sky = createSky(host)   // null without WebGL: the CSS sky stays
-//   sky.setActive(bool)           // draws only while active, at 30 fps
+//   const sky = await createSky(host)   // null without WebGL: the CSS sky stays
+//   sky.setActive(bool)                 // draws only while active, at 30 fps
 //   sky.dispose()
 
 const SCALE = 1 / 8;
@@ -98,7 +98,9 @@ void main() {
   gl_FragColor = vec4(c + grain / 255.0, 1.0);
 }`;
 
-function compile(gl) {
+// Browsers compile in the background, but asking for the result makes the page
+// wait for it; so ask only once it is there.
+async function compile(gl) {
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
     const shader = gl.createShader(type);
@@ -107,13 +109,17 @@ function compile(gl) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
+  const background = gl.getExtension('KHR_parallel_shader_compile');
+  while (background && !gl.isContextLost() && !gl.getProgramParameter(program, background.COMPLETION_STATUS_KHR)) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
-export function createSky(host) {
+export async function createSky(host) {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
-  const program = gl && compile(gl);
+  const program = gl && (await compile(gl));
   if (!program) return null;
 
   gl.useProgram(program);

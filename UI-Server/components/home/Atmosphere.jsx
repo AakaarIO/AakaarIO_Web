@@ -17,14 +17,17 @@ export default function Atmosphere() {
   useEffect(() => {
     if (prefersReducedMotion()) return undefined;
     let sky = null;
+    let gone = false;
     let onScreen = false;
     const sync = () => sky?.setActive(onScreen && !document.hidden);
     const observer = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       sync();
     });
-    const start = () => {
-      sky = createSky(hostRef.current);
+    const start = async () => {
+      const made = await createSky(hostRef.current);
+      if (gone) made?.dispose();
+      else sky = made;
       sync();
     };
     // Safari has no requestIdleCallback
@@ -32,6 +35,7 @@ export default function Atmosphere() {
     observer.observe(hostRef.current);
     document.addEventListener('visibilitychange', sync);
     return () => {
+      gone = true;
       (window.cancelIdleCallback || clearTimeout)(idle);
       observer.disconnect();
       document.removeEventListener('visibilitychange', sync);

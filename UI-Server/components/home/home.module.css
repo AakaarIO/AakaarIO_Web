@@ -5,6 +5,17 @@
    The phone breakpoint is 48em (768px) and not px, so a visitor with a large
    default font size gets the phone layout before anything overflows. */
 
+/* Shown until Inter arrives: the device's own font, scaled to Inter's width, so
+   that lines break in the same places and nothing moves. */
+@font-face {
+  font-family: 'Inter Stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
 .page {
@@ -24,7 +35,7 @@
   --air-lilac: #e6ddfb;
 
   --font-head: 'Sora', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  --font-body: 'Inter', 'Inter Stand-in', sans-serif;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 120ms;
@@ -424,6 +435,7 @@
   align-items: center;
   height: 44px;
   font-size: 1rem;
+  white-space: nowrap;
 }
 
 .navKeys {
@@ -495,8 +507,13 @@
 
 /* Back to front: the hero's sky, the scene, all text. */
 .story {
+  /* the part of the screen the scene is fitted to: right of the text */
+  --frame-right: max(0px, calc(50% - 600px - var(--gutter)));
+  --frame-left: max(54%, calc(50% + 48px));
   position: relative;
   isolation: isolate;
+  overflow-x: hidden; /* for browsers without clip; they get no pinning */
+  overflow-x: clip;
 }
 .heroCopy,
 .panel {
@@ -504,13 +521,50 @@
   z-index: 1;
 }
 
+/* A still of the scene (Poster.jsx). It shows more than the frame, 1.24 times,
+   so that paths run on and fade out instead of stopping at its edge. */
+.poster {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.heroPoster {
+  position: absolute;
+  top: 0;
+  left: var(--frame-left);
+  width: calc(100% - var(--frame-left) - var(--frame-right));
+  height: min(calc(100svh - var(--nav-height)), 60rem);
+  object-fit: contain;
+  transform: scale(1.24);
+}
+
 /* Plain sections, one under the other, unless the pinned version below applies. */
 .sceneTrack,
 .rail {
   display: none;
 }
-.chapterText {
-  padding-block: clamp(72px, 12vh, 128px);
+.chapter {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  padding-block: clamp(48px, 8vh, 96px);
+}
+@media (min-width: 48em) {
+  .chapter {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+  .chapter .poster {
+    grid-area: 1 / 2;
+  }
+}
+@media (max-width: 47.99em) {
+  .heroPoster {
+    display: none;
+  }
+  .chapter .poster {
+    max-width: 420px;
+  }
 }
 
 /* Pinned: the chapters share one full screen that stays put while the page
@@ -535,10 +589,34 @@
       height: 100%;
       animation: fade 600ms var(--ease);
     }
-    /* The part of the screen the scene is fitted to: right of the text. */
-    .sceneFrame {
+    .sceneFrame,
+    .chapter .poster {
       position: absolute;
-      inset: var(--nav-height) max(0px, calc(50% - 600px - var(--gutter))) 0 max(54%, calc(50% + 48px));
+      inset: var(--nav-height) var(--frame-right) 0 var(--frame-left);
+    }
+
+    /* The picture of the chapter at hand, until the scene is up. */
+    .heroPoster {
+      height: calc(100svh - var(--nav-height));
+    }
+    .chapter .poster {
+      z-index: -2;
+      display: none;
+      width: calc(100% - var(--frame-left) - var(--frame-right));
+      max-width: none;
+      height: calc(100% - var(--nav-height));
+      object-fit: contain;
+      transform: scale(1.24);
+    }
+    .chapter[data-on] .poster {
+      display: block;
+    }
+    &[data-live] .poster {
+      opacity: 0;
+      transition: opacity 600ms var(--ease);
+    }
+    &[data-live='on'] .poster {
+      display: none;
     }
 
     .pinned {
@@ -557,16 +635,20 @@
       display: grid;
       max-width: min(480px, 46%);
     }
-    .chapterText {
+    .chapter {
+      display: block;
       grid-area: 1 / 1;
       align-self: end;
       padding: 0;
       opacity: 0;
       transition: opacity var(--slow) var(--ease);
     }
-    .chapterText[data-on] {
+    .chapter[data-on] {
       opacity: 1;
       transition-delay: var(--fast);
+    }
+    .chapter:not([data-on]) a {
+      visibility: hidden;
     }
 
     /* One dot per chapter; each fills while its chapter goes by. */
@@ -593,8 +675,13 @@
     }
 
     @media (max-width: 47.99em) {
-      .sceneFrame {
+      .sceneFrame,
+      .chapter .poster {
         inset: var(--nav-height) 12px 42svh;
+      }
+      .chapter .poster {
+        width: calc(100% - 24px);
+        height: calc(58svh - var(--nav-height));
       }
       /* The scene fades out above the text instead of running on behind it. */
       .panel::before {
@@ -611,8 +698,10 @@
       .chapterTexts {
         max-width: none;
       }
-      .chapterText {
+      .chapter {
         align-self: start;
+      }
+      .chapterText {
         gap: 12px;
       }
       .rail {

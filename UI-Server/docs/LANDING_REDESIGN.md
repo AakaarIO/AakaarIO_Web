@@ -358,6 +358,37 @@ nothing else imports (check each import first: `useGlyphField` is shared with pr
 - **The worker must look at its own renders.** Headless Chromium needs software WebGL switched
   on for this; screenshots at several scroll positions are part of the Phase 2 report.
 
+**Phase 2, reviewed 2026-12-27 (`69940b2`, PR #157): code accepted with one fix. The look is
+the user's call.**
+
+- Accepted changes from the plan: Bao rolls the dot along the first wall only; the speech bubble
+  in chapter 1; one full screen of scroll per chapter; positions counted in chapters, not 0 to 1;
+  on phones the scene fades into the paper colour above the text.
+- **Fix first (crash):** `Story.jsx` calls `scene.checkVisibility()`, which Safari before 17.4
+  does not have. It throws inside the effect and takes the page down on those iPhones. Test
+  `scene.offsetHeight === 0` instead. Old browsers must end up on the plain sections, never on
+  an error.
+- **Bring `main` into the branch** (merge, no force push). The branch still has
+  `app/loading.js`; the no-script fallback only works once #158 is in.
+- Not checked by the planner: the page in a real browser. Frame times on a real GPU are still
+  unmeasured.
+
+**Phase 3 rulings.**
+
+- **The dot is the only ball in the world.** Swap the white ball on the first chapter's island
+  for another Memphis solid. No other spheres as props in later chapters.
+- **Setup stall (about 0.25 s for the lighting):** find where the time goes and try to get every
+  setup task under 100 ms: first a smaller environment map (check the options in the installed
+  `three`), then lights only if side-by-side screenshots show no loss. If neither holds the
+  look, keep it and say so. It must never run before the browser is idle.
+- **One file per chapter** for the beats (a pure function of that chapter's own progress), so
+  six chapters and the finale do not become one long function. Mascots are built in idle slices
+  before the camera reaches them, not all at setup.
+- **Report frame times at the finale** (ten mascots on screen) as well as mid-story. If it
+  cannot hold the budget, fewer mascots move at once; the count on screen stays ten.
+- **Posters** (`public/home/chapter-N.webp`) show until the stage is ready, as planned.
+- **Tablet widths (768 to 1100 px)** get their own screenshots in the report.
+
 ## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
