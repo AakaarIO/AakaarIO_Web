@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { friendlyError } from "@/shared/lib/friendly-error";
-import { fetchAutomation, fetchRuns, testAutomation } from "../api";
+import { decideRun, fetchAutomation, fetchRuns, testAutomation } from "../api";
 import { RunResults } from "./run-results";
 
 export function RunHistoryWorkspace({ automationId }: { automationId: string }) {
@@ -24,7 +24,17 @@ export function RunHistoryWorkspace({ automationId }: { automationId: string }) 
         <h1 className="mt-1 text-xl font-semibold text-foreground">{item.name}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">Every run, and what each step did.</p>
       </header>
-      <RunResults runs={runs.data} active={item.status === "Active"} waitingFor={item.trigger} onTest={() => void testAutomation(automationId).then(() => client.invalidateQueries({ queryKey: ["orion", "automation-runs", automationId] })).catch((error) => toast.error(friendlyError(error)))} />
+      <RunResults runs={runs.data} active={item.status === "Active"} waitingFor={item.trigger} onTest={() => void testAutomation(automationId).then(() => client.invalidateQueries({ queryKey: ["orion", "automation-runs", automationId] })).catch((error) => toast.error(friendlyError(error)))}
+        onDecide={async (run, approve) => {
+          try {
+            await decideRun(automationId, run.id, approve);
+            toast.success(approve ? "Approved. The run goes on" : "Rejected. The run was cancelled");
+            await client.invalidateQueries({ queryKey: ["orion", "automation-runs", automationId] });
+          } catch (error) {
+            toast.error(friendlyError(error));
+          }
+        }}
+      />
     </div>
   );
 }

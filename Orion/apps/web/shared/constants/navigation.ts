@@ -37,6 +37,8 @@ export interface NavItem {
   badge?: string;
   /** Hidden from people without this permission (the server refuses them anyway). */
   needs?: string;
+  /** Hidden from people below this access level (3 is Manager). */
+  minLevel?: number;
 }
 
 /** Primary CRM destinations — the sidebar's main group. */
@@ -55,6 +57,7 @@ export const mainNavItems: NavItem[] = [
   { label: "Sessions", href: "/sessions", icon: CalendarRange },
   { label: "Vault", href: "/vault", icon: Vault, needs: "vault" },
   { label: "Calendar", href: "/calendar", icon: Calendar },
+  { label: "Inbox", href: "/inbox", icon: Mail, minLevel: 3, badge: "NEW" },
   { label: "Reports", href: "/reports", icon: BarChart3 },
   { label: "Analytics", href: "/analytics", icon: TrendingUp, needs: "analytics:read" },
   { label: "AI Assistant", href: "/ai", icon: Sparkles, badge: "NEW" },

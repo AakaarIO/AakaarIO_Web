@@ -79,6 +79,8 @@ import {
   removeAutomation,
   fetchCatalog,
   runNow,
+  decideRun,
+  runAgain,
   testAutomation,
   updateAutomation,
 } from "../api";
@@ -760,6 +762,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
   const params = useSearchParams();
   const [novaOpen, setNovaOpen] = useState(() => params.get("nova") !== null);
   const [novaTurns, setNovaTurns] = useState<NovaTurn[]>([]);
+  const [novaSend, setNovaSend] = useState<{ text: string; shown: string } | null>(null);
+  const askNova = (ask: { text: string; shown: string }) => { setTab("Builder"); setSelectedId(null); setNovaOpen(true); setNovaSend(ask); };
   const [entering, setEntering] = useState<string | null>(null);
   const [justActivated, setJustActivated] = useState(false);
   const { data: catalog } = useQuery({ queryKey: ["orion", "automation-catalog"], queryFn: fetchCatalog, staleTime: 60_000 });
@@ -1881,6 +1885,8 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
               turns={novaTurns}
               onTurns={setNovaTurns}
               initial={params.get("nova") ?? ""}
+              send={novaSend}
+              onSent={() => setNovaSend(null)}
               onStart={novaStarts}
               onStep={novaStep}
               onFlow={novaFlow}
@@ -2028,7 +2034,26 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                 <span>It’s on. From now, {automation.nodes.some((node) => node.type === "Scheduled Trigger") ? `it runs ${(automation.nodes.find((node) => node.type === "Scheduled Trigger")?.config.schedule ?? "").toLowerCase()}` : `it runs each time this happens: ${automation.trigger.toLowerCase()}`}. Every run shows here with what each step did, and links to what it made.</span>
               </p>
             ) : null}
-            <RunResults runs={runs} active={automation.status === "Active"} waitingFor={automation.trigger} onTest={() => void test()} />
+            <RunResults runs={runs} active={automation.status === "Active"} waitingFor={automation.trigger} onTest={() => void test()} onAskNova={automation.nodes.length ? askNova : undefined}
+              onDecide={async (run, approve) => {
+                try {
+                  const next = await decideRun(automation.id, run.id, approve);
+                  setRuns((items) => items.map((item) => (item.id === next.id ? next : item)));
+                  toast.success(approve ? "Approved. The run goes on" : "Rejected. The run was cancelled");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "Your answer couldn’t be saved");
+                }
+              }}
+              onRunAgain={async (run) => {
+                try {
+                  const next = await runAgain(automation.id, run.id);
+                  setRuns((items) => [next, ...items]);
+                  if (next.status === "Failed") toast.error("It failed again at the same step"); else toast.success("It ran from the step that had failed");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "It couldn’t be run again");
+                }
+              }}
+            />
           </div>
         </div>
       ) : null}
@@ -2283,6 +2308,69 @@ export function WorkflowBuilder({ automationId }: { automationId?: string }) {
                   className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
                 />
               </label>
+              <label className="text-xs text-muted-foreground">
+                Give up on a step after
+                <select
+                  value={String(automation.settings.timeoutMs ?? 60000)}
+                  onChange={(event) => setAutomation((current) => ({ ...current, settings: { ...current.settings, timeoutMs: Number(event.target.value) } }))}
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
+                >
+                  {[[15000, "15 seconds"], [30000, "30 seconds"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"]].map(([ms, label]) => (
+                    <option key={ms} value={ms}>{label}</option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-[11px]">A step that takes longer counts as failed and is tried again. Steps where Nova writes get at least 2½ minutes.</span>
+              </label>
+              <label className="text-xs text-muted-foreground">
+                Runs of this automation at the same time
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={automation.settings.concurrencyLimit ?? 5}
+                  onChange={(event) => setAutomation((current) => ({ ...current, settings: { ...current.settings, concurrencyLimit: Math.max(1, Math.min(50, Number(event.target.value) || 1)) } }))}
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
+                />
+                <span className="mt-1 block text-[11px]">More than this wait their turn. Use 1 when runs must not overlap.</span>
+              </label>
+              <label className="text-xs text-muted-foreground">
+                Keep run history for
+                <select
+                  value={String(automation.settings.auditRetentionDays ?? 90)}
+                  onChange={(event) => setAutomation((current) => ({ ...current, settings: { ...current.settings, auditRetentionDays: Number(event.target.value) } }))}
+                  className="orion-glass-control mt-2 h-10 w-full rounded-lg px-3 text-xs"
+                >
+                  <option value="30">30 days</option>
+                  <option value="90">90 days</option>
+                  <option value="365">1 year</option>
+                </select>
+                <span className="mt-1 block text-[11px]">Finished runs older than this are deleted. Runs still waiting are never deleted.</span>
+              </label>
+            </div>
+            <h2 className="mt-7 text-sm font-semibold">Who is told</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Whoever last saved this automation, and every Admin and Owner, are told in ORION and by email. Each person can switch the emails off under Notifications → Automations.
+            </p>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {([
+                ["notifyOnFailure", "A run fails", "With the step that failed and why."],
+                ["notifyOnPause", "It switches itself off", "After too many failures in a row."],
+                ["notifyOnRecovery", "It works again", "The first good run after a failure."],
+                ["notifyOnSuccess", "Every run that succeeds", "Noisy for automations that run often."],
+              ] as const).map(([key, label, hint]) => (
+                <label key={key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={automation.settings[key] ?? key !== "notifyOnSuccess"}
+                    onChange={(event) => setAutomation((current) => ({ ...current, settings: { ...current.settings, [key]: event.target.checked } }))}
+                    className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <span className="block font-medium text-foreground">{label}</span>
+                    <span className="text-muted-foreground">{hint}</span>
+                  </span>
+                </label>
+              ))}
             </div>
             <div className="mt-6 flex items-center justify-between border-t border-border pt-5">
               <button

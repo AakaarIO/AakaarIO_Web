@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Ban, Check, ChevronDown, Clock3, FlaskConical, Loader2, X, Zap } from "lucide-react";
+import { ArrowUpRight, Ban, Check, ChevronDown, Clock3, FlaskConical, Loader2, RotateCcw, Sparkles, ThumbsDown, ThumbsUp, Wrench, X, Zap } from "lucide-react";
 
 import { cn } from "@/shared/lib/utils";
 import type { AutomationRun, AutomationRunStatus, AutomationStepRun } from "../types";
@@ -53,9 +53,18 @@ export function RunSteps({ run }: { run: AutomationRun }) {
   );
 }
 
+/** What Nova is told about a run: what each step did, in the engine's own words. */
+function told(run: AutomationRun): string {
+  const steps = run.steps.map((s) => `${s.nodeTitle}: ${s.status}${s.error ? ` (${s.error})` : s.message ? ` (${s.message})` : ""}`).join("; ");
+  return `The ${run.mode === "test" ? "test " : ""}run “${run.triggerRecord}” of ${at(run.startedAt)} ended as ${run.status}. Step by step: ${steps || "no step ran"}.${run.error ? ` It stopped with: ${run.error}.` : ""}`.slice(0, 2400);
+}
+
+export type AskNova = (ask: { text: string; shown: string }) => void;
+
 /** Every run on the left, what the chosen one did on the right. */
-export function RunResults({ runs, active, waitingFor, onTest }: { runs: AutomationRun[]; active: boolean; waitingFor: string; onTest: () => void }) {
+export function RunResults({ runs, active, waitingFor, onTest, onAskNova, onRunAgain, onDecide }: { runs: AutomationRun[]; active: boolean; waitingFor: string; onTest: () => void; onAskNova?: AskNova; onRunAgain?: (run: AutomationRun) => Promise<void>; onDecide?: (run: AutomationRun, approve: boolean) => Promise<void> }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [again, setAgain] = useState(false);
   const run = runs.find((r) => r.id === picked) ?? runs[0];
   if (!run)
     return (
@@ -89,6 +98,24 @@ export function RunResults({ runs, active, waitingFor, onTest }: { runs: Automat
           <RunBadge status={run.status} />
         </header>
         <RunSteps run={run} />
+        {onDecide && run.status === "Waiting" && run.steps.at(-1)?.approval ? (
+          <div role="group" aria-label="Your answer" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-3">
+            <p className="mr-auto text-sm text-foreground">This run goes on only if it’s approved.</p>
+            <button type="button" disabled={again} onClick={() => { setAgain(true); void onDecide(run, true).finally(() => setAgain(false)); }} className="orion-add-widget inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold disabled:opacity-60"><ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />Approve</button>
+            <button type="button" disabled={again} onClick={() => { setAgain(true); void onDecide(run, false).finally(() => setAgain(false)); }} className="orion-glass-control inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs text-foreground disabled:opacity-60"><ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />Reject</button>
+          </div>
+        ) : null}
+        {(onAskNova || onRunAgain) && run.status !== "Running" ? (
+          <footer className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+            {onRunAgain && active && run.status === "Failed" && run.mode === "live" ? (
+              <button type="button" disabled={again} title="The steps before it are not repeated" onClick={() => { setAgain(true); void onRunAgain(run).finally(() => { setAgain(false); setPicked(null); }); }} className="orion-glass-control inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs text-foreground disabled:opacity-60">{again ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}Run again from the failed step</button>
+            ) : null}
+            {onAskNova && run.status === "Failed" ? (
+              <button type="button" onClick={() => onAskNova({ text: `${told(run)} Change the automation so it doesn't fail this way again, and say what you changed. If only a person can put it right (something to fill in, connect or give access to), change nothing and tell me exactly what to do and where. Answer in at most four short plain sentences, with no formatting marks.`, shown: `Fix what went wrong in “${run.triggerRecord}”` })} className="orion-add-widget inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold"><Wrench className="h-3.5 w-3.5" aria-hidden="true" />Fix with Nova</button>
+            ) : null}
+            {onAskNova ? <button type="button" onClick={() => onAskNova({ text: `${told(run)} Explain this run in plain words: what happened at each step and why it ended this way. Change nothing in the automation. Answer in at most four short plain sentences, with no formatting marks.`, shown: `Explain the run “${run.triggerRecord}”` })} className="orion-glass-control inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs text-foreground"><Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />Explain with Nova</button> : null}
+          </footer>
+        ) : null}
       </section>
     </div>
   );

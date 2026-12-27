@@ -28,8 +28,10 @@ from apps.crm_api.models.contact import Contact
 from apps.crm_api.models.deal import Deal
 from apps.crm_api.models.github import GithubCommit, GithubIssueRow, GithubPull
 from apps.crm_api.models.lead import Lead, LeadStatus
+from apps.crm_api.models.mail import MailMessage
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.models.task import Task
+from apps.crm_api.services import automation_secrets as secrets
 from apps.crm_api.services.work import IST, today, zone_of
 from shared.auth_rbac import levels
 from shared.auth_rbac.service import AuthService
@@ -46,9 +48,11 @@ TRIGGERS = {
     # From GitHub, as it happens (its webhooks), in the repositories an Admin chose.
     "Pull Request Opened": "pull", "Pull Request Merged": "pull",
     "GitHub Issue Opened": "issue", "Commits Pushed": "commit",
+    # From the company inbox, as ORION reads each new email.
+    "Email Received": "email",
     "Scheduled Trigger": "", "MCP Server Trigger": "",
 }  # fmt: skip
-LOGIC = {"Condition", "Filter", "Wait / Delay", "Stop Workflow"}
+LOGIC = {"Condition", "Filter", "Wait / Delay", "Wait for Approval", "Stop Workflow"}
 #: Ready-made choices. Any schedule `schedule_slot` understands works, such as
 #: "Every 2 hours", "Every weekday at 18:30" or "Every Mon, Thu at 9:00 AM".
 SCHEDULES = (
@@ -64,8 +68,9 @@ CARDS_KEPT = 20  # per automation
 RECORDS: dict[str, Any] = {
     "lead": Lead, "deal": Deal, "contact": Contact, "task": Task,
     "pull": GithubPull, "issue": GithubIssueRow, "commit": GithubCommit,
+    "email": MailMessage,
 }  # fmt: skip
-PLACES = {"lead": "/leads", "deal": "/deals", "contact": "/contacts", "task": "/tasks"}
+PLACES = {"lead": "/leads", "deal": "/deals", "contact": "/contacts", "task": "/tasks", "email": "/inbox"}
 _VAR = re.compile(r"\{\{\s*([\w. ]+?)\s*\}\}")
 
 
@@ -128,10 +133,11 @@ def _weekdays(text: str) -> set[int] | None:
     return found or None
 
 
-def schedule_slot(schedule: str, now: datetime) -> datetime | None:
-    """The latest time, up to `now` (in India time), this schedule was due.
+def schedule_slot(schedule: str, now: datetime, tz: Any = IST) -> datetime | None:
+    """The latest time, up to `now`, this schedule was due, on the clock of `tz`
+    (the company's time zone; India time when it has none).
     None: not a schedule ORION understands."""
-    s, now = " ".join(str(schedule or "").split()), now.astimezone(IST)
+    s, now = " ".join(str(schedule or "").split()), now.astimezone(tz)
     if m := re.fullmatch(r"Every (15|30) minutes", s, re.I):
         n = int(m[1])
         return now.replace(minute=now.minute - now.minute % n, second=0, microsecond=0)
@@ -224,6 +230,11 @@ async def load(
         if linked is not None:
             owner = await named(User, linked.assigned_to)
             d |= {"task.title": linked.title, "task.id": str(linked.id)}
+    elif kind == "email":
+        name = r.subject or "(no subject)"
+        d |= {"email.from": r.from_email, "email.name": r.from_name or r.from_email, "email.subject": r.subject,
+              "email.body": r.body[:4000], "email.tag": r.tag, "email.domain": r.from_email.rpartition("@")[2],
+              "email.words": len(r.body.split())}  # fmt: skip
     else:
         name = r.title
         owner = await named(User, r.assigned_to)
@@ -436,14 +447,82 @@ def _smtp(to: str, subject: str, body: str) -> None:  # replaced in tests
     mail.send_email(to, subject, body)
 
 
+async def _send_from_mailbox(c: Ctx, to: str, subject: str, body: str) -> Done:
+    """From the company's connected mailbox (the Inbox page), so it comes from
+    the company's own address and replies come back to that inbox."""
+    from apps.crm_api.services import mail as inbox  # it starts automations, so it imports us
+    from shared.integrations import mailbox as mb
+
+    box = await inbox.company_box(c.db, c.workspace_id)
+    if box is None:
+        raise StepError("No company mailbox is connected. Connect one on the Inbox page, or send from ORION's address")
+    try:
+        await asyncio.to_thread(
+            mb.send, inbox.server_of(box), from_address=box.address, from_name=box.display_name or "",
+            to=to, subject=subject, body=body,
+        )  # fmt: skip
+    except mb.MailboxError as exc:
+        raise StepError(str(exc), retry=exc.again) from exc
+    return Done(f"Emailed {to} from {box.address}: “{subject}”", output=body[:2000])
+
+
 async def send_email(c: Ctx, cfg: dict[str, Any]) -> Done:
-    to, subject = c.text(cfg.get("to")), " ".join(c.text(cfg.get("subject")).split())[:200]
-    body = c.text(cfg.get("message"))
+    """To one address or person, or to several (separated by commas): each gets
+    their own copy, and nobody sees who else it went to."""
+    asked = [t.strip() for t in re.split(r"[,;\n]", c.text(cfg.get("to"))) if t.strip()]
+    if len(asked) > MAX_RECIPIENTS:
+        raise StepError(f"One step can email {MAX_RECIPIENTS} people at most")
+    # Every address is worked out before anything is sent, so a wrong one stops it all.
+    to_all: list[str] = []
+    for one in asked or [""]:
+        address = await _address(c, one)
+        if address.lower() not in [a.lower() for a in to_all]:
+            to_all.append(address)
+    if len(to_all) == 1:
+        return await _send_one(c, cfg, to_all[0])
+    sent = 0
+    for address in to_all:
+        try:
+            last = await _send_one(c, cfg, address)
+        except StepError as exc:
+            if not sent:
+                raise
+            # Not tried again: those who have it would get it twice.
+            raise StepError(f"Sent to {sent} of {len(to_all)}, then stopped at {address}: {exc}") from exc
+        sent += 1
+    return Done(f"{'Emailed' if c.live else 'Would email'} {len(to_all)} people: {', '.join(to_all)}"[:400], output=last.output)
+
+
+MAX_RECIPIENTS = 20
+
+
+async def _address(c: Ctx, to: str) -> str:
+    if to and "@" not in to:
+        # A person here, by name ("Meera Iyer", "Record owner"): their address.
+        who = await person(c.db, c.workspace_id, to, c.data)
+        if who is None:
+            raise StepError(f"{to} isn’t an email address, or the name of someone here, to send to")
+        to = who.email
     if not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+", to):
         raise StepError(f"{'There is no email address' if not to else to + ' isn’t an email address'} to send to")
+    return to
+
+
+async def _send_one(c: Ctx, cfg: dict[str, Any], to: str) -> Done:
+    subject, body = " ".join(c.text(cfg.get("subject")).split())[:200], c.text(cfg.get("message"))
+    own = str(cfg.get("sendFrom") or "").lower() == "mailbox"  # from the company's own address
     if not c.live:
-        return Done(f"Would email {to}: “{subject}”", output=body[:2000])
+        return Done(
+            f"Would email {to}: “{subject}”" + (" from the company mailbox" if own else ""), output=body[:2000]
+        )
+    if own:
+        return await _send_from_mailbox(c, to, subject, body)
     if not email_ready():
+        # ORION has no mail service of its own here: the company's mailbox sends it, if there is one.
+        from apps.crm_api.services import mail as inbox
+
+        if await inbox.company_box(c.db, c.workspace_id) is not None:
+            return await _send_from_mailbox(c, to, subject, body)
         raise StepError("Email isn't set up on this server yet, so nothing was sent")
     try:
         await asyncio.to_thread(_smtp, to, subject, body)
@@ -490,7 +569,7 @@ async def http_request(c: Ctx, cfg: dict[str, Any]) -> Done:
         raise StepError("Use an address that starts with https://")
     host = url.split("/")[2]
     try:
-        headers = {str(k): str(v) for k, v in json.loads(cfg.get("headers") or "{}").items()}
+        headers = {str(k): str(v) for k, v in json.loads(secrets.reveal(cfg.get("headers")) or "{}").items()}
     except (ValueError, AttributeError) as exc:
         raise StepError("The headers aren't valid JSON") from exc
     body = _body(str(cfg.get("body") or ""), c.data) if method != "GET" else ""
@@ -503,7 +582,7 @@ async def http_request(c: Ctx, cfg: dict[str, Any]) -> Done:
 
 
 async def slack(c: Ctx, cfg: dict[str, Any]) -> Done:
-    url, message = str(cfg.get("url") or "").strip(), c.text(cfg.get("message"))
+    url, message = secrets.reveal(cfg.get("url")).strip(), c.text(cfg.get("message"))
     if not url.startswith("https://hooks.slack.com/"):
         raise StepError("Add the Slack channel's incoming webhook address (https://hooks.slack.com/…)")
     if not message:
@@ -569,6 +648,53 @@ async def ask_data(c: Ctx, cfg: dict[str, Any]) -> Done:
     )
 
 
+EMAIL_TAGS = {"spam": "spam", "dummy": "a dummy message", "inbox": "a real email"}
+
+
+async def mark_email(c: Ctx, cfg: dict[str, Any]) -> Done:
+    """ORION's own note on the email. The mailbox is not touched, and a person can undo it."""
+    tag = str(cfg.get("tag") or "").strip().lower()
+    if tag not in EMAIL_TAGS:
+        raise StepError("Choose what to mark it as: Spam, Dummy or Inbox")
+    if not c.live:
+        return Done(f"Would mark the email as {EMAIL_TAGS[tag]}")
+    m = await _record(c, "email")
+    m.tag, m.tagged_by = tag, "automation"
+    m.tag_reason = None if tag == "inbox" else f"Marked by the automation {c.automation_name or ''}".strip()[:300]
+    return Done(f"Marked the email as {EMAIL_TAGS[tag]}", "/inbox", data={"email.tag": tag})
+
+
+async def draft_reply(c: Ctx, cfg: dict[str, Any]) -> Done:
+    """A reply that waits in the inbox for a person to read and send. With no
+    text of its own, Nova writes it from the email."""
+    from apps.crm_api.services import mail as inbox  # it starts automations, so it imports us
+
+    text_, guidance = c.text(cfg.get("message")).strip(), c.text(cfg.get("guidance")).strip()
+    if not text_ and not gemini.configured():
+        raise StepError("Write the reply's text: Nova isn't set up on this server to write it")
+    if not c.live:
+        return Done(
+            "Would draft a reply for a person to approve" + ("" if text_ else ", written by Nova"),
+            output=text_[:2000] or None,
+        )
+    m = await _record(c, "email")
+    if m.tag != "inbox":
+        return Done(f"No reply drafted: the email is marked as {EMAIL_TAGS.get(m.tag, m.tag)}")
+    by = "automation"
+    if not text_:
+        try:
+            text_, by = await inbox.write_with_nova(m, guidance), "nova"
+        except gemini.ModelError as exc:
+            raise StepError(str(exc), retry="used up" not in str(exc)) from exc
+        if not text_:
+            raise StepError("Nova didn't write anything", retry=True)
+    await inbox.draft(c.db, m, body=text_, written_by=by, automation_name=(c.automation_name or "Automation")[:120])
+    return Done(
+        f"Drafted a reply to {m.from_email}. It waits in the inbox for someone to send it",
+        "/inbox?view=waiting", output=text_[:2000], data={"reply.text": text_[:4000]},
+    )  # fmt: skip
+
+
 async def post_card(c: Ctx, cfg: dict[str, Any]) -> Done:
     title = c.text(cfg.get("cardTitle")).strip()[:200]
     body = c.text(cfg.get("message")).strip()[:8000]
@@ -627,6 +753,8 @@ ACTIONS: dict[str, Action] = {
     "Ask Your Data": Action(ask_data, ("question",), external=True),
     "Post to Dashboard": Action(post_card, ("cardTitle", "message")),
     "Create GitHub Issue": Action(github_issue, ("issueTitle",), external=True),
+    "Mark Email": Action(mark_email, ("tag",), "email"),
+    "Draft Email Reply": Action(draft_reply, (), "email"),
 }
 #: Steps that change records or reach outside ORION. Someone who builds only
 #: their own automations (automations:own) needs automations:act for these;
@@ -634,13 +762,16 @@ ACTIONS: dict[str, Action] = {
 #: only read or report.
 CHANGES: frozenset[str] = frozenset({
     "Create Task", "Assign Lead", "Update Lead", "Change Deal Stage", "Create Calendar Event",
-    "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue",
+    "Send Email", "Send Slack Notification", "HTTP Request", "Create GitHub Issue", "Mark Email",
 })  # fmt: skip
 
 
 # ── checking a workflow ───────────────────────────────────────────────────
-def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Why this workflow can't run, if it can't. Each names its step."""
+def problems(
+    nodes: list[dict[str, Any]], edges: list[dict[str, Any]], mailbox: bool | None = None
+) -> list[dict[str, str]]:
+    """Why this workflow can't run, if it can't. Each names its step.
+    `mailbox`: is the company's own mailbox connected (None: not known here)."""
     out: list[dict[str, str]] = []
 
     def bad(node: dict[str, Any] | None, message: str) -> None:
@@ -706,8 +837,12 @@ def problems(nodes: list[dict[str, Any]], edges: list[dict[str, Any]]) -> list[d
                 bad(n, f"“{title}” isn't filled in")
             if action.record and record is not None and action.record != record:
                 bad(n, f"“{title}” works on a {action.record}, but this starts from {record or 'a schedule'}")
-            if kind == "Send Email" and not email_ready():
-                bad(n, "Email isn't set up on this server yet")
+            own = str((n.get("config") or {}).get("sendFrom") or "").lower() == "mailbox"
+            if kind == "Send Email" and own and mailbox is False:
+                bad(n, "No company mailbox is connected. Connect one on the Inbox page, or send from ORION's address")
+            # With ORION's own email not set up, a connected company mailbox sends it instead.
+            if kind == "Send Email" and not own and not mailbox and not email_ready():
+                bad(n, "Email isn't set up on this server yet. Connect the company mailbox on the Inbox page to send from it")
             if kind in ("AI / Nova Action", "Ask Your Data") and not gemini.configured():
                 bad(n, "Nova isn't set up on this server yet")
             if kind == "Post to Dashboard" and cfg.get("audience") not in (None, "", *AUDIENCES):

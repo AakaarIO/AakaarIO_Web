@@ -33,7 +33,7 @@ from shared.db.base import WorkspaceEntity
 
 LEAVE_KINDS = ("casual", "sick", "earned", "unpaid", "other")
 LEAVE_STATES = ("pending", "approved", "rejected", "cancelled")
-CATEGORIES = ("task", "leave", "meeting", "attendance", "team")
+CATEGORIES = ("task", "leave", "meeting", "attendance", "team", "automation")
 EMAIL_STATES = ("pending", "sent", "failed", "skipped")
 
 

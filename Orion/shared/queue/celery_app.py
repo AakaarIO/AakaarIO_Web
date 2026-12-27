@@ -90,6 +90,7 @@ def create_celery_app() -> Celery:
             "ingest-sweep": {"task": "ingest.sweep", "schedule": 60.0},
             "session-reports": {"task": "sessions.save_reports", "schedule": 60 * 60},
             "automations": {"task": "automations.work", "schedule": 30},
+            "mail-sync": {"task": "mail.sync", "schedule": 60},
             "github-send": {"task": "github.send", "schedule": 60},
             "github-check": {"task": "github.check", "schedule": 60 * 60},
             "github-track": {"task": "github.track", "schedule": 15 * 60},

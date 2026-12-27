@@ -71,6 +71,14 @@ export function TaskDialog({ task, kind = "task", sessionId = null, teamId: star
   // A new task drops a choice the session's team doesn't include (by default
   // that's you). An existing one keeps showing who has it, with a warning.
   const assignedTo = !task && outsider ? null : draft.assigned_to;
+  // A new task can go to several people, or the whole team: each gets their own
+  // copy, so each one's progress, due date and approval are their own.
+  // null: nothing picked by hand yet, so whoever the form started with.
+  const [several, setSeveral] = useState<string[] | null>(null);
+  const [making, setMaking] = useState(false);
+  const chosen = (several ?? (assignedTo ? [assignedTo] : [])).filter((id) => people.some((p) => p.id === id));
+  const everyone = people.length > 1 && chosen.length === people.length;
+  const toggle = (id: string) => setSeveral(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -81,10 +89,30 @@ export function TaskDialog({ task, kind = "task", sessionId = null, teamId: star
       onSaved?.(saved);
       onClose();
     };
-    if (!task) return create.mutate({ ...body, github_repo_id: repoId }, { onSuccess });
+    if (!task && chosen.length > 1) return void createForEach(body);
+    if (!task) return create.mutate({ ...body, assigned_to: chosen[0] ?? null, github_repo_id: repoId }, { onSuccess });
     const changed = Object.fromEntries(Object.entries(body).filter(([key, value]) => task[key as Exclude<keyof TaskInput, "github_repo_id">] !== value));
     if (!Object.keys(changed).length) return onClose();
     update.mutate({ id: task.id, ...changed }, { onSuccess });
+  }
+
+  /** One task per person, one after another, so a failure says exactly who is still without one. */
+  async function createForEach(body: TaskInput) {
+    setMaking(true);
+    let last: ApiTask | null = null;
+    const missed: string[] = [];
+    for (const id of chosen) {
+      try {
+        last = await create.mutateAsync({ ...body, assigned_to: id, github_repo_id: repoId });
+      } catch {
+        missed.push(people.find((p) => p.id === id)?.name ?? "someone");
+      }
+    }
+    setMaking(false);
+    const made = chosen.length - missed.length;
+    if (missed.length) toast.error(`${made} of ${chosen.length} created. Not created for ${missed.join(", ")}: try those again.`);
+    else toast.success(`${made} tasks created, one for each person`);
+    if (last) { onSaved?.(last); if (!missed.length) onClose(); else setSeveral(chosen.filter((id) => missed.includes(people.find((p) => p.id === id)?.name ?? ""))); }
   }
 
   return (
@@ -111,6 +139,36 @@ export function TaskDialog({ task, kind = "task", sessionId = null, teamId: star
             </select>
             <span className="mt-1 block">{sessionTeam ? `Set by the session: it is for ${sessionTeam.name}.` : teamId ? "Only its members can be given this." : task ? "Not in a team." : "Left empty, it goes in the person's team if they're in only one."}</span>
           </label>
+          {!task ? (
+            <fieldset className="min-w-0 text-xs text-muted-foreground">
+              <legend>Assigned to{chosen.length > 1 ? ` · ${chosen.length} people` : ""}</legend>
+              <div className="orion-glass-control mt-1.5 rounded-lg p-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {people.length > 1 ? (
+                    <button type="button" aria-pressed={everyone} onClick={() => setSeveral(everyone ? [] : people.map((p) => p.id))}
+                      className={cn("min-h-7 rounded-full border px-2.5 text-xs transition", everyone ? "border-primary bg-primary/15 font-semibold text-foreground" : "border-border text-foreground hover:border-primary/50")}>
+                      {team ? `Whole ${team.name} team` : "Everyone"} · {people.length}
+                    </button>
+                  ) : null}
+                  <button type="button" aria-pressed={chosen.length === 0} onClick={() => setSeveral([])}
+                    className={cn("min-h-7 rounded-full border px-2.5 text-xs transition", chosen.length === 0 ? "border-primary bg-primary/15 font-semibold text-foreground" : "border-border text-foreground hover:border-primary/50")}>
+                    Nobody yet
+                  </button>
+                </div>
+                <div className="mt-2 max-h-32 space-y-0.5 overflow-y-auto pr-1" role="group" aria-label="People">
+                  {people.length === 0 ? <p className="px-1 py-1">{assignable.isLoading ? "Loading people…" : "Nobody can be given this."}</p> : people.map((p) => (
+                    <label key={p.id} className="flex min-h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-sm text-foreground hover:bg-foreground/[0.05]">
+                      <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} />
+                      <span className="min-w-0 truncate">{p.name}{p.id === me?.user_id ? " (you)" : ""}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <span className="mt-1 block">
+                {chosen.length > 1 ? `Each of the ${chosen.length} gets their own copy of this task, tracked separately.` : team ? `Only people in the ${team.name} team.` : "Tick more than one to give each person their own copy."}
+              </span>
+            </fieldset>
+          ) : (
           <label className="text-xs text-muted-foreground">
             Assigned to
             <select value={assignedTo ?? ""} onChange={(e) => set("assigned_to", e.target.value || null)} className={field}>
@@ -124,6 +182,7 @@ export function TaskDialog({ task, kind = "task", sessionId = null, teamId: star
               </span>
             ) : null}
           </label>
+          )}
           <label className="text-xs text-muted-foreground">
             Due date
             <input type="date" value={draft.due_date ?? ""} onChange={(e) => set("due_date", e.target.value || null)} className={field} />
@@ -179,8 +238,8 @@ export function TaskDialog({ task, kind = "task", sessionId = null, teamId: star
         {error ? <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">{friendlyError(error)}</p> : null}
         <footer className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={() => void requestClose()} className="rounded-lg border border-border px-4 py-2 text-xs text-muted-foreground">Cancel</button>
-          <button type="submit" disabled={saving} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">
-            {saving ? "Saving…" : task ? "Save changes" : bug ? "Report bug" : "Create task"}
+          <button type="submit" disabled={saving || making} className="orion-add-widget rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60">
+            {saving || making ? "Saving…" : task ? "Save changes" : chosen.length > 1 ? `Create ${chosen.length} ${bug ? "bugs" : "tasks"}` : bug ? "Report bug" : "Create task"}
           </button>
         </footer>
       </form>

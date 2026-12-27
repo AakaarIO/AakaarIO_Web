@@ -36,18 +36,20 @@ CONFIG = {  # what the model calls a setting -> what the builder calls it
     "wait_value": "delayValue", "wait_unit": "delayUnit", "schedule": "schedule",
     "question": "question", "card_title": "cardTitle", "audience": "audience",
     "issue_title": "issueTitle", "repo": "repo", "issue_type": "issueType",
+    "tag": "tag", "guidance": "guidance", "send_from": "sendFrom",
 }  # fmt: skip
 
 USES = {  # the settings each kind of step reads; anything else the model adds is dropped
     "Condition": {"conditions"}, "Filter": {"conditions"}, "Stop Workflow": set(),
-    "Wait / Delay": {"delayValue", "delayUnit"},
+    "Wait / Delay": {"delayValue", "delayUnit"}, "Wait for Approval": {"assignee", "message"},
     "Create Task": {"taskTitle", "assignee", "dueInDays", "priority", "message"},
     "Assign Lead": {"assignee"}, "Update Lead": {"status"}, "Change Deal Stage": {"stage"},
     "Create Calendar Event": {"subject", "dueInDays", "hour", "message"},
-    "Send Email": {"to", "subject", "message"}, "Send Slack Notification": {"url", "message"},
+    "Send Email": {"to", "subject", "message", "sendFrom"}, "Send Slack Notification": {"url", "message"},
     "HTTP Request": {"url", "method", "body"}, "AI / Nova Action": {"message"},
     "Ask Your Data": {"question"}, "Post to Dashboard": {"cardTitle", "message", "audience"},
     "Create GitHub Issue": {"issueTitle", "repo", "message", "assignee", "issueType", "priority"},
+    "Mark Email": {"tag"}, "Draft Email Reply": {"guidance", "message"},
 }  # fmt: skip
 
 
@@ -58,6 +60,8 @@ class Draft:
         self.name, self.description = "", ""
         self.nodes: list[dict[str, Any]] = []
         self.edges: list[dict[str, Any]] = []
+        self.asks: list[dict[str, Any]] = []  # what Nova asked the person before building
+        self.may_ask = False
 
     def get(self, ident: str) -> dict[str, Any] | None:
         return next((n for n in self.nodes if n["id"] == ident), None)
@@ -202,9 +206,43 @@ def _string(description: str, enum: list[str] | None = None) -> dict[str, Any]:
     return {"type": "string", "description": description, **({"enum": enum} if enum else {})}
 
 
-def tools(stages: list[str]) -> list[dict[str, Any]]:
+ASK = {
+    "name": "ask",
+    "description": (
+        "Ask the person before you build, when something the automation can't work without is missing "
+        "and you would have to guess it: who an email or task goes to, what starts it, the time it runs, "
+        "what a message should say when they gave no idea of it. Call it alone, in place of start. Never "
+        "ask what they already said, what has an obvious default, or about a webhook address or key."
+    ),
+    "parameters": {"type": "object", "required": ["questions"], "properties": {"questions": {
+        "type": "array", "description": "One to three, the most important first", "items": {
+            "type": "object", "required": ["question", "options"], "properties": {
+                "question": _string("One short, plain question"),
+                "options": {"type": "array", "items": {"type": "string"},
+                            "description": "Two to four short answers they can press; the one you'd pick first. "
+                                           "Real choices only: names from the list of people, real times"}}}}}},
+}  # fmt: skip
+
+
+def questions(args: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the model asked, tidied: at most three, each with two to four answers."""
+    found = []
+    for q in args.get("questions") or []:
+        text = " ".join(str(q.get("question") or "").split())[:200] if isinstance(q, dict) else ""
+        seen: list[str] = []
+        for o in (q.get("options") or []) if text else []:
+            o = " ".join(str(o).split())[:80]
+            if o and o.lower() not in [x.lower() for x in seen]:
+                seen.append(o)
+        if text and len(seen) >= 2:
+            found.append({"question": text, "options": seen[:4]})
+    return found[:3]
+
+
+def tools(stages: list[str], ask: bool = False) -> list[dict[str, Any]]:
     kinds = [*sorted(steps.LOGIC), *steps.ACTIONS]
     return [
+        *([ASK] if ask else []),
         {"name": "start", "description": "Name the automation and choose what starts it. Call this first, once.",
          "parameters": {"type": "object", "required": ["name", "trigger"], "properties": {
             "name": _string("Short name"), "description": _string("One sentence: what it does"),
@@ -232,7 +270,7 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
             "priority": _string("Create Task, Create GitHub Issue: Urgent is P0, High P1, Medium P2, Low P3", ["Urgent", "High", "Medium", "Low"]),
             "status": _string("Update Lead", ["NEW", "CONTACTED", "QUALIFIED", "DISQUALIFIED"]),
             "stage": _string("Change Deal Stage", stages or None),
-            "to": _string("Send Email. Usually {{lead.email}}"),
+            "to": _string("Send Email. Usually {{lead.email}}. An address, or the name of someone from the list; several separated by commas"),
             "subject": _string("Send Email, Create Calendar Event"),
             "message": _string("Email or Slack text, task details, or what Nova should write"),
             "hour": {"type": "integer", "description": "Create Calendar Event, 0 to 23"},
@@ -244,30 +282,70 @@ def tools(stages: list[str]) -> list[dict[str, Any]]:
             "audience": _string("Post to Dashboard: who sees it", list(steps.AUDIENCES)),
             "issue_title": _string("Create GitHub Issue: the issue's title"),
             "repo": _string("Create GitHub Issue: owner/name of the repository, only if they named one"),
-            "issue_type": _string("Create GitHub Issue", ["Task", "Bug"])}}},
+            "issue_type": _string("Create GitHub Issue", ["Task", "Bug"]),
+            "send_from": _string(
+                "Send Email: mailbox sends it from the company's own connected address; orion from ORION's. "
+                "Use mailbox when they name the company's address as the sender", ["orion", "mailbox"]),
+            "tag": _string("Mark Email: what to mark it as", ["spam", "dummy", "inbox"]),
+            "guidance": _string("Draft Email Reply: what Nova's reply should do, in a sentence")}}},
     ]  # fmt: skip
 
 
 RULES = """- A Condition splits in two with branch yes and no; leave out a side that does nothing. A Filter stops unless it holds. Every other step leads to one next step.
 - "A task in 3 days" is one Create Task with due_in_days 3, made now. Use a Wait only when the step itself must happen later, as in "wait two days, then email".
+- When they want a sign-off, approval or a person's yes before something is sent or changed, put a Wait for Approval before that step: assignee is who decides (a name from the list; leave it out for any Admin or Owner), message is what they are asked. The run goes on only if they approve.
 - "If they don't reply" can't be checked. Use a Wait, then a Filter on Lead Status equals NEW.
 - Steps can use values: {{lead.name}}, {{lead.first_name}}, {{lead.email}}, {{lead.company}}, {{lead.source}}, {{lead.score}}, {{deal.name}}, {{deal.amount}}, {{deal.stage}}, {{contact.name}}, {{task.title}}, {{owner.name}}. After an AI / Nova Action, {{nova.text}}. After Ask Your Data, {{data.answer}}. From GitHub triggers: {{github.repo}}, {{pull.number}}, {{pull.title}}, {{pull.author}}, {{pull.branch}}, {{pull.url}}, {{issue.number}}, {{issue.title}}, {{issue.url}}, {{commit.title}}, {{commit.author}}, {{commit.branch}}, {{commit.url}}.
 - For a report, summary or briefing about the company (tasks, people, attendance, leave, sessions, sales, calendar), use Ask Your Data with the question, then Post to Dashboard with message {{data.answer}}, and Send Email or Slack if they want it sent.
+- Email in the company inbox: start with Email Received. Conditions can use Email From, Email Name, Email Domain, Email Subject, Email Body, Email Words, and Email Tag (what ORION's own check made of it: inbox, spam or dummy). Mark Email sets one aside as spam or dummy, or keeps it (inbox); the mailbox itself is never changed. Draft Email Reply writes a reply that waits for a person to read and send: give guidance for Nova to follow, or message for an exact text. No step sends a reply or deletes mail by itself; if they ask for that, use Draft Email Reply or Mark Email and say so. Values: {{email.from}}, {{email.name}}, {{email.subject}}, {{email.body}}.
+- Send Email goes out from ORION's own address unless send_from is mailbox, which sends it from the company's connected mailbox (set up on the Inbox page). If they ask for it to come from the company's address, use send_from mailbox and say the company mailbox must be connected on the Inbox page. Never suggest HTTP Request for sending email.
+- A message with no place named ("send a message", "wish everyone", "remind the team") goes to Post to Dashboard: it needs no setup and everyone chosen sees it. Use Send Slack Notification only when they say Slack, and Send Email only when they say email or give an address. Never pick Slack or email for them.
 - WhatsApp, in-app notifications and other apps aren't available. Do the rest and say what you left out."""
 
 
-def facts(people: list[str], stages: list[str]) -> str:
+def facts(people: list[str], stages: list[str], email: str = "") -> str:
     return f"""- People: {", ".join(people) or "nobody yet"}. Someone else's name isn't possible: use "Record owner" and say so at the end.
-- Deal stages: {", ".join(stages) or "none yet"}."""
+- Deal stages: {", ".join(stages) or "none yet"}.{chr(10) + "- " + email if email else ""}"""
 
 
-def _system(people: list[str], stages: list[str]) -> str:
-    return f"""You build automations in ORION, a CRM, by calling tools. Call start, then add_step for every step in order. You may make all the calls at once.
+async def email_fact(p: Principal) -> str:
+    """How email can be sent here, so the model neither asks for setup that is
+    done nor promises a sender that isn't there."""
+    from apps.crm_api.services import mail  # it starts automations, which import the steps
+
+    async with get_sessionmaker()() as db:
+        box = await mail.company_box(db, p.workspace_id)
+    own = steps.email_ready()
+    if box is not None:
+        return (
+            f"Sending email: the company mailbox {box.address} is connected. Use send_from mailbox for "
+            "Send Email so it comes from that address"
+            + ("" if own else "; ORION has no address of its own on this server, so every email goes from it")
+            + ". It is already set up: never tell them to set up or connect a mailbox."
+        )
+    if own:
+        return (
+            "Sending email: it goes out from ORION's own address. No company mailbox is connected; to send "
+            "from the company's address they connect one on the Inbox page."
+        )
+    return (
+        "Sending email: nothing can send email here yet. Build the step anyway, and say that an Admin must "
+        "connect the company mailbox on the Inbox page before it can be activated."
+    )
+
+
+def _system(people: list[str], stages: list[str], email: str = "", ask: bool = False) -> str:
+    first = (
+        "If something it can't work without is missing and you would have to guess it, call ask instead, alone, "
+        "and build nothing yet. Their answers come back in the next message under \"More details\": then build. "
+        if ask else "Don't ask anything: choose sensible values for whatever they left open, and say which you chose. "
+    )
+    return f"""You build automations in ORION, a CRM, by calling tools. Call start, then add_step for every step in order. You may make all the calls at once. {first}
 
 Rules:
 - Build exactly what was asked, with the fewest steps. Don't add steps nobody asked for.
 {RULES}
-{facts(people, stages)}
+{facts(people, stages, email)}
 
 When the tools answer that it's complete, reply with one or two plain sentences: what it does, and anything the person still has to fill in or that you couldn't do. Never say it is active."""
 
@@ -290,6 +368,11 @@ def settings(kind: str, args: dict[str, Any]) -> dict[str, Any]:
 
 def _apply(d: Draft, call: dict[str, Any]) -> tuple[dict[str, Any] | None, str]:
     args = call.get("args") or {}
+    if call.get("name") == "ask" and d.may_ask:
+        if d.nodes:
+            return None, "You have started building: finish it, and say in your summary what they should check"
+        d.asks = questions(args)
+        return ({"ask": d.asks}, "asked") if d.asks else (None, "Give each question two to four answers to press")
     if call.get("name") == "start":
         kind = str(args.get("trigger"))
         if kind not in steps.TRIGGERS:
@@ -388,7 +471,7 @@ async def converse(
         assert turn is not None
         used.append(nova_models.Used("build", turn))
         note = said.strip() or note
-        if not answers:
+        if not answers or any(a == "asked" for _, a in answers):  # nothing to do, or waiting for the person
             break
         bad = wrong()
         fixing = bool(bad)
@@ -404,8 +487,11 @@ async def converse(
     yield {"said": note}
 
 
-async def build(p: Principal, asked: str, used: list[nova_models.Used]) -> AsyncIterator[dict[str, Any]]:
-    """Yields {node, edge?, name?} per step, then {done, note, by} or {error}."""
+async def build(
+    p: Principal, asked: str, used: list[nova_models.Used], ask: bool = False
+) -> AsyncIterator[dict[str, Any]]:
+    """Yields {node, edge?, name?} per step, then {done, note, by} or {error}. With
+    `ask`, it may yield {ask: [{question, options}]} then {done, waiting} and build nothing."""
     if not gemini.configured():
         d = recipe(closest(asked))
         yield {"name": d.name, "description": d.description, "node": d.nodes[0]}
@@ -414,7 +500,9 @@ async def build(p: Principal, asked: str, used: list[nova_models.Used]) -> Async
         yield {"done": True, "by": "ready-made", "note": f"{d.description} This is the closest ready-made automation: Nova’s AI isn’t set up on this server, so it couldn’t follow your exact words."}
         return
     people, stages = await around(p)
+    email = await email_fact(p)
     d, note = Draft(), ""
+    d.may_ask = ask
 
     def review() -> str:
         return (
@@ -423,13 +511,16 @@ async def build(p: Principal, asked: str, used: list[nova_models.Used]) -> Async
         )
 
     async for event in converse(
-        used, [{"role": "user", "parts": [{"text": asked}]}], system=_system(people, stages), tools=tools(stages),
+        used, [{"role": "user", "parts": [{"text": asked}]}], system=_system(people, stages, email, ask), tools=tools(stages, ask),
         apply=lambda c: _apply(d, c), wrong=lambda: left(d), review=review,
     ):  # fmt: skip
         if "said" in event:
             note = event["said"]
         else:
             yield event
+    if d.asks and len(d.nodes) < 2:
+        yield {"done": True, "waiting": True}
+        return
     if len(d.nodes) < 2:
         yield {"error": note[:400] or "Nova couldn’t turn that into an automation. Say what should start it and what should happen"}
         return
@@ -438,5 +529,5 @@ async def build(p: Principal, asked: str, used: list[nova_models.Used]) -> Async
 
 __all__ = [
     "CONFIG", "GAP_X", "GAP_Y", "RECIPES", "RULES", "Draft", "around", "build", "closest", "converse",
-    "facts", "left", "recipe", "settings", "tools",
+    "facts", "left", "questions", "recipe", "settings", "tools",
 ]  # fmt: skip

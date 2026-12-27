@@ -189,3 +189,49 @@ async def test_it_can_ask_instead_of_guessing_and_never_replaces_without_a_key(
     assert len(got) == 1 and "isn’t set up" in got[0]["error"]
     r = await crm_client.post(f"{N}/build", headers=co_.h("manager"), json={"text": "anything", "current": hot()})
     assert r.status_code == 403
+
+
+async def build(c: AsyncClient, co: Company, text: str, **more: Any) -> list[dict[str, Any]]:
+    r = await c.post(f"{N}/build", headers=co.h("admin"), json={"text": text, **more})
+    assert r.status_code == 200, r.text
+    return [json.loads(x[6:]) for x in r.text.split("\n\n") if x.startswith("data: ")]
+
+
+async def test_building_asks_first_with_answers_to_press_then_builds(
+    crm_client: AsyncClient, co_: Company, model: FakeModel  # noqa: F811
+) -> None:
+    asking = call("ask", questions=[
+        {"question": "Who should the email go to?", "options": ["The lead", "The lead's owner", "the lead"]},
+        {"question": "When?", "options": ["Only one"]},  # not a choice: dropped
+        {"question": "What time each day?", "options": ["9:00 AM", "1:00 PM", "6:00 PM", "8:00 AM", "Noon"]},
+    ])  # fmt: skip
+    model.script = [[asking]]
+    got = await build(crm_client, co_, "Email people every day", ask=True)
+    # One call to the model, nothing built, and the questions tidied.
+    assert got == [
+        {"ask": [
+            {"question": "Who should the email go to?", "options": ["The lead", "The lead's owner"]},
+            {"question": "What time each day?", "options": ["9:00 AM", "1:00 PM", "6:00 PM", "8:00 AM"]},
+        ]},
+        {"done": True, "waiting": True},
+    ]  # fmt: skip
+    assert len(model.sent) == 1 and "ask" in model.offered
+    assert "call ask instead" in model.sent[0]["systemInstruction"]["parts"][0]["text"]
+
+    # The answers come back with the request, and it builds.
+    model.sent.clear()
+    model.script = [
+        [call("start", name="Daily email", trigger="Scheduled Trigger", schedule="Every day at 9:00 AM"),
+         call("add_step", id="s1", type="Post to Dashboard", title="Tell everyone", after="trigger", card_title="Hello", message="Good morning")],
+        say("Every day at 9 it posts a card."),
+    ]  # fmt: skip
+    got = await build(crm_client, co_, "Email people every day\n\nMore details:\n- What time each day? 9:00 AM", ask=True)
+    assert [bool(e.get("node")) for e in got] == [True, True, False] and got[-1]["done"]
+
+    # Asked twice already: the builder stops offering it, and Nova is told to choose.
+    model.sent.clear()
+    model.script = [[asking], say("I couldn't.")]
+    got = await build(crm_client, co_, "Email people every day")
+    assert "ask" not in model.offered and "ask" not in got[0]
+    assert "Don't ask anything" in model.sent[0]["systemInstruction"]["parts"][0]["text"]
+    assert model.results()[0].startswith("There's no such tool")

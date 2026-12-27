@@ -10,6 +10,9 @@ import { conditionFields, DAY_NAMES, GITHUB_TRIGGERS, isReady, recordOf, schedul
 import type { AutomationNode, AutomationNodeConfig, ConditionRule } from "../types";
 
 const field = "orion-glass-control h-9 w-full rounded-lg px-3 text-sm text-foreground outline-none focus:border-primary/45";
+/** What the server sends in place of a stored secret, and takes back to mean "unchanged". */
+const SAVED = "•••• saved";
+const savedNote = <p className="mt-1 text-xs text-muted-foreground">Saved and encrypted. It is never shown again; type a new one to replace it.</p>;
 const area = "orion-glass-control w-full resize-y rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-primary/45";
 
 const AUDIENCES = ["Owners and Admins", "Managers and above", "Team Leads and above", "Everyone"];
@@ -151,6 +154,14 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
             <button type="button" onClick={() => set("conditions", [...rules, { id: crypto.randomUUID(), field: fields[0] ?? "", operator: "equals", value: "", join: "AND" }])} className="orion-glass-control mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-xs text-foreground"><Plus className="h-3.5 w-3.5" />Add a condition</button>
           </section>
         ) : null}
+        {kind === "Wait for Approval" ? (
+          <>
+            <p className="rounded-lg border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">The run stops here. The person is told in ORION and by email, and answers on the automation’s Results. Nothing after this step happens until they approve.</p>
+            <Row label="Who decides">{pick("assignee", (catalog?.people ?? []), "Any Admin or Owner")}</Row>
+            <Row label="What they are asked" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={3} placeholder="Send the offer to {{lead.name}}?" className={area} /></Row>
+            <Row label="Wait for an answer for" hint="With no answer by then, the run is cancelled.">{pick("approvalHours", [["24", "1 day"], ["72", "3 days"], ["168", "1 week"], ["720", "30 days"]])}</Row>
+          </>
+        ) : null}
         {kind === "Wait / Delay" ? <div className="grid grid-cols-2 gap-2"><Row label="Wait for">{number("delayValue", 1, 365)}</Row><Row label="Unit">{pick("delayUnit", [["minutes", "Minutes"], ["hours", "Hours"], ["days", "Days"]], "Choose")}</Row></div> : null}
 
         {kind === "Create Task" ? (
@@ -183,14 +194,20 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
         {kind === "Send Email" ? (
           <>
             {catalog && !catalog.email_ready ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-foreground">Email isn’t set up on this server yet. You can build and test this, but not activate it.</p> : null}
-            <Row label="To">{text("to", "{{lead.email}}")}</Row>
+            <Row label="Send from" hint={catalog?.mailbox ? "From the company mailbox, replies come back to the Inbox." : "To send from your company's own address, connect its mailbox on the Inbox page."}>
+              {pick("sendFrom", [["orion", "ORION's address"], ...(catalog?.mailbox ? [["mailbox", `Company mailbox · ${catalog.mailbox}`] as [string, string]] : config.sendFrom === "mailbox" ? [["mailbox", "Company mailbox (not connected yet)"] as [string, string]] : [])])}
+            </Row>
+            <Row label="To" hint="An email address, or the name of someone here. For several, separate them with commas: each gets their own copy.">{text("to", "{{lead.email}}")}</Row>
             <Row label="Subject">{text("subject")}</Row>
             <Row label="Message" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={7} className={area} /></Row>
           </>
         ) : null}
         {kind === "Send Slack Notification" ? (
           <>
-            <Row label="Slack webhook address" hint="In Slack: Apps → Incoming Webhooks → choose the channel, then copy its address.">{text("url", "https://hooks.slack.com/services/…")}</Row>
+            <Row label="Slack webhook address" hint="In Slack: Apps → Incoming Webhooks → choose the channel, then copy its address.">
+              <input type="password" autoComplete="off" value={config.url === SAVED ? "" : config.url ?? ""} onChange={(e) => set("url", e.target.value)} placeholder={config.url === SAVED ? "Saved" : "https://hooks.slack.com/services/…"} className={field} />
+              {config.url === SAVED ? savedNote : null}
+            </Row>
             <Row label="Message" hint={hint}><textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={4} className={area} /></Row>
           </>
         ) : null}
@@ -218,12 +235,36 @@ export function NodeConfigPanel({ node, trigger, catalog, automationId, onClose,
             <Row label="Who sees it" hint="It shows on their dashboard. Each run puts up a new card; earlier ones stay in its history.">{pick("audience", catalog?.audiences?.length ? catalog.audiences : AUDIENCES)}</Row>
           </>
         ) : null}
+        {kind === "Mark Email" ? (
+          <Row label="Mark the email as" hint="ORION's own note: the mailbox itself isn't changed, and anyone reading the inbox can undo it. Spam and dummy emails are set aside from the main list.">
+            {pick("tag", [["spam", "Spam"], ["dummy", "Dummy or test message"], ["inbox", "A real email (keep in the inbox)"]])}
+          </Row>
+        ) : null}
+        {kind === "Draft Email Reply" ? (
+          <>
+            <p className="rounded-lg border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">The reply is not sent. It waits in the Inbox until someone reads it and presses Send. Emails marked spam or dummy get no reply.</p>
+            <Row label="What should the reply do?" hint="Nova writes the reply from the email, following this. Leave empty for a plain, polite answer.">
+              <textarea value={config.guidance ?? ""} onChange={(e) => set("guidance", e.target.value)} rows={3} placeholder="Thank them, and say we will answer within one working day" className={area} />
+            </Row>
+            <Row label="Or use this exact text" hint={`Fill this in to skip Nova. ${hint}`}>
+              <textarea value={config.message ?? ""} onChange={(e) => set("message", e.target.value)} rows={5} placeholder={"Hello {{email.name}},\n\nThanks for writing. We will get back to you shortly.\n\nRegards"} className={area} />
+            </Row>
+          </>
+        ) : null}
         {kind === "HTTP Request" ? (
           <>
             <div className="grid grid-cols-[100px_1fr] gap-2"><Row label="Method">{pick("method", ["POST", "GET", "PUT", "PATCH", "DELETE"])}</Row><Row label="Address">{text("url", "https://…")}</Row></div>
-            <Row label="Headers (JSON)" hint="Anyone who can edit automations can read these."><textarea value={config.headers ?? ""} onChange={(e) => set("headers", e.target.value)} rows={2} className={`${area} font-mono text-xs`} /></Row>
+            <Row label="Headers (JSON)" hint="Where API keys go. Stored encrypted and never shown again once saved.">
+              <textarea value={config.headers === SAVED ? "" : config.headers ?? ""} onChange={(e) => set("headers", e.target.value)} rows={2} placeholder={config.headers === SAVED ? "Saved" : '{"Authorization": "Bearer …"}'} className={`${area} font-mono text-xs`} />
+              {config.headers === SAVED ? savedNote : null}
+            </Row>
             <Row label="Body (JSON)" hint={hint}><textarea value={config.body ?? ""} onChange={(e) => set("body", e.target.value)} rows={5} placeholder={'{"email": "{{lead.email}}"}'} className={`${area} font-mono text-xs`} /></Row>
           </>
+        ) : null}
+        {node.category === "action" ? (
+          <Row label="If this step fails" hint="After its retries. A step that carries on is still shown as failed in the run.">
+            {pick("onFail", [["stop", "Stop the run"], ["continue", "Carry on with the next step"]])}
+          </Row>
         ) : null}
       </div>
       <footer className="flex items-center justify-between gap-2 border-t border-border p-3">

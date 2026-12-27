@@ -12,9 +12,10 @@ const WHAT: Record<Category, string> = {
   meeting: "Invitations, changes, cancellations and 15-minute reminders",
   attendance: "A receipt each time you punch in or out, with the time and place",
   team: "Leave, attendance and finished or overdue work of people you manage",
+  automation: "An automation you saved (or any, for Admins and Owners) failed, was switched off, or is working again",
 };
 
-const ORDER: Category[] = ["task", "leave", "meeting", "attendance", "team"];
+const ORDER: Category[] = ["task", "leave", "meeting", "attendance", "team", "automation"];
 
 /** Email on or off per kind. Notifications always appear in ORION either way. */
 export function EmailPreferences() {

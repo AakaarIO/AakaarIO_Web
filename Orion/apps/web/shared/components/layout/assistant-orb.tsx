@@ -2,12 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowUpRight, Send, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Bot, Send, Sparkles, Square, SquarePen, TriangleAlert, X } from "lucide-react";
 
 import { useCan } from "@/features/access/api";
 import { useNova } from "@/features/nova/api";
+import { Answer } from "@/features/nova/components/answer";
+import { AskCard } from "@/features/nova/components/ask-card";
+import { PlanCard } from "@/features/nova/components/plan-card";
 import { SourceGraph } from "@/features/nova/components/source-graph";
+import { useNovaRun } from "@/features/nova/run-store";
 import { novaSources, playbooks } from "@/features/nova/sources";
+import { useNovaChat } from "@/features/nova/use-chat";
 import { cn } from "@/shared/lib/utils";
 
 /** Questions about the page someone is on. Nova can answer each from ORION's data. */
@@ -21,6 +26,8 @@ const pageContext: Record<string, { label: string; prompts: string[] }> = {
   "/team": { label: "Team", prompts: ["Who has the most open work?", "Who has room for more work?"] },
 };
 const fallback = { label: "your workspace", prompts: ["What needs my attention today?", "What is late, and who has it?"] };
+/** Building an automation happens in the builder, with Nova beside it. */
+const wantsAutomation = (text: string) => /\b(automat\w*|workflow)\b/i.test(text) && /\b(build|create|make|set ?up|add|design)\b/i.test(text);
 
 /** True while a record panel or dialog (other than Nova's own) is open, so the
  *  floating button never sits on top of its buttons (QA ORN-32). */
@@ -55,7 +62,9 @@ export function AssistantOrb() {
   const connected = sources.filter((s) => s.state === "connected").length;
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const covered = useOverlayOpen(panelRef);
+  const running = useNovaRun((s) => s.run?.state === "running");
 
   const context = useMemo(() => {
     const key = Object.keys(pageContext).find((route) => pathname === route || pathname.startsWith(`${route}/`));
@@ -86,15 +95,42 @@ export function AssistantOrb() {
     return () => window.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
+  // The conversation happens here, on the page they are on. It is the same one
+  // Nova's own page shows, so it can be picked up in either place.
+  const chat = useNovaChat(context.label);
+  const { restore } = chat;
+  const talking = chat.messages.length > 0;
+
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (!open) return;
+    inputRef.current?.focus();
+    void restore();
+  }, [open, restore]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [chat.messages, chat.doing, chat.problem]);
+  // A plan is being carried out: Nova opens each page, so get out of its way.
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setOpen(false), 0);
+    return () => clearTimeout(t);
+  }, [running]);
 
   function go(prompt?: string) {
+    const text = (prompt ?? "").trim();
+    if (!text) return;
     setInput("");
-    setOpen(false);
-    router.push(prompt ? `/ai?prompt=${encodeURIComponent(prompt)}` : "/ai");
+    if (wantsAutomation(text) && can("automations:write|automations:own")) {
+      setOpen(false);
+      router.push(`/automations/new?nova=${encodeURIComponent(text)}`);
+      return;
+    }
+    void chat.send(text);
   }
+  function fullPage() {
+    setOpen(false);
+    router.push(chat.chatId ? `/ai?chat=${chat.chatId}` : "/ai");
+  }
+  const left = nova?.limit == null ? null : Math.max(0, nova.limit - nova.used);
+  const off = !nova?.ready || left === 0;
 
   // Nova is already there: its own page, and the automation builder (whose
   // corner this button would cover).
@@ -111,35 +147,70 @@ export function AssistantOrb() {
           ref={panelRef}
           role="dialog"
           aria-label="Nova assistant"
-          className="orion-solid fixed bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 max-h-[calc(100dvh-8rem-var(--keyboard-inset))] overflow-y-auto z-50 flex w-[360px] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating"
+          className={cn(
+            "orion-solid fixed bottom-[calc(6rem+env(safe-area-inset-bottom)+var(--keyboard-inset))] right-5 z-50 flex max-h-[calc(100dvh-8rem-var(--keyboard-inset))] max-w-[calc(100vw-2.5rem)] flex-col gap-3 rounded-3xl p-4 shadow-floating",
+            talking ? "h-[640px] w-[440px]" : "w-[360px] overflow-y-auto",
+          )}
         >
           <header className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />Nova</p>
               <p className="mt-0.5 truncate text-xs text-muted-foreground">{!nova ? "Connecting…" : !nova.ready ? "Not set up on this server yet" : `${connected} connected · looking at ${context.label}`}</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"><X className="h-4 w-4" /></button>
+            <div className="flex shrink-0 items-center gap-1">
+              {talking ? <button type="button" onClick={chat.fresh} aria-label="New chat" title="New chat" className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"><SquarePen className="h-4 w-4" /></button> : null}
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="grid h-9 w-9 place-items-center rounded-lg text-muted-foreground transition hover:bg-foreground/[0.08] hover:text-foreground"><X className="h-4 w-4" /></button>
+            </div>
           </header>
 
-          {nova ? (
+          {talking ? (
+            <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1" aria-live="polite" aria-busy={chat.busy}>
+              {chat.messages.map((m, at) => m.role === "user"
+                ? <p key={m.id} className="max-w-[88%] self-end whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-primary/20 px-3 py-2 text-sm text-foreground">{m.text}</p>
+                : m.text ? (
+                  <div key={m.id} className="flex gap-2">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><Bot className="h-3 w-3" aria-hidden="true" /></span>
+                    <div className="min-w-0 flex-1 space-y-2.5 rounded-2xl rounded-tl-md bg-foreground/[0.04] px-3 py-2.5">
+                      <Answer text={m.text} />
+                      {m.asked?.length ? (at === chat.messages.length - 1
+                        ? <AskCard questions={m.asked} choices={m.choices ?? []} disabled={chat.busy || off} onSend={(reply) => void chat.send(reply)} />
+                        : <ol className="list-decimal space-y-1 pl-5 text-sm text-foreground/90 marker:text-muted-foreground">{m.asked.map((q) => <li key={q}>{q}</li>)}</ol>) : null}
+                      {m.plan ? <PlanCard plan={m.plan} message={m.id} chat={chat.chatId} /> : null}
+                    </div>
+                  </div>
+                ) : null)}
+              {chat.doing && chat.doing !== "Writing" ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10"><Sparkles className="h-3 w-3 animate-pulse text-primary motion-reduce:animate-none" aria-hidden="true" /></span>{chat.doing}…</p> : null}
+              {chat.problem ? (
+                <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
+                  <TriangleAlert className="h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" /><span className="min-w-0 flex-1">{chat.problem.text}</span>
+                  <button type="button" className="text-xs font-medium text-primary" onClick={() => void chat.send(chat.problem!.question)}>Ask again</button>
+                </div>
+              ) : null}
+              <div ref={end} />
+            </div>
+          ) : null}
+
+          {nova && !talking ? (
             <SourceGraph compact sources={sources} selected="" busy={false}
               stats={[{ value: connected, label: "Connected" }, { value: nova.repositories.length, label: nova.repositories.length === 1 ? "Repository" : "Repositories" }, { value: nova.limit === null ? nova.used : Math.max(0, nova.limit - nova.used).toLocaleString("en-IN"), label: nova.limit === null ? "Asked" : "Left" }]}
               onAsk={() => go(playbooks[0].ask)}
               onSelect={(id) => { const s = sources.find((x) => x.id === id); go(s?.ask); }} />
           ) : null}
 
-          <div className="flex flex-col gap-1.5">
+          {talking ? null : <div className="flex flex-col gap-1.5">
             {context.prompts.map((prompt) => (
               <button key={prompt} type="button" onClick={() => go(prompt)} className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2 text-left text-sm text-foreground/90 transition hover:border-primary/40"><Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />{prompt}</button>
             ))}
-          </div>
+          </div>}
 
-          <form onSubmit={(event) => { event.preventDefault(); if (input.trim()) go(input.trim()); }} className="orion-glass-control flex items-center gap-2 rounded-xl px-3 py-2 transition">
-            <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} aria-label="Ask Nova" placeholder={`Ask about ${context.label.toLowerCase()}`} className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
-            <button type="submit" aria-label="Send to Nova" disabled={!input.trim()} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5" /></button>
+          <form onSubmit={(event) => { event.preventDefault(); if (input.trim() && !chat.busy) go(input.trim()); }} className="orion-glass-control flex items-center gap-2 rounded-xl px-3 py-2 transition">
+            <input ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={2000} aria-label="Ask Nova" placeholder={talking ? "Reply, or ask something else" : `Ask about ${context.label.toLowerCase()}, or tell Nova what to do`} className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground" />
+            {chat.busy
+              ? <button type="button" aria-label="Stop" onClick={chat.stop} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-foreground/10 text-foreground transition hover:bg-foreground/15"><Square className="h-3 w-3" /></button>
+              : <button type="submit" aria-label="Send to Nova" disabled={!input.trim() || off} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40"><Send className="h-3.5 w-3.5" /></button>}
           </form>
 
-          <button type="button" onClick={() => go()} className="flex items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-primary transition hover:text-primary/80">Open full assistant<ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
+          <button type="button" onClick={fullPage} className="flex shrink-0 items-center justify-center gap-1.5 border-t border-border pt-3 text-xs text-primary transition hover:text-primary/80">{talking ? "Open this in the full assistant" : "Open full assistant"}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </div>
       ) : null}
 

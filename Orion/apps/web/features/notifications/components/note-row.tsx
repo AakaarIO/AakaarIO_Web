@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CheckSquare, Clock3, Palmtree, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarClock, CheckSquare, Clock3, Palmtree, UsersRound, Workflow, type LucideIcon } from "lucide-react";
 import type { Category, Note } from "@/features/people/api";
 import { cn } from "@/shared/lib/utils";
 
@@ -10,6 +10,7 @@ export const CATEGORY: Record<Category, { label: string; icon: LucideIcon; tone:
   meeting: { label: "Meetings", icon: CalendarClock, tone: "text-info bg-info/10" },
   attendance: { label: "Attendance", icon: Clock3, tone: "text-warning bg-warning/10" },
   team: { label: "Your team", icon: UsersRound, tone: "text-foreground bg-foreground/10" },
+  automation: { label: "Automations", icon: Workflow, tone: "text-primary bg-primary/10" },
 };
 
 export function ago(iso: string, now = Date.now()) {

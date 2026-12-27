@@ -13,6 +13,7 @@ The workflows themselves are in /api/v1/automation-store.
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -24,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.crm_api.models.automation import AutomationCard, AutomationRun
 from apps.crm_api.models.pipeline_stage import PipelineStage
 from apps.crm_api.routers.automation_store import _Caller, _caller, mine, owner_of
-from apps.crm_api.services import automation, github_sync, nova_build
+from apps.crm_api.services import automation, github_sync, mail, nova_build
 from apps.crm_api.services import automation_steps as steps
 from apps.crm_api.services.work import IST
 from shared.auth_rbac import levels
@@ -80,8 +81,12 @@ async def _own_ids(db: AsyncSession, c: _Caller) -> set[str] | None:
     return {str(a.get("id")) for a in mine(store.document if store else {}, c.user_id)["automations"]}
 
 
-def _check(a: dict[str, Any], *, dry: bool) -> None:
-    found = steps.problems(a.get("nodes") or [], a.get("edges") or [])
+async def _has_mailbox(db: AsyncSession, c: Principal) -> bool:
+    return await mail.company_box(db, c.workspace_id) is not None
+
+
+def _check(a: dict[str, Any], *, dry: bool, mailbox: bool) -> None:
+    found = steps.problems(a.get("nodes") or [], a.get("edges") or [], mailbox)
     if dry:  # a test sends nothing, so email and Nova needn't be set up yet
         found = [p for p in found if "set up on this server" not in p["message"]]
     if found:
@@ -113,6 +118,8 @@ async def catalog(db: Db, c: Read) -> dict[str, Any]:
         "people": [name or email for name, email in people],
         "stages": list(stages.scalars()),
         "email_ready": steps.email_ready(),
+        # The company's own address, when its mailbox is connected (the Inbox page).
+        "mailbox": getattr(await mail.company_box(db, c.workspace_id), "address", None),
         "nova_ready": gemini.configured(),
         "refusal": await automation.refusal(db, c.workspace_id),
     }
@@ -278,7 +285,7 @@ async def runs(
 async def check(automation_id: str, db: Db, c: Read) -> dict[str, Any]:
     a = await _find(db, c, automation_id)
     return {
-        "problems": steps.problems(a.get("nodes") or [], a.get("edges") or []),
+        "problems": steps.problems(a.get("nodes") or [], a.get("edges") or [], await _has_mailbox(db, c)),
         "refusal": await automation.refusal(db, c.workspace_id),
     }
 
@@ -286,7 +293,7 @@ async def check(automation_id: str, db: Db, c: Read) -> dict[str, Any]:
 @router.post("/{automation_id}/test")
 async def test(automation_id: str, db: Db, c: Write) -> dict[str, Any]:
     a = await _find(db, c, automation_id)
-    _check(a, dry=True)
+    _check(a, dry=True, mailbox=await _has_mailbox(db, c))
     if not await shared_limiter().hit(f"automation-test:{c.workspace_id}", limit=30):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many tests. Wait a minute")
     # A test answers "Ask Your Data" with the tester's own access.
@@ -304,7 +311,7 @@ async def run_now(automation_id: str, payload: RunIn, db: Db, c: Write) -> dict[
         raise HTTPException(
             status.HTTP_409_CONFLICT, "This automation runs by itself when a record changes"
         )
-    _check(a, dry=False)
+    _check(a, dry=False, mailbox=await _has_mailbox(db, c))
     kinds = {n.get("type") for n in a.get("nodes") or [] if isinstance(n, dict)}
     if not c.may_change and (blocked := sorted(kinds & steps.CHANGES)):
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"{blocked[0]} changes things, and your access doesn't include such steps")
@@ -323,6 +330,114 @@ async def run_now(automation_id: str, payload: RunIn, db: Db, c: Write) -> dict[
     run.status = "running"
     run.lease_until = datetime.now(UTC) + automation.LEASE
     db.add(run)
+    from shared.audit.service import AuditService
+
+    await AuditService(db, c.workspace_id).record(
+        action="automation.run_by_hand", entity_type="automation", actor_id=c.user_id,
+        after={"id": automation_id[:64], "name": str(a.get("name") or "")[:200]},
+    )  # fmt: skip
+    await db.commit()
+    await automation.execute(db, run)
+    return out(await db.get_one(AutomationRun, run.id, populate_existing=True))
+
+
+class DecisionIn(BaseModel):
+    approve: bool
+    note: str = Field("", max_length=300)
+
+
+async def _asked(db: AsyncSession, p: Principal, automation_id: str, run_id: uuid.UUID, lock: bool = False) -> tuple[AutomationRun, str]:
+    """A run and its approval step, for the person it asks or an Admin or Owner.
+    They need no access to automations: being asked is enough. To anyone else it
+    doesn't exist."""
+    run = await db.get(AutomationRun, run_id, with_for_update=lock)
+    if run is None or run.workspace_id != p.workspace_id or run.automation_id != automation_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    node_id = next((s["nodeId"] for s in reversed(run.steps or []) if s.get("type") == "Wait for Approval"), "")
+    key = automation.approval_key(node_id)
+    if not node_id or (str(p.user_id) != run.data.get(f"{key}.who") and p.level < levels.ADMIN):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    return run, key
+
+
+@router.get("/{automation_id}/runs/{run_id}/approval")
+async def approval(automation_id: str, run_id: uuid.UUID, db: Db, p: Me) -> dict[str, Any]:
+    """What is being asked, for the page the notification opens."""
+    run, key = await _asked(db, p, automation_id, run_id)
+    node = next((n for n in run.graph.get("nodes") or [] if automation.approval_key(n.get("id", "")) == key), {})
+    said = str(run.data.get(key) or "")
+    last = (run.steps or [{}])[-1]
+    return {
+        "automation": str(run.graph.get("name") or "Automation"), "title": str(node.get("title") or "Approval"),
+        "question": steps.render(str((node.get("config") or {}).get("message") or ""), run.data)[:600],
+        "about": run.record_name, "state": said if run.status == "waiting" or said != "pending" else "expired",
+        "by": str(run.data.get(f"{key}.by") or ""), "note": str(run.data.get(f"{key}.note") or ""),
+        "answerBy": run.resume_at.isoformat() if run.resume_at and said == "pending" else None,
+        "ended": last.get("message") if run.status == "cancelled" else None,
+    }  # fmt: skip
+
+
+@router.post("/{automation_id}/runs/{run_id}/decision")
+async def decide(automation_id: str, run_id: uuid.UUID, payload: DecisionIn, db: Db, c: Me) -> dict[str, Any]:
+    """Yes or no to a run that is waiting at a Wait for Approval step. Only the
+    person it asks, or an Admin or Owner, may answer; the run goes on by itself."""
+    run, key = await _asked(db, c, automation_id, run_id, lock=True)
+    if run.status != "waiting" or run.data.get(key) != "pending":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This run isn't waiting for an approval")
+    me = await db.get_one(User, c.user_id)
+    name = me.full_name or me.email
+    run.data = {
+        **run.data, key: "approved" if payload.approve else "rejected",
+        f"{key}.by": name[:200], f"{key}.note": " ".join(payload.note.split()),
+    }  # fmt: skip
+    run.resume_at = datetime.now(UTC)
+    from shared.audit.service import AuditService
+
+    await AuditService(db, c.workspace_id).record(
+        action="automation.approved" if payload.approve else "automation.rejected", entity_type="automation",
+        actor_id=c.user_id, after={"id": automation_id[:64], "name": str(run.graph.get("name") or "")[:200]},
+    )  # fmt: skip
+    await db.commit()
+    automation.work_soon()
+    return out(await db.get_one(AutomationRun, run.id, populate_existing=True))
+
+
+@router.post("/{automation_id}/runs/{run_id}/retry")
+async def run_again(automation_id: str, run_id: uuid.UUID, db: Db, c: Write) -> dict[str, Any]:
+    """A failed run, again, from the step that failed: the steps before it are not
+    repeated, so nothing they sent goes out twice. It uses the automation as it is
+    now, so a step that has since been put right runs the corrected way."""
+    a = await _find(db, c, automation_id)
+    old = await db.get(AutomationRun, run_id)
+    if old is None or old.workspace_id != c.workspace_id or old.automation_id != automation_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    if old.mode != "live" or old.status != "failed":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only a real run that failed can be run again")
+    if a.get("status") != "Active":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Activate the automation first")
+    _check(a, dry=False, mailbox=await _has_mailbox(db, c))
+    kinds = {n.get("type") for n in a.get("nodes") or [] if isinstance(n, dict)}
+    if not c.may_change and (blocked := sorted(kinds & steps.CHANGES)):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"{blocked[0]} changes things, and your access doesn't include such steps")
+    if no := await automation.refusal(db, c.workspace_id):
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, no)
+    failed = next((s for s in reversed(old.steps) if s.get("status") == "Failed"), None)
+    ids = {n.get("id") for n in a.get("nodes") or [] if isinstance(n, dict)}
+    if failed is None or failed.get("nodeId") not in ids:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The step that failed is no longer in this automation, so it can't pick up from there")
+    run = automation.new_run(
+        a, c.workspace_id, "live", record_type=old.record_type, record_id=old.record_id,
+        record_name=(f"{old.record_name or 'Run'} (again)")[:300], data=dict(old.data),
+    )  # fmt: skip
+    run.next_node, run.status = failed["nodeId"], "running"
+    run.lease_until = datetime.now(UTC) + automation.LEASE
+    db.add(run)
+    from shared.audit.service import AuditService
+
+    await AuditService(db, c.workspace_id).record(
+        action="automation.run_again", entity_type="automation", actor_id=c.user_id,
+        after={"id": automation_id[:64], "name": str(a.get("name") or "")[:200], "from_step": str(failed.get("nodeTitle") or "")[:200]},
+    )  # fmt: skip
     await db.commit()
     await automation.execute(db, run)
     return out(await db.get_one(AutomationRun, run.id, populate_existing=True))

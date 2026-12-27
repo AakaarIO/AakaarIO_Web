@@ -27,6 +27,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.calendar_event import CalendarEvent
+from apps.crm_api.models.mail import MailMessage
 from apps.crm_api.models.task import Task
 from apps.crm_api.models.team import SyncRoom, Team, TeamMember
 from apps.crm_api.services.nova_tools import (
@@ -680,6 +681,60 @@ async def update_meeting(
     )  # fmt: skip
 
 
+# ── the company inbox ─────────────────────────────────────────────────────
+async def _email(c: Ctx, email: str) -> MailMessage:
+    """One recent email, by its subject or who sent it."""
+    like = _like(email)
+    rows = list(
+        (
+            await c.db.execute(
+                select(MailMessage)
+                .where(
+                    MailMessage.workspace_id == c.p.workspace_id,
+                    MailMessage.received_at >= datetime.now(c.tz) - timedelta(days=30),
+                    or_(MailMessage.subject.ilike(like), MailMessage.from_email.ilike(like), MailMessage.from_name.ilike(like)),
+                )
+                .order_by(MailMessage.received_at.desc())
+                .limit(6)
+            )
+        ).scalars()
+    )  # fmt: skip
+    if not rows:
+        raise LookupError_(f"No email in the last 30 days matches {email!r}. Look at company_inbox for its subject")
+    exact = [m for m in rows if m.subject.lower() == email.strip().lower()]
+    if len(exact or rows) > 1 and not exact:
+        listed = "; ".join(f"“{m.subject}” from {m.from_name or m.from_email}" for m in rows[:5])
+        raise LookupError_(f"Several emails match: {listed}. Ask with ask_person which one")
+    return (exact or rows)[0]
+
+
+async def draft_email_reply(c: Ctx, email: str, guidance: str = "", text: str = "") -> dict[str, Any]:
+    _held(c)
+    m = await _email(c, email)
+    if m.tag != "inbox":
+        raise LookupError_(f"That email is set aside as {m.tag}. It has to be moved back to the inbox before it is answered")
+    who = m.from_name or m.from_email
+    said = f"Draft a reply to **{who}** about “{m.subject or '(no subject)'}”"
+    said += ", with your text" if text.strip() else ", written by Nova"
+    return _step(
+        c, "draft_email_reply",
+        {"message_id": str(m.id), "guidance": guidance.strip()[:1000], "text": text.strip()[:20_000]},
+        said + ". It waits in the Inbox for you to read and send", "/inbox?view=waiting",
+    )  # fmt: skip
+
+
+async def mark_email(c: Ctx, email: str, mark: str) -> dict[str, Any]:
+    _held(c)
+    if mark not in ("spam", "dummy", "inbox"):
+        raise LookupError_("mark must be spam, dummy or inbox")
+    m = await _email(c, email)
+    label = {"spam": "as spam", "dummy": "as a dummy message", "inbox": "as a real email, back in the inbox"}[mark]
+    return _step(
+        c, "mark_email", {"message_id": str(m.id), "tag": mark},
+        f"Mark “{m.subject or '(no subject)'}” from {m.from_name or m.from_email} {label}", "/inbox",
+    )  # fmt: skip
+
+
 # ── leads ─────────────────────────────────────────────────────────────────
 async def create_lead(
     c: Ctx, name: str, email: str = "", phone: str = "", company: str = "", source: str = ""
@@ -818,6 +873,24 @@ TOOLS: tuple[Tool, ...] = (
         needs=("tasks:write",),
     ),
     Tool(
+        "draft_email_reply", "Planning an email reply",
+        "Plan a reply to one email in the company inbox. It is only drafted: it waits in the Inbox until a "
+        "person reads it and presses Send. Nova never sends email itself.",
+        draft_email_reply,
+        {"email": _s("The email's subject or sender, as company_inbox gave it"),
+         "guidance": _s("What the reply should say or do, in a sentence, when Nova writes it"),
+         "text": _s("The exact reply, only if they dictated it")},
+        required=("email",), level=levels.MANAGER,
+    ),
+    Tool(
+        "mark_email", "Planning an inbox change",
+        "Plan setting one email aside as spam or a dummy message, or moving it back to the inbox. This is "
+        "ORION's own note: nothing in the mailbox is moved or deleted.",
+        mark_email,
+        {"email": _s("The email's subject or sender"), "mark": _s("What to mark it as", ["spam", "dummy", "inbox"])},
+        required=("email", "mark"), level=levels.MANAGER,
+    ),
+    Tool(
         "create_lead", "Planning a lead", "Plan adding one lead (a possible customer) to the CRM.",
         create_lead,
         {"name": _s("The person's full name"), "email": _s("Their email"), "phone": _s("Their phone number"),
@@ -849,6 +922,40 @@ def _id(args: dict[str, Any], key: str, made: dict[str, str], kind: str) -> uuid
     if f"{kind}:{ref.lower()}" not in made:
         raise StepError(f"The {kind} {ref!r} wasn't made, so this step can't use it")
     return uuid.UUID(made[f"{kind}:{ref.lower()}"])
+
+
+async def _inbox_step(db: AsyncSession, p: Principal, action: str, a: dict[str, Any]) -> dict[str, Any]:
+    from apps.crm_api.services import mail as inbox
+
+    if p.level < levels.MANAGER:
+        raise StepError("The company inbox is for Managers and above")
+    m = (
+        await db.execute(
+            select(MailMessage)
+            .where(MailMessage.id == uuid.UUID(a["message_id"]), MailMessage.workspace_id == p.workspace_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if m is None:
+        raise StepError("That email is no longer in ORION")
+    if action == "mark_email":
+        m.tag, m.tagged_by = a["tag"], "person"
+        m.tag_reason = None if a["tag"] == "inbox" else "Marked through Nova"
+        await db.commit()
+        return {"href": "/inbox", "ref": str(m.id)}
+    if m.tag != "inbox":
+        raise StepError(f"That email is now set aside as {m.tag}, so no reply was drafted")
+    body, by = a.get("text") or "", "person"
+    if not body:
+        try:
+            body, by = await inbox.write_with_nova(m, a.get("guidance") or ""), "nova"
+        except Exception as exc:  # the model was busy, or the month's questions are used up
+            raise StepError(str(exc) or "Nova couldn't write the reply just now") from exc
+        if not body:
+            raise StepError("Nova didn't write anything. Try again")
+    await inbox.draft(db, m, body=body, written_by=by, created_by=p.user_id)
+    await db.commit()
+    return {"href": "/inbox?view=waiting", "ref": str(m.id), "note": "Drafted, not sent. Read it in the Inbox and press Send."}
 
 
 async def _change_meetings(
@@ -975,6 +1082,8 @@ async def run(db: AsyncSession, p: Principal, step: dict[str, Any], made: dict[s
                 out = {"href": f"/sync-up?capsule={room_id}&meeting={m.id}", "ref": str(m.id), **({"note": m.warning} if getattr(m, "warning", None) else {})}
             case "update_meeting":
                 out = await _change_meetings(db, p, a, background)
+            case "draft_email_reply" | "mark_email":
+                out = await _inbox_step(db, p, step["action"], a)
             case "create_lead":
                 if not p.has_permission("leads", "write"):
                     raise StepError("You can't add leads")

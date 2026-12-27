@@ -6,11 +6,10 @@ export const defaultAutomationSettings: AutomationSettings = {
   notifyOnFailure: true,
   notifyOnPause: true,
   executionPolicy: "finish-running",
-  timeoutMs: 30000,
+  timeoutMs: 60000,
   concurrencyLimit: 5,
   failureThreshold: 3,
   auditRetentionDays: 90,
   notifyOnSuccess: false,
   notifyOnRecovery: true,
-  manualApproval: false,
 };
