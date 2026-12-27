@@ -11,6 +11,7 @@ import {
   GitBranch,
   Heart,
   LayoutDashboard,
+  FileSignature,
   Mail,
   Settings,
   ShieldCheck,
@@ -58,6 +59,8 @@ export const mainNavItems: NavItem[] = [
   { label: "Vault", href: "/vault", icon: Vault, needs: "vault" },
   { label: "Calendar", href: "/calendar", icon: Calendar },
   { label: "Inbox", href: "/inbox", icon: Mail, minLevel: 3, badge: "NEW" },
+  // Shown only to people who have an agreement to sign (or have signed one), and to Admins and Owners.
+  { label: "Agreements", href: "/agreements", icon: FileSignature },
   { label: "Reports", href: "/reports", icon: BarChart3 },
   { label: "Analytics", href: "/analytics", icon: TrendingUp, needs: "analytics:read" },
   { label: "AI Assistant", href: "/ai", icon: Sparkles, badge: "NEW" },
