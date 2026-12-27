@@ -242,11 +242,17 @@
 
 .hero {
   position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-height: min(calc(100svh - var(--nav-height)), 60rem);
+}
+
+/* On wide screens the scene has the right half of the hero to itself. */
+@media (min-width: 48em) {
+  .heroCopy {
+    max-width: min(640px, 52%);
+  }
 }
 
 /* The headline's words rise in once, 40 ms apart. */
@@ -482,6 +488,137 @@
 @media (max-width: 21.99em) {
   .navRow .button {
     display: none;
+  }
+}
+
+/* ── Story ──────────────────────────────────────────────────────────────── */
+
+/* Back to front: the hero's sky, the scene, all text. */
+.story {
+  position: relative;
+  isolation: isolate;
+}
+.heroCopy,
+.panel {
+  position: relative;
+  z-index: 1;
+}
+
+/* Plain sections, one under the other, unless the pinned version below applies. */
+.sceneTrack,
+.rail {
+  display: none;
+}
+.chapterText {
+  padding-block: clamp(72px, 12vh, 128px);
+}
+
+/* Pinned: the chapters share one full screen that stays put while the page
+   scrolls through them (100svh each), and the scene stays behind it. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .page:not([data-motion='off']) .story:not([data-flat]) {
+    .sceneTrack {
+      position: absolute;
+      inset: calc(-1 * var(--nav-height)) 0 0;
+      display: block;
+      pointer-events: none;
+    }
+    .scene {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    .scene canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      animation: fade 600ms var(--ease);
+    }
+    /* The part of the screen the scene is fitted to: right of the text. */
+    .sceneFrame {
+      position: absolute;
+      inset: var(--nav-height) max(0px, calc(50% - 600px - var(--gutter))) 0 max(54%, calc(50% + 48px));
+    }
+
+    .pinned {
+      height: calc(100svh * (var(--chapters) + 1));
+      scroll-margin-top: 0;
+    }
+    .panel {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      height: 100svh;
+      padding-top: var(--nav-height);
+    }
+    .chapterTexts {
+      display: grid;
+      max-width: min(480px, 46%);
+    }
+    .chapterText {
+      grid-area: 1 / 1;
+      align-self: end;
+      padding: 0;
+      opacity: 0;
+      transition: opacity var(--slow) var(--ease);
+    }
+    .chapterText[data-on] {
+      opacity: 1;
+      transition-delay: var(--fast);
+    }
+
+    /* One dot per chapter; each fills while its chapter goes by. */
+    .rail {
+      display: flex;
+      gap: 12px;
+      margin-top: 32px;
+    }
+    .rail i {
+      width: 8px;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 50%;
+      background: rgba(22, 22, 26, 0.16);
+    }
+    .rail i::before {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--ink);
+      transform: scale(clamp(0, var(--at, 0) - var(--i), 1));
+    }
+
+    @media (max-width: 47.99em) {
+      .sceneFrame {
+        inset: var(--nav-height) 12px 42svh;
+      }
+      /* The scene fades out above the text instead of running on behind it. */
+      .panel::before {
+        content: '';
+        position: absolute;
+        inset: calc(58svh - 32px) 0 0;
+        z-index: -1;
+        background: linear-gradient(transparent, var(--paper) 40px);
+      }
+      .panel {
+        align-items: flex-start;
+        padding-top: calc(58svh + 16px);
+      }
+      .chapterTexts {
+        max-width: none;
+      }
+      .chapterText {
+        align-self: start;
+        gap: 12px;
+      }
+      .rail {
+        margin-top: 24px;
+      }
+    }
   }
 }
 

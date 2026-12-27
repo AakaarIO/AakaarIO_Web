@@ -16,8 +16,9 @@ export default function HomePage() {
     <PageRoot>
       <Nav />
       <main>
-        <Hero />
-        <Story />
+        <Story>
+          <Hero />
+        </Story>
         <RealProduct />
         <PricingLine />
         <Faq />

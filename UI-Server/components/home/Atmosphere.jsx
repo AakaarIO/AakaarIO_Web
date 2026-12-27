@@ -3,7 +3,7 @@
 // The sky behind a section: CSS gradients that paint with the page, then the
 // slow-moving version (sky.js) faded in over them once the browser is idle.
 // With reduced motion, or without WebGL, the CSS sky is the whole thing.
-// Goes inside an element with the .hero class (or another isolated one).
+// Goes inside a positioned element; something around it must be isolated (.story).
 
 import { useEffect, useRef } from 'react';
 import { prefersReducedMotion, useUserSettings } from '@/lib/userSettings';

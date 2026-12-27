@@ -328,6 +328,36 @@ nothing else imports (check each import first: `useGlyphField` is shared with pr
     opened by a key event (the nav hint fakes one). Fix: return focus on close and export an
     `openPalette()` action.
 
+**Phase 1, reviewed 2026-12-26 (`be584a7`, PR #157): accepted.**
+
+- Accepted changes from the plan: the typed placeholder runs through its ideas once and then
+  rests; the submit button shows the dots but no tick (the page changes at that point); Bolt's
+  eyes following the pointer moves to Phase 2.
+- The sky's orange patch is capped at 0.55 so secondary text stays at 4.65:1 or better on any
+  point of it. Do not raise it, in `sky.js` or in the `.sky` CSS.
+- `app/loading.js` is removed in PR #158 (the user approved it). The `KitHost` palette fix is
+  still open.
+- Watch item for Phase 5: on a simulated slow phone the main text of `/home-next` appears at
+  about 3.2 s (measured before #158). Measure again after #158. If it is still over 2.5 s, the
+  likely cause is the shared layout (five font families in one blocking stylesheet, the
+  site-wide script weight), which is a separate PR, not part of this branch.
+
+**Phase 2 rulings (given before it starts).**
+
+- **One canvas, starting in the hero.** The hero is chapter 0 of the story, not a separate
+  scene. One tall wrapper holds the hero and the chapters; inside it one sticky, full-viewport,
+  transparent canvas sits above the sky and below the text. The camera travels from the hero
+  island into chapter 1 without a cut. One WebGL context for the story (the sky keeps its own
+  small one).
+- **Hero layout on desktop:** text on the left as now, the first island with Bolt in the right
+  half. Nothing in the scene may sit behind the headline, the sentence or the prompt box.
+- **Phones:** the hero shows no 3D. The stage is created when the visitor gets within a screen
+  of chapter 1, so the first screen stays light.
+- **Loading:** Three.js and the stage load after the browser is idle (as the sky does), never
+  in the first load. Until posters exist (Phase 3) the canvas simply fades in.
+- **The worker must look at its own renders.** Headless Chromium needs software WebGL switched
+  on for this; screenshots at several scroll positions are part of the Phase 2 report.
+
 ## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
