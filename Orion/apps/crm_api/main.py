@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from apps.crm_api.routers import (
     access,
     aegis,
+    agreements,
     analytics,
     auth,
     automation_store,
@@ -71,6 +72,7 @@ app: FastAPI = create_app(
         nova.router,
         people_ops.router,
         mail.router,
+        agreements.router,
         meeting_attendance.router,
         notes.router,
         habits.router,

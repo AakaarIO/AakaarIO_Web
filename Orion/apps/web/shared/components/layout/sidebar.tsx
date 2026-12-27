@@ -19,6 +19,7 @@ import {
 } from "@/store/subscription-store";
 import { OrionLogo } from "@/shared/components/layout/orion-logo";
 import { PlanBadge } from "@/shared/components/layout/plan-badge";
+import { useAgreements } from "@/features/agreements/api";
 import { MANAGER, OWNER, useCan, useMe } from "@/features/access/api";
 import { useAuthStore } from "@/store/auth-store";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Database, Sparkles, X } from "lucide-react";
@@ -77,9 +78,14 @@ export function Sidebar() {
   const can = useCan();
   const me = useMe().data;
   const level = me?.level ?? 1;
+  // Agreements: there for the people an Owner or Admin asked to sign one, with how many still wait for them.
+  const agreements = useAgreements().data;
+  const toSign = (agreements?.items ?? []).filter((a) => a.asked_me && !a.my_signed_at && a.state === "open").length;
   const mainItems = mainNavItems
     .filter((item) => can(item.needs) && level >= (item.minLevel ?? 1))
-    .map((item) => (item.href === "/panel" && level >= MANAGER ? { ...item, label: "Admin Panel" } : item));
+    .filter((item) => item.href !== "/agreements" || Boolean(agreements?.can_upload || agreements?.items.length))
+    .map((item) => (item.href === "/panel" && level >= MANAGER ? { ...item, label: "Admin Panel" } : item))
+    .map((item) => (item.href === "/agreements" && toSign ? { ...item, badge: String(toSign) } : item));
   const toolItems = secondaryNavItems.filter((item) => can(item.needs));
   const storedUser = useAuthStore((state) => state.user);
   const accountEmail = me?.email ?? storedUser?.email;
