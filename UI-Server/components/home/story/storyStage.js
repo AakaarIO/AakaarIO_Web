@@ -14,7 +14,8 @@
 // arrives with the page, from below.
 //
 // It is ready once what is on screen at the start is built. The other islands
-// and mascots follow one by one while the browser is idle, nearest first.
+// and mascots follow one by one while the browser is idle, nearest first. A
+// piece that cannot be built is left out, and the rest of the story goes on.
 //
 // Drawing is on demand: every frame while the scroll moves, at most 30 fps for
 // breathing and blinking. Loaded with import(), so Three.js stays out of the
@@ -150,7 +151,18 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
       cast[id] = mascot;
       scene.add(group);
     };
-    return { things: [group], enter, then: () => lighten(mascot) };
+    const leave = () => {
+      delete cast[id];
+      scene.remove(group);
+    };
+    const then = () => {
+      try {
+        lighten(mascot);
+      } catch (error) {
+        console.warn(`Story: ${id} stays in parts`, error); // looks the same, takes more to draw
+      }
+    };
+    return { things: [group], enter, leave, then };
   };
   // things for their hands, from the scenes: Kit's brush
   const equip = () => {
@@ -220,6 +232,7 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
     [mascot.t.armL, mascot.t.armR] = pose.arms;
     mascot.t.lean = pose.lean || 0;
     mascot.t.hop = pose.hop || 0;
+    mascot.t.sit = pose.sit || 0;
     mascot.elev = pose.elev || 0;
     mascot.nod = pose.nod || 0;
     mascot.wave = pose.wave || 0;
@@ -245,9 +258,8 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
   const FINALE = 7;
   const place = new THREE.Vector3();
   const hand = new THREE.Vector3();
-  const draw = (at, dt, now) => {
+  const draw = (at, dt, now, beats = beatsAt(at)) => {
     if (stale) measure();
-    const beats = beatsAt(at);
     const small = phone.matches;
     const scale = aim(beats);
     // phones have no scene in the hero, so Bolt is there before the page is
@@ -307,7 +319,7 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
   let at = startAt;
   const jobs = [
     ...world.made.map((_, i) => ({ near: i, make: () => world.build(i) })),
-    { near: 2, make: () => ({ things: [ring], enter() {} }) }, // there already; its shader is not
+    { near: 2, make: () => ({ things: [ring], enter() {}, leave() {} }) }, // there already; its shader is not
     ...CAST.filter(({ phone: onPhone = true }) => onPhone || !phone.matches).map(({ id, near }) => ({ id, near, make: () => join(id) })),
   ];
   // Sends something to the GPU before it is needed: drawn once, by itself and
@@ -326,13 +338,16 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
       });
     }
     renderer.setViewport(0, 0, 4, 4);
-    renderer.render(scene, everywhere);
-    renderer.setViewport(0, 0, width, height);
+    try {
+      renderer.render(scene, everywhere);
+    } finally {
+      renderer.setViewport(0, 0, width, height);
+    }
     for (const o of hidden) o.visible = false;
     for (const thing of things) thing.traverse((o) => o.layers.disable(WARM));
   };
   const make = async (job) => {
-    const { things, enter, then } = job.make();
+    const { things, enter, leave, then } = job.make();
     await pause();
     then?.();
     await pause();
@@ -342,19 +357,36 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
     await pause();
     if (gone) return;
     enter();
-    equip();
-    warm(things);
-    draw(at, 1 / 60, performance.now() / 1000);
+    try {
+      equip();
+      warm(things);
+      draw(at, 1 / 60, performance.now() / 1000);
+    } catch (error) {
+      leave(); // or it would stop every frame from here on
+      throw error;
+    }
+  };
+  const attempt = async (job) => {
+    try {
+      await make(job);
+      return true;
+    } catch (error) {
+      if (!gone) console.warn(`Story: ${job.id || `piece ${job.near}`} is left out`, error);
+      return false;
+    }
   };
   const nearest = () => jobs.sort((a, b) => Math.abs(a.near - at) - Math.abs(b.near - at))[0];
 
   measure();
   const first = Math.max(1, Math.round(at));
   const atStart = ({ near, id }) => near === first || (first === 1 && (id === 'robot' || (near === 0 && !phone.matches)));
-  for (const job of jobs.filter(atStart)) {
+  const starting = jobs.filter(atStart); // none when the page opens below the story
+  let failed = 0;
+  for (const job of starting) {
     jobs.splice(jobs.indexOf(job), 1);
-    await make(job);
+    if (!(await attempt(job))) failed += 1;
   }
+  if (failed && failed === starting.length) throw new Error('Story: nothing could be built'); // the pictures stay
   const canvas = renderer.domElement;
   host.appendChild(canvas);
 
@@ -366,7 +398,7 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
       if (gone) return;
       const job = nearest();
       jobs.splice(jobs.indexOf(job), 1);
-      await make(job);
+      await attempt(job);
     }
     complete = !gone;
   })();
@@ -439,12 +471,13 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
       if (on) movedAt = performance.now();
     },
     // For capture.js: whether every piece is there, and the scene once every
-    // pose has settled. The canvas can be read until the current task ends.
+    // pose has settled, with beats of its own if it brings them. The canvas can
+    // be read until the current task ends.
     get complete() {
       return complete;
     },
-    still(where) {
-      for (let i = 0; i < 180; i += 1) draw(where, 1 / 60, i / 60);
+    still(where, beats) {
+      for (let i = 0; i < 180; i += 1) draw(where, 1 / 60, i / 60, beats);
       return canvas;
     },
     dispose() {

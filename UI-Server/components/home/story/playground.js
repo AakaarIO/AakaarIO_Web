@@ -3,8 +3,9 @@
 // scenes/, so the stage can build them one at a time.
 //
 //   const world = createPlayground(scene)
-//   world.build(i)          makes island i and the way to it: { things, enter }.
-//                           They join the scene, and the show, with enter()
+//   world.build(i)          makes island i and the way to it: { things, enter,
+//                           leave }. They join the scene, and the show, with
+//                           enter(), and leave() takes them out again
 //   world.show(beats, more) puts everything where the beats say
 
 import * as THREE from 'three';
@@ -33,7 +34,11 @@ export function createPlayground(scene) {
         made[i] = part;
         scene.add(island, way);
       };
-      return { things: [island, way], enter };
+      const leave = () => {
+        made[i] = null;
+        scene.remove(island, way);
+      };
+      return { things: [island, way], enter, leave };
     },
     // firstHidden: the hero's island and the stones from it, which phones leave out
     show(beats, { firstHidden, ...more }) {

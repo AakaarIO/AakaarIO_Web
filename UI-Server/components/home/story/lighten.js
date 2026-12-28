@@ -5,6 +5,8 @@
 //
 // The rig (components/mascots) only moves or hides what it keeps a handle on, so
 // anything that can be reached from the mascot's own fields is left alone.
+//
+// All or nothing: if it throws, the mascot has not been touched.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -50,6 +52,7 @@ export function lighten(mascot) {
     sets.get(key).meshes.push({ mesh, matrix });
   });
 
+  const swaps = [];
   for (const { part, material, meshes } of sets.values()) {
     if (meshes.length < 2) continue;
     const geometries = meshes.map(({ mesh, matrix }) => {
@@ -63,7 +66,10 @@ export function lighten(mascot) {
     });
     const joined = mergeGeometries(geometries);
     if (!joined) continue; // parts that don't go together stay as they are
+    swaps.push({ part, meshes, whole: new THREE.Mesh(joined, material) });
+  }
+  for (const { part, meshes, whole } of swaps) {
     for (const { mesh } of meshes) mesh.removeFromParent();
-    part.add(new THREE.Mesh(joined, material));
+    part.add(whole);
   }
 }

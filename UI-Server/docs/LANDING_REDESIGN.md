@@ -389,6 +389,44 @@ the user's call.**
 - **Posters** (`public/home/chapter-N.webp`) show until the stage is ready, as planned.
 - **Tablet widths (768 to 1100 px)** get their own screenshots in the report.
 
+**Phase 3, reviewed 2026-12-27 (`f7dbae8`, PR #157): accepted.**
+
+- Checked in code and in the fresh build: `checkVisibility` is gone; `main` is merged
+  (`app/loading.js` removed); Three.js and the capture helper are not in the first load; the
+  commit touches only `components/home/`, `public/home/` and this file.
+- Accepted as they are: the setup stall at 120 to 130 ms (a smaller map and lights only were
+  both tried); the finale at about 36 fps on a processor slowed three times (over 80 fps
+  unslowed); Tab skipping the finale's link until the finale is on screen (the same link is in
+  the nav and the closing section); the joined mascot parts, the stand-in font and the nav fix.
+- **Section 9 changes:** on desktop the largest paint may be the hero picture, as long as the
+  headline never waits for it.
+- **Phones show five mascots in the finale** (the picture shows ten). Kept until someone tests a
+  real phone; if ten run smoothly there, phones get ten.
+- Still not checked by anyone: a real phone, Safari, Firefox, Lighthouse.
+
+**Phase 4 rulings.**
+
+- **Two small fixes first.** (1) A failure in `lighten()` must leave that mascot unjoined, and
+  one failed build job must not stop the jobs after it: `lighten` reads the shared rig's
+  internals, and a change in `components/mascots` must not cost the scene. (2) The hero picture
+  is `loading="lazy"` although it is the largest paint on desktop. Load it early on wide
+  screens without making phones fetch it (a preload with a media query, if the installed Next
+  allows it cleanly); if there is no clean way, leave it.
+- **Footer scene: no WebGL.** The sky is CSS gradients only, the clouds and hills flat inline
+  SVG, the mascots one still made with `capture.js`. The footer sky may be deeper than the
+  hero's so the white wordmark reads; body text on it still needs 4.5:1. One micro-animation is
+  allowed (clouds drifting), off with reduced motion.
+- **The footer is a look gate.** The user gave a reference for it. The report carries footer
+  screenshots at phone, tablet and desktop widths.
+- **Real-product section:** real screenshots only. If `public/home/shots/editor.png`,
+  `deployer.png` and `crm.png` exist when the phase starts, convert and use them (sized `webp`,
+  `width` and `height` set). If not, the section is text only and built so pictures drop in.
+- **Footer links:** only routes that exist. No social icons until the user gives the URLs.
+- **FAQ:** native `details`/`summary` or buttons with `aria-expanded`; every answer checked
+  against `docs/brain/features.md`.
+- **The report walks the section 7 checklist row by row** for the whole page, including the
+  closing input above the phone keyboard.
+
 ## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social

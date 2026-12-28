@@ -147,6 +147,31 @@ export default function Story({ children }) {
     };
   }, [flat, reduceMotion]);
 
+  // On Android the page gets shorter when the keyboard opens, and with it every
+  // svh. Eight screens of story would shrink away above the closing prompt, and
+  // the field being typed in would be gone, so the story keeps its length.
+  useEffect(() => {
+    if (!window.matchMedia('(pointer: coarse)').matches) return undefined;
+    const { style } = rootRef.current;
+    const isField = (element) => !!element?.matches?.('input, textarea');
+    let width = 0;
+    const hold = ({ target }) => {
+      const screen = sceneRef.current.offsetHeight; // 0 where nothing is pinned
+      if (!isField(target) || !screen) return;
+      width = window.innerWidth;
+      style.setProperty('--screen', `${screen}px`);
+    };
+    const release = () => {
+      if (!isField(document.activeElement) || window.innerWidth !== width) style.removeProperty('--screen');
+    };
+    document.addEventListener('focusin', hold);
+    window.addEventListener('resize', release);
+    return () => {
+      document.removeEventListener('focusin', hold);
+      window.removeEventListener('resize', release);
+    };
+  }, []);
+
   return (
     <div ref={rootRef} className={s.story} data-flat={flat || undefined} data-live={live || undefined}>
       <div className={s.sceneTrack} aria-hidden="true">
@@ -154,6 +179,9 @@ export default function Story({ children }) {
           <div ref={frameRef} className={s.sceneFrame} />
         </div>
       </div>
+      {/* The hero's picture is the largest thing on a wide screen, so fetch it
+          first; phones don't show it and don't fetch it. */}
+      <link rel="preload" as="image" type="image/webp" href="/home/chapter-0.webp" media="(min-width: 48em)" fetchPriority="high" />
       <Poster chapter={0} className={s.heroPoster} />
       {children}
       <section
