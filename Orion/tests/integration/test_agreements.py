@@ -145,12 +145,12 @@ async def test_people_sign_once_within_the_day_and_nothing_else_can_change(
     assert list(images) == [co.ids["lead"]] and images[co.ids["lead"]] == png()
 
     # There is no way to change the document or anyone's signature.
-    for method in ("PUT", "PATCH"):
-        assert (await c.request(method, base, headers=co.h("owner"), json={"title": "x"})).status_code == 405
+    for method in ("PUT", "PATCH", "POST", "DELETE"):
         assert (await c.request(method, f"{base}/file", headers=co.h("owner"), content=b"x")).status_code == 405
-    # Signed by someone: it is a record now, and can't be removed, even by the Owner.
-    r = await c.delete(base, headers=co.h("owner"))
-    assert r.status_code == 409 and "kept as a record" in r.text
+        assert (await c.request(method, f"{base}/signatures", headers=co.h("owner"), content=b"x")).status_code == 405
+    assert (await c.put(base, headers=co.h("owner"), json={"title": "x"})).status_code == 405
+    # Editing what is around it, and removing it, are for Admins and Owners only.
+    assert (await c.patch(base, headers=co.h("emp"), json={"title": "Mine now"})).status_code == 403
     assert (await c.delete(base, headers=co.h("emp"))).status_code == 403
 
     # After 24 hours signing is closed, whoever asks.
@@ -268,3 +268,51 @@ async def test_only_someone_the_document_names_can_sign_and_only_as_themselves(
     base = f"{A}/{r.json()['id']}"
     model.script = [say('{"found": true, "mention": "Emp"}')]
     assert (await c.post(f"{base}/check", headers=co.h("manager"))).json()["named"] is False
+
+
+async def test_an_admin_can_edit_what_is_around_it_and_remove_it_but_never_its_text(
+    crm_client: AsyncClient, session: AsyncSession, co: Company
+) -> None:
+    c, original = crm_client, word()
+    r = await send(c, co, original, audience="people", people=f"{co.ids['emp']},{co.ids['manager']}")
+    ident, base = r.json()["id"], f"{A}/{r.json()['id']}"
+    assert (await c.post(f"{base}/sign", headers=co.h("emp"), json={"kind": "typed", "name": "Emp", "agreed": True})).status_code == 200
+
+    # A new title, the Lead asked as well, the Manager (who hasn't signed) taken off.
+    r = await c.patch(base, headers=co.h("admin"), json={"title": "  Services agreement 2027 ", "add": [co.ids["lead"], co.ids["emp"]], "remove": [co.ids["manager"]]})
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert got["title"] == "Services agreement 2027" and got["audience"] == "2 people" and got["signed"] == 1 and got["total"] == 2
+    assert {s["name"]: s["mention"] for s in got["signers"]} == {"Emp": "EMP", "Lead": "Lead"}
+    await session.commit()
+    told = (await session.execute(select(Notification).where(Notification.entity_id == uuid.UUID(ident), Notification.user_id == uuid.UUID(co.ids["lead"])))).scalars().all()
+    assert [n.title for n in told] == ["Please sign: Services agreement 2027"]
+    assert (await c.get(base, headers=co.h("manager"))).status_code == 404  # no longer theirs to see
+    # Someone who has signed can't be taken off, and it can't be left with nobody.
+    r = await c.patch(base, headers=co.h("admin"), json={"remove": [co.ids["emp"]]})
+    assert r.status_code == 409 and "has signed" in r.text
+    # The document, its fingerprint and the signature are exactly as they were.
+    assert (await c.get(f"{base}/file", headers=co.h("owner"))).content == original
+    assert got["sha256"] == hashlib.sha256(original).hexdigest() and got["signers"][0]["typed_name"] == "Emp"
+
+    # Closed, then given 24 more hours: those still to sign are told, and can sign again.
+    await session.execute(update(Agreement).where(Agreement.id == uuid.UUID(ident)).values(closes_at=datetime.now(UTC) - timedelta(hours=1)))
+    await session.commit()
+    assert (await c.post(f"{base}/sign", headers=co.h("lead"), json={"kind": "typed", "name": "Lead", "agreed": True})).status_code == 409
+    r = await c.patch(base, headers=co.h("owner"), json={"extend": True})
+    assert r.json()["state"] == "open"
+    await session.commit()
+    again = (await session.execute(select(Notification.user_id).where(Notification.title == "24 more hours to sign: Services agreement 2027"))).scalars().all()
+    assert [str(u) for u in again] == [co.ids["lead"]]  # not the one who has signed
+    assert (await c.post(f"{base}/sign", headers=co.h("lead"), json={"kind": "typed", "name": "Lead", "agreed": True})).status_code == 200
+
+    # Removed, signatures and all, by an Admin. The audit log keeps what it was and who had signed.
+    assert (await c.delete(base, headers=co.h("admin"))).status_code == 204
+    assert (await c.get(base, headers=co.h("owner"))).status_code == 404 and (await c.get(A, headers=co.h("emp"))).json()["items"] == []
+    await session.commit()
+    assert (await session.execute(select(Notification).where(Notification.entity_id == uuid.UUID(ident)))).scalars().all() == []
+    assert (await session.execute(select(AgreementSigner).where(AgreementSigner.agreement_id == uuid.UUID(ident)))).scalars().all() == []
+    last = (await session.execute(
+        select(AuditLog).where(AuditLog.entity_id == uuid.UUID(ident)).order_by(AuditLog.created_at.desc()).limit(1)
+    )).scalar_one()  # fmt: skip
+    assert last.action == "agreement.removed" and sorted(last.before["signed_by"]) == ["Emp", "Lead"]

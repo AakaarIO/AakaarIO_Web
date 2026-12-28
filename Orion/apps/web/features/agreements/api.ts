@@ -143,6 +143,12 @@ export function useAgreementMutations() {
       mutationFn: (id: string) => crmApi<{ named: boolean; mention: string | null; by: string | null }>(`${BASE}/${id}/check`, { method: "POST", body: {} }),
       onSettled: (_data, _error, id) => refresh(id),
     }),
+    /** What is around the document: its title, who is asked, 24 more hours. Never the document itself. */
+    edit: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; title?: string; add?: string[]; remove?: string[]; extend?: boolean }) =>
+        crmApi<AgreementDetail>(`${BASE}/${id}`, { method: "PATCH", body }),
+      onSuccess: (_data, { id }) => refresh(id),
+    }),
     close: useMutation({
       mutationFn: (id: string) => crmApi<{ closes_at: string }>(`${BASE}/${id}/close`, { method: "POST", body: {} }),
       onSuccess: (_data, id) => refresh(id),
