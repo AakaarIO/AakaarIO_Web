@@ -406,3 +406,40 @@ async def test_owners_and_admins_join_any_meeting_without_an_invite(
     assert _status(live)["Owner"] == "joined"
     assert _status(live)["Admin"] == "joined"
     assert live["counts"]["active"] == 2
+
+
+async def test_someone_invited_is_offered_the_meeting_as_it_starts(
+    crm_client: AsyncClient,
+    session: AsyncSession,
+    co: Company,  # noqa: F811
+) -> None:
+    c = crm_client
+    async def linked(starts_in: timedelta) -> str:
+        eid = await _meeting(c, session, co, starts_in=starts_in)
+        e = await session.get(CalendarEvent, uuid.UUID(eid))
+        e.meet_url = "https://meet.example.com/abc"
+        await session.commit()
+        return eid
+
+    later = await linked(timedelta(minutes=30))
+    assert (await c.get(f"{M}/me/active", headers=co.h("emp"))).json() == {"active": None, "next": None}  # not yet
+    await _meeting(c, session, co, starts_in=timedelta(minutes=1))  # no video link: nothing to be taken into
+    assert (await c.get(f"{M}/me/active", headers=co.h("emp"))).json()["next"] is None
+
+    soon = await linked(timedelta(minutes=3))
+    offered = (await c.get(f"{M}/me/active", headers=co.h("emp"))).json()["next"]
+    assert offered["event_id"] == soon and offered["title"] == "Weekly sync" and offered["live"] is False
+    # The organiser is offered it too. Someone who wasn't invited isn't, whatever their level.
+    assert (await c.get(f"{M}/me/active", headers=co.h("owner"))).json()["next"]["event_id"] == soon
+    for who in ("lead", "manager", "admin"):
+        assert (await c.get(f"{M}/me/active", headers=co.h(who))).json()["next"] is None, who
+
+    # One press takes them in. Once in, or having left, they aren't offered it again.
+    r = await c.post(f"{M}/{soon}/join", headers=co.h("emp"))
+    assert r.status_code == 200 and r.json()["url"] == "https://meet.example.com/abc"
+    now = (await c.get(f"{M}/me/active", headers=co.h("emp"))).json()
+    assert now["active"]["event_id"] == soon and now["next"] is None
+    assert (await c.post(f"{M}/{soon}/leave", headers=co.h("emp"))).status_code == 200
+    assert (await c.get(f"{M}/me/active", headers=co.h("emp"))).json() == {"active": None, "next": None}
+    assert (await c.get(f"{M}/me/active", headers=co.h("emp2"))).json()["next"]["event_id"] == soon  # the other invitee still is
+    assert later != soon

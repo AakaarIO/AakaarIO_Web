@@ -16,8 +16,9 @@ import { readScoped, writeScoped } from "@/shared/lib/session-scope";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced-value";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { cn, getInitials } from "@/shared/lib/utils";
-import { STAGES, isLate, shortDay, stageMeta, useWorkMutations } from "../api";
+import { STAGES, isLate, shortDay, stageMeta, useWorkMutations, type Stage } from "../api";
 import { PriorityBadge, priorityRank } from "../priority";
+import { TaskBoard } from "./task-board";
 import { TaskDialog } from "./task-dialog";
 import { TeamGroups } from "./team-groups";
 import { TaskDrawer } from "./task-drawer";
@@ -85,6 +86,17 @@ export function TasksWorkspace() {
       writeScoped("tasks-insights", !shown);
       return !shown;
     });
+  }
+
+  /** A card dropped on another column. The server decides what the move becomes: "done" waits in review unless you can approve it. */
+  async function move(task: ApiTask, stage: Stage) {
+    try {
+      const saved = await update.mutateAsync({ id: task.id, stage });
+      if (saved.stage !== stage) toast.success(`"${task.title}" sent for review. It's done once it's approved.`);
+      else toast.success(`Moved to ${stageMeta(stage).label}`);
+    } catch (error) {
+      toast.error(friendlyError(error));
+    }
   }
 
   async function finish(rows: ApiTask[]) {
@@ -201,28 +213,7 @@ export function TasksWorkspace() {
         ) : view === "teams" ? (
           <TeamGroups tasks={shown} teams={(teams ?? []).filter((t) => teamFilter === "all" || t.id === teamFilter)} onOpen={(t) => setSelectedId(t.id)} />
         ) : (
-          <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-4">
-            {STAGES.map((stage) => {
-              const rows = shown.filter((t) => t.stage === stage.id).sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
-              return (
-                <section key={stage.id} aria-label={stage.label} className="min-w-0 rounded-xl border border-border bg-foreground/[0.02] p-2">
-                  <header className="flex items-center justify-between px-1 py-2"><h2 className="text-xs font-semibold" style={{ color: stage.color }}>{stage.label}</h2><span className="text-xs text-muted-foreground tabular-nums">{rows.length}</span></header>
-                  <div className="space-y-2">
-                    {rows.slice(0, 50).map((t) => (
-                      <button key={t.id} type="button" onClick={() => setSelectedId(t.id)} className="orion-glass-control w-full rounded-xl p-3 text-left">
-                        <span className="block break-words text-xs font-medium text-foreground">{t.kind === "bug" ? <Bug className="mr-1 inline h-3 w-3 text-destructive" aria-label="Bug" /> : null}{t.title}</span>
-                        <span className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                          <span className="truncate">{t.assignee_name ?? "Nobody yet"}</span>
-                          <span className={cn("shrink-0", isLate(t) && "font-medium text-destructive")}>{t.due_date ? shortDay(t.due_date) : ""}</span>
-                        </span>
-                      </button>
-                    ))}
-                    {rows.length > 50 ? <p className="px-1 text-xs text-muted-foreground">{rows.length - 50} more. Use the list to see them all.</p> : null}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
+          <TaskBoard tasks={shown} onOpen={(t) => setSelectedId(t.id)} onMove={move} />
         )}
       </section>
 
