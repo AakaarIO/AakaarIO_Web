@@ -1368,12 +1368,37 @@
   }
 }
 
-/* The landscape, sized by the name in it. */
+/* The landscape, sized by the name in it (land/Land.jsx). Everything in it is
+   placed by --at (how far across) and --up (in words above --base). What moves
+   by itself does so only while the land is on the screen (data-live), and only
+   with transforms and opacity. Turning is transform: rotate(), not rotate: the
+   browser can hand the first to the graphics card and leaves the page alone.
+   land/motion.js writes to the layers, the letters, and what stands or floats;
+   the animations here are one element further in, so the two don't meet. */
 .land {
   --word: clamp(64px, 15.5vw, 236px);
-  --base: 64px; /* flat ground under the hills' waves */
+  --base: clamp(92px, 7.5vw, 116px); /* flat ground under the hills' waves */
+  --line-base: calc(var(--base) * 0.72); /* LINE_BASE in land/terrain.js */
+  --u: calc(var(--word) * 0.8 + 40px); /* the size of what stands on them */
+  --l-hill-far: #a3dabd;
+  --l-hill: #bfe8d2;
+  --l-road: #f6f1df;
+  --l-rock: #8fbaf0;
+  --l-snow: #f4f9ff;
+  --l-ink: #2b2b33;
+  --l-white: #ffffff;
+  --l-sky: #b4d6f8;
+  --l-mint: #9adcbc;
+  --l-butter: #ffdc7d;
+  --l-pink: #ffb3c2;
+  --l-green: #63c79c;
+  --l-leaf: #58bb90;
+  --l-glass: #9cc7ee;
+  --l-cloud: #ffffff;
+  --l-cloud-low: #e2effc;
+  --spring: linear(0, 0.36 9%, 0.86 20%, 1.09 29%, 1.14 35%, 1.1 43%, 0.99 57%, 0.98 66%, 1);
   position: relative;
-  height: calc(var(--word) * 1.7 + 128px);
+  height: calc(var(--word) * 1.75 + var(--base) + 84px);
   overflow: hidden;
   background:
     linear-gradient(var(--sky), transparent 50%),
@@ -1382,8 +1407,427 @@
     radial-gradient(40% 55% at 96% 6%, var(--air-lilac), transparent),
     radial-gradient(34% 50% at 0% 22%, var(--air-lilac), transparent),
     linear-gradient(var(--sky), var(--air-day) 70%);
-  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.land[data-night] {
+  --l-hill-far: #3f6f82;
+  --l-hill: #4f8a92;
+  --l-road: #a9a8b8;
+  --l-rock: #4a57a3;
+  --l-snow: #b9c3ee;
+  --l-ink: #17172b;
+  --l-white: #c3c9ea;
+  --l-sky: #7f9ed6;
+  --l-mint: #62a5a0;
+  --l-butter: #d0b36f;
+  --l-pink: #c485a6;
+  --l-green: #357a78;
+  --l-leaf: #31716f;
+  --l-glass: #ffd976;
+  --l-cloud: #8f9be0;
+  --l-cloud-low: #7c88d1;
+}
+.night {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, #8f9ce2 26%, #5a62bd 52%, #353a8c 78%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.land[data-night] .night {
+  opacity: 1;
+}
+.stars {
+  position: absolute;
+  inset: 16% 0 24%;
+}
+.land[data-night] .stars {
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+.land[data-night] .stars[data-part='1'] {
+  animation-delay: -4s;
+}
+.stars i {
+  position: absolute;
+  top: var(--down);
+  left: var(--at);
+  width: var(--r);
+  height: var(--r);
+  border-radius: 50%;
+  background: #ffffff;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* Wider than the land, so its ends don't show when it moves. motion.js knows
+   the 24px too. */
+.layer {
+  position: absolute;
+  inset: 0 -24px;
+  pointer-events: none;
+  will-change: transform;
+}
+.hillFar,
+.hillNear {
+  position: absolute;
+  bottom: var(--base);
+  left: 0;
+  width: 100%;
+  height: calc(var(--word) * 0.6);
+  overflow: visible; /* the shapes run on to the bottom of the page */
+  fill: var(--l-hill-far);
+}
+.hillNear {
+  height: calc(var(--word) * 0.46);
+  fill: var(--l-hill);
+}
+.land[data-live] :is(.hillFar, .hillNear) path {
+  cursor: pointer;
+  pointer-events: fill;
+}
+
+/* the colours of the drawings */
+.land :is(path, rect, circle, ellipse, g, svg) {
+  transition: fill 900ms ease;
+}
+.tint {
+  fill: var(--tint);
+}
+.ink {
+  fill: var(--l-ink);
+}
+.white,
+.l_white {
+  fill: var(--l-white);
+}
+.l_pink {
+  fill: var(--l-pink);
+}
+.l_butter,
+.heart {
+  fill: var(--l-butter);
+}
+.leaf {
+  fill: var(--l-leaf);
+}
+.glass {
+  fill: var(--l-glass);
+}
+.rock {
+  fill: var(--l-rock);
+}
+.snow {
+  fill: var(--l-snow);
+}
+.road {
+  fill: var(--l-road);
+}
+.shade {
+  fill: rgba(43, 60, 120, 0.12);
+}
+.shine {
+  fill: rgba(255, 255, 255, 0.3);
+}
+.puff {
+  fill: var(--l-cloud);
+}
+.puffLow {
+  fill: var(--l-cloud-low);
+}
+.stem,
+.line,
+.rope,
+.wing {
+  fill: none;
+  stroke: var(--l-leaf);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.line {
+  stroke: rgba(43, 60, 120, 0.2);
+  stroke-width: 1.6;
+}
+.rope {
+  stroke: var(--l-ink);
+  stroke-width: 1.2;
+}
+.wing {
+  stroke: var(--l-ink);
+  stroke-width: 2.2;
+}
+
+/* what stands on the hills */
+.thing {
+  position: absolute;
+  bottom: calc(var(--base) * (1 - var(--low, 0)) + var(--word) * var(--up));
+  left: var(--at);
+  z-index: var(--front, auto);
+  width: calc(var(--u) * var(--w));
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  transition: scale 700ms var(--spring) calc(var(--i) * 45ms);
+}
+.thing > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.land[data-seed] .thing {
+  scale: 0;
+  transition: none;
+}
+@starting-style {
+  .land[data-live] .thing {
+    scale: 0;
+  }
+}
+.thing[data-hangs] {
+  translate: -50% 100%;
+  transform-origin: 50% 0;
+}
+.thing[data-sway] > svg {
+  animation: sway 5s ease-in-out calc(var(--i) * -0.7s) infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2.2deg);
+  }
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+.thing[data-peg] > svg {
+  animation: hop 6s calc(var(--i) * -1.3s) infinite;
+}
+@keyframes hop {
+  0%,
+  7%,
+  14%,
+  100% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  3.5%,
+  10.5% {
+    translate: 0 -22%;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.3);
+  }
+}
+.thing > .blades {
+  position: absolute;
+  top: 16%; /* the hub, on the mill's cap */
+  left: 50%;
+  width: 170%;
+  margin: -85% 0 0 -85%;
+  transform-origin: 50% 50%;
+  animation: spin 16s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (max-width: 47.99em) {
+  .thing[data-wide] {
+    display: none;
+  }
+}
+
+/* the sky */
+.sun {
+  position: absolute;
+  bottom: calc(var(--base) + var(--word) * 0.72);
+  left: 5.5%;
+  width: calc(var(--word) * 0.26 + 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sun i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--butter);
+  transition: translate 1100ms var(--ease), scale var(--slow) var(--ease);
+}
+.sun .moonDisc {
+  inset: 10%;
+  overflow: hidden;
+  background: #f2f0ff;
+  translate: 0 calc(var(--word) * 1.4);
+}
+.sun .moonDisc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 38%, #d9d6f5 11%, transparent 12%),
+    radial-gradient(circle at 64% 60%, #d9d6f5 16%, transparent 17%),
+    radial-gradient(circle at 62% 26%, #d9d6f5 7%, transparent 8%);
+}
+.land[data-night] .sunDisc {
+  translate: 0 calc(var(--word) * 1.4);
+}
+.land[data-night] .moonDisc {
+  translate: 0 0;
+}
+.sun:hover i {
+  scale: 1.06;
+}
+.sun:active i {
+  scale: 0.95;
+}
+.cloud {
+  position: absolute;
+  top: 16%;
+  left: 20%;
+  width: calc(var(--word) * 0.66 + 44px);
+}
+.cloud:nth-of-type(3) {
+  top: 28%;
+  left: 74%;
+  width: calc(var(--word) * 0.44 + 40px);
+}
+.cloud:nth-of-type(4) {
+  top: 7%;
+  left: 51%;
+  width: calc(var(--word) * 0.7 + 40px);
+}
+.cloud:nth-of-type(5) {
+  top: 33%;
+  left: 40%;
+  width: calc(var(--word) * 0.3 + 30px);
+}
+.cloud:nth-of-type(6) {
+  top: 9%;
+  left: 88%;
+  width: calc(var(--word) * 0.5 + 40px);
+}
+.cloud svg,
+.balloon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cloud svg {
+  overflow: visible;
+  opacity: 0.92;
+  animation: drift 38s ease-in-out infinite alternate;
+}
+.cloud:nth-of-type(even) svg {
+  animation-duration: 54s;
+  animation-direction: alternate-reverse;
+}
+.land[data-live] .cloud path {
+  cursor: pointer;
+  pointer-events: fill;
+}
+@keyframes drift {
+  from {
+    translate: -22% 0;
+  }
+  to {
+    translate: 22% 0;
+  }
+}
+.balloon {
+  position: absolute;
+  top: 17%;
+  left: 69%;
+  width: calc(var(--word) * 0.2 + 22px);
+}
+.balloon svg {
+  transform-origin: 50% 0;
+  animation: float 9s ease-in-out infinite alternate;
+}
+@keyframes float {
+  from {
+    transform: translate(-14px, 10px) rotate(-3deg);
+  }
+  to {
+    transform: translate(14px, -12px) rotate(3deg);
+  }
+}
+.flock {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  animation: cross 46s linear -6s infinite;
+}
+@keyframes cross {
+  from {
+    translate: -80px 30px;
+  }
+  to {
+    translate: calc(100vw + 80px) -40px;
+  }
+}
+.bird {
+  position: absolute;
+  width: 22px;
+}
+.bird:nth-child(2) {
+  top: 16px;
+  left: -30px;
+  width: 17px;
+}
+.bird:nth-child(3) {
+  top: -10px;
+  left: -46px;
+  width: 15px;
+}
+.bird svg {
+  display: block;
+  animation: flap 620ms ease-in-out infinite alternate;
+}
+.bird:nth-child(2) svg {
+  animation-duration: 540ms;
+}
+@keyframes flap {
+  to {
+    scale: 1 0.25;
+  }
+}
+.shower {
+  position: absolute;
+  top: var(--down);
+  left: var(--at);
+  width: var(--wide);
+  height: calc(100% - var(--down));
+  margin-left: calc(var(--wide) / -2);
+}
+.shower i {
+  position: absolute;
+  top: 0;
+  left: var(--at);
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: #ffffff;
+  opacity: 0;
+  animation: fall 700ms cubic-bezier(0.5, 0, 1, 0.8) calc(var(--i) * 48ms) both;
+}
+@keyframes fall {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.9;
+    translate: 0 calc(var(--word) * 1.1);
+  }
+}
+
 .wordmark {
   position: absolute;
   bottom: calc(var(--base) + var(--word) * 0.18); /* the hills cover its lower third */
@@ -1397,52 +1841,145 @@
   white-space: nowrap;
   transform: translateX(-50%);
 }
-.hillFar,
-.hillNear {
-  position: absolute;
-  bottom: var(--base);
-  left: 0;
-  width: 100%;
-  height: calc(var(--word) * 0.6);
-  overflow: visible; /* the shapes run on to the bottom of the page */
-  fill: color-mix(in srgb, var(--mint) 82%, #2f8f63);
+.letter {
+  display: inline-block;
 }
-.hillNear {
-  height: calc(var(--word) * 0.46);
-  fill: var(--mint);
-}
+
+/* Kit and Bolt, and the dot */
 .friends {
   position: absolute;
-  right: 5%;
-  bottom: 8px;
-  width: clamp(120px, 17vw, 260px);
-  height: auto;
+  bottom: calc(var(--line-base) + var(--word) * var(--up) - var(--tall) * 0.265);
+  left: var(--at);
+  z-index: var(--front);
+  width: calc(var(--tall) * 4 / 3);
+  height: var(--tall);
+  --tall: clamp(92px, 14.5vw, 216px);
+  translate: -50% 0;
 }
-.cloud {
+.friends:enabled {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.friends img {
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--slow), filter 900ms;
+}
+.friends canvas {
   position: absolute;
-  top: 6%;
-  left: 10%;
-  width: calc(var(--word) * 0.8 + 48px);
-  fill: #ffffff;
-  opacity: 0.8;
-  animation: drift 60s ease-in-out infinite alternate;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 145%;
+  opacity: 0;
+  transition: opacity var(--slow);
+  pointer-events: none;
 }
-.cloud:nth-of-type(2) {
-  top: 14%;
-  left: 60%;
-  animation-duration: 80s;
+.friends[data-live] img {
+  opacity: 0;
 }
-.cloud:nth-of-type(3) {
-  top: -2%;
-  left: 38%;
-  width: calc(var(--word) * 0.6 + 32px);
-  animation-duration: 70s;
-  animation-direction: alternate-reverse;
+.friends[data-live] canvas {
+  opacity: 1;
 }
-@keyframes drift {
-  to {
-    transform: translateX(40%);
+.land[data-night] .friends img {
+  filter: brightness(0.72);
+}
+.dot,
+.dotShadow {
+  --size: clamp(26px, 2.6vw, 38px);
+  position: absolute;
+  bottom: calc(var(--line-base) + var(--word) * var(--up));
+  left: var(--at);
+  z-index: var(--front);
+  width: var(--size);
+  min-width: 0;
+  min-height: 0; /* .dot::after is big enough to press */
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+}
+.dot {
+  margin-bottom: calc(var(--size) * -0.2);
+}
+.dot:enabled {
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none; /* it can be thrown with a finger */
+}
+.dot:enabled:active {
+  cursor: grabbing;
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - 48px) / 2);
+  border-radius: 50%;
+}
+.dot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: scale var(--fast);
+}
+.dot:enabled:hover img {
+  scale: 1.1;
+}
+.dotShadow {
+  height: calc(var(--size) * 0.36);
+  margin-bottom: calc(var(--size) * -0.3);
+  border-radius: 50%;
+  background: rgba(43, 60, 90, 0.2);
+}
+@media (max-width: 47.99em) {
+  .friends {
+    bottom: calc(var(--line-base) + var(--word) * var(--up-phone) - var(--tall) * 0.265);
+    left: var(--at-phone);
   }
+  .dot,
+  .dotShadow {
+    bottom: calc(var(--line-base) + var(--word) * var(--up-phone));
+    left: var(--at-phone);
+  }
+}
+
+.fireflies {
+  position: absolute;
+  inset: auto 0 var(--base);
+  height: calc(var(--word) * 0.7);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.land[data-night] .fireflies {
+  opacity: 1;
+}
+.fireflies i {
+  position: absolute;
+  bottom: calc(var(--i) * 5%);
+  left: var(--at);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe58f;
+}
+.land[data-night] .fireflies i {
+  animation: glow 5s ease-in-out calc(var(--i) * -0.9s) infinite alternate;
+}
+@keyframes glow {
+  0% {
+    opacity: 0.1;
+    translate: 0 0;
+  }
+  50% {
+    opacity: 1;
+    translate: 26px -30px;
+  }
+  100% {
+    opacity: 0.2;
+    translate: -14px -52px;
+  }
+}
+
+.land:not([data-live]) * {
+  animation-play-state: paused;
 }
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */

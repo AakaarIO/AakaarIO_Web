@@ -22,12 +22,11 @@
 // first load. Throws without WebGL.
 
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createKit, Mascot, SPECIES } from '@/components/mascots/mascots';
 import { beatsAt } from './beats';
 import { DOT, footing } from './ground';
 import { lighten } from './lighten';
 import { createPlayground } from './playground';
+import { createStudio, pause } from './studio';
 
 const CAMERA = new THREE.Vector3(1, Math.sqrt(2 / 3), 1).normalize(); // isometric
 const RIGHT = new THREE.Vector3(1, 0, -1).normalize();
@@ -51,8 +50,7 @@ const CAST = [
   { id: 'husky', near: 7, phone: false },
 ];
 
-// Lets the page breathe between the slow steps of building the scene.
-const pause = () => new Promise((resolve) => setTimeout(resolve));
+// Lets the browser do everything else first.
 const idle = () =>
   new Promise((resolve) => {
     if (window.requestIdleCallback) requestIdleCallback(resolve, { timeout: 400 });
@@ -61,56 +59,10 @@ const idle = () =>
 
 export async function createStoryStage(host, frame, { at: startAt = 0, onLost, onBack } = {}) {
   const phone = window.matchMedia('(max-width: 47.99em)');
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   let ratio = Math.min(window.devicePixelRatio || 1, phone.matches ? 1.25 : 1.5);
-  renderer.setPixelRatio(ratio);
+  const studio = await createStudio(ratio, WARM);
+  const { renderer, scene, finishShaders } = studio;
   let gone = false;
-
-  // The driver only finishes a shader when it is first used. One at a time, so
-  // the page never waits for all of them together.
-  const finished = new WeakSet();
-  const finishShaders = async () => {
-    for (const program of [...renderer.info.programs]) {
-      if (finished.has(program)) continue;
-      finished.add(program);
-      await pause();
-      if (gone) return;
-      program.getUniforms();
-    }
-  };
-
-  // ── light ──────────────────────────────────────────────────────────────
-
-  const scene = new THREE.Scene();
-  let light = null; // from all around, rendered from a small model room
-  const lightRoom = (room = new RoomEnvironment()) => {
-    light?.dispose();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    light = pmrem.fromScene(room);
-    scene.environment = light.texture;
-    pmrem.dispose();
-    room.dispose();
-  };
-  {
-    // Nearly all of the time this takes is its shaders, so those come first.
-    const room = new RoomEnvironment();
-    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-    renderer.setRenderTarget(target); // shaders differ for a texture and for the screen
-    const compiled = renderer.compileAsync(room, new THREE.PerspectiveCamera());
-    renderer.setRenderTarget(null);
-    await compiled;
-    await finishShaders();
-    await pause();
-    lightRoom(room);
-    target.dispose();
-  }
-  scene.environmentIntensity = 0.34;
-  const sky = new THREE.HemisphereLight('#ffffff', '#fff1ea', 0.87);
-  const sun = new THREE.DirectionalLight('#fff8f0', 0.68);
-  sun.position.set(-1, 6, 5);
-  scene.add(sky, sun);
-  for (const lamp of [sky, sun]) lamp.layers.enable(WARM);
-  await pause();
 
   // ── the dot ────────────────────────────────────────────────────────────
 
@@ -129,21 +81,10 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
 
   // ── the mascots ────────────────────────────────────────────────────────
 
-  const logo = new THREE.TextureLoader().load('/assets/aakaar-mark.png');
-  logo.colorSpace = THREE.SRGBColorSpace;
-  const kit = createKit(logo);
   const cast = {};
   const join = (id) => {
     const group = new THREE.Group();
-    const mascot = new Mascot(SPECIES.find((s) => s.id === id), kit, 0);
-    mascot.nameIn = Infinity; // Bolt's screen keeps its face: no text in the scene
-    // The rig's glowing parts are set for a dark room; here they keep their colour.
-    mascot.root.traverse(({ material }) => {
-      if (material?.emissiveIntensity > 1) {
-        material.color.set('#000000');
-        material.emissiveIntensity = 1;
-      }
-    });
+    const mascot = studio.mascot(id);
     group.add(mascot.root);
     mascot.shadow = world.shadow(group, null, 0.7);
     mascot.fresh = true;
@@ -448,7 +389,7 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
     onLost?.();
   };
   const restored = () => {
-    lightRoom(); // three.js restores everything else itself
+    studio.relight(); // three.js restores everything else itself
     canvas.style.removeProperty('opacity');
     onBack?.();
   };
@@ -486,16 +427,7 @@ export async function createStoryStage(host, frame, { at: startAt = 0, onLost, o
       resized.disconnect();
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restored);
-      scene.traverse((o) => {
-        o.geometry?.dispose();
-        for (const m of [o.material].flat().filter(Boolean)) {
-          if (!m.map?.userData.shared) m.map?.dispose();
-          m.dispose();
-        }
-      });
-      kit.dispose();
-      light.dispose();
-      renderer.dispose();
+      studio.dispose();
       canvas.remove();
     },
   };

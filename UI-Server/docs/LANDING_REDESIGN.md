@@ -216,11 +216,12 @@ behind rolling hills). Ours, not a copy:
 
 - **Top:** on `--paper`. Left: logo, one line ("Built in India, for builders everywhere."),
   social icons. Right: link columns. Then the copyright line.
-- **Scene:** the atmosphere gradient as a sky, fading in from the paper with no hard edge. Two
-  or three flat Memphis half-disc clouds. The wordmark "AakaarIO" in white Sora 700 at
+- **Scene:** the atmosphere gradient as a sky, fading in from the paper with no hard edge. Flat
+  Memphis half-disc clouds. The wordmark "AakaarIO" in white Sora 700 at
   `clamp(64px, 15.5vw, 236px)`, with two layers of mint hills (inline SVG paths, flat fills)
-  in front of its lower third. One or two mascots sit on the near hill as a static image
-  exported from the story stage (do not start a second WebGL scene here).
+  in front of its lower third. A small village on the hills, and Kit and Bolt with the dot.
+  Animated and interactive since Phase 4c (section 10), which also replaced the still picture
+  of the two with a small 3D scene.
 - The closing CTA (section 7 of the page) sits in the upper part of this sky.
 
 Links: **only routes that exist.** Today that is Pricing, Templates, Gallery, Sign in, Sign up
@@ -496,6 +497,38 @@ the product panels and behind the pricing line. The FAQ and the nav stay on pape
 - **Checked:** lint and `next build` pass; Three.js is still not in the first load; screenshots
   at 1440, 820 and 390 px, of every panel, the finale, the footer and the reduced-motion page.
   Not checked: a real phone, Safari, Firefox.
+
+**Phase 4c: a living footer (asked for by the user on 2026-12-28: "make the animated and
+interactive and more detailed", with a picture of the footer). Built by the worker. Not yet
+reviewed.**
+
+This replaces two Phase 4 rulings: the footer now has a WebGL scene, and more than the clouds
+moves.
+
+- **Where:** `components/home/land/`. `Land.jsx` says what stands where, `things.jsx` has the
+  drawings (the story's solids, flat), `terrain.js` the hills as curves, `motion.js` what
+  answers the pointer, `friends.js` Kit and Bolt.
+- **Moves by itself:** clouds, birds, a balloon, a windmill, plants, the little people of the
+  last island. The hills grow their village when they are first seen, and the layers shift
+  against each other with the scroll.
+- **Answers:** the letters rise to the pointer; plants lean when something passes; clouds make
+  way, and rain when pressed, and flowers come up; pressing a hill grows something (the last 30
+  stay); the dot can be kicked or thrown, rolls down the hill, and hops back to Kit; Kit and
+  Bolt watch the pointer or the dot, and jump when pressed; the sun makes it night. The sun, the
+  two and the dot are real buttons, so they work from the keyboard and by touch.
+- **Kit and Bolt in 3D:** a second, small WebGL canvas, loaded when the footer is near and drawn
+  only while it is on screen, at 30 fps when calm. The renderer, light and mascot set-up it
+  shares with the story moved from `storyStage.js` to `story/studio.js`, unchanged. Without
+  WebGL the two stay a picture.
+- **Reduced motion:** the same landscape, still. Only the sun works, without a transition.
+- **Cost, measured** on the production build, 1440 px, with the footer in view: the main thread
+  is 26% busy at rest (10% before) and 75% under a moving pointer (18% before), at 60 fps. As a
+  phone with the processor slowed down four times: 36% at rest (17% before), 3 late frames of
+  238 while scrolling. First load: 10 KB more JavaScript and 6 KB more HTML, gzipped; Three.js
+  is still not in it.
+- **Checked:** lint and `next build` pass; screenshots at 1440, 820 and 390 px, by day and by
+  night; the story before and after at 1440 and 390 px. Not checked: a real phone, Safari,
+  Firefox.
 
 ## 11. Open items for the user
 
