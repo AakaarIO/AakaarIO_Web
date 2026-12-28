@@ -1378,7 +1378,7 @@
   gap: 0 20px;
   margin-right: auto;
 }
-.foot a {
+.foot nav a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -1386,10 +1386,11 @@
   text-decoration: none;
 }
 .foot small {
+  flex-basis: 100%;
   font-size: 0.875rem;
 }
 @media (hover: hover) {
-  .foot a:hover {
+  .foot nav a:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
   }

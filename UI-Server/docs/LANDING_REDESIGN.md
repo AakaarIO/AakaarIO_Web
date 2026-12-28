@@ -561,8 +561,10 @@ moves.
 
 ## 11. Open items for the user
 
-1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
-   URLs need confirming. Until they exist the footer shows Product links only.
+1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages yet, so the
+   footer has no legal or company links. Social icons are in (`components/home/social.js`):
+   X, LinkedIn and Instagram with the addresses the earlier home page used, and the GitHub
+   organisation. Discord and YouTube are ready but hidden until they have an address.
 2. **Brand colour generator.** The current page has a section that lets a visitor change the
    site's accent colour (`BrandGenerator.js`). The plan drops it from the landing page: on a
    light page an arbitrary accent can break contrast. Say if it should stay.

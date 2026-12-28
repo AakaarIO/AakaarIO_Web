@@ -1350,6 +1350,10 @@
 .footerLogo {
   margin-bottom: 16px;
 }
+/* two classes: the row's own stylesheet resets its margin */
+.footer .footerSocial {
+  margin-top: 20px;
+}
 .footerTitle {
   margin-bottom: 8px;
   font-weight: 600;

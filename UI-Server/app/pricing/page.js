@@ -22,6 +22,7 @@ import { useRouter } from '@/lib/navigate';
 import { ArrowRight, Menu, RefreshCw, X } from 'lucide-react';
 import { inr, pricingApi } from '@/lib/pricing';
 import { useUserSettings } from '@/lib/userSettings';
+import Social from '@/components/home/Social';
 import CompareMatrix from './_components/CompareMatrix';
 import CreditEstimator from './_components/CreditEstimator';
 import InquiryDialog from './_components/InquiryDialog';
@@ -479,6 +480,7 @@ export default function PricingPage() {
           ))}
           <a href="#plans">Back to the plans</a>
         </nav>
+        <Social />
         <small>Prices exclude applicable taxes.</small>
       </footer>
 

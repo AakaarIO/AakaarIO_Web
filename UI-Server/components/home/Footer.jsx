@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import Land from './land/Land';
+import Social from './Social';
 import s from './home.module.css';
 
-// Only routes that exist. Social icons, legal and company links are added once
-// their addresses and pages are confirmed (plan, open item 1).
+// Only routes that exist. Legal and company links are added once their pages
+// exist (plan, open item 1). The social icons are in social.js.
 const COLUMNS = [
   {
     title: 'Product',
@@ -40,6 +41,7 @@ export default function Footer() {
               loading="lazy"
             />
             <p className={s.body}>Built in India, for builders everywhere.</p>
+            <Social className={s.footerSocial} />
           </div>
           {COLUMNS.map(({ title, links }) => (
             <nav key={title} aria-label={title}>
