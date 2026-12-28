@@ -113,7 +113,7 @@ animation.
 | 1 | Nav | Logo, Product (scrolls to the story), Pricing, Templates, Sign in, **Start building**. A small `Ctrl/⌘ K` hint opens the existing command palette (`KitHost`). |
 | 2 | Hero | h1, one sentence, the prompt input with three suggestion chips. Atmosphere behind. The playground's first island sits below and to the right, with Bolt holding the dot. |
 | 3 | Story | Pinned scene, six chapters and a finale (section 5). |
-| 4 | What you will be using | Five numbered panels (Blueprint, Editor, Code, Deployer, CRM), one open at a time, each with a small drawing of what that part does on a grainy mesh; a real screenshot can take a drawing's place. Under them four smaller facts. See "Phase 4b" in section 10. |
+| 4 | What you will be using | Five numbered panels (Blueprint, Editor, Code, Deployer, CRM), one open at a time: on hover where they sit side by side, by a press where they are stacked, on touch and from the keyboard. Each with a small drawing of what that part does on a grainy mesh; a real screenshot can take a drawing's place. Under them four smaller facts. See "Phase 4b" in section 10. |
 | 5 | Pricing | One sentence and a link to `/pricing`. Do not copy the price book. |
 | 6 | FAQ | The existing questions from `sections/FAQ.js`, restyled, as an accordion. |
 | 7 | Closing | h2 and the prompt input again, sitting in the footer sky. |

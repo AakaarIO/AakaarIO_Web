@@ -7,11 +7,15 @@
 // features.md, API-Server/app/billing/pricebook.py). Check again when those
 // change.
 //
+// Side by side, a panel opens when the mouse rests on it. A press opens it too:
+// that is how it works by touch, from the keyboard, and where the panels are
+// stacked (there, opening one moves the others out from under the pointer).
+//
 // To use a real screenshot in a panel, give its part a `shot` and it takes the
 // drawing's place:
 //   shot: { src: '/home/shots/editor.webp', width: 1600, height: 1000, alt: '…' }
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Activity, ArrowUp, ArrowUpRight, Check, Folder, Globe, Images, LayoutTemplate } from 'lucide-react';
 import Mark from './Mark';
@@ -180,9 +184,21 @@ const FACTS = [
   { Icon: Globe, title: 'Your domain', text: 'Use your own domain on the Pro plan. HTTPS is set up for you.' },
 ];
 
+const SIDE_BY_SIDE = '(min-width: 64em)'; // as in home.module.css
+const REST = 70; // ms the mouse stays before a panel opens, so crossing the row doesn't open them all
+
 export default function Products() {
   const [open, setOpen] = useState(0);
+  const resting = useRef(0);
   const base = useId();
+
+  useEffect(() => () => clearTimeout(resting.current), []);
+
+  const onEnter = (e, i) => {
+    clearTimeout(resting.current);
+    if (e.pointerType !== 'mouse' || !window.matchMedia(SIDE_BY_SIDE).matches) return;
+    resting.current = setTimeout(() => setOpen(i), REST);
+  };
 
   return (
     <section className={s.section} aria-labelledby="product-title">
@@ -192,7 +208,13 @@ export default function Products() {
 
         <ul className={s.products}>
           {PARTS.map(({ id, title, text, mesh, shot, Demo }, i) => (
-            <li key={id} className={s.product} data-open={i === open || undefined}>
+            <li
+              key={id}
+              className={s.product}
+              data-open={i === open || undefined}
+              onPointerEnter={(e) => onEnter(e, i)}
+              onPointerLeave={() => clearTimeout(resting.current)}
+            >
               <h3 className={s.productHead}>
                 <button
                   type="button"
