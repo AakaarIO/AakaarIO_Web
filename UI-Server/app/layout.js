@@ -2,7 +2,7 @@ import { ViewTransition } from 'react';
 import './globals.css';
 import './app-ui.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
-import NavSkeleton from '@/components/common/NavSkeleton';
+import NavProgress from '@/components/common/NavProgress';
 import SessionGuard from '@/components/common/SessionGuard';
 import KeyboardAware from '@/components/common/KeyboardAware';
 import KitHost from '@/components/kit/KitHost';
@@ -54,8 +54,8 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning>
         {/* the dotted-grid skeleton on every full load / reload, gone once the page is ready */}
         <BootSkeleton />
-        {/* ...and while switching pages (not app/loading.js — see NavSkeleton) */}
-        <NavSkeleton />
+        {/* ...and a thin line across the top while switching pages (not app/loading.js — see NavProgress) */}
+        <NavProgress />
         {/* a token the server no longer accepts → sign in again (not a stuck page) */}
         <SessionGuard />
         {/* keeps the on-screen keyboard from covering inputs (sets --keyboard-inset) */}

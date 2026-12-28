@@ -1,5 +1,5 @@
-// Which skeleton layout each page uses — shared by NavSkeleton (page switches)
-// and BootSkeleton's pre-paint script (reloads), so both draw the same shape.
+// Which skeleton layout each page uses on a full load or reload: BootSkeleton
+// and its pre-paint script, so both draw the same shape.
 // First match wins; anything else gets 'generic'. 'none' = no skeleton at all
 // (sign-in / sign-up paint their own room straight away).
 

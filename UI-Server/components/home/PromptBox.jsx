@@ -28,7 +28,7 @@ const TYPED = [
   'An order tracker for my bakery',
   'A members area for our club',
 ];
-const GIVE_UP = 10000; // ms, as NavSkeleton: a stalled navigation gives the button back
+const GIVE_UP = 10000; // ms, as NavProgress: a stalled navigation gives the button back
 
 export default function PromptBox({ main = false }) {
   const inputRef = useRef(null);

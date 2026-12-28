@@ -8,7 +8,7 @@
  * lights the dots up as it passes. No JavaScript, so it paints at once — even
  * before the page's own code has arrived. Motion stops for reduced motion.
  *
- *   <DotGridSkeleton layout="build" />   one page's skeleton (NavSkeleton)
+ *   <DotGridSkeleton layout="build" />   one page's skeleton
  *   <AllDotGridLayouts />                every layout; CSS shows one (BootSkeleton)
  *   <DotGridCards count={6} />           just a grid of cards, inside a page
  *   <DotGridLines lines={4} />           rows of text loading inside a panel

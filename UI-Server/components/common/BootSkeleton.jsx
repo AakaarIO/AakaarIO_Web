@@ -7,7 +7,7 @@
  * for this URL (and the light tone on CanvasIO) before the first paint.
  * BootDone fades it out once the page's code is running; if scripts never run,
  * CSS hides it after a few seconds so the page is never blocked.
- * Page switches inside the app use NavSkeleton instead (this runs once).
+ * Page switches inside the app use NavProgress instead (this runs once).
  * Pages mapped to 'none' (sign-in, sign-up) get no skeleton: it's hidden before paint.
  */
 

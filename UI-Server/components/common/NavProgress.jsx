@@ -1,14 +1,13 @@
 'use client';
 
 /**
- * NavSkeleton — the dotted-grid skeleton while the app switches pages.
+ * NavProgress — a thin line across the top while the app switches pages.
  *
- * Shown when an in-app link is clicked — or a button navigates with
- * router.push/replace from '@/lib/navigate' — and the next page takes more than a
- * moment (its code downloading, or compiling in dev); hidden as soon as the
- * new page has rendered (app/template.js signals it). It's drawn in the
- * destination page's own layout and covers the page being left, header
- * included.
+ * Starts when an in-app link is clicked, or a button navigates with
+ * router.push/replace from '@/lib/navigate', and the next page takes more than
+ * a moment (its code downloading, or compiling in dev). It ends when the new
+ * page has rendered (app/template.js signals it). Nothing is covered: the page
+ * being left stays readable and usable until the new one is there.
  *
  * Deliberately not an app/loading.js: that wraps every page in a Suspense
  * boundary, and React then drops state that a page sets while it first loads
@@ -17,17 +16,17 @@
  */
 
 import { useEffect, useState } from 'react';
-import MascotLoader from '@/components/kit/MascotLoader';
-import k from '@/components/kit/kit.module.css';
-import { layoutFor } from './skeletonLayouts';
 import { NAVIGATE_EVENT } from '@/lib/navigate';
+import s from './NavProgress.module.css';
 
-const SHOW_AFTER = 450; // ms — only slow switches show the loader; faster ones get the page transition (app/layout.js)
-const GIVE_UP = 10000; // ms — never cover the page for long if a navigation stalls
+const SHOW_AFTER = 120; // ms: a switch faster than this shows nothing
+const GIVE_UP = 10000; // ms: a stalled navigation does not leave the line up
+const FINISH = 360; // ms: the line fills and fades, then resets (NavProgress.module.css)
 
-export default function NavSkeleton() {
+export default function NavProgress() {
   const [target, setTarget] = useState(null);
-  const [show, setShow] = useState(false);
+  // idle (not drawn) → loading (creeping forward) → done (fills, fades) → idle
+  const [phase, setPhase] = useState('idle');
 
   // An in-app link to another page was clicked. Capture phase: Next's <Link>
   // calls preventDefault() in its own handler, which runs after this.
@@ -58,7 +57,7 @@ export default function NavSkeleton() {
   useEffect(() => {
     const onReady = () => {
       setTarget(null);
-      setShow(false);
+      setPhase((p) => (p === 'loading' ? 'done' : 'idle'));
     };
     window.addEventListener('aakaar:page-ready', onReady);
     return () => window.removeEventListener('aakaar:page-ready', onReady);
@@ -66,10 +65,10 @@ export default function NavSkeleton() {
 
   useEffect(() => {
     if (!target) return undefined;
-    const showT = setTimeout(() => setShow(true), SHOW_AFTER);
+    const showT = setTimeout(() => setPhase('loading'), SHOW_AFTER);
     const giveUp = setTimeout(() => {
       setTarget(null);
-      setShow(false);
+      setPhase((p) => (p === 'loading' ? 'done' : 'idle'));
     }, GIVE_UP);
     return () => {
       clearTimeout(showT);
@@ -77,13 +76,16 @@ export default function NavSkeleton() {
     };
   }, [target]);
 
-  if (!show || !target) return null;
-  // drawn in the shape of the page being opened (skeletonLayouts.js); none for sign-in / sign-up
-  const layout = layoutFor(target);
-  if (layout === 'none') return null;
+  useEffect(() => {
+    if (phase !== 'done') return undefined;
+    const t = setTimeout(() => setPhase('idle'), FINISH);
+    return () => clearTimeout(t);
+  }, [phase]);
+
   return (
-    <div className={k.navLoader}>
-      <MascotLoader fullPage label="Loading page" lines={['Opening the page…', 'Loading your data…']} />
+    <div className={s.track} data-phase={phase} role="status">
+      <span className={s.bar} />
+      {phase === 'loading' && <span className={s.label}>Loading page</span>}
     </div>
   );
 }

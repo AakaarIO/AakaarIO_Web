@@ -180,17 +180,12 @@
   .mascotStage *, .mascotStage *::before, .mascotStage *::after { animation: none !important; }
   .mascotBlock, .mascotFrame { opacity: 1; transform: none; }
 }
-.bootBg,
-.navLoader {
+.bootBg {
   position: fixed;
   inset: 0;
   display: grid;
   place-items: center;
   background: #0b0c0e;
-}
-.navLoader {
-  z-index: 9000;
-  background: rgba(11, 12, 14, 0.92);
 }
 :global([data-boot-tone='light']) .bootBg {
   background: #f7f7f8;
