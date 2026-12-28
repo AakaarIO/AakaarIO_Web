@@ -9,9 +9,12 @@
     POST   /api/v1/agreements/{id}/sign           my signature: once, and only while it is open
     POST   /api/v1/agreements/{id}/close          stop taking signatures now (Admin, Owner)
     GET    /api/v1/agreements/{id}/signed-copy    the document with a page of signatures added
-    DELETE /api/v1/agreements/{id}                only while nobody has signed (Admin, Owner)
+    PATCH  /api/v1/agreements/{id}                its title, who is asked, 24 more hours (Admin, Owner)
+    DELETE /api/v1/agreements/{id}                remove it, signatures and all (Admin, Owner)
 
-The rules are the point. The document can't be replaced or edited after upload.
+The rules are the point. The document itself can't be replaced or edited after
+upload: an Admin or Owner can change what is around it (its title, who is asked,
+how long it stays open) or remove the whole agreement, never its text.
 The only thing anyone can add is their own signature: once, only if they were
 asked, only while it is open (24 hours), and it can't be changed or taken back.
 And only someone the document itself names may sign it: their signature goes
@@ -27,12 +30,23 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from pydantic import BaseModel, Field
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.crm_api.models.agreement import Agreement, AgreementBlob, AgreementSigner
+from apps.crm_api.models.people_ops import Notification
 from apps.crm_api.models.team import Team, TeamMember
 from apps.crm_api.services import agreement_docx as docx
 from apps.crm_api.services import agreement_match as match
@@ -412,17 +426,98 @@ async def signed_copy(agreement_id: uuid.UUID, db: Db, p: Me) -> Response:
     return _download(made, a.file_name[:-5] + " (signed).docx")
 
 
-@router.delete("/{agreement_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove(agreement_id: uuid.UUID, db: Db, p: Me) -> None:
+class EditIn(BaseModel):
+    title: str | None = Field(None, min_length=1, max_length=200)
+    #: People to ask as well.
+    add: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_SIGNERS)
+    #: People to stop asking. Someone who has signed can't be taken off.
+    remove: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_SIGNERS)
+    #: Open it for 24 hours from now (again, if it had closed).
+    extend: bool = False
+
+
+@router.patch("/{agreement_id}")
+async def edit(agreement_id: uuid.UUID, payload: EditIn, background: BackgroundTasks, db: Db, p: Me) -> dict[str, Any]:
+    """What is around the document: its title, who is asked, how long it is open.
+    There is no way here, or anywhere, to change the document or a signature."""
     _admin(p)
     a, _ = await _one(db, p, agreement_id, lock=True)
-    signed, _total = (await _counts(db, [a.id])).get(a.id, (0, 0))
-    if signed:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Someone has signed this, so it is kept as a record. You can close it instead")
+    now, did = datetime.now(UTC), {}
+    rows = {s.user_id: s for s in (await db.execute(select(AgreementSigner).where(AgreementSigner.agreement_id == a.id))).scalars()}
+    if payload.title is not None and " ".join(payload.title.split()) != a.title:
+        heading = " ".join(payload.title.split())[:200]
+        if not heading:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Give it a title")
+        did["title"], a.title = [a.title, heading], heading
+    gone = [rows[u] for u in dict.fromkeys(payload.remove) if u in rows]
+    if any(s.signed_at for s in gone):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Someone who has signed can't be taken off. Their signature is part of the record")
+    for s in gone:
+        await db.delete(s)
+        rows.pop(s.user_id)
+    new = [u for u in dict.fromkeys(payload.add) if u not in rows]
+    added: list[tuple[uuid.UUID, str | None, str]] = []
+    if new:
+        added = [tuple(r) for r in await db.execute(
+            select(User.id, User.full_name, User.email).where(User.workspace_id == p.workspace_id, User.is_active.is_(True), User.id.in_(new))
+        )]  # fmt: skip
+        if len(rows) + len(added) > MAX_SIGNERS:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"One agreement can go to {MAX_SIGNERS} people at most")
+        lines = docx.paragraphs(await _bytes(db, a))
+        for uid, full, email in added:
+            mention = match.exact(lines, full or "")
+            db.add(AgreementSigner(
+                workspace_id=p.workspace_id, created_by=p.user_id, agreement_id=a.id, user_id=uid, name=(full or email)[:200],
+                mention=mention, mention_by="exact" if mention else None,
+            ))  # fmt: skip
+    if not rows and not added:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "At least one person has to be asked to sign")
+    if gone or added:
+        did["removed"], did["added"] = [s.name for s in gone], [(full or email) for _, full, email in added]
+        total = len(rows) + len(added)
+        a.audience = "1 person" if total == 1 else f"{total} people"
+    if payload.extend:
+        did["open_until"], a.closes_at = (now + OPEN_FOR).isoformat(), now + OPEN_FOR
+    if not did:
+        return await read(agreement_id, db, p)
+    me = await db.get_one(User, p.user_id)
+    asking = f"{me.full_name or me.email} asks you to sign this agreement in ORION."
+    facts = [("Agreement", a.title), ("Document", a.file_name), ("Sign by", f"{a.closes_at:%d %b %Y, %H:%M} UTC")]
+    if added and now < a.closes_at:
+        await nt.notify(
+            db, workspace_id=p.workspace_id, users={uid for uid, _, _ in added}, category="team", event="agreement.sign",
+            title=f"Please sign: {a.title}"[:200], body=f"{asking} Open it to read the document and sign.", facts=facts,
+            link=f"/agreements?open={a.id}", entity_id=a.id, dedupe_key=f"agreement:{a.id}:sign", actor=p.user_id,
+        )  # fmt: skip
+    if payload.extend:  # those still to sign hear that they have another day
+        await nt.notify(
+            db, workspace_id=p.workspace_id, users={u for u, s in rows.items() if not s.signed_at}, category="team",
+            event="agreement.sign", title=f"24 more hours to sign: {a.title}"[:200],
+            body=f"{asking} Signing is open again for 24 hours from now.", facts=facts,
+            link=f"/agreements?open={a.id}", entity_id=a.id, dedupe_key=f"agreement:{a.id}:extended:{now:%Y%m%d%H%M%S}", actor=p.user_id,
+        )  # fmt: skip
+    await AuditService(db, p.workspace_id).record(
+        action="agreement.edited", entity_type="agreement", entity_id=a.id, actor_id=p.user_id, after={"title": a.title, **did}
+    )
+    await db.commit()
+    background.add_task(nt.deliver_soon)
+    return await read(agreement_id, db, p)
+
+
+@router.delete("/{agreement_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove(agreement_id: uuid.UUID, db: Db, p: Me) -> None:
+    """Remove the whole agreement: the document, and every signature on it. The
+    audit log keeps what it was and who had signed."""
+    _admin(p)
+    a, _ = await _one(db, p, agreement_id, lock=True)
+    signed = (await db.execute(
+        select(AgreementSigner.name).where(AgreementSigner.agreement_id == a.id, AgreementSigner.signed_at.is_not(None))
+    )).scalars().all()  # fmt: skip
     await AuditService(db, p.workspace_id).record(
         action="agreement.removed", entity_type="agreement", entity_id=a.id, actor_id=p.user_id,
-        before={"title": a.title, "sha256": a.sha256},
+        before={"title": a.title, "file": a.file_name, "sha256": a.sha256, "signed_by": list(signed)[:200]},
     )  # fmt: skip
+    await db.execute(sa_delete(Notification).where(Notification.entity_id == a.id, Notification.event.like("agreement.%")))
     await db.delete(a)
     await db.commit()
 

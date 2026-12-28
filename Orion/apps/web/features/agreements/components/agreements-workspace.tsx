@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Ban, CheckCircle2, Clock3, Download, Eraser, FileSignature, Loader2, Lock, PenLine, ShieldCheck, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, Ban, CheckCircle2, Clock3, Download, Eraser, FileSignature, Loader2, Lock, PenLine, Pencil, ShieldCheck, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { usePeople, useTeams } from "@/features/team/api";
@@ -232,6 +232,7 @@ function AgreementView({ id, onBack }: { id: string; onBack: () => void }) {
   const { check, close, remove } = useAgreementMutations();
   const confirm = useConfirm();
   const [signing, setSigning] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const left = useTimeLeft(a?.closes_at, a?.state === "open");
   const [frame, fit] = useFillHeight<HTMLDivElement>();
@@ -248,19 +249,17 @@ function AgreementView({ id, onBack }: { id: string; onBack: () => void }) {
         <StateBadge a={a} />
       </header>
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-1">
-        <section aria-label="The document" className="orion-panel relative min-h-0 overflow-hidden p-0">
-          <div className={cn("h-full transition-[opacity,filter] duration-500", locked && "pointer-events-none select-none opacity-40 grayscale")} aria-hidden={locked || undefined}><Paper id={id} signers={a.signers} images={images} /></div>
+        <section aria-label="The document" className="orion-panel flex min-h-0 flex-col overflow-hidden p-0">
           {locked ? (
-            <div role="status" className="absolute inset-0 grid place-items-center p-6">
-              <div className="orion-solid max-w-sm rounded-2xl px-6 py-5 text-center shadow-floating">
-                <Lock className="mx-auto h-6 w-6 text-primary" aria-hidden="true" />
-                <p className="mt-2 text-sm font-semibold text-foreground">Signed and locked</p>
-                <p className="mt-1 text-sm text-muted-foreground">You signed this on {when(a.my_signed_at ?? "")}. Nothing more can be done to it. You can still download your signed copy.</p>
-              </div>
-            </div>
+            <p role="status" className="flex shrink-0 items-center gap-2 border-b border-border bg-foreground/[0.04] px-4 py-2.5 text-sm text-foreground">
+              <Lock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <span><b>Signed and locked.</b> You signed this on {when(a.my_signed_at ?? "")}. You can scroll through it and download your signed copy; nothing more can be done to it.</span>
+            </p>
           ) : null}
+          {/* Faded once signed, but it still scrolls: they can read it and see their signature in place. */}
+          <div className={cn("min-h-0 flex-1 transition-[opacity,filter] duration-500", locked && "select-none opacity-50 grayscale-[0.7]")}><Paper id={id} signers={a.signers} images={images} /></div>
         </section>
-        <aside aria-label="Signatures" className={cn("orion-panel flex min-h-0 flex-col gap-4 overflow-y-auto p-4", locked && "[&>ul]:opacity-60")}>
+        <aside aria-label="Signatures" className="orion-panel flex min-h-0 flex-col gap-4 overflow-hidden p-4">
           <Progress signed={a.signed} total={a.total} />
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">{a.state === "open" ? <><Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />{left} · closes {when(a.closes_at)}</> : a.state === "complete" ? <><CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />Everyone asked has signed</> : <><Lock className="h-3.5 w-3.5" aria-hidden="true" />Signing closed {when(a.closes_at)}</>}</p>
           {canSign && a.names_me !== "no" ? (
@@ -278,7 +277,7 @@ function AgreementView({ id, onBack }: { id: string; onBack: () => void }) {
           {a.asked_me && !a.my_signed_at && a.names_me === "no" ? <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-foreground"><Ban className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" /><span>This agreement doesn’t name you, so you can’t sign it. Only the people it names can.</span></p> : null}
           {a.my_signed_at ? <p role="status" className="flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-2.5 text-sm text-foreground"><CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />You signed on {when(a.my_signed_at)}.</p> : null}
           {a.asked_me && !a.my_signed_at && a.state !== "open" ? <p role="status" className="rounded-lg border border-border bg-foreground/[0.03] px-3 py-2.5 text-sm text-muted-foreground">Signing closed before you signed.</p> : null}
-          <ul className="space-y-2" aria-live="polite">
+          <ul className={cn("-mr-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-2", locked && "opacity-70")} aria-live="polite" aria-label="Who signs">
             {a.signers.map((s) => (
               <li key={s.user_id} className={cn("rounded-xl border px-3 py-2.5", s.signed_at ? "border-success/25" : "border-border")}>
                 <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium text-foreground">{s.name}{s.me ? " (you)" : ""}</span>{s.signed_at ? <span className="flex shrink-0 items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Signed</span> : <span className="shrink-0 text-xs text-muted-foreground">{s.names !== "yes" ? "Not named in it" : a.state === "open" ? "Waiting" : "Did not sign"}</span>}</div>
@@ -293,15 +292,69 @@ function AgreementView({ id, onBack }: { id: string; onBack: () => void }) {
               </li>
             ))}
           </ul>
-          <div className="mt-auto space-y-2 border-t border-border pt-3">
+          <div className="shrink-0 space-y-2 border-t border-border pt-3">
             <button type="button" disabled={!a.signed || saving} onClick={() => { setSaving(true); void downloadSignedCopy(a).catch((error) => toast.error(friendlyError(error))).finally(() => setSaving(false)); }} className="orion-glass-control inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs text-foreground disabled:opacity-50"><Download className="h-3.5 w-3.5" aria-hidden="true" />Download the signed copy</button>
             {a.can_manage && a.state === "open" ? <button type="button" onClick={async () => { if (await confirm({ title: "Close signing now?", description: "Nobody else will be able to sign this agreement. This can't be undone.", confirmLabel: "Close signing" })) close.mutate(a.id, { onError: (error) => toast.error(friendlyError(error)) }); }} className="orion-glass-control inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs text-foreground"><Lock className="h-3.5 w-3.5" aria-hidden="true" />Close signing now</button> : null}
-            {a.can_manage && !a.signed ? <button type="button" onClick={async () => { if (await confirm({ title: `Remove ${a.title}?`, description: "Nobody has signed it yet, so it can be removed. This can't be undone.", confirmLabel: "Remove" })) remove.mutate(a.id, { onSuccess: onBack, onError: (error) => toast.error(friendlyError(error)) }); }} className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg px-3 text-xs text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove</button> : null}
+            {a.can_manage ? (
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setEditing(true)} className="orion-glass-control inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-xs text-foreground"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Edit</button>
+                <button type="button" onClick={async () => { if (await confirm({ title: `Remove “${a.title}”?`, description: a.signed ? `${a.signed} ${a.signed === 1 ? "person has" : "people have"} signed it. Removing it deletes the document and every signature on it, for everyone. Download the signed copy first if you need it. This can't be undone.` : "The document is deleted for everyone it was sent to. This can't be undone.", confirmLabel: "Remove agreement" })) remove.mutate(a.id, { onSuccess: () => { toast.success("Agreement removed"); onBack(); }, onError: (error) => toast.error(friendlyError(error)) }); }} className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-destructive/30 px-3 text-xs text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />Remove</button>
+              </div>
+            ) : null}
             <p className="flex items-start gap-1.5 text-[11px] leading-snug text-muted-foreground"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>The document can’t be edited. Fingerprint of what is being signed: <span className="break-all font-mono">{a.sha256.slice(0, 16)}…</span></span></p>
           </div>
         </aside>
       </div>
       {signing ? <SignDialog a={a} onClose={() => setSigning(false)} /> : null}
+      {editing ? <EditDialog a={a} onClose={() => setEditing(false)} /> : null}
+    </div>
+  );
+}
+
+/** What an Admin or Owner can change: the title, who is asked, and how long it stays open. Not the document. */
+function EditDialog({ a, onClose }: { a: AgreementDetail; onClose: () => void }) {
+  const { edit } = useAgreementMutations();
+  const people = usePeople().data ?? [];
+  const [title, setTitle] = useState(a.title);
+  const [off, setOff] = useState<string[]>([]);
+  const [add, setAdd] = useState<string[]>([]);
+  const [extend, setExtend] = useState(false);
+  const asked = new Set(a.signers.map((s) => s.user_id));
+  const others = people.filter((person) => !asked.has(person.id));
+  const left = a.signers.length - off.length + add.length;
+  const changed = title.trim() !== a.title || off.length > 0 || add.length > 0 || extend;
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="agreement-edit-title">
+      <form onSubmit={(e) => { e.preventDefault(); if (!changed || !title.trim() || left < 1 || edit.isPending) return; edit.mutate({ id: a.id, title: title.trim(), add, remove: off, extend }, { onSuccess: () => { toast.success("Saved"); onClose(); }, onError: (error) => toast.error(friendlyError(error)) }); }} className="orion-solid flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl shadow-floating">
+        <header className="flex items-center justify-between border-b border-border px-5 py-4"><h2 id="agreement-edit-title" className="text-sm font-semibold text-foreground">Edit this agreement</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-foreground/5"><X className="h-4 w-4" /></button></header>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+          <label className="block text-xs text-muted-foreground">Title<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={cn(field, "mt-1.5")} /></label>
+          <fieldset>
+            <legend className="text-xs text-muted-foreground">Asked to sign</legend>
+            <ul className="mt-1.5 max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-border p-1.5">
+              {a.signers.map((s) => (
+                <li key={s.user_id} className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm">
+                  <span className={cn("truncate text-foreground", off.includes(s.user_id) && "text-muted-foreground line-through")}>{s.name}</span>
+                  {s.signed_at ? <span className="flex shrink-0 items-center gap-1 text-xs text-success"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Signed, stays</span> : <button type="button" onClick={() => setOff((list) => flip(list, s.user_id))} className="shrink-0 text-xs text-primary hover:underline">{off.includes(s.user_id) ? "Keep" : "Take off"}</button>}
+                </li>
+              ))}
+            </ul>
+          </fieldset>
+          {others.length ? (
+            <fieldset>
+              <legend className="text-xs text-muted-foreground">Ask these people as well</legend>
+              <ul className="mt-1.5 max-h-40 space-y-0.5 overflow-y-auto rounded-lg border border-border p-1.5">
+                {others.map((person) => <li key={person.id}><label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-foreground hover:bg-foreground/[0.04]"><input type="checkbox" checked={add.includes(person.id)} onChange={() => setAdd((list) => flip(list, person.id))} className="h-4 w-4 accent-[var(--color-primary)]" />{person.name}</label></li>)}
+              </ul>
+            </fieldset>
+          ) : null}
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm text-foreground"><input type="checkbox" checked={extend} onChange={(e) => setExtend(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-primary)]" /><span>Give 24 more hours<span className="block text-xs text-muted-foreground">{a.state === "open" ? "Signing stays open for 24 hours from now." : "Signing opens again for 24 hours from now."} Those who haven’t signed are told.</span></span></label>
+          {left < 1 ? <p role="alert" className="text-xs text-destructive">At least one person has to be asked to sign.</p> : null}
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />The document itself and the signatures already on it can’t be edited. To change the document, remove this agreement and upload the new one.</p>
+        </div>
+        <footer className="flex justify-end gap-2 border-t border-border p-4"><button type="button" onClick={onClose} className="orion-glass-control h-10 rounded-lg px-4 text-sm text-foreground">Cancel</button><button type="submit" disabled={!changed || !title.trim() || left < 1 || edit.isPending} className="orion-add-widget inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-50">{edit.isPending ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}Save changes</button></footer>
+      </form>
     </div>
   );
 }
