@@ -16,12 +16,12 @@ export const ROUTE_LAYOUTS = [
   ['^/workspace/(crm|orion-plan|verify)', 'none'], // ORION draws its own splash
   ['^/backend-generate', 'split'],
   ['^/admin', 'admin'],
-  ['^/home-next', 'none'], // the light home page: its text shows straight away, no dark loader over it
   ['^/pricing', 'none'], // light too, and it draws its own loading state
-  ['^/?$', 'landing'],
+  ['^/(about|contact|terms|privacy|refunds)(/|$)', 'none'], // light pages of plain text
+  ['^/?$', 'none'], // the home page is light and its text shows straight away: no dark loader over it
 ];
 
-export const LAYOUT_NAMES = ['build', 'templates', 'gallery', 'deployer', 'maintenance', 'settings', 'ide', 'editor', 'split', 'admin', 'landing', 'generic'];
+export const LAYOUT_NAMES = ['build', 'templates', 'gallery', 'deployer', 'maintenance', 'settings', 'ide', 'editor', 'split', 'admin', 'generic'];
 
 export function layoutFor(path) {
   const hit = ROUTE_LAYOUTS.find(([re]) => new RegExp(re).test(path || '/'));
