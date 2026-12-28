@@ -22,13 +22,22 @@ export interface Presence {
   seconds: number;
 }
 
+/** A meeting I'm invited to that is starting or under way, which I haven't been in yet. */
+export interface Starting {
+  event_id: string;
+  title: string;
+  start_at: string;
+  end_at: string;
+  live: boolean;
+}
+
 export function useActiveMeeting() {
   const enabled = useSignedIn();
   return useQuery({
     queryKey: [...key, "active"],
-    queryFn: () => crmApi<{ active: Presence | null }>(`${M}/me/active`),
+    queryFn: () => crmApi<{ active: Presence | null; next?: Starting | null }>(`${M}/me/active`),
     enabled,
-    refetchInterval: 60_000,
+    refetchInterval: 30_000,
   });
 }
 

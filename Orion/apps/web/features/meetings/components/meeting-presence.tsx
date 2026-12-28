@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { PhoneOff, Radio } from "lucide-react";
+import { PhoneOff, Radio, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/components/ui/button";
 import { friendlyError } from "@/shared/lib/friendly-error";
 import { heartbeat, useActiveMeeting, useLeaveMeeting } from "../api";
-import { JOINED_EVENT } from "../join";
+import { JOINED_EVENT, joinDirect } from "../join";
 
 const BEAT = 30_000;
 
@@ -23,7 +23,12 @@ function subscribeMinute(cb: () => void) {
  */
 export function MeetingPresence() {
   const qc = useQueryClient();
-  const active = useActiveMeeting().data?.active ?? null;
+  const presence = useActiveMeeting().data;
+  const active = presence?.active ?? null;
+  const next = presence?.next ?? null;
+  const [joining, setJoining] = useState(false);
+  // "Not now" lasts for this tab, per meeting.
+  const [skipped, setSkipped] = useState<string | null>(() => (typeof window === "undefined" ? null : sessionStorage.getItem("orion:meeting-skipped")));
   const leave = useLeaveMeeting();
   const eventId = active?.in_meeting ? active.event_id : null;
   const now = useSyncExternalStore(subscribeMinute, () => Math.floor(Date.now() / 15_000), () => 0);
@@ -57,6 +62,24 @@ export function MeetingPresence() {
     };
   }, [eventId, qc]);
 
+  if ((!active?.in_meeting || !eventId) && next && next.event_id !== skipped) {
+    // Invited, and it is starting: one press and they are in the call.
+    const startsIn = now ? Math.max(0, Math.ceil((new Date(next.start_at).getTime() - now * 15_000) / 60_000)) : 0;
+    return (
+      <div role="alert" className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-primary/50 bg-background/95 py-1.5 pl-4 pr-1.5 shadow-floating backdrop-blur">
+        <Video className="h-4 w-4 animate-pulse text-primary" aria-hidden="true" />
+        <span className="max-w-[300px] truncate text-sm">
+          <span className="font-semibold">{next.live || startsIn <= 0 ? "Your meeting has started" : `Your meeting starts in ${startsIn} min`}</span> · {next.title}
+        </span>
+        <Button size="sm" className="rounded-full" loading={joining} onClick={() => { setJoining(true); void joinDirect(next.event_id).finally(() => setJoining(false)); }}>
+          <Video className="h-3.5 w-3.5" /> Join now
+        </Button>
+        <button type="button" aria-label="Not now" onClick={() => { sessionStorage.setItem("orion:meeting-skipped", next.event_id); setSkipped(next.event_id); }} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
   if (!active?.in_meeting || !eventId) return null;
   const mins = now ? Math.max(0, Math.round((now * 15_000 - new Date(active.joined_at).getTime()) / 60_000)) : 0;
 

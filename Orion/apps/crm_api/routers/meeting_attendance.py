@@ -322,7 +322,52 @@ async def my_active(db: Db, p: Me) -> dict[str, Any]:
     _settle(db, rows, now)
     await db.flush()
     live = [r for r in rows if r.left_at is None]
-    return {"active": _presence(live[0]) if live else None}
+    return {"active": _presence(live[0]) if live else None, "next": None if live else await _starting(db, p, now)}
+
+
+SOON = timedelta(minutes=5)  # "starting now" is said from five minutes before
+
+
+async def _starting(db: AsyncSession, p: Principal, now: datetime) -> dict[str, Any] | None:
+    """A meeting this person is invited to that is starting or under way, which
+    they haven't been in yet: so ORION can offer to take them straight in.
+    Only for the people invited (and the organiser), never for anyone else."""
+    events = (
+        await db.execute(
+            select(CalendarEvent)
+            .where(
+                CalendarEvent.workspace_id == p.workspace_id,
+                CalendarEvent.meet_url.is_not(None),
+                CalendarEvent.all_day.is_(False),
+                CalendarEvent.start_at <= now + SOON,
+                CalendarEvent.end_at > now,
+            )
+            .order_by(CalendarEvent.start_at)
+            .limit(40)
+        )
+    ).scalars().all()  # fmt: skip
+    if not events:
+        return None
+    been = set(
+        (
+            await db.execute(
+                select(MeetingAttendance.event_id).where(
+                    MeetingAttendance.workspace_id == p.workspace_id,
+                    MeetingAttendance.user_id == p.user_id,
+                    MeetingAttendance.event_id.in_([e.id for e in events]),
+                )
+            )
+        ).scalars()
+    )
+    for e in events:
+        if e.id in been or not e.meet_url:
+            continue
+        if p.user_id in await _invited_ids(db, p.workspace_id, e):
+            return {
+                "event_id": str(e.id), "title": e.title, "start_at": e.start_at.isoformat(),
+                "end_at": e.end_at.isoformat(), "live": e.start_at <= now,
+            }  # fmt: skip
+    return None
 
 
 # ── who may see what ──────────────────────────────────────────────────────
