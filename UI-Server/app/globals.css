@@ -1,6 +1,7 @@
 /* Aakaario — unified stylesheet.
-   The fonts (Plus Jakarta Sans, Syne, Sora, Inter, JetBrains Mono) are set up
-   in app/fonts.js and come from our own domain. */
+   The Google Fonts (Plus Jakarta Sans, Syne, Sora, Inter, JetBrains Mono) are
+   one <link> in app/layout.js, not @import here: an @import is only found
+   after this file downloads, which delays the fonts and the first paint. */
 
 /* Tailwind v4 — the product pages are Tailwind-based throughout. */
 @import "tailwindcss";
