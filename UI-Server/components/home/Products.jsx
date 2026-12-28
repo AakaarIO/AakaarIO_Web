@@ -2,7 +2,8 @@
 
 // What you will be using: the parts of the product as numbered panels, one open
 // at a time, and under them a row of smaller facts. Each panel's picture is a
-// small drawing of what that part does, on a grainy mesh; they are drawings,
+// small drawing of what that part does, on a grainy mesh (public/home/mesh, one
+// finished picture each, so sliding a panel costs next to nothing); they are drawings,
 // not screenshots, and say nothing the product does not do (docs/brain/
 // features.md, API-Server/app/billing/pricebook.py). Check again when those
 // change.
@@ -17,7 +18,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Activity, ArrowUp, ArrowUpRight, Check, Folder, Globe, Images, LayoutTemplate } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, Check, Folder, Globe, Images, LayoutTemplate, Search, Wrench } from 'lucide-react';
 import Mark from './Mark';
 import s from './home.module.css';
 
@@ -110,29 +111,29 @@ function DeployerDemo() {
   );
 }
 
-function CrmDemo() {
+function MaintenanceDemo() {
   const rows = [
-    ['A', 'Asha Rao', 'New lead'],
-    ['K', 'Kiran Mehta', 'Deal'],
-    ['S', 'Sana Iyer', 'Customer'],
+    ['Website', 'Up'],
+    ['Sign-in', 'Up'],
+    ['Checkout', 'Slow'],
   ];
   return (
     <div className={s.demoStack}>
       <div {...piece(0)}>
         <div className={`${s.demoCard} ${s.demoRows}`}>
-          {rows.map(([initial, name, stage]) => (
-            <span key={name} className={s.demoRow}>
-              <span className={s.demoFace}>{initial}</span>
-              {name}
-              <span className={s.demoChip}>{stage}</span>
+          {rows.map(([part, state]) => (
+            <span key={part} className={s.demoRow}>
+              <i className={s.demoLive} data-state={state === 'Up' ? undefined : 'slow'} />
+              {part}
+              <span className={s.demoChip}>{state}</span>
             </span>
           ))}
         </div>
       </div>
       <div {...piece(1)}>
         <div className={`${s.demoCard} ${s.demoAsk}`}>
-          <span className={s.demoTick}><Check size={12} strokeWidth={3} /></span>
-          Call Asha on Friday
+          <span className={s.demoTick}><Wrench size={12} strokeWidth={2.5} /></span>
+          Fix ready for you to approve
         </div>
       </div>
     </div>
@@ -169,18 +170,18 @@ const PARTS = [
     Demo: DeployerDemo,
   },
   {
-    id: 'crm',
-    title: 'CRM',
-    text: 'ORION keeps leads, deals and customers in one place, with the tasks that go with them. It comes with the larger plans.',
+    id: 'maintenance',
+    title: 'Maintenance',
+    text: 'Once your app is live, it is watched for problems. You hear about it when something breaks, with a fix for you to approve.',
     mesh: 'lilac',
-    Demo: CrmDemo,
+    Demo: MaintenanceDemo,
   },
 ];
 
 const FACTS = [
   { Icon: LayoutTemplate, title: 'Templates', text: 'Start from one of 50 templates instead of an empty page.', href: '/templates' },
   { Icon: Images, title: 'Gallery', text: 'Hand-picked examples of what AakaarIO builds.', href: '/gallery' },
-  { Icon: Activity, title: 'Upkeep', text: 'Monitoring, and fixes you approve, after you go live.' },
+  { Icon: Search, title: 'Search', text: 'Checks that help people find your live site, from the Pro plan up.' },
   { Icon: Globe, title: 'Your domain', text: 'Use your own domain on the Pro plan. HTTPS is set up for you.' },
 ];
 
@@ -206,12 +207,14 @@ export default function Products() {
         <Mark shape="arch" color="sky" />
         <h2 id="product-title" className={s.h2}>What you will be using</h2>
 
-        <ul className={s.products}>
+        <ul className={s.products} style={{ '--parts': PARTS.length }}>
           {PARTS.map(({ id, title, text, mesh, shot, Demo }, i) => (
             <li
               key={id}
               className={s.product}
               data-open={i === open || undefined}
+              data-after={i > open || undefined}
+              style={{ '--n': i }}
               onPointerEnter={(e) => onEnter(e, i)}
               onPointerLeave={() => clearTimeout(resting.current)}
             >
@@ -225,13 +228,15 @@ export default function Products() {
                 >
                   <span className={s.productNum}>0{i + 1}</span>
                   <span className={s.productName}>{title}</span>
+                  <span className={s.productSpine} aria-hidden="true">{title}</span>
                   <span className={s.productPlus}><span className={s.plus} aria-hidden="true" /></span>
                 </button>
               </h3>
               <div id={`${base}-${id}`} className={s.productBody} role="region" aria-label={title}>
                 <div className={s.productInner}>
                   <p className={s.body}>{text}</p>
-                  <div className={s.productVisual} data-mesh={mesh} aria-hidden={shot ? undefined : 'true'}>
+                  <div className={s.productVisual} aria-hidden={shot ? undefined : 'true'}>
+                    <img className={s.productMesh} src={`/home/mesh/${mesh}.webp`} alt="" loading="lazy" decoding="async" />
                     {shot ? (
                       <img className={s.shot} src={shot.src} width={shot.width} height={shot.height} alt={shot.alt} loading="lazy" decoding="async" />
                     ) : (

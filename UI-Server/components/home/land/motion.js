@@ -16,6 +16,14 @@ const EDGE = 24; // px the layers reach past the land on both sides (.layer)
 const GRAVITY = 2600; // px/s²
 const FASTEST = 2300; // px/s, for a throw
 const HOME_AFTER = 3.2; // s the dot lies still before it comes back
+const HOP_EVERY = 6000; // ms between two jumps of the A's own dot
+const HOP = [
+  { transform: 'none', easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' },
+  { transform: 'translateY(-165%) scale(1.08)', easing: 'cubic-bezier(0.6, 0, 0.8, 0.4)', offset: 0.36 },
+  { transform: 'translateY(16%) scale(1.08, 0.9)', easing: 'ease-out', offset: 0.64 },
+  { transform: 'translateY(-26%)', easing: 'ease-in', offset: 0.82 },
+  { transform: 'none' },
+];
 
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 
@@ -54,6 +62,9 @@ export function startLand(land, { onGrow, onRain }) {
   const dotEl = land.querySelector('[data-dot]');
   const dotShadow = land.querySelector('[data-dot-shadow]');
   const friendsEl = land.querySelector('[data-friends]');
+  const markDot = land.querySelector('[data-mark-dot]');
+  let hopping = 0;
+  let wasOverA = false;
   const known = new Map(); // things that lean or hop, by element
   let things = [];
   let friends = null;
@@ -348,8 +359,11 @@ export function startLand(land, { onGrow, onRain }) {
       put(el, 'transform', `translate3d(${(-eased.x * depth).toFixed(1)}px, ${((1 - arrived) * rise - eased.y * depth * 0.25).toFixed(1)}px, 0)`);
     }
 
-    // the letters rise towards the pointer
+    // the letters rise towards the pointer, and the A's dot jumps
     const overName = pointer.on && dot.mode !== 'held' && pointer.y > nameTop - word * 0.25 && pointer.y < height - base;
+    const overA = overName && Math.abs(pointer.x - letters[0].x) < word * 0.4;
+    if (overA && !wasOverA) hop();
+    wasOverA = overA;
     for (const { el, x, up } of letters) {
       const near = overName ? Math.exp(-(((pointer.x - x) / (word * 0.42)) ** 2)) : 0;
       const target = near * word * 0.13;
@@ -416,12 +430,20 @@ export function startLand(land, { onGrow, onRain }) {
     raf = requestAnimationFrame(frame);
   };
 
+  // Started for each jump: an endless animation has the browser draw the hills
+  // again and again, also between the jumps.
+  const hop = () => {
+    if (!markDot.getAnimations().length) markDot.animate(HOP, 900);
+  };
+
   // ── coming into view ───────────────────────────────────────────────────
 
   const sync = () => {
     const on = seen && !document.hidden;
     land.toggleAttribute('data-live', on);
     friends?.setActive(on);
+    clearInterval(hopping);
+    if (on) hopping = setInterval(hop, HOP_EVERY);
     if (on) wake();
     else {
       cancelAnimationFrame(raf);

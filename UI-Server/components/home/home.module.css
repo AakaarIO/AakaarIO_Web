@@ -36,9 +36,6 @@
   /* the footer's sky, deep enough at the bottom for white letters */
   --air-day: #5f9fe8;
   /* deeper tones, only in the grainy meshes (product panels, pricing panel) */
-  --deep-violet: #a590f2;
-  --deep-rose: #ff8fa3;
-  --deep-orange: #ff9a4d;
   --deep-green: #5fc9a0;
   --deep-gold: #ffc23d;
   /* a tile of grain laid over a mesh; drawn once by the browser, not a live filter */
@@ -275,19 +272,44 @@
   }
 }
 
-/* Above the headline: whose models the product runs on, linked to them. */
+/* Above the headline: whose models the product runs on (Badge.jsx). The still
+   mesh here is what the moving one (badgeMesh.js) starts from. */
 .page .badge {
-  --link: var(--ink-2);
+  --link: var(--ink);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 12px;
   height: 48px;
   padding-inline: 20px;
-  border: 1px solid var(--line);
+  overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  background:
+    radial-gradient(42% 130% at 78% 110%, var(--air-orange), transparent),
+    radial-gradient(40% 120% at 52% 0%, var(--pink), transparent),
+    radial-gradient(45% 130% at 100% 0%, var(--air-peach), transparent),
+    radial-gradient(40% 130% at 24% 110%, var(--air-lilac), transparent), var(--sky);
   font-size: 1rem;
   white-space: nowrap;
+}
+.badge canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  animation: fade 600ms ease;
+}
+/* the edge: a hairline, and a line of light inside it */
+.badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
   transition: border-color var(--fast) var(--ease);
 }
 .badge img {
@@ -295,11 +317,10 @@
   height: 22px;
 }
 .badge strong {
-  color: var(--ink);
   font-weight: 600;
 }
 @media (hover: hover) {
-  .page .badge:hover {
+  .badge:hover::after {
     border-color: rgba(22, 22, 26, 0.28);
   }
 }
@@ -447,11 +468,6 @@
   flex: none;
   align-items: center;
   height: 44px;
-}
-.navLogo img,
-.footerLogo {
-  width: auto;
-  height: 28px;
 }
 
 .navLinks,
@@ -774,25 +790,50 @@
 
 /* ── What you will be using ─────────────────────────────────────────────── */
 
-/* Numbered panels, one open at a time. Wide screens: side by side, the open one
-   takes the room. Narrower: one under the other. The move is larger than a
-   button's, so it gets longer than --slow, on the same curve. */
+/* Numbered cards, joined: each lies on the edge of the one before it, and one is
+   open at a time. Wide screens: side by side. Narrower: one under the other. */
 .products {
   --closed: 96px;
-  --gap: 8px;
+  --corner: 24px;
+  --slide: 560ms cubic-bezier(0.32, 0.72, 0, 1);
   container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
+  position: relative;
   width: 100%;
   margin-top: 24px;
+  overflow: hidden;
+  border-radius: var(--corner);
 }
+/* the edge round all of them */
+.products::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* A border and no shadow: a shadow is drawn again on every frame. The pixel it
+   takes lies outside, where the edge round all of them is. */
 .product {
   position: relative;
+  margin: 0 -1px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--corner) var(--corner) 0 0;
   background: var(--surface);
+}
+.product:first-child {
+  margin-top: -1px;
+}
+.product:last-child {
+  margin-bottom: -1px;
+}
+.product:not(:last-child) {
+  padding-bottom: var(--corner); /* what the next one lies on */
+}
+.product + .product {
+  margin-top: calc(var(--corner) * -1);
 }
 .productHead {
   font: inherit;
@@ -830,23 +871,30 @@
   display: grid;
   place-items: center;
 }
+.productSpine {
+  display: none;
+}
 .product[data-open] .plus::after {
   transform: scaleX(0);
 }
 
-/* Closed: no height. Open: as tall as what is in it. */
+/* Closed: no height. Open: as tall as what is in it, and on under the next one. */
 .productBody {
   display: grid;
   grid-template-rows: 0fr;
   visibility: hidden;
   transition:
-    grid-template-rows 360ms var(--ease),
-    visibility 0s 360ms;
+    grid-template-rows var(--slide),
+    margin var(--slide),
+    visibility 0s 560ms;
 }
 .product[data-open] .productBody {
   grid-template-rows: 1fr;
   visibility: visible;
   transition-delay: 0s;
+}
+.product[data-open]:not(:last-child) .productBody {
+  margin-bottom: calc(var(--corner) * -1);
 }
 .productInner {
   display: flex;
@@ -861,61 +909,32 @@
 /* The picture: a mesh that comes up out of the panel's white, with grain. */
 .productVisual {
   position: relative;
+  isolation: isolate;
   display: grid;
   flex: 1;
   place-items: center;
   min-height: 280px;
   margin-top: 24px;
-  padding: 48px 20px 32px;
+  padding: 48px 20px 56px;
   overflow: hidden;
-  background: var(--mesh);
 }
-.productVisual::before,
-.productVisual::after,
+/* The mesh is a finished picture, grain and all. As gradients with a blended
+   grain it was mixed again for every frame of a slide (Firefox: 39 fps, now 60). */
+.productMesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
 .pricingPanel::after {
   content: '';
   position: absolute;
   inset: 0;
-  pointer-events: none;
-}
-.productVisual::before {
-  background: linear-gradient(var(--surface), transparent 45%);
-}
-.productVisual::after,
-.pricingPanel::after {
   background-image: var(--grain);
   mix-blend-mode: soft-light;
   opacity: 0.85;
-}
-.productVisual[data-mesh='sky'] {
-  --mesh:
-    radial-gradient(60% 75% at 6% 108%, var(--air-day), transparent),
-    radial-gradient(55% 65% at 100% 100%, var(--deep-violet), transparent),
-    radial-gradient(60% 60% at 60% 40%, var(--air-lilac), transparent), var(--sky);
-}
-.productVisual[data-mesh='pink'] {
-  --mesh:
-    radial-gradient(60% 75% at 4% 108%, var(--deep-orange), transparent),
-    radial-gradient(55% 70% at 100% 100%, var(--deep-rose), transparent),
-    radial-gradient(60% 60% at 55% 35%, var(--air-peach), transparent), var(--pink);
-}
-.productVisual[data-mesh='butter'] {
-  --mesh:
-    radial-gradient(60% 75% at 4% 108%, var(--deep-gold), transparent),
-    radial-gradient(55% 70% at 100% 100%, var(--deep-green), transparent),
-    radial-gradient(60% 60% at 60% 35%, var(--mint), transparent), var(--butter);
-}
-.productVisual[data-mesh='mint'] {
-  --mesh:
-    radial-gradient(60% 75% at 4% 108%, var(--deep-green), transparent),
-    radial-gradient(55% 70% at 100% 100%, var(--air-day), transparent),
-    radial-gradient(60% 60% at 55% 35%, var(--sky), transparent), var(--mint);
-}
-.productVisual[data-mesh='lilac'] {
-  --mesh:
-    radial-gradient(60% 75% at 4% 108%, var(--deep-violet), transparent),
-    radial-gradient(55% 70% at 100% 100%, var(--deep-rose), transparent),
-    radial-gradient(60% 60% at 55% 35%, var(--pink), transparent), var(--air-lilac);
+  pointer-events: none;
 }
 .productVisual .shot {
   position: relative;
@@ -926,108 +945,161 @@
   border-radius: 12px;
 }
 
+/* Side by side every card has the width of the open one, all the time. It is
+   the next card lying on it that makes it look narrow. So opening one only
+   slides cards sideways: nothing is laid out or painted again on the way, and
+   the graphics card does it alone. Keep it so: transform and opacity only, and
+   will-change on all that fades, or the browser takes the card apart and paints
+   its picture again each time. */
 @media (min-width: 64em) {
   .products {
-    flex-direction: row;
+    --open: calc(100cqw - (var(--parts) - 1) * var(--closed));
     height: 520px;
   }
-  .product {
-    flex: 0 0 var(--closed);
-    min-width: 0;
-    transition: flex-grow 360ms var(--ease);
+  .product:nth-child(n) {
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: calc(var(--open) + var(--corner)); /* on under the next one's corners */
+    margin: 0;
+    padding: 0;
+    border-radius: var(--corner) 0 0 var(--corner);
+    transform: translateX(calc(var(--n) * var(--closed)));
+    transition: transform var(--slide);
+    will-change: transform;
   }
-  .product[data-open] {
-    flex-grow: 1;
+  .product[data-after] {
+    transform: translateX(calc((var(--n) - 1) * var(--closed) + var(--open)));
   }
-  /* Closed: the whole panel is the button; number at the top, the name up its
-     side, a plus at the bottom. Each sits in a column as wide as the closed
-     panel, so nothing slides while a panel closes. */
+
+  /* The whole card is the button. The number has one place, open or closed; the
+     name is there twice, up the side and as a heading, and one fades into the
+     other. */
   .productTab {
     position: absolute;
     inset: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0;
-    padding: 28px 0;
+    z-index: 1;
+    display: block;
+    padding: 0;
   }
   .productNum,
   .productName,
+  .productSpine,
   .productPlus {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: calc(var(--closed) - 2px);
+    position: absolute;
   }
-  /* Reads up the side: turned half round, so its start is at the bottom, a
-     little above the plus. */
+  .productNum {
+    top: 28px;
+    left: 40px;
+  }
   .productName {
+    top: 56px;
+    left: 40px;
+    font-size: 1.75rem;
+  }
+  .productSpine {
+    bottom: 64px;
+    left: 0;
     display: flex;
-    flex: 1;
     align-items: center;
-    justify-content: flex-start;
-    padding-inline-start: 20px;
-    font-family: var(--font-body);
+    width: var(--closed);
     font-size: 1.0625rem;
-    font-weight: 400;
     white-space: nowrap;
     writing-mode: vertical-rl;
-    rotate: 180deg;
+    transform: rotate(180deg); /* reads upwards */
   }
-  /* Open: the button is the panel's heading. Head and body keep the width the
-     open panel ends at, so the text does not re-wrap while it grows. */
-  .product[data-open] {
-    display: flex;
-    flex-direction: column;
+  .productPlus {
+    bottom: 28px;
+    left: 0;
+    width: var(--closed);
   }
-  .product[data-open] .productTab,
-  .productBody {
-    width: calc(100cqw - 4 * (var(--closed) + var(--gap)) - 2px);
+  /* the ring keeps to the part that can be seen */
+  .page .productTab:focus-visible {
+    outline: none;
   }
-  .product[data-open] .productTab {
-    position: static;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 0;
-    padding: 28px 32px 8px;
+  .productTab:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 6px auto 6px 6px;
+    width: calc(var(--closed) - 12px);
+    border: 2px solid var(--ink);
+    border-radius: calc(var(--corner) - 6px);
   }
-  .product[data-open] .productNum,
-  .product[data-open] .productName {
+  .product[data-open] .productTab:focus-visible::after {
+    width: calc(var(--open) - 12px);
+  }
+
+  .productBody,
+  .product[data-open]:not(:last-child) .productBody {
+    position: absolute;
+    inset: 0;
     display: block;
-    width: auto;
-  }
-  .product[data-open] .productName {
-    flex: none;
-    padding: 0;
-    font-family: var(--font-head);
-    font-size: 1.75rem;
-    font-weight: 600;
-    writing-mode: horizontal-tb;
-    rotate: none;
-  }
-  .product[data-open] .productPlus {
-    display: none;
-  }
-  .productBody {
-    flex: 1;
-    grid-template-rows: 1fr;
-    min-height: 0;
-    opacity: 0;
-    transition:
-      opacity var(--slow) var(--ease),
-      visibility 0s var(--slow);
-  }
-  .product[data-open] .productBody {
-    opacity: 1;
-    transition-delay: var(--fast), 0s;
+    margin: 0;
+    visibility: visible;
+    transition: none;
   }
   .productInner > .body {
-    max-width: 44ch;
-    padding: 0 32px;
+    position: relative;
+    z-index: 2; /* above the button, so it can be selected */
+    width: fit-content;
+    max-width: calc(44ch + 40px);
+    margin-top: 104px;
+    padding: 0 0 0 40px;
   }
   .productVisual {
-    padding: 64px 32px 40px;
+    position: absolute;
+    inset: 176px 0 0;
+    margin: 0;
+    padding: 40px calc(32px + var(--corner)) 24px 32px;
+  }
+  /* a closed card shows the foot of its picture, paler */
+  .productBody::after {
+    content: '';
+    position: absolute;
+    inset: 176px 0 0;
+    background: var(--surface);
+    opacity: 0.55;
+    transition: opacity 400ms ease;
+    will-change: opacity;
+    pointer-events: none;
+  }
+  .product[data-open] .productBody::after {
+    opacity: 0;
+  }
+
+  /* going: at once. coming: when the card is on its way. */
+  .productName,
+  .productInner > .body,
+  .productVisual > :not(.productMesh) {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 140ms ease,
+      transform 0s 140ms,
+      visibility 0s 140ms;
+    will-change: opacity;
+  }
+  /* the drawing comes up in one piece */
+  .productVisual > :not(.productMesh) {
+    transform: translateY(16px);
+    will-change: opacity, transform;
+  }
+  .product[data-open] :is(.productName, .productInner > .body, .productVisual > :not(.productMesh)) {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 280ms ease 140ms,
+      transform 420ms var(--ease) 140ms,
+      visibility 0s;
+  }
+  .productSpine,
+  .productPlus {
+    transition: opacity 240ms ease 220ms;
+    will-change: opacity;
+  }
+  .product[data-open] :is(.productSpine, .productPlus) {
+    opacity: 0;
+    transition: opacity 120ms ease;
   }
 }
 
@@ -1052,8 +1124,10 @@
 .demoPiece {
   display: grid;
 }
-.product[data-open] .demoPiece {
-  animation: rise 360ms var(--ease) calc(120ms + var(--i) * 70ms) backwards;
+@media (max-width: 63.99em) {
+  .product[data-open] .demoPiece {
+    animation: rise 360ms var(--ease) calc(120ms + var(--i) * 70ms) backwards;
+  }
 }
 .demoBoard .demoPiece:nth-child(2) {
   margin-top: 24px;
@@ -1162,6 +1236,9 @@
   height: 8px;
   border-radius: 50%;
   background: var(--deep-green);
+}
+.demoLive[data-state='slow'] {
+  background: var(--deep-gold);
 }
 
 /* Under the panels: four smaller facts. */
@@ -1854,6 +1931,29 @@
 .letter {
   display: inline-block;
 }
+.letter[data-io] {
+  color: var(--accent);
+}
+/* The A is the logo's: it stands on the line, a little taller than the k, and
+   its dot jumps now and then (land/motion.js). */
+.bigA {
+  position: relative;
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.015em;
+}
+.bigA img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bigA .bigDot {
+  inset: 26.95% auto auto 54.49%;
+  width: 18.36%;
+  height: 18.55%;
+}
 
 /* Kit and Bolt, and the dot */
 .friends {
@@ -1988,8 +2088,9 @@
   }
 }
 
+/* !important: every animation above says "running" again, some more specifically */
 .land:not([data-live]) * {
-  animation-play-state: paused;
+  animation-play-state: paused !important;
 }
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */

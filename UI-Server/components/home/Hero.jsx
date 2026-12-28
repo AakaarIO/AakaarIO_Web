@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Atmosphere from './Atmosphere';
+import Badge from './Badge';
 import PromptBox from './PromptBox';
 import s from './home.module.css';
 
@@ -21,10 +22,7 @@ export default function Hero() {
       <Atmosphere />
       <div className={s.container}>
         <div className={`${s.stack} ${s.heroCopy}`}>
-          <a className={s.badge} href="https://www.sarvam.ai" target="_blank" rel="noopener noreferrer">
-            <span>Powered by</span>
-            {logo ? <img src={`/home/partners/${logo}`} alt="Sarvam AI" /> : <strong>Sarvam AI</strong>}
-          </a>
+          <Badge logo={logo && `/home/partners/${logo}`} />
           <h1 id="hero-title" className={s.display}>
             {TITLE.split(' ').map((word, i) => (
               <span key={word}>

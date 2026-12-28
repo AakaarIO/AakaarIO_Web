@@ -113,7 +113,8 @@ animation.
 | 1 | Nav | Logo, Product (scrolls to the story), Pricing, Templates, Sign in, **Start building**. A small `Ctrl/⌘ K` hint opens the existing command palette (`KitHost`). |
 | 2 | Hero | h1, one sentence, the prompt input with three suggestion chips. Atmosphere behind. The playground's first island sits below and to the right, with Bolt holding the dot. |
 | 3 | Story | Pinned scene, six chapters and a finale (section 5). |
-| 4 | What you will be using | Five numbered panels (Blueprint, Editor, Code, Deployer, CRM), one open at a time: on hover where they sit side by side, by a press where they are stacked, on touch and from the keyboard. Each with a small drawing of what that part does on a grainy mesh; a real screenshot can take a drawing's place. Under them four smaller facts. See "Phase 4b" in section 10. |
+| 4 | What you will be using | Five numbered cards, joined (Blueprint, Editor, Code, Deployer, Maintenance), one open at a time: on hover where they sit side by side, by a press where they are stacked, on touch and from the keyboard. Each with a small drawing of what that part does on a grainy mesh; a real screenshot can take a drawing's place. Under them four smaller facts. See "Phase 4b" in section 10. |
+| 4b | ORION | The CRM, in a warm orange panel: its sign (a star in a ring) in ribbed glass, rendered live, a few small cards, and a button that goes to `orion.aakaario.com`. See "Phase 4d" in section 10. |
 | 5 | Pricing | One sentence and a link to `/pricing`. Do not copy the price book. |
 | 6 | FAQ | The existing questions from `sections/FAQ.js`, restyled, as an accordion. |
 | 7 | Closing | h2 and the prompt input again, sitting in the footer sky. |
@@ -558,6 +559,37 @@ moves.
 - **Checked:** lint and `next build` pass; screenshots at 1440, 820 and 390 px of every
   section, the request dialog and the open menu. Not checked: paying (it needs a signed-in
   account and the payment provider), a real phone, Safari, Firefox.
+
+**Phase 4d: cards, badge, logo and ORION (asked for by the user on 2026-12-28 and 29). Not
+reviewed yet.** Where this goes against section 2 (gradients only as the sky) the user asked for
+it: the badge, and the ORION panel.
+
+- **What you will be using:** the panels are now cards that lie on each other's edge, joined into
+  one block. Every card has the width of an open one all the time; opening one only slides the
+  others sideways (`transform` and `opacity`, nothing else), so nothing is laid out or painted
+  again. Before: 284 layouts and 3,000 paints for nine changes; now 8 and 90. The first try was
+  slower in Firefox, which draws a moving card's gradients, blended grain and shadow again for
+  every frame: so each mesh is one finished picture now (`public/home/mesh`, 23 KB each, loaded
+  late) and a card has a border, not a shadow. Firefox without a graphics card: 39 fps, now 58 to
+  60. **Keep it so.**
+- **Maintenance takes the CRM's place** in the cards, since ORION has a section of its own; the
+  small fact "Upkeep" said the same and became "Search".
+- **ORION** (`components/home/orion/`): Three.js, loaded when the section is near; one opaque
+  canvas, no textures, no lights. It draws only on screen, and with fewer pixels where frames come
+  late. Without WebGL, scripts or motion a picture stays (`public/home/orion*.webp`; take new ones
+  after changing the scene). The words were checked against `features.md` and `pricebook.py`.
+- **The badge** (`Badge.jsx`, `badgeMesh.js`): a small raw WebGL mesh that drifts, is dragged along
+  by the pointer and swings back. The wordmark lies on top and is never bent. `shader.js` holds
+  what it shares with `sky.js`.
+- **The logo** (`Logo.jsx`): the A is always the logo's own mark and IO is always orange; the A's
+  dot jumps when the pointer comes and once after the page opens. The footer's big name has the
+  mark too; its letters stay white. Pictures: `public/home/brand`.
+- **Social icons** take their brand's colour under the pointer. New: Discord (shown, but not a
+  link until there is an invite) and e-mail (`CONTACT_EMAIL` in `social.js`).
+- **Tab icon:** transparent. `apple-icon.png` keeps its dark ground: iOS paints a transparent one
+  black.
+- The typed example in the hero's input waits while it is off the screen, and everything in the
+  footer really pauses there.
 
 ## 11. Open items for the user
 

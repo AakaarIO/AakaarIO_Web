@@ -2,7 +2,8 @@
 
 // Types and erases example ideas in an input's placeholder, once through the
 // list, then settles back on the resting text. Stops for good as soon as the
-// input is focused or filled. Writes to the element directly: a render per
+// input is focused or filled, and waits while it is off the screen: every letter
+// makes the browser lay out the page. Writes to the element directly: a render per
 // letter would be wasteful.
 
 import { useEffect } from 'react';
@@ -28,17 +29,27 @@ export function useTypedPlaceholder(inputRef, { ideas, rest, on }) {
     if (!on || !input || prefersReducedMotion() || document.activeElement === input) return undefined;
     const script = frames(ideas, rest);
     let timer = 0;
+    let seen = false;
+    let waiting = false; // for the input to come back
     const step = () => {
+      waiting = !seen;
+      if (waiting) return;
       const { value, done } = script.next();
       if (done || input.value) return;
       input.placeholder = value[0];
       timer = setTimeout(step, value[1]);
     };
+    const watch = new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      if (seen && waiting) step();
+    });
     const stop = () => {
+      watch.disconnect();
       clearTimeout(timer);
       input.placeholder = rest;
     };
     step();
+    watch.observe(input);
     input.addEventListener('focus', stop, { once: true });
     return () => {
       input.removeEventListener('focus', stop);

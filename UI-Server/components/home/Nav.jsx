@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
+import Logo from './Logo';
 import s from './home.module.css';
 
 const LINKS = [
@@ -50,7 +51,7 @@ export default function Nav() {
       <header className={s.nav} data-solid={scrolled || open ? 'true' : undefined}>
         <div className={`${s.container} ${s.navRow}`}>
           <a href="#top" className={s.navLogo} aria-label="AakaarIO, back to top">
-            <img src="/logo/aakaario-logo-on-light.png" alt="" width={1188} height={276} />
+            <Logo />
           </a>
 
           <nav className={s.navLinks} aria-label="Main">

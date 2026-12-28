@@ -22,6 +22,7 @@ import { useRouter } from '@/lib/navigate';
 import { ArrowRight, Menu, RefreshCw, X } from 'lucide-react';
 import { inr, pricingApi } from '@/lib/pricing';
 import { useUserSettings } from '@/lib/userSettings';
+import Logo from '@/components/home/Logo';
 import Social from '@/components/home/Social';
 import CompareMatrix from './_components/CompareMatrix';
 import CreditEstimator from './_components/CreditEstimator';
@@ -301,7 +302,7 @@ export default function PricingPage() {
       <header className={s.top} data-solid={solid || menu || undefined}>
         <div className={s.topRow}>
           <Link href={signedIn ? APP_HOME : '/'} className={s.brand} aria-label="AakaarIO home">
-            <img src="/logo/aakaario-logo-on-light.png" alt="" width={1188} height={276} />
+            <Logo />
           </Link>
           <nav className={s.topNav} aria-label="Main">
             {SITE.map(([href, label]) => (

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Land from './land/Land';
+import Logo from './Logo';
 import Social from './Social';
 import s from './home.module.css';
 
@@ -32,14 +33,7 @@ export default function Footer() {
       <div className={s.footerTop}>
         <div className={`${s.container} ${s.footerLinks}`}>
           <div>
-            <img
-              className={s.footerLogo}
-              src="/logo/aakaario-logo-on-light.png"
-              alt="AakaarIO"
-              width={1188}
-              height={276}
-              loading="lazy"
-            />
+            <Logo className={s.footerLogo} alt="AakaarIO" lazy />
             <p className={s.body}>Built in India, for builders everywhere.</p>
             <Social className={s.footerSocial} />
           </div>

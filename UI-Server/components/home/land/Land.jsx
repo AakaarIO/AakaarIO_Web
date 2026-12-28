@@ -254,7 +254,14 @@ export default function Land() {
       <div className={s.layer} data-depth="3" data-rise="0" aria-hidden="true">
         <p className={s.wordmark}>
           {LETTERS.map((letter, i) => (
-            <span key={i} className={s.letter} data-letter>{letter}</span>
+            <span key={i} className={s.letter} data-letter data-io={i > 5 || undefined}>
+              {i ? letter : (
+                <span className={s.bigA}>
+                  <img src="/home/brand/mark.webp" alt="" width={512} height={512} loading="lazy" decoding="async" />
+                  <img className={s.bigDot} data-mark-dot src="/home/brand/mark-dot.webp" alt="" width={94} height={95} loading="lazy" decoding="async" />
+                </span>
+              )}
+            </span>
           ))}
         </p>
       </div>
