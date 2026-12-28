@@ -1,35 +1,17 @@
-// The links, and under them the landscape (land/Land.jsx).
+// The links, and under them the landscape (land/Land.jsx). Pages of plain
+// text leave the landscape out (land={false}). The columns are in company.js,
+// the social icons in social.js.
 
 import Link from 'next/link';
 import Land from './land/Land';
 import Logo from './Logo';
 import Social from './Social';
+import { FOOTER_COLUMNS, OPERATOR } from './company';
 import s from './home.module.css';
 
-// Only routes that exist. Legal and company links are added once their pages
-// exist (plan, open item 1). The social icons are in social.js.
-const COLUMNS = [
-  {
-    title: 'Product',
-    links: [
-      { label: 'Start building', href: '/prompt-entry' },
-      { label: 'Pricing', href: '/pricing' },
-      { label: 'Templates', href: '/templates' },
-      { label: 'Gallery', href: '/gallery' },
-    ],
-  },
-  {
-    title: 'Account',
-    links: [
-      { label: 'Sign in', href: '/login' },
-      { label: 'Sign up', href: '/signup' },
-    ],
-  },
-];
-
-export default function Footer() {
+export default function Footer({ land = true }) {
   return (
-    <footer className={s.footer}>
+    <footer className={s.footer} data-plain={land ? undefined : 'true'}>
       <div className={s.footerTop}>
         <div className={`${s.container} ${s.footerLinks}`}>
           <div>
@@ -37,7 +19,7 @@ export default function Footer() {
             <p className={s.body}>Built in India, for builders everywhere.</p>
             <Social className={s.footerSocial} />
           </div>
-          {COLUMNS.map(({ title, links }) => (
+          {FOOTER_COLUMNS.map(({ title, links }) => (
             <nav key={title} aria-label={title}>
               <p className={s.footerTitle}>{title}</p>
               <ul>
@@ -51,11 +33,13 @@ export default function Footer() {
               </ul>
             </nav>
           ))}
-          <p className={s.copyright}>© {new Date().getFullYear()} AakaarIO</p>
+          <p className={s.copyright}>
+            © {new Date().getFullYear()} {OPERATOR}. All rights reserved.
+          </p>
         </div>
       </div>
 
-      <Land />
+      {land && <Land />}
     </footer>
   );
 }

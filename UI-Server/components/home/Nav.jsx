@@ -6,8 +6,10 @@ import { Menu, X } from 'lucide-react';
 import Logo from './Logo';
 import s from './home.module.css';
 
-const LINKS = [
-  { label: 'Product', href: '#story' },
+// On the home page "Product" and the logo are places on the page; on any other
+// page they lead back to the home page.
+const links = (home) => [
+  { label: 'Product', href: home ? '#story' : '/#story' },
   { label: 'Pricing', href: '/pricing' },
   { label: 'Templates', href: '/templates' },
 ];
@@ -20,7 +22,8 @@ const isApple = () => /mac|iphone|ipad/i.test(navigator.platform || navigator.us
 const openPalette = () =>
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true }));
 
-export default function Nav() {
+export default function Nav({ home = true }) {
+  const LINKS = links(home);
   const topRef = useRef(null);
   const toggleRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
@@ -50,9 +53,7 @@ export default function Nav() {
       <span ref={topRef} className={s.navMarker} aria-hidden="true" />
       <header className={s.nav} data-solid={scrolled || open ? 'true' : undefined}>
         <div className={`${s.container} ${s.navRow}`}>
-          <a href="#top" className={s.navLogo} aria-label="AakaarIO, back to top">
-            <Logo />
-          </a>
+          <NavLogo home={home} />
 
           <nav className={s.navLinks} aria-label="Main">
             {LINKS.map(({ label, href }) => (
@@ -101,6 +102,19 @@ export default function Nav() {
         </nav>
       </header>
     </>
+  );
+}
+
+function NavLogo({ home }) {
+  const img = <Logo />;
+  return home ? (
+    <a href="#top" className={s.navLogo} aria-label="AakaarIO, back to top">
+      {img}
+    </a>
+  ) : (
+    <Link href="/" className={s.navLogo} aria-label="AakaarIO home">
+      {img}
+    </Link>
   );
 }
 

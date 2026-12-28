@@ -480,6 +480,10 @@ export default function PricingPage() {
             </Link>
           ))}
           <a href="#plans">Back to the plans</a>
+          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/refunds">Refunds</Link>
+          <Link href="/contact">Contact</Link>
         </nav>
         <Social />
         <small>Prices exclude applicable taxes.</small>

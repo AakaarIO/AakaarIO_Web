@@ -1418,9 +1418,13 @@
 .footerTop {
   background: linear-gradient(var(--air-pale), var(--sky));
 }
+/* without the landscape under it, the footer ends in pale air, not in sky */
+.footer[data-plain] .footerTop {
+  background: linear-gradient(var(--paper), var(--air-pale));
+}
 .footerLinks {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 1.7fr repeat(4, 1fr);
   gap: 48px 32px;
   padding-block: 48px 24px;
 }
@@ -1446,12 +1450,17 @@
   color: var(--ink-2);
   font-size: 0.875rem;
 }
-@media (max-width: 47.99em) {
+@media (max-width: 63.99em) {
   .footerLinks {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
   }
   .footerLinks > :first-child {
     grid-column: 1 / -1;
+  }
+}
+@media (max-width: 47.99em) {
+  .footerLinks {
+    grid-template-columns: 1fr 1fr;
   }
 }
 

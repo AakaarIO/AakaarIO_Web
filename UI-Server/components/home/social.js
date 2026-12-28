@@ -1,4 +1,4 @@
-// AakaarIO's pages elsewhere and its mail address, shown as icons in the home
+// AakaarIO's pages elsewhere and its mail address (company.js), shown as icons in the home
 // page's footer and at the foot of the pricing page (Social.jsx).
 //
 // An entry without an address (href: null) is left out. Discord is the
@@ -6,8 +6,7 @@
 // put in `href`. Never use '#'.
 // LinkedIn, X and Instagram are the addresses the earlier home page linked to.
 
-// The address on the GitHub organisation's profile and in SECURITY.md.
-export const CONTACT_EMAIL = 'aakaario_official@aakaario.com';
+import { CONTACT_EMAIL } from './company';
 
 export const SOCIAL = [
   { id: 'discord', name: 'Discord', href: null, soon: true },

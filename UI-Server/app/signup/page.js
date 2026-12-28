@@ -457,7 +457,17 @@ export default function SignUpPage() {
                   }}
                   aria-invalid={bad('agreeToTerms') ? true : undefined}
                 />
-                <span>I agree to the Terms of Service and Privacy Policy.</span>
+                <span>
+                  I agree to the{' '}
+                  <a href="/terms" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a href="/privacy" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
               </label>
               <FieldError id="signup-terms-error" message={shownMsg('agreeToTerms')} />
 
