@@ -6,7 +6,8 @@
 // put in `href`. Never use '#'.
 // LinkedIn, X and Instagram are the addresses the earlier home page linked to.
 
-export const CONTACT_EMAIL = 'hello@aakaario.com';
+// The address on the GitHub organisation's profile and in SECURITY.md.
+export const CONTACT_EMAIL = 'aakaario_official@aakaario.com';
 
 export const SOCIAL = [
   { id: 'discord', name: 'Discord', href: null, soon: true },
