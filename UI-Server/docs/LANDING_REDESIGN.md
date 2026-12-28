@@ -637,7 +637,7 @@ every route. The loader on a full load or reload (`BootSkeleton`) is unchanged.
   coral and lilac, and a coarse grain. The pointer drags the colours and they swing back, and
   they turn round it where it rests, as in the badge (`badgeMesh.js`).
 - The still pictures (`public/home/orion*.webp`), shown without WebGL or with reduced motion,
-  are the earlier, softer mesh.
+  were taken again from this mesh.
 
 ## 11. Open items for the user
 
