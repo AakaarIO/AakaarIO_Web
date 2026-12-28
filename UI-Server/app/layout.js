@@ -1,4 +1,5 @@
 import { ViewTransition } from 'react';
+import './fonts';
 import './globals.css';
 import './app-ui.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
@@ -7,10 +8,6 @@ import SessionGuard from '@/components/common/SessionGuard';
 import KeyboardAware from '@/components/common/KeyboardAware';
 import KitHost from '@/components/kit/KitHost';
 import SmoothScroll from '@/components/common/SmoothScroll';
-
-const FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@400;500;600;700;800' +
-  '&family=Sora:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap';
 
 export const metadata = {
   title: 'AakaarIO — Your entire startup, built in minutes',
@@ -45,11 +42,6 @@ export default function RootLayout({ children }) {
       <head>
         {/* app pages get the larger text/control scale (app-ui.css) before first paint */}
         <script dangerouslySetInnerHTML={{ __html: APP_FLAG }} />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* One request for every family, found as soon as the HTML arrives (not
-            chained behind globals.css). display=swap: text shows immediately. */}
-        <link rel="stylesheet" href={FONTS_URL} />
         {/* The brand palette shared with the CRM (/crm loads the same file). */}
         <link rel="stylesheet" href="/brand/theme.css" />
       </head>
