@@ -6,6 +6,8 @@
 // ORION does (docs/brain/features.md) and which plan has it
 // (API-Server/app/billing/pricebook.py). Without scripts, WebGL or motion a
 // picture of the scene stays (public/home/orion*.webp).
+// The panel comes in when it is scrolled to: it rises, the sign settles, the
+// words follow one by one and the cards pop in last.
 
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check } from 'lucide-react';
@@ -51,6 +53,30 @@ export default function Orion() {
       near.disconnect();
       scene?.dispose();
       setLive(false);
+    };
+  }, [reduceMotion]);
+
+  // The entrance (orion.module.css, data-enter). Only when the panel is still
+  // below the screen as the page opens: it waits there unseen, and comes in when
+  // a fifth of it is on screen. A panel already on screen is left as it is, and
+  // without scripts nothing is ever hidden.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    if (panel.getBoundingClientRect().top < window.innerHeight) return undefined;
+    panel.dataset.enter = 'wait';
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        seen.disconnect();
+        panel.dataset.enter = 'go';
+      },
+      { threshold: 0.2 },
+    );
+    seen.observe(panel);
+    return () => {
+      seen.disconnect();
+      delete panel.dataset.enter;
     };
   }, [reduceMotion]);
 

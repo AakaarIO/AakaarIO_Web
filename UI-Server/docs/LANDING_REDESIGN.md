@@ -626,6 +626,19 @@ it: the badge, and the ORION panel.
 3px accent line at the top. The page being left stays readable. It appears after 120 ms, on
 every route. The loader on a full load or reload (`BootSkeleton`) is unchanged.
 
+### ORION panel: an entrance, and a harsher mesh the pointer bends
+
+- **Entrance** (`orion/Orion.jsx`, `data-enter` in `orion.module.css`): when a fifth of the
+  panel is on screen it rises, the sign settles from a little too large, the words follow one
+  by one, the cards pop in and the deal's steps fill. `translate`, `scale` and `opacity` only.
+  A panel already on screen when the page opens is left alone; without scripts or with reduced
+  motion nothing is hidden.
+- **Mesh** (`AIR` in `orion/scene.js`): patches with an edge instead of glows, stronger orange,
+  coral and lilac, and a coarse grain. The pointer drags the colours and they swing back, and
+  they turn round it where it rests, as in the badge (`badgeMesh.js`).
+- The still pictures (`public/home/orion*.webp`), shown without WebGL or with reduced motion,
+  are the earlier, softer mesh.
+
 ## 11. Open items for the user
 
 1. **Footer links.** Company and legal pages exist now. There is no Blog, Docs or Careers

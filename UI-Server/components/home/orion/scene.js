@@ -1,5 +1,6 @@
 // ORION's sign in ribbed glass: a star in a ring, two thinner rings round it and
-// a few balls on their way along them, before a slow orange mesh. One canvas as
+// a few balls on their way along them, before a grainy orange mesh that the
+// pointer drags about. One canvas as
 // big as the panel, all of it opaque, so the page has one plain picture to lay
 // down. No lights and no textures: each part has a small shader of its own.
 //
@@ -30,6 +31,17 @@ vec3 glass(float t) {
   return mix(col, a, smoothstep(5.0, 6.0, t));
 }`;
 
+// The mesh behind the sign. Hard-edged patches of colour over warm paper, with
+// a coarse grain. The pointer bends it as it bends the badge's (badgeMesh.js):
+// where it moves it drags the colours along, and each drag swings back like
+// jelly; where it rests the colours turn slowly round it.
+const DRAGS = 8; // how many are remembered
+const APART = 28; // px between two of them
+const SWING = 7.5; // how fast one swings, radians a second
+const SETTLE = 2.2; // how fast it calms down
+const REACH = 150; // px round the pointer that move with it
+const PULL = 80; // px: no drag pulls further, or the colours tear
+
 const AIR = {
   vertexShader: `
 varying vec2 vUv;
@@ -39,21 +51,47 @@ varying vec2 vUv;
 uniform float time;
 uniform float aspect;
 uniform float tall; // 1 on phones: the colour is at the bottom, not at the right
-float spot(vec2 p, vec2 at, vec2 size) { vec2 d = (p - at) / size; return exp(-dot(d, d)); }
+uniform vec2 size; // of the panel, in px
+uniform vec3 pointer; // where, in px, and how much it is there
+uniform vec4 drags[${DRAGS}]; // where, and how far the colours are pulled, in px
+// a patch with an edge, not a glow
+float spot(vec2 p, vec2 at, vec2 size) { return 1.0 - smoothstep(0.18, 1.25, length((p - at) / size)); }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
+  vec2 px = vUv * size;
+
+  // turned round the pointer, most in the middle
+  vec2 d = px - pointer.xy;
+  float turn = pointer.z * 1.5 * exp(-dot(d, d) / ${(REACH * REACH * 1.6).toFixed(1)});
+  float sn = sin(turn);
+  float cs = cos(turn);
+  px = pointer.xy + mat2(cs, -sn, sn, cs) * d * (1.0 - 0.2 * turn);
+
+  // dragged along
+  vec2 pull = vec2(0.0);
+  for (int i = 0; i < ${DRAGS}; i++) {
+    vec2 e = px - drags[i].xy;
+    pull += drags[i].zw * exp(-dot(e, e) / ${(REACH * REACH).toFixed(1)});
+  }
+  px -= pull;
+
   // across: from the words' side to the sign's side
-  vec2 p = mix(vUv, vec2(1.0 - vUv.y, vUv.x), tall);
+  vec2 uv = px / size;
+  vec2 p = mix(uv, vec2(1.0 - uv.y, uv.x), tall);
   float t = time * 0.12;
-  p += 0.045 * vec2(sin(p.y * 5.0 + t * 1.7) + sin(p.y * 9.0 - t), cos(p.x * 4.0 - t * 1.3) + sin(p.x * 7.0 + t * 0.8));
+  p += 0.07 * vec2(sin(p.y * 5.0 + t * 1.7) + sin(p.y * 9.0 - t), cos(p.x * 4.0 - t * 1.3) + sin(p.x * 7.0 + t * 0.8));
+  p += 0.018 * vec2(sin(p.y * 23.0 - t * 2.1), cos(p.x * 19.0 + t * 1.6));
   vec3 col = vec3(1.0, 0.957, 0.906);
-  col = mix(col, vec3(1.00, 0.83, 0.66), smoothstep(0.30, 0.85, p.x + 0.12 * sin(p.y * 3.0 + t)));
-  col = mix(col, vec3(1.00, 0.60, 0.28), 0.95 * spot(p, vec2(1.00, 0.08 + 0.06 * sin(t)), vec2(0.42, 0.55)));
-  col = mix(col, vec3(1.00, 0.45, 0.24), 0.80 * spot(p, vec2(1.04, 0.72 + 0.07 * cos(t * 1.2)), vec2(0.27, 0.36)));
-  col = mix(col, vec3(1.00, 0.74, 0.74), 0.75 * spot(p, vec2(0.62 + 0.03 * sin(t * 1.4), 1.02), vec2(0.26, 0.30)));
-  col = mix(col, vec3(0.90, 0.84, 0.99), 0.60 * spot(p, vec2(0.50, -0.06 + 0.04 * cos(t)), vec2(0.22, 0.24)));
+  col = mix(col, vec3(1.00, 0.80, 0.60), smoothstep(0.38, 0.74, p.x + 0.12 * sin(p.y * 3.0 + t)));
+  col = mix(col, vec3(1.00, 0.52, 0.16), 0.97 * spot(p, vec2(1.00, 0.08 + 0.06 * sin(t)), vec2(0.42, 0.55)));
+  col = mix(col, vec3(1.00, 0.34, 0.18), 0.88 * spot(p, vec2(1.04, 0.72 + 0.07 * cos(t * 1.2)), vec2(0.27, 0.36)));
+  col = mix(col, vec3(1.00, 0.62, 0.68), 0.85 * spot(p, vec2(0.62 + 0.03 * sin(t * 1.4), 1.02), vec2(0.26, 0.30)));
+  col = mix(col, vec3(0.80, 0.70, 1.00), 0.72 * spot(p, vec2(0.50, -0.06 + 0.04 * cos(t)), vec2(0.22, 0.24)));
   col = mix(col, vec3(1.00, 0.93, 0.80), 0.70 * spot(p, vec2(0.74, 0.50), vec2(0.17, 0.26)));
-  float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  gl_FragColor = vec4(col + grain * 0.035, 1.0);
+
+  // grain: fine specks over coarser ones two pixels wide
+  float grain = 0.6 * (hash(gl_FragCoord.xy) - 0.5) + 0.4 * (hash(floor(gl_FragCoord.xy * 0.5) + 31.0) - 0.5);
+  gl_FragColor = vec4(col + grain * 0.15, 1.0);
 }`,
 };
 
@@ -216,7 +254,7 @@ export async function createScene(host, panel, { onLost, onBack } = {}) {
   const shader = (parts, uniforms, more) =>
     new THREE.ShaderMaterial({ ...parts, uniforms: { time, ...Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])) }, ...more });
 
-  const air = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(AIR, { aspect: 1, tall: 0 }, { depthWrite: false, depthTest: false }));
+  const air = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), shader(AIR, { aspect: 1, tall: 0, size: new THREE.Vector2(1, 1), pointer: new THREE.Vector3(), drags: Array.from({ length: DRAGS }, () => new THREE.Vector4()) }, { depthWrite: false, depthTest: false }));
   air.frustumCulled = false;
   air.renderOrder = -1;
   scene.add(air);
@@ -272,14 +310,29 @@ export async function createScene(host, panel, { onLost, onBack } = {}) {
     sign.scale.setScalar(across / pxPerUnit / 4.2);
     air.material.uniforms.aspect.value = width / height;
     air.material.uniforms.tall.value = phone ? 1 : 0;
+    air.material.uniforms.size.value.set(width, height);
   };
 
   // ── movement ───────────────────────────────────────────────────────────
 
   const lean = { x: 0, y: 0, toX: 0, toY: 0 };
+  // the pointer on the mesh, in px from the panel's left and bottom
+  const pointer = { x: 0, y: 0, on: false, there: 0 };
+  const drags = Array.from({ length: DRAGS }, () => ({ x: 0, y: 0, pullX: 0, pullY: 0, age: 99 }));
+  let oldest = 0;
+  const bend = (dt) => {
+    pointer.there += ((pointer.on ? 1 : 0) - pointer.there) * (1 - Math.exp(-(pointer.on ? 5 : 2.6) * dt));
+    air.material.uniforms.pointer.value.set(pointer.x, pointer.y, pointer.there);
+    drags.forEach((drag, i) => {
+      drag.age += dt;
+      const now = Math.exp(-SETTLE * drag.age) * Math.cos(SWING * drag.age);
+      air.material.uniforms.drags.value[i].set(drag.x, drag.y, drag.pullX * now, drag.pullY * now);
+    });
+  };
   const draw = (dt) => {
     time.value += dt;
     const t = time.value;
+    bend(dt);
     const ease = 1 - Math.exp(-4 * dt);
     lean.x += (lean.toX - lean.x) * ease;
     lean.y += (lean.toY - lean.y) * ease;
@@ -335,9 +388,27 @@ export async function createScene(host, panel, { onLost, onBack } = {}) {
     const box = panel.getBoundingClientRect();
     lean.toX = ((e.clientX - box.left) / box.width) * 2 - 1;
     lean.toY = ((e.clientY - box.top) / box.height) * 2 - 1;
+
+    const x = e.clientX - box.left;
+    const y = box.bottom - e.clientY;
+    if (!pointer.on) {
+      // just arrived: nothing to drag from yet
+      Object.assign(pointer, { x, y, on: true });
+      return;
+    }
+    const newest = drags[(oldest + DRAGS - 1) % DRAGS];
+    const far = newest.age < 0.12 ? Math.hypot(x - newest.x, y - newest.y) : Infinity;
+    if (far > APART) {
+      const reach = (v) => Math.max(-PULL, Math.min(PULL, v * 1.3));
+      Object.assign(drags[oldest], { x, y, pullX: reach(x - pointer.x), pullY: reach(y - pointer.y), age: 0 });
+      oldest = (oldest + 1) % DRAGS;
+      pointer.x = x;
+      pointer.y = y;
+    }
   };
   const onLeave = () => {
     lean.toX = lean.toY = 0;
+    pointer.on = false;
   };
   const onContextLost = (e) => {
     e.preventDefault();
