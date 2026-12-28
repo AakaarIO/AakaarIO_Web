@@ -225,9 +225,10 @@ behind rolling hills). Ours, not a copy:
   of the two with a small 3D scene.
 - The closing CTA (section 7 of the page) sits in the upper part of this sky.
 
-Links: **only routes that exist.** Today that is Pricing, Templates, Gallery, Sign in, Sign up
-and Start building. The current footer has about twenty `href="#"` links; none of those carry
-over. Legal and company columns are added when the pages exist (open item 1).
+Links: **only routes that exist.** Four columns, listed in `components/home/company.js`:
+Product (Start building, Pricing, Templates, Gallery), Company (About, Contact), Legal (Terms
+of Service, Privacy Policy, Refunds and cancellation) and Account (Sign in, Sign up). No
+`href="#"`.
 
 ## 7. "No AI slop" checklist for this page
 
@@ -591,12 +592,46 @@ it: the badge, and the ORION panel.
 - The typed example in the hero's input waits while it is off the screen, and everything in the
   footer really pauses there.
 
+### Phase 5: the new page is the home page; the earlier one is removed
+
+- `app/page.js` draws `components/home/HomePage`. `/home-next` is gone.
+- Removed: `components/landing` (38 files), the hooks `useInView`, `useScrollProgress`,
+  `useSmoothScroll`, `useViewport`, 13 pictures in `public/assets` that only the earlier page
+  named, the "landing" loading skeleton, and 339 rules in `app/globals.css` (2728 lines to
+  1365). A rule went only if every selector in it needs a class that the earlier page named
+  and that no remaining source file names.
+- Kept: `LogoMark` (eight other files import it), moved unchanged to
+  `components/common/LogoMark.jsx`. 59 classes in `globals.css` that nothing named even before.
+  `public/bg.jpg` (7.9 MB, named by nothing) and the `src/` tree were not this page's and were
+  left alone.
+- Checked: `next build`; login, signup, templates, gallery and the build page compared with
+  screenshots taken before the removal, and they differ only where they animate.
+
+### Footer columns and the company and legal pages
+
+- `/about`, `/contact`, `/terms`, `/privacy`, `/refunds`: text pages in this page's look
+  (`components/home/DocPage.jsx`, `doc.module.css`), with the same top bar and the footer
+  without its landscape. `Nav` takes `home={false}` there.
+- One place for the contact address, the operator's name and the date on the legal pages:
+  `components/home/company.js`.
+- The legal text states what the code does today (30-day prepaid plans, no automatic charge,
+  renewal from 7 days before the end, 3 days' grace, GST, Razorpay, the AI providers, what the
+  browser stores, retention). **It is a draft and needs a lawyer's review** (open item 5).
+- The sign-up forms' consent line links to Terms and Privacy; the pricing foot links to the
+  legal pages.
+
+### Page changes: a line, not a loader
+
+`components/common/NavProgress.jsx` replaced the full-screen mascot loader between pages with a
+3px accent line at the top. The page being left stays readable. It appears after 120 ms, on
+every route. The loader on a full load or reload (`BootSkeleton`) is unchanged.
+
 ## 11. Open items for the user
 
-1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages yet, so the
-   footer has no legal or company links. Social icons are in (`components/home/social.js`):
-   X, LinkedIn and Instagram with the addresses the earlier home page used, and the GitHub
-   organisation. Discord and YouTube are ready but hidden until they have an address.
+1. **Footer links.** Company and legal pages exist now. There is no Blog, Docs or Careers
+   page, so the footer does not link to one. Social icons (`components/home/social.js`): X,
+   LinkedIn and Instagram with the addresses the earlier home page used, the GitHub
+   organisation, and e-mail. Discord waits for an invite link, YouTube for a channel.
 2. **Brand colour generator.** The current page has a section that lets a visitor change the
    site's accent colour (`BrandGenerator.js`). The plan drops it from the landing page: on a
    light page an arbitrary accent can break contrast. Say if it should stay.
@@ -607,3 +642,10 @@ it: the badge, and the ORION panel.
    black wordmark, taken unchanged from their own asset host. Still to confirm with the
    startup programme: the wording ("Powered by") and that this use of the logo is what they
    allow.
+5. **Legal pages.** Terms, Privacy and Refunds are drafts. They need a lawyer's review, the
+   company's registered name and address, a GSTIN if there is one, a named grievance contact,
+   and a decision on refunds beyond billing errors. Two things in the product do not match
+   them yet: there is no way to delete an account in the app, and the price book's policy text
+   says 7 days' grace where the code gives 3.
+6. **Contact address.** Every page uses `aakaario_official@aakaario.com`, the address on the
+   GitHub organisation. Change it in `components/home/company.js` if another one is wanted.

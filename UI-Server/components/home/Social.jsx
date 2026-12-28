@@ -3,7 +3,8 @@
 // alike. Under the pointer an icon takes its brand's own colour.
 
 import { FaDiscord, FaEnvelope, FaGithub, FaInstagram, FaLinkedinIn, FaXTwitter, FaYoutube } from 'react-icons/fa6';
-import { CONTACT_EMAIL, SOCIAL } from './social';
+import { CONTACT_EMAIL } from './company';
+import { SOCIAL } from './social';
 import s from './social.module.css';
 
 const ICONS = {
