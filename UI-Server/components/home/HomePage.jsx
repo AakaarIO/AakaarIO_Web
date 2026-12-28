@@ -6,6 +6,7 @@ import Nav from './Nav';
 import Hero from './Hero';
 import Story from './story/Story';
 import Products from './Products';
+import Orion from './orion/Orion';
 import PricingLine from './PricingLine';
 import Faq from './Faq';
 import Closing from './Closing';
@@ -20,6 +21,7 @@ export default function HomePage() {
           <Hero />
         </Story>
         <Products />
+        <Orion />
         <PricingLine />
         <Faq />
         <Closing />
