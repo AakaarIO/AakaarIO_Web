@@ -5,8 +5,11 @@
 // scroll by. This file only measures the scroll; what the scene shows is in
 // beats.js, and the layout, pinned or not, is in home.module.css.
 //
-// The scene loads once the browser is idle; on phones, where the hero has none,
-// on the first scroll towards chapter 1. Until it is ready, and wherever there
+// Behind the canvas is the sky (../sky.js), which starts as the hero's and takes
+// each chapter's colours as the page moves (skyStates.js).
+//
+// The sky starts once the browser is idle, and so does the scene; on phones,
+// where the hero has none, the scene waits for the first scroll towards chapter 1. Until it is ready, and wherever there
 // is no scene (no WebGL, reduced motion, no scripts, old browsers), each chapter
 // shows its picture. In that last case nothing is pinned either: the chapters
 // are plain sections.
@@ -17,13 +20,19 @@ import { ArrowRight } from 'lucide-react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useUserSettings } from '@/lib/userSettings';
+import { createSky } from '../sky';
 import { CHAPTERS, FINALE } from './chapters';
 import Poster from './Poster';
+import { skyAt } from './skyStates';
 import s from '../home.module.css';
 
 const PINNED = [...CHAPTERS, FINALE];
 const AHEAD = 0.08; // a chapter's text comes in while its scene is still arriving
 const FADE = 700; // ms the canvas takes to come in over the picture
+// Without the moving sky (reduced motion, no WebGL, no scripts) each chapter's
+// picture gets its two colours as a still glow: the tokens in home.module.css.
+const TOKEN = { sky: '--sky', lilac: '--air-lilac', peach: '--air-peach', mint: '--mint', butter: '--butter', pink: '--pink' };
+const glowOf = ([first, second] = ['sky', 'peach']) => ({ '--glow-a': `var(${TOKEN[first]})`, '--glow-b': `var(${TOKEN[second]})` });
 
 function webglAvailable() {
   try {
@@ -38,6 +47,7 @@ function webglAvailable() {
 export default function Story({ children }) {
   const rootRef = useRef(null);
   const sceneRef = useRef(null);
+  const skyRef = useRef(null);
   const frameRef = useRef(null);
   const pinnedRef = useRef(null);
   const railRef = useRef(null);
@@ -55,13 +65,44 @@ export default function Story({ children }) {
     gsap.registerPlugin(ScrollTrigger);
 
     let stage = null;
+    let sky = null;
     let asked = false;
+    let skyAsked = false;
     let gone = false;
     let onScreen = false;
     let at = 0;
     let fade = 0;
     const phone = window.matchMedia('(max-width: 47.99em)');
-    const sync = () => stage?.setActive(onScreen && !document.hidden);
+    const sync = () => {
+      stage?.setActive(onScreen && !document.hidden);
+      sky?.setActive(onScreen && !document.hidden);
+    };
+
+    // Where the scene sits on the screen, for the sky's glow: its middle, and a
+    // radius that covers the island (parts of the screen, y from the bottom).
+    let place = { x: 0.74, y: 0.46, rx: 0.3, ry: 0.5 };
+    const look = () => skyAt(at, place, phone.matches);
+    const measure = () => {
+      const frame = frameRef.current;
+      const { clientWidth: width, clientHeight: height } = scene;
+      if (!width || !height) return;
+      const radius = 0.8 * Math.min(frame.offsetWidth, frame.offsetHeight);
+      place = {
+        x: (frame.offsetLeft + frame.offsetWidth / 2) / width,
+        y: 1 - (frame.offsetTop + frame.offsetHeight / 2) / height,
+        rx: radius / width,
+        ry: radius / height,
+      };
+      sky?.set(look());
+    };
+    const startSky = async () => {
+      if (skyAsked) return;
+      skyAsked = true;
+      const made = await createSky(skyRef.current, look());
+      if (gone) made?.dispose();
+      else sky = made; // null without WebGL: the hero keeps its CSS sky
+      sync();
+    };
     const show = () => {
       setLive('in');
       fade = setTimeout(() => setLive('on'), FADE);
@@ -105,6 +146,7 @@ export default function Story({ children }) {
       const each = (pinned.offsetHeight - window.innerHeight) / PINNED.length;
       at = y < start ? y / start : Math.min(1 + (y - start) / each, 1 + PINNED.length);
       stage?.setProgress(at, start - y);
+      sky?.set(look());
       // on the rail itself: higher up, every frame would restyle all that is below
       railRef.current.style.setProperty('--at', at.toFixed(3));
       setNow(Math.max(0, Math.min(PINNED.length - 1, Math.floor(at + AHEAD) - 1)));
@@ -123,10 +165,14 @@ export default function Story({ children }) {
       sync();
     });
     observer.observe(scene);
+    const resized = new ResizeObserver(measure);
+    resized.observe(scene);
+    resized.observe(frameRef.current);
     const onPointer = (e) => {
       if (e.pointerType === 'mouse') stage?.setPointer(e.clientX, e.clientY);
     };
     const start = () => {
+      startSky();
       if (!phone.matches) load();
     };
     // Safari has no requestIdleCallback
@@ -140,6 +186,8 @@ export default function Story({ children }) {
       hide();
       trigger.kill();
       observer.disconnect();
+      resized.disconnect();
+      sky?.dispose();
       window.removeEventListener('pointermove', onPointer);
       document.removeEventListener('visibilitychange', sync);
       phone.removeEventListener('change', start);
@@ -176,6 +224,7 @@ export default function Story({ children }) {
     <div ref={rootRef} className={s.story} data-flat={flat || undefined} data-live={live || undefined}>
       <div className={s.sceneTrack} aria-hidden="true">
         <div ref={sceneRef} className={s.scene}>
+          <div ref={skyRef} className={s.storySky} />
           <div ref={frameRef} className={s.sceneFrame} />
         </div>
       </div>
@@ -194,8 +243,8 @@ export default function Story({ children }) {
         <div className={s.panel}>
           <div className={`${s.container} ${s.panelRow}`}>
             <div className={s.chapterTexts}>
-              {PINNED.map(({ id, title, text }, i) => (
-                <div key={id} className={s.chapter} data-on={i === now || undefined}>
+              {PINNED.map(({ id, title, text, glow }, i) => (
+                <div key={id} className={s.chapter} data-on={i === now || undefined} style={glowOf(glow)}>
                   <Poster chapter={i + 1} />
                   <div className={`${s.stack} ${s.chapterText}`}>
                     <h2 className={s.h2}>{title}</h2>

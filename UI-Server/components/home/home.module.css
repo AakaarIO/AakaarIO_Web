@@ -35,6 +35,14 @@
   --air-lilac: #e6ddfb;
   /* the footer's sky, deep enough at the bottom for white letters */
   --air-day: #5f9fe8;
+  /* deeper tones, only in the grainy meshes (product panels, pricing panel) */
+  --deep-violet: #a590f2;
+  --deep-rose: #ff8fa3;
+  --deep-orange: #ff9a4d;
+  --deep-green: #5fc9a0;
+  --deep-gold: #ffc23d;
+  /* a tile of grain laid over a mesh; drawn once by the browser, not a live filter */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
   --font-head: 'Sora', sans-serif;
   --font-body: 'Inter', 'Inter Stand-in', sans-serif;
@@ -92,7 +100,7 @@
 }
 
 .section {
-  padding-block: clamp(72px, 12vh, 128px);
+  padding-block: clamp(48px, 8vh, 96px);
 }
 
 .stack {
@@ -267,6 +275,29 @@
   }
 }
 
+/* Above the headline: whose models the product runs on. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.badge img {
+  width: auto;
+  height: 18px;
+}
+.badge strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* The headline's words rise in once, 40 ms apart. */
 .word {
   display: inline-block;
@@ -280,7 +311,7 @@
 }
 
 /* The sky (Atmosphere.jsx): reaches up behind the nav and fades into the paper
-   at the bottom. The canvas with the moving version covers these gradients. */
+   at the bottom. The story's moving sky (.storySky) covers these gradients. */
 .sky {
   position: absolute;
   inset: calc(-1 * var(--nav-height)) 0 0;
@@ -293,11 +324,6 @@
     radial-gradient(50% 55% at 90% 50%, var(--air-peach), transparent),
     radial-gradient(45% 60% at 95% 5%, var(--air-lilac), transparent),
     radial-gradient(60% 75% at 55% -5%, var(--sky), transparent);
-}
-.sky canvas {
-  width: 100%;
-  height: 100%;
-  animation: fade var(--slow) var(--ease);
 }
 @keyframes fade {
   from {
@@ -507,7 +533,7 @@
 
 /* ── Story ──────────────────────────────────────────────────────────────── */
 
-/* Back to front: the hero's sky, the scene, all text. */
+/* Back to front: the hero's still sky, the moving sky, the scene, all text. */
 .story {
   /* one screen; Story.jsx holds it in px while a phone's keyboard is open */
   --screen: 100svh;
@@ -562,6 +588,12 @@
     grid-area: 1 / 2;
   }
 }
+/* Without the moving sky, each picture has its chapter's two colours behind it. */
+.chapter .poster {
+  background:
+    radial-gradient(42% 42% at 40% 42%, var(--glow-a), transparent),
+    radial-gradient(36% 36% at 64% 60%, var(--glow-b), transparent);
+}
 @media (max-width: 47.99em) {
   .heroPoster {
     display: none;
@@ -586,6 +618,12 @@
       top: 0;
       height: var(--screen);
     }
+    /* Back to front in here: the sky, then the scene. */
+    .storySky {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
     .scene canvas {
       position: absolute;
       inset: 0;
@@ -606,6 +644,7 @@
     .chapter .poster {
       z-index: -2;
       display: none;
+      background: none; /* the moving sky is behind it */
       width: calc(100% - var(--frame-left) - var(--frame-right));
       max-width: none;
       height: calc(100% - var(--nav-height));
@@ -727,45 +766,467 @@
   color: var(--pink);
 }
 
-/* ── The real product ───────────────────────────────────────────────────── */
+/* ── What you will be using ─────────────────────────────────────────────── */
 
-.parts {
-  display: grid;
-  gap: 32px;
+/* Numbered panels, one open at a time. Wide screens: side by side, the open one
+   takes the room. Narrower: one under the other. The move is larger than a
+   button's, so it gets longer than --slow, on the same curve. */
+.products {
+  --closed: 96px;
+  --gap: 8px;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
   width: 100%;
   margin-top: 24px;
 }
-@media (min-width: 48em) {
-  .parts {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.product {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
 }
-.part {
+.productHead {
+  font: inherit;
+}
+.productTab {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 0 20px;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.product[data-open] .productTab {
+  cursor: default;
+}
+/* the panel clips what is outside it, so the ring goes inside */
+.page .productTab:focus-visible {
+  outline-offset: -6px;
+}
+.productNum {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.productName {
+  flex: 1;
+  font-family: var(--font-head);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.productPlus {
   display: grid;
-  gap: 24px;
-  align-content: start;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  place-items: center;
 }
-.part .h3 {
-  margin-bottom: 8px;
+.product[data-open] .plus::after {
+  transform: scaleX(0);
 }
-.shot {
+
+/* Closed: no height. Open: as tall as what is in it. */
+.productBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 360ms var(--ease),
+    visibility 0s 360ms;
+}
+.product[data-open] .productBody {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.productInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.productInner > .body {
+  padding: 0 20px;
+}
+
+/* The picture: a mesh that comes up out of the panel's white, with grain. */
+.productVisual {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 280px;
+  margin-top: 24px;
+  padding: 48px 20px 32px;
+  overflow: hidden;
+  background: var(--mesh);
+}
+.productVisual::before,
+.productVisual::after,
+.pricingPanel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.productVisual::before {
+  background: linear-gradient(var(--surface), transparent 45%);
+}
+.productVisual::after,
+.pricingPanel::after {
+  background-image: var(--grain);
+  mix-blend-mode: soft-light;
+  opacity: 0.85;
+}
+.productVisual[data-mesh='sky'] {
+  --mesh:
+    radial-gradient(60% 75% at 6% 108%, var(--air-day), transparent),
+    radial-gradient(55% 65% at 100% 100%, var(--deep-violet), transparent),
+    radial-gradient(60% 60% at 60% 40%, var(--air-lilac), transparent), var(--sky);
+}
+.productVisual[data-mesh='pink'] {
+  --mesh:
+    radial-gradient(60% 75% at 4% 108%, var(--deep-orange), transparent),
+    radial-gradient(55% 70% at 100% 100%, var(--deep-rose), transparent),
+    radial-gradient(60% 60% at 55% 35%, var(--air-peach), transparent), var(--pink);
+}
+.productVisual[data-mesh='butter'] {
+  --mesh:
+    radial-gradient(60% 75% at 4% 108%, var(--deep-gold), transparent),
+    radial-gradient(55% 70% at 100% 100%, var(--deep-green), transparent),
+    radial-gradient(60% 60% at 60% 35%, var(--mint), transparent), var(--butter);
+}
+.productVisual[data-mesh='mint'] {
+  --mesh:
+    radial-gradient(60% 75% at 4% 108%, var(--deep-green), transparent),
+    radial-gradient(55% 70% at 100% 100%, var(--air-day), transparent),
+    radial-gradient(60% 60% at 55% 35%, var(--sky), transparent), var(--mint);
+}
+.productVisual[data-mesh='lilac'] {
+  --mesh:
+    radial-gradient(60% 75% at 4% 108%, var(--deep-violet), transparent),
+    radial-gradient(55% 70% at 100% 100%, var(--deep-rose), transparent),
+    radial-gradient(60% 60% at 55% 35%, var(--pink), transparent), var(--air-lilac);
+}
+.productVisual .shot {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-/* With screenshots: one part per row, the picture beside its text. */
-.parts:has(.shot) {
-  grid-template-columns: 1fr;
-  gap: 48px;
-}
-@media (min-width: 48em) {
-  .parts:has(.shot) .part {
-    grid-template-columns: 1fr 2fr;
-    gap: 48px;
+
+@media (min-width: 64em) {
+  .products {
+    flex-direction: row;
+    height: 520px;
   }
+  .product {
+    flex: 0 0 var(--closed);
+    min-width: 0;
+    transition: flex-grow 360ms var(--ease);
+  }
+  .product[data-open] {
+    flex-grow: 1;
+  }
+  /* Closed: the whole panel is the button; number at the top, the name up its
+     side, a plus at the bottom. Each sits in a column as wide as the closed
+     panel, so nothing slides while a panel closes. */
+  .productTab {
+    position: absolute;
+    inset: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0;
+    padding: 28px 0;
+  }
+  .productNum,
+  .productName,
+  .productPlus {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(var(--closed) - 2px);
+  }
+  /* Reads up the side: turned half round, so its start is at the bottom, a
+     little above the plus. */
+  .productName {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: flex-start;
+    padding-inline-start: 20px;
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    font-weight: 400;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+  }
+  /* Open: the button is the panel's heading. Head and body keep the width the
+     open panel ends at, so the text does not re-wrap while it grows. */
+  .product[data-open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .product[data-open] .productTab,
+  .productBody {
+    width: calc(100cqw - 4 * (var(--closed) + var(--gap)) - 2px);
+  }
+  .product[data-open] .productTab {
+    position: static;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 0;
+    padding: 28px 32px 8px;
+  }
+  .product[data-open] .productNum,
+  .product[data-open] .productName {
+    display: block;
+    width: auto;
+  }
+  .product[data-open] .productName {
+    flex: none;
+    padding: 0;
+    font-family: var(--font-head);
+    font-size: 1.75rem;
+    font-weight: 600;
+    writing-mode: horizontal-tb;
+    rotate: none;
+  }
+  .product[data-open] .productPlus {
+    display: none;
+  }
+  .productBody {
+    flex: 1;
+    grid-template-rows: 1fr;
+    min-height: 0;
+    opacity: 0;
+    transition:
+      opacity var(--slow) var(--ease),
+      visibility 0s var(--slow);
+  }
+  .product[data-open] .productBody {
+    opacity: 1;
+    transition-delay: var(--fast), 0s;
+  }
+  .productInner > .body {
+    max-width: 44ch;
+    padding: 0 32px;
+  }
+  .productVisual {
+    padding: 64px 32px 40px;
+  }
+}
+
+/* The drawings in the panels: white cards on the mesh. */
+.demoBoard,
+.demoStack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.demoStack {
+  flex-direction: column;
+  align-items: center;
+}
+.demoPiece {
+  display: grid;
+}
+.product[data-open] .demoPiece {
+  animation: rise 360ms var(--ease) calc(120ms + var(--i) * 70ms) backwards;
+}
+.demoBoard .demoPiece:nth-child(2) {
+  margin-top: 24px;
+}
+.demoCard {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(22, 22, 26, 0.12);
+}
+.demoCard b {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+.demoChip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  white-space: nowrap;
+}
+.demoPage {
+  width: min(280px, 100%);
+  gap: 10px;
+  padding: 20px;
+}
+/* the part that was clicked */
+.demoPicked {
+  padding: 2px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  font-size: 1.25rem;
+}
+.demoLine {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+}
+.demoLine[data-short] {
+  width: 60%;
+}
+.demoButton {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 500;
+}
+.demoAsk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.demoSend,
+.demoTick,
+.demoFace {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #ffffff;
+}
+.demoTick {
+  width: 20px;
+  height: 20px;
+  background: var(--deep-green);
+}
+.demoFace {
+  background: var(--butter);
+  color: var(--ink);
+  font-weight: 600;
+}
+.demoRows {
+  gap: 0;
+  min-width: min(260px, 100%);
+  padding: 6px 16px;
+}
+.demoRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding-block: 10px;
+}
+.demoRow + .demoRow {
+  border-top: 1px solid var(--line);
+}
+.demoRow .demoChip {
+  margin-left: auto;
+}
+.demoLive {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--deep-green);
+}
+
+/* Under the panels: four smaller facts. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.fact {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100%;
+  min-height: 200px;
+  padding: 24px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--ink) 3.5%, var(--paper));
+}
+.factIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.factArrow {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: var(--ink-2);
+  transition: transform var(--fast) var(--ease);
+}
+.factText {
+  display: grid;
+  gap: 4px;
+}
+.factTitle {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  a.fact:hover .factArrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* ── Pricing line ───────────────────────────────────────────────────────── */
+
+/* The one other place with a mesh: pastels only, since text sits on it. */
+.pricingPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding: clamp(32px, 6vw, 72px);
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(45% 90% at 100% 0%, var(--air-orange), transparent),
+    radial-gradient(50% 100% at 72% 110%, var(--air-lilac), transparent),
+    radial-gradient(60% 110% at 0% 100%, var(--sky), transparent), var(--air-peach);
+}
+.pricingPanel > * {
+  position: relative;
+  z-index: 1;
 }
 
 /* ── FAQ ────────────────────────────────────────────────────────────────── */
@@ -916,9 +1377,10 @@
   overflow: hidden;
   background:
     linear-gradient(var(--sky), transparent 50%),
-    radial-gradient(26% 42% at 84% 48%, var(--air-peach), transparent),
-    radial-gradient(52% 80% at 86% 48%, var(--air-lilac), transparent),
-    radial-gradient(46% 70% at 6% 40%, var(--air-lilac), transparent),
+    /* the warm and pale glows stay clear of the name: white letters need the blue */
+    radial-gradient(18% 36% at 102% 26%, var(--air-peach), transparent),
+    radial-gradient(40% 55% at 96% 6%, var(--air-lilac), transparent),
+    radial-gradient(34% 50% at 0% 22%, var(--air-lilac), transparent),
     linear-gradient(var(--sky), var(--air-day) 70%);
   pointer-events: none;
 }

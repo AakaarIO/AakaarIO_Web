@@ -1,12 +1,19 @@
 // The moving part of the page's sky: one small fragment shader in raw WebGL
 // (Three.js stays out of the first load). It is drawn at an eighth of the size
 // and scaled up by the browser, which gives the soft, diffused look without a
-// blur filter. Same colours and places as the CSS gradients under it
-// (.sky in home.module.css), so nothing jumps when it fades in.
+// blur filter. What it shows comes from outside (story/skyStates.js): four
+// soft patches of colour over the paper. At the top of the page those are the
+// colours and places of the CSS gradients under it (.sky in home.module.css),
+// so nothing jumps when it fades in.
 //
-//   const sky = await createSky(host)   // null without WebGL: the CSS sky stays
-//   sky.setActive(bool)                 // draws only while active, at 30 fps
+//   const sky = await createSky(host, look)  // null without WebGL: the CSS sky stays
+//   sky.set(look)                            // { col, box, amt, fade }, see below
+//   sky.setActive(bool)                      // draws only while active, at 30 fps
 //   sky.dispose()
+//
+// look: col, 4 colours (rgb); box, 4 times a middle and a size (x, y, w, h, in
+// parts of the canvas, y from the bottom); amt, how much of each; fade, from
+// where to where up the canvas the paper gives way to the sky.
 
 const SCALE = 1 / 8;
 const FRAME = 30; // ms; just under two 60 Hz frames, so every second one draws
@@ -27,6 +34,10 @@ precision mediump float;
 varying vec2 uv;
 uniform float time;
 uniform float aspect;
+uniform vec3 col[4];
+uniform vec4 box[4];
+uniform float amt[4];
+uniform vec2 fade;
 
 vec3 mod289(vec3 x) { return x - floor(x / 289.0) * 289.0; }
 vec4 mod289(vec4 x) { return x - floor(x / 289.0) * 289.0; }
@@ -84,14 +95,12 @@ void main() {
 
   vec3 paper = vec3(0.984, 0.980, 0.969);
   vec3 c = paper;
-  c = mix(c, vec3(0.812, 0.894, 0.980), 0.90 * patchAt(p, vec2(0.55, 1.05), vec2(0.60, 0.75)));
-  c = mix(c, vec3(0.902, 0.867, 0.984), 0.90 * patchAt(p, vec2(0.95, 0.95), vec2(0.45, 0.60)));
-  c = mix(c, vec3(1.000, 0.824, 0.690), 0.95 * patchAt(p, vec2(0.90, 0.50), vec2(0.50, 0.55)));
-  // never more than 0.55: secondary text stays above 4.5:1 on any point of the sky
-  c = mix(c, vec3(1.000, 0.698, 0.478), 0.55 * patchAt(p, vec2(1.00, 0.55), vec2(0.30, 0.38)));
+  for (int i = 0; i < 4; i++) {
+    c = mix(c, col[i], amt[i] * patchAt(p, box[i].xy, box[i].zw));
+  }
 
   // into the paper at the bottom, no edge
-  c = mix(paper, c, smoothstep(0.0, 0.42, uv.y));
+  c = mix(paper, c, smoothstep(fade.x, fade.y, uv.y));
 
   // a grain smaller than one colour step, so the slow ramps don't band
   float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
@@ -116,7 +125,7 @@ async function compile(gl) {
   return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null;
 }
 
-export async function createSky(host) {
+export async function createSky(host, look) {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
   const program = gl && (await compile(gl));
@@ -129,6 +138,10 @@ export async function createSky(host) {
   gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
   const uTime = gl.getUniformLocation(program, 'time');
   const uAspect = gl.getUniformLocation(program, 'aspect');
+  const uCol = gl.getUniformLocation(program, 'col');
+  const uBox = gl.getUniformLocation(program, 'box');
+  const uAmt = gl.getUniformLocation(program, 'amt');
+  const uFade = gl.getUniformLocation(program, 'fade');
 
   let frame = 0;
   let last = 0;
@@ -137,6 +150,10 @@ export async function createSky(host) {
 
   const draw = () => {
     gl.uniform1f(uTime, seconds * 0.04);
+    gl.uniform3fv(uCol, look.col);
+    gl.uniform4fv(uBox, look.box);
+    gl.uniform1fv(uAmt, look.amt);
+    gl.uniform2fv(uFade, look.fade);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   const resize = () => {
@@ -175,6 +192,10 @@ export async function createSky(host) {
   observer.observe(host);
 
   return {
+    // shown from the next frame on; nothing is drawn for it while inactive
+    set(next) {
+      look = next;
+    },
     setActive,
     dispose() {
       setActive(false);

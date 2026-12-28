@@ -5,7 +5,7 @@ import PageRoot from './PageRoot';
 import Nav from './Nav';
 import Hero from './Hero';
 import Story from './story/Story';
-import RealProduct from './RealProduct';
+import Products from './Products';
 import PricingLine from './PricingLine';
 import Faq from './Faq';
 import Closing from './Closing';
@@ -19,7 +19,7 @@ export default function HomePage() {
         <Story>
           <Hero />
         </Story>
-        <RealProduct />
+        <Products />
         <PricingLine />
         <Faq />
         <Closing />

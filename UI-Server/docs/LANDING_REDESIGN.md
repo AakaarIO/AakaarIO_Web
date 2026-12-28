@@ -113,7 +113,7 @@ animation.
 | 1 | Nav | Logo, Product (scrolls to the story), Pricing, Templates, Sign in, **Start building**. A small `Ctrl/⌘ K` hint opens the existing command palette (`KitHost`). |
 | 2 | Hero | h1, one sentence, the prompt input with three suggestion chips. Atmosphere behind. The playground's first island sits below and to the right, with Bolt holding the dot. |
 | 3 | Story | Pinned scene, six chapters and a finale (section 5). |
-| 4 | The real product | Two or three real screenshots (editor, deployer, CRM) with one line each. Hairline border, no browser chrome. |
+| 4 | What you will be using | Five numbered panels (Blueprint, Editor, Code, Deployer, CRM), one open at a time, each with a small drawing of what that part does on a grainy mesh; a real screenshot can take a drawing's place. Under them four smaller facts. See "Phase 4b" in section 10. |
 | 5 | Pricing | One sentence and a link to `/pricing`. Do not copy the price book. |
 | 6 | FAQ | The existing questions from `sections/FAQ.js`, restyled, as an accordion. |
 | 7 | Closing | h2 and the prompt input again, sitting in the footer sky. |
@@ -427,6 +427,76 @@ the user's call.**
 - **The report walks the section 7 checklist row by row** for the whole page, including the
   closing input above the phone keyboard.
 
+**Phase 4, reviewed 2026-12-28 (`d0d1362`, PR #157): code accepted. The footer look is the
+user's call.**
+
+- Reviewed from the commit, the fresh build and the screenshots; the worker's written report
+  did not reach the planner.
+- Checked: the footer has no WebGL and only links to routes that exist; the hero picture's
+  preload is in the `head` with its media query; Three.js is not in the first load; a failed
+  `lighten()` or build job is contained; nothing under 0.875 rem, no `href="#"`, no blur
+  filters. FAQ claims spot-checked against `pricebook.py` and the API code (custom domain and
+  database on Pro, ORION on Max, two-factor sign-in, encrypted deployment secrets): all hold.
+- The real-product section is text only: no screenshots were supplied.
+
+**Phase 5 rulings.**
+
+- **Two look fixes: done in Phase 4b**, see below. (They were the `.section` padding and the
+  footer's glow behind the wordmark.)
+- **Branch.** If PR #157 is merged when the phase starts, cut `feat/landing-swap` from `main`
+  and open a new PR. If not, continue on `feat/landing-light`.
+- **Two commits:** the swap, then the removal of old code. The report lists every deleted file
+  and the search that showed nothing else imports it.
+- **The swap:** `app/page.js` renders the new page and keeps the old page's title, description
+  and social-card metadata; `noindex` goes; `app/home-next` is removed along with its
+  `skeletonLayouts.js` entry. Search the whole site for links to the old page's anchors
+  (`/#…`) and to the early-access modal, and point them at real targets.
+- **No other page may change.** Before and after screenshots of pricing, login, templates,
+  gallery and prompt-entry, compared, after the `globals.css` clean-up.
+- **Measure:** first text on a slow-phone profile, and Lighthouse on a phone profile if it can
+  run without adding a dependency. If it cannot, say so.
+- **Docs:** `changelog.md`, `features.md`, and in `decisions-and-rules.md` the landing's
+  drawing rule (on demand, not a fixed 30 fps). Leave the push-to-main lines alone; the user
+  decides those.
+
+**Phase 4b: more atmosphere (asked for by the user on 2026-12-28: the page looked too blank).
+Built by the planner at the user's request, not by the worker.**
+
+This widens the gradient rule in section 2: the atmosphere now also sits behind the story, in
+the product panels and behind the pricing line. The FAQ and the nav stay on paper.
+
+- **Story: one sky for the hero and the whole story.** The moving sky is no longer the hero's
+  alone. It sits behind the scene (`.storySky`, sticky, under the canvas) and changes with the
+  story position: the hero's sky, then a glow of two colours round each chapter's island, then
+  the hero's sky again in the finale. The two colours are in `chapters.js` (`glow`) and are
+  chosen to set the island off, not to match it. `skyStates.js` turns a position into the
+  shader's inputs; `sky.js` takes them through `sky.set()`. Same canvas count as before, no
+  blur filter, 1/8 size, 30 fps, off when off screen.
+- **Fallbacks:** the hero keeps its CSS sky (`Atmosphere.jsx` is now plain CSS). Without the
+  moving sky each chapter's picture has its two colours behind it as a still CSS glow.
+- **Contrast, measured:** secondary text against the sky is 4.73:1 at the lowest, over every
+  story position, every point of the screen and any drift, at desktop, tablet and phone sizes.
+  The lowest point is still the hero's orange patch. Orange stays capped at 0.55, now in
+  `skyStates.js`.
+- **What you will be using** (`Products.jsx`, replaces `RealProduct.jsx`): five numbered
+  panels, one open at a time; side by side on wide screens, stacked below 64em. Each has a
+  small drawing on a grainy mesh. The drawings are illustrations, not screenshots, and every
+  line in them and in the four facts below was checked against `features.md` and
+  `pricebook.py`. A real screenshot replaces a drawing by giving that part a `shot`.
+- **Grain** is one small SVG tile (`--grain`) laid over a mesh with a blend mode. It is a
+  background image, drawn once; it is not a live filter.
+- **Deeper colours** (`--deep-*`) exist only for the meshes in the product panels. Text never
+  sits on them: it is on white cards or above the mesh.
+- **Pricing line:** in a rounded panel with a still pastel mesh.
+- **"Powered by Sarvam AI"** badge above the headline. It shows the name in text until Sarvam's
+  own logo file is put in `public/home/partners/` as `sarvam.svg`, `.webp` or `.png`; then it
+  shows the logo. The logo must come from their brand kit and is not to be drawn by hand.
+- **Done here, so not part of Phase 5 any more:** `.section` padding is
+  `clamp(48px, 8vh, 96px)`, and the footer's pale glows are off the wordmark.
+- **Checked:** lint and `next build` pass; Three.js is still not in the first load; screenshots
+  at 1440, 820 and 390 px, of every panel, the finale, the footer and the reduced-motion page.
+  Not checked: a real phone, Safari, Firefox.
+
 ## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
@@ -436,3 +506,7 @@ the user's call.**
    light page an arbitrary accent can break contrast. Say if it should stay.
 3. **Screenshots.** The real-product section needs current light-friendly screenshots of the
    editor, deployer and CRM. `public/assets/dashboard-preview.webp` is the only one available.
+   Since Phase 4b each product panel shows a drawing; a screenshot can take its place.
+4. **Sarvam logo.** The badge above the headline says "Powered by Sarvam AI" in text. Put the
+   logo file from Sarvam's brand kit in `public/home/partners/` as `sarvam.svg` (or `.webp`,
+   `.png`) and the badge shows it. Check the wording the startup programme asks for.
