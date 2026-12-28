@@ -5,7 +5,7 @@
  * ----------------------------------------
  * "BuildIO" set like the landing page's closing AakaarIO wordmark (Sora
  * 700, tight tracking, ".io" in the brand colour) with the same hover
- * behaviour, adapted from components/landing/sections/Footer.js: the first
+ * behaviour, adapted from the earlier home page's footer: the first
  * letter tilts with a brand-coloured glow (as the logo mark does) and the
  * dot of the "i" bounces (and the dot of ".io"'s i hops on its own every
  * few seconds). The glyph spotlight behind it is the page-wide

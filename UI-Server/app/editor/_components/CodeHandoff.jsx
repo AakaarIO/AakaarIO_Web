@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 
 const STEPS = ['Packaging your design', 'Briefing the Frontend & Backend agents', 'Setting up the database', 'Opening the workspace'];
 

@@ -76,7 +76,6 @@
 .page[data-show='editor'] .layout[data-layout='editor'],
 .page[data-show='split'] .layout[data-layout='split'],
 .page[data-show='admin'] .layout[data-layout='admin'],
-.page[data-show='landing'] .layout[data-layout='landing'],
 .page[data-show='generic'] .layout[data-layout='generic'] {
   display: block;
 }
@@ -459,20 +458,6 @@
   display: grid;
   grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
   gap: 24px;
-}
-
-/* ── Landing: nav pill, headline, prompt box, logos, product frame ── */
-.landing {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding-top: 10px;
-}
-.landingFrame {
-  margin-top: 26px;
 }
 
 /* ── generic page: hero + cards ── */

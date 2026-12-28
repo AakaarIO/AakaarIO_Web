@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Layers, Lock, Mail, User } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
