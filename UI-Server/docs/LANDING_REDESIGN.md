@@ -452,8 +452,10 @@ user's call.**
   and social-card metadata; `noindex` goes; `app/home-next` is removed along with its
   `skeletonLayouts.js` entry. Search the whole site for links to the old page's anchors
   (`/#…`) and to the early-access modal, and point them at real targets.
-- **No other page may change.** Before and after screenshots of pricing, login, templates,
-  gallery and prompt-entry, compared, after the `globals.css` clean-up.
+- **No other page may change, except pricing.** Before and after screenshots of login,
+  templates, gallery and prompt-entry. The pricing page was made light on purpose (see "The
+  pricing page, light" below): check it still opens and looks as it does there. Compare the
+  others after the `globals.css` clean-up.
 - **Measure:** first text on a slow-phone profile, and Lighthouse on a phone profile if it can
   run without adding a dependency. If it cannot, say so.
 - **Docs:** `changelog.md`, `features.md`, and in `decisions-and-rules.md` the landing's
@@ -489,9 +491,9 @@ the product panels and behind the pricing line. The FAQ and the nav stay on pape
 - **Deeper colours** (`--deep-*`) exist only for the meshes in the product panels. Text never
   sits on them: it is on white cards or above the mesh.
 - **Pricing line:** in a rounded panel with a still pastel mesh.
-- **"Powered by Sarvam AI"** badge above the headline. It shows the name in text until Sarvam's
-  own logo file is put in `public/home/partners/` as `sarvam.svg`, `.webp` or `.png`; then it
-  shows the logo. The logo must come from their brand kit and is not to be drawn by hand.
+- **"Powered by Sarvam AI"** badge above the headline, linked to sarvam.ai. The logo is
+  `public/home/partners/sarvam.svg`: Sarvam's black wordmark as their site serves it, not
+  redrawn. Without that file the badge shows the name in text.
 - **Done here, so not part of Phase 5 any more:** `.section` padding is
   `clamp(48px, 8vh, 96px)`, and the footer's pale glows are off the wordmark.
 - **Checked:** lint and `next build` pass; Three.js is still not in the first load; screenshots
@@ -530,6 +532,33 @@ moves.
   night; the story before and after at 1440 and 390 px. Not checked: a real phone, Safari,
   Firefox.
 
+**The pricing page, light (asked for by the user on 2026-12-28). Built by the planner.**
+
+- **Why it would not open:** the page read `price_inr.month` on each ORION plan. An API server
+  older than price book `2026-12-14.1` sends one line of text (`price`) instead, and the whole
+  page fell to the error screen. `Sections.jsx` now shows whichever it gets. The local Docker
+  API was that older server; rebuild it to get the current prices.
+- **Look:** the home page's paper, ink and one accent. Text in the accent colour uses a darker
+  orange (`--accent-text`), since brand orange on paper is under 3:1. Buttons are ink pills,
+  48 px high. Every colour pair on the page was measured: 4.9:1 at the lowest.
+- **No more 75% zoom.** The page was drawn at three quarters size from 600 px up, which made
+  its small text 9 px. That is gone; nothing is under 14 px, fields are 16 px and 48 px high,
+  and the breakpoints are back to real widths (1100, 860, 599).
+- **Mesh:** four soft patches behind the top of the page, each one layer moved with a
+  transform (no repaint, no filter), fading into paper. A still mesh with grain behind the
+  closing line, and a wash of it on the Pro card.
+- **Motion:** transform and opacity only. Tiles lift under the pointer with a shadow layer
+  that fades in; buttons rise a pixel and press in; the plans and each section arrive once.
+  All of it is off with the system setting or the app's "Reduce motion".
+- **Getting around:** a top bar like the home page's, with a menu on small screens; under it
+  a bar of the page's nine parts that shows where you are and keeps the billing and currency
+  switches in reach on wide screens; a foot with the site's links.
+- **Loading:** the page draws its own light placeholder, and the dark route loader is off
+  for `/pricing` (`skeletonLayouts.js`), as it is for the home page.
+- **Checked:** lint and `next build` pass; screenshots at 1440, 820 and 390 px of every
+  section, the request dialog and the open menu. Not checked: paying (it needs a signed-in
+  account and the payment provider), a real phone, Safari, Firefox.
+
 ## 11. Open items for the user
 
 1. **Footer links.** There are no Privacy, Terms, About, Blog or Docs pages, and the social
@@ -540,6 +569,7 @@ moves.
 3. **Screenshots.** The real-product section needs current light-friendly screenshots of the
    editor, deployer and CRM. `public/assets/dashboard-preview.webp` is the only one available.
    Since Phase 4b each product panel shows a drawing; a screenshot can take its place.
-4. **Sarvam logo.** The badge above the headline says "Powered by Sarvam AI" in text. Put the
-   logo file from Sarvam's brand kit in `public/home/partners/` as `sarvam.svg` (or `.webp`,
-   `.png`) and the badge shows it. Check the wording the startup programme asks for.
+4. **Sarvam badge.** Done: the badge above the headline links to sarvam.ai and shows their
+   black wordmark, taken unchanged from their own asset host. Still to confirm with the
+   startup programme: the wording ("Powered by") and that this use of the logo is what they
+   allow.

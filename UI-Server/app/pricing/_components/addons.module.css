@@ -20,28 +20,32 @@
 }
 .chips button,
 .presets button {
-  height: 34px;
-  padding: 0 14px;
+  height: 44px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
   font: inherit;
-  font-size: 0.8438rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 .chips button:hover,
 .presets button:hover {
   color: var(--ink-strong);
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgba(22, 22, 26, 0.28);
+}
+.chips button:active,
+.presets button:active {
+  transform: scale(0.96);
 }
 .chips button[aria-pressed='true'],
 .presets button[aria-pressed='true'] {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--ink-strong);
+  border-color: var(--ink-strong);
+  background: var(--ink-strong);
+  color: #fff;
 }
 .toolRow {
   display: flex;
@@ -55,11 +59,11 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  height: 42px;
-  padding: 0 12px;
+  height: 48px;
+  padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--surface-2);
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--subtle);
 }
 .search input {
@@ -70,28 +74,33 @@
   background: transparent;
   color: var(--ink-strong);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 1rem;
+}
+/* the field shows the ring, since the input inside has none */
+.search:focus-within {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 2px;
 }
 .sort {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .sort select {
-  height: 42px;
-  padding: 0 10px;
+  height: 48px;
+  padding: 0 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--surface-2);
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--ink-strong);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 .count {
   margin: 0;
-  font-size: 0.7812rem;
+  font-size: 0.875rem;
   color: var(--subtle);
 }
 
@@ -102,14 +111,14 @@
   gap: 20px;
   align-items: start;
 }
-/* breakpoints are layout widths × 0.75 — the pricing page is zoomed to 75% from 600px up */
-@media (min-width: 825px) {
+@media (min-width: 1100px) {
   .layout {
     grid-template-columns: minmax(0, 1fr) 340px;
   }
   .layout .cart {
     position: sticky;
-    top: 24px;
+    /* under the page's two sticky bars */
+    top: 148px;
   }
 }
 .grid {
@@ -137,14 +146,17 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--slow) var(--ease), border-color var(--slow) var(--ease);
 }
-.card:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--line-strong);
+  }
 }
 .card[data-selected] {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 1px var(--accent-line) inset, 0 10px 30px -18px rgba(255, 107, 0, 0.6);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
 }
 .cardHead {
   display: flex;
@@ -153,7 +165,7 @@
   gap: 8px;
 }
 .cat {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -165,9 +177,9 @@
   gap: 4px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--ink-strong);
   color: #fff;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 .name {
@@ -183,13 +195,13 @@
   font-variant-numeric: tabular-nums;
 }
 .price small {
-  font-size: 0.7812rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--muted);
 }
 .detail {
   margin: 0;
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -198,7 +210,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 6px 12px;
   margin: 0;
-  font-size: 0.7812rem;
+  font-size: 0.875rem;
 }
 .meta dt {
   color: var(--subtle);
@@ -209,12 +221,12 @@
 }
 .note {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--subtle);
 }
 .note a {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .apps {
   display: flex;
@@ -227,14 +239,14 @@
 }
 .apps legend {
   padding: 0 4px;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .apps label {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   color: var(--ink);
   cursor: pointer;
 }
@@ -244,7 +256,7 @@
 }
 .apps label small {
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--subtle);
 }
 .cardFoot {
@@ -267,8 +279,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 0.7812rem;
+  background: rgba(22, 22, 26, 0.04);
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .blocked[data-code='active'],
@@ -285,7 +297,7 @@
   padding: 20px;
   border: 1px solid var(--line-strong);
   border-radius: 18px;
-  background: var(--surface-2);
+  background: var(--surface);
 }
 .cart h3,
 .rates h3 {
@@ -298,7 +310,7 @@
 }
 .cartEmpty {
   margin: 0;
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--muted);
 }
@@ -315,14 +327,14 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 10px;
   align-items: center;
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
 }
 .lines b {
   display: block;
   color: var(--ink-strong);
 }
 .lines small {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--subtle);
 }
 .lines span {
@@ -332,16 +344,16 @@
 .remove {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--subtle);
   cursor: pointer;
 }
 .remove:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(22, 22, 26, 0.06);
   color: var(--ink-strong);
 }
 .totals {
@@ -351,7 +363,7 @@
   margin: 0;
   padding-top: 12px;
   border-top: 1px solid var(--line);
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .totals dd {
@@ -368,7 +380,7 @@
 }
 .fine {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.5;
   color: var(--subtle);
 }
@@ -382,10 +394,10 @@
   gap: 10px;
   margin: 0;
   padding: 12px;
-  border: 1px solid rgba(74, 222, 128, 0.35);
+  border: 1px solid rgba(21, 122, 67, 0.35);
   border-radius: 12px;
-  background: rgba(74, 222, 128, 0.08);
-  font-size: 0.8438rem;
+  background: rgba(21, 122, 67, 0.07);
+  font-size: 0.875rem;
   color: var(--ink);
 }
 .success > svg {
@@ -403,7 +415,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
-@media (min-width: 675px) {
+@media (min-width: 900px) {
   .topup {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -428,7 +440,7 @@
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .rates li b {
@@ -438,7 +450,7 @@
 }
 .rates li[data-current] span::after {
   content: ' · your plan';
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .presets {
   display: flex;
@@ -450,11 +462,11 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  font-size: 0.8438rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .qtyRow input {
-  width: 84px;
+  width: 96px;
 }
 
 /* a cart handed over from ORION's add-ons page (?cart=…) */
@@ -464,7 +476,7 @@
   border: 1px solid rgba(var(--accent-rgb, 255, 107, 0), 0.35);
   border-radius: 10px;
   background: rgba(var(--accent-rgb, 255, 107, 0), 0.08);
-  font-size: 0.7812rem;
+  font-size: 0.875rem;
   line-height: 1.45;
-  color: var(--c-ink, #ededed);
+  color: var(--ink);
 }

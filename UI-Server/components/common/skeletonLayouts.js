@@ -17,6 +17,7 @@ export const ROUTE_LAYOUTS = [
   ['^/backend-generate', 'split'],
   ['^/admin', 'admin'],
   ['^/home-next', 'none'], // the light home page: its text shows straight away, no dark loader over it
+  ['^/pricing', 'none'], // light too, and it draws its own loading state
   ['^/?$', 'landing'],
 ];
 
