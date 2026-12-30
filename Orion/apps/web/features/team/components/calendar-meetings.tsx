@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, ExternalLink, Video } from "lucide-react";
+import { CalendarClock, ExternalLink, Pencil, Video } from "lucide-react";
 
 import { listEvents, type ApiCalendarEvent } from "@/features/calendar/api";
 import { joinAndOpen } from "@/features/meetings/join";
+import { CalendarMeetingEdit } from "./calendar-meeting-edit";
 
 const AHEAD_DAYS = 60;
 const SHOWN = 6;
@@ -31,6 +32,7 @@ export function CalendarMeetings() {
   // One window per visit: from now, two months ahead.
   const [from] = useState(() => new Date());
   const [all, setAll] = useState(false);
+  const [editing, setEditing] = useState<ApiCalendarEvent | null>(null);
   const query = useQuery({
     queryKey: ["orion", "syncup", "calendar-meetings", from.toISOString().slice(0, 10)],
     queryFn: () => listEvents(from, new Date(from.getTime() + AHEAD_DAYS * 86_400_000)),
@@ -80,6 +82,15 @@ export function CalendarMeetings() {
               ) : (
                 <span className="px-1 text-xs text-muted-foreground">No link</span>
               )}
+              <button
+                type="button"
+                onClick={() => setEditing(event)}
+                aria-label={`Edit ${event.title}`}
+                title="Edit: time, people, title"
+                className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
               <Link
                 href={`/calendar?event=${event.id}`}
                 aria-label={`Open ${event.title} in the Calendar`}
@@ -97,6 +108,7 @@ export function CalendarMeetings() {
           {all ? "Show fewer" : `Show all ${ahead.length}`}
         </button>
       ) : null}
+      {editing ? <CalendarMeetingEdit key={editing.id} event={editing} onClose={() => setEditing(null)} /> : null}
     </section>
   );
 }
