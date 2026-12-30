@@ -7,11 +7,13 @@ failure comes back as a warning, never as a lost meeting.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -22,6 +24,8 @@ from shared.db.models.integration_connection import IntegrationConnection
 from shared.integrations import google_calendar as gc
 from shared.integrations import zoom as zm
 from shared.integrations.connected_account import Credentials, seal, unseal
+
+log = logging.getLogger(__name__)
 
 #: What the video/calendar providers raise; callers catch this one tuple.
 ProviderError = (gc.GoogleError, zm.ZoomError)
@@ -123,6 +127,7 @@ async def publish(
             if new and e.video == "google_meet" and not e.location:
                 e.location = "Google Meet"
             await _record(db, conn, True, None)
+            await _skip_the_lobby(conn, token, e)
             return None
         if new and google_meet:
             return (
@@ -133,6 +138,21 @@ async def publish(
         return None
     except gc.GoogleError as exc:
         return f"{'Saved' if new else 'Updated'} in ORION, but not on Google: {exc}"
+
+
+async def _skip_the_lobby(conn: IntegrationConnection, token: str, e: CalendarEvent) -> None:
+    """Open the meeting's Meet room so invited people aren't kept on "ask to join".
+
+    Only when the connection was given that permission (connections made
+    before it was asked for don't have it until Google is reconnected). The
+    meeting is already saved, so a failure here is logged and nothing more.
+    """
+    if e.video != "google_meet" or not e.meet_url or gc.MEET_SCOPE not in (conn.scopes or []):
+        return
+    try:
+        await run_in_threadpool(gc.open_room, token, e.meet_url)
+    except (gc.GoogleError, httpx.HTTPError) as exc:
+        log.warning("Couldn't open the Meet room for event %s: %s", e.id, exc)
 
 
 def _zoom_kw(e: CalendarEvent) -> dict[str, Any]:

@@ -347,6 +347,13 @@ export function CalendarSidebar({
               </button>
             ) : null}
           </div>
+          {googleOk && google?.instant_join === false ? (
+            <p className="px-1 text-xs text-muted-foreground">
+              Invited people may still have to ask to join a Meet call.{" "}
+              <button type="button" onClick={onConnectGoogle} className="font-semibold text-primary hover:text-primary/80">Reconnect Google</button>{" "}
+              to let them straight in.
+            </p>
+          ) : null}
           {google?.connected && google.status === "error" && google.last_error ? (
             <p className="px-1 text-xs text-destructive">{google.last_error}</p>
           ) : null}

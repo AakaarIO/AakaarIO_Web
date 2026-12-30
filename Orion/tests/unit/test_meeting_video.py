@@ -62,8 +62,9 @@ class TestZoom:
         assert body["start_time"] == "2026-12-01T15:30:00Z"
         assert body["duration"] == 45
         assert body["type"] == 2
-        assert body["settings"]["waiting_room"] is True
-        assert body["settings"]["join_before_host"] is False
+        # Invited people walk straight in, before the host too.
+        assert body["settings"]["waiting_room"] is False
+        assert body["settings"]["join_before_host"] is True
 
     def test_states_are_not_interchangeable_with_google(self) -> None:
         ws, user, redirect = uuid.uuid4(), uuid.uuid4(), "https://orion.example.com/calendar/zoom"

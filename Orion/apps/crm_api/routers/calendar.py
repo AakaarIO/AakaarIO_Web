@@ -318,7 +318,9 @@ async def google_status(db: Db, p: Read) -> dict[str, Any]:
     connected = bool(conn and conn.encrypted_credential)
     return {"configured": gc.configured(), "connected": connected,
             "account": conn.external_account if connected and conn else None,
-            "status": conn.status if conn else None, "last_error": conn.last_error if conn else None}
+            "status": conn.status if conn else None, "last_error": conn.last_error if conn else None,
+            # False: connected before ORION could open Meet rooms; reconnecting grants it.
+            "instant_join": bool(connected and conn and gc.MEET_SCOPE in (conn.scopes or []))}
 
 
 @router.get("/google/authorize")

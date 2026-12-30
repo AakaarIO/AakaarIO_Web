@@ -147,7 +147,9 @@ def _body(*, title: str, start: datetime, end: datetime, agenda: str | None) -> 
         "duration": max(1, round((end - start).total_seconds() / 60)),
         "timezone": "UTC",
         "agenda": (agenda or "")[:2000],
-        "settings": {"waiting_room": True, "join_before_host": False, "mute_upon_entry": True},
+        # No waiting room: the people invited get the link from ORION and walk straight in,
+        # before the host too.
+        "settings": {"waiting_room": False, "join_before_host": True, "jbh_time": 0, "mute_upon_entry": True},
     }
 
 
