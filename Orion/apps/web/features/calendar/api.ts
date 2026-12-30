@@ -45,6 +45,8 @@ export interface GoogleStatus {
   account: string | null;
   status: string | null;
   last_error: string | null;
+  /** False: connected before ORION could open Meet rooms; reconnecting grants it. */
+  instant_join?: boolean;
 }
 
 const BASE = "/api/v1/calendar";

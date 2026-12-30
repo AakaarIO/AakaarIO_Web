@@ -10,12 +10,13 @@ The OAuth state and token storage are shared with Zoom (connected_account).
 
 from __future__ import annotations
 
+import re
 import secrets
 import time
 import uuid
 from datetime import datetime
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -25,7 +26,11 @@ from shared.integrations.connected_account import STATE_TTL, Credentials, seal, 
 from shared.timezones import DEFAULT_TIMEZONE, zone
 
 PROVIDER = "google_calendar"
-SCOPES = "openid email https://www.googleapis.com/auth/calendar.events"
+#: Lets ORION change a Meet room's "who may join without asking" setting.
+MEET_SCOPE = "https://www.googleapis.com/auth/meetings.space.settings"
+SCOPES = f"openid email https://www.googleapis.com/auth/calendar.events {MEET_SCOPE}"
+MEET_API = "https://meet.googleapis.com/v2"
+_MEET_CODE = re.compile(r"^[a-z]{3}-[a-z]{4}-[a-z]{3}$")
 AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
@@ -188,6 +193,36 @@ def update_event(access_token: str, event_id: str, **kw: Any) -> dict[str, Any]:
                     headers={"Authorization": f"Bearer {access_token}"}, json=body, timeout=20.0)
     ev = _check(r, "update the event")
     return {"id": ev["id"], "html_link": ev.get("htmlLink"), "meet_url": _meet(ev)}
+
+
+def meeting_code(meet_url: str | None) -> str | None:
+    """The room's code from a Meet link (abc-defg-hij), or None if it isn't one."""
+    try:
+        parts = urlsplit(meet_url or "")
+    except ValueError:
+        return None
+    code = parts.path.strip("/").split("/")[0].lower()
+    return code if parts.hostname == "meet.google.com" and _MEET_CODE.match(code) else None
+
+
+def open_room(access_token: str, meet_url: str) -> bool:
+    """Let people with the link straight in, with no "ask to join" screen.
+
+    Meet's own default keeps anyone the host's organisation doesn't know
+    waiting until the host admits them, which also catches invited people
+    signed in to a different Google account. Returns False when the link is
+    not a Meet room. Needs MEET_SCOPE and the Meet API enabled for the project.
+    """
+    code = meeting_code(meet_url)
+    if code is None:
+        return False
+    headers = {"Authorization": f"Bearer {access_token}"}
+    space = _check(httpx.get(f"{MEET_API}/spaces/{code}", headers=headers, timeout=8.0), "read the Meet room")
+    if (space.get("config") or {}).get("accessType") == "OPEN":
+        return True
+    _check(httpx.patch(f"{MEET_API}/{space['name']}", params={"updateMask": "config.accessType"}, headers=headers,
+                       json={"config": {"accessType": "OPEN"}}, timeout=8.0), "open the Meet room")
+    return True
 
 
 def delete_event(access_token: str, event_id: str) -> None:
