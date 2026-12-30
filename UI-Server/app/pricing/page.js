@@ -19,10 +19,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { APP_HOME } from '@/lib/homeHref';
 import { useRouter } from '@/lib/navigate';
-import { ArrowRight, RefreshCw } from 'lucide-react';
-import { DotGridCards } from '@/components/common/DotGridSkeleton';
+import { ArrowRight, Menu, RefreshCw, X } from 'lucide-react';
 import { inr, pricingApi } from '@/lib/pricing';
-import BrandWordmark from '../prompt-entry/_components/BrandWordmark';
+import { useUserSettings } from '@/lib/userSettings';
+import Logo from '@/components/home/Logo';
+import Social from '@/components/home/Social';
 import CompareMatrix from './_components/CompareMatrix';
 import CreditEstimator from './_components/CreditEstimator';
 import InquiryDialog from './_components/InquiryDialog';
@@ -34,6 +35,25 @@ import UniversalAddons from './_components/UniversalAddons';
 import s from './pricing.module.css';
 
 const PREF_KEY = 'aakaario:pricing-view';
+
+// The page's parts, in order: the bar under the top bar jumps to them and
+// shows which one is on screen.
+const PARTS = [
+  ['plans', 'Plans'],
+  ['advanced', 'Max and business'],
+  ['credits', 'Credits'],
+  ['compare', 'Compare'],
+  ['addons', 'Add-ons'],
+  ['extra-credits', 'Extra credits'],
+  ['orion', 'ORION'],
+  ['value', 'Value'],
+  ['faq', 'FAQ'],
+];
+const SITE = [
+  ['/templates', 'Templates'],
+  ['/gallery', 'Gallery'],
+  ['/pricing', 'Pricing'],
+];
 
 function Toggle({ label, value, options, onChange }) {
   return (
@@ -50,7 +70,7 @@ function Toggle({ label, value, options, onChange }) {
 
 function Section({ id, kicker, title, lead, children }) {
   return (
-    <section id={id} className={s.section} aria-labelledby={`${id}-title`}>
+    <section id={id} className={s.section} aria-labelledby={`${id}-title`} data-part>
       <header className={s.sectionHead}>
         {kicker && <span className={s.kicker}>{kicker}</span>}
         <h2 id={`${id}-title`}>{title}</h2>
@@ -72,6 +92,13 @@ export default function PricingPage() {
   const [addonRequest, setAddonRequest] = useState(null);
   const [focusPlan, setFocusPlan] = useState(null);
   const [signedIn, setSignedIn] = useState(false);
+  const [solid, setSolid] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [part, setPart] = useState('plans');
+  const { reduceMotion } = useUserSettings();
+  const topMark = useRef(null);
+  const menuBtn = useRef(null);
+  const jumpLinks = useRef(null);
 
   const load = useCallback(async (signal) => {
     setError(null);
@@ -111,6 +138,67 @@ export default function PricingPage() {
 
   const book = books?.[`${currency}:${interval}`];
   const plan = (id) => book?.plans.find((p) => p.id === id);
+  const loaded = Boolean(book);
+
+  // the top bar turns solid once the page has moved under it
+  useEffect(() => {
+    const io = new IntersectionObserver(([entry]) => setSolid(!entry.isIntersecting));
+    io.observe(topMark.current);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setMenu(false);
+      menuBtn.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
+
+  // Which part is on screen (the one crossing a line a third of the way down),
+  // and each part's arrival: it starts a little low and faded, and settles once
+  // when it first comes into view. Parts are only held back from here, so
+  // without this script they are simply there.
+  useEffect(() => {
+    if (!loaded) return undefined;
+    const parts = [...document.querySelectorAll('[data-part]')];
+    const spy = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setPart(e.target.id)),
+      { rootMargin: '-34% 0px -65% 0px' },
+    );
+    const arrive = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          e.target.dataset.seen = 'true';
+          arrive.unobserve(e.target);
+        }),
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    parts.forEach((el) => {
+      spy.observe(el);
+      if (el.id === 'plans') return;
+      el.dataset.seen = 'false';
+      arrive.observe(el);
+    });
+    return () => {
+      spy.disconnect();
+      arrive.disconnect();
+      parts.forEach((el) => delete el.dataset.seen);
+    };
+  }, [loaded]);
+
+  // keep the current part's link in view in its own row (phones scroll that row)
+  useEffect(() => {
+    const row = jumpLinks.current;
+    const link = row?.querySelector('[aria-current="true"]');
+    if (!link) return;
+    const left = link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2;
+    row.scrollTo({ left, behavior: 'smooth' });
+  }, [part, loaded]);
 
   // /pricing#orion (ORION's "Upgrade" buttons), #addons …: the sections only
   // exist once the price book has loaded, after the browser's own jump to the
@@ -203,22 +291,74 @@ export default function PricingPage() {
   };
 
   return (
-    <div className={s.page}>
-      <header className={s.top}>
-        <Link href={signedIn ? APP_HOME : '/'} className={s.brand} aria-label="AakaarIO home">
-          <BrandWordmark />
-        </Link>
-        <nav className={s.topNav} aria-label="Main">
-          <Link href="/templates">Templates</Link>
-          <Link href="/gallery">Gallery</Link>
-          <Link href="/pricing" aria-current="page">
-            Pricing
+    <div className={s.page} data-motion={reduceMotion ? 'off' : undefined}>
+      <div className={s.mesh} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+      <span ref={topMark} className={s.topMark} aria-hidden="true" />
+      <header className={s.top} data-solid={solid || menu || undefined}>
+        <div className={s.topRow}>
+          <Link href={signedIn ? APP_HOME : '/'} className={s.brand} aria-label="AakaarIO home">
+            <Logo />
           </Link>
+          <nav className={s.topNav} aria-label="Main">
+            {SITE.map(([href, label]) => (
+              <Link key={href} href={href} aria-current={href === '/pricing' ? 'page' : undefined}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className={s.topActions}>
+            {!signedIn && (
+              <Link href="/login" className={s.topLink}>
+                Sign in
+              </Link>
+            )}
+            <Link href={signedIn ? '/prompt-entry' : '/signup'} className={s.topCta}>
+              {signedIn ? 'Open Build' : 'Start building'}
+            </Link>
+            <button
+              ref={menuBtn}
+              type="button"
+              className={s.menuBtn}
+              onClick={() => setMenu((m) => !m)}
+              aria-expanded={menu}
+              aria-controls="pricing-menu"
+              aria-label={menu ? 'Close menu' : 'Open menu'}
+            >
+              {menu ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+        <nav id="pricing-menu" className={s.menu} aria-label="Menu" hidden={!menu}>
+          {[...SITE, ...(signedIn ? [] : [['/login', 'Sign in']])].map(([href, label]) => (
+            <Link key={href} href={href} onClick={() => setMenu(false)}>
+              {label}
+            </Link>
+          ))}
         </nav>
-        <Link href={signedIn ? '/prompt-entry' : '/login'} className={s.topCta}>
-          {signedIn ? 'Open Build' : 'Sign in'}
-        </Link>
       </header>
+
+      {book && (
+        <div className={s.jump} data-solid={solid || undefined}>
+          <div className={s.jumpRow}>
+            <nav ref={jumpLinks} className={s.jumpLinks} aria-label="On this page">
+              {PARTS.map(([id, label]) => (
+                <a key={id} href={`#${id}`} aria-current={part === id ? 'true' : undefined}>
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <div className={s.jumpControls}>
+              <Toggle label="Billing, from the bar" value={interval} onChange={setBilling} options={[['month', 'Monthly'], ['year', 'Annual']]} />
+              <Toggle label="Currency, from the bar" value={currency} onChange={setCurrency} options={[['INR', '₹'], ['USD', '$']]} />
+            </div>
+          </div>
+        </div>
+      )}
 
       <main>
         {/* A — hero */}
@@ -246,15 +386,20 @@ export default function PricingPage() {
         )}
 
         {!book && !error && (
-          <div className={s.loading} aria-busy="true" aria-label="Loading prices">
-            <DotGridCards count={4} />
+          <div className={s.loading} role="status" aria-busy="true" aria-label="Loading prices">
+            <div className={s.skeleton} aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
         )}
 
         {book && (
           <>
             {/* B — self-serve */}
-            <section className={s.cardsSection} aria-label="Self-serve plans">
+            <section id="plans" className={s.cardsSection} aria-label="Self-serve plans" data-part>
               <div className={s.cards}>
                 {book.self_serve.map((id) => (
                   <PlanCard key={id} plan={plan(id)} currency={currency} interval={interval} featured={id === 'pro'} onAction={act} onCompare={compare} />
@@ -325,6 +470,24 @@ export default function PricingPage() {
           </>
         )}
       </main>
+
+      <footer className={s.foot}>
+        <nav aria-label="Site">
+          <Link href={signedIn ? APP_HOME : '/'}>Home</Link>
+          {SITE.slice(0, 2).map(([href, label]) => (
+            <Link key={href} href={href}>
+              {label}
+            </Link>
+          ))}
+          <a href="#plans">Back to the plans</a>
+          <Link href="/terms">Terms</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/refunds">Refunds</Link>
+          <Link href="/contact">Contact</Link>
+        </nav>
+        <Social />
+        <small>Prices exclude applicable taxes.</small>
+      </footer>
 
       {buying && (
         <PlanCheckout

@@ -19,7 +19,7 @@
 import Link from 'next/link';
 import { useHomeHref } from '@/lib/homeHref';
 import { ChevronDown, ChevronUp, FileText, GitBranch, LogIn, PanelRightOpen, Play } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 import Architecture from './Architecture';
 import BuilderCode from './BuilderCode';
 import PillNav from './PillNav';

@@ -1,0 +1,70 @@
+/* Icon links to AakaarIO's pages elsewhere. Each is a 44 px target. */
+.social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.icon {
+  --brand: #16161a;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 22, 26, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: #16161a;
+  transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* the brand's own colours */
+.icon[data-brand='discord'] { --brand: #5865f2; }
+.icon[data-brand='x'] { --brand: #000000; }
+.icon[data-brand='linkedin'] { --brand: #0a66c2; }
+.icon[data-brand='instagram'] {
+  --brand: radial-gradient(circle at 28% 108%, #fdf497 0%, #fdf497 6%, #fd5949 44%, #d6249f 62%, #285aeb 92%);
+}
+.icon[data-brand='youtube'] { --brand: #ff0000; }
+.icon[data-brand='github'] { --brand: #24292f; }
+.icon[data-brand='mail'] { --brand: #ff6b00; }
+/* they lie under the icon and fade in: a gradient cannot be faded as a background */
+.icon::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  background: var(--brand);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+a.icon:active {
+  transform: scale(0.94);
+}
+/* !important: the site gives every link under the pointer a colour that way */
+@media (hover: hover) {
+  .social .icon:hover {
+    border-color: transparent;
+    color: #ffffff !important;
+    transform: translateY(-2px);
+  }
+  .icon:hover::before {
+    opacity: 1;
+  }
+}
+.social .icon:focus-visible {
+  color: #ffffff !important;
+}
+.icon:focus-visible::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon,
+  .icon::before {
+    transition: none;
+  }
+}

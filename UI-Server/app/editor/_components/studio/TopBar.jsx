@@ -31,7 +31,7 @@ import {
   Users,
   Rocket,
 } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 import { Menu, DropdownLabel, cx } from './ui';
 import styles from './studio.module.css';
 import CreditsPill from '@/components/credits/CreditsPill';

@@ -8,7 +8,7 @@
  * lights the dots up as it passes. No JavaScript, so it paints at once — even
  * before the page's own code has arrived. Motion stops for reduced motion.
  *
- *   <DotGridSkeleton layout="build" />   one page's skeleton (NavSkeleton)
+ *   <DotGridSkeleton layout="build" />   one page's skeleton
  *   <AllDotGridLayouts />                every layout; CSS shows one (BootSkeleton)
  *   <DotGridCards count={6} />           just a grid of cards, inside a page
  *   <DotGridLines lines={4} />           rows of text loading inside a panel
@@ -274,17 +274,6 @@ const LAYOUTS = {
         <div className={s.statRow}>{rows(4, (i) => <B key={i} w="100%" h={148} r={14} />)}</div>
         <div className={s.adminCharts}><B w="100%" h={356} r={14} /><B w="100%" h={356} r={14} className={s.hideSm} /></div>
       </section>
-    </div>
-  ),
-  landing: () => (
-    <div className={s.landing}>
-      <B w="min(720px, 94vw)" h={44} r={999} />
-      <B w="min(490px, 86vw)" h={52} r={12} style={{ marginTop: 40 }} />
-      <B w="min(250px, 60vw)" h={52} r={12} />
-      <B w="min(660px, 92vw)" h={110} r={16} style={{ marginTop: 26 }} />
-      <B w={170} h={8} r={4} style={{ marginTop: 24, opacity: 0.6 }} />
-      <div className={s.rowGap} data-wrap="true" style={{ justifyContent: 'center' }}>{rows(6, (i) => <B key={i} w={76} h={16} r={6} />)}</div>
-      <B w="min(1265px, 94vw)" h={420} r={30} className={s.landingFrame} />
     </div>
   ),
   generic: () => (

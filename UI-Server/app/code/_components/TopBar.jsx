@@ -14,7 +14,7 @@
 import Link from 'next/link';
 import { useHomeHref } from '@/lib/homeHref';
 import { Cloud, Command, FileText, GitBranch, Keyboard, Layers, LogIn, Palette, Minimize2, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Pencil, Play, Plus, Search, Settings, ChevronDown } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 import { DropMenu } from './menus';
 import PillNav from './PillNav';
 import styles from '../ide.module.css';

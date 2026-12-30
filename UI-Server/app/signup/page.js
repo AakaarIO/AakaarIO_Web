@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from '@/lib/navigate';
 import { AlertCircle, ArrowRight, Eye, EyeOff, Layers, Lock, Mail, User } from 'lucide-react';
-import { LogoMark } from '@/components/landing/sections/Footer';
+import { LogoMark } from '@/components/common/LogoMark';
 import { MascotScene } from '@/components/mascots';
 import { useUserSettings } from '@/lib/userSettings';
 import styles from '@/components/login/login.module.css';
@@ -457,7 +457,17 @@ export default function SignUpPage() {
                   }}
                   aria-invalid={bad('agreeToTerms') ? true : undefined}
                 />
-                <span>I agree to the Terms of Service and Privacy Policy.</span>
+                <span>
+                  I agree to the{' '}
+                  <a href="/terms" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a href="/privacy" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
               </label>
               <FieldError id="signup-terms-error" message={shownMsg('agreeToTerms')} />
 

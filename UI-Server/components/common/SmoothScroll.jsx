@@ -12,7 +12,7 @@
 //  - the full-screen app pages (editor, code), which don't scroll the document;
 //  - a locked page (overflow: hidden on <html>/<body>, e.g. an open modal).
 // Anchor links (#id) are eased by Lenis too. Other code reaches it through
-// window.__lenis (hooks/useSmoothScroll.js).
+// window.__lenis.
 
 import { useEffect } from 'react';
 import Lenis from 'lenis';

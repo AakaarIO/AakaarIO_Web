@@ -1,7 +1,7 @@
 'use client';
 
 // Next re-mounts this for every page (unlike layout.js), and its effect runs
-// once the new page has rendered — the moment NavSkeleton waits for. It adds
+// once the new page has rendered — the moment NavProgress waits for. It adds
 // no Suspense boundary, so pages keep the state they set while they first load.
 
 import { useEffect, useRef } from 'react';

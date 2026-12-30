@@ -1,0 +1,144 @@
+/* Pages of plain text (DocPage.jsx). The colours and fonts are the home page's
+   tokens, which the page root above carries. */
+
+.doc {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(40px, 8vh, 88px) 24px clamp(64px, 10vh, 120px);
+}
+.head {
+  margin-bottom: 40px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.head h1 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+.lead {
+  margin: 16px 0 0;
+  color: var(--ink-2);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+.updated {
+  margin: 16px 0 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.prose {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+.prose h2 {
+  margin: 48px 0 12px;
+  font-family: var(--font-head);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  /* a link to a section lands below the top bar */
+  scroll-margin-top: 96px;
+}
+.prose h2:first-child {
+  margin-top: 0;
+}
+.prose p {
+  margin: 0 0 16px;
+}
+.prose ul {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+.prose li {
+  margin-bottom: 8px;
+}
+.prose li::marker {
+  color: var(--ink-2);
+}
+.prose strong {
+  font-weight: 600;
+}
+.prose a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(22, 22, 26, 0.35);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--fast) var(--ease);
+}
+@media (hover: hover) {
+  .prose a:hover {
+    text-decoration-color: var(--ink);
+  }
+}
+
+/* A fact set apart: an address to write to, or a short list of them. */
+.card {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.card span {
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+.card a {
+  font-size: 1.125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.cards .card {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 500;
+  transition: scale var(--fast) var(--ease);
+}
+/* over .prose a */
+.prose .button {
+  color: #ffffff;
+  text-decoration: none;
+}
+.button:active {
+  scale: 0.97;
+}
+
+@media (max-width: 47.99em) {
+  .doc {
+    padding-inline: 20px;
+  }
+}

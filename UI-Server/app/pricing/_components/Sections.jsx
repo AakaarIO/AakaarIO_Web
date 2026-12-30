@@ -55,7 +55,14 @@ export function Orion({ book }) {
           <article key={o.id} className={s.orionCard}>
             <h3>{o.name}</h3>
             <p className={s.orionPrice}>
-              {inr(o.price_inr.month)} / month <small>or {inr(o.price_inr.year)} / year · GST included</small>
+              {o.price_inr ? (
+                <>
+                  {inr(o.price_inr.month)} / month <small>or {inr(o.price_inr.year)} / year · GST included</small>
+                </>
+              ) : (
+                // an API server from before ORION was sold by the month and year sends one line of text
+                o.price
+              )}
             </p>
             <dl>
               <dt>Users</dt>

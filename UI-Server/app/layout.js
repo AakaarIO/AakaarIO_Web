@@ -2,7 +2,7 @@ import { ViewTransition } from 'react';
 import './globals.css';
 import './app-ui.css';
 import BootSkeleton from '@/components/common/BootSkeleton';
-import NavSkeleton from '@/components/common/NavSkeleton';
+import NavProgress from '@/components/common/NavProgress';
 import SessionGuard from '@/components/common/SessionGuard';
 import KeyboardAware from '@/components/common/KeyboardAware';
 import KitHost from '@/components/kit/KitHost';
@@ -35,12 +35,10 @@ const APP_FLAG = `(function(){try{var m=location.pathname.match(/^\\/(prompt-ent
 
 export default function RootLayout({ children }) {
   return (
-    // suppressHydrationWarning: the brand-palette generator (Divider.js →
-    // BrandGenerator) writes --c-main/--c-dark/--c-light custom properties
-    // straight onto document.documentElement.style after mount, so <html>
-    // legitimately carries a client-only inline style the server never
-    // rendered. This only silences the attribute diff on this one element —
-    // it does not hide real mismatches in children.
+    // suppressHydrationWarning: scripts that run before React (the app flag
+    // below, the boot skeleton) set attributes on <html> that the server never
+    // rendered. This only silences the attribute diff on this one element; it
+    // does not hide real mismatches in children.
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* app pages get the larger text/control scale (app-ui.css) before first paint */}
@@ -56,8 +54,8 @@ export default function RootLayout({ children }) {
       <body suppressHydrationWarning>
         {/* the dotted-grid skeleton on every full load / reload, gone once the page is ready */}
         <BootSkeleton />
-        {/* ...and while switching pages (not app/loading.js — see NavSkeleton) */}
-        <NavSkeleton />
+        {/* ...and a thin line across the top while switching pages (not app/loading.js — see NavProgress) */}
+        <NavProgress />
         {/* a token the server no longer accepts → sign in again (not a stuck page) */}
         <SessionGuard />
         {/* keeps the on-screen keyboard from covering inputs (sets --keyboard-inset) */}

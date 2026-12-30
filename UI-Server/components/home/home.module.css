@@ -1,0 +1,2122 @@
+/* The light home page: tokens and styles (docs/LANDING_REDESIGN.md, section 3).
+   Everything is scoped to .page. Sizes are rem and clamp(); this page does not
+   use --landing-zoom. Spacing comes from one scale:
+   4, 8, 12, 16, 24, 32, 48, 64, 96, 128 px.
+   The phone breakpoint is 48em (768px) and not px, so a visitor with a large
+   default font size gets the phone layout before anything overflows. */
+
+/* Shown until Inter arrives: the device's own font, scaled to Inter's width, so
+   that lines break in the same places and nothing moves. */
+@font-face {
+  font-family: 'Inter Stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 107.12%;
+  ascent-override: 90.44%;
+  descent-override: 22.52%;
+  line-gap-override: 0%;
+}
+
+/* ── Tokens ─────────────────────────────────────────────────────────────── */
+
+.page {
+  --paper: #fbfaf7;
+  --surface: #ffffff;
+  --ink: #16161a;
+  --ink-2: #55555e;
+  --line: rgba(22, 22, 26, 0.1);
+  --accent: var(--c-main, #ff6b00);
+  --sky: #cfe4fa;
+  --mint: #bfe8d2;
+  --butter: #ffe08a;
+  --pink: #ffc4cf;
+  /* the sky only (.sky, and the same values in sky.js) */
+  --air-peach: #ffd2b0;
+  --air-orange: #ffb27a;
+  --air-lilac: #e6ddfb;
+  /* the footer's sky, deep enough at the bottom for white letters */
+  --air-day: #5f9fe8;
+  /* deeper tones, only in the grainy meshes (product panels, pricing panel) */
+  --deep-green: #5fc9a0;
+  --deep-gold: #ffc23d;
+  /* a tile of grain laid over a mesh; drawn once by the browser, not a live filter */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  --font-head: 'Sora', sans-serif;
+  --font-body: 'Inter', 'Inter Stand-in', sans-serif;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 120ms;
+  --slow: 240ms;
+
+  --gutter: clamp(20px, 5vw, 48px);
+  --nav-height: 64px;
+
+  position: relative;
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/* The site's <body> is near-black. While this page is up it is paper, so
+   overscroll and page switches don't flash dark. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  background: #fbfaf7;
+}
+
+.page ::selection {
+  background: var(--butter);
+  color: var(--ink);
+}
+
+/* globals.css gives every link the Syne font and turns it orange on hover with
+   !important. Here a link keeps its colour; set --link to change it. */
+.page a {
+  color: var(--link, var(--ink));
+  font-family: inherit;
+}
+.page a:hover {
+  color: var(--link, var(--ink)) !important;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+
+.container {
+  width: 100%;
+  max-width: calc(1200px + 2 * var(--gutter));
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section {
+  padding-block: clamp(48px, 8vh, 96px);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* On-page link targets stop below the nav. */
+.anchor {
+  scroll-margin-top: var(--nav-height);
+}
+
+/* ── Type ───────────────────────────────────────────────────────────────── */
+
+.display,
+.h2,
+.h3 {
+  font-family: var(--font-head);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.display {
+  font-size: clamp(2.75rem, 6vw, 5rem);
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.h2 {
+  max-width: 24ch;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.h3 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+.lead,
+.body {
+  max-width: 62ch;
+  color: var(--ink-2);
+}
+
+/* ── Buttons, chips, links ──────────────────────────────────────────────── */
+
+/* Press uses `scale`, not `transform`: globals.css already sets `scale` on
+   pressed buttons, and the two would multiply. */
+.button,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  transition: scale var(--fast) var(--ease);
+}
+.button:active,
+.chip:active,
+.navToggle:active,
+.navKeys:active {
+  scale: 0.97;
+}
+
+/* Everything else that can be pressed is text, so it dims instead. */
+.page a:not(.button):active,
+.question:active {
+  opacity: 0.6;
+}
+
+.button {
+  --link: #ffffff;
+  flex: none;
+  height: 48px;
+  padding-inline: 24px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  font-size: 0.875rem;
+  text-align: left;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 500;
+}
+
+/* Text of a link: the line under it is drawn in on hover. */
+.underline {
+  position: relative;
+}
+.underline::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--slow) var(--ease);
+}
+
+/* In place of the arrow while the next page opens. */
+.dots {
+  display: inline-flex;
+  justify-content: space-between;
+  width: 16px;
+}
+.dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: dot 900ms ease-in-out infinite alternate;
+}
+.dots i:nth-child(2) {
+  animation-delay: 150ms;
+}
+.dots i:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes dot {
+  from {
+    opacity: 0.3;
+  }
+}
+
+.arrow {
+  transition: transform var(--fast) var(--ease);
+}
+
+@media (hover: hover) {
+  a:hover > .underline::after {
+    transform: scaleX(1);
+  }
+  .button:hover > .arrow,
+  .link:hover > .arrow {
+    transform: translateX(3px);
+  }
+}
+
+/* ── Hero ───────────────────────────────────────────────────────────────── */
+
+.hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(calc(var(--screen) - var(--nav-height)), 60rem);
+}
+
+/* On wide screens the scene has the right half of the hero to itself. */
+@media (min-width: 48em) {
+  .heroCopy {
+    max-width: min(640px, 52%);
+  }
+}
+
+/* Above the headline: whose models the product runs on (Badge.jsx). The still
+   mesh here is what the moving one (badgeMesh.js) starts from. */
+.page .badge {
+  --link: var(--ink);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 48px;
+  padding-inline: 20px;
+  overflow: hidden;
+  border-radius: 999px;
+  background:
+    radial-gradient(42% 130% at 78% 110%, var(--air-orange), transparent),
+    radial-gradient(40% 120% at 52% 0%, var(--pink), transparent),
+    radial-gradient(45% 130% at 100% 0%, var(--air-peach), transparent),
+    radial-gradient(40% 130% at 24% 110%, var(--air-lilac), transparent), var(--sky);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+.badge canvas {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  animation: fade 600ms ease;
+}
+/* the edge: a hairline, and a line of light inside it */
+.badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  transition: border-color var(--fast) var(--ease);
+}
+.badge img {
+  width: auto;
+  height: 22px;
+}
+.badge strong {
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .badge:hover::after {
+    border-color: rgba(22, 22, 26, 0.28);
+  }
+}
+
+/* The headline's words rise in once, 40 ms apart. */
+.word {
+  display: inline-block;
+  animation: rise var(--slow) var(--ease) calc(var(--i) * 40ms) backwards;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.3em);
+  }
+}
+
+/* The sky (Atmosphere.jsx): reaches up behind the nav and fades into the paper
+   at the bottom. The story's moving sky (.storySky) covers these gradients. */
+.sky {
+  position: absolute;
+  inset: calc(-1 * var(--nav-height)) 0 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--paper), transparent 42%),
+    radial-gradient(30% 38% at 100% 45%, color-mix(in srgb, var(--air-orange) 55%, transparent), transparent),
+    radial-gradient(50% 55% at 90% 50%, var(--air-peach), transparent),
+    radial-gradient(45% 60% at 95% 5%, var(--air-lilac), transparent),
+    radial-gradient(60% 75% at 55% -5%, var(--sky), transparent);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Prompt input ───────────────────────────────────────────────────────── */
+
+.promptBox {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
+}
+
+/* One pill holding the input and the button. */
+.prompt {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(22, 22, 26, 0.06);
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding-inline: 24px 8px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  text-overflow: ellipsis;
+  /* clear of the nav, and of an iPhone's keyboard (KeyboardAware measures it) */
+  scroll-margin-block: calc(var(--nav-height) + 16px) calc(var(--keyboard-inset, 0px) + 16px);
+}
+/* The ring goes round the whole pill; on phones, round the input itself. */
+.page .input:focus-visible {
+  outline: none;
+}
+.prompt:has(.input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.input::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+/* On phones the input is its own pill and the button sits under it. */
+@media (max-width: 47.99em) {
+  .prompt {
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .prompt:has(.input:focus-visible) {
+    outline: none;
+  }
+  .page .input:focus-visible {
+    outline: 2px solid var(--ink);
+  }
+  .input {
+    flex: none;
+    padding-inline: 24px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 12px 32px rgba(22, 22, 26, 0.06);
+  }
+}
+
+/* ── Nav ────────────────────────────────────────────────────────────────── */
+
+.navMarker {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 8px;
+}
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+/* The white fill and the hairline fade in once the page is scrolled. */
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+}
+.nav[data-solid]::before {
+  opacity: 1;
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: var(--nav-height);
+}
+.navLogo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+}
+
+.navLinks,
+.navActions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.navActions {
+  gap: 16px;
+  margin-left: auto;
+}
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.navKeys {
+  height: 44px;
+  padding-inline: 12px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transition: scale var(--fast) var(--ease);
+}
+
+.navToggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  border-radius: 12px;
+  transition: scale var(--fast) var(--ease);
+}
+
+.navMenu {
+  display: none;
+}
+
+@media (max-width: 47.99em) {
+  .navLinks,
+  .navSignIn,
+  .navKeys {
+    display: none;
+  }
+  .navActions {
+    gap: 8px;
+  }
+  .navRow .button {
+    height: 44px;
+    padding-inline: 16px;
+  }
+  .navToggle {
+    display: inline-flex;
+  }
+  /* Hangs under the bar, over the page, so opening it moves nothing. */
+  .navMenu:not([hidden]) {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: grid;
+    padding: 8px var(--gutter) 24px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .navMenuLink {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    font-size: 1.0625rem;
+  }
+}
+
+/* Very narrow for the text size: the hero's own button is right below. */
+@media (max-width: 21.99em) {
+  .navRow .button {
+    display: none;
+  }
+}
+
+/* ── Story ──────────────────────────────────────────────────────────────── */
+
+/* Back to front: the hero's still sky, the moving sky, the scene, all text. */
+.story {
+  /* one screen; Story.jsx holds it in px while a phone's keyboard is open */
+  --screen: 100svh;
+  /* the part of the screen the scene is fitted to: right of the text */
+  --frame-right: max(0px, calc(50% - 600px - var(--gutter)));
+  --frame-left: max(54%, calc(50% + 48px));
+  position: relative;
+  isolation: isolate;
+  overflow-x: hidden; /* for browsers without clip; they get no pinning */
+  overflow-x: clip;
+}
+.heroCopy,
+.panel {
+  position: relative;
+  z-index: 1;
+}
+
+/* A still of the scene (Poster.jsx). It shows more than the frame, 1.24 times,
+   so that paths run on and fade out instead of stopping at its edge. */
+.poster {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.heroPoster {
+  position: absolute;
+  top: 0;
+  left: var(--frame-left);
+  width: calc(100% - var(--frame-left) - var(--frame-right));
+  height: min(calc(var(--screen) - var(--nav-height)), 60rem);
+  object-fit: contain;
+  transform: scale(1.24);
+}
+
+/* Plain sections, one under the other, unless the pinned version below applies. */
+.sceneTrack,
+.rail {
+  display: none;
+}
+.chapter {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  padding-block: clamp(48px, 8vh, 96px);
+}
+@media (min-width: 48em) {
+  .chapter {
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+  }
+  .chapter .poster {
+    grid-area: 1 / 2;
+  }
+}
+/* Without the moving sky, each picture has its chapter's two colours behind it. */
+.chapter .poster {
+  background:
+    radial-gradient(42% 42% at 40% 42%, var(--glow-a), transparent),
+    radial-gradient(36% 36% at 64% 60%, var(--glow-b), transparent);
+}
+@media (max-width: 47.99em) {
+  .heroPoster {
+    display: none;
+  }
+  .chapter .poster {
+    max-width: 420px;
+  }
+}
+
+/* Pinned: the chapters share one full screen that stays put while the page
+   scrolls through them (100svh each), and the scene stays behind it. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .page:not([data-motion='off']) .story:not([data-flat]) {
+    .sceneTrack {
+      position: absolute;
+      inset: calc(-1 * var(--nav-height)) 0 0;
+      display: block;
+      pointer-events: none;
+    }
+    .scene {
+      position: sticky;
+      top: 0;
+      height: var(--screen);
+    }
+    /* Back to front in here: the sky, then the scene. */
+    .storySky {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+    }
+    .scene canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      animation: fade 600ms var(--ease);
+    }
+    .sceneFrame,
+    .chapter .poster {
+      position: absolute;
+      inset: var(--nav-height) var(--frame-right) 0 var(--frame-left);
+    }
+
+    /* The picture of the chapter at hand, until the scene is up. */
+    .heroPoster {
+      height: calc(var(--screen) - var(--nav-height));
+    }
+    .chapter .poster {
+      z-index: -2;
+      display: none;
+      background: none; /* the moving sky is behind it */
+      width: calc(100% - var(--frame-left) - var(--frame-right));
+      max-width: none;
+      height: calc(100% - var(--nav-height));
+      object-fit: contain;
+      transform: scale(1.24);
+    }
+    .chapter[data-on] .poster {
+      display: block;
+    }
+    &[data-live] .poster {
+      opacity: 0;
+      transition: opacity 600ms var(--ease);
+    }
+    &[data-live='on'] .poster {
+      display: none;
+    }
+
+    .pinned {
+      height: calc(var(--screen) * (var(--chapters) + 1));
+      scroll-margin-top: 0;
+    }
+    .panel {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      height: var(--screen);
+      padding-top: var(--nav-height);
+    }
+    .chapterTexts {
+      display: grid;
+      max-width: min(480px, 46%);
+    }
+    .chapter {
+      display: block;
+      grid-area: 1 / 1;
+      align-self: end;
+      padding: 0;
+      opacity: 0;
+      transition: opacity var(--slow) var(--ease);
+    }
+    .chapter[data-on] {
+      opacity: 1;
+      transition-delay: var(--fast);
+    }
+    .chapter:not([data-on]) a {
+      visibility: hidden;
+    }
+
+    /* One dot per chapter; each fills while its chapter goes by. */
+    .rail {
+      display: flex;
+      gap: 12px;
+      margin-top: 32px;
+    }
+    .rail i {
+      width: 8px;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 50%;
+      background: rgba(22, 22, 26, 0.16);
+    }
+    .rail i::before {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--ink);
+      transform: scale(clamp(0, var(--at, 0) - var(--i), 1));
+    }
+
+    @media (max-width: 47.99em) {
+      .sceneFrame,
+      .chapter .poster {
+        inset: var(--nav-height) 12px calc(var(--screen) * 0.42);
+      }
+      .chapter .poster {
+        width: calc(100% - 24px);
+        height: calc(var(--screen) * 0.58 - var(--nav-height));
+      }
+      /* The scene fades out above the text instead of running on behind it. */
+      .panel::before {
+        content: '';
+        position: absolute;
+        inset: calc(var(--screen) * 0.58 - 32px) 0 0;
+        z-index: -1;
+        background: linear-gradient(transparent, var(--paper) 40px);
+      }
+      .panel {
+        align-items: flex-start;
+        padding-top: calc(var(--screen) * 0.58 + 16px);
+      }
+      .chapterTexts {
+        max-width: none;
+      }
+      .chapter {
+        align-self: start;
+      }
+      .chapterText {
+        gap: 12px;
+      }
+      .rail {
+        margin-top: 24px;
+      }
+    }
+  }
+}
+
+/* ── Section marks ──────────────────────────────────────────────────────── */
+
+.mark {
+  color: var(--butter);
+}
+.mark[data-color='sky'] {
+  color: var(--sky);
+}
+.mark[data-color='pink'] {
+  color: var(--pink);
+}
+
+/* ── What you will be using ─────────────────────────────────────────────── */
+
+/* Numbered cards, joined: each lies on the edge of the one before it, and one is
+   open at a time. Wide screens: side by side. Narrower: one under the other. */
+.products {
+  --closed: 96px;
+  --corner: 24px;
+  --slide: 560ms cubic-bezier(0.32, 0.72, 0, 1);
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  margin-top: 24px;
+  overflow: hidden;
+  border-radius: var(--corner);
+}
+/* the edge round all of them */
+.products::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* A border and no shadow: a shadow is drawn again on every frame. The pixel it
+   takes lies outside, where the edge round all of them is. */
+.product {
+  position: relative;
+  margin: 0 -1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--corner) var(--corner) 0 0;
+  background: var(--surface);
+}
+.product:first-child {
+  margin-top: -1px;
+}
+.product:last-child {
+  margin-bottom: -1px;
+}
+.product:not(:last-child) {
+  padding-bottom: var(--corner); /* what the next one lies on */
+}
+.product + .product {
+  margin-top: calc(var(--corner) * -1);
+}
+.productHead {
+  font: inherit;
+}
+.productTab {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 0 20px;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.product[data-open] .productTab {
+  cursor: default;
+}
+/* the panel clips what is outside it, so the ring goes inside */
+.page .productTab:focus-visible {
+  outline-offset: -6px;
+}
+.productNum {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.productName {
+  flex: 1;
+  font-family: var(--font-head);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.productPlus {
+  display: grid;
+  place-items: center;
+}
+.productSpine {
+  display: none;
+}
+.product[data-open] .plus::after {
+  transform: scaleX(0);
+}
+
+/* Closed: no height. Open: as tall as what is in it, and on under the next one. */
+.productBody {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--slide),
+    margin var(--slide),
+    visibility 0s 560ms;
+}
+.product[data-open] .productBody {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.product[data-open]:not(:last-child) .productBody {
+  margin-bottom: calc(var(--corner) * -1);
+}
+.productInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.productInner > .body {
+  padding: 0 20px;
+}
+
+/* The picture: a mesh that comes up out of the panel's white, with grain. */
+.productVisual {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 280px;
+  margin-top: 24px;
+  padding: 48px 20px 56px;
+  overflow: hidden;
+}
+/* The mesh is a finished picture, grain and all. As gradients with a blended
+   grain it was mixed again for every frame of a slide (Firefox: 39 fps, now 60). */
+.productMesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.pricingPanel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  mix-blend-mode: soft-light;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.productVisual .shot {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* Side by side every card has the width of the open one, all the time. It is
+   the next card lying on it that makes it look narrow. So opening one only
+   slides cards sideways: nothing is laid out or painted again on the way, and
+   the graphics card does it alone. Keep it so: transform and opacity only, and
+   will-change on all that fades, or the browser takes the card apart and paints
+   its picture again each time. */
+@media (min-width: 64em) {
+  .products {
+    --open: calc(100cqw - (var(--parts) - 1) * var(--closed));
+    height: 520px;
+  }
+  .product:nth-child(n) {
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: calc(var(--open) + var(--corner)); /* on under the next one's corners */
+    margin: 0;
+    padding: 0;
+    border-radius: var(--corner) 0 0 var(--corner);
+    transform: translateX(calc(var(--n) * var(--closed)));
+    transition: transform var(--slide);
+    will-change: transform;
+  }
+  .product[data-after] {
+    transform: translateX(calc((var(--n) - 1) * var(--closed) + var(--open)));
+  }
+
+  /* The whole card is the button. The number has one place, open or closed; the
+     name is there twice, up the side and as a heading, and one fades into the
+     other. */
+  .productTab {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    padding: 0;
+  }
+  .productNum,
+  .productName,
+  .productSpine,
+  .productPlus {
+    position: absolute;
+  }
+  .productNum {
+    top: 28px;
+    left: 40px;
+  }
+  .productName {
+    top: 56px;
+    left: 40px;
+    font-size: 1.75rem;
+  }
+  .productSpine {
+    bottom: 64px;
+    left: 0;
+    display: flex;
+    align-items: center;
+    width: var(--closed);
+    font-size: 1.0625rem;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg); /* reads upwards */
+  }
+  .productPlus {
+    bottom: 28px;
+    left: 0;
+    width: var(--closed);
+  }
+  /* the ring keeps to the part that can be seen */
+  .page .productTab:focus-visible {
+    outline: none;
+  }
+  .productTab:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 6px auto 6px 6px;
+    width: calc(var(--closed) - 12px);
+    border: 2px solid var(--ink);
+    border-radius: calc(var(--corner) - 6px);
+  }
+  .product[data-open] .productTab:focus-visible::after {
+    width: calc(var(--open) - 12px);
+  }
+
+  .productBody,
+  .product[data-open]:not(:last-child) .productBody {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+    visibility: visible;
+    transition: none;
+  }
+  .productInner > .body {
+    position: relative;
+    z-index: 2; /* above the button, so it can be selected */
+    width: fit-content;
+    max-width: calc(44ch + 40px);
+    margin-top: 104px;
+    padding: 0 0 0 40px;
+  }
+  .productVisual {
+    position: absolute;
+    inset: 176px 0 0;
+    margin: 0;
+    padding: 40px calc(32px + var(--corner)) 24px 32px;
+  }
+  /* a closed card shows the foot of its picture, paler */
+  .productBody::after {
+    content: '';
+    position: absolute;
+    inset: 176px 0 0;
+    background: var(--surface);
+    opacity: 0.55;
+    transition: opacity 400ms ease;
+    will-change: opacity;
+    pointer-events: none;
+  }
+  .product[data-open] .productBody::after {
+    opacity: 0;
+  }
+
+  /* going: at once. coming: when the card is on its way. */
+  .productName,
+  .productInner > .body,
+  .productVisual > :not(.productMesh) {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 140ms ease,
+      transform 0s 140ms,
+      visibility 0s 140ms;
+    will-change: opacity;
+  }
+  /* the drawing comes up in one piece */
+  .productVisual > :not(.productMesh) {
+    transform: translateY(16px);
+    will-change: opacity, transform;
+  }
+  .product[data-open] :is(.productName, .productInner > .body, .productVisual > :not(.productMesh)) {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 280ms ease 140ms,
+      transform 420ms var(--ease) 140ms,
+      visibility 0s;
+  }
+  .productSpine,
+  .productPlus {
+    transition: opacity 240ms ease 220ms;
+    will-change: opacity;
+  }
+  .product[data-open] :is(.productSpine, .productPlus) {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+}
+
+/* The drawings in the panels: white cards on the mesh. */
+.demoBoard,
+.demoStack {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: center;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.demoStack {
+  flex-direction: column;
+  align-items: center;
+}
+.demoPiece {
+  display: grid;
+}
+@media (max-width: 63.99em) {
+  .product[data-open] .demoPiece {
+    animation: rise 360ms var(--ease) calc(120ms + var(--i) * 70ms) backwards;
+  }
+}
+.demoBoard .demoPiece:nth-child(2) {
+  margin-top: 24px;
+}
+.demoCard {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(22, 22, 26, 0.12);
+}
+.demoCard b {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+.demoChip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+  white-space: nowrap;
+}
+.demoPage {
+  width: min(280px, 100%);
+  gap: 10px;
+  padding: 20px;
+}
+/* the part that was clicked */
+.demoPicked {
+  padding: 2px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  font-size: 1.25rem;
+}
+.demoLine {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+}
+.demoLine[data-short] {
+  width: 60%;
+}
+.demoButton {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 500;
+}
+.demoAsk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.demoSend,
+.demoTick,
+.demoFace {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #ffffff;
+}
+.demoTick {
+  width: 20px;
+  height: 20px;
+  background: var(--deep-green);
+}
+.demoFace {
+  background: var(--butter);
+  color: var(--ink);
+  font-weight: 600;
+}
+.demoRows {
+  gap: 0;
+  min-width: min(260px, 100%);
+  padding: 6px 16px;
+}
+.demoRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding-block: 10px;
+}
+.demoRow + .demoRow {
+  border-top: 1px solid var(--line);
+}
+.demoRow .demoChip {
+  margin-left: auto;
+}
+.demoLive {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--deep-green);
+}
+.demoLive[data-state='slow'] {
+  background: var(--deep-gold);
+}
+
+/* Under the panels: four smaller facts. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.fact {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  height: 100%;
+  min-height: 200px;
+  padding: 24px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--ink) 3.5%, var(--paper));
+}
+.factIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.factArrow {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  color: var(--ink-2);
+  transition: transform var(--fast) var(--ease);
+}
+.factText {
+  display: grid;
+  gap: 4px;
+}
+.factTitle {
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  a.fact:hover .factArrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* ── Pricing line ───────────────────────────────────────────────────────── */
+
+/* The one other place with a mesh: pastels only, since text sits on it. */
+.pricingPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding: clamp(32px, 6vw, 72px);
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(45% 90% at 100% 0%, var(--air-orange), transparent),
+    radial-gradient(50% 100% at 72% 110%, var(--air-lilac), transparent),
+    radial-gradient(60% 110% at 0% 100%, var(--sky), transparent), var(--air-peach);
+}
+.pricingPanel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── FAQ ────────────────────────────────────────────────────────────────── */
+
+.faq {
+  display: grid;
+  gap: 32px;
+}
+@media (min-width: 64em) {
+  .faq {
+    grid-template-columns: 1fr 2fr;
+    gap: 48px;
+  }
+}
+.rows {
+  border-top: 1px solid var(--line);
+}
+.row {
+  border-bottom: 1px solid var(--line);
+}
+.question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 48px;
+  padding-block: 24px;
+  list-style: none;
+  cursor: pointer;
+}
+.question::-webkit-details-marker {
+  display: none;
+}
+/* A plus; its upright goes when the row is open. */
+.plus {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.plus::before,
+.plus::after {
+  content: '';
+  position: absolute;
+  inset: 7px 0;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.plus::after {
+  rotate: 90deg;
+  transition: transform var(--slow) var(--ease);
+}
+.row[open] .plus::after {
+  transform: scaleX(0);
+}
+
+/* The row grows to its answer's height. Opening is an animation, because the
+   answer has no earlier height to start from; closing is a transition, for
+   which the browser has to keep the answer around (elsewhere it just closes). */
+.answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--slow) var(--ease);
+}
+.answer > div {
+  overflow: hidden;
+}
+.answer .body {
+  padding-bottom: 24px;
+}
+.row[open] .answer {
+  grid-template-rows: 1fr;
+  animation: open var(--slow) var(--ease);
+}
+@keyframes open {
+  from {
+    grid-template-rows: 0fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page:not([data-motion='off']) .row::details-content {
+    transition: content-visibility var(--slow) allow-discrete;
+  }
+}
+
+/* ── Closing and footer ─────────────────────────────────────────────────── */
+
+/* One sky in three parts that meet in the same colour: paper at the top of the
+   closing section, pale behind all text, deep only behind the big name. */
+.closing,
+.footer {
+  --air-pale: color-mix(in srgb, var(--sky) 50%, var(--paper));
+}
+.closing {
+  padding-bottom: clamp(48px, 8vh, 96px);
+  background: linear-gradient(var(--paper), var(--air-pale));
+}
+.closing .stack {
+  align-items: center;
+  text-align: center;
+}
+.closing .chips {
+  justify-content: center;
+}
+
+.footerTop {
+  background: linear-gradient(var(--air-pale), var(--sky));
+}
+/* without the landscape under it, the footer ends in pale air, not in sky */
+.footer[data-plain] .footerTop {
+  background: linear-gradient(var(--paper), var(--air-pale));
+}
+.footerLinks {
+  display: grid;
+  grid-template-columns: 1.7fr repeat(4, 1fr);
+  gap: 48px 32px;
+  padding-block: 48px 24px;
+}
+.footerLogo {
+  margin-bottom: 16px;
+}
+/* two classes: the row's own stylesheet resets its margin */
+.footer .footerSocial {
+  margin-top: 20px;
+}
+.footerTitle {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.footerLink {
+  --link: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.copyright {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+@media (max-width: 63.99em) {
+  .footerLinks {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .footerLinks > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 47.99em) {
+  .footerLinks {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* The landscape, sized by the name in it (land/Land.jsx). Everything in it is
+   placed by --at (how far across) and --up (in words above --base). What moves
+   by itself does so only while the land is on the screen (data-live), and only
+   with transforms and opacity. Turning is transform: rotate(), not rotate: the
+   browser can hand the first to the graphics card and leaves the page alone.
+   land/motion.js writes to the layers, the letters, and what stands or floats;
+   the animations here are one element further in, so the two don't meet. */
+.land {
+  --word: clamp(64px, 15.5vw, 236px);
+  --base: clamp(92px, 7.5vw, 116px); /* flat ground under the hills' waves */
+  --line-base: calc(var(--base) * 0.72); /* LINE_BASE in land/terrain.js */
+  --u: calc(var(--word) * 0.8 + 40px); /* the size of what stands on them */
+  --l-hill-far: #a3dabd;
+  --l-hill: #bfe8d2;
+  --l-road: #f6f1df;
+  --l-rock: #8fbaf0;
+  --l-snow: #f4f9ff;
+  --l-ink: #2b2b33;
+  --l-white: #ffffff;
+  --l-sky: #b4d6f8;
+  --l-mint: #9adcbc;
+  --l-butter: #ffdc7d;
+  --l-pink: #ffb3c2;
+  --l-green: #63c79c;
+  --l-leaf: #58bb90;
+  --l-glass: #9cc7ee;
+  --l-cloud: #ffffff;
+  --l-cloud-low: #e2effc;
+  --spring: linear(0, 0.36 9%, 0.86 20%, 1.09 29%, 1.14 35%, 1.1 43%, 0.99 57%, 0.98 66%, 1);
+  position: relative;
+  height: calc(var(--word) * 1.75 + var(--base) + 84px);
+  overflow: hidden;
+  background:
+    linear-gradient(var(--sky), transparent 50%),
+    /* the warm and pale glows stay clear of the name: white letters need the blue */
+    radial-gradient(18% 36% at 102% 26%, var(--air-peach), transparent),
+    radial-gradient(40% 55% at 96% 6%, var(--air-lilac), transparent),
+    radial-gradient(34% 50% at 0% 22%, var(--air-lilac), transparent),
+    linear-gradient(var(--sky), var(--air-day) 70%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.land[data-night] {
+  --l-hill-far: #3f6f82;
+  --l-hill: #4f8a92;
+  --l-road: #a9a8b8;
+  --l-rock: #4a57a3;
+  --l-snow: #b9c3ee;
+  --l-ink: #17172b;
+  --l-white: #c3c9ea;
+  --l-sky: #7f9ed6;
+  --l-mint: #62a5a0;
+  --l-butter: #d0b36f;
+  --l-pink: #c485a6;
+  --l-green: #357a78;
+  --l-leaf: #31716f;
+  --l-glass: #ffd976;
+  --l-cloud: #8f9be0;
+  --l-cloud-low: #7c88d1;
+}
+.night {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, #8f9ce2 26%, #5a62bd 52%, #353a8c 78%);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.land[data-night] .night {
+  opacity: 1;
+}
+.stars {
+  position: absolute;
+  inset: 16% 0 24%;
+}
+.land[data-night] .stars {
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+.land[data-night] .stars[data-part='1'] {
+  animation-delay: -4s;
+}
+.stars i {
+  position: absolute;
+  top: var(--down);
+  left: var(--at);
+  width: var(--r);
+  height: var(--r);
+  border-radius: 50%;
+  background: #ffffff;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* Wider than the land, so its ends don't show when it moves. motion.js knows
+   the 24px too. */
+.layer {
+  position: absolute;
+  inset: 0 -24px;
+  pointer-events: none;
+  will-change: transform;
+}
+.hillFar,
+.hillNear {
+  position: absolute;
+  bottom: var(--base);
+  left: 0;
+  width: 100%;
+  height: calc(var(--word) * 0.6);
+  overflow: visible; /* the shapes run on to the bottom of the page */
+  fill: var(--l-hill-far);
+}
+.hillNear {
+  height: calc(var(--word) * 0.46);
+  fill: var(--l-hill);
+}
+.land[data-live] :is(.hillFar, .hillNear) path {
+  cursor: pointer;
+  pointer-events: fill;
+}
+
+/* the colours of the drawings */
+.land :is(path, rect, circle, ellipse, g, svg) {
+  transition: fill 900ms ease;
+}
+.tint {
+  fill: var(--tint);
+}
+.ink {
+  fill: var(--l-ink);
+}
+.white,
+.l_white {
+  fill: var(--l-white);
+}
+.l_pink {
+  fill: var(--l-pink);
+}
+.l_butter,
+.heart {
+  fill: var(--l-butter);
+}
+.leaf {
+  fill: var(--l-leaf);
+}
+.glass {
+  fill: var(--l-glass);
+}
+.rock {
+  fill: var(--l-rock);
+}
+.snow {
+  fill: var(--l-snow);
+}
+.road {
+  fill: var(--l-road);
+}
+.shade {
+  fill: rgba(43, 60, 120, 0.12);
+}
+.shine {
+  fill: rgba(255, 255, 255, 0.3);
+}
+.puff {
+  fill: var(--l-cloud);
+}
+.puffLow {
+  fill: var(--l-cloud-low);
+}
+.stem,
+.line,
+.rope,
+.wing {
+  fill: none;
+  stroke: var(--l-leaf);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.line {
+  stroke: rgba(43, 60, 120, 0.2);
+  stroke-width: 1.6;
+}
+.rope {
+  stroke: var(--l-ink);
+  stroke-width: 1.2;
+}
+.wing {
+  stroke: var(--l-ink);
+  stroke-width: 2.2;
+}
+
+/* what stands on the hills */
+.thing {
+  position: absolute;
+  bottom: calc(var(--base) * (1 - var(--low, 0)) + var(--word) * var(--up));
+  left: var(--at);
+  z-index: var(--front, auto);
+  width: calc(var(--u) * var(--w));
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  transition: scale 700ms var(--spring) calc(var(--i) * 45ms);
+}
+.thing > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform-origin: 50% 100%;
+}
+.land[data-seed] .thing {
+  scale: 0;
+  transition: none;
+}
+@starting-style {
+  .land[data-live] .thing {
+    scale: 0;
+  }
+}
+.thing[data-hangs] {
+  translate: -50% 100%;
+  transform-origin: 50% 0;
+}
+.thing[data-sway] > svg {
+  animation: sway 5s ease-in-out calc(var(--i) * -0.7s) infinite alternate;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-2.2deg);
+  }
+  to {
+    transform: rotate(2.2deg);
+  }
+}
+.thing[data-peg] > svg {
+  animation: hop 6s calc(var(--i) * -1.3s) infinite;
+}
+@keyframes hop {
+  0%,
+  7%,
+  14%,
+  100% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 1);
+  }
+  3.5%,
+  10.5% {
+    translate: 0 -22%;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.3);
+  }
+}
+.thing > .blades {
+  position: absolute;
+  top: 16%; /* the hub, on the mill's cap */
+  left: 50%;
+  width: 170%;
+  margin: -85% 0 0 -85%;
+  transform-origin: 50% 50%;
+  animation: spin 16s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (max-width: 47.99em) {
+  .thing[data-wide] {
+    display: none;
+  }
+}
+
+/* the sky */
+.sun {
+  position: absolute;
+  bottom: calc(var(--base) + var(--word) * 0.72);
+  left: 5.5%;
+  width: calc(var(--word) * 0.26 + 36px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sun i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--butter);
+  transition: translate 1100ms var(--ease), scale var(--slow) var(--ease);
+}
+.sun .moonDisc {
+  inset: 10%;
+  overflow: hidden;
+  background: #f2f0ff;
+  translate: 0 calc(var(--word) * 1.4);
+}
+.sun .moonDisc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 38%, #d9d6f5 11%, transparent 12%),
+    radial-gradient(circle at 64% 60%, #d9d6f5 16%, transparent 17%),
+    radial-gradient(circle at 62% 26%, #d9d6f5 7%, transparent 8%);
+}
+.land[data-night] .sunDisc {
+  translate: 0 calc(var(--word) * 1.4);
+}
+.land[data-night] .moonDisc {
+  translate: 0 0;
+}
+.sun:hover i {
+  scale: 1.06;
+}
+.sun:active i {
+  scale: 0.95;
+}
+.cloud {
+  position: absolute;
+  top: 16%;
+  left: 20%;
+  width: calc(var(--word) * 0.66 + 44px);
+}
+.cloud:nth-of-type(3) {
+  top: 28%;
+  left: 74%;
+  width: calc(var(--word) * 0.44 + 40px);
+}
+.cloud:nth-of-type(4) {
+  top: 7%;
+  left: 51%;
+  width: calc(var(--word) * 0.7 + 40px);
+}
+.cloud:nth-of-type(5) {
+  top: 33%;
+  left: 40%;
+  width: calc(var(--word) * 0.3 + 30px);
+}
+.cloud:nth-of-type(6) {
+  top: 9%;
+  left: 88%;
+  width: calc(var(--word) * 0.5 + 40px);
+}
+.cloud svg,
+.balloon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cloud svg {
+  overflow: visible;
+  opacity: 0.92;
+  animation: drift 38s ease-in-out infinite alternate;
+}
+.cloud:nth-of-type(even) svg {
+  animation-duration: 54s;
+  animation-direction: alternate-reverse;
+}
+.land[data-live] .cloud path {
+  cursor: pointer;
+  pointer-events: fill;
+}
+@keyframes drift {
+  from {
+    translate: -22% 0;
+  }
+  to {
+    translate: 22% 0;
+  }
+}
+.balloon {
+  position: absolute;
+  top: 17%;
+  left: 69%;
+  width: calc(var(--word) * 0.2 + 22px);
+}
+.balloon svg {
+  transform-origin: 50% 0;
+  animation: float 9s ease-in-out infinite alternate;
+}
+@keyframes float {
+  from {
+    transform: translate(-14px, 10px) rotate(-3deg);
+  }
+  to {
+    transform: translate(14px, -12px) rotate(3deg);
+  }
+}
+.flock {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  animation: cross 46s linear -6s infinite;
+}
+@keyframes cross {
+  from {
+    translate: -80px 30px;
+  }
+  to {
+    translate: calc(100vw + 80px) -40px;
+  }
+}
+.bird {
+  position: absolute;
+  width: 22px;
+}
+.bird:nth-child(2) {
+  top: 16px;
+  left: -30px;
+  width: 17px;
+}
+.bird:nth-child(3) {
+  top: -10px;
+  left: -46px;
+  width: 15px;
+}
+.bird svg {
+  display: block;
+  animation: flap 620ms ease-in-out infinite alternate;
+}
+.bird:nth-child(2) svg {
+  animation-duration: 540ms;
+}
+@keyframes flap {
+  to {
+    scale: 1 0.25;
+  }
+}
+.shower {
+  position: absolute;
+  top: var(--down);
+  left: var(--at);
+  width: var(--wide);
+  height: calc(100% - var(--down));
+  margin-left: calc(var(--wide) / -2);
+}
+.shower i {
+  position: absolute;
+  top: 0;
+  left: var(--at);
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: #ffffff;
+  opacity: 0;
+  animation: fall 700ms cubic-bezier(0.5, 0, 1, 0.8) calc(var(--i) * 48ms) both;
+}
+@keyframes fall {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.9;
+    translate: 0 calc(var(--word) * 1.1);
+  }
+}
+
+.wordmark {
+  position: absolute;
+  bottom: calc(var(--base) + var(--word) * 0.18); /* the hills cover its lower third */
+  left: 50%;
+  color: #ffffff;
+  font-family: var(--font-head);
+  font-size: var(--word);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.letter {
+  display: inline-block;
+}
+.letter[data-io] {
+  color: var(--accent);
+}
+/* The A is the logo's: it stands on the line, a little taller than the k, and
+   its dot jumps now and then (land/motion.js). */
+.bigA {
+  position: relative;
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.015em;
+}
+.bigA img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bigA .bigDot {
+  inset: 26.95% auto auto 54.49%;
+  width: 18.36%;
+  height: 18.55%;
+}
+
+/* Kit and Bolt, and the dot */
+.friends {
+  position: absolute;
+  bottom: calc(var(--line-base) + var(--word) * var(--up) - var(--tall) * 0.265);
+  left: var(--at);
+  z-index: var(--front);
+  width: calc(var(--tall) * 4 / 3);
+  height: var(--tall);
+  --tall: clamp(92px, 14.5vw, 216px);
+  translate: -50% 0;
+}
+.friends:enabled {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.friends img {
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--slow), filter 900ms;
+}
+.friends canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 145%;
+  opacity: 0;
+  transition: opacity var(--slow);
+  pointer-events: none;
+}
+.friends[data-live] img {
+  opacity: 0;
+}
+.friends[data-live] canvas {
+  opacity: 1;
+}
+.land[data-night] .friends img {
+  filter: brightness(0.72);
+}
+.dot,
+.dotShadow {
+  --size: clamp(26px, 2.6vw, 38px);
+  position: absolute;
+  bottom: calc(var(--line-base) + var(--word) * var(--up));
+  left: var(--at);
+  z-index: var(--front);
+  width: var(--size);
+  min-width: 0;
+  min-height: 0; /* .dot::after is big enough to press */
+  height: var(--size);
+  margin-left: calc(var(--size) / -2);
+}
+.dot {
+  margin-bottom: calc(var(--size) * -0.2);
+}
+.dot:enabled {
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none; /* it can be thrown with a finger */
+}
+.dot:enabled:active {
+  cursor: grabbing;
+}
+.dot::after {
+  content: '';
+  position: absolute;
+  inset: calc((100% - 48px) / 2);
+  border-radius: 50%;
+}
+.dot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: scale var(--fast);
+}
+.dot:enabled:hover img {
+  scale: 1.1;
+}
+.dotShadow {
+  height: calc(var(--size) * 0.36);
+  margin-bottom: calc(var(--size) * -0.3);
+  border-radius: 50%;
+  background: rgba(43, 60, 90, 0.2);
+}
+@media (max-width: 47.99em) {
+  .friends {
+    bottom: calc(var(--line-base) + var(--word) * var(--up-phone) - var(--tall) * 0.265);
+    left: var(--at-phone);
+  }
+  .dot,
+  .dotShadow {
+    bottom: calc(var(--line-base) + var(--word) * var(--up-phone));
+    left: var(--at-phone);
+  }
+}
+
+.fireflies {
+  position: absolute;
+  inset: auto 0 var(--base);
+  height: calc(var(--word) * 0.7);
+  opacity: 0;
+  transition: opacity 900ms ease;
+}
+.land[data-night] .fireflies {
+  opacity: 1;
+}
+.fireflies i {
+  position: absolute;
+  bottom: calc(var(--i) * 5%);
+  left: var(--at);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe58f;
+}
+.land[data-night] .fireflies i {
+  animation: glow 5s ease-in-out calc(var(--i) * -0.9s) infinite alternate;
+}
+@keyframes glow {
+  0% {
+    opacity: 0.1;
+    translate: 0 0;
+  }
+  50% {
+    opacity: 1;
+    translate: 26px -30px;
+  }
+  100% {
+    opacity: 0.2;
+    translate: -14px -52px;
+  }
+}
+
+/* !important: every animation above says "running" again, some more specifically */
+.land:not([data-live]) * {
+  animation-play-state: paused !important;
+}
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    scale: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.page[data-motion='off'] *,
+.page[data-motion='off'] *::before,
+.page[data-motion='off'] *::after {
+  scale: none !important;
+  transition: none !important;
+  animation: none !important;
+}

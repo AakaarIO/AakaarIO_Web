@@ -298,7 +298,17 @@ function AccountForm({ onSignedIn }) {
           )}
           <label className={s.terms} data-invalid={bad.includes('agree') ? 'true' : undefined}>
             <input type="checkbox" checked={agree} onChange={(e) => edit('agree', setAgree)(e.target.checked)} />
-            <span>I agree to the Terms of Service and Privacy Policy.</span>
+            <span>
+                  I agree to the{' '}
+                  <a href="/terms" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Terms of Service
+                  </a>{' '}
+                  and{' '}
+                  <a href="/privacy" target="_blank" rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+                    Privacy Policy
+                  </a>
+                  .
+                </span>
           </label>
         </>
       ) : (
