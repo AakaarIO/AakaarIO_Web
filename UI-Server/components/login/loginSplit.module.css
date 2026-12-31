@@ -1,0 +1,531 @@
+/* Sign in: one dark panel filling the screen. On the left the form, set like
+   an inscription: carved capitals for names, a clean face for what you read
+   and type, fine engraved lines. On the right, the temple drawn in orange
+   characters (asciiColumns.js). Below 860px the picture is dropped. */
+.page {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--brand-bg, #000);
+  font-family: var(--font-geist), 'Inter', system-ui, sans-serif;
+  color: var(--brand-ink, #ededed);
+  --carved: var(--font-carved), 'Cinzel', Georgia, serif;
+  --line: rgba(var(--c-main-rgb, 255, 107, 0), 0.28);
+}
+.panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(340px, 0.82fr) minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+  background: var(--brand-surface, #0d0d10);
+  animation: panelIn 0.7s ease both;
+}
+/* a low orange light from the picture's side, so the two halves belong together */
+.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(30% 38% at 78% 46%, rgba(var(--c-main-rgb, 255, 107, 0), 0.2), transparent 72%),
+    radial-gradient(70% 55% at 72% 108%, rgba(var(--c-main-rgb, 255, 107, 0), 0.26), transparent 70%),
+    radial-gradient(40% 50% at 100% 0%, rgba(var(--c-main-rgb, 255, 107, 0), 0.07), transparent 70%);
+  animation: ember 7s ease-in-out infinite alternate;
+}
+@keyframes panelIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ember {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Back, the form and the small print stack in one column, so they can never
+   overlap; on a short window the form is shown smaller (page.js) so nothing
+   has to scroll. */
+.side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 40px 32px 38px;
+  border-right: 1px solid var(--brand-line, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(to right, rgba(255, 255, 255, 0.015), transparent);
+}
+/* a Greek-key band along the top and the bottom */
+.side::before,
+.side::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 14px;
+  opacity: 0.4;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 13h26V1H6v8h12V5h-8' fill='none' stroke='%23ff6b00' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center;
+}
+.side::before {
+  top: 10px;
+}
+.side::after {
+  bottom: 10px;
+  transform: scaleY(-1);
+}
+.back,
+.back:hover {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--brand-muted, #a0a0a8) !important;
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--c-main, #ff6b00) !important;
+}
+.body {
+  width: min(380px, 100%);
+  margin: auto 0;
+  animation: rise 0.8s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.foot {
+  align-self: stretch;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #5d5d66;
+}
+.foot a,
+.foot a:hover {
+  color: #8a8a93 !important;
+  text-decoration: none;
+}
+.foot a:hover {
+  color: var(--c-soft, #ff8f36) !important;
+}
+
+/* The wordmark: the A's dot keeps hopping. */
+.logo,
+.logo:hover {
+  display: inline-flex;
+  color: #fff !important;
+  text-decoration: none;
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.04em;
+  font-family: 'Sora', 'Plus Jakarta Sans', sans-serif;
+  font-weight: 700;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.io {
+  color: var(--c-main, #ff6b00);
+}
+.wordmark :global(.brand-tinted) {
+  filter: none;
+  transition: none;
+}
+.wordmark :global(.ft-dot) {
+  transform-origin: 50% 100%;
+  animation: dotHop 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes dotHop {
+  0%,
+  42%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  8% {
+    transform: translateY(0) scale(1.12, 0.84);
+  }
+  22% {
+    transform: translateY(-34%) scale(0.94, 1.08);
+  }
+  34% {
+    transform: translateY(0) scale(1.1, 0.88);
+  }
+}
+
+/* The tablet: an arched slab, like a doorway, with a fine double line. The
+   fox sits on its shoulder. */
+.tablet {
+  position: relative;
+  margin-top: 70px;
+  padding: 30px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: 26px 26px 6px 6px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(var(--c-main-rgb, 255, 107, 0), 0.09), transparent 70%),
+    linear-gradient(to bottom, #15120f, #0e0c0b);
+  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.tablet::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(var(--c-main-rgb, 255, 107, 0), 0.12);
+  border-radius: 21px 21px 3px 3px;
+  pointer-events: none;
+}
+.plate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 22px;
+  font-family: var(--carved);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--c-light, #ffb347);
+}
+.plate i {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--line));
+}
+.plate i:last-child {
+  background: linear-gradient(to left, transparent, var(--line));
+}
+.kit {
+  position: absolute;
+  right: 22px;
+  bottom: calc(100% - 15px); /* its legs hang over the slab's edge */
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.kitSprite {
+  width: 80px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+.bubble {
+  position: relative;
+  margin-top: 28px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 2px 12px;
+  background: #17130f;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--c-light, #ffb347);
+  animation: pop 0.3s ease both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+}
+
+.form {
+  display: grid;
+}
+.label {
+  margin: 0 0 2px;
+  font-family: var(--carved);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #b7a892;
+}
+.gap {
+  margin-top: 20px;
+}
+/* a field is a line cut into the stone, not a box */
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  border-bottom: 1px solid #3a2f25;
+  color: #7d7266;
+  transition: color 0.2s;
+}
+.field::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(to right, var(--c-main, #ff6b00), var(--c-light, #ffb347));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.field:focus-within {
+  color: var(--c-main, #ff6b00);
+}
+.field:focus-within::after {
+  transform: scaleX(1);
+}
+.field[data-invalid='true'] {
+  border-bottom-color: #ff6369;
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--brand-ink, #ededed);
+}
+.field input::placeholder {
+  color: #5f574e;
+}
+.eye {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8a7f73;
+  cursor: pointer;
+}
+.eye:hover {
+  color: var(--c-light, #ffb347);
+}
+.row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.link,
+.link:hover {
+  font-size: 12.5px;
+  color: var(--brand-muted, #a0a0a8) !important;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+}
+.link:hover {
+  color: var(--c-soft, #ff8f36) !important;
+  border-bottom-color: var(--c-soft, #ff8f36);
+}
+.error,
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 14px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.error {
+  background: rgba(255, 99, 105, 0.12);
+  color: #ff9a9e;
+}
+.note {
+  justify-content: center;
+  background: rgba(var(--c-main-rgb, 255, 107, 0), 0.12);
+  color: var(--c-light, #ffb347);
+}
+.primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  margin-top: 24px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(to bottom, var(--c-soft, #ff8f36), var(--c-main, #ff6b00) 55%, var(--c-deep, #e35100));
+  color: #1a0a00;
+  font-family: var(--carved);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 10px 26px -10px rgba(var(--c-main-rgb, 255, 107, 0), 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.12s, box-shadow 0.2s;
+}
+/* a glint that crosses the button on hover */
+.primary::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transition: left 0.6s ease;
+}
+.primary:hover:not(:disabled)::after {
+  left: 120%;
+}
+.primary:hover:not(:disabled) {
+  box-shadow: 0 14px 32px -10px rgba(var(--c-main-rgb, 255, 107, 0), 1), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.primary:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Other ways in: two seals, like coins, under a fine rule. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 22px 0 14px;
+  font-family: var(--carved);
+  font-size: 10.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #8a7f73;
+}
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #3a2f25);
+}
+.divider::after {
+  background: linear-gradient(to left, transparent, #3a2f25);
+}
+.seals {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+}
+.seal {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 11.5px;
+  color: #8a7f73;
+  cursor: pointer;
+}
+.seal span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 1px solid #3a2f25;
+  background: radial-gradient(circle at 35% 28%, #26201a, #0e0c0b 70%);
+  color: #fff;
+  box-shadow: 0 8px 18px -10px #000, inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s, box-shadow 0.2s;
+}
+/* the coin's milled edge */
+.seal span::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px dashed rgba(var(--c-main-rgb, 255, 107, 0), 0.35);
+  transition: transform 0.6s ease;
+}
+.seal:hover {
+  color: var(--c-light, #ffb347);
+}
+.seal:hover span {
+  transform: translateY(-3px);
+  border-color: var(--c-main, #ff6b00);
+  box-shadow: 0 14px 24px -12px rgba(var(--c-main-rgb, 255, 107, 0), 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.seal:hover span::before {
+  transform: rotate(90deg);
+}
+.seal:focus-visible span {
+  outline: 2px solid var(--c-main, #ff6b00);
+  outline-offset: 3px;
+}
+.signup {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: #8a8a93;
+}
+
+.art {
+  position: relative;
+  min-width: 0;
+}
+.art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 860px) {
+  .panel {
+    grid-template-columns: 1fr;
+  }
+  .art {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordmark :global(.ft-dot),
+  .panel,
+  .panel::before,
+  .body,
+  .bubble {
+    animation: none;
+  }
+  .spinner {
+    animation-duration: 2s;
+  }
+  .field::after,
+  .primary::after,
+  .seal span,
+  .seal span::before {
+    transition: none;
+  }
+}
