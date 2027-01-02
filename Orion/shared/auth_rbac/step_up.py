@@ -19,6 +19,7 @@ import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.auth_rbac.aakaario_sso import ISSUER, SSO_ONLY_PASSWORD
+from shared.auth_rbac.keys import token_key
 from shared.auth_rbac.password import verify_password
 from shared.auth_rbac.rate_limit import shared_limiter
 from shared.auth_rbac.service import Principal
@@ -45,7 +46,7 @@ async def _check_token(user: User, token: str) -> None:
     try:
         claims = jwt.decode(
             token,
-            key,
+            token_key(key, "EdDSA"),
             algorithms=["EdDSA"],
             audience=AUDIENCE,
             issuer=ISSUER,

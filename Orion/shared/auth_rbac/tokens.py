@@ -16,6 +16,7 @@ from typing import Any
 
 import jwt
 
+from shared.auth_rbac.keys import token_key
 from shared.config.settings import get_settings
 
 ACCESS_TOKEN_TYPE = "access"
@@ -64,7 +65,7 @@ def _create_token(
     }
     return jwt.encode(
         payload,
-        settings.jwt_secret.get_secret_value(),
+        token_key(settings.jwt_secret.get_secret_value(), settings.jwt_algorithm),
         algorithm=settings.jwt_algorithm,
     )
 
@@ -136,7 +137,7 @@ def _decode(token: str, *, expected_type: str) -> TokenClaims:
     try:
         payload = jwt.decode(
             token,
-            settings.jwt_secret.get_secret_value(),
+            token_key(settings.jwt_secret.get_secret_value(), settings.jwt_algorithm),
             algorithms=[settings.jwt_algorithm],
             options={"require": ["exp", "sub"]},
         )
