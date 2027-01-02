@@ -78,6 +78,8 @@ export type NovaEvent = {
   doing?: string[];
   text?: string;
   done?: boolean;
+  /** The answer with anything raw removed; replaces what streamed. */
+  clean?: string;
   id?: string;
   sources?: Source[];
   drafts?: TaskDraft[];
