@@ -42,7 +42,7 @@ export function useNovaChat(page?: string) {
         if (event.doing?.length) setDoing(event.doing.join(", "));
         if (event.clear) { setDoing("Thinking"); change((m) => ({ ...m, text: "" })); }
         if (event.text) { setDoing("Writing"); change((m) => ({ ...m, text: m.text + event.text })); }
-        if (event.done) change((m) => ({ ...m, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts, plan: event.plan, asked: event.asked, choices: event.choices }));
+        if (event.done) change((m) => ({ ...m, text: event.clean ?? m.text, id: event.id ?? m.id, sources: event.sources, drafts: event.drafts, plan: event.plan, asked: event.asked, choices: event.choices }));
         if (event.error) fail(event.error);
       }, abort.signal);
     } catch (found) {
