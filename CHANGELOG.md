@@ -1,5 +1,79 @@
 # Changelog
 
+## [0.14.0](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.13.1...v0.14.0) (2027-01-02)
+
+
+### Features
+
+* **landing:** a living footer with a village, live mascots and a dot to throw ([a4c195f](https://github.com/AakaarIO/AakaarIO_Web/commit/a4c195faf4942147c6c44af9213ae9f644d03723))
+* **landing:** a section for ORION, with its sign rendered live ([769d1f4](https://github.com/AakaarIO/AakaarIO_Web/commit/769d1f40944316327332564fc6c36d78a2d31d38))
+* **landing:** a sky behind the whole story, product panels, and the Sarvam badge ([0495886](https://github.com/AakaarIO/AakaarIO_Web/commit/0495886e7130cf311d768463812c4e083246dd68))
+* **landing:** atmosphere and hero ([be584a7](https://github.com/AakaarIO/AakaarIO_Web/commit/be584a7d77cf9eb7c67bc6de1c5b406e8ccb0840))
+* **landing:** joined product cards that slide at 60 fps, a liquid badge, and a logo whose dot jumps ([3c26e3f](https://github.com/AakaarIO/AakaarIO_Web/commit/3c26e3f9dca784e02ee3f6ab736c0fb1fc63018b))
+* **landing:** light foundations and nav ([a5425c1](https://github.com/AakaarIO/AakaarIO_Web/commit/a5425c1ae8c4b26b05cc71ab9bdd85716a39ff70))
+* **landing:** light home page with hero and scroll story, previewed at /home-next ([2be8ed6](https://github.com/AakaarIO/AakaarIO_Web/commit/2be8ed66f7d94f77eb7c67feb24f369584174746))
+* **landing:** ORION's panel comes in when scrolled to, over a harsher, grainy mesh the pointer bends ([e76ace5](https://github.com/AakaarIO/AakaarIO_Web/commit/e76ace5905d6e5d663ba5ccc7417a592d54579a9))
+* **landing:** ORION's still pictures match its new mesh ([4968bd5](https://github.com/AakaarIO/AakaarIO_Web/commit/4968bd584d20c2279e13e790174be8e3f32d6d2a))
+* **landing:** product panels open on hover ([f947ff0](https://github.com/AakaarIO/AakaarIO_Web/commit/f947ff0f91a01be0a07f9b8af22d8ec5f82f73da))
+* **landing:** scroll story with the hero island and chapters 1 and 2 ([69940b2](https://github.com/AakaarIO/AakaarIO_Web/commit/69940b289a490b6c1c4cdd5eaaf9759cf52c3e65))
+* **landing:** social icons in the footer and on the pricing page ([5734409](https://github.com/AakaarIO/AakaarIO_Web/commit/5734409e0710a5b4784e789a3029841ebe4a4f2b))
+* **landing:** social icons take their brand's colour; Discord and e-mail ([17f2a89](https://github.com/AakaarIO/AakaarIO_Web/commit/17f2a892a67f63a5b1514186c1847bf37157d553))
+* **landing:** the lower page and the footer landscape ([d0d1362](https://github.com/AakaarIO/AakaarIO_Web/commit/d0d13621c71dc2b85987c2ae738cec5efba7fbd7))
+* **landing:** the new home page is the home page ([5778c5b](https://github.com/AakaarIO/AakaarIO_Web/commit/5778c5b523a0af9f0cb7b655a5fc9669aa974c66))
+* **landing:** the rest of the scroll story, with pictures and fallbacks ([f7dbae8](https://github.com/AakaarIO/AakaarIO_Web/commit/f7dbae834cd1c2ceee92b11b2b512d83fe9b11c1))
+* **landing:** the Sarvam badge links to Sarvam and shows their wordmark ([f1e8e91](https://github.com/AakaarIO/AakaarIO_Web/commit/f1e8e91b64baa40200022e568479ebe15462aeb5))
+* **nav:** a thin line at the top replaces the full-screen loader between pages ([cf33d37](https://github.com/AakaarIO/AakaarIO_Web/commit/cf33d377b616d512968f9ad91bcde39a0d280fbe))
+* Nova guardrails by level with no raw output; new sign-in page ([b7261fc](https://github.com/AakaarIO/AakaarIO_Web/commit/b7261fcc241858ad3e2a974b644a01bb3a849b06))
+* **orion:** add email-code password reset on login ([#148](https://github.com/AakaarIO/AakaarIO_Web/issues/148)) ([9c62396](https://github.com/AakaarIO/AakaarIO_Web/commit/9c623961347eb854c7fec7f4244da8e46374ee3b))
+* **orion:** agreements signed in ORION, by the people the document names ([baffe45](https://github.com/AakaarIO/AakaarIO_Web/commit/baffe455aafca866d64b1f76ef5226a303894023))
+* **orion:** agreements signed in ORION, by the people the document names ([5987183](https://github.com/AakaarIO/AakaarIO_Web/commit/598718390888dfeb05edcd11aee0b393ce0cf6b2))
+* **orion:** automations that report, ask for approval and keep secrets; Nova asks before it builds ([3ea92aa](https://github.com/AakaarIO/AakaarIO_Web/commit/3ea92aa1f85fb3bd78f61823cab1bfa740e715c0))
+* **orion:** calendar redesign, Analytics-style pages, light-theme and menu fixes ([607c604](https://github.com/AakaarIO/AakaarIO_Web/commit/607c604015fca4b713fc4c970758f7dfb299733e))
+* **orion:** calendar redesign, Analytics-style pages, light-theme and menu fixes ([abfab33](https://github.com/AakaarIO/AakaarIO_Web/commit/abfab33f54a0f20d744b84e620f42d40fb7e2e3a))
+* **orion:** choose which team can open a session, after it is made ([0edb974](https://github.com/AakaarIO/AakaarIO_Web/commit/0edb974902f77bcbe2bf39e596a15f5d67c76d8e))
+* **orion:** choose which team can open a session, after it is made ([33c8e75](https://github.com/AakaarIO/AakaarIO_Web/commit/33c8e750909b3a2cc90ab8a180c7cd93a17a1466))
+* **orion:** company inbox, and automations that report, ask for approval and keep secrets ([bc5a95e](https://github.com/AakaarIO/AakaarIO_Web/commit/bc5a95ee35be0710f3a6c84e6e0c1301b3a85c14))
+* **orion:** company inbox, email automations, Nova in the widget ([73efdd4](https://github.com/AakaarIO/AakaarIO_Web/commit/73efdd4593fcd026ea36a4b31fbaf52bd6e85407))
+* **orion:** drag tasks between board columns; invited people join a meeting in one press ([ca7b004](https://github.com/AakaarIO/AakaarIO_Web/commit/ca7b004a5ba0693c39ebbf6908fc386ecf131f27))
+* **orion:** drag tasks between board columns; join an invited meeting in one press ([d6a7c23](https://github.com/AakaarIO/AakaarIO_Web/commit/d6a7c2339afbd9e23f69f86fd8b8a607c1a09360))
+* **orion:** edit a calendar meeting from Sync-up ([d5d928a](https://github.com/AakaarIO/AakaarIO_Web/commit/d5d928a06089f034c52702e3bf33ec91b1a8a985))
+* **orion:** edit a calendar meeting from Sync-up (time, people, title) ([18bcf50](https://github.com/AakaarIO/AakaarIO_Web/commit/18bcf505ca66fd7fd9a5f6df3cc97b2c69eaa08f))
+* **orion:** edit and remove an agreement; a signed agreement still scrolls ([5badf60](https://github.com/AakaarIO/AakaarIO_Web/commit/5badf6026c92896e1dff0b0d8a2513b3e6947e5a))
+* **orion:** edit and remove an agreement; a signed agreement still scrolls ([0548eb3](https://github.com/AakaarIO/AakaarIO_Web/commit/0548eb36d6ae11f24a052e44b25c490ef35f3576))
+* **orion:** invited people join a meeting with no waiting screen (Meet and Zoom) ([79a072a](https://github.com/AakaarIO/AakaarIO_Web/commit/79a072ac07b4f9916292fef64df21e14d329226f))
+* **orion:** invited people walk straight into a meeting, with no waiting screen ([0c5f4e0](https://github.com/AakaarIO/AakaarIO_Web/commit/0c5f4e0d972145ac9ecc10da71cb300fca8fbbce))
+* **orion:** leave sent to a chosen approver, shown to owners, and punch in from leave ([36c77f9](https://github.com/AakaarIO/AakaarIO_Web/commit/36c77f9e489ff671b70c1241cc2c55ba0161d856))
+* **orion:** leave shown to owners, sent to a chosen approver, and punch in from leave ([0bafa76](https://github.com/AakaarIO/AakaarIO_Web/commit/0bafa764832c4e34d8392f4fbba1f57906601bcc))
+* **orion:** Nova does work step by step on GPT-6 Luna, team tasks with P0-P3, dashboard automations, GitHub issues and activity ([204d010](https://github.com/AakaarIO/AakaarIO_Web/commit/204d010f810f1e069a0b7b8c845827620800b0ae))
+* **orion:** Nova follows guardrails for each person's level and never shows raw output ([bbde660](https://github.com/AakaarIO/AakaarIO_Web/commit/bbde660862838a78c2ae78b40aee14d165db8ff4))
+* **orion:** Nova on GPT-6 Luna that does work step by step, team tasks with P0-P3, automations on the dashboard and GitHub ([cc68127](https://github.com/AakaarIO/AakaarIO_Web/commit/cc68127a28d3fcc5032bf384d6e1ec87d7f7b4ae))
+* **orion:** Nova on Sarvam 105B, asks with buttons, capsules, repeating and editable meetings ([8c28751](https://github.com/AakaarIO/AakaarIO_Web/commit/8c28751feb5bbeef289f724f99a8d07fb69c679c))
+* **orion:** Nova on Sarvam 105B, questions with buttons, capsules and editable meetings ([2fb80d5](https://github.com/AakaarIO/AakaarIO_Web/commit/2fb80d5906744320ecdb1a9e235805bab3fa2272))
+* **orion:** remove a person for good, Go-to-meeting card, calendar meetings in Sync-up ([a506bcc](https://github.com/AakaarIO/AakaarIO_Web/commit/a506bcc0c8002e91d2134bee27481b566402e1d2))
+* **orion:** remove a person for good, Go-to-meeting card, calendar meetings in Sync-up ([f59e927](https://github.com/AakaarIO/AakaarIO_Web/commit/f59e927dbf15edb50b33daf1c873ee42c9140255))
+* **orion:** team and person access from a list, own automations, themed dropdowns ([d6577de](https://github.com/AakaarIO/AakaarIO_Web/commit/d6577de919cc1862e5888ffc1dfdba1666e240b3))
+* **orion:** team and person access from a list, own automations, themed dropdowns ([09431f5](https://github.com/AakaarIO/AakaarIO_Web/commit/09431f5b92cac9a983948237ba06dad0d100016d))
+* **pricing:** the pricing page opens again, in the light look ([b2ea923](https://github.com/AakaarIO/AakaarIO_Web/commit/b2ea923c6f6436381f3cc9c6724889f2243035f7))
+* **site:** footer columns, and About, Contact, Terms, Privacy and Refunds pages ([43d0a9c](https://github.com/AakaarIO/AakaarIO_Web/commit/43d0a9ccec9a32f2c3d578fed771305d81337a94))
+* **web:** new sign-in page, a temple in orange characters beside an arched form ([fc92b50](https://github.com/AakaarIO/AakaarIO_Web/commit/fc92b50a969246cce3031e38ccbcbadc4604c728))
+
+
+### Bug Fixes
+
+* **brand:** the tab icon has no background ([636447b](https://github.com/AakaarIO/AakaarIO_Web/commit/636447bbaf1b30c2eef3a3a1683947d5bdf62bf0))
+* **deploy:** build one image at a time on small servers ([#146](https://github.com/AakaarIO/AakaarIO_Web/issues/146)) ([b0118d4](https://github.com/AakaarIO/AakaarIO_Web/commit/b0118d41b794dcb6b1fa1972cc7f695b53032d18))
+* **landing:** the e-mail icon uses the public address ([7458775](https://github.com/AakaarIO/AakaarIO_Web/commit/7458775f5f80fb6b0a6163987415623806325a2b))
+* **orion:** give the token library keys in the form PyJWT 2.16 asks for ([003e55c](https://github.com/AakaarIO/AakaarIO_Web/commit/003e55cc8da9c60b6022faada93fa390674c8c47))
+* **orion:** token keys in the form PyJWT 2.16 asks for (unblocks the deploy) ([8f666ae](https://github.com/AakaarIO/AakaarIO_Web/commit/8f666ae43d1fd3970cf88e95ee218e12fbc7e9c5))
+* **web:** show page text without waiting for the root loading file ([85c7b38](https://github.com/AakaarIO/AakaarIO_Web/commit/85c7b3817fdd9064b40630494f7b010350726236))
+* **web:** show page text without waiting for the root loading file ([4e17bb7](https://github.com/AakaarIO/AakaarIO_Web/commit/4e17bb78d1a5b84a36a0af9694f389a86b47a8db))
+
+
+### Performance
+
+* **fonts:** serve the site's fonts from our own domain ([2425a46](https://github.com/AakaarIO/AakaarIO_Web/commit/2425a462a64865e362c988b872f1df41617bb7d8))
+* **fonts:** serve the site's fonts from our own domain ([67db37f](https://github.com/AakaarIO/AakaarIO_Web/commit/67db37fb78dce0ea2586a82350e613562a4fa493))
+
 ## [0.13.1](https://github.com/AakaarIO/AakaarIO_Web/compare/v0.13.0...v0.13.1) (2026-12-23)
 
 
