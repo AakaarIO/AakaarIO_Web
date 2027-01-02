@@ -20,6 +20,7 @@ from urllib.parse import quote, urlencode
 import httpx
 import jwt
 
+from shared.auth_rbac.keys import token_key
 from shared.config.settings import get_settings
 
 API_VERSION = "2026-03-10"
@@ -197,7 +198,9 @@ async def _token(installation_id: int) -> str:
     key = s.github_private_key.get_secret_value().replace("\\n", "\n")
     try:
         app = jwt.encode(
-            {"iat": now - 60, "exp": now + 540, "iss": s.github_client_id}, key, algorithm="RS256"
+            {"iat": now - 60, "exp": now + 540, "iss": s.github_client_id},
+            token_key(key, "RS256"),
+            algorithm="RS256",
         )
     except (ValueError, TypeError, jwt.PyJWTError) as exc:
         raise NotConfiguredError("The GitHub App's private key on this server isn't valid") from exc

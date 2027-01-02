@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.audit.service import AuditService
 from shared.auth_rbac import invites, levels
+from shared.auth_rbac.keys import token_key
 from shared.auth_rbac.permissions import sync_catalog
 from shared.auth_rbac.plans import PlanLimitError, apply_claims, enforce_seat, is_expired
 from shared.auth_rbac.rate_limit import shared_limiter
@@ -82,7 +83,7 @@ def _verify(token: str) -> dict:
     try:
         claims = jwt.decode(
             token,
-            key,
+            token_key(key, "EdDSA"),
             algorithms=["EdDSA"],
             audience=AUDIENCE,
             issuer=ISSUER,

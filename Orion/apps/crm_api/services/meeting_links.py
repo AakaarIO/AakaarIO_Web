@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 import jwt
 
+from shared.auth_rbac.keys import token_key
 from shared.config.settings import get_settings
 
 PURPOSE = "meeting_join"
@@ -40,14 +41,16 @@ def join_token(
         "iat": datetime.now(UTC),
         "exp": end_at + VALID_AFTER_END,
     }
-    return jwt.encode(claims, s.jwt_secret.get_secret_value(), algorithm=s.jwt_algorithm)
+    key = token_key(s.jwt_secret.get_secret_value(), s.jwt_algorithm)
+    return jwt.encode(claims, key, algorithm=s.jwt_algorithm)
 
 
 def read_token(token: str, event_id: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID]:
     """(user id, workspace id) the link was made for, if it is a good link for this meeting."""
     s = get_settings()
     try:
-        claims = jwt.decode(token, s.jwt_secret.get_secret_value(), algorithms=[s.jwt_algorithm])
+        key = token_key(s.jwt_secret.get_secret_value(), s.jwt_algorithm)
+        claims = jwt.decode(token, key, algorithms=[s.jwt_algorithm])
     except jwt.ExpiredSignatureError as exc:
         raise BadMeetingLink("This join link has expired") from exc
     except jwt.PyJWTError as exc:
